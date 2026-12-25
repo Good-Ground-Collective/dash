@@ -14,8 +14,9 @@ const rollupBoundaryBenchMetricHistoryPropsSchema = z.object({
 });
 
 export interface BenchMetricHistory {
-  /** What a bench measured from `from` to `to`. The last 48 hours come as full-detail samples and anything earlier as 5-minute rollups, so the two never overlap: rollups stop at the raw samples cutoff, the first window boundary at or after 48 hours ago. */
+  /** What the workspace's bench measured from `from` to `to`. The last 48 hours come as full-detail samples and anything earlier as 5-minute rollups, so the two never overlap: rollups stop at the raw samples cutoff, the first window boundary at or after 48 hours ago. Rejects with `BenchNotFoundError` for an unknown bench and for another workspace's. */
   between(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     to: Date;
@@ -40,11 +41,13 @@ export class RollupBoundaryBenchMetricHistory implements BenchMetricHistory {
   }
 
   async between(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     to: Date;
   }): Promise<BenchMetricSeries> {
-    if ((await this.states.find({ benchId: props.benchId })) === null) {
+    const bench = { workspaceId: props.workspaceId, benchId: props.benchId };
+    if ((await this.states.find(bench)) === null) {
       throw new BenchNotFoundError({ benchId: props.benchId });
     }
 
@@ -59,7 +62,7 @@ export class RollupBoundaryBenchMetricHistory implements BenchMetricHistory {
     const samples =
       rawFrom <= props.to
         ? await this.samples.listBetween({
-            benchId: props.benchId,
+            ...bench,
             from: rawFrom,
             until: props.to,
           })
@@ -67,7 +70,7 @@ export class RollupBoundaryBenchMetricHistory implements BenchMetricHistory {
     const rollups =
       props.from < rollupBefore
         ? await this.rollups.listStartingBetween({
-            benchId: props.benchId,
+            ...bench,
             from: BenchRollupBuckets.startOf(props.from),
             before: rollupBefore,
           })

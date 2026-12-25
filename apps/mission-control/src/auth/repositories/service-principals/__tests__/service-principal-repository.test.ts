@@ -80,8 +80,15 @@ describe.skipIf(databaseUrl === null)(
         benchId: null,
         agentName: null,
       });
-      expect(await states.find({ benchId: 'studio-mac' })).toBeNull();
-      expect(await states.list()).toMatchObject([{ benchId: 'other-mac' }]);
+      expect(
+        await states.find({
+          workspaceId: foundingWorkspaceId,
+          benchId: 'studio-mac',
+        }),
+      ).toBeNull();
+      expect(
+        await states.list({ workspaceId: foundingWorkspaceId }),
+      ).toMatchObject([{ benchId: 'other-mac' }]);
       expect(
         await StoredPrincipals.open().findByBench({
           workspaceId: foundingWorkspaceId,

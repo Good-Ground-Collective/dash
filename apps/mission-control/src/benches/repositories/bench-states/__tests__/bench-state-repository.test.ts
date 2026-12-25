@@ -9,10 +9,12 @@ import {
 } from 'vitest';
 
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import {
   benchIds,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: BenchRecordsDatabase | undefined;
@@ -74,12 +76,60 @@ describe.skipIf(databaseUrl === null)('DrizzleBenchStateRepository', () => {
       change: {},
     });
 
-    const listed = await states.list();
+    const listed = await states.list({ workspaceId: foundingWorkspaceId });
 
     expect(listed).toMatchObject([
       { benchId: 'other-mac', info: null, lastReportedAt: null },
       { benchId: 'studio-mac', lastReportedAt: '2026-11-30T12:00:00.000Z' },
     ]);
-    expect(await states.find({ benchId: 'nowhere' })).toBeNull();
+    expect(
+      await states.find({
+        workspaceId: foundingWorkspaceId,
+        benchId: 'nowhere',
+      }),
+    ).toBeNull();
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleBenchStateRepository with one bench id in two workspaces',
+  () => {
+    it('finds and lists each workspace’s own bench, with its own harnesses', async () => {
+      const records = BenchRecordsDatabase.required(store);
+      await records.pairNeighbourStudioMac();
+      for (const [principalId, id] of [
+        [benchIds.studioMac, 'claude-code'],
+        [benchIds.neighbourStudioMac, 'codex'],
+      ] as const) {
+        await records.states.update({
+          principalId,
+          reportedAt: new Date('2026-11-30T12:00:00.000Z'),
+          change: { harnesses: { harnesses: [{ id, version: '1.0.0' }] } },
+        });
+      }
+
+      const found = await records.states.find({
+        workspaceId: otherWorkspaceId,
+        benchId: 'studio-mac',
+      });
+      const listed = await records.states.list({
+        workspaceId: otherWorkspaceId,
+      });
+
+      expect(found).toMatchObject({
+        name: 'Neighbour Studio Mac',
+        harnesses: { harnesses: [{ id: 'codex' }] },
+      });
+      expect(listed).toEqual([found]);
+      expect(
+        await records.states.find({
+          workspaceId: foundingWorkspaceId,
+          benchId: 'studio-mac',
+        }),
+      ).toMatchObject({
+        name: 'Studio Mac',
+        harnesses: { harnesses: [{ id: 'claude-code' }] },
+      });
+    });
+  },
+);

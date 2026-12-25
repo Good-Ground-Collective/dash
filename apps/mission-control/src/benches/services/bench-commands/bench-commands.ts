@@ -120,7 +120,10 @@ export class CallerCheckedBenchCommands implements BenchCommands {
     harnessId: string;
     version: string;
   }): Promise<void> {
-    const current = await this.states.find({ benchId: props.benchId });
+    const current = await this.states.find({
+      workspaceId: props.caller.workspaceId,
+      benchId: props.benchId,
+    });
     const known = current?.harnesses?.harnesses ?? [];
     const harnesses: BenchHarnessesPayload['harnesses'] = [
       ...known.filter((harness) => harness.id !== props.harnessId),
@@ -134,7 +137,7 @@ export class CallerCheckedBenchCommands implements BenchCommands {
     });
     this.liveEvents.publish({
       type: 'bench.updated',
-      audience: { kind: 'workspace' },
+      audience: { kind: 'workspace', workspaceId: props.caller.workspaceId },
       data: z.json().parse(state),
     });
   }
