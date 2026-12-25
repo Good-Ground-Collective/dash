@@ -128,6 +128,22 @@ test('planned waves keep finished tickets in their wave, numbered from 1 within 
   await expect(waves.nth(1)).toHaveAttribute('aria-current', 'step');
 });
 
+test('with no epic in flight, epic order spans the mission body', async () => {
+  await mission.setMission('initiative-between');
+  await page.setViewportSize(desktop);
+  await page.goto(initiativePath);
+
+  const region = mission.region();
+  const order = region.getByRole('region', { name: 'Epic order' });
+  await expect(order).toBeVisible();
+  await expect(region.getByRole('list', { name: 'Waves' })).toHaveCount(0);
+  const { width, available } = await order.evaluate((element) => ({
+    width: element.getBoundingClientRect().width,
+    available: element.parentElement?.getBoundingClientRect().width ?? 0,
+  }));
+  expect(width).toBeCloseTo(available, 0);
+});
+
 for (const viewport of [desktop, phone]) {
   test(`at ${String(viewport.width)} px the initiative panel does not scroll sideways`, async () => {
     await mission.setMission('initiative');

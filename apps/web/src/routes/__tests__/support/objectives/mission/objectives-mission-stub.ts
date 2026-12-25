@@ -26,6 +26,7 @@ const scenarioSchema = z.enum([
   'initiative',
   'planned',
   'initiative-planned',
+  'initiative-between',
 ]);
 
 interface MissionStubReply {
@@ -45,8 +46,9 @@ const epic = { id: '41', title: 'Sync queue' };
  * has no words for, with a 183-character `owner/repo#n` id from another repository) or `complete`.
  * `initiative` instead runs a mission over the Public launch initiative, and the epic then has
  * none. `planned` and `initiative-planned` are the `running` and `initiative` missions with each
- * ticket's planned wave. `POST /objectives/__stub/mission-updated` publishes the `mission.updated`
- * live event, `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST
+ * ticket's planned wave, and `initiative-between` is the `initiative` mission with no epic in
+ * flight. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
+ * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST
  * /objectives/__stub/mission-stop-delivered` marks it delivered, and `POST
  * /objectives/__stub/mission-stop-expired` marks it expired.
  */
@@ -145,9 +147,13 @@ export class ObjectivesMissionStub {
   }
 
   private overInitiative(): boolean {
-    return (
-      this.scenario === 'initiative' || this.scenario === 'initiative-planned'
-    );
+    return this.scenario.startsWith('initiative');
+  }
+
+  private epicInFlight(): string | null {
+    const none = ['complete', 'initiative-between'].includes(this.scenario);
+    const current = this.overInitiative() ? '10' : epic.id;
+    return none ? null : current;
   }
 
   private mission() {
@@ -181,7 +187,7 @@ export class ObjectivesMissionStub {
         scope: initiative
           ? { kind: 'initiative', id: '1', title: 'Public launch' }
           : { kind: 'epic', ...epic },
-        epicInFlight: complete ? null : initiative ? '10' : epic.id,
+        epicInFlight: this.epicInFlight(),
         complete,
         next: ObjectivesMissionStub.next(this.scenario),
         counts: {

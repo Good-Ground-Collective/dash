@@ -100,7 +100,11 @@
         <MissionWaitingOnYou waiting={mission.waiting} {question} />
 
         {#if mission.epicOrder.length > 0 || mission.waves.length > 0}
-          <div class="plan" class:ordered={mission.epicOrder.length > 0}>
+          <div
+            class="plan"
+            class:ordered={mission.epicOrder.length > 0 &&
+              mission.waves.length > 0}
+          >
             {#if mission.epicOrder.length > 0}
               <section class="part" aria-labelledby="mission-epic-order">
                 <h3 id="mission-epic-order">Epic order</h3>
