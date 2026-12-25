@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { z } from 'zod';
 
 import {
@@ -27,6 +28,7 @@ const artifactLibraryHarnessPropsSchema = z.object({
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
   adaId: z.string().min(1),
+  otherWorkspaceId: z.string().min(1),
 });
 
 /** A task of Ada's, and the agent session that task's chat runs. */
@@ -39,7 +41,7 @@ export interface LibraryResponse {
   body: z.infer<typeof responseBodySchema>;
 }
 
-/** Mission Control with the artifact library routes over in-memory records: Ada, signed in, owns the first agent, and Grace owns the second. */
+/** Mission Control with the artifact library routes over in-memory records: Ada, signed in, owns the first agent, and Grace owns the second, in another workspace. */
 export class ArtifactLibraryHarness {
   readonly artifacts: InMemoryArtifacts;
   readonly renders: InMemoryArtifactRenders;
@@ -47,6 +49,7 @@ export class ArtifactLibraryHarness {
   readonly app: ZodFastifyInstance;
   readonly adaId: string;
   private readonly cookie: string;
+  private readonly otherWorkspaceId: string;
 
   private constructor(
     props: z.input<typeof artifactLibraryHarnessPropsSchema>,
@@ -58,6 +61,7 @@ export class ArtifactLibraryHarness {
     this.app = parsed.app;
     this.cookie = parsed.cookie;
     this.adaId = parsed.adaId;
+    this.otherWorkspaceId = parsed.otherWorkspaceId;
   }
 
   /** Reads `path` as Ada, or with no session when `signedIn` is false. */
@@ -88,6 +92,10 @@ export class ArtifactLibraryHarness {
     await this.artifacts.recordVersion(
       ArtifactFixtures.version(ArtifactFixtures.envelope(n), {
         principalId: artifactPrincipals.first,
+        workspaceId:
+          props.principalId === artifactPrincipals.second
+            ? this.otherWorkspaceId
+            : foundingWorkspaceId,
         ...rest,
       }),
     );
@@ -106,19 +114,19 @@ export class ArtifactLibraryHarness {
   static async start(): Promise<ArtifactLibraryHarness> {
     const accounts = new ServiceAccountHarness();
     const cookie = await accounts.signIn({ email: 'ada@example.com' });
-    await accounts.signIn({ email: 'grace@example.com' });
+    await accounts.memberOfAnotherWorkspace();
     const ada = accounts.personIdOf({ email: 'ada@example.com' });
     const grace = accounts.personIdOf({ email: 'grace@example.com' });
 
+    const [graceWorkspace] = await accounts.workspaces.listForPerson({
+      userId: grace,
+    });
     const artifacts = new InMemoryArtifacts();
     const renders = new InMemoryArtifactRenders({ artifacts });
     artifacts.readRendersFrom(renders);
     const comments = new InMemoryArtifactComments({
       artifacts,
-      owners: {
-        [artifactPrincipals.first]: { userId: ada, name: 'Ada' },
-        [artifactPrincipals.second]: { userId: grace, name: 'Grace' },
-      },
+      authors: { [ada]: 'Ada', [grace]: 'Grace' },
     });
     const app = await new HttpServer({
       config: { corsOrigins: [], environment: 'test', logLevel: 'silent' },
@@ -133,8 +141,10 @@ export class ArtifactLibraryHarness {
           commenting: new PublishingArtifactCommenting({
             comments,
             liveEvents: new InProcessLiveEvents(),
+            workspaces: accounts.workspaces,
           }),
           identity: accounts.auth.identity,
+          workspaces: accounts.workspaces,
           originVersions: new InMemoryArtifactOriginVersions(),
           library: new InMemoryArtifactLibrary({
             artifacts,
@@ -158,6 +168,7 @@ export class ArtifactLibraryHarness {
       app,
       cookie,
       adaId: ada,
+      otherWorkspaceId: z.string().parse(graceWorkspace?.id),
     });
   }
 }

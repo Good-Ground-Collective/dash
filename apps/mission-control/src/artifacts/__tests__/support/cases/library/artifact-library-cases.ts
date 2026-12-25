@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 
 import {
@@ -9,12 +8,13 @@ import {
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 
 const { envelope, version } = ArtifactFixtures;
-const owner = artifactPrincipals.owner;
+const workspaceId = foundingWorkspaceId;
+const reader = artifactPrincipals.owner;
 const first = ArtifactFixtures.ARTIFACT_ID;
 const second = ArtifactFixtures.OTHER_ARTIFACT_ID;
 const third = ArtifactFixtures.DOCUMENT_ARTIFACT_ID;
 
-/** Listing and reading the artifacts a person was handed. */
+/** Listing and reading the artifacts of a workspace. */
 export class ArtifactLibraryCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactLibraryCases.listing(world);
@@ -43,7 +43,7 @@ export class ArtifactLibraryCases {
   }
 
   private static async idsOf(world: ArtifactWorld): Promise<string[]> {
-    const page = await world.library.list({ ownerUserId: owner, limit: 100 });
+    const page = await world.library.list({ workspaceId, limit: 100 });
     return page.entries.map(({ history }) => history.artifact.id);
   }
 
@@ -55,7 +55,7 @@ export class ArtifactLibraryCases {
       await world().stampVersion(envelope(2), new Date('2026-01-02T10:00:00Z'));
 
       const page = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
       });
 
@@ -88,22 +88,11 @@ export class ArtifactLibraryCases {
       await ArtifactLibraryCases.accept(world(), 1, { artifactId: first });
 
       const page = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
       });
 
       expect(page.entries[0]?.reporterName).toBe('Agent one');
-    });
-
-    it('lists only the artifacts of accounts the person owns', async () => {
-      await ArtifactLibraryCases.accept(world(), 1);
-
-      const page = await world().library.list({
-        ownerUserId: randomUUID(),
-        limit: 30,
-      });
-
-      expect(page.entries).toEqual([]);
     });
   }
 
@@ -115,11 +104,12 @@ export class ArtifactLibraryCases {
       });
 
       const page = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
       });
       const found = await world().library.find({
-        ownerUserId: owner,
+        workspaceId,
+        readerUserId: reader,
         artifactId: first,
       });
 
@@ -167,7 +157,7 @@ export class ArtifactLibraryCases {
       }
 
       const page = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
       });
 
@@ -192,7 +182,7 @@ export class ArtifactLibraryCases {
       let before;
       do {
         const page = await world().library.list({
-          ownerUserId: owner,
+          workspaceId,
           limit: 1,
           before,
         });
@@ -208,7 +198,7 @@ export class ArtifactLibraryCases {
       await ArtifactLibraryCases.accept(world(), 1, { artifactId: first });
       await ArtifactLibraryCases.accept(world(), 2, { artifactId: second });
 
-      const page = await world().library.list({ ownerUserId: owner, limit: 2 });
+      const page = await world().library.list({ workspaceId, limit: 2 });
 
       expect(page.entries).toHaveLength(2);
       expect(page.next).toBeNull();
@@ -234,17 +224,17 @@ export class ArtifactLibraryCases {
       });
 
       const documents = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
         kind: 'document',
       });
       const login = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
         query: 'LOGIN',
       });
       const stale = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
         query: 'billing',
       });
@@ -262,7 +252,7 @@ export class ArtifactLibraryCases {
       await ArtifactLibraryCases.accept(world(), 1, { title: 'Plan A' });
 
       const page = await world().library.list({
-        ownerUserId: owner,
+        workspaceId,
         limit: 30,
         query: '%',
       });
@@ -283,7 +273,8 @@ export class ArtifactLibraryCases {
       });
 
       const found = await world().library.find({
-        ownerUserId: owner,
+        workspaceId,
+        readerUserId: reader,
         artifactId: first,
       });
 
@@ -307,31 +298,12 @@ export class ArtifactLibraryCases {
       await world().closeQuestion(closed);
 
       const found = await world().library.find({
-        ownerUserId: owner,
+        workspaceId,
+        readerUserId: reader,
         artifactId: first,
       });
 
       expect(found?.openQuestionId).toBeNull();
-    });
-
-    it('finds nothing for an artifact that is not theirs, does not exist or has no accepted version', async () => {
-      await ArtifactLibraryCases.accept(world(), 1, { artifactId: first });
-      await ArtifactLibraryCases.record(world(), 2, { artifactId: second });
-
-      const notTheirs = await world().library.find({
-        ownerUserId: randomUUID(),
-        artifactId: first,
-      });
-      const missing = await world().library.find({
-        ownerUserId: owner,
-        artifactId: randomUUID(),
-      });
-      const unaccepted = await world().library.find({
-        ownerUserId: owner,
-        artifactId: second,
-      });
-
-      expect([notTheirs, missing, unaccepted]).toEqual([null, null, null]);
     });
   }
 }

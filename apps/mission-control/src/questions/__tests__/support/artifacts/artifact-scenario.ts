@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
@@ -78,6 +79,7 @@ export class ArtifactScenario {
   }): ArtifactVersionInput {
     return {
       ...props,
+      workspaceId: foundingWorkspaceId,
       versionId: randomUUID(),
       sessionId: AgentQuestionFixtures.SESSION,
       agentId: null,

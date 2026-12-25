@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 
 import {
@@ -174,8 +175,8 @@ export class ArtifactCommentDeliveryCases {
       ).toEqual([]);
       expect(
         (
-          await comments.listForOwner({
-            ownerUserId: artifactPrincipals.owner,
+          await comments.listInWorkspace({
+            workspaceId: foundingWorkspaceId,
             artifactId,
           })
         )?.[0]?.deliveredAt,

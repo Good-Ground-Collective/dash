@@ -125,3 +125,17 @@ describe('MissionControlArtifactListLoader', () => {
     );
   });
 });
+
+describe('MissionControlArtifactListLoader without a workspace', () => {
+  it('says there is no active workspace, and never redirects a signed-in person who has none', async () => {
+    const visit = new ListVisit({
+      viewer: ada,
+      answer: () =>
+        Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.list).toEqual({ status: 'no-active-workspace' });
+  });
+});

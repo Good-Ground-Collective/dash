@@ -139,7 +139,7 @@ describe('MissionControlArtifactPageLoader', () => {
     expect(data.state).toMatchObject({ status: 'loaded', comments: null });
   });
 
-  it('answers 404 for an artifact that is not theirs, and for an id that is no UUID without asking', async () => {
+  it('answers 404 for an artifact of another workspace, and for an id that is no UUID without asking', async () => {
     const missing = new ArtifactVisit({
       viewer: ada,
       artifact: () =>
@@ -150,6 +150,20 @@ describe('MissionControlArtifactPageLoader', () => {
     expect(await HttpStatus.of(loader.load(missing.event))).toBe(404);
     expect(await HttpStatus.of(loader.load(nonsense.event))).toBe(404);
     expect(nonsense.paths).toEqual([]);
+  });
+
+  it('says there is no active workspace, and never redirects a signed-in person who has none', async () => {
+    const refusal = () =>
+      Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 });
+    const visit = new ArtifactVisit({
+      viewer: ada,
+      artifact: refusal,
+      comments: refusal,
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.state).toEqual({ status: 'no-active-workspace' });
   });
 
   it('says it failed when Mission Control is down', async () => {

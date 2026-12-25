@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
@@ -18,12 +19,13 @@ export class ArtifactGateComments {
     options: { resolved: boolean },
   ): Promise<void> {
     const target = {
-      ownerUserId: questionIds.ada,
+      workspaceId: foundingWorkspaceId,
       artifactId: pending.artifactId,
     };
     const posted = await this.comments.post({
       id: randomUUID(),
       ...target,
+      authorUserId: questionIds.ada,
       version: 1,
       variantKey: null,
       body: 'Tighten the spacing.',

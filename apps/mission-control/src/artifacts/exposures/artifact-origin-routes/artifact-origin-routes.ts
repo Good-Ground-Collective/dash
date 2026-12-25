@@ -18,7 +18,7 @@ const artifactOriginRoutesPropsSchema = z.object({
 });
 
 /**
- * `GET /api/artifact-origin/versions/:versionId`, for the artifact origin's own key with `artifact:serve`. It answers what the origin needs to serve an accepted version: the variants with their hashes, media types and bucket object keys. A version that is not accepted, or does not exist, answers 404.
+ * `GET /api/artifact-origin/versions/:versionId`, for the artifact origin's own key with `artifact:serve`. It answers what the origin needs to serve an accepted version: the variants with their hashes, media types and bucket object keys. A version that is not accepted, or does not exist, answers 404. It is a system reader that reads across workspaces: the origin serves content by unguessable version id, whichever workspace published it.
  */
 export class ArtifactOriginRoutes {
   private readonly authentication: AgentAuthentication;

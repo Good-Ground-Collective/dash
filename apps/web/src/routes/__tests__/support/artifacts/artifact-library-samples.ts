@@ -1,4 +1,5 @@
-export type LibraryScenario = 'few' | 'many' | 'none' | 'down';
+export type LibraryScenario =
+  'few' | 'many' | 'none' | 'down' | 'no-active-workspace';
 
 export interface StubVersion {
   version: number;

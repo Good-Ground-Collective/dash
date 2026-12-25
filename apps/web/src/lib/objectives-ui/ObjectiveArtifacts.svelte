@@ -8,7 +8,7 @@
   } from '#lib/objectives/objective-activity-rows.ts';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
 
-  /** What the person's agents published for the objective's tickets. An artifact attached to a question opens Studio on a desktop screen and the artifact sheet on a phone; one attached to none opens its own page under Artifacts. On a phone, one made only for the wide width offers "Open on desktop", which copies the Studio link, as a question card does. */
+  /** What the workspace's agents published for the objective's tickets. An artifact attached to a question opens Studio on a desktop screen and the artifact sheet on a phone; one attached to none opens its own page under Artifacts. On a phone, one made only for the wide width offers "Open on desktop", which copies the Studio link, as a question card does. */
   let {
     artifacts,
     heading,

@@ -1,3 +1,4 @@
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
@@ -9,8 +10,10 @@ import { z } from 'zod';
 
 import {
   type ArtifactWorld,
+  artifactColleagueName,
   artifactOwnerName,
   artifactPrincipals,
+  otherArtifactWorkspaceId,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import { DrizzleArtifactLibrary } from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
@@ -33,8 +36,8 @@ const artifactsDatabasePropsSchema = z.object({ url: z.url() });
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side never
- * reset each other's rows. After each reset it holds the owner and two agents, `agent-one` and
- * `agent-two`, and no artifacts.
+ * reset each other's rows. After each reset it holds the owner and their colleague, the founding
+ * workspace and another, three agents of the founding one, and no artifacts.
  */
 export class ArtifactsDatabase implements ArtifactWorld {
   readonly database: PostgresDatabase;
@@ -109,29 +112,12 @@ export class ArtifactsDatabase implements ArtifactWorld {
     await orm
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(artifactPrincipals)));
-    await orm.insert(userTable).values([
-      {
-        id: artifactPrincipals.owner,
-        name: artifactOwnerName,
-        email: 'ada@example.com',
-      },
-      {
-        id: artifactPrincipals.first,
-        name: 'Agent one',
-        email: 'agent-one@example.com',
-      },
-      {
-        id: artifactPrincipals.second,
-        name: 'Agent two',
-        email: 'agent-two@example.com',
-      },
-      {
-        id: artifactPrincipals.unnamed,
-        name: '',
-        email: 'agent-unnamed@example.com',
-      },
-    ]);
+    await this.seedUsers();
     await SeededFoundingWorkspace.in(this.database);
+    await orm
+      .insert(workspaceTable)
+      .values({ id: otherArtifactWorkspaceId, name: 'Another workspace' })
+      .onConflictDoNothing();
     await orm.insert(serviceProfileTable).values([
       {
         principalId: artifactPrincipals.first,
@@ -173,6 +159,36 @@ export class ArtifactsDatabase implements ArtifactWorld {
 
   async close(): Promise<void> {
     await this.database.close();
+  }
+
+  private async seedUsers(): Promise<void> {
+    await this.database.orm.insert(userTable).values([
+      {
+        id: artifactPrincipals.owner,
+        name: artifactOwnerName,
+        email: 'ada@example.com',
+      },
+      {
+        id: artifactPrincipals.colleague,
+        name: artifactColleagueName,
+        email: 'grace@example.com',
+      },
+      {
+        id: artifactPrincipals.first,
+        name: 'Agent one',
+        email: 'agent-one@example.com',
+      },
+      {
+        id: artifactPrincipals.second,
+        name: 'Agent two',
+        email: 'agent-two@example.com',
+      },
+      {
+        id: artifactPrincipals.unnamed,
+        name: '',
+        email: 'agent-unnamed@example.com',
+      },
+    ]);
   }
 
   /** Creates `name` on the server at `serverUrl` when it is missing, and migrates it. */

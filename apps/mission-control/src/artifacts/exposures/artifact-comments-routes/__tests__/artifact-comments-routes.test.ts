@@ -65,19 +65,19 @@ describe('POST /api/artifacts/:artifactId/comments storing', () => {
     });
   });
 
-  it('tells the owner their comments changed', async () => {
+  it('tells every member of the workspace, and nobody else, that the comments changed', async () => {
     await served.postComment('Too small');
 
-    expect(served.eventsOf('artifact.comments-changed')).toEqual([
-      {
+    expect(served.eventsOf('artifact.comments-changed')).toEqual(
+      [served.adaId, served.linusId].toSorted().map((userId) => ({
         type: 'artifact.comments-changed',
-        audience: { kind: 'person', userId: served.adaId },
+        audience: { kind: 'person', userId },
         data: { artifactId: served.artifactId },
-      },
-    ]);
+      })),
+    );
   });
 
-  it("answers 404 for another person's artifact and for one that does not exist, telling no one", async () => {
+  it("answers 404 for another workspace's artifact and for one that does not exist, telling no one", async () => {
     const theirs = await served.send({
       method: 'POST',
       path: served.commentsPath(served.graceArtifactId),
@@ -238,7 +238,7 @@ describe('GET /api/artifacts/:artifactId/comments', () => {
     });
   });
 
-  it("answers 404 for another person's artifact", async () => {
+  it("answers 404 for another workspace's artifact", async () => {
     const response = await served.send({
       method: 'GET',
       path: served.commentsPath(served.graceArtifactId),
@@ -249,7 +249,7 @@ describe('GET /api/artifacts/:artifactId/comments', () => {
 });
 
 describe('POST /api/artifacts/:artifactId/comments/:commentId/resolve', () => {
-  it('resolves the comment and tells the owner once, however many times it is asked', async () => {
+  it('resolves the comment and tells each member once, however many times it is asked', async () => {
     const id = await served.postComment('Fix this');
     served.published.length = 0;
     const path = `${served.commentsPath(served.artifactId)}/${id}/resolve`;
@@ -265,10 +265,10 @@ describe('POST /api/artifacts/:artifactId/comments/:commentId/resolve', () => {
       statusCode: 200,
       body: { status: 'resolved' },
     });
-    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(1);
+    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(2);
   });
 
-  it('answers 404 for a comment that does not exist and for another person’s artifact', async () => {
+  it('answers 404 for a comment that does not exist and for another workspace’s artifact', async () => {
     const id = await served.postComment('Fix this');
 
     const missing = await served.send({

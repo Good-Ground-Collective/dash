@@ -1,3 +1,4 @@
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import {
@@ -17,13 +18,18 @@ import { ArtifactLibraryPresenter } from '#src/artifacts/exposures/artifact-libr
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { ArtifactLibrary } from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const artifactLibraryRoutesPropsSchema = z.object({
   library: z.custom<ArtifactLibrary>(),
   comments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   thumbnailOrigin: z
     .url()
     .nullable()
@@ -33,19 +39,22 @@ const artifactLibraryRoutesPropsSchema = z.object({
 });
 
 /**
- * What a signed-in person has been handed by their agents: `GET /api/artifacts`, a page at a time with the newest accepted version first, and `GET /api/artifacts/:artifactId`. An artifact appears once it has an accepted version, whether or not a question or ticket mentions it. One that is not the person's, does not exist or has no accepted version answers 404. Nothing here gives out the hash that opens an artifact's file.
+ * What agents have handed the signed-in person's active workspace: `GET /api/artifacts`, a page at a time with the newest accepted version first, and `GET /api/artifacts/:artifactId`. An artifact appears once it has an accepted version, whether or not a question or ticket mentions it. One of another workspace, one that does not exist and one with no accepted version answer 404. A signed-out request answers 401, and a person with no active workspace 409. Nothing here gives out the hash that opens an artifact's file.
  */
 export class ArtifactLibraryRoutes {
   private readonly library: ArtifactLibrary;
   private readonly comments: Pick<ArtifactComments, 'openCounts'>;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
   private readonly thumbnailOrigin: string | null;
 
   constructor(props: z.input<typeof artifactLibraryRoutesPropsSchema>) {
     const parsed = artifactLibraryRoutesPropsSchema.parse(props);
     this.library = parsed.library;
     this.comments = parsed.comments;
-    this.person = new SignedInPerson({ identity: parsed.identity });
+    this.members = new SignedInMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
     this.thumbnailOrigin = parsed.thumbnailOrigin;
   }
 
@@ -64,10 +73,10 @@ export class ArtifactLibraryRoutes {
         },
       },
       async (request) => {
-        const ownerUserId = await this.signedInUser(request);
+        const { workspaceId } = await this.signedInMember(request);
         const { cursor, ...filter } = request.query;
         const page = await this.library.list({
-          ownerUserId,
+          workspaceId,
           ...filter,
           before: cursor,
         });
@@ -101,9 +110,13 @@ export class ArtifactLibraryRoutes {
         },
       },
       async (request) => {
-        const ownerUserId = await this.signedInUser(request);
+        const { userId, workspaceId } = await this.signedInMember(request);
         const { artifactId } = request.params;
-        const detail = await this.library.find({ ownerUserId, artifactId });
+        const detail = await this.library.find({
+          workspaceId,
+          readerUserId: userId,
+          artifactId,
+        });
         if (detail === null) {
           throw new ArtifactNotFoundError();
         }
@@ -124,13 +137,11 @@ export class ArtifactLibraryRoutes {
     );
   }
 
-  private async signedInUser(
-    request: Parameters<SignedInPerson['of']>[0],
-  ): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async signedInMember(request: FastifyRequest): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new ArtifactLibrarySignInRequiredError();
     }
-    return userId;
+    return member;
   }
 }

@@ -18,7 +18,7 @@ const kindLabels = {
 export class ArtifactLibraryWording {
   static readonly HEADING = 'Artifacts';
   static readonly INTRO =
-    'Everything your agents have published, newest first.';
+    'Everything published in this workspace, newest first.';
   static readonly ALL_KINDS = 'All kinds';
   static readonly KIND_LABEL = 'Kind';
   static readonly SEARCH_LABEL = 'Search by title';
@@ -28,7 +28,7 @@ export class ArtifactLibraryWording {
     'Nothing published yet. When an agent publishes an artifact, it shows here.';
   static readonly EMPTY_FILTERED = 'No artifact matches. Try another search.';
   static readonly FAILED =
-    'Mission Control could not send your artifacts. Try again in a moment.';
+    'Mission Control could not send the artifacts. Try again in a moment.';
   static readonly LOAD_MORE = 'Load more';
   static readonly LOADING_MORE = 'Loading…';
   static readonly LOAD_MORE_FAILED =
@@ -36,7 +36,9 @@ export class ArtifactLibraryWording {
   static readonly BACK = 'Artifacts';
   static readonly PAGE_FAILED =
     'Mission Control could not send this artifact. Try again in a moment.';
-  static readonly NOT_FOUND = 'That artifact isn’t yours, or it’s gone.';
+  static readonly NOT_FOUND =
+    'That artifact isn’t in this workspace, or it’s gone.';
+  static readonly NO_ACTIVE_WORKSPACE = 'No active workspace';
   static readonly COMMENTS = 'Comments';
   static readonly OPEN_QUESTION = 'Open the question it is shown with';
   static readonly VARIANT_LABEL = 'Variant';

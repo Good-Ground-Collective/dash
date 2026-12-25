@@ -7,48 +7,32 @@ import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-ticke
 import { ArtifactTicketSources } from '#src/artifacts/definitions/artifact-ticket-sources/artifact-ticket-sources.ts';
 import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 
+type TicketArtifacts = Pick<
+  InMemoryArtifacts,
+  'all' | 'versions' | 'historiesOf' | 'links' | 'workspaces'
+>;
+
 const inMemoryArtifactTicketsPropsSchema = z.object({
-  artifacts:
-    z.custom<
-      Pick<InMemoryArtifacts, 'all' | 'versions' | 'historiesOf' | 'links'>
-    >(),
+  artifacts: z.custom<TicketArtifacts>(),
 });
 
-/** Artifacts found by their ticket in memory, with the same rules as the Postgres repository. The accounts that report them, and the tickets of the questions they are attached to, are known as `service_profile` and `agent_question` rows are to it. */
+/** Artifacts found by their ticket in memory, with the same rules as the Postgres repository. The names of the accounts that report them, and the tickets of the questions they are attached to, are known as `user` and `agent_question` rows are to it. */
 export class InMemoryArtifactTickets implements ArtifactTickets {
-  private readonly artifacts: Pick<
-    InMemoryArtifacts,
-    'all' | 'versions' | 'historiesOf' | 'links'
-  >;
+  private readonly artifacts: TicketArtifacts;
   private readonly questionTickets = new Map<string, string>();
-  private readonly reporters = new Map<
-    string,
-    { ownerUserId: string; name: string }
-  >([
-    [
-      artifactPrincipals.first,
-      { ownerUserId: artifactPrincipals.owner, name: 'Agent one' },
-    ],
-    [
-      artifactPrincipals.second,
-      { ownerUserId: artifactPrincipals.owner, name: 'Agent two' },
-    ],
+  private readonly reporterNames = new Map<string, string>([
+    [artifactPrincipals.first, 'Agent one'],
+    [artifactPrincipals.second, 'Agent two'],
+    [artifactPrincipals.unnamed, ''],
   ]);
 
   constructor(props: z.input<typeof inMemoryArtifactTicketsPropsSchema>) {
     this.artifacts = inMemoryArtifactTicketsPropsSchema.parse(props).artifacts;
   }
 
-  /** Makes an account known as `name`, owned by `ownerUserId`. */
-  knowReporter(props: {
-    principalId: string;
-    ownerUserId: string;
-    name: string;
-  }): void {
-    this.reporters.set(props.principalId, {
-      ownerUserId: props.ownerUserId,
-      name: props.name,
-    });
+  /** Makes an account known as `name`. */
+  knowReporter(props: { principalId: string; name: string }): void {
+    this.reporterNames.set(props.principalId, props.name);
   }
 
   /** Makes a question known to be about `ticket`. */
@@ -57,11 +41,11 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
   }
 
   async forTicketRefs(props: {
-    ownerUserId: string;
+    workspaceId: string;
     refs: ReadonlySet<string>;
     limit: number;
   }): Promise<ArtifactTicketMatch[]> {
-    const candidates = await this.candidates(props.ownerUserId);
+    const candidates = await this.candidates(props.workspaceId);
 
     const matches = TicketRef.matching(candidates, props.refs).slice(
       0,
@@ -87,21 +71,25 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
     return tickets.at(-1) ?? null;
   }
 
-  private async candidates(ownerUserId: string) {
+  private async candidates(workspaceId: string) {
     const candidates = [];
 
     for (const artifact of this.artifacts.all()) {
-      const reporter = this.reporters.get(artifact.principalId);
+      const reporterName = this.reporterNames.get(artifact.principalId);
 
       const source = ArtifactTicketSources.of({
         versions: await this.artifacts.versions({ artifactId: artifact.id }),
         questionTicket: this.questionTicketOf(artifact.id),
       });
 
-      if (reporter?.ownerUserId === ownerUserId && source !== null) {
+      if (
+        reporterName !== undefined &&
+        source !== null &&
+        this.artifacts.workspaces.of(artifact.id) === workspaceId
+      ) {
         candidates.push({
           artifact,
-          reporterName: reporter.name,
+          reporterName,
           ticket: source.ticket,
           orderedAt: source.orderedAt,
         });

@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -44,7 +45,8 @@ describe('GET /objectives/:id/activity artifact items', () => {
     });
     await harness.artifactComments.post({
       id: randomUUID(),
-      ownerUserId: adaId,
+      workspaceId: foundingWorkspaceId,
+      authorUserId: adaId,
       artifactId,
       version: 1,
       variantKey: null,

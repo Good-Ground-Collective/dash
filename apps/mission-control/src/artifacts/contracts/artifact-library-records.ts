@@ -22,18 +22,18 @@ export interface ArtifactLibraryPage {
   next: ArtifactLibraryPosition | null;
 }
 
-/** One artifact of the library with the open question that shows it, if there is one. */
+/** One artifact of the library with the open question that shows it, if there is one the reader may read. */
 export interface ArtifactLibraryDetail extends ArtifactLibraryEntry {
   openQuestionId: string | null;
 }
 
-/** What narrows a page of the library: the person whose it is, how many artifacts, where to start after, and the kind and title text the newest accepted version must match. */
+/** What narrows a page of the library: the workspace whose it is, how many artifacts, where to start after, and the kind and title text the newest accepted version must match. */
 export interface ArtifactLibraryListRequest {
-  ownerUserId: string;
+  workspaceId: string;
   limit: number;
   before?: ArtifactLibraryPosition | undefined;
   kind?: ArtifactKind | undefined;
   query?: string | undefined;
-  /** Only artifacts of the session of this task of `ownerUserId`'s. */
+  /** Only the workspace's artifacts made in the session of this task. */
   taskId?: string | undefined;
 }

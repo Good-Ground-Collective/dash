@@ -841,6 +841,13 @@
       "when": 1798232194557,
       "tag": "0122_mention_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798233621211,
+      "tag": "0123_artifact_workspaces",
+      "breakpoints": true
     }
   ]
 }

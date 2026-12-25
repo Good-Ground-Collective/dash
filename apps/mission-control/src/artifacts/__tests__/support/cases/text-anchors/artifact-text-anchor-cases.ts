@@ -1,9 +1,9 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 
 import {
   ArtifactFixtures,
   type ArtifactWorld,
-  artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 
 const {
@@ -30,8 +30,8 @@ export class ArtifactTextAnchorCases {
 
       await comments.post(input);
 
-      const listed = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
+      const listed = await comments.listInWorkspace({
+        workspaceId: foundingWorkspaceId,
         artifactId,
       });
       expect(listed).toMatchObject([
@@ -47,8 +47,8 @@ export class ArtifactTextAnchorCases {
 
       expect(result).toEqual({ outcome: 'textAnchorNotAllowed' });
       expect(
-        await comments.listForOwner({
-          ownerUserId: artifactPrincipals.owner,
+        await comments.listInWorkspace({
+          workspaceId: foundingWorkspaceId,
           artifactId,
         }),
       ).toEqual([]);

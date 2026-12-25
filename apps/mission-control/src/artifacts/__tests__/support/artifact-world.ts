@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { ArtifactVersionInput } from '#src/artifacts/repositories/artifacts/artifacts.ts';
@@ -14,12 +15,19 @@ import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.
 /** The name the owner of both agents goes by. */
 export const artifactOwnerName = 'Ada';
 
-/** The principals in the artifact tests: two agents the same person owns, and a third whose account has no name. */
+/** The name of the second member of the founding workspace, who owns none of the agents. */
+export const artifactColleagueName = 'Grace';
+
+/** A workspace other than the founding one, which holds the agents. */
+export const otherArtifactWorkspaceId = '00000000-0000-4000-8000-0000000000d1';
+
+/** The principals in the artifact tests: the owner of three agents, one of whose accounts has no name, and a colleague in the same workspace. */
 export const artifactPrincipals = {
   owner: '00000000-0000-4000-8000-0000000000c0',
   first: '00000000-0000-4000-8000-0000000000c1',
   second: '00000000-0000-4000-8000-0000000000c2',
   unnamed: '00000000-0000-4000-8000-0000000000c3',
+  colleague: '00000000-0000-4000-8000-0000000000c4',
 } as const;
 
 /** The repositories under test, empty, with the two principals known to them. */
@@ -55,6 +63,7 @@ export class ArtifactFixtures {
   ): ArtifactVersionInput {
     return {
       principalId: artifactPrincipals.first,
+      workspaceId: foundingWorkspaceId,
       versionId,
       artifactId: ArtifactFixtures.ARTIFACT_ID,
       sessionId: 'session-1',
@@ -79,14 +88,15 @@ export class ArtifactFixtures {
     };
   }
 
-  /** A general comment on `artifactId` by the owner, made on version 1, with `overrides` laid over it. */
+  /** A general comment on `artifactId` in the founding workspace by the owner, made on version 1, with `overrides` laid over it. */
   static comment(
     artifactId: string,
     overrides: Partial<ArtifactCommentInput> = {},
   ): ArtifactCommentInput {
     return {
       id: randomUUID(),
-      ownerUserId: artifactPrincipals.owner,
+      workspaceId: foundingWorkspaceId,
+      authorUserId: artifactPrincipals.owner,
       artifactId,
       version: 1,
       variantKey: null,

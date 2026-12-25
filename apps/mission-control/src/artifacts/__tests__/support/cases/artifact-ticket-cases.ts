@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto';
-
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 
 import {
   ArtifactFixtures,
   type ArtifactWorld,
   artifactPrincipals,
+  otherArtifactWorkspaceId,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 
 const { envelope, version } = ArtifactFixtures;
@@ -53,7 +53,7 @@ export class ArtifactTicketCases {
       });
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs,
         limit: 20,
       });
@@ -82,7 +82,7 @@ export class ArtifactTicketCases {
       ]);
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs,
         limit: 20,
       });
@@ -102,7 +102,7 @@ export class ArtifactTicketCases {
       });
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs,
         limit: 20,
       });
@@ -122,7 +122,7 @@ export class ArtifactTicketCases {
       });
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs: new Set(['acme/app#11', 'acme/my_app#11']),
         limit: 20,
       });
@@ -136,7 +136,7 @@ export class ArtifactTicketCases {
       });
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs: new Set(
           Array.from({ length: 5000 }, (_, index) => `acme/app#${index}`),
         ),
@@ -162,7 +162,7 @@ export class ArtifactTicketCases {
       }
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs,
         limit: 20,
       });
@@ -173,18 +173,33 @@ export class ArtifactTicketCases {
   }
 
   private static scoping(world: () => ArtifactWorld): void {
-    it('finds artifacts of the accounts the person owns and no one else’s', async () => {
+    it('finds the workspace’s artifacts and no other workspace’s', async () => {
       await ArtifactTicketCases.accepted(world(), 1, {
         links: { ticket: ticketUrl },
       });
+      await ArtifactTicketCases.accepted(world(), 2, {
+        artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
+        workspaceId: otherArtifactWorkspaceId,
+        links: { ticket: ticketUrl },
+      });
 
-      const matches = await world().tickets.forTicketRefs({
-        ownerUserId: randomUUID(),
+      const founding = await world().tickets.forTicketRefs({
+        workspaceId: foundingWorkspaceId,
+        refs,
+        limit: 20,
+      });
+      const other = await world().tickets.forTicketRefs({
+        workspaceId: otherArtifactWorkspaceId,
         refs,
         limit: 20,
       });
 
-      expect(matches).toEqual([]);
+      expect(founding.map(({ history }) => history.artifact.id)).toEqual([
+        ArtifactFixtures.ARTIFACT_ID,
+      ]);
+      expect(other.map(({ history }) => history.artifact.id)).toEqual([
+        ArtifactFixtures.OTHER_ARTIFACT_ID,
+      ]);
     });
 
     it('finds nothing for no tickets', async () => {
@@ -193,7 +208,7 @@ export class ArtifactTicketCases {
       });
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs: new Set(),
         limit: 20,
       });
@@ -214,7 +229,7 @@ export class ArtifactTicketCases {
       });
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs,
         limit: 1,
       });
@@ -245,12 +260,12 @@ export class ArtifactTicketCases {
       );
 
       const forFirst = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs,
         limit: 20,
       });
       const forSecond = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs: otherTicket,
         limit: 20,
       });
@@ -274,7 +289,7 @@ export class ArtifactTicketCases {
       );
 
       const matches = await world().tickets.forTicketRefs({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         refs,
         limit: 20,
       });

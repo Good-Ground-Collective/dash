@@ -12,7 +12,7 @@ import type { ArtifactLibrary } from '#src/artifacts/repositories/artifact-libra
 
 type LibraryArtifacts = Pick<
   InMemoryArtifacts,
-  'all' | 'versions' | 'historiesOf' | 'links'
+  'all' | 'versions' | 'historiesOf' | 'links' | 'workspaces'
 >;
 
 const inMemoryArtifactLibraryPropsSchema = z.object({
@@ -37,7 +37,7 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
     .record(z.string(), z.string())
     .default({})
     .describe(
-      'The agent session of each of the person’s tasks, by task id. A task not listed has none.',
+      'The agent session of each task, by task id. A task not listed has none.',
     ),
 });
 
@@ -57,7 +57,7 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
   }
 
   async list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage> {
-    const matching = (await this.shown(props.ownerUserId))
+    const matching = (await this.shown(props.workspaceId))
       .filter(
         ({ shown }) => props.kind === undefined || shown.kind === props.kind,
       )
@@ -104,10 +104,11 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
   }
 
   async find(props: {
-    ownerUserId: string;
+    workspaceId: string;
+    readerUserId: string;
     artifactId: string;
   }): Promise<ArtifactLibraryDetail | null> {
-    const found = (await this.shown(props.ownerUserId)).find(
+    const found = (await this.shown(props.workspaceId)).find(
       ({ artifact }) => artifact.id === props.artifactId,
     );
     if (found === undefined) {
@@ -122,12 +123,15 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
       history,
       reportedAt: found.position.reportedAt,
       reporterName: this.names[found.artifact.principalId] ?? '',
-      openQuestionId: this.artifacts.links.openQuestionOf(found.artifact.id),
+      openQuestionId:
+        this.owners[found.artifact.principalId] === props.readerUserId
+          ? this.artifacts.links.openQuestionOf(found.artifact.id)
+          : null,
     };
   }
 
-  /** The owner's artifacts that have an accepted version, newest accepted version first. */
-  private async shown(ownerUserId: string) {
+  /** The workspace's artifacts that have an accepted version, newest accepted version first. */
+  private async shown(workspaceId: string) {
     const rows = [];
     for (const artifact of this.artifacts.all()) {
       const versions = await this.artifacts.versions({
@@ -136,7 +140,7 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
       const shown = versions.findLast(({ status }) => status === 'accepted');
       if (
         shown !== undefined &&
-        this.owners[artifact.principalId] === ownerUserId
+        this.artifacts.workspaces.of(artifact.id) === workspaceId
       ) {
         rows.push({
           artifact,

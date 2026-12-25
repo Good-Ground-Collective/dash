@@ -32,6 +32,7 @@ const artifactCommentsHarnessPropsSchema = z.object({
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
+  colleagueCookie: z.string().min(1),
   otherCookie: z.string().min(1),
 });
 
@@ -41,7 +42,7 @@ export interface CommentsResponse {
   body: z.infer<typeof responseBodySchema>;
 }
 
-/** Mission Control with the artifact comment routes over in-memory records: Ada, signed in, owns one artifact, and Grace owns another. */
+/** Mission Control with the artifact routes over in-memory records. Ada, signed in, owns the agent that published two artifacts in the workspace she shares with Linus, and Grace's agent published one in another workspace. */
 export class ArtifactCommentsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly artifacts: InMemoryArtifacts;
@@ -49,6 +50,7 @@ export class ArtifactCommentsHarness {
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
+  readonly colleagueCookie: string;
   readonly otherCookie: string;
   readonly artifactId = ArtifactFixtures.ARTIFACT_ID;
   readonly graceArtifactId = ArtifactFixtures.OTHER_ARTIFACT_ID;
@@ -64,12 +66,18 @@ export class ArtifactCommentsHarness {
     this.published = parsed.published;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
+    this.colleagueCookie = parsed.colleagueCookie;
     this.otherCookie = parsed.otherCookie;
   }
 
   /** Ada's id. */
   get adaId(): string {
     return this.accounts.personIdOf({ email: 'ada@example.com' });
+  }
+
+  /** Linus's id. */
+  get linusId(): string {
+    return this.accounts.personIdOf({ email: 'linus@example.com' });
   }
 
   /** Sends a request as Ada from the web origin, with `headers` laid over those and any left `undefined` removed. */
@@ -140,22 +148,25 @@ export class ArtifactCommentsHarness {
   static async start(): Promise<ArtifactCommentsHarness> {
     const accounts = new ServiceAccountHarness();
     const cookie = await accounts.signIn({ email: 'ada@example.com' });
-    const otherCookie = await accounts.signIn({ email: 'grace@example.com' });
+    const colleagueCookie = await accounts.signIn({
+      email: 'linus@example.com',
+    });
+    const otherCookie = await accounts.memberOfAnotherWorkspace();
+    const ada = accounts.personIdOf({ email: 'ada@example.com' });
+    const linus = accounts.personIdOf({ email: 'linus@example.com' });
+    const grace = accounts.personIdOf({ email: 'grace@example.com' });
     const artifacts = new InMemoryArtifacts();
     const comments = new InMemoryArtifactComments({
       artifacts,
-      owners: {
-        [artifactPrincipals.first]: {
-          userId: accounts.personIdOf({ email: 'ada@example.com' }),
-          name: 'Ada',
-        },
-        [artifactPrincipals.second]: {
-          userId: accounts.personIdOf({ email: 'grace@example.com' }),
-          name: 'Grace',
-        },
-      },
+      authors: { [ada]: 'Ada', [linus]: 'Linus', [grace]: 'Grace' },
     });
-    await ArtifactCommentsHarness.seed(artifacts);
+    const [graceWorkspace] = await accounts.workspaces.listForPerson({
+      userId: grace,
+    });
+    await ArtifactCommentsHarness.seed({
+      artifacts,
+      otherWorkspaceId: z.string().parse(graceWorkspace?.id),
+    });
 
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
@@ -170,19 +181,29 @@ export class ArtifactCommentsHarness {
         artifacts,
         comments,
         liveEvents,
+        owners: {
+          [artifactPrincipals.first]: ada,
+          [artifactPrincipals.second]: grace,
+        },
       }),
       cookie,
+      colleagueCookie,
       otherCookie,
     });
   }
 
-  private static async seed(artifacts: InMemoryArtifacts): Promise<void> {
+  private static async seed(props: {
+    artifacts: InMemoryArtifacts;
+    otherWorkspaceId: string;
+  }): Promise<void> {
+    const { artifacts } = props;
     await artifacts.recordVersion(
       ArtifactFixtures.version(ArtifactFixtures.envelope(1)),
     );
     await artifacts.recordVersion(
       ArtifactFixtures.version(ArtifactFixtures.envelope(2), {
         principalId: artifactPrincipals.second,
+        workspaceId: props.otherWorkspaceId,
         artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
       }),
     );
@@ -199,8 +220,9 @@ export class ArtifactCommentsHarness {
     artifacts: InMemoryArtifacts;
     comments: InMemoryArtifactComments;
     liveEvents: InProcessLiveEvents;
+    owners: Record<string, string>;
   }): Promise<ZodFastifyInstance> {
-    const { accounts, artifacts, comments, liveEvents } = props;
+    const { accounts, artifacts, comments, liveEvents, owners } = props;
     return new HttpServer({
       config: {
         corsOrigins: [harnessWebOrigin],
@@ -218,10 +240,12 @@ export class ArtifactCommentsHarness {
           commenting: new PublishingArtifactCommenting({
             comments,
             liveEvents,
+            workspaces: accounts.workspaces,
           }),
           identity: accounts.auth.identity,
+          workspaces: accounts.workspaces,
           originVersions: new InMemoryArtifactOriginVersions(),
-          library: new InMemoryArtifactLibrary({ artifacts }),
+          library: new InMemoryArtifactLibrary({ artifacts, owners }),
           store: null,
           origin: null,
         }),

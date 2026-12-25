@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { ArtifactKind } from '#src/artifacts/contracts/artifact-records.ts';
 import type { ArtifactAudience } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import type { ArtifactVersionInput } from '#src/artifacts/repositories/artifacts/artifacts.ts';
@@ -17,6 +18,7 @@ export class GateArtifactVersions {
   }): ArtifactVersionInput {
     return {
       principalId: props.principalId,
+      workspaceId: foundingWorkspaceId,
       versionId: props.versionId,
       artifactId: props.artifactId,
       sessionId: AgentQuestionFixtures.SESSION,
