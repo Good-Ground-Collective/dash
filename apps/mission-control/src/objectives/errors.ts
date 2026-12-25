@@ -23,6 +23,8 @@ export class ObjectiveProjectsTokenUnreadableError extends Error {
 /** A Jira site's stored token no longer opens, as after the Jira token secret changed. Its owner adds the site again. */
 export class ObjectiveJiraCredentialsUnreadableError extends Error {
   override name = 'ObjectiveJiraCredentialsUnreadableError';
+  readonly statusCode = 422;
+  readonly code = 'JIRA_CREDENTIALS_UNREADABLE';
 
   constructor(props: { connectionId: string }) {
     super(
@@ -122,5 +124,73 @@ export class OverlayNotSavedError extends Error {
 
   constructor() {
     super('Postgres returned no overlay row from the upsert');
+  }
+}
+
+/**
+ * The connection is not one of the signed-in person's that Dash can list fields for, or doesn't
+ * exist: the same answer for both, so ids can't be probed.
+ */
+export class FieldMappingConnectionNotFoundError extends Error {
+  override name = 'FieldMappingConnectionNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'FIELD_MAPPING_CONNECTION_NOT_FOUND';
+
+  constructor(props: { connectionId: string }) {
+    super(`No connection ${props.connectionId} of yours`);
+  }
+}
+
+/** The login owns none of the Projects followed on the connection. */
+export class FieldMappingScopeNotFoundError extends Error {
+  override name = 'FieldMappingScopeNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'FIELD_MAPPING_SCOPE_NOT_FOUND';
+
+  constructor(props: { scope: string }) {
+    super(`You follow no Project that ${props.scope} owns`);
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. The tracker gave no usable list of fields. */
+export class FieldMappingFieldsUnreadableError extends Error {
+  override name = 'FieldMappingFieldsUnreadableError';
+  readonly statusCode = 502;
+  readonly code = 'FIELD_MAPPING_FIELDS_UNREADABLE';
+
+  constructor(props: { cause: unknown }) {
+    super('The tracker didn’t list its fields. Try again in a moment.', {
+      cause: props.cause,
+    });
+  }
+}
+
+/**
+ * A personal account's Projects need its owner's Projects token, which is missing or no longer
+ * accepted.
+ */
+export class FieldMappingProjectsTokenError extends Error {
+  override name = 'FieldMappingProjectsTokenError';
+  readonly statusCode = 422;
+  readonly code = 'FIELD_MAPPING_PROJECTS_TOKEN';
+
+  constructor(props: { cause: unknown }) {
+    super('Add a Projects token for this account to list its fields.', {
+      cause: props.cause,
+    });
+  }
+}
+
+/** The tracker's hourly budget is spent until `resetAt`. */
+export class FieldMappingRateLimitedError extends Error {
+  override name = 'FieldMappingRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'FIELD_MAPPING_RATE_LIMITED';
+
+  constructor(props: { resetAt: Date; cause: unknown }) {
+    super(
+      `The tracker’s rate limit is used up. Try again after ${props.resetAt.toISOString().slice(11, 16)} UTC.`,
+      { cause: props.cause },
+    );
   }
 }

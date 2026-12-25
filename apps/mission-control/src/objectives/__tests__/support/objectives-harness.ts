@@ -28,6 +28,10 @@ import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-m
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
+import {
+  type FieldMappingFields,
+  TrackedFieldMappingFields,
+} from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -60,7 +64,7 @@ export class ObjectivesHarness {
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
 
-  constructor() {
+  constructor(props: { fieldMapping?: FieldMappingFields } = {}) {
     const reporter = {
       principalId: agentId,
       ownerUserId: adaId,
@@ -70,6 +74,8 @@ export class ObjectivesHarness {
     this.artifactTickets.knowReporter(reporter);
     this.agentQuestions.knowReporter(reporter);
     this.module = new ObjectivesModule({
+      fieldMapping:
+        props.fieldMapping ?? new TrackedFieldMappingFields({ sources: [] }),
       artifacts: this.artifactTickets,
       artifactComments: this.artifactComments,
       agentQuestions: this.agentQuestions,

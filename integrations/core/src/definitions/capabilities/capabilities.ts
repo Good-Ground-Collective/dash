@@ -1,7 +1,10 @@
 import type { ActivityFeed } from '#src/contracts/activity-feed.ts';
 import type { CheckJobLogs } from '#src/contracts/check-job/check-job-logs.ts';
 import type { ConnectFlow } from '#src/contracts/connect-flow.ts';
-import type { CustomFieldReader } from '#src/contracts/custom-fields.ts';
+import type {
+  CustomFieldReader,
+  SiteFieldReader,
+} from '#src/contracts/custom-fields.ts';
 import type { FollowableProjects } from '#src/contracts/followable-projects/followable-projects.ts';
 import type { FollowableWorkSearch } from '#src/contracts/followable-work/followable-work.ts';
 import type { FollowedWorkTracker } from '#src/contracts/followed-work/followed-work-tracker.ts';
@@ -38,8 +41,20 @@ export const sourceControlCapability = new Capability<SourceControl>({
   name: 'source-control',
 });
 
+/**
+ * The mappable fields of Projects, read through an installation of the provider's app, for `owned`
+ * connections.
+ */
 export const customFieldsCapability = new Capability<CustomFieldReader>({
   name: 'custom-fields',
+});
+
+/**
+ * The mappable fields of a site, read with the email and API token a person gave for it, for
+ * `guest` connections.
+ */
+export const siteFieldsCapability = new Capability<SiteFieldReader>({
+  name: 'site-fields',
 });
 
 /** Installing and authorizing a provider's app, for `owned` connections. */

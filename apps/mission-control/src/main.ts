@@ -40,7 +40,6 @@ import { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
-import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { MissionControlModules } from '#src/mission-control-modules.ts';
 import { PlatformModule } from '#src/platform/module.ts';
@@ -110,7 +109,7 @@ const objectives = new ObjectivesModule({
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
   ...ObjectivesModule.storedIn({ database, config }),
-  tracking: ObjectiveTracking.on({ database, integrations, vaults }),
+  ...ObjectivesModule.trackedBy({ database, integrations, vaults }),
   liveEvents,
 });
 for (const handler of objectives.webhookHandlers) {

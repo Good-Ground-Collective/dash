@@ -1,16 +1,18 @@
 import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { RecordedJiraSite } from '#src/__tests__/support/recorded-jira-site.ts';
 import { roadmap, TrackerJira } from '#src/__tests__/support/tracker-jira.ts';
 import {
   JiraAccessRefusedError,
+  JiraRequestFailedError,
   JiraResponseUnreadableError,
 } from '#src/errors.ts';
 
 let jira: TrackerJira;
 
 afterEach(async () => {
-  await jira.stop();
+  await jira?.stop();
 });
 
 describe('HttpJiraFieldLookup names', () => {
@@ -96,5 +98,101 @@ describe('HttpJiraFieldLookup failures', () => {
     await expect(jira.fieldLookup().engineerFields()).rejects.toMatchObject({
       name: JiraResponseUnreadableError.name,
     });
+  });
+});
+
+const priorityField = {
+  id: 'priority',
+  name: 'Priority',
+  kind: 'choice',
+  options: ['Highest', 'High', 'Medium'],
+};
+const dueDate = { id: 'duedate', name: 'Due date', kind: 'date', options: [] };
+
+describe('HttpJiraFieldLookup mappable fields', () => {
+  it('lists Priority, select fields with their global options, Due date and custom dates', async () => {
+    const site = new RecordedJiraSite();
+
+    const fields = await site.lookup().mappableFields();
+
+    expect(fields).toEqual([
+      priorityField,
+      {
+        id: 'customfield_10',
+        name: 'Severity',
+        kind: 'choice',
+        options: ['Sev 1', 'Sev 2'],
+      },
+      {
+        id: 'customfield_11',
+        name: 'Frontend rank',
+        kind: 'choice',
+        options: ['Top'],
+      },
+      {
+        id: 'customfield_30',
+        name: 'Team urgency',
+        kind: 'choice',
+        options: ['Now'],
+      },
+      dueDate,
+      { id: 'customfield_20', name: 'Launch date', kind: 'date', options: [] },
+    ]);
+  });
+
+  it('keeps only what applies to a space, with the space’s own options', async () => {
+    const site = new RecordedJiraSite();
+
+    const fields = await site.lookup().mappableFields({ spaceKey: 'NBND' });
+
+    expect(fields).toEqual([
+      priorityField,
+      {
+        id: 'customfield_10',
+        name: 'Severity',
+        kind: 'choice',
+        options: ['Blocker'],
+      },
+      dueDate,
+      { id: 'customfield_20', name: 'Launch date', kind: 'date', options: [] },
+    ]);
+    expect(site.requested).not.toContain(
+      '/field/customfield_11/context/100/option?startAt=0',
+    );
+  });
+
+  it('fails for a space the site doesn’t have', async () => {
+    const site = new RecordedJiraSite();
+
+    await expect(
+      site.lookup().mappableFields({ spaceKey: 'NOPE' }),
+    ).rejects.toBeInstanceOf(JiraRequestFailedError);
+  });
+});
+
+describe('HttpJiraFieldLookup mappable fields without context access', () => {
+  it('keeps every field, without options, when Jira won’t show contexts to the person', async () => {
+    const site = new RecordedJiraSite({ contextStatus: 403 });
+
+    const fields = await site.lookup().mappableFields({ spaceKey: 'NBND' });
+
+    expect(fields.map(({ name, options }) => [name, options.length])).toEqual([
+      ['Priority', 3],
+      ['Severity', 0],
+      ['Frontend rank', 0],
+      ['Due date', 0],
+      ['Launch date', 0],
+    ]);
+    expect(
+      site.requested.filter((path) => path.includes('/context/')),
+    ).toHaveLength(1);
+  });
+
+  it('fails when the token is refused', async () => {
+    const site = new RecordedJiraSite({ contextStatus: 401 });
+
+    await expect(site.lookup().mappableFields()).rejects.toBeInstanceOf(
+      JiraAccessRefusedError,
+    );
   });
 });

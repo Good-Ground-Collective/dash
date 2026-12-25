@@ -22,7 +22,6 @@ import { GithubFeedModule } from '#src/github-feed/module.ts';
 import { MemoryModule } from '#src/memory/module.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
-import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
@@ -69,7 +68,7 @@ export class MissionControlHttpModules {
     }),
     overlays: this.sources.objectiveOverlays,
     ...ObjectivesModule.storedIn({ database: this.sources.database }),
-    tracking: ObjectiveTracking.on({
+    ...ObjectivesModule.trackedBy({
       database: this.sources.database,
       integrations: this.sources.integrations,
       vaults: this.sources.vaults,
