@@ -87,18 +87,18 @@ export class TrackerOwnsFieldError extends Error {
   }
 }
 
-/** The node id names no orphan of the signed-in person's. */
+/** The node id names no orphan of the active workspace's. */
 export class OrphanNotFoundError extends Error {
   override name = 'OrphanNotFoundError';
   readonly statusCode = 404;
   readonly code = 'ORPHAN_NOT_FOUND';
 
   constructor(props: { nodeId: string }) {
-    super(`No orphaned objective ${props.nodeId} of yours`);
+    super(`No orphaned objective ${props.nodeId} in this workspace`);
   }
 }
 
-/** Moving onto an objective that has its own overlay would overwrite what the person set there. */
+/** Moving onto an objective that has its own overlay would overwrite what the workspace set there. */
 export class OverlayAlreadyOnTargetError extends Error {
   override name = 'OverlayAlreadyOnTargetError';
   readonly statusCode = 409;

@@ -47,7 +47,7 @@ import {
  * `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside the tracker,
  * `GET /objectives/:id/activity`, which reads what the workspace's agents published and what
  * the person's agents ask for on its tickets, `GET /objectives/:id/detail`, which reads its description and Engineer,
- * and the person's orphaned overlays with the route that settles each.
+ * and the workspace's orphaned overlays with the route that settles each.
  */
 export class ObjectivesRoutes {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
@@ -93,10 +93,10 @@ export class ObjectivesRoutes {
         },
       },
       async (request) => {
-        const { userId, workspaceId } = await this.member(request);
+        const { workspaceId } = await this.member(request);
         const [connections, overlays] = await Promise.all([
           this.reader.recordsFor({ workspaceId }),
-          this.overlayRepository.listFor({ userId }),
+          this.overlayRepository.listFor({ workspaceId }),
         ]);
         return ObjectivesAssembly.assemble({
           connections,
@@ -140,7 +140,7 @@ export class ObjectivesRoutes {
       },
       async (request) =>
         this.lookup.read({
-          ...(await this.member(request)),
+          workspaceId: (await this.member(request)).workspaceId,
           id: request.params.id,
         }),
     );
@@ -182,7 +182,7 @@ export class ObjectivesRoutes {
       { schema: { response: { 200: orphanedObjectivesSchema } } },
       async (request) => ({
         orphans: await this.orphans.list({
-          userId: (await this.member(request)).userId,
+          workspaceId: (await this.member(request)).workspaceId,
         }),
       }),
     );

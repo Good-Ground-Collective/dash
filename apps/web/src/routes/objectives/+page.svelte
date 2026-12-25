@@ -41,7 +41,10 @@
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
-      definitions: [ObjectivesLiveEvents.SYNCED],
+      definitions: [
+        ObjectivesLiveEvents.SYNCED,
+        ObjectivesLiveEvents.OVERLAY_CHANGED,
+      ],
       refresh: () => invalidateAll(),
     }).start(),
   );

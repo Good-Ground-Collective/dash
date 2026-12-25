@@ -17,7 +17,11 @@ type Ordered = Pick<EpicObjective, 'id' | 'title' | 'priority' | 'dueDate'>;
  */
 export class ObjectivesAssembly {
   static assemble(props: {
-    connections: readonly ConnectionObjectives[];
+    connections: readonly (ConnectionObjectives & {
+      /** The overlays of the connection's own workspace, given by a reader of several workspaces. */
+      overlays?: ReadonlyMap<string, Overlay>;
+    })[];
+    /** The overlays of every connection that carries none of its own. */
     overlays: ReadonlyMap<string, Overlay>;
     statuses: readonly ObjectiveStatus[];
     now: Date;
@@ -27,7 +31,7 @@ export class ObjectivesAssembly {
       .flatMap((connection) =>
         ObjectiveRollup.initiatives({
           connection,
-          overlays: props.overlays,
+          overlays: connection.overlays ?? props.overlays,
           now: props.now,
         }),
       )

@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  adaId,
-  graceId,
-} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { graceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 Served.install();
 
 describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () => {
-  it('answers 404 to another person and leaves the orphan alone', async () => {
+  it('answers 404 to another workspace and leaves the orphan alone', async () => {
     const harness = await Served.synced();
     await Served.orphan(harness);
 
@@ -37,7 +35,10 @@ describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () 
       const list = harness.orphans.listFor.bind(harness.orphans);
       harness.orphans.listFor = async (props) => {
         const listed = await list(props);
-        harness.orphans.vanish({ userId: adaId, nodeId: 'PVT_gone' });
+        harness.orphans.vanish({
+          workspaceId: foundingWorkspaceId,
+          nodeId: 'PVT_gone',
+        });
         return listed;
       };
 
@@ -45,7 +46,9 @@ describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () 
 
       expect(response.statusCode).toBe(404);
       expect(response.json()).toMatchObject({ code: 'ORPHAN_NOT_FOUND' });
-      expect(harness.overlays.stored.has(`${adaId}/PVT_docs`)).toBe(false);
+      expect(
+        harness.overlays.stored.has(`${foundingWorkspaceId}/PVT_docs`),
+      ).toBe(false);
     },
   );
 });
@@ -76,7 +79,9 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent', () => {
       },
       droppedFields: [],
     });
-    expect([...harness.overlays.stored.keys()]).toEqual([`${adaId}/PVT_docs`]);
+    expect([...harness.overlays.stored.keys()]).toEqual([
+      `${foundingWorkspaceId}/PVT_docs`,
+    ]);
     expect(await Served.orphaned(harness)).toEqual([]);
   });
 
@@ -121,7 +126,9 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent onto an owned field'
       droppedFields: ['priority'],
       overlay: { id: 'E1', priority: null },
     });
-    expect(harness.overlays.stored.get(`${adaId}/E1`)?.priority).toBe(null);
+    expect(
+      harness.overlays.stored.get(`${foundingWorkspaceId}/E1`)?.priority,
+    ).toBe(null);
   });
 });
 

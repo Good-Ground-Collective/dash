@@ -3,15 +3,18 @@ import { describe, expect, it } from 'vitest';
 import {
   briefedPersonId,
   BriefingWorld,
+  otherPersonId,
   syncedAt,
 } from '#src/briefing/__tests__/support/briefing-world.ts';
 import {
   fixedNow,
   ObjectivesFixtures,
+  ownedId,
   personalId,
   otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('SourcedBriefingSnapshot objectives across workspaces', () => {
   it('holds an objective two of the person’s workspaces read once', async () => {
@@ -48,5 +51,54 @@ describe('SourcedBriefingSnapshot objectives across workspaces', () => {
       'acme',
       'beta',
     ]);
+  });
+});
+
+describe('SourcedBriefingSnapshot overlays across workspaces', () => {
+  it('gives each objective the overlay of the workspace whose copy was kept', async () => {
+    const world = await new BriefingWorld().storeObjectives();
+    world.join(otherWorkspaceId);
+    world.objectives.add(
+      ObjectivesFixtures.target({
+        connectionId: personalId,
+        workspaceId: otherWorkspaceId,
+        account: { login: 'beta', kind: 'organization' },
+      }),
+    );
+    await world.objectives.replace({
+      connectionId: personalId,
+      records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
+      truncated: false,
+      droppedKeys: [],
+      syncedAt,
+    });
+    await world.overlays.save({
+      workspaceId: foundingWorkspaceId,
+      userId: otherPersonId,
+      id: 'PVT_docs',
+      changes: { priority: 'P1' },
+    });
+    await world.overlays.save({
+      workspaceId: otherWorkspaceId,
+      userId: briefedPersonId,
+      id: 'PVT_docs',
+      changes: { priority: 'P3' },
+    });
+
+    const ours = await world.digest();
+    await world.objectives.recordFailure({
+      connectionId: ownedId,
+      error: 'Reading the tracker failed.',
+      attemptedAt: fixedNow,
+    });
+    const theirs = await world.digest();
+
+    expect(
+      [ours, theirs].map(({ objectives }) =>
+        objectives
+          .filter(({ title }) => title === 'Docs')
+          .map(({ priority }) => priority),
+      ),
+    ).toEqual([['P1'], ['P3']]);
   });
 });

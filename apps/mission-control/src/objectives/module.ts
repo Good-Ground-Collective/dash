@@ -132,8 +132,7 @@ const objectivesModulePropsSchema = z.object({
  * /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE
  * /objectives/status-stages` for the stages a workspace gives its trackers' statuses, `GET`/`PUT`/
  * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
- * and Jira space, and `GET /objectives/field-mapping/fields` for the fields a tracker offers to
- * map.
+ * and Jira space, and `GET /objectives/field-mapping/fields` for the fields a tracker offers to map.
  */
 export class ObjectivesModule
   implements
@@ -169,9 +168,7 @@ export class ObjectivesModule
     });
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,
-      orphans: new TrackedObjectiveOrphans({
-        orphans: props.orphans,
-      }),
+      orphans: new TrackedObjectiveOrphans({ orphans: props.orphans }),
       liveEvents: props.liveEvents,
     });
     this.webhookHandlers = objectiveWebhookEvents.map(
@@ -316,8 +313,10 @@ export class ObjectivesModule
       overlays: new TrackedObjectiveOverlays({
         reader: props.reader,
         overlays: props.overlays,
+        liveEvents: props.liveEvents,
       }),
       orphans: new TrackedObjectiveOrphanResolution({
+        liveEvents: props.liveEvents,
         orphans: props.orphans,
         overlays: props.overlays,
         reader: props.reader,

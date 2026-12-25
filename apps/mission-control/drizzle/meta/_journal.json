@@ -855,6 +855,13 @@
       "when": 1798235759843,
       "tag": "0124_artifact_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798237516854,
+      "tag": "0125_objective_overlay_workspaces",
+      "breakpoints": true
     }
   ]
 }
