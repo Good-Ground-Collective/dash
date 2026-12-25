@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
 import { HttpAgentSessions } from '#lib/agents/http-agent-sessions.ts';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import {
   type AuthPageLoadEvent,
@@ -17,7 +18,9 @@ export type AgentSessionsLoaderProps = z.input<
 >;
 
 export type AgentSessionsState =
-  { status: 'loaded'; sessions: AgentSession[] } | { status: 'failed' };
+  | { status: 'loaded'; sessions: AgentSession[] }
+  | { status: 'no-active-workspace' }
+  | { status: 'failed' };
 
 export interface AgentsPageData {
   agents: AgentSessionsState;
@@ -54,6 +57,12 @@ export class MissionControlAgentSessionsLoader implements AgentSessionsLoader {
     try {
       return { status: 'loaded', sessions: await reads.list() };
     } catch (error) {
+      if (
+        error instanceof MissionControlError &&
+        error.code === 'NO_ACTIVE_WORKSPACE'
+      ) {
+        return { status: 'no-active-workspace' };
+      }
       console.warn(
         `Mission Control did not list agent sessions: ${String(error)}`,
       );

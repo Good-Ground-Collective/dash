@@ -14,9 +14,10 @@ const drizzleAgentSessionUsageRepositoryPropsSchema = z.object({
 });
 
 export interface AgentSessionUsageRepository {
-  /** Keeps each sample as the reporting principal's usage for its session. A sample for an interval already held replaces it only when read later, so an exporter's retry changes nothing. Answers the totals of each session whose usage changed. */
+  /** Keeps each sample as the reporting principal's usage for its session, in its workspace. A sample for an interval already held replaces it only when read later, so an exporter's retry changes nothing. Answers the totals of each session whose usage changed. */
   record(props: {
     reportedBy: string;
+    workspaceId: string;
     samples: readonly AgentUsageSample[];
   }): Promise<AgentSessionUsageTotals[]>;
   /** Deletes all usage of each session, `(reportedBy, sessionId)`, whose latest change is before `cutoff`, and answers how many rows. A session with any row changed since keeps all of them. */
@@ -39,6 +40,7 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
 
   async record(props: {
     reportedBy: string;
+    workspaceId: string;
     samples: readonly AgentUsageSample[];
   }): Promise<AgentSessionUsageTotals[]> {
     const latest = DrizzleAgentSessionUsageRepository.latestPerInterval(
@@ -51,7 +53,11 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
     const written = await this.database.orm
       .insert(agentSessionUsageTable)
       .values(
-        latest.map((sample) => ({ ...sample, reportedBy: props.reportedBy })),
+        latest.map((sample) => ({
+          ...sample,
+          reportedBy: props.reportedBy,
+          workspaceId: props.workspaceId,
+        })),
       )
       .onConflictDoUpdate({
         target: [
@@ -63,6 +69,7 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
           agentSessionUsageTable.startTimeUnixNano,
         ],
         set: {
+          workspaceId: sql`excluded.workspace_id`,
           timeUnixNano: sql`excluded.time_unix_nano`,
           value: sql`excluded.value`,
           updatedAt: sql`now()`,

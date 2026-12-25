@@ -4,12 +4,12 @@ import type { z } from 'zod';
 
 import {
   fakeJiraAddressSchema,
-  type FakeJiraIssue,
   fakeJiraPropsSchema,
   type FakeJiraReply,
   type FakeJiraRequest,
   type FakeJiraSearchBody,
   fakeJiraSearchBodySchema,
+  type ServedFakeJiraIssue,
 } from '#src/__tests__/support/fake-jira-contracts.ts';
 
 const keyList = /\(([^)]*)\)/u;
@@ -34,7 +34,7 @@ export class FakeJira {
   missingKeyForm: 'issue-with-key' | 'value-for-field' = 'issue-with-key';
   /** Holds back the answer to the first request this long, in milliseconds. */
   firstRequestDelayMs = 0;
-  private readonly issues: FakeJiraIssue[];
+  private readonly issues: ServedFakeJiraIssue[];
   private readonly fields: z.output<typeof fakeJiraPropsSchema>['fields'];
   private readonly server: Server;
 
@@ -155,7 +155,7 @@ export class FakeJira {
     );
   }
 
-  private matching(jql: string): FakeJiraIssue[] {
+  private matching(jql: string): ServedFakeJiraIssue[] {
     const listed = this.listed(jql);
     if (jql.startsWith('key in')) {
       return this.issues.filter(({ key }) => listed.includes(key));
@@ -169,29 +169,39 @@ export class FakeJira {
     return this.issues.filter(({ key }) => idea?.implementedBy?.includes(key));
   }
 
-  private linksOf(issue: FakeJiraIssue) {
-    return (issue.links ?? []).flatMap(({ type, key }) => {
+  private linksOf(issue: ServedFakeJiraIssue) {
+    return (issue.links ?? []).flatMap((link) => {
+      const { type, key, inward, outward, direction } = link;
       const linked = this.issues.find((candidate) => candidate.key === key);
-      return linked === undefined
-        ? []
-        : [
-            {
-              type: { name: type },
-              inwardIssue: {
-                id: this.idOf(linked),
-                key,
-                fields: { issuetype: { name: linked.issueType } },
-              },
-            },
-          ];
+      if (linked === undefined) {
+        return [];
+      }
+
+      const end = {
+        id: this.idOf(linked),
+        key,
+        fields: { issuetype: { name: linked.issueType } },
+      };
+
+      return [
+        {
+          type: { name: type, inward, outward },
+          ...(direction === 'inward'
+            ? { inwardIssue: end }
+            : { outwardIssue: end }),
+        },
+      ];
     });
   }
 
-  private idOf(issue: FakeJiraIssue): string {
+  private idOf(issue: ServedFakeJiraIssue): string {
     return issue.id ?? String(50_000 + this.issues.indexOf(issue));
   }
 
-  private wire(props: { issue: FakeJiraIssue; asked: readonly string[] }) {
+  private wire(props: {
+    issue: ServedFakeJiraIssue;
+    asked: readonly string[];
+  }) {
     const { issue, asked } = props;
     const parent = this.issues.find(({ key }) => key === issue.parent);
     return {

@@ -18,6 +18,14 @@ export const shellIconPaths = {
   jira: 'M12 1.5 22.5 12 12 22.5 1.5 12zM12 8 8 12l4 4 4-4z',
   chevron: 'M2 10l3-3 7 7 7-7 3 3-10 10z',
   check: 'M2 13l3.5-3.5L10 14l8.5-8.5L22 9 10 21z',
+  overview: 'M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z',
+  mission:
+    'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM5.5 12a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0zM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z',
+  work: 'M3 3h5v18H3zM9.5 3h5v12h-5zM16 3h5v15h-5z',
+  notes: 'M4 2h11l5 5v15H4zM7.5 10.5h9v2.2h-9zM7.5 15h9v2.2h-9z',
+  pause: 'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z',
+  resume: 'M7 3.5 20 12 7 20.5z',
+  stop: 'M5 5h14v14H5z',
 } as const;
 
 export type ShellIconName = keyof typeof shellIconPaths;

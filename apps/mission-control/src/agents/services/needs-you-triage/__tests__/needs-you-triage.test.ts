@@ -1,6 +1,9 @@
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sessionId } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import {
+  sessionId,
+  everyFoundingSessionFilter,
+} from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
   ReporterOwners,
@@ -38,9 +41,9 @@ describe('Needs you owner lookup', () => {
       questions: new RecordedSessionQuestions(),
     });
     await scenario.hear({ seq: 1 });
-    const [working] = await scenario.records.listUpdatedSince({
-      since: new Date(0),
-    });
+    const [working] = await scenario.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     if (working === undefined) throw new Error('Missing session');
     const unchanged = await triage.triage({
       state: working,
@@ -55,9 +58,9 @@ describe('Needs you owner lookup', () => {
       status: 'question',
       question: { text: 'Which?' },
     });
-    const [question] = await scenario.records.listUpdatedSince({
-      since: new Date(0),
-    });
+    const [question] = await scenario.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     if (question === undefined) throw new Error('Missing session');
     const changed = await triage.triage({ state: question, transaction: null });
     expect(find).not.toHaveBeenCalled();
@@ -204,9 +207,9 @@ describe('Needs you triage session questions', () => {
       // SAFETY: the in-memory repositories ignore the transaction handle, so an empty object stands for it.
       const transaction = {} as DatabaseExecutor;
       await rig.scenario.hear({ seq: 1, status });
-      const [state] = await rig.scenario.records.listUpdatedSince({
-        since: new Date(0),
-      });
+      const [state] = await rig.scenario.records.listUpdatedSince(
+        everyFoundingSessionFilter,
+      );
       if (state === undefined) throw new Error('Missing session');
 
       const outcome = await rig.triage.triage({ state, transaction });

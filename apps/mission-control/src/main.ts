@@ -148,6 +148,7 @@ const sessionQuestions = StoredSessionQuestions.on({ database, liveEvents });
 const agents = new AgentsModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
+  workspaces: workspaces.workspaces,
   heartbeatRepository: new DrizzleAgentHeartbeatRepository({ database }),
   sessionRepository: agentSessions,
   usageRepository: new DrizzleAgentSessionUsageRepository({ database }),

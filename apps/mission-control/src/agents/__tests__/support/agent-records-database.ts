@@ -16,6 +16,9 @@ import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const agentRecordsDatabasePropsSchema = z.object({ url: z.url() });
 
@@ -25,9 +28,12 @@ export const reporterIds = {
   other: '00000000-0000-4000-8000-0000000000b2',
 } as const;
 
+/** A second workspace, whose members must never see the founding workspace's sessions. */
+export const otherWorkspaceId = '00000000-0000-4000-8000-00000000000b';
+
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
- * never reset each other's rows. It holds the principals that report, and no heartbeats or
+ * never reset each other's rows. It holds two workspaces, the principals that report, and no heartbeats or
  * session state, after each reset.
  */
 export class AgentRecordsDatabase {
@@ -66,6 +72,11 @@ export class AgentRecordsDatabase {
     await orm
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(reporterIds)));
+    await SeededFoundingWorkspace.in(this.database);
+    await orm
+      .insert(workspaceTable)
+      .values({ id: otherWorkspaceId, name: 'Another workspace' })
+      .onConflictDoNothing();
     await orm.insert(userTable).values([
       {
         id: reporterIds.bench,
@@ -133,6 +144,7 @@ export class AgentRecordsDatabase {
       reporterName: 'seth-laptop',
       benchId: 'studio-mac',
       reportedBy: reporterIds.bench,
+      workspaceId: foundingWorkspaceId,
       hue: 'blue',
       ...reporter,
       message: AgentHeartbeatFixtures.message(payload),

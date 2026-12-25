@@ -17,6 +17,7 @@ export class AgentHeartbeatRows {
       reporterName: record.reporterName,
       benchId: record.benchId,
       reportedBy: record.reportedBy,
+      workspaceId: record.workspaceId,
       sessionId: payload.sessionId,
       seq: payload.seq,
       agentId: payload.agentId ?? null,

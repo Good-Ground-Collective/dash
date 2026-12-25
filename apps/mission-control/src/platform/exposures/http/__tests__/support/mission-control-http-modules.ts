@@ -108,9 +108,14 @@ export class MissionControlHttpModules {
     principals: this.sources.servicePrincipals,
     liveEvents: this.sources.liveEvents,
   });
+  private readonly workspaces = WorkspacesModule.on({
+    database: this.sources.database,
+    auth: this.sources.auth,
+  });
   private readonly agents = new AgentsModule({
     authentication: this.sources.auth.agentAuthentication,
     identity: this.sources.auth.identity,
+    workspaces: this.workspaces.workspaces,
     heartbeatRepository: new DrizzleAgentHeartbeatRepository({
       database: this.sources.database,
     }),
@@ -219,10 +224,7 @@ export class MissionControlHttpModules {
       servicePrincipals: this.sources.servicePrincipals,
       connectionRepository: this.sources.connectionRepository,
       auth: this.sources.auth,
-      workspaces: WorkspacesModule.on({
-        database: this.sources.database,
-        auth: this.sources.auth,
-      }),
+      workspaces: this.workspaces,
       agents: this.agents,
       agentProfiles: this.agentProfiles,
       benches: this.benches,

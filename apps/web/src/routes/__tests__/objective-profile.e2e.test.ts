@@ -28,15 +28,12 @@ test.afterEach(async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('the header names the engineer beside the source label, which keeps its text', async () => {
+test('the header names the engineer', async () => {
   await page.goto('/objectives/PVT_launch');
 
   const engineer = page.locator('[data-part="objective-engineer"]');
   await expect(engineer).toHaveText(/Grace Hopper/u);
   await expect(engineer).not.toContainText('from the idea');
-  await expect(page.locator('[data-part="objective-source"]')).toHaveText(
-    'GitHub Project',
-  );
 });
 
 test('an objective with no engineer says so and shows no description', async () => {
@@ -65,13 +62,12 @@ test('a Jira epic that took its idea’s engineer says so in muted text', async 
   await objectives.scenario('populated');
 });
 
-test('an objective whose detail read fails still shows its header and source, with no engineer row or description', async () => {
+test('an objective whose detail read fails still shows its header, with no engineer row or description', async () => {
   await page.goto('/objectives/E_billing');
 
   await expect(
     page.getByRole('heading', { name: 'Billing page' }),
   ).toBeVisible();
-  await expect(page.locator('[data-part="objective-source"]')).toBeVisible();
   await expect(page.locator('[data-part="objective-engineer"]')).toHaveCount(0);
   await expect(page.getByText('No engineer')).toHaveCount(0);
   await expect(page.locator('[data-part="objective-description"]')).toHaveCount(

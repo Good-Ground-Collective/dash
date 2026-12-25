@@ -124,7 +124,7 @@ for (const viewport of [
   });
 
   test(`lists notes of a closed objective at ${viewport.name} pixels`, async () => {
-    await open(`/objectives/${notesClosedInitiativeId}`);
+    await open(`/objectives/${notesClosedInitiativeId}?tab=notes`);
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Private beta' }),
@@ -197,13 +197,13 @@ for (const viewport of [
 
     await notes.region().getByLabel('Problem area').selectOption('prompt');
 
-    await expect(page).toHaveURL(/\?area=prompt$/u);
+    await expect(page).toHaveURL(/\?tab=notes&area=prompt$/u);
     await expect(problems).toHaveCount(1);
     await expect(notes.note(noteIds.promptProblem)).toBeVisible();
 
     await page.reload();
 
-    await expect(page).toHaveURL(/\?area=prompt$/u);
+    await expect(page).toHaveURL(/\?tab=notes&area=prompt$/u);
     await expect(problems).toHaveCount(1);
     await expect(notes.region().getByLabel('Problem area')).toHaveValue(
       'prompt',

@@ -40,13 +40,29 @@ export const fakeJiraIssueSchema = z.object({
       'Custom field values by field id. An empty array is an empty people field.',
     ),
   links: z
-    .array(z.object({ type: z.string(), key: z.string() }))
+    .array(
+      z.object({
+        type: z.string(),
+        key: z.string(),
+        inward: z.string().default('relates to'),
+        outward: z.string().default('relates to'),
+        direction: z
+          .enum(['inward', 'outward'])
+          .default('inward')
+          .describe(
+            'Which end the linked issue, the one with `key`, is served as. Inward serves it as the `inwardIssue`, so under a Blocks type it blocks the issue showing the link; outward serves it as the `outwardIssue`.',
+          ),
+      }),
+    )
     .optional()
     .describe('Issue links this issue shows, each to the issue with that key.'),
 });
 
-/** A synthetic Jira issue, as the fake serves it. */
+/** A synthetic Jira issue, as a test writes it. */
 export type FakeJiraIssue = z.input<typeof fakeJiraIssueSchema>;
+
+/** A synthetic Jira issue with its defaults filled in, as the fake serves it. */
+export type ServedFakeJiraIssue = z.output<typeof fakeJiraIssueSchema>;
 
 export const fakeJiraReplySchema = z.object({
   status: z.number(),

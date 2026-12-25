@@ -5,7 +5,7 @@ import { MissionPageDriver } from './support/objectives/mission/mission-page-dri
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
-const initiativePath = '/objectives/PVT_launch';
+const initiativePath = '/objectives/PVT_launch?tab=mission';
 
 test.describe.configure({ mode: 'serial' });
 

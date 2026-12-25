@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
+import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { BriefingDraft } from '#src/briefing/contracts/briefing-draft.ts';
 import {
@@ -74,18 +76,14 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     previousBriefingAt: Date | null;
   }): Promise<BriefingSnapshotDigest> {
     const { userId, now, previousBriefingAt } = props;
-    const [objectiveRecords, overlays, githubRecords, states, principals] =
+    const [objectiveRecords, overlays, githubRecords, principals] =
       await Promise.all([
         this.objectives.recordsFor({ connectedBy: userId }),
         this.overlays.listFor({ userId }),
         this.github.recordsFor({ connectedBy: userId }),
-        this.sessions.listUpdatedSince({
-          since: new Date(
-            now.getTime() - briefingLimits.agentWindowMilliseconds,
-          ),
-        }),
         this.principals.listOwnedBy({ ownerUserId: userId }),
       ]);
+    const states = await this.sessionStatesOf({ principals, now });
 
     const objectives = ObjectivesAssembly.assemble({
       connections: objectiveRecords,
@@ -123,6 +121,26 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     return briefingSnapshotSchema.parse(
       BriefingFit.digest({ draft, takenAt: now.toISOString(), counts }),
     );
+  }
+
+  /** Session state in every workspace the person's service accounts report to. */
+  private async sessionStatesOf(props: {
+    principals: readonly ServicePrincipal[];
+    now: Date;
+  }): Promise<AgentSessionState[]> {
+    const since = new Date(
+      props.now.getTime() - briefingLimits.agentWindowMilliseconds,
+    );
+    const workspaceIds = new Set(
+      props.principals.map((principal) => principal.workspaceId),
+    );
+
+    const states = await Promise.all(
+      [...workspaceIds].map((workspaceId) =>
+        this.sessions.listUpdatedSince({ since, workspaceId }),
+      ),
+    );
+    return states.flat();
   }
 
   private static changesSince(props: {

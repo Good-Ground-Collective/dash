@@ -47,22 +47,25 @@ test('the panel renders from the mission chat before any snapshot arrives', asyn
     `/tasks/${missionChatThreadId}`,
   );
   await expect(mission.region()).not.toContainText('reported');
-  await expect(row.getByRole('button', { name: 'Resume' })).toHaveCount(0);
+  await expect(
+    mission.headerControls().getByRole('button', { name: 'Resume' }),
+  ).toHaveCount(0);
 });
 
 test('Pause and Resume post to the task and swap places', async () => {
   await mission.setChat('running');
   await page.goto(epicPath);
   const row = mission.chatRow();
+  const controls = mission.headerControls();
 
-  await row.getByRole('button', { name: 'Pause' }).click();
+  await controls.getByRole('button', { name: 'Pause' }).click();
   await expect(row).toContainText('Paused');
-  await expect(row.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  await expect(controls.getByRole('button', { name: 'Pause' })).toHaveCount(0);
   expect(await mission.controlsReceived()).toEqual([`${taskPath}/pause`]);
 
-  await row.getByRole('button', { name: 'Resume' }).click();
+  await controls.getByRole('button', { name: 'Resume' }).click();
   await expect(row).toContainText('Running');
-  await expect(row.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(controls.getByRole('button', { name: 'Pause' })).toBeVisible();
   expect(await mission.controlsReceived()).toEqual([
     `${taskPath}/pause`,
     `${taskPath}/resume`,
@@ -77,16 +80,16 @@ test('Stop confirms, posts to the task’s stop, and shows Stopping with no cont
   await expect(page.getByText('Stop mission', { exact: true })).toBeHidden();
   await expect(mission.reportedStop()).toHaveCount(0);
 
-  await row.locator('summary', { hasText: 'Stop' }).click();
-  await row.getByRole('button', { name: 'Cancel' }).click();
+  const controls = mission.headerControls();
+  await controls.locator('summary', { hasText: 'Stop' }).click();
+  await controls.getByRole('button', { name: 'Cancel' }).click();
   expect(await mission.controlsReceived()).toEqual([]);
 
-  await row.locator('summary', { hasText: 'Stop' }).click();
-  await row.getByRole('button', { name: 'Stop mission' }).click();
+  await controls.locator('summary', { hasText: 'Stop' }).click();
+  await controls.getByRole('button', { name: 'Stop mission' }).click();
 
   await expect(row).toContainText('Stopping');
-  await expect(row.getByRole('button')).toHaveCount(0);
-  await expect(row.locator('summary')).toHaveCount(0);
+  await expect(controls).toHaveCount(0);
   expect(await mission.controlsReceived()).toEqual([`${taskPath}/stop`]);
 });
 
@@ -98,10 +101,46 @@ test('an ended mission keeps its final state and chat link, and the reported mis
   const row = mission.chatRow();
   await expect(row).toContainText('Cancelled');
   await expect(row.getByRole('link', { name: 'Open chat' })).toBeVisible();
-  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(
+    mission.headerControls().getByRole('button', { name: /Pause|Resume/u }),
+  ).toHaveCount(0);
+  await expect(
+    mission.headerControls().locator('summary', { hasText: 'Stop' }),
+  ).toHaveCount(0);
   await expect(mission.reportedStop()).toBeVisible();
   await expect(mission.region()).toContainText('reported 1 minute ago');
 });
+
+for (const javaScriptEnabled of [true, false]) {
+  test(`Pause and Stop from another tab stay on it with JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    await mission.setMission('running');
+    await mission.setChat('running');
+    const context = await browser.newContext({
+      baseURL: baseURL ?? '',
+      javaScriptEnabled,
+      storageState: await page.context().storageState(),
+    });
+    const sent = await context.newPage();
+    const controls = sent.locator('[data-part="objective-actions"]');
+    const current = sent.getByRole('link', { name: /^Work/u });
+    await sent.goto('/objectives/E_passkeys?tab=work');
+
+    await controls.getByRole('button', { name: 'Pause' }).click();
+    await expect(
+      controls.getByRole('button', { name: 'Resume' }),
+    ).toBeVisible();
+    await expect(current).toHaveAttribute('aria-current', 'page');
+
+    await controls.locator('summary', { hasText: 'Stop' }).click();
+    await controls.getByRole('button', { name: 'Stop mission' }).click();
+    await expect(controls).toHaveCount(0);
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await context.close();
+  });
+}
 
 const looks = [desktop, phone].flatMap((size) =>
   (['light', 'dark'] as const).map((colorScheme) => ({ size, colorScheme })),
@@ -136,13 +175,26 @@ for (const { size, colorScheme } of looks) {
       expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
       if (state !== 'running' && state !== 'paused') continue;
 
-      const stop = row.locator('summary', { hasText: 'Stop' });
-      if (size === phone) await TapTargets.expectTallEnough(stop);
-      const left = await pill.boundingBox();
-      const right = await stop.boundingBox();
-      const link = await row.getByRole('link').boundingBox();
-      expect(left?.x ?? 0).toBeLessThan(right?.x ?? 0);
-      expect(link?.y ?? 0).toBeLessThan(right?.y ?? 0);
+      const controls = mission.headerControls();
+      const stop = controls.locator('summary', { hasText: 'Stop' });
+      const pause = controls.getByRole('button', {
+        name: state === 'paused' ? 'Resume' : 'Pause',
+      });
+      const first = await pause.boundingBox();
+      const last = await stop.boundingBox();
+      expect(last?.y, 'the controls share one row').toBe(first?.y);
+      expect(last?.x ?? 0).toBeGreaterThan(first?.x ?? 0);
+      if (size === phone) {
+        await TapTargets.expectTallEnough(stop);
+        await TapTargets.expectTallEnough(pause);
+        await expect(stop.getByText('Stop')).toBeHidden();
+        await expect(pause.getByText(/Pause|Resume/u)).toBeHidden();
+        await stop.click();
+        await expect(
+          controls.getByRole('button', { name: 'Stop mission' }),
+        ).toBeInViewport({ ratio: 1 });
+        expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+      }
     }
   });
 }

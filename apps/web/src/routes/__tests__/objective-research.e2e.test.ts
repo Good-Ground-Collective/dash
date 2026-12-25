@@ -23,7 +23,7 @@ class Research {
   }
 
   static async open(objectiveId: string): Promise<void> {
-    await page.goto(`/objectives/${objectiveId}`);
+    await page.goto(`/objectives/${objectiveId}?tab=work`);
     await briefing.listening();
   }
 
@@ -87,8 +87,38 @@ test('a refused question keeps what was typed and says why', async () => {
   await expect(section.getByLabel('Question')).toHaveValue(
     'Which passkey library fits?',
   );
-  await expect(page).toHaveURL(/\/objectives\/E_passkeys$/u);
+  await expect(page).toHaveURL(/\/objectives\/E_passkeys\?tab=work$/u);
 
+  await Research.setDefaultBench('30000000-0000-4000-8000-000000000001');
+});
+
+test('without JavaScript the box opens and a refused question comes back to the Work tab', async ({
+  browser,
+  baseURL,
+}) => {
+  await Research.setDefaultBench(null);
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const plain = await context.newPage();
+  await plain.goto('/objectives/E_passkeys?tab=work');
+  const section = plain.getByRole('region', { name: 'Research', exact: true });
+
+  await section.getByRole('button', { name: 'Research this' }).click();
+  await section.getByLabel('Question').fill('Which passkey library fits?');
+  await section.getByRole('button', { name: 'Ask', exact: true }).click();
+
+  await expect(section.getByRole('alert')).toContainText('Choose a bench');
+  await expect(section.getByLabel('Question')).toHaveValue(
+    'Which passkey library fits?',
+  );
+  await expect(plain.getByRole('link', { name: /^Work/u })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await context.close();
   await Research.setDefaultBench('30000000-0000-4000-8000-000000000001');
 });
 

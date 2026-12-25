@@ -17,6 +17,7 @@ import type {
   AgentHeartbeatWorkspace,
 } from '#src/agents/contracts/agent-heartbeat.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** Each v1 heartbeat an agent reported with a service account key, kept for 30 days. Kept when the account is revoked. A `(sessionId, seq)` is unique per reporting principal, so one key can never collide with another's. */
 export const agentHeartbeatTable = pgTable(
@@ -44,6 +45,9 @@ export const agentHeartbeatTable = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
   },
   (table) => [
     index('agent_heartbeat_reporter_name_received_at_idx').on(
@@ -51,6 +55,7 @@ export const agentHeartbeatTable = pgTable(
       table.receivedAt,
     ),
     index('agent_heartbeat_received_at_idx').on(table.receivedAt),
+    index('agent_heartbeat_workspace_id_idx').on(table.workspaceId),
     uniqueIndex('agent_heartbeat_reported_by_session_id_seq_idx').on(
       table.reportedBy,
       table.sessionId,

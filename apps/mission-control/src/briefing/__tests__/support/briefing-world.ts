@@ -79,13 +79,14 @@ export class BriefingWorld {
     id: string;
     benchId: string;
     ownerUserId?: string;
+    workspaceId?: string;
   }): Promise<void> {
     await this.principals.create({
       id: props.id,
       email: `svc-${props.id}@service.invalid`,
       name: props.benchId,
       ownerUserId: props.ownerUserId ?? briefedPersonId,
-      workspaceId: foundingWorkspaceId,
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
       benchId: props.benchId,
       agentName: null,
       description: `The ${props.benchId} desk`,
