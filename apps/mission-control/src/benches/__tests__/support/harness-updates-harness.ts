@@ -94,6 +94,7 @@ export class HarnessUpdatesHarness {
     });
     this.records.addBench({
       principalId: created.serviceAccount.id,
+      workspaceId: foundingWorkspaceId,
       benchId: 'studio-mac',
       name: studioMac.name,
     });

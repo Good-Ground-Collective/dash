@@ -4,8 +4,7 @@ import { AgentIdentityCapture } from './support/agent-profiles/agent-identity-ca
 import { desktop, phone } from './support/layout/tap-targets.ts';
 import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
-import { ObjectiveDetailCapture } from './support/visual/objective-detail-capture.ts';
-import { ObjectiveMissionCapture } from './support/visual/objective-mission-capture.ts';
+import { ObjectiveCaptures } from './support/visual/objectives/objective-captures.ts';
 import { PullReviewCapture } from './support/visual/pull-review-capture.ts';
 import { QuestionStudioCapture } from './support/visual/question-studio-capture.ts';
 import { sampleAccounts } from './support/visual/sample-accounts.ts';
@@ -13,6 +12,7 @@ import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
 import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
+import { StatusMappingCapture } from '#support/visual/status-mapping/status-mapping-capture.ts';
 import { WorkspaceMenuCapture } from './support/workspaces/workspace-menu-capture.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -242,6 +242,7 @@ for (const theme of themes) {
     test(`${theme} ${mode}: objective detail and question studio`, async ({
       page,
     }, testInfo) => {
+      test.slow();
       await page.request.post(`${missionControl}/api/auth/__stub/reset`);
       await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
       await page.request.post(`${missionControl}/api/auth/appearance/update`, {
@@ -253,10 +254,10 @@ for (const theme of themes) {
         name: `${theme}-${mode}`,
         testInfo,
       };
-      await ObjectiveDetailCapture.capture(capture);
-      await ObjectiveMissionCapture.capture(capture);
+      await ObjectiveCaptures.capture(capture);
       await QuestionStudioCapture.capture(capture);
       await SidebarStartCapture.capture({ ...capture, theme, mode });
+      await StatusMappingCapture.capture(capture);
       await WorkspaceMenuCapture.capture({ ...capture, theme, mode });
     });
 

@@ -1,4 +1,4 @@
-import { asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -23,10 +23,13 @@ export interface BenchStateRepository {
     reportedAt: Date;
     change: BenchStateChange;
   }): Promise<BenchState>;
-  /** The bench with this id, or `null` when no bench account has it. A bench that never reported answers with empty state. */
-  find(props: { benchId: string }): Promise<BenchState | null>;
-  /** Every bench account, by bench id. */
-  list(): Promise<BenchState[]>;
+  /** The workspace's bench with this id, or `null` when the workspace has no bench account with it. A bench that never reported answers with empty state. */
+  find(props: {
+    workspaceId: string;
+    benchId: string;
+  }): Promise<BenchState | null>;
+  /** Every bench account of the workspace, by bench id. */
+  list(props: { workspaceId: string }): Promise<BenchState[]>;
 }
 
 export class DrizzleBenchStateRepository implements BenchStateRepository {
@@ -63,16 +66,27 @@ export class DrizzleBenchStateRepository implements BenchStateRepository {
     return BenchStateRows.state(row);
   }
 
-  async find(props: { benchId: string }): Promise<BenchState | null> {
+  async find(props: {
+    workspaceId: string;
+    benchId: string;
+  }): Promise<BenchState | null> {
     const [row] = await this.select().where(
-      eq(serviceProfileTable.benchId, props.benchId),
+      and(
+        eq(serviceProfileTable.workspaceId, props.workspaceId),
+        eq(serviceProfileTable.benchId, props.benchId),
+      ),
     );
     return row === undefined ? null : BenchStateRows.state(row);
   }
 
-  async list(): Promise<BenchState[]> {
+  async list(props: { workspaceId: string }): Promise<BenchState[]> {
     const rows = await this.select()
-      .where(isNotNull(serviceProfileTable.benchId))
+      .where(
+        and(
+          eq(serviceProfileTable.workspaceId, props.workspaceId),
+          isNotNull(serviceProfileTable.benchId),
+        ),
+      )
       .orderBy(asc(serviceProfileTable.benchId));
     return rows.map((row) => BenchStateRows.state(row));
   }

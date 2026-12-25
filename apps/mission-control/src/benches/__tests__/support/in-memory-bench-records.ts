@@ -3,6 +3,7 @@ import type {
   BenchMetricSample,
 } from '#src/benches/contracts/bench-metrics.ts';
 import type {
+  BenchInfoPayload,
   BenchState,
   BenchStateChange,
 } from '#src/benches/contracts/bench-state.ts';
@@ -10,6 +11,11 @@ import { BenchRollupBuckets } from '#src/benches/definitions/bench-rollup-bucket
 import type { BenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
 import type { BenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+
+interface KnownBench {
+  workspaceId: string;
+  benchId: string;
+}
 
 interface StoredSample {
   principalId: string;
@@ -32,16 +38,20 @@ export class InMemoryBenchRecords
   readonly samples: StoredSample[] = [];
   readonly rollups: StoredRollup[] = [];
   private readonly states = new Map<string, BenchState>();
-  private readonly principals = new Map<string, string>();
+  private readonly benches = new Map<string, KnownBench>();
 
-  /** Makes `principalId` the bench account `benchId`, with no state yet. */
+  /** Makes `principalId` the workspace's bench account `benchId`, with no state yet. */
   addBench(props: {
     principalId: string;
+    workspaceId: string;
     benchId: string;
     name: string;
   }): void {
-    this.principals.set(props.principalId, props.benchId);
-    this.states.set(props.benchId, {
+    this.benches.set(props.principalId, {
+      workspaceId: props.workspaceId,
+      benchId: props.benchId,
+    });
+    this.states.set(props.principalId, {
       benchId: props.benchId,
       name: props.name,
       hue: 'neutral',
@@ -52,14 +62,27 @@ export class InMemoryBenchRecords
     });
   }
 
-  /** The principal that holds bench `benchId`. */
-  principalOf(benchId: string): string {
-    for (const [principalId, known] of this.principals) {
-      if (known === benchId) {
-        return principalId;
-      }
+  /** `addBench`, for a bench that has already reported `info`. */
+  async addReportingBench(
+    props: Parameters<InMemoryBenchRecords['addBench']>[0] & {
+      info: BenchInfoPayload;
+    },
+  ): Promise<void> {
+    this.addBench(props);
+    await this.update({
+      principalId: props.principalId,
+      reportedAt: new Date(),
+      change: { info: props.info },
+    });
+  }
+
+  /** The principal that holds the workspace's bench `benchId`. */
+  principalOf(props: KnownBench): string {
+    const principalId = this.holderOf(props);
+    if (principalId === undefined) {
+      throw new TypeError(`No bench called ${props.benchId}`);
     }
-    throw new TypeError(`No bench called ${benchId}`);
+    return principalId;
   }
 
   async update(props: {
@@ -67,8 +90,7 @@ export class InMemoryBenchRecords
     reportedAt: Date;
     change: BenchStateChange;
   }): Promise<BenchState> {
-    const benchId = this.principals.get(props.principalId) ?? '';
-    const state = this.states.get(benchId);
+    const state = this.states.get(props.principalId);
     if (state === undefined) {
       throw new TypeError(`No bench for principal ${props.principalId}`);
     }
@@ -77,18 +99,23 @@ export class InMemoryBenchRecords
       ...props.change,
       lastReportedAt: props.reportedAt.toISOString(),
     };
-    this.states.set(benchId, updated);
+    this.states.set(props.principalId, updated);
     return updated;
   }
 
-  async find(props: { benchId: string }): Promise<BenchState | null> {
-    return this.states.get(props.benchId) ?? null;
+  async find(props: KnownBench): Promise<BenchState | null> {
+    const principalId = this.holderOf(props) ?? '';
+    return this.states.get(principalId) ?? null;
   }
 
-  async list(): Promise<BenchState[]> {
-    return [...this.states.values()].sort((a, b) =>
-      a.benchId.localeCompare(b.benchId),
-    );
+  async list(props: { workspaceId: string }): Promise<BenchState[]> {
+    return [...this.states]
+      .filter(
+        ([principalId]) =>
+          this.benches.get(principalId)?.workspaceId === props.workspaceId,
+      )
+      .map(([, state]) => state)
+      .sort((a, b) => a.benchId.localeCompare(b.benchId));
   }
 
   async record(props: {
@@ -114,14 +141,16 @@ export class InMemoryBenchRecords
   }
 
   async listBetween(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     until: Date;
   }): Promise<BenchMetricSample[]> {
+    const principalId = this.holderOf(props);
     return this.samples
       .filter(
         (stored) =>
-          this.principals.get(stored.principalId) === props.benchId &&
+          stored.principalId === principalId &&
           Date.parse(stored.sample.sampledAt) >= props.from.getTime() &&
           Date.parse(stored.sample.sampledAt) <= props.until.getTime(),
       )
@@ -164,14 +193,16 @@ export class InMemoryBenchRecords
   }
 
   async listStartingBetween(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     before: Date;
   }): Promise<BenchMetricRollup[]> {
+    const principalId = this.holderOf(props);
     return this.rollups
       .filter(
         (stored) =>
-          this.principals.get(stored.principalId) === props.benchId &&
+          stored.principalId === principalId &&
           Date.parse(stored.rollup.bucketStart) >= props.from.getTime() &&
           Date.parse(stored.rollup.bucketStart) < props.before.getTime(),
       )
@@ -185,6 +216,14 @@ export class InMemoryBenchRecords
       (stored) =>
         Date.parse(stored.rollup.bucketStart) < props.cutoff.getTime(),
     );
+  }
+
+  private holderOf(props: KnownBench): string | undefined {
+    return [...this.benches].find(
+      ([, known]) =>
+        known.workspaceId === props.workspaceId &&
+        known.benchId === props.benchId,
+    )?.[0];
   }
 
   private writeRollup(window: { principalId: string; start: Date }): void {

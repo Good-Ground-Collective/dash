@@ -4,7 +4,10 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
-import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import type {
+  MissionCover,
+  ObjectiveMissionReport,
+} from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { AgentWording } from '#lib/agents/agent-wording.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import type {
@@ -17,6 +20,7 @@ import type {
   MissionWaiting,
   MissionWave,
 } from '#lib/objectives/mission/mission-rows.ts';
+import { CoveredEpicReport } from '#lib/objectives/mission/covered/covered-epic-report.ts';
 import { MissionEpicOrder } from '#lib/objectives/mission/mission-epic-order.ts';
 import { MissionUnlistedActions } from '#lib/objectives/mission/mission-unlisted-actions.ts';
 import { MissionHealth } from '#lib/objectives/mission/mission-health.ts';
@@ -40,6 +44,13 @@ export const objectiveMissionPropsSchema = z.object({
     .describe(
       'The initiative an initiative mission runs over; its `epics` give the Epic order.',
     ),
+  epic: z
+    .custom<{ id: string; url: string }>()
+    .nullable()
+    .default(null)
+    .describe(
+      'The epic the page shows. With a report `coveredBy` an initiative, only its items are kept.',
+    ),
 });
 
 export type ObjectiveMissionProps = z.input<typeof objectiveMissionPropsSchema>;
@@ -50,6 +61,8 @@ export class ObjectiveMission {
   readonly stopRequest: MissionStop;
   readonly health: MissionHealth;
   readonly epic: string;
+  /** The initiative whose mission this epic’s page shows its part of, else null. */
+  readonly coveredBy: MissionCover | null;
   /** For an initiative mission, its epics in the initiative's order; empty for an epic mission. */
   readonly epicOrder: MissionEpicRow[];
   readonly harness: string;
@@ -66,7 +79,10 @@ export class ObjectiveMission {
   readonly pulls: MissionPullRow[];
 
   constructor(props: ObjectiveMissionProps) {
-    const { report, initiative } = objectiveMissionPropsSchema.parse(props);
+    const parsed = objectiveMissionPropsSchema.parse(props);
+    const { initiative } = parsed;
+    const report = CoveredEpicReport.of(parsed);
+    const coveredBy = parsed.epic === null ? null : report.coveredBy;
     const { status } = report;
     const { repository } = report;
     const items = missionBuckets.flatMap((bucket) =>
@@ -83,12 +99,12 @@ export class ObjectiveMission {
       receivedAt: report.receivedAt,
       goAheadGivenAt: status.run?.goAhead.givenAt ?? null,
     });
-    this.epic =
-      status.scope.kind === 'initiative'
-        ? `Initiative ${status.scope.title}`
-        : `Epic ${MissionWording.reference(status.scope.id, repository)} ${status.scope.title}`;
+    this.epic = ObjectiveMission.titleOf({ status, repository });
+    this.coveredBy = coveredBy;
     this.epicOrder =
-      status.scope.kind === 'initiative' && initiative !== null
+      coveredBy === null &&
+      status.scope.kind === 'initiative' &&
+      initiative !== null
         ? MissionEpicOrder.of({
             initiative,
             items,
@@ -103,21 +119,18 @@ export class ObjectiveMission {
     this.waves =
       this.epicOrder.length > 0
         ? (this.epicOrder.find(({ state }) => state === 'now')?.waves ?? [])
-        : MissionWaveRows.of({ items, repository });
+        : MissionWaveRows.of({
+            items,
+            repository,
+            renumber: coveredBy !== null,
+          });
     this.buckets = missionBuckets.map((key) => ({
       key,
       label: MissionWording.bucketLabel(key),
       count: status.counts[key],
       tone: MissionWording.bucketTone(key),
     }));
-    this.waiting = status.awaitingHuman
-      .filter(({ action }) => MissionUnlistedActions.isKnown(action))
-      .map(({ ticket, reasons }) => ({
-        id: ticket.id,
-        reference: MissionWording.reference(ticket.id, repository),
-        title: ticket.title,
-        reasons: reasons.map((reason) => MissionWording.waitingReason(reason)),
-      }));
+    this.waiting = ObjectiveMission.waitingOf({ status, repository });
     this.next = ObjectiveMission.nextOf({
       next: status.next,
       items,
@@ -145,6 +158,30 @@ export class ObjectiveMission {
     const humanWork = status.counts.awaitingHuman - unlistedAwaitingHuman;
     if (humanWork > 0 && !agentCanAct) return 'waiting';
     return 'running';
+  }
+
+  private static titleOf(props: {
+    status: ObjectiveMissionReport['status'];
+    repository: string | null;
+  }): string {
+    const { scope } = props.status;
+    return scope.kind === 'initiative'
+      ? `Initiative ${scope.title}`
+      : `Epic ${MissionWording.reference(scope.id, props.repository)} ${scope.title}`;
+  }
+
+  private static waitingOf(props: {
+    status: ObjectiveMissionReport['status'];
+    repository: string | null;
+  }): MissionWaiting[] {
+    return props.status.awaitingHuman
+      .filter(({ action }) => MissionUnlistedActions.isKnown(action))
+      .map(({ ticket, reasons }) => ({
+        id: ticket.id,
+        reference: MissionWording.reference(ticket.id, props.repository),
+        title: ticket.title,
+        reasons: reasons.map((reason) => MissionWording.waitingReason(reason)),
+      }));
   }
 
   private static nextOf(props: {

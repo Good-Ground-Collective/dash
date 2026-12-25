@@ -1,12 +1,13 @@
 import { type APIResponse, expect, type Locator } from '@playwright/test';
 import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from './capture-props.ts';
+import { CoveredMissionCapture } from '#support/visual/mission/covered-mission-capture.ts';
 import { ScreenShot } from './screen-shot.ts';
 
 /**
  * An epic's detail page with no mission, with a running mission, with one that stopped reporting,
- * and with a mission waiting on the viewer, each on desktop and a phone, and an initiative's page
- * with its reasons, numbered epic order and current wave.
+ * and with a mission waiting on the viewer, each on desktop and a phone, an initiative's page with
+ * its reasons, numbered epic order and current wave, and what `CoveredMissionCapture` takes.
  */
 export class ObjectiveMissionCapture {
   static async capture(props: CaptureProps): Promise<void> {
@@ -73,7 +74,7 @@ export class ObjectiveMissionCapture {
 
   /**
    * An initiative's page with a mission over it, with and without planned waves, which lists the
-   * epics in order beside the current epic's waves, and a member epic's page, which has no panel.
+   * epics in order beside the current epic's waves.
    */
   private static async captureInitiative(props: {
     page: CaptureProps['page'];
@@ -114,20 +115,9 @@ export class ObjectiveMissionCapture {
           name: `objective-mission-${label}-${view}-${props.name}.png`,
           testInfo,
         });
-
-        await page.goto('/objectives/E_passkeys?tab=mission');
-        await expect(
-          page.getByRole('heading', {
-            level: 1,
-            name: 'Sign-in with passkeys',
-          }),
-        ).toBeVisible();
-        await expect(page.getByRole('region', { name: 'Mission' })).toHaveCount(
-          0,
-        );
       }
     }
-    await post('/objectives/__stub/mission?name=none');
+    await CoveredMissionCapture.capture(props);
   }
 
   /** The page header while a mission chat runs, and with its Stop asking to be confirmed. */

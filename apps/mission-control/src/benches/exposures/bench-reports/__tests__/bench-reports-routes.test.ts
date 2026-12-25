@@ -7,6 +7,7 @@ import {
   studioMac,
 } from '#src/benches/__tests__/support/bench-fixtures.ts';
 import { BenchesHarness } from '#src/benches/__tests__/support/benches-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: BenchesHarness;
 let authorization: string;
@@ -134,7 +135,12 @@ describe('POST /api/benches/:benchId/metrics', () => {
     expect(served.records.samples).toEqual([]);
     expect(served.published).toEqual([]);
     expect(
-      (await served.records.find({ benchId: 'studio-mac' }))?.lastReportedAt,
+      (
+        await served.records.find({
+          workspaceId: foundingWorkspaceId,
+          benchId: 'studio-mac',
+        })
+      )?.lastReportedAt,
     ).toBeNull();
   });
 });
@@ -184,7 +190,12 @@ describe('POST /api/benches/:benchId/metrics publishing', () => {
 
     expect(served.published).toHaveLength(1);
     expect(
-      (await served.records.find({ benchId: 'studio-mac' }))?.lastReportedAt,
+      (
+        await served.records.find({
+          workspaceId: foundingWorkspaceId,
+          benchId: 'studio-mac',
+        })
+      )?.lastReportedAt,
     ).toBe('2026-11-30T12:00:00.000Z');
   });
 

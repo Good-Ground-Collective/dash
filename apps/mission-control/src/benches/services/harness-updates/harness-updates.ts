@@ -73,7 +73,7 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
   }): Promise<BenchHarnessMatrix> {
     const bench = await this.benchIn(props);
     const [installed, latest, commands] = await Promise.all([
-      this.installedHarnesses(props.benchId),
+      this.installedHarnesses(props),
       this.versions.latest(),
       this.commands.latestPerHarness({ principalId: bench.id }),
     ]);
@@ -139,23 +139,28 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
   }
 
   private async canRequest(props: {
+    workspaceId: string;
     benchId: string;
     harnessId: string;
   }): Promise<boolean> {
     if (benchUpdateActions.has(props.harnessId)) {
       return true;
     }
-    const installed = await this.installedHarnesses(props.benchId);
+    const installed = await this.installedHarnesses(props);
     return (
       benchHarnessReleases.has(props.harnessId) &&
       installed.some((harness) => harness.id === props.harnessId)
     );
   }
 
-  private async installedHarnesses(
-    benchId: string,
-  ): Promise<{ id: string; version: string }[]> {
-    const state = await this.states.find({ benchId });
+  private async installedHarnesses(props: {
+    workspaceId: string;
+    benchId: string;
+  }): Promise<{ id: string; version: string }[]> {
+    const state = await this.states.find({
+      workspaceId: props.workspaceId,
+      benchId: props.benchId,
+    });
     return state?.harnesses?.harnesses ?? [];
   }
 

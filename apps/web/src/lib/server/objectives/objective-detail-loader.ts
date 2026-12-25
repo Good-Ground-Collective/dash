@@ -10,7 +10,6 @@ import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-ac
 import type {
   MissionChat,
   ObjectiveMissionRead,
-  ObjectiveMissionReport,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { HttpTasks } from '#lib/api/tasks/http-tasks.ts';
@@ -19,6 +18,7 @@ import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts'
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+import { ObjectiveConnections } from '#lib/objectives/connections/objective-connections.ts';
 import {
   type MissionStartOffer,
   MissionStartOffers,
@@ -34,6 +34,10 @@ import {
   MissionControlObjectivePageReads,
   type ObjectivePageReads,
 } from '#lib/server/objectives/objective-page-reads.ts';
+import {
+  type ShownMission,
+  ShownObjectiveMission,
+} from '#lib/server/objectives/shown-mission/shown-objective-mission.ts';
 
 const notAnObjective = 'That objective isn’t in your trackers.';
 
@@ -48,28 +52,18 @@ export type ObjectiveDetailLoaderProps = z.input<
 export type ObjectiveDetailPageEvent = AuthPageLoadEvent &
   Pick<ServerLoadEvent, 'params' | 'url'>;
 
-class ObjectiveDetailLoaderMission {
-  /** The mission only when it ran over this very objective: an epic inside a running initiative mission shows none of its own. */
-  static ownTo(props: {
-    objective: InitiativeObjective | EpicObjective;
-    mission: ObjectiveMissionReport | null;
-  }): ObjectiveMissionReport | null {
-    const { objective, mission } = props;
-    if (mission === null) return null;
-    const kind = 'epics' in objective ? 'initiative' : 'epic';
-    return mission.status.scope.kind === kind ? mission : null;
-  }
-}
-
 /** The objective, or `failed` when Mission Control didn't send the objectives. */
 export type ObjectiveDetailState =
-  | { status: 'loaded'; objective: InitiativeObjective | EpicObjective }
+  | {
+      status: 'loaded';
+      objective: InitiativeObjective | EpicObjective;
+      /** Whether the last read of the objective's connection hit a cap, so lists are partial. */
+      truncated: boolean;
+    }
   | { status: 'failed' };
 
-export interface ObjectiveDetailPageData {
+export interface ObjectiveDetailPageData extends ShownMission {
   detail: ObjectiveDetailState;
-  /** The latest mission over this epic or initiative. `null` when no mission ran over it directly, or the read failed. */
-  mission: ObjectiveMissionReport | null;
   /** The mission the person started on this objective from Dash. `null` as for `mission`. */
   missionChat: MissionChat | null;
   /** What the Start mission sheet is filled from, `null` when a mission can't be started here. */
@@ -150,20 +144,23 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       return {
         detail: { status: 'failed' },
         mission: null,
+        coveringInitiative: null,
         missionStart: null,
         missionChat: null,
         ...reads,
       };
     }
 
-    const objective = ObjectiveDetail.find({
-      initiatives: read.objectives.initiatives,
-      id,
-    });
+    const { initiatives } = read.objectives;
+    const objective = ObjectiveDetail.find({ initiatives, id });
     if (objective === null) error(404, notAnObjective);
+    const truncated = ObjectiveConnections.truncatedRead({
+      connections: read.objectives.connections,
+      objective,
+    });
     return {
-      detail: { status: 'loaded', objective },
-      mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
+      detail: { status: 'loaded', objective, truncated },
+      ...ShownObjectiveMission.on({ objective, initiatives, mission }),
       missionChat,
       missionStart,
       ...reads,

@@ -6,6 +6,7 @@ import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import { InMemoryBenchCommands } from '#src/benches/__tests__/support/in-memory-bench-commands.ts';
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
@@ -51,20 +52,52 @@ export class BenchesHarness {
     this.cookie = parsed.cookie;
   }
 
-  /** Creates a service account and answers the `Authorization` header its key reports with. A bench account is also made known to the records. */
-  async authorizationFor(account: NewServiceAccount): Promise<string> {
-    const created = await this.accounts.createAccount({
-      cookie: this.cookie,
-      account,
+  /** Creates a service account in the workspace of `cookie`'s session, the owner's unless given, and answers the `Authorization` header its key reports with. A bench account is also made known to the records. */
+  async authorizationFor(
+    account: NewServiceAccount,
+    cookie: string = this.cookie,
+  ): Promise<string> {
+    const { secret } = await this.createAccount({ account, cookie });
+    return `Bearer ${secret}`;
+  }
+
+  /** As `authorizationFor`, for a bench paired with the harness update permission. The account's first key predates that permission, so the header carries a key issued after the scopes are widened. */
+  async harnessUpdatingAuthorizationFor(
+    account: NewServiceAccount,
+    cookie: string = this.cookie,
+  ): Promise<string> {
+    const { id, workspaceId } = await this.createAccount({ account, cookie });
+
+    await this.accounts.repository.updateScopes({
+      id,
+      scopes: apiKeyScopes.forPairedBench({
+        harnessUpdate: true,
+        tasks: false,
+      }),
     });
-    if (account.kind === 'bench') {
-      this.records.addBench({
-        principalId: created.serviceAccount.id,
-        benchId: account.benchId,
-        name: account.name,
-      });
-    }
-    return `Bearer ${created.apiKey.secret}`;
+
+    const { secret } = await this.accounts.auth.serviceAccounts.issueKey({
+      context: await this.accounts.auth.identity.auth.$context,
+      workspaceId,
+      input: { serviceAccountId: id },
+    });
+    return `Bearer ${secret}`;
+  }
+
+  /** `POST url` with `body` as JSON, sent with `headers`. */
+  async post(props: {
+    url: string;
+    headers: Record<string, string>;
+    body: object;
+  }): Promise<BenchesResponse> {
+    return this.answer(
+      await this.app.inject({
+        method: 'POST',
+        url: props.url,
+        headers: { ...props.headers, 'content-type': 'application/json' },
+        payload: JSON.stringify(props.body),
+      }),
+    );
   }
 
   /** Posts `message` to `/api/benches/:benchId/:report` as the holder of `authorization`. */
@@ -74,17 +107,11 @@ export class BenchesHarness {
     authorization: string;
     message: object;
   }): Promise<BenchesResponse> {
-    return this.answer(
-      await this.app.inject({
-        method: 'POST',
-        url: `/api/benches/${props.benchId}/${props.report}`,
-        headers: {
-          authorization: props.authorization,
-          'content-type': 'application/json',
-        },
-        payload: JSON.stringify(props.message),
-      }),
-    );
+    return this.post({
+      url: `/api/benches/${props.benchId}/${props.report}`,
+      headers: { authorization: props.authorization },
+      body: props.message,
+    });
   }
 
   /** `GET url` as the signed-in owner, or with `headers` when given. */
@@ -103,6 +130,34 @@ export class BenchesHarness {
 
   async stop(): Promise<void> {
     await this.app.close();
+  }
+
+  private async createAccount(props: {
+    account: NewServiceAccount;
+    cookie: string;
+  }): Promise<{ id: string; workspaceId: string; secret: string }> {
+    const created = await this.accounts.createAccount(props);
+    const { id } = created.serviceAccount;
+    const workspaceId = await this.workspaceOf(id);
+
+    if (props.account.kind === 'bench') {
+      this.records.addBench({
+        principalId: id,
+        workspaceId,
+        benchId: props.account.benchId,
+        name: props.account.name,
+      });
+    }
+    return { id, workspaceId, secret: created.apiKey.secret };
+  }
+
+  /** The workspace that holds the service account `principalId`. */
+  private async workspaceOf(principalId: string): Promise<string> {
+    const principal = await this.accounts.repository.find({ id: principalId });
+    if (principal === null) {
+      throw new TypeError(`No service account ${principalId}`);
+    }
+    return principal.workspaceId;
   }
 
   private answer(response: LightMyRequestResponse): BenchesResponse {

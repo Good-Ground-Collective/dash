@@ -2,13 +2,11 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
-import {
-  otherWorkspaceId,
-  reporterIds,
-} from '#src/agents/__tests__/support/agent-records-database.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
+import { benchIds } from '#src/benches/__tests__/support/bench-records-database.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { OwnedBenchToolingViews } from '#src/benches/services/bench-tooling/bench-tooling-views.ts';
@@ -62,6 +60,7 @@ beforeEach(() => {
   records = new InMemoryBenchRecords();
   records.addBench({
     principalId: studioMac.id,
+    workspaceId: studioMac.workspaceId,
     benchId: 'studio-mac',
     name: studioMac.name,
   });
@@ -259,12 +258,13 @@ describe('OwnedBenchToolingViews of sessions on an older plugin', () => {
   });
 
   it('lists only the asked workspace sessions for a bench id two workspaces hold', async () => {
+    await records.addReportingBench(BenchFixtures.neighbourStudioMac());
     await Sessions.report({ sessionId: 'in-a', version: '1.20.0' });
     await Sessions.report({
       sessionId: 'in-b',
       version: '1.20.0',
       reporter: {
-        reportedBy: reporterIds.other,
+        reportedBy: benchIds.neighbourStudioMac,
         workspaceId: otherWorkspaceId,
       },
     });
@@ -314,6 +314,7 @@ describe('OwnedBenchToolingViews of sessions that cannot be compared', () => {
     records = new InMemoryBenchRecords();
     records.addBench({
       principalId: studioMac.id,
+      workspaceId: studioMac.workspaceId,
       benchId: 'studio-mac',
       name: studioMac.name,
     });

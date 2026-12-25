@@ -7,6 +7,25 @@
         {
           "additionalProperties": false,
           "properties": {
+            "coveredBy": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "description": "The initiative’s tracker node id.",
+                      "type": "string"
+                    },
+                    "kind": { "const": "initiative", "type": "string" },
+                    "title": { "type": "string" }
+                  },
+                  "required": ["kind", "id", "title"],
+                  "type": "object"
+                },
+                { "type": "null" }
+              ],
+              "description": "Names the initiative when the objective is an epic with no snapshot of its own and the snapshot shown is that initiative’s. A stop asked from the epic then stops the whole initiative mission. If the epic has its own unended mission task, that task is stopped instead. Null when the snapshot is the objective’s own, or when there is none to cover."
+            },
             "harness": {
               "description": "The harness the session runs in.",
               "examples": ["claude-code", "codex"],
@@ -1397,7 +1416,8 @@
             "repository",
             "reportedAt",
             "receivedAt",
-            "stop"
+            "stop",
+            "coveredBy"
           ],
           "type": "object"
         },
@@ -1456,6 +1476,20 @@
                 { "type": "null" }
               ],
               "description": "The Claude token the owner chose for the mission, or null when they chose none."
+            },
+            "coveredBy": {
+              "additionalProperties": false,
+              "description": "Set when the chat runs the covering initiative’s mission.",
+              "properties": {
+                "id": {
+                  "description": "The initiative’s tracker node id.",
+                  "type": "string"
+                },
+                "kind": { "const": "initiative", "type": "string" },
+                "title": { "type": "string" }
+              },
+              "required": ["kind", "id", "title"],
+              "type": "object"
             },
             "pauseRequestedAt": {
               "anyOf": [
@@ -1551,7 +1585,7 @@
         },
         { "type": "null" }
       ],
-      "description": "The person’s unended mission task on the objective, else the one that ended last, or null when they have started none. It is answered whether or not a snapshot is."
+      "description": "The person’s unended mission task on the objective, else the one that ended last, or null when they have started none. It is answered whether or not a snapshot is. When `mission.coveredBy` is set and the objective has no unended mission task of its own, it is the initiative’s, when there is one."
     }
   },
   "required": ["mission", "missionChat"],

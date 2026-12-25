@@ -51,6 +51,7 @@ export class StatusStagesStub {
   private readonly publish: (frame: { type: string; data: object }) => void;
   private chosen = new Map<string, StubStage>();
   private failing = false;
+  private failingList = false;
 
   constructor(props: {
     publish: (frame: { type: string; data: object }) => void;
@@ -61,10 +62,18 @@ export class StatusStagesStub {
   reset(): void {
     this.chosen = new Map();
     this.failing = false;
+    this.failingList = false;
   }
 
-  /** `POST /objectives/__stub/fail-status-change` makes the next change or reset answer 500 and save nothing. */
+  /**
+   * `POST /objectives/__stub/fail-status-change` makes the next change or reset answer 500 and save
+   * nothing, and `POST /objectives/__stub/fail-status-list` makes the next list read answer 500.
+   */
   hook(url: URL): StubJson | null {
+    if (url.pathname === '/objectives/__stub/fail-status-list') {
+      this.failingList = true;
+      return { status: 200, body: { failing: true } };
+    }
     if (url.pathname !== '/objectives/__stub/fail-status-change') {
       return null;
     }
@@ -106,6 +115,10 @@ export class StatusStagesStub {
         Object.fromEntries(props.url.searchParams),
       );
       return this.change({ ...target, stage: null, sources: props.sources });
+    }
+    if (this.failingList) {
+      this.failingList = false;
+      return { status: 500, body: { code: 'UNAVAILABLE' } };
     }
     return { status: 200, body: this.lists(props.sources) };
   }

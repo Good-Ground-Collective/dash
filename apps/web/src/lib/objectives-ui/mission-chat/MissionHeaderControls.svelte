@@ -90,6 +90,7 @@
             label="Stop"
             confirmLabel="Stop mission"
             taskId={controls.taskId}
+            coveredBy={chat?.coveredBy ?? null}
             inHeader
           />
         {/if}

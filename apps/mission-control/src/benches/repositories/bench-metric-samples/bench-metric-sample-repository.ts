@@ -19,8 +19,9 @@ export interface BenchMetricSampleRepository {
   }): Promise<'created' | 'duplicate'>;
   /** When the newest sample stored for the bench account was taken, or `null` when it has none. */
   latestSampledAt(props: { principalId: string }): Promise<Date | null>;
-  /** The samples of the bench with this id taken from `from` to `until`, both included, oldest first. */
+  /** The samples of the workspace's bench with this id taken from `from` to `until`, both included, oldest first. */
   listBetween(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     until: Date;
@@ -67,6 +68,7 @@ export class DrizzleBenchMetricSampleRepository implements BenchMetricSampleRepo
   }
 
   async listBetween(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     until: Date;
@@ -83,6 +85,7 @@ export class DrizzleBenchMetricSampleRepository implements BenchMetricSampleRepo
       )
       .where(
         and(
+          eq(serviceProfileTable.workspaceId, props.workspaceId),
           eq(serviceProfileTable.benchId, props.benchId),
           gte(benchMetricSampleTable.sampledAt, props.from),
           lte(benchMetricSampleTable.sampledAt, props.until),

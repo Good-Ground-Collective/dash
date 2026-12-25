@@ -137,7 +137,7 @@ export class CallerCheckedBenchReports implements BenchReports {
 
     this.liveEvents.publish({
       type: 'bench.updated',
-      audience: { kind: 'workspace' },
+      audience: { kind: 'workspace', workspaceId: props.caller.workspaceId },
       data: z.json().parse(state),
     });
     return state;
