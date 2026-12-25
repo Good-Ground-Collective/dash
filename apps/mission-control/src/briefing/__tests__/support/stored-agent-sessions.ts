@@ -1,5 +1,6 @@
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Session state rows set by a test, read back the way the repository does: every row of each session updated at or after `since`. */
 export class StoredAgentSessions implements Pick<
@@ -13,13 +14,19 @@ export class StoredAgentSessions implements Pick<
     return this;
   }
 
-  async listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]> {
+  async listUpdatedSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<AgentSessionState[]> {
+    const states = this.states.filter(
+      (state) => state.workspaceId === props.workspaceId,
+    );
     const updated = new Set(
-      this.states
+      states
         .filter((state) => Date.parse(state.updatedAt) >= props.since.getTime())
         .map((state) => `${state.reportedBy}/${state.sessionId}`),
     );
-    return this.states.filter((state) =>
+    return states.filter((state) =>
       updated.has(`${state.reportedBy}/${state.sessionId}`),
     );
   }
@@ -30,6 +37,7 @@ export class StoredAgentSessions implements Pick<
       Pick<AgentSessionState, 'reportedBy' | 'sessionId'>,
   ): AgentSessionState {
     return {
+      workspaceId: foundingWorkspaceId,
       agentId: null,
       reporterName: 'studio-mac',
       benchId: 'studio-mac',

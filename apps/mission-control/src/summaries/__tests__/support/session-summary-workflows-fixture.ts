@@ -137,6 +137,7 @@ export class SessionSummaryWorkflowsFixture {
       reporterName: 'seth-laptop',
       benchId: null,
       reportedBy,
+      workspaceId: foundingWorkspaceId,
       hue: 'blue',
       message: AgentHeartbeatFixtures.message({
         sessionId: props.sessionId,

@@ -185,6 +185,7 @@ export class JiraTaskTracker implements TaskTracker {
     for (let from = 0; from < epicKeys.length; from += keyBatchSize) {
       const found = await this.jira.search(
         JiraSearchQueries.childrenOf(epicKeys.slice(from, from + keyBatchSize)),
+        { extraFields: ['issuelinks'] },
       );
       gathered.truncated ||= found.truncated;
 

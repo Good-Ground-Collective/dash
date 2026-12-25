@@ -1,3 +1,4 @@
+import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -244,6 +245,7 @@ export class BenchPairingWorld {
         new AgentsModule({
           authentication: auth.agentAuthentication,
           identity: auth.identity,
+          workspaces: new DrizzleWorkspaceRepository({ database }),
           heartbeatRepository: new DrizzleAgentHeartbeatRepository({
             database,
           }),

@@ -190,6 +190,8 @@ export interface AgentHeartbeatRecord {
   benchId: string | null;
   /** The principal whose key reported it. Dedupe and session state are scoped to it. */
   reportedBy: string;
+  /** The reporting principal's workspace, which the heartbeat and its session state belong to. */
+  workspaceId: string;
   /** The reporting account's colour, kept with its session so Dash draws the agent in it. */
   hue: CharacterHue;
   message: AgentHeartbeatMessage;

@@ -29,6 +29,17 @@ export class WorkspaceSignInRequiredError extends Error {
   }
 }
 
+/** A signed-in person asked for a workspace's data while their session names no workspace they are in. Fastify answers with `statusCode` and `code`. */
+export class ActiveWorkspaceRequiredError extends Error {
+  override name = 'ActiveWorkspaceRequiredError';
+  readonly statusCode = 409;
+  readonly code = 'NO_ACTIVE_WORKSPACE';
+
+  constructor() {
+    super('Switch to one of your workspaces first.');
+  }
+}
+
 /** The person has no workspace with that id. One that exists and isn't theirs answers the same. */
 export class WorkspaceNotFoundError extends Error {
   override name = 'WorkspaceNotFoundError';

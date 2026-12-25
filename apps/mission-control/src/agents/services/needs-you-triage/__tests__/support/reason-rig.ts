@@ -1,3 +1,4 @@
+import { everyFoundingSessionFilter } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import {
   WatchdogScenario,
   reportedBy,
@@ -27,9 +28,9 @@ export class ReasonRig {
     payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
   ): Promise<void> {
     await this.scenario.hear(payload);
-    const states = await this.scenario.records.listUpdatedSince({
-      since: new Date(0),
-    });
+    const states = await this.scenario.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     const state = states.find(
       ({ agentId }) => agentId === (payload.agentId ?? null),
     );
@@ -42,9 +43,9 @@ export class ReasonRig {
     payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
   ): Promise<void> {
     await this.scenario.hear(payload);
-    const states = await this.scenario.records.listUpdatedSince({
-      since: new Date(0),
-    });
+    const states = await this.scenario.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     const state = states.find(
       ({ agentId }) => agentId === (payload.agentId ?? null),
     );

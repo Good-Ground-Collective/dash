@@ -8,6 +8,10 @@ import {
   it,
 } from 'vitest';
 
+import {
+  JiraReconciling,
+  jiraSiteId,
+} from '#src/objectives/__tests__/support/jira-reconciling.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
   fixedNow,
@@ -77,6 +81,33 @@ describe.skipIf(databaseUrl === null)(
           left.ticketNodeId.localeCompare(right.ticketNodeId),
         ),
       ).toEqual([Edges.blocked('T2', 'T3'), Edges.blocked('T3', 'T4')]);
+    });
+
+    it('reads a Jira site’s edges, without the blocker it does not store', async () => {
+      const opened = ObjectiveRecordsDatabase.required(store);
+      await opened.addJiraSite({ id: jiraSiteId });
+      const snapshot = JiraReconciling.snapshot();
+      const blocked = TrackerRecords.from({
+        ...snapshot,
+        tickets: snapshot.tickets.map((ticket) =>
+          ticket.externalId === '10020'
+            ? { ...ticket, blockedByIds: ['10021', '19999'] }
+            : ticket,
+        ),
+      });
+
+      await new StoredRecords({ database: opened }).replace(
+        blocked,
+        fixedNow,
+        jiraSiteId,
+      );
+      const reader = new DrizzleObjectiveDependencyReader({
+        database: opened.database,
+      });
+
+      expect(await reader.edgesFor({ connectionId: jiraSiteId })).toEqual([
+        Edges.blocked('10020', '10021'),
+      ]);
     });
   },
 );

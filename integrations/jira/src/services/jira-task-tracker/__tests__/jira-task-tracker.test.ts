@@ -150,7 +150,7 @@ describe('JiraTaskTracker request shape', () => {
     ]);
   });
 
-  it('asks for description, issue links and the engineer fields on idea and epic searches, and the slim list on ticket searches', async () => {
+  it('asks for description, issue links and the engineer fields on idea and epic searches, and only issue links on ticket searches', async () => {
     jira = await TrackerJira.start(roadmap, [
       { id: 'customfield_1', name: 'Engineer', custom: true },
       { id: 'customfield_2', name: 'Assigned Engineer', custom: true },
@@ -168,7 +168,7 @@ describe('JiraTaskTracker request shape', () => {
       ]),
     );
     expect(asked[1]).toEqual(asked[0]);
-    expect(asked[2]).toEqual([...jiraSearchFields]);
+    expect(asked[2]).toEqual([...jiraSearchFields, 'issuelinks']);
   });
 
   it('searches the followed keys, the epics an idea is implemented by, then their children', async () => {

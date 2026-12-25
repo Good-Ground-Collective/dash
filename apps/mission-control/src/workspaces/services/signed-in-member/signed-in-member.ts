@@ -1,9 +1,13 @@
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type {
+  Identity,
+  PrincipalSession,
+} from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { WorkspaceMembership } from '#src/workspaces/contracts/workspace.ts';
+import { ActiveWorkspaceRequiredError } from '#src/workspaces/errors.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const signedInMemberPropsSchema = z.object({
@@ -34,17 +38,44 @@ export class SignedInMember {
     props: { workspaceId?: string | undefined } = {},
   ): Promise<ActiveMember | null> {
     const session = await this.person.sessionOf(request);
+    return session === null
+      ? null
+      : this.memberOf({
+          userId: session.principalId,
+          workspaceId: props.workspaceId ?? session.workspaceId,
+        });
+  }
+
+  /** As `of`, but tells a person who has no active workspace apart: `null` only when signed out or for a service principal, and rejects with `ActiveWorkspaceRequiredError` when the person isn't a member of their active workspace. */
+  async inActiveWorkspace(
+    request: FastifyRequest,
+  ): Promise<ActiveMember | null> {
+    const session = await this.person.sessionOf(request);
     if (session === null) {
       return null;
     }
 
-    const workspaceId = props.workspaceId ?? session.workspaceId;
+    const member = await this.memberOf({
+      userId: session.principalId,
+      workspaceId: session.workspaceId,
+    });
+    if (member === null) {
+      throw new ActiveWorkspaceRequiredError();
+    }
+    return member;
+  }
+
+  private async memberOf(props: {
+    userId: string;
+    workspaceId: string | null;
+  }): Promise<ActiveMember | null> {
+    const { userId, workspaceId } = props;
     if (workspaceId === null) {
       return null;
     }
 
     const membership = await this.workspaces.membership({
-      userId: session.principalId,
+      userId,
       workspaceId,
     });
     return membership === null

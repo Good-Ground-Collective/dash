@@ -85,6 +85,9 @@ const hueSchema = characterHueSchema.describe(
 /** One row of session state: a session's own, or one subagent's under it. Published as `agent.session.updated`. */
 export const agentSessionStateSchema = agentActivitySchema.extend({
   reportedBy: reportedBySchema,
+  workspaceId: z
+    .uuid()
+    .describe('The workspace of the service account that reported it.'),
   sessionId: z.string(),
   agentId: z
     .string()

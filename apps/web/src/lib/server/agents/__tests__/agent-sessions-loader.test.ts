@@ -63,6 +63,18 @@ describe('MissionControlAgentSessionsLoader', () => {
     expect(event.requested).toEqual([]);
   });
 
+  it('says when the person has no active workspace', async () => {
+    const event = Visit.of({
+      viewer: ada,
+      answer: () =>
+        Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+    });
+
+    await expect(loader.page(event)).resolves.toEqual({
+      agents: { status: 'no-active-workspace' },
+    });
+  });
+
   it('still renders the page when Mission Control fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const event = Visit.of({

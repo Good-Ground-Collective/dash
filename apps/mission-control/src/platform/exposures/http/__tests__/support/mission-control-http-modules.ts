@@ -113,6 +113,7 @@ export class MissionControlHttpModules {
   private readonly agents = new AgentsModule({
     authentication: this.sources.auth.agentAuthentication,
     identity: this.sources.auth.identity,
+    workspaces: this.sources.workspaces.workspaces,
     heartbeatRepository: new DrizzleAgentHeartbeatRepository({
       database: this.sources.database,
     }),
