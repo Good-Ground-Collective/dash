@@ -20,16 +20,16 @@ import type { ProjectsTokenVault } from '#src/connections/services/projects-toke
 const noToken: ProjectsTokenStatus = { set: false, lastFour: null, scopes: [] };
 
 /**
- * The personal token a connection's owner adds so Dash can read the Projects their personal
- * account owns, which an installed app can't. Only the person who made the connection may
- * see or change it; for anyone else it doesn't exist. A token is checked with the provider
+ * The personal token added to a connection so Dash can read the Projects its personal
+ * account owns, which an installed app can't. It belongs to the connection's workspace; in
+ * any other it doesn't exist, and the routes decide who there may change it. A token is checked with the provider
  * before it is kept, and the web only ever learns whether one is set, its last four
  * characters and its scopes.
  */
 export interface ProjectsTokens {
-  /** Throws `ProjectsTokenConnectionNotFoundError` unless `userId` made the connection and its provider takes a token. */
+  /** Throws `ProjectsTokenConnectionNotFoundError` unless the workspace has the connection and its provider takes a token. */
   status(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<ProjectsTokenStatus>;
   /**
@@ -40,12 +40,14 @@ export interface ProjectsTokens {
    */
   save(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
     token: string;
   }): Promise<ProjectsTokenSaved>;
   /** Deletes the token. Removing one that isn't there is not an error. Counts against the person's rate limit. */
   remove(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<ProjectsTokenStatus>;
 }
@@ -69,7 +71,7 @@ export class VaultedProjectsTokens implements ProjectsTokens {
   }
 
   async status(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<ProjectsTokenStatus> {
     await this.owned(props);
@@ -78,6 +80,7 @@ export class VaultedProjectsTokens implements ProjectsTokens {
 
   async save(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
     token: string;
   }): Promise<ProjectsTokenSaved> {
@@ -110,6 +113,7 @@ export class VaultedProjectsTokens implements ProjectsTokens {
 
   async remove(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<ProjectsTokenStatus> {
     await this.owned(props);
@@ -119,7 +123,7 @@ export class VaultedProjectsTokens implements ProjectsTokens {
   }
 
   private async owned(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<{
     connection: OwnedConnection;

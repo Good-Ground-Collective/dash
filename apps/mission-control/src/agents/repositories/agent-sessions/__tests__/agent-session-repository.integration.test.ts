@@ -48,6 +48,7 @@ describe.skipIf(databaseUrl === null)(
       );
 
       const listed = await database.sessions.listPluginsOnBench({
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         since: new Date(Date.now() - 24 * 60 * 60 * 1000),
       });
@@ -60,6 +61,7 @@ describe.skipIf(databaseUrl === null)(
       const versionOf = async () =>
         (
           await database.sessions.listPluginsOnBench({
+            workspaceId: foundingWorkspaceId,
             benchId: 'studio-mac',
             since: new Date(Date.now() - 24 * 60 * 60 * 1000),
           })
@@ -98,6 +100,7 @@ describe.skipIf(databaseUrl === null)(
       await record({ sessionId: 'only-child', seq: 1, agentId: 'a', plugin });
 
       const listed = await database.sessions.listPluginsOnBench({
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         since: new Date(0),
       });
@@ -126,6 +129,7 @@ describe.skipIf(databaseUrl === null)(
       );
 
       const listed = await database.sessions.listPluginsOnBench({
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         since: new Date(Date.now() - 24 * 60 * 60 * 1000),
       });
@@ -165,6 +169,30 @@ describe.skipIf(databaseUrl === null)(
         { sessionId: 'in-a', workspaceId: foundingWorkspaceId },
         { sessionId: 'in-b', workspaceId: otherWorkspaceId },
       ]);
+    });
+
+    it('lists only the asked workspace sessions for a bench id two workspaces hold', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({ sessionId: 'in-a', seq: 1, plugin }),
+      );
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record(
+          { sessionId: 'in-b', seq: 1, plugin },
+          { reportedBy: reporterIds.other, workspaceId: otherWorkspaceId },
+        ),
+      );
+      const listedIn = async (workspaceId: string) =>
+        (
+          await database.sessions.listPluginsOnBench({
+            workspaceId,
+            benchId: 'studio-mac',
+            since: new Date(0),
+          })
+        ).map(({ sessionId }) => sessionId);
+
+      expect(await listedIn(foundingWorkspaceId)).toEqual(['in-a']);
+      expect(await listedIn(otherWorkspaceId)).toEqual(['in-b']);
     });
   },
 );

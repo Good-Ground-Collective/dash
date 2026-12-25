@@ -22,6 +22,7 @@ import type {
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Reads nothing; it records each connection it was asked to read, and knows which connections feed objectives. */
 class RecordingObjectiveReconcile implements ObjectiveReconcile {
@@ -56,11 +57,13 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
     provider: string;
     installationId: string;
   }): Promise<string | null> {
-    const ids = await this.harness.connections.connectionIdsFor({
-      provider: props.provider,
-      installationIds: [props.installationId],
-    });
-    const connectionId = ids.get(props.installationId) ?? null;
+    const connections =
+      await this.harness.connections.connectionsForInstallations({
+        provider: props.provider,
+        installationIds: [props.installationId],
+      });
+    const connectionId =
+      connections.get(props.installationId)?.connectionId ?? null;
     return connectionId !== null && this.feeding.has(connectionId)
       ? connectionId
       : null;
@@ -176,6 +179,7 @@ export class DbosObjectiveRefreshFixture {
     const installationId = String(this.lastInstallationId);
     const { id } = await this.harness.connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: { ...acmeInstallation, externalId: installationId },
     });

@@ -15,7 +15,7 @@ export interface BucketedItem {
 export type MissionTicketState =
   'building' | 'inReview' | 'blocked' | 'ready' | 'awaitingYou' | 'done';
 
-/** A ticket of the current wave and where it stands. */
+/** A ticket of a wave and where it stands. */
 export interface MissionWaveTicket {
   /** The ticket's id as flight-rules wrote it. */
   id: string;
@@ -23,23 +23,28 @@ export interface MissionWaveTicket {
   title: string;
   state: MissionTicketState;
   label: string;
+  tone: AgentTone;
 }
 
-/** One wave of the epic: the tickets that can run together once the wave before it is done. Only the Now wave lists its tickets. */
+/** One wave of the epic: the tickets that can run together once the wave before it is done. */
 export interface MissionWave {
-  number: number;
+  /** Null for the Done group, which holds finished tickets whose planned wave is unknown. */
+  number: number | null;
+  title: string;
   standing: MissionWaveStanding;
   label: string;
+  tone: AgentTone;
   total: number;
   done: number;
-  merged: number;
-  inReview: number;
   tickets: MissionWaveTicket[];
 }
 
 export type MissionEpicState = 'done' | 'now' | 'next' | 'later';
 
-/** One epic of an initiative mission, as the Epic order lists it. Only the Now epic carries waves. */
+/**
+ * One epic of an initiative mission, as the Epic order lists it. Only the Now epic carries waves,
+ * and its label names the current one.
+ */
 export interface MissionEpicRow {
   /** Unique among the rows: the epic's objective id, or `unlisted:` and its key for an epic Dash doesn't list. */
   id: string;

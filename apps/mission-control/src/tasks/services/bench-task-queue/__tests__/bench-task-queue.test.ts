@@ -9,6 +9,7 @@ import {
   TaskLeaseLostError,
   TaskNotClaimableError,
 } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {
@@ -235,6 +236,7 @@ describe('LeasedBenchTaskQueue agent tasks', () => {
     await services.world.claudeTokens.lend({ agentId });
     const { task } = await services.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question: 'As the researcher?',
       benchId: bench,
       agentId,

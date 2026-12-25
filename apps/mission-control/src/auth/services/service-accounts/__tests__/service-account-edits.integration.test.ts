@@ -6,6 +6,7 @@ import {
   artifactOrigin,
   ciAgent,
 } from '#src/auth/__tests__/support/service-account-owner.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('turning a bench into a service', () => {
   it('keeps its key working and takes it out of the bench lookup', async () => {
@@ -26,7 +27,10 @@ describe('turning a bench into a service', () => {
     const caller = await owner.authenticate({ secret: created.apiKey.secret });
     expect(caller.account).toEqual({ kind: 'service' });
     expect(
-      await owner.harness.repository.findByBench({ benchId: 'studio-mac' }),
+      await owner.harness.repository.findByBench({
+        workspaceId: foundingWorkspaceId,
+        benchId: 'studio-mac',
+      }),
     ).toBeNull();
   });
 });
@@ -92,7 +96,10 @@ describe('a bench that would be left with no scopes', () => {
       code: 'SERVICE_ACCOUNT_SCOPES_REQUIRED',
     });
     expect(
-      await owner.harness.repository.findByBench({ benchId: 'studio-mac' }),
+      await owner.harness.repository.findByBench({
+        workspaceId: foundingWorkspaceId,
+        benchId: 'studio-mac',
+      }),
     ).toMatchObject({
       id: created.serviceAccount.id,
       scopes: studioBench.scopes,

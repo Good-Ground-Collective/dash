@@ -5,6 +5,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('PublishedTaskLiveUpdates', () => {
   const start = () => {
@@ -30,6 +31,7 @@ describe('PublishedTaskLiveUpdates', () => {
 
     const { thread, task } = await world.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question: 'A private question',
       benchId: taskIds.deskBench,
     });
@@ -54,6 +56,7 @@ describe('PublishedTaskLiveUpdates', () => {
 
     await world.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question: 'Which queue?',
       benchId: taskIds.deskBench,
     });

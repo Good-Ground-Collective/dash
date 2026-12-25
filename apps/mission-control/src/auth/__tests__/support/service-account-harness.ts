@@ -166,6 +166,21 @@ export class ServiceAccountHarness {
     return `${context.authCookies.sessionToken.name}=${session.token}.${signature}`;
   }
 
+  /** Signs in Grace, who works only in a workspace of her own, and answers her cookie. */
+  async memberOfAnotherWorkspace(): Promise<string> {
+    const email = 'grace@example.com';
+    const cookie = await this.signIn({ email, inNoWorkspace: true });
+    const workspace = await this.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: this.personIdOf({ email }),
+    });
+    await this.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId: workspace.id,
+    });
+    return cookie;
+  }
+
   /** The id of the person who signed in with `email`, failing the test when nobody did. */
   personIdOf(props: { email: string }): string {
     const person = this.tables.user.find((user) => user.email === props.email);

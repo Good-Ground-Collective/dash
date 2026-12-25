@@ -5,6 +5,7 @@ import {
   ConnectionsHarness,
 } from '#src/connections/__tests__/support/connections-harness.ts';
 import { acmeInstallation } from '#src/connections/__tests__/support/fake-connect-flow.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const harness = new ConnectionsHarness();
 const payload = '{ "action": "created",  "installation": { "id": 42 } }';
@@ -12,6 +13,7 @@ const payload = '{ "action": "created",  "installation": { "id": 42 } }';
 beforeEach(async () => {
   await harness.connections.saveOwned({
     provider: 'github',
+    workspaceId: foundingWorkspaceId,
     connectedBy: adaId,
     installation: acmeInstallation,
   });

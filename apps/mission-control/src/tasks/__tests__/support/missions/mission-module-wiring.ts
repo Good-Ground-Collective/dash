@@ -49,6 +49,7 @@ export class MissionModuleWiring {
     });
     const routes = new MissionStartRoutes({
       identity: accounts.auth.identity,
+      workspaces: accounts.workspaces,
       missions: new StoredMissionStart({
         objectives: new StoredObjectiveLinks({
           objectives: new InMemoryObjectiveLinks({

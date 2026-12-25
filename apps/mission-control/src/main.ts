@@ -106,7 +106,7 @@ const githubFeed = new GithubFeedModule({
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });
 const objectives = new ObjectivesModule({
-  identity: auth.identity,
+  ...workspaces.guards(),
   reader: objectiveRecords,
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
@@ -119,7 +119,7 @@ for (const handler of objectives.webhookHandlers) {
 }
 const connections = new ConnectionsModule({
   registry: integrations.registry,
-  identity: auth.identity,
+  ...workspaces.guards(),
   connections: connectionRepository,
   linkedAccounts,
   installRequests: new DrizzleInstallRequestRepository({ database }),
@@ -164,6 +164,7 @@ const agents = new AgentsModule({
 const benches = new BenchesModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
+  workspaces: workspaces.workspaces,
   liveEvents,
   ...DrizzleBenchRepositories.on(database),
   principals: servicePrincipals,
@@ -183,6 +184,7 @@ const briefing = new BriefingModule({
       github: githubRecords,
       sessions: agentSessions,
       principals: servicePrincipals,
+      workspaces: workspaces.workspaces,
     }),
     liveEvents,
     generation:
@@ -248,9 +250,9 @@ const reviewPicks = ReviewPicksModule.on({
   identity: auth.identity,
 });
 
+const signedIn = { database, auth, workspaces: workspaces.workspaces };
 const agentProfiles = AgentProfilesModule.on({
-  database,
-  auth,
+  ...signedIn,
   liveEvents,
   servicePrincipals,
   ciphers: new AgentSecretCiphers({ secrets: config }),
@@ -258,8 +260,7 @@ const agentProfiles = AgentProfilesModule.on({
 });
 
 const tasks = TasksModule.on({
-  database,
-  auth,
+  ...signedIn,
   liveEvents,
   sessionQuestions,
   store: artifacts.store,

@@ -33,10 +33,12 @@ import { RepositoryOwnedBenchSettings } from '#src/benches/services/owned-bench-
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const benchesModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   stateRepository: z.custom<BenchStateRepository>(),
   sampleRepository: z.custom<BenchMetricSampleRepository>(),
   rollupRepository: z.custom<BenchMetricRollupRepository>(),
@@ -54,7 +56,7 @@ const benchesModulePropsSchema = z.object({
     .describe(
       'The latest bench daemon and plugin versions. Defaults to the cached published releases; tests may pass fixed versions.',
     ),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   sessionRepository: z
     .custom<Pick<AgentSessionRepository, 'listPluginsOnBench'>>()
     .describe(
@@ -72,15 +74,15 @@ const benchesModulePropsSchema = z.object({
  * Dash also holds what each bench watches: a default watch list per operating system and, per bench,
  * only what it changes from them, so a change to the defaults reaches every bench that hasn't
  * overridden them. A bench's daemon pulls its `bench.config` from `GET /api/benches/:benchId/config`,
- * and the people who own a bench read and change its settings at `/api/benches/settings`.
+ * and any member of a bench's workspace reads and changes its settings at `/api/benches/settings`.
  *
- * A bench paired with the harness update permission can be asked to update a harness. The owner
+ * A bench paired with the harness update permission can be asked to update a harness. A member
  * asks at `/api/benches/:benchId/harness-updates`, which also shows each harness against its latest
  * release, and the daemon fetches the pending updates from `/api/benches/:benchId/commands` with
  * its key and reports how each went. Dash only ever names a harness: the daemon decides what
  * updating it runs.
  *
- * The owner also reads `/api/benches/:benchId/tooling`: the bench daemon and each tracked Claude Code
+ * Members also read `/api/benches/:benchId/tooling`: the bench daemon and each tracked Claude Code
  * plugin against their latest published versions, as the bench last reported them in `bench.info`,
  * and the open sessions whose hooks report an older dash-heartbeats than the bench has installed.
  */
@@ -118,6 +120,7 @@ export class BenchesModule implements HttpModule, WorkflowModule {
     });
     const settingsRoutes = new BenchSettingsRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       settings: new RepositoryOwnedBenchSettings({
         repository: props.configRepository,
         principals: props.principals,
@@ -157,6 +160,7 @@ export class BenchesModule implements HttpModule, WorkflowModule {
   ): BenchHarnessUpdatesRoutes {
     return new BenchHarnessUpdatesRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       updates: new OwnedHarnessUpdates({
         principals: props.principals,
         states: props.stateRepository,
@@ -171,6 +175,7 @@ export class BenchesModule implements HttpModule, WorkflowModule {
   ): BenchToolingRoutes {
     return new BenchToolingRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       views: new OwnedBenchToolingViews({
         principals: props.principals,
         states: props.stateRepository,

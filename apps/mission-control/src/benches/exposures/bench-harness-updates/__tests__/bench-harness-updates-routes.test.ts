@@ -91,19 +91,23 @@ describe('GET /api/benches/:benchId/harness-updates access', () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it('answers 404 for a bench the person does not own', async () => {
+  it('answers 404 for a bench of another workspace', async () => {
     await served.pairStudioMac({ harnessUpdate: true, harnesses });
-    const strangerCookie = await served.accounts.signIn({
-      email: 'grace@example.com',
-    });
+    const strangerCookie = await served.accounts.memberOfAnotherWorkspace();
 
     const response = await served.send({
       method: 'GET',
       url: '/api/benches/studio-mac/harness-updates',
       headers: { cookie: strangerCookie },
     });
+    const requested = await served.send({
+      method: 'POST',
+      url: '/api/benches/studio-mac/harness-updates',
+      headers: { cookie: strangerCookie },
+      body: { harnessId: 'claude-code' },
+    });
 
-    expect(response.statusCode).toBe(404);
+    expect([response.statusCode, requested.statusCode]).toEqual([404, 404]);
   });
 });
 

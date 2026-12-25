@@ -19,6 +19,7 @@ import { connectionJiraFollowTable } from '#src/connections/repositories/jira-fo
 import { DrizzleJiraSiteRepository } from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -39,6 +40,7 @@ class Stored {
     await new DrizzleJiraSiteRepository({ database: Stored.database() }).save({
       connectionId: props.connectionId,
       connectedBy: adaId,
+      workspaceId: foundingWorkspaceId,
       site: props.site,
       email: 'dev@example.com',
       accountId: 'synthetic-account-1',

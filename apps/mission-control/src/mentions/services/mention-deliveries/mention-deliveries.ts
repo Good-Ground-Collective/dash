@@ -16,7 +16,8 @@ const webhookMentionDeliveriesPropsSchema = z.object({
   payloads: z.custom<WebhookPayloadRepository>(),
   people: z.custom<MentionRecipientRepository>(),
   mentions: z.custom<Pick<MentionRepository, 'holders'>>(),
-  connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
+  connections:
+    z.custom<Pick<ConnectionRepository, 'connectionsForInstallations'>>(),
   collection: z.custom<MentionCollection>(),
 });
 
@@ -36,7 +37,10 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
   private readonly payloads: WebhookPayloadRepository;
   private readonly people: MentionRecipientRepository;
   private readonly mentions: Pick<MentionRepository, 'holders'>;
-  private readonly connections: Pick<ConnectionRepository, 'connectionIdsFor'>;
+  private readonly connections: Pick<
+    ConnectionRepository,
+    'connectionsForInstallations'
+  >;
   private readonly collection: MentionCollection;
 
   constructor(props: z.input<typeof webhookMentionDeliveriesPropsSchema>) {
@@ -115,10 +119,10 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
     if (installationId === null) {
       return null;
     }
-    const ids = await this.connections.connectionIdsFor({
+    const connections = await this.connections.connectionsForInstallations({
       provider: delivery.provider,
       installationIds: [installationId],
     });
-    return ids.get(installationId) ?? null;
+    return connections.get(installationId)?.connectionId ?? null;
   }
 }

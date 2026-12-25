@@ -15,10 +15,10 @@ import type { SessionOwner } from '#src/auth/services/session-owner/session-owne
 const managing = 'manage service accounts';
 
 /**
- * The owner-facing API under `/api/auth/service-accounts`, as Better Auth endpoints so the origin
- * check and session cookie apply. People only. Listing needs any session; creating, editing, issuing and
- * revoking need a passkey sign-in from the fresh window, as passkey changes do. A new account
- * belongs to the workspace the person is acting in.
+ * The API people call under `/api/auth/service-accounts`, as Better Auth endpoints so the origin
+ * check and session cookie apply. People only, over the accounts of the workspace their session is
+ * acting in. Listing needs any session; creating, editing, issuing and revoking need a passkey
+ * sign-in from the fresh window, as passkey changes do.
  */
 export class ServiceAccountEndpoints {
   readonly plugin: BetterAuthPlugin;
@@ -50,7 +50,7 @@ export class ServiceAccountEndpoints {
           context.json(
             await this.serviceAccounts.list({
               context: context.context,
-              ownerUserId: this.owner(context.context.session),
+              workspaceId: await this.activeWorkspace(context.context),
             }),
           ),
       ),
@@ -67,7 +67,7 @@ export class ServiceAccountEndpoints {
           context.json(
             await this.serviceAccounts.create({
               context: context.context,
-              ownerUserId: this.freshOwner(context.context.session),
+              ownerUserId: this.freshPerson(context.context.session),
               workspaceId: await this.activeWorkspace(context.context),
               input: context.body,
             }),
@@ -80,7 +80,7 @@ export class ServiceAccountEndpoints {
           context.json(
             await this.serviceAccounts.update({
               context: context.context,
-              ownerUserId: this.freshOwner(context.context.session),
+              workspaceId: await this.freshWorkspace(context.context),
               input: context.body,
             }),
           ),
@@ -91,7 +91,7 @@ export class ServiceAccountEndpoints {
         async (context) => {
           await this.serviceAccounts.revokeAccount({
             context: context.context,
-            ownerUserId: this.freshOwner(context.context.session),
+            workspaceId: await this.freshWorkspace(context.context),
             serviceAccountId: context.body.serviceAccountId,
           });
           return context.json({ success: true });
@@ -110,7 +110,7 @@ export class ServiceAccountEndpoints {
           context.json(
             await this.serviceAccounts.issueKey({
               context: context.context,
-              ownerUserId: this.freshOwner(context.context.session),
+              workspaceId: await this.freshWorkspace(context.context),
               input: context.body,
             }),
           ),
@@ -121,7 +121,7 @@ export class ServiceAccountEndpoints {
         async (context) => {
           await this.serviceAccounts.revokeKey({
             context: context.context,
-            ownerUserId: this.freshOwner(context.context.session),
+            workspaceId: await this.freshWorkspace(context.context),
             keyId: context.body.keyId,
           });
           return context.json({ success: true });
@@ -144,12 +144,16 @@ export class ServiceAccountEndpoints {
     return workspaceId;
   }
 
-  private owner(session: AuthContext['session']): string {
-    return this.sessionOwner.person({ session, action: managing });
+  /** The active workspace, once the person's sign-in is fresh enough to change credentials. A stale sign-in is refused before the workspace is looked up. */
+  private async freshWorkspace(
+    context: AuthContext & { session: AuthContext['session'] },
+  ): Promise<string> {
+    this.freshPerson(context.session);
+    return this.activeWorkspace(context);
   }
 
   /** The signed-in person's id, once their sign-in is fresh enough to change credentials. */
-  private freshOwner(session: AuthContext['session']): string {
+  private freshPerson(session: AuthContext['session']): string {
     return this.sessionOwner.freshPerson({ session, action: managing });
   }
 }

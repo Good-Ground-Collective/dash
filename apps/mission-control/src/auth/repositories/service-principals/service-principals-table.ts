@@ -12,7 +12,7 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
-/** What a `service` principal is for and who answers for it. One row per service principal: a bench (one per machine), an agent, or an infrastructure `service` that is neither. It is never both a bench and an agent. */
+/** What a `service` principal is for, which workspace it belongs to and who created it. One row per service principal: a bench (one per machine in a workspace), an agent, or an infrastructure `service` that is neither. It is never both a bench and an agent. */
 export const serviceProfileTable = pgTable(
   'service_profile',
   {
@@ -39,8 +39,14 @@ export const serviceProfileTable = pgTable(
   },
   (table) => [
     index('service_profile_owner_user_id_idx').on(table.ownerUserId),
-    uniqueIndex('service_profile_bench_id_idx').on(table.benchId),
-    uniqueIndex('service_profile_agent_name_idx').on(table.agentName),
+    uniqueIndex('service_profile_workspace_bench_id_idx').on(
+      table.workspaceId,
+      table.benchId,
+    ),
+    uniqueIndex('service_profile_workspace_agent_name_idx').on(
+      table.workspaceId,
+      table.agentName,
+    ),
     check(
       'service_profile_not_bench_and_agent_check',
       sql`${table.benchId} is null or ${table.agentName} is null`,

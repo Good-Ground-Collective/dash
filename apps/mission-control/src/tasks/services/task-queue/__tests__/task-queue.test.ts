@@ -16,6 +16,7 @@ import {
   ThreadIsMissionError,
   ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {
@@ -27,12 +28,13 @@ afterEach(() => {
 });
 
 const ada = taskIds.ada;
+const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
 const question = 'Which queue suits a long run?';
 
 describe('OwnedTaskQueue bench ownership', () => {
   it('answers "bench not found" for a bench the person does not own, on every call that names one', async () => {
     const { thread } = await services.queue.create({
-      ownerUserId: ada,
+      ...asAda,
       question,
       benchId: taskIds.deskBench,
     });
@@ -40,11 +42,15 @@ describe('OwnedTaskQueue bench ownership', () => {
     const foreign = taskIds.graceBench;
 
     await expect(
-      services.queue.create({ ownerUserId: ada, question, benchId: foreign }),
+      services.queue.create({
+        ...asAda,
+        question,
+        benchId: foreign,
+      }),
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
       services.queue.followUp({
-        ownerUserId: ada,
+        ...asAda,
         threadId: thread.id,
         question,
         benchId: foreign,
@@ -52,14 +58,14 @@ describe('OwnedTaskQueue bench ownership', () => {
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
       services.queue.retry({
-        ownerUserId: ada,
+        ...asAda,
         taskId: failed.id,
         benchId: foreign,
       }),
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
       services.queue.create({
-        ownerUserId: ada,
+        ...asAda,
         question,
         benchId: '00000000-0000-4000-8000-0000000000aa',
       }),
@@ -70,7 +76,11 @@ describe('OwnedTaskQueue bench ownership', () => {
 describe('OwnedTaskQueue another person’s records', () => {
   it('answers "not found" for another person’s thread and task', async () => {
     const task = await services.asked();
-    const grace = { ownerUserId: taskIds.grace, benchId: taskIds.graceBench };
+    const grace = {
+      ownerUserId: taskIds.grace,
+      workspaceId: foundingWorkspaceId,
+      benchId: taskIds.graceBench,
+    };
 
     await expect(
       services.queue.followUp({ ...grace, threadId: task.threadId, question }),
@@ -96,15 +106,18 @@ describe('OwnedTaskQueue another person’s records', () => {
 describe('OwnedTaskQueue default bench', () => {
   it('queues to the default bench, and fails with no bench when none is set', async () => {
     await expect(
-      services.queue.create({ ownerUserId: ada, question }),
+      services.queue.create({
+        ...asAda,
+        question,
+      }),
     ).rejects.toThrow(TaskNoBenchError);
 
     await services.settings.save({
-      ownerUserId: ada,
+      ...asAda,
       defaultBenchId: taskIds.spareBench,
     });
     const { task } = await services.queue.create({
-      ownerUserId: ada,
+      ...asAda,
       question,
     });
 
@@ -126,7 +139,7 @@ describe('OwnedTaskQueue follow-ups', () => {
     });
 
     const followUp = await services.queue.followUp({
-      ownerUserId: ada,
+      ...asAda,
       threadId: done.threadId,
       question: 'And for short ones?',
       benchId: taskIds.deskBench,
@@ -149,10 +162,13 @@ describe('OwnedTaskQueue retries', () => {
     const queued = await services.asked();
 
     await expect(
-      services.queue.retry({ ownerUserId: ada, taskId: queued.id }),
+      services.queue.retry({
+        ...asAda,
+        taskId: queued.id,
+      }),
     ).rejects.toThrow(TaskNotRetryableError);
     const retried = await services.queue.retry({
-      ownerUserId: ada,
+      ...asAda,
       taskId: failed.id,
     });
 
@@ -171,7 +187,7 @@ describe('OwnedTaskQueue retries', () => {
     await services.queue.cancel({ ownerUserId: ada, taskId: queued.id });
 
     const retried = await services.queue.retry({
-      ownerUserId: ada,
+      ...asAda,
       taskId: queued.id,
     });
 
@@ -191,11 +207,18 @@ describe('OwnedTaskQueue missions', () => {
       (await services.world.tasks.listForThread(threadId)).map(({ id }) => id);
 
     await expect(
-      services.queue.retry({ ownerUserId: ada, taskId }),
+      services.queue.retry({
+        ...asAda,
+        taskId,
+      }),
     ).rejects.toThrow(TaskIsMissionError);
     expect(await held()).toEqual([taskId]);
     await expect(
-      services.queue.followUp({ ownerUserId: ada, threadId, question }),
+      services.queue.followUp({
+        ...asAda,
+        threadId,
+        question,
+      }),
     ).rejects.toThrow(ThreadIsMissionError);
     expect(await held()).toEqual([taskId]);
   });
@@ -204,7 +227,7 @@ describe('OwnedTaskQueue missions', () => {
 describe('OwnedTaskQueue announcements', () => {
   it('tells the listeners once of each change and once of each ending', async () => {
     const { task, thread } = await services.queue.create({
-      ownerUserId: ada,
+      ...asAda,
       question,
       benchId: taskIds.deskBench,
     });
@@ -229,7 +252,7 @@ describe('OwnedTaskQueue announcements', () => {
 describe('OwnedTaskQueue linked research', () => {
   it('hands the objective’s links and repository to the bench that claims the task, and keeps them on a follow-up', async () => {
     const { task, thread } = await services.queue.create({
-      ownerUserId: ada,
+      ...asAda,
       question,
       benchId: taskIds.deskBench,
       objectiveId: taskObjectives.githubEpic,
@@ -240,7 +263,7 @@ describe('OwnedTaskQueue linked research', () => {
       taskId: task.id,
     });
     const followUp = await services.queue.followUp({
-      ownerUserId: ada,
+      ...asAda,
       threadId: thread.id,
       question,
       benchId: taskIds.deskBench,
@@ -260,6 +283,7 @@ describe('OwnedTaskQueue linked research', () => {
     await expect(
       services.queue.create({
         ownerUserId: taskIds.grace,
+        workspaceId: foundingWorkspaceId,
         question,
         benchId: taskIds.graceBench,
         objectiveId: taskObjectives.githubEpic,
@@ -283,7 +307,7 @@ describe('OwnedTaskQueue chats', () => {
   it('refuses a chat on a bench that does not report chat', async () => {
     await expect(
       services.queue.create({
-        ownerUserId: ada,
+        ...asAda,
         kind: 'chat',
         question,
         benchId: taskIds.deskBench,

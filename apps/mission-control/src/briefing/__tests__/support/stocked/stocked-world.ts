@@ -9,6 +9,7 @@ export const quietBenchId = '20000000-0000-4000-8000-000000000002';
 export const reviewerId = '20000000-0000-4000-8000-000000000003';
 export const nobodyId = '00000000-0000-4000-8000-0000000000ff';
 export const strangerBenchId = '20000000-0000-4000-8000-000000000004';
+const strangerWorkspaceId = '00000000-0000-4000-8000-00000000000d';
 
 /** Ada's world with two benches, an agent account and a stranger's bench, each reporting sessions. */
 export class StockedWorld {
@@ -23,6 +24,7 @@ export class StockedWorld {
       id: strangerBenchId,
       benchId: 'other-mac',
       ownerUserId: otherPersonId,
+      workspaceId: strangerWorkspaceId,
     });
     StockedWorld.report(world);
     return world;

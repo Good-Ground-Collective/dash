@@ -80,6 +80,7 @@ import {
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
 import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows/task-sweep-workflows.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const tasksModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -95,6 +96,7 @@ const tasksModulePropsSchema = z.object({
   threads: z.custom<OwnedTaskThreads>(),
   benchPicker: z.custom<TaskBenchPicker>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   liveEvents: z.custom<LiveEvents>(),
   chats: z.custom<OwnedTaskChats>(),
   benchChat: z.custom<BenchTaskChat>(),
@@ -105,7 +107,7 @@ const tasksModulePropsSchema = z.object({
 });
 
 /**
- * Research tasks: questions a person queues to one of their own benches, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Only the bench's owner may queue to it, and only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while the owner talks to it: the owner's messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches only the owner's open page. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the owner's next message. The owner may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
+ * Research tasks: questions a person queues to one of their own benches, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Only the person who paired a bench may queue to it, from that bench's workspace, and only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while the owner talks to it: the owner's messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches only the owner's open page. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the owner's next message. The owner may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
  */
 export class TasksModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -150,7 +152,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
   /**
    * Wires the module from what the composition root already holds. Tasks are stored in `database`,
    * benches are read from their service accounts and call with keys `auth` checks, owners are known
-   * by `auth`'s identity, `liveEvents` carries task changes to the web client, `agents` reads the
+   * by `auth`'s identity, `workspaces` says which workspace they are acting in, `liveEvents` carries task changes to the web client, `agents` reads the
    * agent a task runs as, `tokenSelection` picks the Claude token its run draws on,
    * `runCredentialIssuer` hands the bench holding a run what it works with, `tokenRunReports` takes
    * what the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and
@@ -159,6 +161,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     liveEvents: LiveEvents;
     sessionQuestions: SessionQuestions;
     store: ObjectStore | null;
@@ -167,7 +170,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     tokenRunReports: ClaudeTokenRunReports;
     runCredentialIssuer: AgentRunCredentialIssuer;
   }): TasksModule {
-    const { database, sessionQuestions, agents } = props;
+    const { database, sessionQuestions } = props;
     const { threads, tasks, settings, benchSettings } =
       TasksModule.repositoriesOn(props);
     const principals = new DrizzleServicePrincipalRepository({ database });
@@ -183,21 +186,20 @@ export class TasksModule implements HttpModule, WorkflowModule {
     const benches = new PrincipalOwnedTaskBenches({ principals, settings });
 
     return new TasksModule({
+      ...props,
       authentication: props.auth.agentAuthentication,
-      agents,
       settings: new StoredOwnedTaskSettings({
         benches,
         settings,
         benchSettings,
       }),
       queue: TasksModule.queueOn({
-        database,
+        ...props,
         benches,
         threads,
         tasks,
         announcements,
         capabilities: chat.capabilities,
-        agents,
       }),
       ...TasksModule.benchSideOn({
         ...props,
@@ -210,9 +212,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
       identity: props.auth.identity,
-      liveEvents: props.liveEvents,
-      chats: chat.chats,
-      questionWatch: chat.questionWatch,
+      ...chat,
       ...images,
     });
   }

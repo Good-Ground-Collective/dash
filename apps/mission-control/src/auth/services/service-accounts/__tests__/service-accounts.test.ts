@@ -133,10 +133,10 @@ describe('OwnedServiceAccounts creating rules', () => {
 });
 
 describe('OwnedServiceAccounts listing', () => {
-  it('lists only the signed-in person’s accounts, with their keys, after any sign-in age', async () => {
+  it('lists only the active workspace’s accounts, with their keys, after any sign-in age', async () => {
     const harness = new ServiceAccountHarness();
     const ada = await harness.signIn();
-    const grace = await harness.signIn({ email: 'grace@example.com' });
+    const grace = await harness.memberOfAnotherWorkspace();
     const created = await harness.createAccount({
       cookie: ada,
       account: studioBench,
@@ -234,10 +234,10 @@ describe('OwnedServiceAccounts revoking accounts', () => {
     ).toBe(false);
   });
 
-  it('answers 404 for someone else’s account or key', async () => {
+  it('answers 404 for another workspace’s account or key', async () => {
     const harness = new ServiceAccountHarness();
     const ada = await harness.signIn();
-    const grace = await harness.signIn({ email: 'grace@example.com' });
+    const grace = await harness.memberOfAnotherWorkspace();
     const created = await harness.createAccount({
       cookie: ada,
       account: studioBench,

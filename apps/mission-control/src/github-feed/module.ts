@@ -98,7 +98,8 @@ const githubFeedModulePropsSchema = z.object({
   checkJobs: z.custom<CheckJobRepository>(),
   targets: z.custom<PullDetailsRepository & ReviewTargetRepository>(),
   writer: z.custom<GithubRecordWriter>(),
-  connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
+  connections:
+    z.custom<Pick<ConnectionRepository, 'connectionsForInstallations'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
   watchedChecks: z.custom<WatchedChecksRepository>(),
   majorBreakDecisions: z.custom<MajorBreakDecisionRepository>(),

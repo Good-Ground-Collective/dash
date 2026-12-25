@@ -48,7 +48,7 @@ export interface BenchPairing {
     personId: string;
     userCode: string;
   }): Promise<PairingLookup>;
-  /** Approves the person's claimed request for a bench in their workspace. The caller has already checked that their sign-in is fresh. Rejects with `ServiceAccountTakenError` when another person's account holds the bench id. */
+  /** Approves the person's claimed request for a bench in their workspace. The caller has already checked that their sign-in is fresh. Rejects with `ServiceAccountTakenError` when the workspace has an account another person created for the bench id. */
   approve(props: {
     context: AuthContext;
     personId: string;
@@ -62,7 +62,7 @@ export interface BenchPairing {
   }): Promise<void>;
   /** Clears the requests whose code has expired, whether or not a bench ever polled them. */
   clearExpired(props: { context: AuthContext }): Promise<void>;
-  /** Collects the key for an approved code, once: the code is spent, the bench's old keys are revoked and a new key is issued. Failures answer in the OAuth device flow's error shape, such as `authorization_pending`. */
+  /** Collects the key for an approved code, once: the code is spent, the bench is paired into the workspace it was approved for, the bench's old keys are revoked and a new key is issued. Failures answer in the OAuth device flow's error shape, such as `authorization_pending`. */
   redeem(props: {
     endpoint: GenericEndpointContext;
     deviceCode: string;
@@ -109,6 +109,7 @@ export class OwnedBenchPairing implements BenchPairing {
     const request = await this.pendingRequest({ ...props, ...input });
     await this.pairedBenches.assertPairable({
       ownerUserId: props.personId,
+      workspaceId: props.workspaceId,
       benchId: input.benchId,
     });
 
@@ -197,14 +198,16 @@ export class OwnedBenchPairing implements BenchPairing {
     };
   }
 
-  /** Refuses in the device flow's shape, before the code is spent, when another person's account holds the bench id. */
+  /** Refuses in the device flow's shape, before the code is spent, when the approved workspace has an account another person created for the bench id. */
   private async assertBenchPairable(props: {
     userId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<void> {
     try {
       await this.pairedBenches.assertPairable({
         ownerUserId: props.userId,
+        workspaceId: props.workspaceId,
         benchId: props.benchId,
       });
     } catch (error) {

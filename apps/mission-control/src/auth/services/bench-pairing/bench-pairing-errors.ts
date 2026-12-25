@@ -116,7 +116,7 @@ export class BenchPairingNotApprovedError extends DeviceFlowError {
   }
 }
 
-/** Another person's bench account took the bench id after approval, so the code can't pair it. */
+/** Another person's bench account took the bench id in the approved workspace after approval, so the code can't pair it. */
 export class BenchPairingIdTakenError extends DeviceFlowError {
   override name = 'BenchPairingIdTakenError';
 

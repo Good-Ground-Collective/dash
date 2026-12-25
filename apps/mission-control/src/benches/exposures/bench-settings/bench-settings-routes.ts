@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
   benchConfigOverridesSchema,
   benchConfigParamsSchema,
@@ -12,26 +11,35 @@ import { BenchesSignInRequiredError } from '#src/benches/errors.ts';
 import type { OwnedBenchSettings } from '#src/benches/services/owned-bench-settings/owned-bench-settings.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const benchSettingsRoutesPropsSchema = z.object({
   settings: z.custom<OwnedBenchSettings>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
- * The benches the signed-in person owns, and what each watches: `GET /api/benches/settings`,
+ * The benches of the signed-in person's active workspace, and what each watches: `GET /api/benches/settings`,
  * and `GET` and `PUT /api/benches/:benchId/settings` for one. A `PUT` replaces the bench's
- * overrides, so sending none resets it to the defaults. A bench the person doesn't own answers
+ * overrides, so sending none resets it to the defaults. Another workspace's bench answers
  * 404, as an unknown one does.
  */
 export class BenchSettingsRoutes {
   private readonly settings: OwnedBenchSettings;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(props: z.input<typeof benchSettingsRoutesPropsSchema>) {
     const parsed = benchSettingsRoutesPropsSchema.parse(props);
     this.settings = parsed.settings;
-    this.person = new SignedInPerson({ identity: parsed.identity });
+    this.members = new SignedInMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -40,7 +48,7 @@ export class BenchSettingsRoutes {
       { schema: { response: { 200: benchSettingsListSchema } } },
       async (request) => ({
         benches: await this.settings.list({
-          ownerUserId: await this.signedIn(request),
+          workspaceId: (await this.signedIn(request)).workspaceId,
         }),
       }),
     );
@@ -55,7 +63,7 @@ export class BenchSettingsRoutes {
       },
       async (request) =>
         this.settings.find({
-          ownerUserId: await this.signedIn(request),
+          workspaceId: (await this.signedIn(request)).workspaceId,
           benchId: request.params.benchId,
         }),
     );
@@ -72,7 +80,7 @@ export class BenchSettingsRoutes {
       },
       async (request) =>
         this.settings.change({
-          ownerUserId: await this.signedIn(request),
+          workspaceId: (await this.signedIn(request)).workspaceId,
           benchId: request.params.benchId,
           overrides: request.body,
         }),
@@ -80,12 +88,12 @@ export class BenchSettingsRoutes {
   }
 
   private async signedIn(
-    request: Parameters<SignedInPerson['of']>[0],
-  ): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+    request: Parameters<SignedInMember['inActiveWorkspace']>[0],
+  ): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new BenchesSignInRequiredError();
     }
-    return userId;
+    return member;
   }
 }

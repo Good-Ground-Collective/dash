@@ -6,10 +6,11 @@ const personal: TableScope = { kind: 'personal' };
 /** What the whole deployment shares: workspace bookkeeping, webhook deliveries, shared caches and deployment budgets. */
 const system: TableScope = { kind: 'system' };
 
-/** A GitHub installation, guest token or Jira site will join one workspace, taking its credentials, follows and everything read through it along. */
-const connections: TableScope = {
-  kind: 'pending',
-  owner: 'Connections',
+/** A GitHub installation, guest token or Jira site's credentials, follows and everything read through it belong to the connection's workspace. */
+const throughConnection: TableScope = {
+  kind: 'inherits',
+  through: 'connection_id',
+  parent: 'connection',
 };
 
 /** A mention will belong to the workspace of the connection that read it, and reach only that workspace's members. */
@@ -24,10 +25,11 @@ const objectiveOverlays: TableScope = {
   owner: 'Objective overlays',
 };
 
-/** Principals pass from their creator to the workspace, with their keys and paired benches. Bench ids and agent names become unique per workspace. */
-const serviceAccounts: TableScope = {
-  kind: 'pending',
-  owner: 'Service accounts, API keys and pairing',
+/** What a bench reports and what is asked of it belongs to the workspace of its service account. */
+const benchRecords: TableScope = {
+  kind: 'inherits',
+  through: 'service_profile_id',
+  parent: 'service_profile',
 };
 
 /** Agents become a shared resource that any member can run, not only the person who created them. */
@@ -104,7 +106,6 @@ export const tableScopes = {
 
   workspace: system,
   workspace_member: system,
-  workspace_invite: system,
   setup_token: system,
   webhook_delivery: system,
   review_pick_set: system,
@@ -112,45 +113,47 @@ export const tableScopes = {
   review_pick_spend: system,
   agent_summary_spend: system,
 
+  workspace_invite: { kind: 'workspace' },
+
   service_profile: { kind: 'workspace' },
 
-  connection: connections,
-  install_request: connections,
-  connection_github_guest_credential: connections,
-  connection_github_project_follow: connections,
-  connection_jira_credential: connections,
-  connection_jira_follow: connections,
-  connection_projects_token: connections,
-  connection_rate_limit_pause: connections,
-  connection_repository: connections,
-  github_assignment: connections,
-  github_check: connections,
-  github_check_rollup: connections,
-  github_connection_review_bots: connections,
-  github_issue: connections,
-  github_pull_request: connections,
-  github_pull_review_submission: connections,
-  github_release: connections,
-  github_repo: connections,
-  github_review_bot_review: connections,
-  github_review_request: connections,
-  github_sync: connections,
-  github_sync_request: connections,
-  github_workflow_run: connections,
-  objective_activity: connections,
-  objective_detail: connections,
-  objective_epic: connections,
-  objective_initiative: connections,
-  objective_placement: connections,
-  objective_sync: connections,
-  objective_ticket: connections,
-  objective_ticket_dependency: connections,
-  tracker_status_stage: connections,
-  tracker_field_choice: connections,
-  tracker_priority_value: connections,
-  mention_sync: connections,
-  ticket_link_rule: connections,
-  major_break_decision: connections,
+  connection: { kind: 'workspace' },
+  install_request: { kind: 'workspace' },
+  connection_github_guest_credential: throughConnection,
+  connection_github_project_follow: throughConnection,
+  connection_jira_credential: throughConnection,
+  connection_jira_follow: throughConnection,
+  connection_projects_token: throughConnection,
+  connection_rate_limit_pause: throughConnection,
+  connection_repository: throughConnection,
+  github_assignment: throughConnection,
+  github_check: throughConnection,
+  github_check_rollup: throughConnection,
+  github_connection_review_bots: throughConnection,
+  github_issue: throughConnection,
+  github_pull_request: throughConnection,
+  github_pull_review_submission: { kind: 'workspace' },
+  github_release: throughConnection,
+  github_repo: throughConnection,
+  github_review_bot_review: throughConnection,
+  github_review_request: throughConnection,
+  github_sync: throughConnection,
+  github_sync_request: throughConnection,
+  github_workflow_run: throughConnection,
+  objective_activity: throughConnection,
+  objective_detail: throughConnection,
+  objective_epic: throughConnection,
+  objective_initiative: throughConnection,
+  objective_placement: throughConnection,
+  objective_sync: throughConnection,
+  objective_ticket: throughConnection,
+  objective_ticket_dependency: throughConnection,
+  tracker_status_stage: throughConnection,
+  tracker_field_choice: throughConnection,
+  tracker_priority_value: throughConnection,
+  mention_sync: throughConnection,
+  ticket_link_rule: throughConnection,
+  major_break_decision: throughConnection,
 
   mention: mentions,
   mention_verdict: mentions,
@@ -158,12 +161,20 @@ export const tableScopes = {
   objective_overlay: objectiveOverlays,
   objective_overlay_orphan: objectiveOverlays,
 
-  apikey: serviceAccounts,
-  bench_config: serviceAccounts,
-  bench_state: serviceAccounts,
-  bench_command: serviceAccounts,
-  bench_metric_sample: serviceAccounts,
-  bench_metric_rollup: serviceAccounts,
+  apikey: {
+    kind: 'inherits',
+    through: 'reference_id',
+    parent: 'service_profile',
+  },
+  bench_config: {
+    kind: 'inherits',
+    through: 'principal_id',
+    parent: 'service_profile',
+  },
+  bench_state: benchRecords,
+  bench_command: benchRecords,
+  bench_metric_sample: benchRecords,
+  bench_metric_rollup: benchRecords,
 
   agent_profile: agentProfiles,
   agent_profile_bench: agentProfiles,

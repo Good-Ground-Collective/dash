@@ -53,6 +53,20 @@ describe('AgentBenchCheck', () => {
   });
 });
 
+describe('AgentBenchCheck and the workspace', () => {
+  it('takes no default bench from another workspace', async () => {
+    const proposed = mission({ agent: { ...mission().agent, benches: [] } });
+
+    await expect(
+      BenchRun.of({ proposed, defaultBenchId: missionFixtureIds.laptop }),
+    ).resolves.toEqual({
+      status: 'fail',
+      detail:
+        'No bench is chosen and neither the agent nor you have a default bench.',
+    });
+  });
+});
+
 describe('AgentBenchCheck choosing the bench', () => {
   it('fails a chosen bench the agent is not assigned to', async () => {
     const proposed = mission({
