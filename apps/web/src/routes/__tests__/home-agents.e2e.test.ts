@@ -26,7 +26,7 @@ class Agents {
   }
 
   static async scenario(
-    name: 'empty' | 'several' | 'ended' | 'unreadable',
+    name: 'empty' | 'several' | 'ended' | 'unreadable' | 'no-active-workspace',
   ): Promise<void> {
     await page.request.post(
       `${missionControl}/api/agents/__stub/scenario?name=${name}`,
@@ -90,6 +90,16 @@ test('Agents now says the sessions did not load, without an empty state or rows,
     region.getByRole('link', { name: 'Open Agents' }),
   ).toHaveAttribute('href', '/agents');
   await expect(region).not.toContainText('No agents are active.');
+  await expect(region.getByRole('listitem')).toHaveCount(0);
+});
+
+test('Agents now says there is no active workspace, not that the read failed', async () => {
+  await Agents.scenario('no-active-workspace');
+  await page.goto('/');
+
+  const region = Agents.region();
+  await expect(region).toContainText('No active workspace.');
+  await expect(region).not.toContainText('didn’t load');
   await expect(region.getByRole('listitem')).toHaveCount(0);
 });
 

@@ -26,7 +26,7 @@ interface StubJson {
 /**
  * Mission Control's `GET /api/agents/sessions` for `MissionControlStub`, with
  * `agent.session.updated` and `agent.session.usage.updated` on the shared event stream. `POST
- * /api/agents/__stub/scenario?name=` sets the sessions to `empty`, `several`, `ended` (every session finished), `finished` (sessions that completed within and beyond the last day beside ones that failed, errored or went silent), `on-benches` (sessions on the benches Mission Control reports) or `unreadable` (the read fails)
+ * /api/agents/__stub/scenario?name=` sets the sessions to `empty`, `several`, `ended` (every session finished), `finished` (sessions that completed within and beyond the last day beside ones that failed, errored or went silent), `on-benches` (sessions on the benches Mission Control reports), `unreadable` (the read fails) or `no-active-workspace` (the read answers 409 `NO_ACTIVE_WORKSPACE`)
  * without any event, and `POST /api/agents/__stub/change?name=` sends one named
  * change as a heartbeat would; `POST /api/agents/__stub/usage?name=` sends one
  * session's usage totals. Sessions another stub reports, such as the ones
@@ -36,6 +36,7 @@ export class AgentsStub {
   private rows = new Map<string, StubAgentRow>();
   private usages = new Map<string, StubUsage>();
   private unreadable = false;
+  private inNoWorkspace = false;
   private readonly events: AgentEvents;
   private readonly alsoReported: () => StubAgentRow[];
 
@@ -51,6 +52,7 @@ export class AgentsStub {
     this.rows = new Map();
     this.usages = new Map();
     this.unreadable = false;
+    this.inNoWorkspace = false;
   }
 
   serve(props: {
@@ -72,6 +74,7 @@ export class AgentsStub {
       const name = scenarioSchema.parse(searchParams.get('name'));
       const rows = AgentsStub.rowsFor(name);
       this.unreadable = name === 'unreadable';
+      this.inNoWorkspace = name === 'no-active-workspace';
       this.rows = new Map(rows.map((row) => [AgentSessionRows.key(row), row]));
       this.usages = name === 'several' ? AgentScenarios.usages() : new Map();
       return { status: 200, body: { scenario: name } };
@@ -98,6 +101,10 @@ export class AgentsStub {
 
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
+    }
+
+    if (this.inNoWorkspace) {
+      return { status: 409, body: { code: 'NO_ACTIVE_WORKSPACE' } };
     }
 
     if (this.unreadable) {

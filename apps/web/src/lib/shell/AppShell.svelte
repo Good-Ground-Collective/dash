@@ -2,6 +2,7 @@
   import { Tooltip } from 'bits-ui';
   import { type Snippet, untrack } from 'svelte';
   import type { Viewer } from '#lib/api/mission-control.ts';
+  import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
   import AwayPill from '#lib/presence-ui/AwayPill.svelte';
   import NeedsYou from '#lib/shell/NeedsYou.svelte';
@@ -12,14 +13,17 @@
   import SidebarToggle from '#lib/shell/sidebar/SidebarToggle.svelte';
   import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
   import ViewerAvatar from '#lib/shell/ViewerAvatar.svelte';
+  import WorkspaceMenu from '#lib/shell/WorkspaceMenu.svelte';
 
   let {
     viewer,
+    workspaces,
     build,
     sidebar: rendered,
     children,
   }: {
     viewer: Viewer | null;
+    workspaces: MyWorkspaces | null;
     build: BuildStamp;
     sidebar: SidebarChoice;
     children: Snippet;
@@ -65,14 +69,18 @@
     <div class="sidebar" bind:this={sidebar}>
       <header class="topbar">
         <div class="topbar-inner">
-          <SidebarName name="Dash" tooltip={iconOnly}>
-            {#snippet children(props)}
-              <a {...props} class="brand" href="/">
-                <img class="app-icon" src="/favicon.svg" alt="" />
-                <span class="sidebar-name">Dash</span>
-              </a>
-            {/snippet}
-          </SidebarName>
+          {#if viewer && workspaces && workspaces.workspaces.length > 0}
+            <WorkspaceMenu {workspaces} {iconOnly} />
+          {:else}
+            <SidebarName name="Dash" tooltip={iconOnly}>
+              {#snippet children(props)}
+                <a {...props} class="brand" href="/">
+                  <img class="app-icon" src="/favicon.svg" alt="" />
+                  <span class="sidebar-name">Dash</span>
+                </a>
+              {/snippet}
+            </SidebarName>
+          {/if}
           <PrimaryNav {iconOnly} />
           <SidebarToggle {expanded} {iconOnly} ontoggle={toggleSidebar} />
           <div class="actions">

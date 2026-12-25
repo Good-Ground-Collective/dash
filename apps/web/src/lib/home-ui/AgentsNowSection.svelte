@@ -11,7 +11,14 @@
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
 
-  let { feed }: { feed: AgentSessionFeed } = $props();
+  let {
+    feed,
+    noActiveWorkspace,
+  }: {
+    feed: AgentSessionFeed;
+    /** Whether the sessions are missing because the person is acting in no workspace. */
+    noActiveWorkspace: boolean;
+  } = $props();
 
   let list = $derived(AgentsNow.of(feed.sessions.list));
   let now = $state(new Date());
@@ -31,7 +38,9 @@
   {/snippet}
   {#if !feed.loaded}
     <p class="note" role="status">
-      Agent sessions didn’t load.
+      {noActiveWorkspace
+        ? 'No active workspace.'
+        : 'Agent sessions didn’t load.'}
       <a class="link" href={AgentSessionLink.PATH}>Open Agents</a>
     </p>
   {:else if list.sessions.length === 0}

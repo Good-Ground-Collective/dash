@@ -25,6 +25,7 @@ describe('ShellLoader', () => {
       ),
     ).resolves.toEqual({
       viewer: null,
+      workspaces: null,
       recoveryCodes: null,
       needsYou: [],
       appearance: lightCharacters,
@@ -51,6 +52,7 @@ describe('ShellLoader', () => {
         colorMode: null,
         timeZone: 'America/New_York',
       },
+      workspaces: { workspaces: [], activeWorkspaceId: null },
       recoveryCodes: confirmedCodes,
       needsYou: [],
       appearance: lightCharacters,
@@ -125,13 +127,14 @@ describe('ShellLoader failures', () => {
       ),
     ).resolves.toEqual({
       viewer: null,
+      workspaces: null,
       recoveryCodes: null,
       needsYou: [],
       appearance: lightCharacters,
       sidebar: 'collapsed',
       build,
     });
-    expect(counter.calls).toBe(3);
+    expect(counter.calls).toBe(4);
   });
 
   it('refuses an API base URL that is not a URL', () => {
