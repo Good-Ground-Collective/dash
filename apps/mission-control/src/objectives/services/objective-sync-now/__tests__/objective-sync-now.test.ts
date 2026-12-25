@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  adaId,
-  ownedId,
-} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { ownedId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
 import { ObjectiveSyncCooldownError } from '#src/objectives/errors.ts';
 import { WindowObjectiveSyncCooldown } from '#src/objectives/services/objective-sync-now/objective-sync-cooldown.ts';
@@ -13,7 +10,6 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 Served.install();
 
 const request = {
-  userId: adaId,
   workspaceId: foundingWorkspaceId,
   objectiveId: 'PVT_launch',
 };
@@ -24,7 +20,6 @@ describe('CooledObjectiveSyncNow', () => {
     const started: string[] = [];
     const syncNow = new CooledObjectiveSyncNow({
       reader: records,
-      syncStates: records,
       cooldown: new WindowObjectiveSyncCooldown(),
       workflows: {
         syncConnection: async ({ connectionId }) => {
@@ -54,7 +49,6 @@ describe('CooledObjectiveSyncNow', () => {
     const failure = new Error('queue down');
     const syncNow = new CooledObjectiveSyncNow({
       reader: records,
-      syncStates: records,
       cooldown: new WindowObjectiveSyncCooldown(),
       workflows: { syncConnection: () => Promise.reject(failure) },
     });

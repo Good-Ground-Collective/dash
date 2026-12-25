@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe('LiveObjectiveSyncAnnouncer', () => {
-  it('tells every browser and the owner about a synced read', async () => {
+  it('tells the workspace its objectives changed and how a synced read ended', async () => {
     const announcing = new Announcing();
 
     await announcing.announcer.announce({
@@ -83,7 +83,7 @@ describe('LiveObjectiveSyncAnnouncer', () => {
       },
       {
         type: 'objectives.sync.finished',
-        audience: { kind: 'person', userId: adaId },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: {
           connectionId: ownedId,
           status: 'synced',
@@ -99,7 +99,7 @@ describe('LiveObjectiveSyncAnnouncer', () => {
     { status: 'stale', workspaceId: foundingWorkspaceId },
     failed,
   ] as const)(
-    'tells only the owner about a $status read, with the stored error',
+    'tells the workspace only how a $status read ended, with the stored error',
     async (ending) => {
       const announcing = new Announcing();
       await announcing.failedRead();
@@ -111,7 +111,7 @@ describe('LiveObjectiveSyncAnnouncer', () => {
 
       expect(announcing.published).toEqual([
         expect.objectContaining({
-          audience: { kind: 'person', userId: adaId },
+          audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
           data: expect.objectContaining({
             status: ending.status,
             message: 'Reading the tracker failed.',
@@ -122,7 +122,7 @@ describe('LiveObjectiveSyncAnnouncer', () => {
   );
 });
 
-describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
+describe('LiveObjectiveSyncAnnouncer pauses and missing owners', () => {
   it('says when reads resume after a skip for a pause another read hit', async () => {
     const announcing = new Announcing();
     await announcing.pauses.pause({ connectionId: ownedId, until: later });
@@ -138,7 +138,7 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
     });
   });
 
-  it('publishes no finish event for a connection nobody owns', async () => {
+  it('tells the workspace about a read of a connection whose maker is gone', async () => {
     const announcing = new Announcing({ connectedBy: null });
 
     await announcing.announcer.announce({
@@ -146,19 +146,11 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
       ending: failed,
     });
 
-    expect(announcing.published).toEqual([]);
-  });
-
-  it('still tells every browser about a synced read of a connection nobody owns', async () => {
-    const announcing = new Announcing({ connectedBy: null });
-
-    await announcing.announcer.announce({
-      connectionId: ownedId,
-      ending: synced,
-    });
-
-    expect(announcing.published.map(({ type }) => type)).toEqual([
-      'objectives.synced',
+    expect(announcing.published).toEqual([
+      expect.objectContaining({
+        type: 'objectives.sync.finished',
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
+      }),
     ]);
   });
 

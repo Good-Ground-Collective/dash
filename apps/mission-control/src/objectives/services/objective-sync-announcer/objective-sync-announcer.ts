@@ -25,9 +25,9 @@ export type ObjectiveSyncEnding =
 
 export interface ObjectiveSyncAnnouncer {
   /**
-   * Says how a read of the connection ended: to its owner whatever the ending, and to every open
-   * browser too when the read stored objectives. An abandoned read is told as failed. Publishes
-   * nothing when it rejects, so announcing again repeats no event.
+   * Says how a read of the connection ended, to the connection's workspace whatever the ending,
+   * and that its objectives changed when the read stored them. An abandoned read is told as
+   * failed. Publishes nothing when it rejects, so announcing again repeats no event.
    */
   announce(props: {
     connectionId: string;
@@ -60,11 +60,11 @@ export class LiveObjectiveSyncAnnouncer implements ObjectiveSyncAnnouncer {
     const { connectionId, ending } = props;
     const { status } = ending;
     const state = await this.syncStates.stateOf({ connectionId });
-    const owner =
-      state === null || state.ownerUserId === null
+    const finished =
+      state === null
         ? null
         : {
-            userId: state.ownerUserId,
+            workspaceId: state.workspaceId,
             message: await this.message({ connectionId, status, state }),
           };
 
@@ -75,16 +75,16 @@ export class LiveObjectiveSyncAnnouncer implements ObjectiveSyncAnnouncer {
         data: objectivesSyncedEventSchema.parse({ connectionId }),
       });
     }
-    if (owner === null) {
+    if (finished === null) {
       return;
     }
     this.liveEvents.publish({
       type: objectivesSyncFinishedEventType,
-      audience: { kind: 'person', userId: owner.userId },
+      audience: { kind: 'workspace', workspaceId: finished.workspaceId },
       data: objectivesSyncFinishedEventSchema.parse({
         connectionId,
         status: status === 'abandoned' ? 'failed' : status,
-        message: owner.message,
+        message: finished.message,
         finishedAt: new Date().toISOString(),
       }),
     });

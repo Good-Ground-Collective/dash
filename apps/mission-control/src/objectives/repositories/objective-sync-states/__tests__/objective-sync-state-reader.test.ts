@@ -9,8 +9,8 @@ import {
 } from 'vitest';
 
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
-import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { DrizzleObjectiveSyncStateReader } from '#src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const siteId = '10000000-0000-4000-8000-0000000000a1';
@@ -43,13 +43,13 @@ afterAll(async () => {
 });
 
 describe.skipIf(databaseUrl === null)('DrizzleObjectiveSyncStateReader', () => {
-  it('reads the owner before any read, then what the last read recorded', async () => {
+  it('reads the workspace before any read, then what the last read recorded', async () => {
     const database = ObjectiveRecordsDatabase.required(store);
     await database.addJiraSite({ id: siteId });
 
     expect(await Stored.states().stateOf({ connectionId: siteId })).toEqual({
       provider: 'jira',
-      ownerUserId: adaId,
+      workspaceId: foundingWorkspaceId,
       lastError: null,
       rateLimitedUntil: null,
     });

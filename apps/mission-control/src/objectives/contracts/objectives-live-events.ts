@@ -11,8 +11,8 @@ export const objectivesSyncedEventSchema = z.object({
 });
 
 /**
- * Sent to a connection's owner when any read of it ends, so a person who asked for one learns
- * how it went.
+ * Sent to a connection's workspace when any read of it ends, so a member who asked for one
+ * learns how it went.
  */
 export const objectivesSyncFinishedEventType = 'objectives.sync.finished';
 

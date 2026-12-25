@@ -63,7 +63,6 @@ class Syncing {
       workspaces,
       syncNow: new CooledObjectiveSyncNow({
         reader: records,
-        syncStates: records,
         cooldown: new WindowObjectiveSyncCooldown(),
         workflows: {
           syncConnection: async ({ connectionId }) => {
@@ -114,8 +113,7 @@ describe('POST /objectives/:id/sync', () => {
 
   it.each([
     ['an objective that doesn’t exist', 'PVT_missing', adaId],
-    ['another workspace’s objective', 'PVT_launch', graceId],
-    ['a colleague’s objective', 'PVT_launch', linusId],
+    ['an objective to someone outside its workspace', 'PVT_launch', graceId],
   ])('answers 404 for %s and reads nothing', async (_label, id, userId) => {
     const { records } = await Served.synced();
     const { sync, started } = await Syncing.serve(records);
@@ -126,7 +124,34 @@ describe('POST /objectives/:id/sync', () => {
     expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
     expect(started).toEqual([]);
   });
+});
 
+describe('POST /objectives/:id/sync by members of a workspace', () => {
+  it('lets another member of the workspace read a connection they didn’t make', async () => {
+    const { records } = await Served.synced();
+    const { sync, started } = await Syncing.serve(records);
+
+    const response = await sync('PVT_launch', linusId);
+
+    expect(response.statusCode).toBe(202);
+    expect(response.json()).toMatchObject({ connectionId: ownedId });
+    expect(started).toEqual([ownedId]);
+  });
+
+  it('shares a connection’s cooldown across the workspace’s members', async () => {
+    const { records } = await Served.synced();
+    const { sync, started } = await Syncing.serve(records);
+    await sync('PVT_launch', adaId);
+
+    const refused = await sync('PVT_launch', linusId);
+
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toMatchObject({ code: 'OBJECTIVE_SYNC_COOLDOWN' });
+    expect(started).toEqual([ownedId]);
+  });
+});
+
+describe('POST /objectives/:id/sync refusals', () => {
   it('needs a signed-in person', async () => {
     const { records } = await Served.synced();
     const { sync } = await Syncing.serve(records);

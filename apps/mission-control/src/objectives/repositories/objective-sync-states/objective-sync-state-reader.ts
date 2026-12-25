@@ -5,11 +5,10 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
 import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
-/** Who a connection belongs to and what its reads have recorded about themselves. */
+/** The workspace a connection belongs to and what its reads have recorded about themselves. */
 export interface ObjectiveSyncState {
   provider: string;
-  /** Null once the person who made the connection is gone. */
-  ownerUserId: string | null;
+  workspaceId: string;
   lastError: string | null;
   rateLimitedUntil: Date | null;
 }
@@ -42,7 +41,7 @@ export class DrizzleObjectiveSyncStateReader implements ObjectiveSyncStateReader
     const [row] = await this.database.orm
       .select({
         provider: connectionTable.provider,
-        ownerUserId: connectionTable.connectedBy,
+        workspaceId: connectionTable.workspaceId,
         lastError: objectiveSyncTable.lastError,
         rateLimitedUntil: objectiveSyncTable.rateLimitedUntil,
       })

@@ -62,7 +62,6 @@ export class ObjectiveSyncRoutes {
           throw new ObjectivesSignInRequiredError();
         }
         const started = await this.syncNow.start({
-          userId: member.userId,
           workspaceId: member.workspaceId,
           objectiveId: request.params.id,
         });
@@ -84,7 +83,6 @@ export class ObjectiveSyncRoutes {
       workspaces: props.workspaces,
       syncNow: new CooledObjectiveSyncNow({
         reader: props.reader,
-        syncStates: props.syncStates,
         cooldown: new WindowObjectiveSyncCooldown(),
         workflows: props.workflows,
       }),

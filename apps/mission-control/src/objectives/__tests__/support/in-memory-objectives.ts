@@ -102,7 +102,7 @@ export class InMemoryObjectiveRecords
     const sync = this.syncs.get(props.connectionId);
     return {
       provider: target.provider,
-      ownerUserId: target.connectedBy,
+      workspaceId: target.workspaceId,
       lastError: sync?.lastError ?? null,
       rateLimitedUntil: sync?.rateLimitedUntil ?? null,
     };

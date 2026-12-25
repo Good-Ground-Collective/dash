@@ -36,8 +36,6 @@ import {
   DrizzleFieldMappingRepository,
   type FieldMappingRepository,
 } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
-import { LiveFieldMappingChangeAnnouncer } from '#src/objectives/services/field-mapping-change-announcer/field-mapping-change-announcer.ts';
-import { StoredFieldMappingSettings } from '#src/objectives/services/field-mapping-settings/field-mapping-settings.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
@@ -58,21 +56,16 @@ import {
 } from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
-import { TrackedObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
 import { TrackedStatusStageSettings } from '#src/objectives/services/status-stage-settings/status-stage-settings.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
-import { TrackedObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import {
   type ObjectiveReconcile,
   TrackedObjectiveReconcile,
 } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
-import { StoredObjectiveDetail } from '#src/objectives/services/objective-detail/objective-detail.ts';
-import { StoredObjectiveLookup } from '#src/objectives/services/objective-lookup/objective-lookup.ts';
-import { TrackedObjectiveActivity } from '#src/objectives/services/objective-activity/objective-activity.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -95,7 +88,9 @@ const objectivesModulePropsSchema = z.object({
   writer: z.custom<ObjectiveRecordWriter>(),
   syncStates: z
     .custom<ObjectiveSyncStateReader>()
-    .describe('Who each connection belongs to and how its last read went.'),
+    .describe(
+      'Which workspace each connection belongs to and how its last read went.',
+    ),
   dependencies: z.custom<ObjectiveDependencyReader>(),
   overlays: z.custom<ObjectiveOverlayRepository>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
@@ -198,13 +193,13 @@ export class ObjectivesModule
         }),
     );
     const routes = [
-      ObjectivesModule.objectivesRoutes(props),
+      ObjectivesRoutes.on(props),
       new ObjectivesSettingsRoutes({
         settings: props.settings,
         identity: props.identity,
       }),
       ObjectivesModule.statusStageRoutes(props),
-      ObjectivesModule.fieldMappingRoutes(props),
+      FieldMappingRoutes.on(props),
       ObjectiveSyncRoutes.on({ ...props, workflows: this.workflows }),
     ];
     this.plugin = async (app) => {
@@ -299,22 +294,6 @@ export class ObjectivesModule
     });
   }
 
-  private static fieldMappingRoutes(
-    props: z.output<typeof objectivesModulePropsSchema>,
-  ): FieldMappingRoutes {
-    return new FieldMappingRoutes({
-      fields: props.fieldMapping,
-      settings: new StoredFieldMappingSettings({
-        fieldMappings: props.fieldMappingRepository,
-        announcer: new LiveFieldMappingChangeAnnouncer({
-          liveEvents: props.liveEvents,
-        }),
-      }),
-      identity: props.identity,
-      workspaces: props.workspaces,
-    });
-  }
-
   private static statusStageRoutes(
     props: z.output<typeof objectivesModulePropsSchema>,
   ): StatusStageRoutes {
@@ -326,38 +305,6 @@ export class ObjectivesModule
       identity: props.identity,
       workspaces: props.workspaces,
       authorization: props.authorization,
-    });
-  }
-
-  private static objectivesRoutes(
-    props: z.output<typeof objectivesModulePropsSchema>,
-  ): ObjectivesRoutes {
-    return new ObjectivesRoutes({
-      reader: props.reader,
-      overlayRepository: props.overlays,
-      overlays: new TrackedObjectiveOverlays({
-        reader: props.reader,
-        overlays: props.overlays,
-      }),
-      orphans: new TrackedObjectiveOrphanResolution({
-        orphans: props.orphans,
-        overlays: props.overlays,
-        reader: props.reader,
-      }),
-      activity: new TrackedObjectiveActivity({
-        reader: props.reader,
-        artifacts: props.artifacts,
-        comments: props.artifactComments,
-        questions: props.agentQuestions,
-        thumbnailOrigin: props.thumbnailOrigin,
-      }),
-      detail: new StoredObjectiveDetail({ reader: props.reader }),
-      lookup: new StoredObjectiveLookup({
-        reader: props.reader,
-        overlayRepository: props.overlays,
-      }),
-      identity: props.identity,
-      workspaces: props.workspaces,
     });
   }
 }
