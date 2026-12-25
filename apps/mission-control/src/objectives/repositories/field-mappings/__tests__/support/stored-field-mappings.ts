@@ -19,11 +19,6 @@ export const acme = {
   connectionId: ownedId,
   scopeNodeId: 'acme',
 };
-export const nbnd = {
-  userId: adaId,
-  connectionId: jiraSiteId,
-  scopeNodeId: 'NBND',
-};
 export const severity = { id: 'Severity', name: 'Severity' };
 export const seenValues = {
   high: { scopeNodeId: 'acme', fieldId: severity.id, rawValue: 'High' },

@@ -82,13 +82,12 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
 
   async override(props: {
     userId: string;
+    workspaceId: string;
     mentionId: string;
     override: MentionVerdictOverride | null;
     at: Date;
   }): Promise<JudgedMention | null> {
-    const mention = this.mentions.kept.find(
-      ({ id, userId }) => id === props.mentionId && userId === props.userId,
-    );
+    const mention = this.heldIn(props).find(({ id }) => id === props.mentionId);
     const verdict = this.kept.get(props.mentionId);
     if (mention === undefined || verdict === undefined) {
       return null;
@@ -104,10 +103,10 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
 
   async recent(props: {
     userId: string;
+    workspaceId: string;
     limit: number;
   }): Promise<JudgedMention[]> {
-    return this.mentions.kept
-      .filter(({ userId }) => userId === props.userId)
+    return this.heldIn(props)
       .flatMap((mention) => {
         const verdict = this.kept.get(mention.id);
         return verdict === undefined ? [] : [{ mention, verdict }];
@@ -121,11 +120,11 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
 
   async decidedSince(props: {
     userId: string;
+    workspaceId: string;
     since: Date;
     limit: number;
   }): Promise<JudgedMention[]> {
-    return this.mentions.kept
-      .filter(({ userId }) => userId === props.userId)
+    return this.heldIn(props)
       .flatMap((mention) => {
         const verdict = this.kept.get(mention.id);
         return verdict === undefined ||
@@ -139,6 +138,13 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
           InMemoryMentionVerdicts.decided(a.verdict),
       )
       .slice(0, props.limit);
+  }
+
+  private heldIn(props: { userId: string; workspaceId: string }) {
+    return this.mentions.kept.filter(
+      ({ userId, workspaceId }) =>
+        userId === props.userId && workspaceId === props.workspaceId,
+    );
   }
 
   private static decided(verdict: MentionVerdict): number {

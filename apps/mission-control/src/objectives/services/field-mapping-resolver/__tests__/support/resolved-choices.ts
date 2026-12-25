@@ -14,6 +14,15 @@ export class ResolvedChoices {
     return { scopeNodeId, kind, field: { id, name: id } };
   }
 
+  static async jiraFields(choices: FieldChoice[]) {
+    return new StoredFieldMappingResolver({
+      fieldMappings: {
+        choicesOf: async () => choices,
+        overridesOf: async () => [],
+      },
+    }).jiraFieldsOf({ connectionId: 'c1' });
+  }
+
   static async resolve(props: {
     provider: 'github' | 'jira';
     choices?: FieldChoice[];

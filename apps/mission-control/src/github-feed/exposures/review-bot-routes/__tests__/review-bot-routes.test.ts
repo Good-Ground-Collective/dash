@@ -4,6 +4,7 @@ import {
   adaId,
   GithubFeedFixtures,
   graceId,
+  graceWorkspaceId,
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -65,6 +66,7 @@ class ReviewBots {
       GithubFeedFixtures.target({
         connectionId: otherId,
         connectedBy: graceId,
+        workspaceId: graceWorkspaceId,
       }),
     );
     return harness;

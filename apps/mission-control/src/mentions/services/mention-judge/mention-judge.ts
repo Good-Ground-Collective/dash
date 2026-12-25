@@ -78,6 +78,7 @@ export class ClassifierMentionJudge implements MentionJudge {
 
     const earlierMention = await this.mentions.earlierOnSubject({
       userId: mention.userId,
+      workspaceId: mention.workspaceId,
       subject: mention.subject,
       before: mention.mentionedAt,
       excluding: mention.id,

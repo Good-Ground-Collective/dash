@@ -20,6 +20,7 @@ import {
   type PullReviewThrottle,
   WindowPullReviewThrottle,
 } from '#src/github-feed/services/pull-review-throttle/pull-review-throttle.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const secondKey = '30000000-0000-4000-8000-000000000002';
 export const firstKey = '30000000-0000-4000-8000-000000000001';
@@ -101,6 +102,7 @@ export class PullReviewSubmissionsSetup {
   static input(overrides: Partial<PullReviewInput> = {}): PullReviewInput {
     return {
       userId: adaId,
+      workspaceId: foundingWorkspaceId,
       id: 'PR_7',
       event: 'APPROVE',
       body: 'Looks good.',

@@ -126,7 +126,7 @@ export class PullRequestSignInRequiredError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the signed-in person's connections reads, or GitHub no longer has it. */
+/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the workspace's connections reads, or GitHub no longer has it. */
 export class PullRequestUnknownError extends Error {
   override name = 'PullRequestUnknownError';
   readonly statusCode = 404;
@@ -165,20 +165,20 @@ export class PullRequestRateLimitedError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. GitHub refused the token the person gave, so they have to replace it. */
+/** Fastify answers with `statusCode` and `code`. GitHub refused the repository's guest token, so it has to be replaced. */
 export class PullRequestGuestTokenRejectedError extends Error {
   override name = 'PullRequestGuestTokenRejectedError';
   readonly statusCode = 403;
   readonly code = 'GUEST_TOKEN_REJECTED';
 
   constructor(props: { cause: unknown }) {
-    super('GitHub no longer accepts the token you gave Dash for this repo', {
+    super('GitHub no longer accepts the guest token for this repo', {
       cause: props.cause,
     });
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. Dash can't open the stored token, so the person has to add it again. */
+/** Fastify answers with `statusCode` and `code`. Dash can't open the stored guest token, so it has to be added again. */
 export class PullRequestGuestTokenUnreadableError extends Error {
   override name = 'PullRequestGuestTokenUnreadableError';
   readonly statusCode = 503;
@@ -186,7 +186,7 @@ export class PullRequestGuestTokenUnreadableError extends Error {
 
   constructor() {
     super(
-      'Dash can no longer read the token you gave for this repo; add it again',
+      'Dash can no longer read the guest token for this repo; it has to be added again',
     );
   }
 }
@@ -254,24 +254,13 @@ export class ReviewSnoozeInPastError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. */
-export class ReviewBotSignInRequiredError extends Error {
-  override name = 'ReviewBotSignInRequiredError';
-  readonly statusCode = 401;
-  readonly code = 'SIGN_IN_REQUIRED';
-
-  constructor() {
-    super('Sign in to Dash as a person to choose your review bots.');
-  }
-}
-
-/** Fastify answers with `statusCode` and `code`. The connection does not exist or someone else made it, and the answer is the same either way. */
+/** Fastify answers with `statusCode` and `code`. The connection does not exist or belongs to another workspace, and the answer is the same either way. */
 export class ReviewBotConnectionUnknownError extends Error {
   override name = 'ReviewBotConnectionUnknownError';
   readonly statusCode = 404;
   readonly code = 'CONNECTION_NOT_FOUND';
 
   constructor(props: { connectionId: string }) {
-    super(`You have no GitHub connection ${props.connectionId}`);
+    super(`This workspace has no GitHub connection ${props.connectionId}`);
   }
 }

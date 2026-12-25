@@ -9,6 +9,7 @@ import { SpendReviewPickBudget } from '#src/review-picks/services/review-pick-bu
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 const defaultSettings = {
   model: 'gpt-test',
@@ -67,6 +68,7 @@ class Modules {
       config: { reviewPicks },
       liveEvents: new InProcessLiveEvents(),
       identity: { session: async () => null },
+      workspaces: new InMemoryWorkspaces(),
       feed: {
         pullDiffs: {
           read: () => Promise.reject(new Error('Not read in this test')),
@@ -95,6 +97,7 @@ describe('ReviewPicksModule.on', () => {
       module.requests.seen({
         userId: '00000000-0000-4000-8000-00000000000a',
         connectionId: 'acme',
+        workspaceId: 'workspace-1',
         pullRequestNodeIds: ['PR_1'],
       }),
     ).resolves.toBeUndefined();

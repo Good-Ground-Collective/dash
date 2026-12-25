@@ -33,6 +33,7 @@ export interface ReviewPicking {
   /** Reads the pull request's diff and asks the model for the hunks worth reading, while there is a key and budget left, and stores nothing. A model call that fails is an answer, not an error. Reading the diff can still reject, as `PullDiffReader` does. */
   judge(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     now: Date;
   }): Promise<ReviewPickJudgment>;
@@ -66,10 +67,11 @@ export class BudgetedReviewPicking implements ReviewPicking {
 
   async judge(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     now: Date;
   }): Promise<ReviewPickJudgment> {
-    const { picker, budget } = this;
+    const { picker, budget, maxInputBytes: maxBytes } = this;
     if (picker === null || budget === null) {
       return { status: 'not_configured' };
     }
@@ -79,16 +81,13 @@ export class BudgetedReviewPicking implements ReviewPicking {
     }
 
     const { target, diff } = await this.diffs.read({
+      workspaceId: props.workspaceId,
       userId: props.userId,
       nodeId: props.nodeId,
-      maxBytes: this.maxInputBytes,
+      maxBytes,
     });
     const { headSha } = diff;
-    const input = ReviewPickInput.from({
-      pull: target,
-      diff,
-      maxBytes: this.maxInputBytes,
-    });
+    const input = ReviewPickInput.from({ pull: target, diff, maxBytes });
     const { truncated } = input;
     if (input.refs.size === 0) {
       return { status: 'empty', headSha, truncated };

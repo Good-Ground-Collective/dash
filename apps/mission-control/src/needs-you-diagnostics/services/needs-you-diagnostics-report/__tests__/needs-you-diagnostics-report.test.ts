@@ -7,6 +7,7 @@ import {
   orphan,
   reporter,
 } from '#src/needs-you-diagnostics/services/needs-you-diagnostics-report/__tests__/support/diagnostics-rig.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const now = new Date('2026-12-04T12:00:00.000Z');
 
@@ -44,7 +45,11 @@ describe('SourcedNeedsYouDiagnosticsReport with nothing considered', () => {
   it('says nothing was considered by any source, keeps the threshold and lists every retired kind with no count', async () => {
     const rig = new DiagnosticsRig();
 
-    const report = await rig.report.report({ userId: ada.userId, now });
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: foundingWorkspaceId,
+      now,
+    });
 
     expect(report).toMatchObject({
       windowDays: 7,
@@ -99,7 +104,11 @@ describe('SourcedNeedsYouDiagnosticsReport over every source', () => {
       Times.ago({ hours: 0.5 }),
     );
 
-    const report = await rig.report.report({ userId: ada.userId, now });
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: foundingWorkspaceId,
+      now,
+    });
 
     expect(
       report.candidates.map(({ source, outcome, reason }) => [
@@ -139,11 +148,28 @@ describe('SourcedNeedsYouDiagnosticsReport for one person', () => {
 
     const other = await rig.report.report({
       userId: '00000000-0000-4000-8000-0000000000a2',
+      workspaceId: foundingWorkspaceId,
       now,
     });
 
     expect(other.candidates).toEqual([]);
     expect(other.majorBreakRecordingStartedAt).toBeNull();
+  });
+});
+
+describe('SourcedNeedsYouDiagnosticsReport for one workspace', () => {
+  it('leaves out the break decisions reached through another workspace’s connections', async () => {
+    const rig = new DiagnosticsRig();
+    await rig.decide(failingBuild, Times.ago({ hours: 1 }));
+
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: '00000000-0000-4000-8000-0000000000b0',
+      now,
+    });
+
+    expect(report.candidates).toEqual([]);
+    expect(report.majorBreakRecordingStartedAt).toBeNull();
   });
 });
 
@@ -169,7 +195,11 @@ describe('SourcedNeedsYouDiagnosticsReport over the window', () => {
     });
     await rig.decide(failingBuild, Times.ago({ days: 8 }));
 
-    const report = await rig.report.report({ userId: ada.userId, now });
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: foundingWorkspaceId,
+      now,
+    });
 
     expect(report.candidates.map(({ subject }) => subject)).toEqual([
       'Old and waiting?',
@@ -191,7 +221,11 @@ describe('SourcedNeedsYouDiagnosticsReport retired kinds', () => {
       kind: 'stopped_responding',
     });
 
-    const report = await rig.report.report({ userId: ada.userId, now });
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: foundingWorkspaceId,
+      now,
+    });
 
     expect(
       report.retired.map(({ kind, count, link }) => [kind, count, link?.href]),
@@ -203,5 +237,26 @@ describe('SourcedNeedsYouDiagnosticsReport retired kinds', () => {
       ['orphaned_objectives', 1, '/objectives'],
     ]);
     expect(report.retired.every(({ reason }) => reason.length > 0)).toBe(true);
+  });
+});
+
+describe('SourcedNeedsYouDiagnosticsReport mentions of one workspace', () => {
+  it('leaves out the mentions read in another workspace', async () => {
+    const rig = new DiagnosticsRig();
+    await rig.judge({
+      externalId: 'IC_here',
+      verdict: DiagnosticsRig.classified({
+        probability: 0.9,
+        decidedAt: Times.ago({ hours: 1 }),
+      }),
+    });
+
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: '00000000-0000-4000-8000-0000000000b0',
+      now,
+    });
+
+    expect(report.candidates).toEqual([]);
   });
 });

@@ -22,6 +22,7 @@ const attentionHttpModulesPropsSchema = z.object({
   vaults: z.custom<MentionsProps['vaults']>(),
   connections: z.custom<MentionsProps['connections']>(),
   webhookEvents: z.custom<MentionsProps['webhookEvents']>(),
+  workspaces: z.custom<MentionsProps['workspaces']>(),
   githubFeed: z.custom<ReviewPicksProps['feed']>(),
 });
 
@@ -52,6 +53,7 @@ export class AttentionHttpModules {
         liveEvents: props.liveEvents,
       }),
       identity: props.auth.identity,
+      workspaces: props.workspaces,
       settings: props.config.mentions,
     });
     this.reviewPicks = ReviewPicksModule.on({
@@ -60,6 +62,7 @@ export class AttentionHttpModules {
       liveEvents: props.liveEvents,
       feed: props.githubFeed,
       identity: props.auth.identity,
+      workspaces: props.workspaces,
     });
   }
 }

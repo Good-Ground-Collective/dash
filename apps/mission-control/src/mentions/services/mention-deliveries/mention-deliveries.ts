@@ -28,9 +28,11 @@ export interface MentionDeliveries {
 }
 
 /**
- * Reads a stored GitHub delivery's text, finds the Dash people whose linked GitHub account it
- * names, and collects it for each of them through the noise rules. The connection recorded
- * with a mention is the installation's, so the mention goes if the installation is removed.
+ * Reads a stored GitHub delivery's text, finds the members of the installation's workspace
+ * whose linked GitHub account it names, and collects it for each of them through the noise
+ * rules. A delivery with no recorded installation has no workspace, so it collects nothing.
+ * The connection recorded with a mention is the installation's, so the mention goes if the
+ * installation is removed.
  */
 export class WebhookMentionDeliveries implements MentionDeliveries {
   private readonly reader: WebhookMentionReader | null;
@@ -61,45 +63,34 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
     if (this.reader === null || payload === null) {
       return 0;
     }
+    const installation = await this.installationOf(delivery);
+    if (installation === null) {
+      return 0;
+    }
+    const { connectionId, workspaceId } = installation;
+
     const written = this.reader.read({
       event: delivery.event,
       action: delivery.action,
       payload,
     });
-    const named = await this.people.githubPeople({
-      logins: written.flatMap(({ mentions }) =>
-        mentions.map(({ handle }) => handle),
-      ),
-    });
-    const held = new Map<string, Set<string>>();
-    const holders = await this.mentions.holders({
-      provider: 'github',
-      externalIds: written.map(({ externalId }) => externalId),
-    });
-    for (const { userId, externalId } of holders) {
-      held.set(userId, (held.get(userId) ?? new Set()).add(externalId));
-    }
-    const unnamed = await this.people.githubPeopleOf({
-      userIds: [...held.keys()].filter(
-        (userId) => !named.some((person) => person.userId === userId),
-      ),
-    });
-    const people = [...named, ...unnamed].filter(
-      (person, index, all) =>
-        all.findIndex(({ userId }) => userId === person.userId) === index,
-    );
+    const { people, held } = await this.concerned({ written, workspaceId });
     if (people.length === 0) {
       return 0;
     }
 
-    const connectionId = await this.connectionOf(delivery);
     const now = new Date();
     let stored = 0;
     for (const person of people) {
       const handle = person.login.toLowerCase();
       const holds = held.get(person.userId);
       const collected = await this.collection.collect({
-        recipient: { userId: person.userId, connectionId, handle },
+        recipient: {
+          userId: person.userId,
+          workspaceId,
+          connectionId,
+          handle,
+        },
         mentions: written.filter(
           ({ externalId, mentions }) =>
             holds?.has(externalId) === true ||
@@ -112,9 +103,44 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
     return stored;
   }
 
-  private async connectionOf(
+  /** The members of the workspace a delivery concerns: those its text names, and those already holding one of its comments, which an edit may no longer name. Answers with what each holder holds. */
+  private async concerned(props: {
+    written: ReturnType<WebhookMentionReader['read']>;
+    workspaceId: string;
+  }) {
+    const { written, workspaceId } = props;
+    const named = await this.people.githubPeople({
+      logins: written.flatMap(({ mentions }) =>
+        mentions.map(({ handle }) => handle),
+      ),
+      workspaceId,
+    });
+    const held = new Map<string, Set<string>>();
+    const holders = await this.mentions.holders({
+      workspaceId,
+      provider: 'github',
+      externalIds: written.map(({ externalId }) => externalId),
+    });
+    for (const { userId, externalId } of holders) {
+      held.set(userId, (held.get(userId) ?? new Set()).add(externalId));
+    }
+    const unnamed = await this.people.githubPeopleOf({
+      userIds: [...held.keys()].filter(
+        (userId) => !named.some((person) => person.userId === userId),
+      ),
+      workspaceId,
+    });
+    const people = [...named, ...unnamed].filter(
+      (person, index, all) =>
+        all.findIndex(({ userId }) => userId === person.userId) === index,
+    );
+
+    return { people, held };
+  }
+
+  private async installationOf(
     delivery: DispatchedDelivery,
-  ): Promise<string | null> {
+  ): Promise<{ connectionId: string; workspaceId: string } | null> {
     const { installationId } = delivery;
     if (installationId === null) {
       return null;
@@ -123,6 +149,6 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
       provider: delivery.provider,
       installationIds: [installationId],
     });
-    return connections.get(installationId)?.connectionId ?? null;
+    return connections.get(installationId) ?? null;
   }
 }

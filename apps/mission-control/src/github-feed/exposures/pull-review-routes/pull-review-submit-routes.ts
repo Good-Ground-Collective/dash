@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
   pullReviewBodySchema,
   pullReviewResultSchema,
@@ -13,6 +12,8 @@ import {
 import { ReviewThrottledError } from '#src/github-feed/services/pull-review-submissions/pull-review-submission-errors.ts';
 import type { PullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const pullReviewParamsSchema = z.object({
@@ -28,14 +29,15 @@ const defaultRetryAfterSeconds = 60;
 /** `POST /integrations/github/pulls/:id/reviews`: posts the person's review of a pull request as them. A 429 carries `retry-after` in seconds. */
 export class PullReviewSubmitRoutes {
   private readonly submissions: PullReviewSubmissions;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(props: {
     submissions: PullReviewSubmissions;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }) {
     this.submissions = props.submissions;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -50,8 +52,8 @@ export class PullReviewSubmitRoutes {
         },
       },
       async (request, reply) => {
-        const userId = await this.person.of(request);
-        if (userId === null) {
+        const member = await this.members.inActiveWorkspace(request);
+        if (member === null) {
           throw new PullRequestSignInRequiredError();
         }
 
@@ -59,7 +61,8 @@ export class PullReviewSubmitRoutes {
           return pullReviewResultSchema.parse(
             await this.submissions.submit({
               ...request.body,
-              userId,
+              userId: member.userId,
+              workspaceId: member.workspaceId,
               id: request.params.id,
             }),
           );

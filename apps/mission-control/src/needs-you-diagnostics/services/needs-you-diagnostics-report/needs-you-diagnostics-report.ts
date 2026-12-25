@@ -35,8 +35,12 @@ const sourcedNeedsYouDiagnosticsReportPropsSchema = z.object({
 });
 
 export interface NeedsYouDiagnosticsReport {
-  /** Every candidate Dash considered for the person over the last 7 days, newest decision first, what it decided about each and why, with how many of each kind Needs you no longer raises were read. Reads nothing that can change what Needs you holds. */
-  report(props: { userId: string; now: Date }): Promise<NeedsYouDiagnostics>;
+  /** Every candidate Dash considered for the person over the last 7 days, newest decision first, what it decided about each and why, with how many of each kind Needs you no longer raises were read. Failing default-branch workflows and GitHub work are those of the workspace's connections. Mentions are those read in the workspace. Reads nothing that can change what Needs you holds. */
+  report(props: {
+    userId: string;
+    workspaceId: string;
+    now: Date;
+  }): Promise<NeedsYouDiagnostics>;
 }
 
 /** Gathers what each Needs you source considered, through the repositories of the modules that own them. */
@@ -66,9 +70,10 @@ export class SourcedNeedsYouDiagnosticsReport implements NeedsYouDiagnosticsRepo
 
   async report(props: {
     userId: string;
+    workspaceId: string;
     now: Date;
   }): Promise<NeedsYouDiagnostics> {
-    const { userId } = props;
+    const { userId, workspaceId } = props;
     const since = new Date(props.now.getTime() - diagnosticsWindowMilliseconds);
     const [
       questions,
@@ -80,11 +85,16 @@ export class SourcedNeedsYouDiagnosticsReport implements NeedsYouDiagnosticsRepo
       orphans,
     ] = await Promise.all([
       this.items.agentQuestionsSince({ since }),
-      this.verdicts.decidedSince({ userId, since, limit: mentionLimit }),
-      this.decisions.since({ userId, since }),
-      this.decisions.firstDecidedAt({ userId }),
+      this.verdicts.decidedSince({
+        userId,
+        workspaceId,
+        since,
+        limit: mentionLimit,
+      }),
+      this.decisions.since({ userId, workspaceId, since }),
+      this.decisions.firstDecidedAt({ userId, workspaceId }),
       this.items.retiredSince({ userId, since }),
-      this.github.since({ userId, since }),
+      this.github.since({ userId, workspaceId, since }),
       this.orphans.listFor({ userId }),
     ]);
 

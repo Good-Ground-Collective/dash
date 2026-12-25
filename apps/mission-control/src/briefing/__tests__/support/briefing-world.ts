@@ -4,11 +4,9 @@ import type { Activity, TrackerSnapshot } from '@dash/integrations-core';
 import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
 import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agent-sessions.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
-import {
-  GithubFeedFixtures,
-  ownedId as githubConnectionId,
-} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
+import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import {
   InMemoryObjectiveOverlays,
@@ -16,6 +14,7 @@ import {
 } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import {
   adaId,
+  fixedNow,
   ObjectivesFixtures,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
@@ -47,15 +46,29 @@ export class BriefingWorld {
     this.join(foundingWorkspaceId);
   }
 
-  /** Adds the workspace with Ada as a member of it. */
-  join(workspaceId: string): void {
-    this.memberships.workspaces.push({ id: workspaceId, name: 'A workspace' });
+  /** Adds the workspace with Ada, or `userId`, as a member of it. */
+  join(workspaceId: string, userId: string = briefedPersonId): void {
+    if (!this.memberships.workspaces.some(({ id }) => id === workspaceId)) {
+      this.memberships.workspaces.push({
+        id: workspaceId,
+        name: 'A workspace',
+      });
+    }
     this.memberships.members.push({
       workspaceId,
-      userId: briefedPersonId,
+      userId,
       role: 'member',
       lastUsedAt: null,
       createdAt: new Date(),
+    });
+  }
+
+  /** The snapshot of Ada, or of `userId`, at the fixtures' now with no earlier briefing. */
+  digest(userId: string = briefedPersonId) {
+    return this.snapshot().of({
+      userId,
+      now: fixedNow,
+      previousBriefingAt: null,
     });
   }
 
@@ -84,12 +97,15 @@ export class BriefingWorld {
     return this;
   }
 
+  /** A read of Ada's acme connection in the founding workspace, or of the connection `target` describes. */
   async storeGithub(
     activity: Activity = GithubFeedFixtures.activity(),
+    target: Partial<GithubSyncTarget> = {},
   ): Promise<this> {
-    this.github.add(GithubFeedFixtures.target());
+    const stored = GithubFeedFixtures.target(target);
+    this.github.add(stored);
     await this.github.replace({
-      connectionId: githubConnectionId,
+      connectionId: stored.connectionId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({
         activity,

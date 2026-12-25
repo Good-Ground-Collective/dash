@@ -7,16 +7,31 @@ import { NeedsYouDiagnosticsRoutes } from '#src/needs-you-diagnostics/exposures/
 import { DiagnosticsRig } from '#src/needs-you-diagnostics/services/needs-you-diagnostics-report/__tests__/support/diagnostics-rig.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 const now = new Date('2026-12-04T12:00:00.000Z');
 
 class Served {
   readonly rig = new DiagnosticsRig();
+  private readonly members: MemoryMemberRow[] = [
+    {
+      workspaceId: foundingWorkspaceId,
+      userId: ada.userId,
+      role: 'member',
+      lastUsedAt: null,
+      createdAt: now,
+    },
+  ];
   private app: ZodFastifyInstance | undefined;
 
   async start(): Promise<ZodFastifyInstance> {
     const routes = new NeedsYouDiagnosticsRoutes({
       report: this.rig.report,
+      workspaces: new InMemoryWorkspaces({ members: this.members }),
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {
           const match = /(?<kind>session|principal)=(?<id>[\w-]+)/u.exec(
@@ -28,7 +43,7 @@ class Served {
                 principalId: match.groups['id'] ?? '',
                 kind: match.groups['kind'] === 'session' ? 'user' : 'service',
                 expiresAt: now,
-                workspaceId: null,
+                workspaceId: foundingWorkspaceId,
               };
         },
       },
@@ -44,6 +59,11 @@ class Served {
       ],
     }).build();
     return this.app;
+  }
+
+  /** Takes Ada out of the workspace her session names. */
+  removeAda(): void {
+    this.members.length = 0;
   }
 
   async stop(): Promise<void> {
@@ -83,6 +103,21 @@ describe('needs you diagnostics route', () => {
     expect(anonymous.statusCode).toBe(401);
     expect(anonymous.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
     expect(service.statusCode).toBe(401);
+  });
+
+  it('answers 409 to a session in a workspace the person has left', async () => {
+    const served = Setups.served();
+    served.removeAda();
+
+    const response = await (
+      await served.start()
+    ).inject({
+      url: '/needs-you/diagnostics',
+      headers: { cookie: `session=${ada.userId}` },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
   });
 
   it('answers what was considered for the signed-in person, newest decision first, in the shape its schema gives', async () => {

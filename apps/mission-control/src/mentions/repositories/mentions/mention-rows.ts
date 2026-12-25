@@ -9,6 +9,7 @@ export class MentionRows {
     return {
       id: row.id,
       userId: row.userId,
+      workspaceId: row.workspaceId,
       connectionId: row.connectionId,
       provider: row.provider,
       externalId: row.externalId,

@@ -56,6 +56,9 @@ export class TicketLinkEntries {
     if (props.status === 401) {
       return 'Sign in again to see or change ticket links.';
     }
+    if (props.status === 403) {
+      return 'Only a workspace owner can change ticket links.';
+    }
     if (props.status === 404) {
       return 'This connection or ticket link is no longer there. Reload the page.';
     }

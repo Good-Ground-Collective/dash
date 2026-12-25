@@ -1,8 +1,13 @@
 import type { ReviewPickJudgment } from '#src/review-picks/contracts/review-pick-judgment.ts';
 import type { ReviewPicking } from '#src/review-picks/services/review-picking/review-picking.ts';
 
-type Call = { userId: string; nodeId: string; now: Date };
-type Settling = Call & { judgment: ReviewPickJudgment };
+type Call = {
+  userId: string;
+  workspaceId: string;
+  nodeId: string;
+  now: Date;
+};
+type Settling = Omit<Call, 'workspaceId'> & { judgment: ReviewPickJudgment };
 
 /** Judges as it is told, and keeps what it was asked, so a test sees how often the workflow called it and with what. A held judgment waits until `release`. */
 export class ScriptedReviewPicking implements ReviewPicking {
@@ -11,6 +16,10 @@ export class ScriptedReviewPicking implements ReviewPicking {
   private readonly answers: (ReviewPickJudgment | Error)[] = [];
   private readonly settleFailures: Error[] = [];
   private hold: PromiseWithResolvers<undefined> | null = null;
+
+  judgedOf(nodeId: string): Call[] {
+    return this.judged.filter((call) => call.nodeId === nodeId);
+  }
 
   answer(judgment: ReviewPickJudgment | Error): this {
     this.answers.push(judgment);

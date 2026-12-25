@@ -77,7 +77,7 @@ describe('GET /integrations/github/feed access', () => {
     expect(response.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
   });
 
-  it('shows nothing of connections another person made', async () => {
+  it('shows nothing of another workspace’s connections', async () => {
     const feed = await ServedGithubFeed.feedOf(
       await ServedGithubFeed.synced(),
       graceId,

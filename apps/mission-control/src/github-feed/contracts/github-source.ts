@@ -14,6 +14,7 @@ export interface GithubSyncTarget {
   installationId: string | null;
   account: { login: string; kind: 'organization' | 'user' };
   connectedBy: string | null;
+  workspaceId: string;
   suspended: boolean;
   rateLimitedUntil: Date | null;
   failingRepositories: string[];

@@ -16,6 +16,7 @@ import {
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const graceId = '00000000-0000-4000-8000-00000000000a';
 const nodeId = 'PR_kwDOacme1';
@@ -32,7 +33,12 @@ const settings = {
 };
 
 class FakePullDiffs implements PullDiffReader {
-  readonly reads: { userId: string; nodeId: string; maxBytes: number }[] = [];
+  readonly reads: {
+    workspaceId: string;
+    userId: string;
+    nodeId: string;
+    maxBytes: number;
+  }[] = [];
 
   private readonly diff: PullRequestDiff;
 
@@ -41,6 +47,7 @@ class FakePullDiffs implements PullDiffReader {
   }
 
   async read(props: {
+    workspaceId: string;
     userId: string;
     nodeId: string;
     maxBytes: number;
@@ -96,7 +103,12 @@ class Rig {
   }
 
   async run() {
-    const judgment = await this.picking.judge({ userId: graceId, nodeId, now });
+    const judgment = await this.picking.judge({
+      userId: graceId,
+      workspaceId: foundingWorkspaceId,
+      nodeId,
+      now,
+    });
     await this.picking.settle({ userId: graceId, nodeId, judgment, now });
     return judgment;
   }
@@ -137,7 +149,12 @@ describe('BudgetedReviewPicking judging', () => {
     });
     const rig = new Rig({ openai });
 
-    await rig.picking.judge({ userId: graceId, nodeId, now });
+    await rig.picking.judge({
+      userId: graceId,
+      workspaceId: foundingWorkspaceId,
+      nodeId,
+      now,
+    });
 
     expect(rig.spend.recorded).toEqual([]);
     await expect(rig.pickSets.latest({ nodeId })).resolves.toBeNull();
@@ -150,7 +167,12 @@ describe('BudgetedReviewPicking judging', () => {
     await rig.run();
 
     expect(rig.diffs.reads).toEqual([
-      { userId: graceId, nodeId, maxBytes: 120_000 },
+      {
+        workspaceId: foundingWorkspaceId,
+        userId: graceId,
+        nodeId,
+        maxBytes: 120_000,
+      },
     ]);
   });
 });

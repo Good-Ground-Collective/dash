@@ -60,6 +60,8 @@ import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/o
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { TrackedObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
+import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
+import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
 import { TrackedStatusStageSettings } from '#src/objectives/services/status-stage-settings/status-stage-settings.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackedObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
@@ -164,6 +166,7 @@ export class ObjectivesModule
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: props.statusStages,
       }),
+      ticketPriorities: ObjectivesModule.ticketPriorities(props),
     });
     this.dependencyCycles = new StoredObjectiveDependencyCycles({
       reader: props.reader,
@@ -282,6 +285,16 @@ export class ObjectivesModule
       agentQuestions: new DrizzleAgentQuestionTickets({ database }),
       thumbnailOrigin: props.config?.artifactStorage?.origin ?? null,
     };
+  }
+
+  private static ticketPriorities(
+    props: z.output<typeof objectivesModulePropsSchema>,
+  ): StoredTicketPriorityMapping {
+    const fieldMappings = props.fieldMappingRepository;
+    return new StoredTicketPriorityMapping({
+      fieldMappings,
+      resolver: new StoredFieldMappingResolver({ fieldMappings }),
+    });
   }
 
   private static fieldMappingRoutes(

@@ -13,7 +13,7 @@ import {
 
 const runningHarnesses: GithubFeedHarness[] = [];
 
-/** Ada's feed as the route serves it, read from a harness that is stopped after each test. */
+/** A person's feed as the route serves it, read from a harness that is stopped after each test. */
 export class ServedGithubFeed {
   static track(harness: GithubFeedHarness): void {
     runningHarnesses.push(harness);
@@ -54,12 +54,13 @@ export class ServedGithubFeed {
   static async feedOf(
     harness: GithubFeedHarness,
     userId: string,
+    workspaceId?: string,
   ): Promise<GithubFeed> {
     const response = await (
       await harness.start()
     ).inject({
       url: '/integrations/github/feed',
-      headers: GithubFeedHarness.cookie(userId),
+      headers: GithubFeedHarness.cookie(userId, workspaceId),
     });
     expect(response.statusCode).toBe(200);
     return githubFeedSchema.parse(response.json());

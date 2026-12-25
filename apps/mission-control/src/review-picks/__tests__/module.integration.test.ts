@@ -5,6 +5,8 @@ import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import type { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { ReviewPickRuntime } from '#src/review-picks/__tests__/support/review-pick-runtime.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 const databaseUrl = inject('databaseUrl');
 const adaId = '00000000-0000-4000-8000-00000000000a';
@@ -18,6 +20,7 @@ const module = ReviewPicksModule.on({
   config: { reviewPicks: null },
   liveEvents,
   identity: { session: async () => null },
+  workspaces: new InMemoryWorkspaces(),
   feed: {
     pullDiffs: { read: () => Promise.reject(new Error('Not read')) },
     watchReviewRequests: () => undefined,
@@ -46,6 +49,7 @@ describe.skipIf(databaseUrl === null)(
     it('ends a rerun as not configured and says so, without a crash', async () => {
       await module.workflows.rerun({
         userId: adaId,
+        workspaceId: foundingWorkspaceId,
         nodeId: 'PR_unset',
         headSha: 'abc123',
       });

@@ -1,5 +1,4 @@
 import {
-  adaId,
   fixedNow,
   GithubFeedFixtures,
   ownedId,
@@ -7,6 +6,7 @@ import {
 import type { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import type { GithubReleaseRead } from '#src/github-feed/contracts/github-records.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const mergedAt = '2026-11-26T09:00:00Z';
 export const merged = ActivityRecords.from({
@@ -36,7 +36,9 @@ export const later = new Date(fixedNow.getTime() + 15 * 60_000);
 /** Stores records through the writer under test, then reads back what survived. */
 export class GithubRecordWriterFixtures {
   static async owned(database: GithubRecordsDatabase) {
-    const [owned] = await database.reader.recordsFor({ connectedBy: adaId });
+    const [owned] = await database.reader.recordsFor({
+      workspaceId: foundingWorkspaceId,
+    });
     return owned;
   }
 

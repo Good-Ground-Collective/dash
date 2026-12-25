@@ -11,15 +11,16 @@ import {
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
-  adaId,
   fixedNow,
   GithubFeedFixtures,
   graceId,
+  graceWorkspaceId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { DrizzleCheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -66,7 +67,10 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('DrizzleCheckJobRepository', () => {
   it('finds the repository and installation of a job on a default branch', async () => {
     await expect(
-      Jobs.repository().checkJobFor({ connectedBy: adaId, jobId: 11 }),
+      Jobs.repository().checkJobFor({
+        workspaceId: foundingWorkspaceId,
+        jobId: 11,
+      }),
     ).resolves.toEqual({
       connectionId: ownedId,
       installationId: '42',
@@ -76,30 +80,63 @@ describe.skipIf(databaseUrl === null)('DrizzleCheckJobRepository', () => {
 
   it('finds the repository of a job on one of her pull requests', async () => {
     await expect(
-      Jobs.repository().checkJobFor({ connectedBy: adaId, jobId: 12 }),
+      Jobs.repository().checkJobFor({
+        workspaceId: foundingWorkspaceId,
+        jobId: 12,
+      }),
     ).resolves.toMatchObject({ repository: 'acme/app' });
   });
 
-  it('finds nothing for a person who made no connection that read the job', async () => {
+  it('finds nothing for a workspace whose connections did not read the job', async () => {
     await expect(
-      Jobs.repository().checkJobFor({ connectedBy: graceId, jobId: 11 }),
+      Jobs.repository().checkJobFor({
+        workspaceId: graceWorkspaceId,
+        jobId: 11,
+      }),
     ).resolves.toBeNull();
   });
 
-  it('finds nothing for a job no stored check names', async () => {
-    await expect(
-      Jobs.repository().checkJobFor({ connectedBy: adaId, jobId: 999 }),
-    ).resolves.toBeNull();
-  });
-
-  it('finds nothing through a suspended installation', async () => {
-    await GithubRecordsDatabase.required(store)
-      .database.orm.update(connectionTable)
-      .set({ suspended: true })
+  it('finds the job through a connection somebody else in the workspace made', async () => {
+    const database = GithubRecordsDatabase.required(store);
+    await database.addGrace();
+    await database.database.orm
+      .update(connectionTable)
+      .set({ connectedBy: graceId })
       .where(eq(connectionTable.id, ownedId));
 
     await expect(
-      Jobs.repository().checkJobFor({ connectedBy: adaId, jobId: 11 }),
-    ).resolves.toBeNull();
+      Jobs.repository().checkJobFor({
+        workspaceId: foundingWorkspaceId,
+        jobId: 11,
+      }),
+    ).resolves.toMatchObject({ connectionId: ownedId });
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleCheckJobRepository misses',
+  () => {
+    it('finds nothing for a job no stored check names', async () => {
+      await expect(
+        Jobs.repository().checkJobFor({
+          workspaceId: foundingWorkspaceId,
+          jobId: 999,
+        }),
+      ).resolves.toBeNull();
+    });
+
+    it('finds nothing through a suspended installation', async () => {
+      await GithubRecordsDatabase.required(store)
+        .database.orm.update(connectionTable)
+        .set({ suspended: true })
+        .where(eq(connectionTable.id, ownedId));
+
+      await expect(
+        Jobs.repository().checkJobFor({
+          workspaceId: foundingWorkspaceId,
+          jobId: 11,
+        }),
+      ).resolves.toBeNull();
+    });
+  },
+);

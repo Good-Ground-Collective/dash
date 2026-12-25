@@ -28,6 +28,9 @@ export class ProposedMissionFixtures {
       epicNodeId: 'E1',
       position: 0,
       assignees: [],
+      dueDate: null,
+      priorityRaw: null,
+      priorityFieldId: null,
       ...changes,
     };
   }

@@ -52,6 +52,7 @@ import {
   DrizzleOwnerTimeZoneReader,
   type OwnerTimeZoneReader,
 } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const reviewPicksModulePropsSchema = z.object({
   spend: z.custom<ReviewPickSpendRepository>(),
@@ -62,6 +63,7 @@ const reviewPicksModulePropsSchema = z.object({
   pullDetails: z.custom<Pick<PullDetailsRepository, 'pullRequestFor'>>(),
   reevaluations: z.custom<ReviewPickReevaluationThrottle>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   budget: z
     .custom<ReviewPickBudget>()
     .nullable()
@@ -121,6 +123,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
       workflows: this.runs,
       throttle: props.reevaluations,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     this.plugin = async (app) => {
       routes.register(app);
@@ -148,6 +151,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     liveEvents: LiveEvents;
     feed: ReviewRequestFeed;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): ReviewPicksModule {
     const module = ReviewPicksModule.built(props);
     props.feed.watchReviewRequests(module.requests);
@@ -160,6 +164,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     liveEvents: LiveEvents;
     feed: ReviewRequestFeed;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): ReviewPicksModule {
     const { database, liveEvents } = props;
     const diffs = props.feed.pullDiffs;
@@ -172,6 +177,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
       pullDetails: new DrizzlePullDetailsRepository({ database }),
       reevaluations: new WindowReviewPickReevaluationThrottle(),
       identity: props.identity,
+      workspaces: props.workspaces,
     };
     if (settings === null) {
       return new ReviewPicksModule({

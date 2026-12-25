@@ -27,6 +27,9 @@ export const pullReviewBodySchema =
 export const pullReviewInputSchema = pullReviewFieldsSchema
   .extend({
     userId: z.uuid(),
+    workspaceId: z
+      .uuid()
+      .describe('The workspace whose connections may reach the pull request.'),
     id: z.string().min(1).describe('The GitHub node id the feed item carries.'),
   })
   .superRefine(reviewBodyValidator);
