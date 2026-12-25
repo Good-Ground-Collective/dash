@@ -3,18 +3,20 @@ import { expect, it } from 'vitest';
 import {
   ArtifactFixtures,
   artifactPrincipals,
+  otherArtifactWorkspaceId,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import type { ArtifactsDatabase } from '#src/artifacts/__tests__/support/artifacts-database.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const own = artifactPrincipals.owner;
-const other = artifactPrincipals.first;
+const colleague = artifactPrincipals.colleague;
 
-/** Narrowing the library to the agent session of one of the person's tasks, against Postgres. */
+/** Narrowing the library to the agent session of a task, against Postgres. */
 export class ArtifactLibraryTaskCases {
   static define(database: () => ArtifactsDatabase): void {
-    it('narrows to the session of one of the person’s tasks, and to nothing for another person’s task or one with no session', async () => {
+    it('narrows to the session of a task, a colleague’s too, and to nothing for one with no session', async () => {
       const tasks = await ArtifactLibraryTaskCases.tasks(database());
       await ArtifactLibraryTaskCases.accepted(database(), 1, {
         artifactId: ArtifactFixtures.ARTIFACT_ID,
@@ -24,22 +26,42 @@ export class ArtifactLibraryTaskCases {
         artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
         sessionId: 'session-2',
       });
-
-      const { library } = database();
-      const idsFor = async (taskId: string | undefined): Promise<string[]> => {
-        const page = await library.list({
-          ownerUserId: own,
-          limit: 30,
+      const idsFor = (taskId: string | undefined): Promise<string[]> =>
+        ArtifactLibraryTaskCases.idsIn(database(), {
+          workspaceId: foundingWorkspaceId,
           taskId,
         });
-        return page.entries.map(({ history }) => history.artifact.id);
-      };
 
       expect(await idsFor(tasks.mine)).toEqual([ArtifactFixtures.ARTIFACT_ID]);
-      expect(await idsFor(tasks.foreign)).toEqual([]);
+      expect(await idsFor(tasks.colleagues)).toEqual([
+        ArtifactFixtures.OTHER_ARTIFACT_ID,
+      ]);
       expect(await idsFor(tasks.bare)).toEqual([]);
       expect(await idsFor(undefined)).toHaveLength(2);
     });
+
+    it('never brings another workspace’s artifact for a task id', async () => {
+      const tasks = await ArtifactLibraryTaskCases.tasks(database());
+      await ArtifactLibraryTaskCases.accepted(database(), 1, {
+        artifactId: ArtifactFixtures.ARTIFACT_ID,
+        sessionId: 'session-1',
+      });
+
+      const elsewhere = await ArtifactLibraryTaskCases.idsIn(database(), {
+        workspaceId: otherArtifactWorkspaceId,
+        taskId: tasks.mine,
+      });
+
+      expect(elsewhere).toEqual([]);
+    });
+  }
+
+  private static async idsIn(
+    database: ArtifactsDatabase,
+    props: { workspaceId: string; taskId: string | undefined },
+  ): Promise<string[]> {
+    const page = await database.library.list({ ...props, limit: 30 });
+    return page.entries.map(({ history }) => history.artifact.id);
   }
 
   private static async accepted(
@@ -54,19 +76,19 @@ export class ArtifactLibraryTaskCases {
     await database.artifacts.markAccepted({ versionId });
   }
 
-  /** The person's chat that has a session, another person's chat on the same session, and the person's chat that has none yet. */
+  /** The person's chat that has a session, a colleague's chat on another, and the person's chat that has none yet. */
   private static async tasks(
     database: ArtifactsDatabase,
-  ): Promise<{ mine: string; foreign: string; bare: string }> {
+  ): Promise<{ mine: string; colleagues: string; bare: string }> {
     const { orm } = database.database;
     const threads = await orm
       .insert(researchThreadTable)
       .values([
         { ownerUserId: own, title: 'Mine' },
-        { ownerUserId: other, title: 'Theirs' },
+        { ownerUserId: colleague, title: 'Theirs' },
       ])
       .returning({ id: researchThreadTable.id });
-    const [mineThread, otherThread] = threads.map(({ id }) => id);
+    const [mineThread, colleagueThread] = threads.map(({ id }) => id);
 
     const chat = {
       origin: 'new',
@@ -85,15 +107,19 @@ export class ArtifactLibraryTaskCases {
         },
         {
           ...chat,
-          threadId: otherThread ?? '',
-          ownerUserId: other,
-          sessionId: 'session-1',
+          threadId: colleagueThread ?? '',
+          ownerUserId: colleague,
+          sessionId: 'session-2',
         },
         { ...chat, threadId: mineThread ?? '', ownerUserId: own },
       ])
       .returning({ id: taskTable.id });
 
-    const [mine, foreign, bare] = rows.map(({ id }) => id);
-    return { mine: mine ?? '', foreign: foreign ?? '', bare: bare ?? '' };
+    const [mine, colleagues, bare] = rows.map(({ id }) => id);
+    return {
+      mine: mine ?? '',
+      colleagues: colleagues ?? '',
+      bare: bare ?? '',
+    };
   }
 }

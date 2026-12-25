@@ -10,9 +10,9 @@ const drizzleArtifactTicketsPropsSchema = z.object({
 
 /** The artifacts agents published about tickets. */
 export interface ArtifactTickets {
-  /** The newest artifacts, at most `limit`, reported by accounts `ownerUserId` owns whose ticket is one of `refs` (see `TicketRef`), newest first. An artifact's ticket is its own `links.ticket`, or when it has none the ticket of its question. An artifact with no accepted version is left out. */
+  /** The newest artifacts, at most `limit`, of the workspace whose ticket is one of `refs` (see `TicketRef`), newest first. An artifact's ticket is its own `links.ticket`, or when it has none the ticket of its question. An artifact with no accepted version is left out. */
   forTicketRefs(props: {
-    ownerUserId: string;
+    workspaceId: string;
     refs: ReadonlySet<string>;
     limit: number;
   }): Promise<ArtifactTicketMatch[]>;
@@ -26,7 +26,7 @@ export class DrizzleArtifactTickets implements ArtifactTickets {
   }
 
   async forTicketRefs(props: {
-    ownerUserId: string;
+    workspaceId: string;
     refs: ReadonlySet<string>;
     limit: number;
   }): Promise<ArtifactTicketMatch[]> {

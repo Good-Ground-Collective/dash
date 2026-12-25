@@ -8,6 +8,7 @@ import {
   artifactOwnerName,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const {
   ARTIFACT_ID: artifactId,
@@ -24,12 +25,11 @@ const anchor = {
   viewportWidth: 390,
 };
 
-/** Storing, numbering, listing and closing comments, and who may see them. */
+/** Storing, numbering, listing and closing comments. */
 export class ArtifactCommentCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactCommentCases.storing(world);
     ArtifactCommentCases.numbering(world);
-    ArtifactCommentCases.scoping(world);
     ArtifactCommentCases.resolving(world);
     ArtifactCommentCases.addressing(world);
     ArtifactCommentCases.unaddressable(world);
@@ -87,8 +87,8 @@ export class ArtifactCommentCases {
           result.outcome === 'posted' ? result.comment.number : null,
         ),
       ).toEqual([1, 1, 2]);
-      const listed = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
+      const listed = await comments.listInWorkspace({
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
       });
       expect(listed?.map((comment) => comment.body)).toEqual([
@@ -101,74 +101,12 @@ export class ArtifactCommentCases {
       const { artifacts, comments } = world();
       await artifacts.recordVersion(version(envelope(1)));
 
-      const listed = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
+      const listed = await comments.listInWorkspace({
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
       });
 
       expect(listed).toEqual([]);
-    });
-  }
-
-  private static scoping(world: () => ArtifactWorld): void {
-    it("refuses to post, list or resolve on someone else's artifact", async () => {
-      const { artifacts, comments } = world();
-      await artifacts.recordVersion(version(envelope(1)));
-      const mine = await comments.post(commentOn(artifactId));
-      const stranger = randomUUID();
-      if (mine.outcome !== 'posted') {
-        throw new TypeError('The owner can comment on their own artifact');
-      }
-
-      const posted = await comments.post(
-        commentOn(artifactId, { ownerUserId: stranger }),
-      );
-      const listed = await comments.listForOwner({
-        ownerUserId: stranger,
-        artifactId: artifactId,
-      });
-      const resolved = await comments.resolve({
-        ownerUserId: stranger,
-        artifactId: artifactId,
-        commentId: mine.comment.id,
-      });
-
-      expect(posted).toEqual({ outcome: 'notFound' });
-      expect(listed).toBeNull();
-      expect(resolved).toEqual({ outcome: 'notFound' });
-    });
-
-    it('refuses an artifact that does not exist', async () => {
-      const { comments } = world();
-
-      const posted = await comments.post(commentOn(artifactId));
-      const listed = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
-        artifactId: artifactId,
-      });
-
-      expect(posted).toEqual({ outcome: 'notFound' });
-      expect(listed).toBeNull();
-    });
-
-    it("does not resolve another artifact's comment through this one", async () => {
-      const { artifacts, comments } = world();
-      await artifacts.recordVersion(version(envelope(1)));
-      await artifacts.recordVersion(
-        version(envelope(2), { artifactId: otherArtifactId }),
-      );
-      const other = await comments.post(commentOn(otherArtifactId));
-      if (other.outcome !== 'posted') {
-        throw new TypeError('The owner can comment on their own artifact');
-      }
-
-      const resolved = await comments.resolve({
-        ownerUserId: artifactPrincipals.owner,
-        artifactId: artifactId,
-        commentId: other.comment.id,
-      });
-
-      expect(resolved).toEqual({ outcome: 'notFound' });
     });
   }
 
@@ -178,10 +116,10 @@ export class ArtifactCommentCases {
       await artifacts.recordVersion(version(envelope(1)));
       const posted = await comments.post(commentOn(artifactId));
       if (posted.outcome !== 'posted') {
-        throw new TypeError('The owner can comment on their own artifact');
+        throw new TypeError('A member can comment on the workspace’s artifact');
       }
       const target = {
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
         commentId: posted.comment.id,
       };
@@ -213,8 +151,8 @@ export class ArtifactCommentCases {
         version(envelope(2), { version: 2, addresses: [answered.id] }),
       );
 
-      const listed = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
+      const listed = await comments.listInWorkspace({
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
       });
       expect(listed).toMatchObject([
@@ -236,7 +174,7 @@ export class ArtifactCommentCases {
       await comments.post(resolved);
       await comments.post(foreign);
       await comments.resolve({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
         commentId: resolved.id,
       });
@@ -248,12 +186,12 @@ export class ArtifactCommentCases {
         }),
       );
 
-      const mine = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
+      const mine = await comments.listInWorkspace({
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
       });
-      const theirs = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
+      const theirs = await comments.listInWorkspace({
+        workspaceId: foundingWorkspaceId,
         artifactId: otherArtifactId,
       });
       expect(mine).toMatchObject([{ status: 'resolved' }]);
@@ -271,8 +209,8 @@ export class ArtifactCommentCases {
       );
 
       expect(rival).toEqual({ outcome: 'conflict' });
-      const listed = await comments.listForOwner({
-        ownerUserId: artifactPrincipals.owner,
+      const listed = await comments.listInWorkspace({
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
       });
       expect(listed).toMatchObject([{ status: 'open' }]);
@@ -293,7 +231,7 @@ export class ArtifactCommentCases {
       await comments.post(commentOn(artifactId));
       await comments.post(commentOn(artifactId));
       await comments.resolve({
-        ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         artifactId: artifactId,
         commentId: resolved.id,
       });

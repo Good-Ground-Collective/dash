@@ -146,7 +146,7 @@ test('a Mission Control that is down gives a clear failed state, not an empty li
   await page.goto('/artifacts');
 
   await expect(page.getByRole('alert')).toHaveText(
-    'Mission Control could not send your artifacts. Try again in a moment.',
+    'Mission Control could not send the artifacts. Try again in a moment.',
   );
   await expect(
     page.locator('[data-part="artifact-library-empty"]'),
@@ -267,7 +267,7 @@ test('an artifact an open question shows links to that question', async () => {
   );
 });
 
-test('an artifact that is not theirs answers not found, and a Mission Control that is down a failed state', async () => {
+test('an artifact of another workspace answers not found, and a Mission Control that is down a failed state', async () => {
   const missing = await page.goto(
     '/artifacts/d0000000-0000-4000-8000-0000000000ff',
   );

@@ -149,6 +149,7 @@ export default defineConfig({
         '**/agent-identity.e2e.test.ts',
         '**/workspace-menu.e2e.test.ts',
         '**/agents-notice.e2e.test.ts',
+        '**/artifacts-notice.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

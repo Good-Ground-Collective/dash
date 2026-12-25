@@ -11,6 +11,7 @@ import type { ArtifactProblem } from '#src/artifacts/contracts/artifact-records.
 import { ArtifactStatusEnvelopes } from '#src/artifacts/services/artifact-status-envelopes/artifact-status-envelopes.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import type { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const inboxArrangementsPropsSchema = z.object({
   served: z.custom<QuestionsHarness>(),
@@ -22,25 +23,25 @@ export class InboxArrangements {
 
   constructor(props: z.input<typeof inboxArrangementsPropsSchema>) {
     this.served = inboxArrangementsPropsSchema.parse(props).served;
-    this.served.artifactWorld.comments.knowOwner({
-      principalId: this.served.benchPrincipal(),
+    this.served.artifactWorld.comments.knowAuthor({
       userId: this.served.ownerId(),
       name: 'Ada',
     });
   }
 
-  /** The owner, or `ownerUserId`, comments on `artifactId` with `body`, and the stored comment answers. */
+  /** The owner, or `authorUserId`, comments on `artifactId` with `body`, and the stored comment answers. */
   async comment(props: {
     artifactId: string;
     body?: string;
     anchor?: ArtifactCommentAnchor;
     textAnchor?: ArtifactCommentTextAnchor;
     variantKey?: string;
-    ownerUserId?: string;
+    authorUserId?: string;
   }): Promise<ArtifactCommentRecord> {
     const result = await this.served.artifactWorld.comments.post({
       id: randomUUID(),
-      ownerUserId: props.ownerUserId ?? this.served.ownerId(),
+      workspaceId: foundingWorkspaceId,
+      authorUserId: props.authorUserId ?? this.served.ownerId(),
       artifactId: props.artifactId,
       version: 1,
       variantKey: props.variantKey ?? null,
@@ -54,13 +55,12 @@ export class InboxArrangements {
     return result.comment;
   }
 
-  /** Records version 1 of a new artifact for `principalId` and accepts it, with `userId` as its owner so they may comment on it. Answers the artifact's id and its verdict's envelope id. */
+  /** Records version 1 of a new artifact for `principalId` and accepts it, with `userId` known as a person who may comment on it. Answers the artifact's id and its verdict's envelope id. */
   async acceptedFor(props: {
     principalId: string;
     userId: string;
   }): Promise<{ artifactId: string; statusId: string }> {
-    this.served.artifactWorld.comments.knowOwner({
-      principalId: props.principalId,
+    this.served.artifactWorld.comments.knowAuthor({
       userId: props.userId,
       name: 'Grace',
     });
@@ -76,6 +76,7 @@ export class InboxArrangements {
     const versionId = randomUUID();
     await this.served.artifactWorld.artifacts.recordVersion({
       principalId: props.principalId,
+      workspaceId: foundingWorkspaceId,
       versionId,
       artifactId,
       sessionId: AgentQuestionFixtures.SESSION,

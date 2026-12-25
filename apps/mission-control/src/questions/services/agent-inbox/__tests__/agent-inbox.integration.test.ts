@@ -89,7 +89,7 @@ describe('GET /api/agents/:reporterName/inbox principals', () => {
     world.later();
     const theirComment = await world.arranged.comment({
       artifactId: theirs.artifactId,
-      ownerUserId: world.grace.userId,
+      authorUserId: world.grace.userId,
     });
 
     const forAda = await world.inbox.items();
@@ -208,7 +208,7 @@ describe('POST /api/agents/:reporterName/inbox/ack ignored ids', () => {
     world.later();
     const theirComment = await world.arranged.comment({
       artifactId: theirs.artifactId,
-      ownerUserId: world.grace.userId,
+      authorUserId: world.grace.userId,
     });
     const unknown = randomUUID();
     await world.inbox.acknowledgeAsBench([mine.id]);

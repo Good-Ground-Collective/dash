@@ -295,6 +295,7 @@ export class QuestionsHarness {
     const artifactsModule = artifactMailbox.module({
       auth: accounts.auth,
       liveEvents,
+      workspaces: accounts.workspaces,
     });
     const questionsModule = InMemoryQuestionsModule.of({
       accounts,

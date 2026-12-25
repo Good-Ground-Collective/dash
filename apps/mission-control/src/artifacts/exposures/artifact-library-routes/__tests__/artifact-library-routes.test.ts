@@ -11,6 +11,7 @@ import {
   chatSessionId,
   chatTaskId,
 } from '#src/artifacts/exposures/artifact-library-routes/__tests__/support/artifact-library-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const first = ArtifactFixtures.ARTIFACT_ID;
 const second = ArtifactFixtures.OTHER_ARTIFACT_ID;
@@ -31,7 +32,7 @@ afterEach(async () => {
   await served.stop();
 });
 
-it('GET /api/artifacts lists the signed-in person’s accepted artifacts, newest first, leaving out others’ and unaccepted ones', async () => {
+it('GET /api/artifacts lists the workspace’s accepted artifacts, newest first, leaving out other workspaces’ and unaccepted ones', async () => {
   await served.accept({
     n: 1,
     artifactId: first,
@@ -201,7 +202,8 @@ it('GET /api/artifacts/:artifactId reads the accepted versions with thumbnails, 
   });
   await served.comments.post({
     ...ArtifactFixtures.comment(first),
-    ownerUserId: served.adaId,
+    workspaceId: foundingWorkspaceId,
+    authorUserId: served.adaId,
   });
 
   const response = await served.get(`/api/artifacts/${first}`);
@@ -232,7 +234,7 @@ it('GET /api/artifacts/:artifactId reads the accepted versions with thumbnails, 
   expect(JSON.stringify(response.body)).not.toContain(ArtifactFixtures.SHA);
 });
 
-it('GET /api/artifacts/:artifactId answers 404 for another person’s artifact, one that does not exist and one with no accepted version, and 401 signed out', async () => {
+it('GET /api/artifacts/:artifactId answers 404 for another workspace’s artifact, one that does not exist and one with no accepted version, and 401 signed out', async () => {
   await served.accept({
     n: 1,
     artifactId: second,

@@ -10,7 +10,7 @@
   import type { ArtifactListPageData } from '#lib/server/artifacts/artifact-list-loader.ts';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
 
-  /** Everything the person's agents published, newest first, whether or not a question or a ticket mentions it. The filter is the address's `kind` and `query`, so a filtered list can be linked and reloaded; later pages load into the list on request. Make it again for each filter, as the pager starts from the first page. */
+  /** Everything published in the person's active workspace, newest first, whether or not a question or a ticket mentions it. The filter is the address's `kind` and `query`, so a filtered list can be linked and reloaded; later pages load into the list on request. Make it again for each filter, as the pager starts from the first page. */
   let { data }: { data: ArtifactListPageData } = $props();
 
   const filter = untrack(() => data.filter);
@@ -42,105 +42,115 @@
 <section class="library" data-part="artifact-library">
   <header class="intro">
     <h1>{ArtifactLibraryWording.HEADING}</h1>
-    <p class="muted">{ArtifactLibraryWording.INTRO}</p>
+    {#if list.status !== 'no-active-workspace'}
+      <p class="muted">{ArtifactLibraryWording.INTRO}</p>
+    {/if}
   </header>
 
-  <form
-    class="filters"
-    method="GET"
-    action="/artifacts"
-    role="search"
-    bind:this={form}
-    data-part="artifact-filters"
-  >
-    <label class="field">
-      <span>{ArtifactLibraryWording.KIND_LABEL}</span>
-      <select name="kind" onchange={() => form?.requestSubmit()}>
-        <option value="" selected={filter.kind === null}>
-          {ArtifactLibraryWording.ALL_KINDS}
-        </option>
-        {#each ArtifactLibraryFilter.KINDS as kind (kind)}
-          <option value={kind} selected={filter.kind === kind}>
-            {ArtifactLibraryWording.kind(kind)}
-          </option>
-        {/each}
-      </select>
-    </label>
-    <label class="field grow">
-      <span>{ArtifactLibraryWording.SEARCH_LABEL}</span>
-      <input
-        type="search"
-        name="query"
-        value={filter.query}
-        maxlength={ArtifactLibraryFilter.MAX_QUERY}
-        autocomplete="off"
-      />
-    </label>
-    <button type="submit" class="action">
-      {ArtifactLibraryWording.SEARCH}
-    </button>
-    {#if narrowed}
-      <a class="action quiet" href="/artifacts">
-        {ArtifactLibraryWording.CLEAR}
-      </a>
-    {/if}
-  </form>
-
-  {#if list.status === 'failed'}
-    <p class="notice" role="alert" data-part="artifact-library-failed">
-      {ArtifactLibraryWording.FAILED}
-    </p>
-  {:else if rows.length === 0}
-    <p class="notice" data-part="artifact-library-empty">
-      {narrowed
-        ? ArtifactLibraryWording.EMPTY_FILTERED
-        : ArtifactLibraryWording.EMPTY}
+  {#if list.status === 'no-active-workspace'}
+    <p class="notice" role="status">
+      {ArtifactLibraryWording.NO_ACTIVE_WORKSPACE}
     </p>
   {:else}
-    <ul class="rows" data-part="artifact-rows">
-      {#each rows as row (row.id)}
-        <li data-artifact={row.id}>
-          <a class="row" href={row.href}>
-            <span class="thumb" aria-hidden="true">
-              {#if row.thumbnailUrl !== null}
-                <img
-                  src={row.thumbnailUrl}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                />
-              {/if}
-            </span>
-            <span class="text">
-              <span class="title" data-part="artifact-title">{row.title}</span>
-              <span class="byline" data-part="artifact-byline">
-                {row.byline}
-              </span>
-              <span class="meta" data-part="artifact-meta">{row.meta}</span>
-            </span>
-            <span class="kind" data-part="artifact-kind">
-              <AgentTonePill label={row.kind} tone="muted" />
-            </span>
-          </a>
-        </li>
-      {/each}
-    </ul>
-    {#if pager.failed}
-      <p class="notice" role="alert" data-part="artifact-more-failed">
-        {ArtifactLibraryWording.LOAD_MORE_FAILED}
-      </p>
-    {/if}
-    {#if pager.hasMore}
-      <button
-        type="button"
-        class="action more"
-        disabled={pager.loading}
-        onclick={() => pager.loadMore()}
-      >
-        {pager.loading
-          ? ArtifactLibraryWording.LOADING_MORE
-          : ArtifactLibraryWording.LOAD_MORE}
+    <form
+      class="filters"
+      method="GET"
+      action="/artifacts"
+      role="search"
+      bind:this={form}
+      data-part="artifact-filters"
+    >
+      <label class="field">
+        <span>{ArtifactLibraryWording.KIND_LABEL}</span>
+        <select name="kind" onchange={() => form?.requestSubmit()}>
+          <option value="" selected={filter.kind === null}>
+            {ArtifactLibraryWording.ALL_KINDS}
+          </option>
+          {#each ArtifactLibraryFilter.KINDS as kind (kind)}
+            <option value={kind} selected={filter.kind === kind}>
+              {ArtifactLibraryWording.kind(kind)}
+            </option>
+          {/each}
+        </select>
+      </label>
+      <label class="field grow">
+        <span>{ArtifactLibraryWording.SEARCH_LABEL}</span>
+        <input
+          type="search"
+          name="query"
+          value={filter.query}
+          maxlength={ArtifactLibraryFilter.MAX_QUERY}
+          autocomplete="off"
+        />
+      </label>
+      <button type="submit" class="action">
+        {ArtifactLibraryWording.SEARCH}
       </button>
+      {#if narrowed}
+        <a class="action quiet" href="/artifacts">
+          {ArtifactLibraryWording.CLEAR}
+        </a>
+      {/if}
+    </form>
+
+    {#if list.status === 'failed'}
+      <p class="notice" role="alert" data-part="artifact-library-failed">
+        {ArtifactLibraryWording.FAILED}
+      </p>
+    {:else if rows.length === 0}
+      <p class="notice" data-part="artifact-library-empty">
+        {narrowed
+          ? ArtifactLibraryWording.EMPTY_FILTERED
+          : ArtifactLibraryWording.EMPTY}
+      </p>
+    {:else}
+      <ul class="rows" data-part="artifact-rows">
+        {#each rows as row (row.id)}
+          <li data-artifact={row.id}>
+            <a class="row" href={row.href}>
+              <span class="thumb" aria-hidden="true">
+                {#if row.thumbnailUrl !== null}
+                  <img
+                    src={row.thumbnailUrl}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                {/if}
+              </span>
+              <span class="text">
+                <span class="title" data-part="artifact-title">
+                  {row.title}
+                </span>
+                <span class="byline" data-part="artifact-byline">
+                  {row.byline}
+                </span>
+                <span class="meta" data-part="artifact-meta">{row.meta}</span>
+              </span>
+              <span class="kind" data-part="artifact-kind">
+                <AgentTonePill label={row.kind} tone="muted" />
+              </span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+      {#if pager.failed}
+        <p class="notice" role="alert" data-part="artifact-more-failed">
+          {ArtifactLibraryWording.LOAD_MORE_FAILED}
+        </p>
+      {/if}
+      {#if pager.hasMore}
+        <button
+          type="button"
+          class="action more"
+          disabled={pager.loading}
+          onclick={() => pager.loadMore()}
+        >
+          {pager.loading
+            ? ArtifactLibraryWording.LOADING_MORE
+            : ArtifactLibraryWording.LOAD_MORE}
+        </button>
+      {/if}
     {/if}
   {/if}
 </section>

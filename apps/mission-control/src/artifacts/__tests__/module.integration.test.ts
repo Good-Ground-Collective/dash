@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 
 import { agentQuestion } from '@good-ground-collective/agentic-communication-standards';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, inject, it } from 'vitest';
 
+import { ArtifactMemberDatabaseCases } from '#src/artifacts/__tests__/support/members/artifact-member-database-cases.ts';
 import { ValidationSamples } from '#src/artifacts/services/artifact-validation/__tests__/support/validation-samples.ts';
 
 const skillDirectory = new URL(
@@ -48,3 +49,5 @@ describe('the question the dash-artifacts skill ships', () => {
     ]);
   });
 });
+
+ArtifactMemberDatabaseCases.define(inject('databaseUrl'));

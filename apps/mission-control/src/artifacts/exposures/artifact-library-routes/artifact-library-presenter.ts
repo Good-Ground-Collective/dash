@@ -17,7 +17,7 @@ type Variant =
   ArtifactLibraryDetailResponse['versions'][number]['variants'][number];
 
 /**
- * Shows the library's artifacts to their owner as their newest accepted version shows them. A variant is named by its key and label and never by the hash of its content, since the hash is the address that opens the file for anyone who has it. Thumbnails are the finished renders of a version under `thumbnailOrigin`; while it is null they are left out.
+ * Shows the library's artifacts to a workspace member as their newest accepted version shows them. A variant is named by its key and label and never by the hash of its content, since the hash is the address that opens the file for anyone who has it. Thumbnails are the finished renders of a version under `thumbnailOrigin`; while it is null they are left out.
  */
 export class ArtifactLibraryPresenter {
   /** The artifact as a list shows it, or nothing when it has no accepted version. */

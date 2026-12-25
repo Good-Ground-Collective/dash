@@ -24,7 +24,7 @@ export type ArtifactPageLoaderProps = z.input<
 export type ArtifactPageEvent = AuthPageLoadEvent &
   Pick<ServerLoadEvent, 'params' | 'url'>;
 
-/** The artifact with its comments, or `failed` when Mission Control didn't send it. */
+/** The artifact with its comments, `no-active-workspace` for a signed-in person who has none, or `failed` when Mission Control didn't send it. */
 export type ArtifactPageState =
   | {
       status: 'loaded';
@@ -32,6 +32,13 @@ export type ArtifactPageState =
       /** The comments on the artifact, newest last. `null` when Mission Control couldn't send them. */
       comments: ArtifactComment[] | null;
     }
+  | { status: 'no-active-workspace' }
+  | { status: 'failed' };
+
+/** What reading the artifact itself came to, before its comments are added. */
+type ArtifactRead =
+  | { status: 'loaded'; artifact: ArtifactLibraryDetail }
+  | { status: 'no-active-workspace' }
   | { status: 'failed' };
 
 export interface ArtifactPageData {
@@ -40,7 +47,7 @@ export interface ArtifactPageData {
 
 /** `/artifacts/[artifactId]`' data for a signed-in person: the artifact's accepted versions and its comments, with or without a question. A failed read never fails the page. */
 export interface ArtifactPageLoader {
-  /** Sends a signed-out visitor to sign-in, back to this address afterwards. Answers 404 for an artifact that isn't theirs, doesn't exist or has no accepted version. */
+  /** Sends a signed-out visitor to sign-in, back to this address afterwards. Answers 404 for an artifact of another workspace, one that doesn't exist and one with no accepted version. */
   readonly load: (event: ArtifactPageEvent) => Promise<ArtifactPageData>;
 }
 
@@ -60,13 +67,13 @@ export class MissionControlArtifactPageLoader implements ArtifactPageLoader {
     const artifactId = z.uuid().safeParse(event.params['id']);
     if (!artifactId.success) error(404, ArtifactLibraryWording.NOT_FOUND);
 
-    const [artifact, comments] = await Promise.all([
+    const [read, comments] = await Promise.all([
       this.artifact({ event, artifactId: artifactId.data }),
       this.comments({ event, artifactId: artifactId.data }),
     ]);
-    if (artifact === null) return { state: { status: 'failed' } };
+    if (read.status !== 'loaded') return { state: read };
 
-    return { state: { status: 'loaded', artifact, comments } };
+    return { state: { ...read, comments } };
   };
 
   private signInAddress(event: ArtifactPageEvent): string {
@@ -76,12 +83,13 @@ export class MissionControlArtifactPageLoader implements ArtifactPageLoader {
   private async artifact(props: {
     event: ArtifactPageEvent;
     artifactId: string;
-  }): Promise<ArtifactLibraryDetail | null> {
+  }): Promise<ArtifactRead> {
     try {
-      return await new HttpArtifactLibrary({
+      const artifact = await new HttpArtifactLibrary({
         baseUrl: this.apiBaseUrl,
         fetch: props.event.fetch,
       }).find({ artifactId: props.artifactId });
+      return { status: 'loaded', artifact };
     } catch (failure) {
       if (failure instanceof MissionControlError && failure.status === 401) {
         redirect(303, this.signInAddress(props.event));
@@ -89,10 +97,16 @@ export class MissionControlArtifactPageLoader implements ArtifactPageLoader {
       if (failure instanceof MissionControlError && failure.status === 404) {
         error(404, ArtifactLibraryWording.NOT_FOUND);
       }
+      if (
+        failure instanceof MissionControlError &&
+        failure.code === 'NO_ACTIVE_WORKSPACE'
+      ) {
+        return { status: 'no-active-workspace' };
+      }
       console.warn(
         `Mission Control did not send the artifact: ${String(failure)}`,
       );
-      return null;
+      return { status: 'failed' };
     }
   }
 

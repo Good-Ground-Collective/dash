@@ -18,7 +18,7 @@ export type HttpArtifactLibraryProps = z.input<
   typeof httpArtifactLibraryPropsSchema
 >;
 
-/** What the person's agents have published, as Mission Control lists it. */
+/** What was published in the person's active workspace, as Mission Control lists it. */
 export interface ArtifactLibraryReads {
   /** A page of artifacts, newest first. `cursor` is the `next` of the page before. Rejects with a `MissionControlError` when signed out (401) or Mission Control refuses. */
   list(props: {
@@ -26,10 +26,10 @@ export interface ArtifactLibraryReads {
     kind?: string | undefined;
     query?: string | undefined;
     limit?: number | undefined;
-    /** Only the artifacts the agent session of this task of the person's published. */
+    /** Only the artifacts the agent session of this task published. */
     taskId?: string | undefined;
   }): Promise<ArtifactLibraryList>;
-  /** One artifact with its accepted versions. Rejects with a `MissionControlError`, 404 when it is not the person's. */
+  /** One artifact with its accepted versions. Rejects with a `MissionControlError`, 404 when it is not the active workspace's. */
   find(props: { artifactId: string }): Promise<ArtifactLibraryDetail>;
 }
 
