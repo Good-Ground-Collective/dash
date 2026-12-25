@@ -145,6 +145,8 @@ export const tableScopes = {
   objective_ticket: connections,
   objective_ticket_dependency: connections,
   tracker_status_stage: connections,
+  tracker_field_choice: connections,
+  tracker_priority_value: connections,
   mention_sync: connections,
   ticket_link_rule: connections,
   major_break_decision: connections,
