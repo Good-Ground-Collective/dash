@@ -111,6 +111,7 @@ describe('GET /objectives/:id/mission matching', () => {
           receivedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
           status: report.payload.status,
           stop: null,
+          coveredBy: null,
         },
         missionChat: null,
       },

@@ -214,3 +214,61 @@ describe('POST /objectives/:id/mission/stop with a mission task', () => {
     expect(served.stops.all()).toEqual([]);
   });
 });
+
+describe('POST /objectives/:id/mission/stop on an epic covered by an initiative', () => {
+  const trackCovered = async () => {
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [
+        {
+          nodeId: 'coveredEpic',
+          url: 'https://github.com/example/widgets/issues/700',
+        },
+      ],
+      initiatives: [
+        {
+          nodeId: 'roadmap',
+          url: 'https://github.com/orgs/example/projects/4',
+        },
+      ],
+      placements: [{ initiativeNodeId: 'roadmap', epicNodeId: 'coveredEpic' }],
+    });
+    await served.keepStatus({
+      changes: {
+        repository: 'example/widgets',
+        scopeKind: 'initiative',
+        scopeId: '4',
+      },
+    });
+  };
+
+  it('queues the stop for the whole initiative’s session', async () => {
+    await trackCovered();
+
+    const response = await served.requestStop({ id: 'coveredEpic' });
+
+    expect(response.statusCode).toBe(202);
+    expect(served.stops.all()).toMatchObject([
+      { scopeKind: 'initiative', scopeId: '4' },
+    ]);
+  });
+
+  it('stops the initiative’s mission task when it has one', async () => {
+    const taskId = '00000000-0000-4000-8000-0000000000bb';
+    await served.stop();
+    served = await MissionsHarness.start({
+      missionTasks: {
+        stopForObjective: async ({ objectiveId }) =>
+          objectiveId === 'roadmap'
+            ? { taskId, requestedAt: new Date('2026-03-01T10:00:00.000Z') }
+            : null,
+      },
+    });
+    await trackCovered();
+
+    const response = await served.requestStop({ id: 'coveredEpic' });
+
+    expect(MissionsHarness.stopOf(response).id).toBe(taskId);
+    expect(served.stops.all()).toEqual([]);
+  });
+});

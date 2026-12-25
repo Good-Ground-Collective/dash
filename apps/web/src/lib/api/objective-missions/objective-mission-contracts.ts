@@ -14,6 +14,13 @@ export const missionStopRequestedSchema = z.object({
   stop: z.object({ id: z.string(), requestedAt: z.coerce.date() }),
 });
 
+/** The initiative whose mission an epic with none of its own is shown. */
+export const missionCoverSchema = z.object({
+  kind: z.literal('initiative'),
+  id: z.string(),
+  title: z.string(),
+});
+
 /** The latest mission snapshot Mission Control holds over an objective. */
 export const objectiveMissionReportSchema = missionStatus.payload
   .pick({ sessionId: true, harness: true, status: true })
@@ -22,6 +29,7 @@ export const objectiveMissionReportSchema = missionStatus.payload
     reportedAt: z.coerce.date(),
     receivedAt: z.coerce.date(),
     stop: missionStopSchema.nullable(),
+    coveredBy: missionCoverSchema.nullable().default(null),
   });
 
 /**
@@ -43,6 +51,9 @@ export const missionChatSchema = z.object({
   pausedAt: z.coerce.date().nullable(),
   pauseRequestedAt: z.coerce.date().nullable(),
   stopRequestedAt: z.coerce.date().nullable(),
+  coveredBy: missionCoverSchema
+    .optional()
+    .describe('Present when the chat runs the covering initiative’s mission.'),
 });
 
 /** `GET /objectives/:id/mission`. */
@@ -96,6 +107,8 @@ export const missionReadinessSchema = z.object({
   ready: z.boolean(),
   checks: z.array(missionReadinessCheckSchema),
 });
+
+export type MissionCover = z.infer<typeof missionCoverSchema>;
 
 export type MissionChat = z.infer<typeof missionChatSchema>;
 

@@ -19,7 +19,7 @@ import type { MissionUpdates } from '#src/missions/services/mission-updates/miss
 import type { ObjectiveMissions } from '#src/missions/services/objective-missions/objective-missions.ts';
 
 const storedMissionStopRequestsPropsSchema = z.object({
-  missions: z.custom<Pick<ObjectiveMissions, 'latestRecord'>>(),
+  missions: z.custom<Pick<ObjectiveMissions, 'latestKept'>>(),
   stops: z.custom<Pick<MissionStopRepository, 'request'>>(),
   updates: z.custom<MissionUpdates>(),
   missionTasks: z.custom<MissionTaskStops>(),
@@ -28,11 +28,13 @@ const storedMissionStopRequestsPropsSchema = z.object({
 export interface MissionStopRequests {
   /**
    * Stops the person's open mission task for the objective when there is one, and answers with that
-   * task's id. Otherwise queues an `agent.stop` for the session of the latest mission over
-   * `userId`'s objective `objectiveId`, addressed to the key that reported it, and answers it;
-   * while one is pending for that key and session, answers that one and queues nothing. Throws
-   * `ObjectiveNotFoundError` for an objective the person has not got, `MissionNotFoundError` when
-   * no mission has reported over it, and `MissionCompleteError` when the mission is complete.
+   * task's id. An epic shown its initiative's mission stops that initiative's task the same way, so
+   * the whole initiative mission stops. Otherwise queues an `agent.stop` for the session of the
+   * latest mission over `userId`'s objective `objectiveId`, addressed to the key that reported it,
+   * and answers it; while one is pending for that key and session, answers that one and queues
+   * nothing. Throws `ObjectiveNotFoundError` for an objective the person has not got,
+   * `MissionNotFoundError` when no mission has reported over it, and `MissionCompleteError` when
+   * the mission is complete.
    */
   request(props: {
     userId: string;
@@ -42,7 +44,7 @@ export interface MissionStopRequests {
 
 /** Stores stop requests and, once a new one has committed, announces `mission.updated` to the person who asked. */
 export class StoredMissionStopRequests implements MissionStopRequests {
-  private readonly missions: Pick<ObjectiveMissions, 'latestRecord'>;
+  private readonly missions: Pick<ObjectiveMissions, 'latestKept'>;
   private readonly stops: Pick<MissionStopRepository, 'request'>;
   private readonly updates: MissionUpdates;
   private readonly missionTasks: MissionTaskStops;
@@ -59,19 +61,25 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     userId: string;
     objectiveId: string;
   }): Promise<MissionStopRequestResponse> {
-    const stopped = await this.missionTasks.stopForObjective(props);
+    const stopped = await this.stopTask(props);
     if (stopped !== null) {
-      return {
-        stop: {
-          id: stopped.taskId,
-          requestedAt: stopped.requestedAt.toISOString(),
-        },
-      };
+      return stopped;
     }
 
-    const mission = await this.missions.latestRecord(props);
-    if (mission === null) {
+    const kept = await this.missions.latestKept(props);
+    if (kept === null) {
       throw new MissionNotFoundError();
+    }
+    const { record: mission, coveredBy } = kept;
+    const covering =
+      coveredBy === null
+        ? null
+        : await this.stopTask({
+            userId: props.userId,
+            objectiveId: coveredBy.id,
+          });
+    if (covering !== null) {
+      return covering;
     }
     if (mission.message.payload.status.complete) {
       throw new MissionCompleteError();
@@ -106,6 +114,22 @@ export class StoredMissionStopRequests implements MissionStopRequests {
         requestedAt: result.stop.requestedAt.toISOString(),
       },
     };
+  }
+
+  /** Stops the open mission task on the objective, or `null` when it has none. */
+  private async stopTask(props: {
+    userId: string;
+    objectiveId: string;
+  }): Promise<MissionStopRequestResponse | null> {
+    const stopped = await this.missionTasks.stopForObjective(props);
+    return stopped === null
+      ? null
+      : {
+          stop: {
+            id: stopped.taskId,
+            requestedAt: stopped.requestedAt.toISOString(),
+          },
+        };
   }
 
   /** The `agent.stop` for the whole session, with a fresh id and the current UTC time. */

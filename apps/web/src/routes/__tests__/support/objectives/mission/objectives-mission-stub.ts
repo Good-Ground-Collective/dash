@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { MissionChatStub } from './mission-chat-stub.ts';
-import {
-  MissionStubItems,
-  type StubMissionBuckets,
-  type StubMissionItem,
-} from './mission-stub-items.ts';
+import { EpicMissionStubItems } from './epic-mission-stub-items.ts';
+import { MissionStubCoverage } from './mission-stub-coverage.ts';
+import { MissionStubItems } from './mission-stub-items.ts';
 import { PlannedWaveStubItems } from './planned-wave-stub-items.ts';
+import { StandaloneMissionStubItems } from './standalone-mission-stub-items.ts';
 
 /** The session whose Needs you question the `waiting` mission is about. */
 export const missionSessionId = 'a3f9c2d1-7b4e-4c58-9d20-5e1f8b6a0c47';
@@ -27,6 +26,7 @@ const scenarioSchema = z.enum([
   'planned',
   'initiative-planned',
   'initiative-between',
+  'standalone',
 ]);
 
 interface MissionStubReply {
@@ -44,17 +44,19 @@ const epic = { id: '41', title: 'Sync queue' };
  * reported four minutes ago), `waiting` (a held pull request waits on you, with the wave boundary
  * question open from its session) `unlisted` (the `waiting` mission plus an item whose action Dash
  * has no words for, with a 183-character `owner/repo#n` id from another repository) or `complete`.
- * `initiative` instead runs a mission over the Public launch initiative, and the epic then has
- * none. `planned` and `initiative-planned` are the `running` and `initiative` missions with each
- * ticket's planned wave, and `initiative-between` is the `initiative` mission with no epic in
- * flight. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
- * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST
+ * `initiative` instead runs a mission over the Public launch initiative, which then covers the
+ * passkeys and billing epics. `standalone` runs one over the Jira epic that stands alone. `planned`
+ * and `initiative-planned` are the `running` and `initiative` missions with each ticket's planned
+ * wave, and `initiative-between` is the `initiative` mission with no epic in flight. `POST
+ * /objectives/__stub/mission-updated` publishes the `mission.updated` live event, `POST
+ * /objectives/:id/mission/stop` queues a stop like Mission Control, `POST
  * /objectives/__stub/mission-stop-delivered` marks it delivered, and `POST
  * /objectives/__stub/mission-stop-expired` marks it expired.
  */
 export class ObjectivesMissionStub {
   private scenario: MissionScenario = 'none';
   private readonly chats = new MissionChatStub();
+  private readonly coverage = new MissionStubCoverage({ chats: this.chats });
   private stop: {
     id: string;
     requestedAt: string;
@@ -112,23 +114,30 @@ export class ObjectivesMissionStub {
     return {
       status: 200,
       body: {
-        mission: this.missionFor(read.groups['id']),
-        missionChat: this.chats.chatOn(read.groups['id']),
+        ...this.coverage.read({
+          id: read.groups['id'],
+          mission: this.missionFor(read.groups['id']),
+          overInitiative: this.overInitiative(),
+        }),
       },
     };
   }
 
+  /** The mission snapshot that covers `id`, a covered epic getting its initiative's. */
   private missionFor(id: string) {
-    const initiative = this.overInitiative();
-    if (id === missionInitiativeId) return initiative ? this.mission() : null;
-    return id === missionEpicId && !initiative ? this.mission() : null;
+    return this.runsOver(id) ? this.mission() : null;
+  }
+
+  private runsOver(id: string): boolean {
+    if (this.scenario === 'standalone') {
+      return id === MissionStubCoverage.STANDALONE_EPIC_ID;
+    }
+    if (!this.overInitiative()) return id === missionEpicId;
+    return id === missionInitiativeId || MissionStubCoverage.covers(id);
   }
 
   private requestStop(id: string): MissionStubReply {
-    if (
-      (id !== missionEpicId && id !== missionInitiativeId) ||
-      this.scenario === 'none'
-    ) {
+    if (!this.runsOver(id) || this.scenario === 'none') {
       return { status: 404, body: { code: 'MISSION_NOT_FOUND' } };
     }
     if (this.scenario === 'complete') {
@@ -152,16 +161,20 @@ export class ObjectivesMissionStub {
 
   private epicInFlight(): string | null {
     const none = ['complete', 'initiative-between'].includes(this.scenario);
-    const current = this.overInitiative() ? '10' : epic.id;
+    const own = this.scenario === 'standalone' ? 'DL-12' : epic.id;
+    const current = this.overInitiative() ? '10' : own;
     return none ? null : current;
   }
 
   private mission() {
     if (this.scenario === 'none') return null;
     const initiative = this.overInitiative();
+    const standalone = this.scenario === 'standalone';
     const unplanned = initiative
       ? MissionStubItems.initiative()
-      : ObjectivesMissionStub.buckets(this.scenario);
+      : standalone
+        ? StandaloneMissionStubItems.of()
+        : EpicMissionStubItems.of(this.scenario);
     const buckets =
       this.scenario === 'planned' || this.scenario === 'initiative-planned'
         ? PlannedWaveStubItems.of(unplanned)
@@ -171,7 +184,7 @@ export class ObjectivesMissionStub {
     return {
       sessionId: missionSessionId,
       harness: 'claude-code',
-      repository: 'orchard/sync',
+      repository: standalone ? null : 'orchard/sync',
       reportedAt: new Date(Date.now() - reportAge).toISOString(),
       receivedAt: new Date(Date.now() - reportAge).toISOString(),
       stop:
@@ -184,9 +197,7 @@ export class ObjectivesMissionStub {
             },
       status: {
         v: 1,
-        scope: initiative
-          ? { kind: 'initiative', id: '1', title: 'Public launch' }
-          : { kind: 'epic', ...epic },
+        scope: this.scope(),
         epicInFlight: this.epicInFlight(),
         complete,
         next: ObjectivesMissionStub.next(this.scenario),
@@ -216,6 +227,15 @@ export class ObjectivesMissionStub {
     };
   }
 
+  private scope() {
+    if (this.overInitiative()) {
+      return { kind: 'initiative', id: '1', title: 'Public launch' };
+    }
+    return this.scenario === 'standalone'
+      ? { kind: 'epic', id: 'DL-12', title: 'Standalone epic' }
+      : { kind: 'epic', ...epic };
+  }
+
   private static next(scenario: MissionScenario): string[] {
     if (['running', 'stale', 'planned'].includes(scenario))
       return ['merge', 'remediate', 'start'];
@@ -224,114 +244,5 @@ export class ObjectivesMissionStub {
     }
     if (scenario === 'waiting') return [];
     return [];
-  }
-
-  private static buckets(scenario: MissionScenario): StubMissionBuckets {
-    const none: StubMissionBuckets = {
-      startable: [],
-      inFlight: [],
-      mergeable: [],
-      awaitingHuman: [],
-      blocked: [],
-      done: ObjectivesMissionStub.doneItems(),
-    };
-    if (scenario === 'complete') return none;
-    const waiting = {
-      ...none,
-      awaitingHuman: [ObjectivesMissionStub.heldItem()],
-      blocked: [ObjectivesMissionStub.blockedItem()],
-    };
-    if (scenario === 'waiting') return waiting;
-    if (scenario === 'unlisted') {
-      return { ...waiting, inFlight: [MissionStubItems.unlisted()] };
-    }
-    return { ...waiting, ...ObjectivesMissionStub.workingItems() };
-  }
-
-  private static workingItems(): Pick<
-    StubMissionBuckets,
-    'startable' | 'inFlight' | 'mergeable'
-  > {
-    return {
-      startable: [
-        MissionStubItems.item({
-          id: '47',
-          title: 'Retry failed uploads with backoff',
-          wave: 1,
-          action: 'start',
-          reasons: [
-            { code: 'ready-to-start', detail: 'Every blocker is done.' },
-          ],
-        }),
-      ],
-      inFlight: [
-        MissionStubItems.item({
-          id: '46',
-          title: 'Show pending changes in the banner',
-          wave: 1,
-          status: 'in-review',
-          action: 'remediate',
-          pr: 65,
-          draft: true,
-          reasons: [{ code: 'checks-failed', detail: 'The lint job failed.' }],
-        }),
-      ],
-      mergeable: [
-        MissionStubItems.item({
-          id: '44',
-          title: 'Persist the queue across restarts',
-          wave: 1,
-          status: 'in-review',
-          action: 'merge',
-          pr: 63,
-          reasons: [{ code: 'policy-ready', detail: 'Approved and green.' }],
-        }),
-      ],
-    };
-  }
-
-  private static heldItem(): StubMissionItem {
-    return MissionStubItems.item({
-      id: '45',
-      title: 'Conflict rules for offline edits',
-      wave: 1,
-      status: 'in-review',
-      action: 'human',
-      pr: 64,
-      reasons: [
-        { code: 'verdict-not-approved', detail: 'A person has to pick.' },
-        { code: 'reviewer-usage-limit', detail: 'resets 07:00 UTC' },
-      ],
-    });
-  }
-
-  private static blockedItem(): StubMissionItem {
-    return MissionStubItems.item({
-      id: '48',
-      title: 'Drain the queue on reconnect',
-      wave: 2,
-      reasons: [{ code: 'waiting-on-blocker', detail: 'Waiting on 47.' }],
-    });
-  }
-
-  private static doneItems(): StubMissionItem[] {
-    return [
-      MissionStubItems.item({
-        id: '40',
-        title: 'Spike: local store choice',
-        wave: 0,
-        status: 'done',
-        pr: 58,
-        state: 'merged',
-      }),
-      MissionStubItems.item({
-        id: '42',
-        title: 'Queue table and migrations',
-        wave: 0,
-        status: 'done',
-        pr: 59,
-        state: 'merged',
-      }),
-    ];
   }
 }
