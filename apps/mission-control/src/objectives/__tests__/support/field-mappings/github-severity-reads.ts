@@ -7,8 +7,12 @@ export class GithubSeverityReads {
   /**
    * One epic in each owner's Project, or in several owners' Projects in the order listed, holding
    * one ticket whose Severity is High. The issues are in a repository neither owner has.
+   * The Projects' addresses are an organization's unless `ownerPath` says a user's.
    */
-  static of(placements: Record<string, string[]>): TrackerSnapshot {
+  static of(
+    placements: Record<string, string[]>,
+    ownerPath: 'orgs' | 'users' = 'orgs',
+  ): TrackerSnapshot {
     const { initiative, epic, ticket } = ObjectivesFixtures;
     const owners = [...new Set(Object.values(placements).flat())];
     return {
@@ -16,7 +20,7 @@ export class GithubSeverityReads {
         initiative({
           externalId: `PVT_${owner}`,
           title: owner,
-          url: `https://github.com/orgs/${owner}/projects/1`,
+          url: `https://github.com/${ownerPath}/${owner}/projects/1`,
         }),
       ),
       epics: Object.entries(placements).map(([ticketId, projectOwners]) =>

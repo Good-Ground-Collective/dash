@@ -185,7 +185,7 @@ export class GithubTaskTracker implements TaskTracker {
       epics: [...read.epics.values()],
       tickets: details.tickets,
       activity: details.activity,
-      truncated: read.truncated || details.truncated,
+      truncated: read.truncated,
       ...budgets.report(),
     };
   }

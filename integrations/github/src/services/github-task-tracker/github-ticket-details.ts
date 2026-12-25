@@ -65,11 +65,9 @@ export class GithubTicketDetails {
     this.personalFields = parsed.personalFields;
   }
 
-  async read(found: ReadonlyMap<string, FoundTicket>): Promise<{
-    tickets: Ticket[];
-    activity: TicketActivity[];
-    truncated: boolean;
-  }> {
+  async read(
+    found: ReadonlyMap<string, FoundTicket>,
+  ): Promise<{ tickets: Ticket[]; activity: TicketActivity[] }> {
     const details = await this.details(found);
     const personal = await this.personalFields?.read(found);
 
@@ -88,12 +86,12 @@ export class GithubTicketDetails {
           itemFields:
             personal === undefined
               ? this.installationFields({ ticket, detail })
-              : personal.fields.get(id),
+              : personal.get(id),
         }),
       );
       activity.push(...GithubTrackerRecords.activity({ node, detail }));
     }
-    return { tickets, activity, truncated: personal?.truncated === true };
+    return { tickets, activity };
   }
 
   private async details(

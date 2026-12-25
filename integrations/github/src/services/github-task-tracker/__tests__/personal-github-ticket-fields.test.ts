@@ -51,6 +51,37 @@ describe('PersonalGithubTicketFields', () => {
     ]);
     expect(snapshot.truncated).toBe(false);
   });
+
+  it('applies the user’s own mapping to a Project at a /users/ address', async () => {
+    const github = TrackerGithub.personal()
+      .on({
+        operation: 'DashProjectsById',
+        reply: () =>
+          TrackerNodes.projects({
+            nodes: [
+              TrackerNodes.project({
+                number: 1,
+                url: 'https://github.com/users/ada/projects/1',
+              }),
+            ],
+          }),
+      })
+      .on({
+        operation: 'DashProjectTicketFields',
+        reply: () =>
+          TrackerFieldNodes.itemsPage({ id: 'I_12', endCursor: null }),
+      });
+
+    const snapshot = await github
+      .tracker()
+      .read({ ...query, fieldMapping: { ada: mappedFields } });
+
+    expect(snapshot.tickets[0]).toMatchObject({
+      externalId: 'I_12',
+      priorityRaw: 'Sev 1',
+      dueDate: '2026-12-31',
+    });
+  });
 });
 
 describe('PersonalGithubTicketFields where GitHub can’t find something', () => {
@@ -94,18 +125,23 @@ describe('PersonalGithubTicketFields where GitHub can’t find something', () =>
 });
 
 describe('PersonalGithubTicketFields limits', () => {
-  it('stops after ten pages and says the read is truncated', async () => {
+  it('stops after ten pages, leaving an unmet ticket its label priority', async () => {
     const github = TrackerGithub.personal().on({
       operation: 'DashProjectTicketFields',
       reply: () =>
-        TrackerFieldNodes.itemsPage({ id: 'I_12', endCursor: 'next' }),
+        TrackerFieldNodes.itemsPage({ id: 'I_11', endCursor: 'next' }),
     });
 
     const snapshot = await github.tracker().read(query);
 
     expect(github.callsTo('DashProjectTicketFields')).toHaveLength(10);
-    expect(snapshot.truncated).toBe(true);
-    expect(snapshot.tickets[1]).toMatchObject({ dueDate: null });
+    expect(snapshot.truncated).toBe(false);
+    expect(snapshot.tickets[0]).toMatchObject({
+      externalId: 'I_12',
+      priority: 'P1',
+      dueDate: null,
+    });
+    expect(snapshot.tickets[0]).not.toHaveProperty('priorityRaw');
   });
 
   it('asks nothing more of the token when nothing is mapped', async () => {

@@ -110,40 +110,46 @@ describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
 describe.skipIf(databaseUrl === null)(
   'FieldMappingRestaging of GitHub tickets',
   () => {
-    it('moves the tickets whose epic is first in one of the organization’s Projects', async () => {
-      await stored.database.writer.replace({
-        connectionId: ownedId,
-        records: TrackerRecords.from(
-          GithubSeverityReads.of({ T1: ['acme'], T2: ['globex', 'acme'] }),
-        ),
-        truncated: false,
-        droppedKeys: [],
-        syncedAt: fixedNow,
-      });
-      await stored.chooseSeverity();
-      await stored.see('High');
+    it.each(['orgs', 'users'] as const)(
+      'moves the tickets whose epic is first in one of the owner’s Projects, at an /%s/ address',
+      async (ownerPath) => {
+        await stored.database.writer.replace({
+          connectionId: ownedId,
+          records: TrackerRecords.from(
+            GithubSeverityReads.of(
+              { T1: ['acme'], T2: ['globex', 'acme'] },
+              ownerPath,
+            ),
+          ),
+          truncated: false,
+          droppedKeys: [],
+          syncedAt: fixedNow,
+        });
+        await stored.chooseSeverity();
+        await stored.see('High');
 
-      await stored.repository().setValue({
-        ...acme,
-        setting: 'value',
-        fieldId: 'Severity',
-        rawValue: 'High',
-        priority: 'P2',
-      });
+        await stored.repository().setValue({
+          ...acme,
+          setting: 'value',
+          fieldId: 'Severity',
+          rawValue: 'High',
+          priority: 'P2',
+        });
 
-      const connection = (
-        await stored.database.reader.recordsFor({
-          workspaceId: foundingWorkspaceId,
-        })
-      ).find(({ connectionId }) => connectionId === ownedId);
-      expect(
-        connection?.records.tickets
-          .map(({ nodeId, priority }) => [nodeId, priority])
-          .toSorted(),
-      ).toEqual([
-        ['T1', 'P2'],
-        ['T2', null],
-      ]);
-    });
+        const connection = (
+          await stored.database.reader.recordsFor({
+            workspaceId: foundingWorkspaceId,
+          })
+        ).find(({ connectionId }) => connectionId === ownedId);
+        expect(
+          connection?.records.tickets
+            .map(({ nodeId, priority }) => [nodeId, priority])
+            .toSorted(),
+        ).toEqual([
+          ['T1', 'P2'],
+          ['T2', null],
+        ]);
+      },
+    );
   },
 );

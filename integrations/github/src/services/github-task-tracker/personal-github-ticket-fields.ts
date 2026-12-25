@@ -20,15 +20,11 @@ const personalGithubTicketFieldsPropsSchema = z.object({
   fieldMapping: z.instanceof(GithubFieldMapping),
 });
 
-export interface PersonalTicketFieldsRead {
-  fields: Map<string, GithubItemFields>;
-  truncated: boolean;
-}
-
 /**
  * The mapped values of a personal account's tickets, which the installation can't see. The
  * person's token pages through each Project's items until every ticket wanted from it is met,
- * for at most `maxItemPages` pages of `itemPageSize`.
+ * for at most `maxItemPages` pages of `itemPageSize`. A ticket past them gets no mapped values,
+ * which leaves no list short, so the read is not marked truncated.
  */
 export class PersonalGithubTicketFields {
   private readonly token: GraphqlCall;
@@ -42,11 +38,8 @@ export class PersonalGithubTicketFields {
 
   async read(
     found: ReadonlyMap<string, FoundTicket>,
-  ): Promise<PersonalTicketFieldsRead> {
-    const read: PersonalTicketFieldsRead = {
-      fields: new Map(),
-      truncated: false,
-    };
+  ): Promise<Map<string, GithubItemFields>> {
+    const fields = new Map<string, GithubItemFields>();
     const projects = new Map<
       string,
       { mapped: TrackerOwnerFields; wanted: Set<string> }
@@ -64,18 +57,18 @@ export class PersonalGithubTicketFields {
     }
 
     for (const [projectId, project] of projects) {
-      await this.readProject({ projectId, ...project, read });
+      await this.readProject({ projectId, ...project, fields });
     }
-    return read;
+    return fields;
   }
 
   private async readProject(props: {
     projectId: string;
     mapped: TrackerOwnerFields;
     wanted: Set<string>;
-    read: PersonalTicketFieldsRead;
+    fields: Map<string, GithubItemFields>;
   }): Promise<void> {
-    const { mapped, wanted, read } = props;
+    const { mapped, wanted, fields } = props;
     let after: string | null = null;
 
     for (let page = 0; page < maxItemPages; page += 1) {
@@ -98,7 +91,7 @@ export class PersonalGithubTicketFields {
       for (const { content, priorityValue, dueValue } of project.items.nodes) {
         const ticketId = content?.id;
         if (ticketId !== undefined && wanted.delete(ticketId)) {
-          read.fields.set(
+          fields.set(
             ticketId,
             GithubItemFieldReading.of({
               mapped,
@@ -119,6 +112,5 @@ export class PersonalGithubTicketFields {
         return;
       }
     }
-    read.truncated = true;
   }
 }

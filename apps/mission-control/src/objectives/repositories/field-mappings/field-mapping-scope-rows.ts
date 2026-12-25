@@ -4,6 +4,7 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
 import { connectionGithubProjectFollowTable } from '#src/connections/repositories/github-project-follows/github-project-follows-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import type { FieldMapping } from '#src/objectives/contracts/field-mapping.ts';
+import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import {
   objectiveInitiativeTable,
   objectivePlacementTable,
@@ -40,7 +41,7 @@ export class FieldMappingScopeRows {
     return sql<
       string | null
     >`coalesce(${FieldMappingScopeRows.ticketSpaceKey()}, (
-      select substring(${objectiveInitiativeTable.url} from '/(?:orgs|users)/([^/]+)/projects/')
+      select substring(${objectiveInitiativeTable.url} from ${FieldMappingScopes.PROJECT_OWNER_PATTERN}::text)
       from ${objectivePlacementTable}
       inner join ${objectiveInitiativeTable}
         on ${objectiveInitiativeTable.connectionId} = ${objectivePlacementTable.connectionId}
