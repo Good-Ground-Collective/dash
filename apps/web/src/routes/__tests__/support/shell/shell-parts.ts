@@ -21,8 +21,11 @@ export class ShellParts {
     return page.locator('.topbar');
   }
 
-  static dash(page: Page): Locator {
-    return page.getByRole('link', { name: 'Dash', exact: true });
+  /** The workspace menu's button, where signed-out visitors have the Dash link. */
+  static workspace(page: Page): Locator {
+    return page.getByRole('button', {
+      name: 'Workspace, Good Ground Collective',
+    });
   }
 
   static navigation(page: Page): Locator {
@@ -47,9 +50,9 @@ export class ShellParts {
     return page.getByRole('status').filter({ hasText: /^\s*Away\s*$/u });
   }
 
-  /** The regions Tab passes through from the Dash link to the end of the page, in turn. */
+  /** The regions Tab passes through from the workspace menu to the end of the page, in turn. */
   static async tabbedRegions(page: Page): Promise<string[]> {
-    await ShellParts.dash(page).focus();
+    await ShellParts.workspace(page).focus();
     const regions = ['navigation'];
     for (let press = 0; press < 100; press += 1) {
       await page.keyboard.press('Tab');

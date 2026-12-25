@@ -16,6 +16,8 @@ export const shellIconPaths = {
   needsYou:
     'M2 3h20v14h-9l-5 5v-5H2zM10.7 5.5h2.6v5.2h-2.6zM10.5 13.3a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z',
   jira: 'M12 1.5 22.5 12 12 22.5 1.5 12zM12 8 8 12l4 4 4-4z',
+  chevron: 'M2 10l3-3 7 7 7-7 3 3-10 10z',
+  check: 'M2 13l3.5-3.5L10 14l8.5-8.5L22 9 10 21z',
 } as const;
 
 export type ShellIconName = keyof typeof shellIconPaths;
