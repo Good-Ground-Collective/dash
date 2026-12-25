@@ -1,7 +1,5 @@
-import {
-  otherWorkspaceId,
-  reporterIds,
-} from '#src/agents/__tests__/support/agent-records-database.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { benchIds } from '#src/benches/__tests__/support/bench-records-database.ts';
 import type {
   BenchHarnessesMessage,
   BenchInfoMessage,
@@ -73,7 +71,7 @@ export class BenchFixtures {
   /** A bench in a second workspace that is also called `studio-mac`, reporting dash-heartbeats 1.21.0. */
   static neighbourStudioMac() {
     return {
-      principalId: reporterIds.other,
+      principalId: benchIds.neighbourStudioMac,
       workspaceId: otherWorkspaceId,
       benchId: 'studio-mac',
       name: 'Neighbour Studio Mac',

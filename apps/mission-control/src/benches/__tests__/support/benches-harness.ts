@@ -61,12 +61,13 @@ export class BenchesHarness {
     return `Bearer ${secret}`;
   }
 
-  /** As `authorizationFor`, for a bench paired with the harness update permission. */
+  /** As `authorizationFor`, for a bench paired with the harness update permission. The account's first key predates that permission, so the header carries a key issued after the scopes are widened. */
   async harnessUpdatingAuthorizationFor(
     account: NewServiceAccount,
     cookie: string = this.cookie,
   ): Promise<string> {
     const { id, workspaceId } = await this.createAccount({ account, cookie });
+
     await this.accounts.repository.updateScopes({
       id,
       scopes: apiKeyScopes.forPairedBench({
@@ -74,6 +75,7 @@ export class BenchesHarness {
         tasks: false,
       }),
     });
+
     const { secret } = await this.accounts.auth.serviceAccounts.issueKey({
       context: await this.accounts.auth.identity.auth.$context,
       workspaceId,

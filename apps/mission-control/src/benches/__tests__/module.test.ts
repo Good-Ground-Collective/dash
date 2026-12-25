@@ -1,13 +1,11 @@
 import {
   afterAll,
-  afterEach,
   beforeAll,
   beforeEach,
   describe,
   expect,
   inject,
   it,
-  vi,
 } from 'vitest';
 
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
@@ -140,19 +138,10 @@ withDatabase('bench report retention on Postgres between windows', () => {
 });
 
 describe('BenchesModule with one bench id in two workspaces', () => {
-  let twins: Awaited<ReturnType<typeof PairedTwins.start>>;
-
-  beforeEach(async () => {
-    twins = await PairedTwins.start();
-  });
-
-  afterEach(async () => {
-    await twins.served.stop();
-    vi.useRealTimers();
-  });
+  const twins = PairedTwins.forEachTest();
 
   it('keeps their state apart and announces each report to its own workspace', async () => {
-    const { served, ada, grace } = twins;
+    const { served, ada, grace } = twins();
     await served.report({
       benchId: 'studio-mac',
       report: 'info',
@@ -184,19 +173,10 @@ describe('BenchesModule with one bench id in two workspaces', () => {
 });
 
 describe('BenchesModule metrics under one bench id', () => {
-  let twins: Awaited<ReturnType<typeof PairedTwins.start>>;
-
-  beforeEach(async () => {
-    twins = await PairedTwins.start();
-  });
-
-  afterEach(async () => {
-    await twins.served.stop();
-    vi.useRealTimers();
-  });
+  const twins = PairedTwins.forEachTest();
 
   it('serves each workspace only its own bench’s samples and rollups', async () => {
-    const { served, ada, grace } = twins;
+    const { served, ada, grace } = twins();
     for (const [twin, cpuPercent] of [
       [ada, 10],
       [grace, 90],
@@ -241,19 +221,10 @@ describe('BenchesModule metrics under one bench id', () => {
 });
 
 describe('BenchesModule harness lists under one bench id', () => {
-  let twins: Awaited<ReturnType<typeof PairedTwins.start>>;
-
-  beforeEach(async () => {
-    twins = await PairedTwins.start();
-  });
-
-  afterEach(async () => {
-    await twins.served.stop();
-    vi.useRealTimers();
-  });
+  const twins = PairedTwins.forEachTest();
 
   it('keeps their harness lists apart when an update reports the version it left', async () => {
-    const { served, ada, grace } = twins;
+    const { served, ada, grace } = twins();
     for (const [twin, harness] of [
       [ada, { id: 'claude-code', version: '2.1.0' }],
       [grace, { id: 'codex', version: '0.40.0' }],

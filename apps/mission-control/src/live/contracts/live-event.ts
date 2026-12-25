@@ -5,7 +5,12 @@ export const liveEventAudienceSchema = z
     z.object({ kind: z.literal('person'), userId: z.uuid() }),
     z.object({
       kind: z.literal('workspace'),
-      workspaceId: z.uuid().optional(),
+      workspaceId: z
+        .uuid()
+        .optional()
+        .describe(
+          'The workspace the event belongs to, absent when its publisher has not named one. The stream does not currently filter delivery by it, so with or without it the event reaches every signed-in person',
+        ),
     }),
   ])
   .describe(

@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { z } from 'zod';
 
 import { studioMac } from '#src/benches/__tests__/support/bench-fixtures.ts';
@@ -7,6 +7,24 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 /** Two benches both called `studio-mac`: Ada's in the founding workspace and Grace's in hers. */
 export class PairedTwins {
+  /** Pairs fresh twins before each test of the enclosing block and takes them down after it, answering the running test's pair. */
+  static forEachTest() {
+    let twins: Awaited<ReturnType<typeof PairedTwins.start>> | undefined;
+    beforeEach(async () => {
+      twins = await PairedTwins.start();
+    });
+    afterEach(async () => {
+      vi.useRealTimers();
+      await twins?.served.stop();
+    });
+    return () => {
+      if (twins === undefined) {
+        throw new TypeError('The twin benches were never paired');
+      }
+      return twins;
+    };
+  }
+
   /** Starts Mission Control at noon on 30 November and pairs both benches. */
   static async start() {
     vi.useFakeTimers({ toFake: ['Date'] });

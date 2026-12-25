@@ -67,7 +67,12 @@ class BenchCases {
         listInWorkspace: async ({ workspaceId }) =>
           workspaceId === principal.workspaceId ? [principal] : [],
       },
-      states: { find: async () => found },
+      states: {
+        find: async ({ workspaceId, benchId }) =>
+          workspaceId === principal.workspaceId && benchId === principal.benchId
+            ? found
+            : null,
+      },
       configs: {
         findAll: async () =>
           samplingIntervalSeconds === undefined
