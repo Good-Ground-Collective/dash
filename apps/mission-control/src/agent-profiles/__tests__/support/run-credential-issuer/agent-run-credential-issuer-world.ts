@@ -15,6 +15,7 @@ import {
   StoredAgentRunCredentialIssuer,
 } from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const agentRunCredentialIssuerWorldPropsSchema = z.object({
   claudeTokens: z
@@ -84,7 +85,7 @@ export class AgentRunCredentialIssuerWorld {
       agentId: agentProfileId,
     });
     return {
-      ownerUserId: agentProfileOwners.ada,
+      workspaceId: foundingWorkspaceId,
       agentProfileId,
       claudeTokenId,
       claimedAt: new Date(),
@@ -104,6 +105,7 @@ export class AgentRunCredentialIssuerWorld {
     } = {},
   ): Promise<string> {
     const { id } = await this.profiles.create({
+      workspaceId: foundingWorkspaceId,
       ownerUserId: props.ownerUserId ?? agentProfileOwners.ada,
       name: `Agent ${crypto.randomUUID()}`,
       persona: props.persona ?? 'Answer briefly.',

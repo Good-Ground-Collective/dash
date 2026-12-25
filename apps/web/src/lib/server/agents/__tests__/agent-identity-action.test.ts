@@ -193,6 +193,8 @@ describe('a GitHub App that can’t be connected', () => {
   it.each([
     [503, 'AGENT_IDENTITY_UNAVAILABLE', 'off on this server'],
     [502, 'GITHUB_UNREACHABLE', 'GitHub couldn’t check'],
+    [403, 'WORKSPACE_PERMISSION_DENIED', 'permission to manage connections'],
+    [409, 'NO_ACTIVE_WORKSPACE', 'No active workspace'],
   ])('explains a %i %s', async (status, code, words) => {
     const post = new Post({
       fields,

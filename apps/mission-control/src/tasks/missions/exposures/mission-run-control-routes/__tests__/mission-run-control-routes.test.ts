@@ -63,7 +63,10 @@ class ControlledMission {
 
 beforeEach(async () => {
   started = await MissionStartHarness.start();
-  await started.harness.world.claudeTokens.lend({ agentId: started.agentId });
+  await started.harness.world.claudeTokens.lend({
+    agentId: started.agentId,
+    ownerUserId: started.harness.ownerId(),
+  });
 });
 
 afterEach(async () => {

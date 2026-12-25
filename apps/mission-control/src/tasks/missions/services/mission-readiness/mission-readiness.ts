@@ -16,7 +16,7 @@ import type { MissionObjectives } from '#src/tasks/missions/services/mission-obj
 
 const checkedMissionReadinessPropsSchema = z.object({
   objectives: z.custom<MissionObjectives>(),
-  agents: z.custom<Pick<AgentProfileLookup, 'forOwner'>>(),
+  agents: z.custom<Pick<AgentProfileLookup, 'forWorkspace'>>(),
   checks: z.custom<readonly MissionReadinessCheck[]>(),
 });
 
@@ -27,7 +27,7 @@ export interface MissionReadiness {
   /**
    * Whether the mission can run, check by check in the order given. Rejects with
    * `ObjectiveNotFoundError` for an objective the person can't read and with
-   * `AgentProfileNotFoundError` for an agent that is unknown, archived or another person's.
+   * `AgentProfileNotFoundError` for an agent that is unknown, archived or another workspace's.
    */
   of(request: MissionReadinessRequest): Promise<MissionReadinessReport>;
 }
@@ -35,7 +35,7 @@ export interface MissionReadiness {
 /** Runs the checks at once, each against its own time limit, so none hides or holds up another. */
 export class CheckedMissionReadiness implements MissionReadiness {
   private readonly objectives: MissionObjectives;
-  private readonly agents: Pick<AgentProfileLookup, 'forOwner'>;
+  private readonly agents: Pick<AgentProfileLookup, 'forWorkspace'>;
   private readonly checks: readonly MissionReadinessCheck[];
 
   constructor(props: z.input<typeof checkedMissionReadinessPropsSchema>) {
@@ -64,8 +64,8 @@ export class CheckedMissionReadiness implements MissionReadiness {
       userId: ownerUserId,
       id: request.objectiveId,
     });
-    const agent = await this.agents.forOwner({
-      ownerUserId,
+    const agent = await this.agents.forWorkspace({
+      workspaceId,
       agentProfileId: agentId,
     });
     if (agent === null || agent.archived) {

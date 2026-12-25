@@ -72,6 +72,7 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const agentProfilesModulePropsSchema = z.object({
   profiles: z.custom<AgentProfileRepository>(),
@@ -79,6 +80,7 @@ const agentProfilesModulePropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  authorization: z.custom<Pick<WorkspaceAuthorization, 'require'>>(),
   liveEvents: z.custom<LiveEvents>(),
   tokens: z.custom<ClaudeTokenRepository>(),
   loans: z.custom<ClaudeTokenLoanRepository>(),
@@ -93,12 +95,12 @@ const agentProfilesModulePropsSchema = z.object({
 });
 
 /**
- * The agents a person has set up: `GET` and `POST /api/agent-profiles`, `GET` and `PATCH /api/agent-profiles/:id`,
+ * A workspace's agents: `GET` and `POST /api/agent-profiles`, `GET` and `PATCH /api/agent-profiles/:id`,
  * `PUT /api/agent-profiles/:id/benches`, `PUT` and `DELETE /api/agent-profiles/:id/github-app` and `POST /api/agent-profiles/:id/archive` and `/unarchive`, each for
- * the signed-in owner alone. Every change announces `agent-profiles.updated` to the owner.
+ * any member of the active workspace, though the GitHub App needs `connections:manage`. Every change announces `agent-profiles.updated` to the workspace.
  *
- * It also holds the owner's Claude tokens (`GET` and `POST /api/claude-tokens`, `PATCH` and `DELETE /api/claude-tokens/:id`,
- * `PUT /api/claude-tokens/:id/value`) and which of their agents each is lent to
+ * It also holds a person's own Claude tokens (`GET` and `POST /api/claude-tokens`, `PATCH` and `DELETE /api/claude-tokens/:id`,
+ * `PUT /api/claude-tokens/:id/value`) and which of the agents they created each is lent to
  * (`PUT /api/agent-profiles/:id/claude-tokens`). Those changes announce `claude-tokens.updated`.
  */
 export class AgentProfilesModule implements HttpModule {
@@ -184,6 +186,7 @@ export class AgentProfilesModule implements HttpModule {
     database: Database;
     auth: Pick<AuthModule, 'identity'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
+    authorization: Pick<WorkspaceAuthorization, 'require'>;
     liveEvents: LiveEvents;
     servicePrincipals: Pick<ServicePrincipalRepository, 'listInWorkspace'>;
     ciphers: Pick<AgentSecretCiphers, 'appKeys' | 'claudeTokens'>;
@@ -197,6 +200,7 @@ export class AgentProfilesModule implements HttpModule {
       principals: props.servicePrincipals,
       identity: props.auth.identity,
       workspaces: props.workspaces,
+      authorization: props.authorization,
       liveEvents: props.liveEvents,
       tokens: new DrizzleClaudeTokenRepository({ database: props.database }),
       loans: new DrizzleClaudeTokenLoanRepository({
@@ -228,13 +232,22 @@ export class AgentProfilesModule implements HttpModule {
       updates: new LiveAgentProfileUpdates({ liveEvents: props.liveEvents }),
     });
     return [
-      new AgentProfileRoutes({ identity: props.identity, profiles }),
+      new AgentProfileRoutes({
+        identity: props.identity,
+        workspaces: props.workspaces,
+        profiles,
+      }),
       new AgentProfileBenchRoutes({
         identity: props.identity,
         workspaces: props.workspaces,
         profiles,
       }),
-      new AgentGithubAppRoutes({ identity: props.identity, profiles }),
+      new AgentGithubAppRoutes({
+        identity: props.identity,
+        workspaces: props.workspaces,
+        authorization: props.authorization,
+        profiles,
+      }),
     ];
   }
 

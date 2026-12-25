@@ -13,8 +13,9 @@ const combinedTaskViewFactsLookupPropsSchema = z.object({
 });
 
 export interface TaskViewFactsLookup {
+  /** `workspaceId` is the reader's active workspace, whose agents are named. */
   of(props: {
-    ownerUserId: string;
+    workspaceId: string;
     tasks: readonly (Task | null)[];
   }): Promise<TaskViewFacts>;
 }
@@ -32,7 +33,7 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
   }
 
   async of(props: {
-    ownerUserId: string;
+    workspaceId: string;
     tasks: readonly (Task | null)[];
   }): Promise<TaskViewFacts> {
     const [agentNames, waitingForBench, waitingForClaudeToken] =

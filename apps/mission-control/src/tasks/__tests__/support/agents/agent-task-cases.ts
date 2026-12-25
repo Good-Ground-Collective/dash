@@ -6,6 +6,7 @@ import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profil
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What Postgres holds of a task that runs as an agent. */
 export class AgentTaskCases {
@@ -15,6 +16,7 @@ export class AgentTaskCases {
         database: database().database,
       });
       const agent = await profiles.create({
+        workspaceId: foundingWorkspaceId,
         ownerUserId: taskIds.ada,
         name: 'Researcher',
         persona: '',

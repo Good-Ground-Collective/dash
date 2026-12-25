@@ -2,7 +2,10 @@ import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seede
 import pg from 'pg';
 import { z } from 'zod';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import {
+  agentProfileOwners,
+  otherAgentWorkspaceId,
+} from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { DrizzleAgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
 import { DrizzleAgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import { DrizzleClaudeTokenLoanRepository } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loan-repository.ts';
@@ -12,10 +15,11 @@ import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/servic
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const agentProfilesDatabasePropsSchema = z.object({ url: z.url() });
 
-/** A migrated database of its own on the test Postgres. After each reset it holds Ada and Grace, and no agent profiles or Claude tokens. */
+/** A migrated database of its own on the test Postgres. After each reset it holds Ada and Grace, a second workspace, and no agent profiles or Claude tokens. */
 export class AgentProfilesDatabase {
   readonly database: PostgresDatabase;
   readonly profiles: DrizzleAgentProfileRepository;
@@ -49,6 +53,10 @@ export class AgentProfilesDatabase {
     await this.database.orm.delete(serviceProfileTable);
     await this.database.orm.delete(userTable);
     await SeededFoundingWorkspace.in(this.database);
+    await this.database.orm
+      .insert(workspaceTable)
+      .values({ id: otherAgentWorkspaceId, name: 'Another workspace' })
+      .onConflictDoNothing();
     await this.database.orm.insert(userTable).values([
       {
         id: agentProfileOwners.ada,

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let harness: TasksHarness;
 let deskId: string;
@@ -49,4 +51,32 @@ describe('a task route for someone without an active workspace', () => {
       expect(await harness.world.tasks.queuedWithBench()).toEqual([]);
     },
   );
+});
+
+describe('the task routes that name agents, after their reader leaves the workspace', () => {
+  it('answer 409 NO_ACTIVE_WORKSPACE', async () => {
+    const created = await harness.createTask({
+      question: 'Which queue?',
+      benchId: deskId,
+    });
+    const { task, thread } = createdTaskSchema.parse(created.body);
+    harness.accounts.workspaces.removeMember({
+      userId: harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+    });
+
+    for (const url of [
+      '/api/tasks/threads',
+      `/api/tasks/threads/${thread.id}`,
+      `/api/tasks/${task.id}`,
+      '/objectives/I_epic/tasks',
+    ]) {
+      await expect(
+        harness.request({ method: 'GET', url }),
+      ).resolves.toMatchObject({
+        statusCode: 409,
+        body: { code: 'NO_ACTIVE_WORKSPACE' },
+      });
+    }
+  });
 });

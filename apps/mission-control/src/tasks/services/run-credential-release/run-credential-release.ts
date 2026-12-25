@@ -21,6 +21,7 @@ export interface RunCredentialRelease {
    */
   issue(props: {
     benchId: string;
+    workspaceId: string;
     taskId: string;
     claimId: string;
   }): Promise<AgentRunCredential>;
@@ -39,6 +40,7 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
 
   async issue(props: {
     benchId: string;
+    workspaceId: string;
     taskId: string;
     claimId: string;
   }): Promise<AgentRunCredential> {
@@ -60,7 +62,7 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
     }
 
     return this.issuer.issue({
-      ownerUserId: task.ownerUserId,
+      workspaceId: props.workspaceId,
       agentProfileId: task.agentId,
       claudeTokenId: task.claudeTokenId,
       claimedAt: task.claimedAt,

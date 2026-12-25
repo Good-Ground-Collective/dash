@@ -34,7 +34,7 @@ class Readiness {
   ) {
     return new CheckedMissionReadiness({
       objectives: { find: async () => ProposedMissionFixtures.objective() },
-      agents: { forOwner: async () => agent },
+      agents: { forWorkspace: async () => agent },
       checks,
     });
   }

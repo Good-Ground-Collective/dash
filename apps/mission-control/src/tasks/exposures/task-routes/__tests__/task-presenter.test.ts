@@ -19,7 +19,7 @@ const views = z.object({
 
 describe('the agent a task route presents', () => {
   it('presents a retry and a follow-up asked to run as the owner with no agent', async () => {
-    const agentId = harness.agents.add({ ownerUserId: harness.ownerId() });
+    const agentId = harness.agents.add({});
     const created = await harness.request({
       method: 'POST',
       url: '/api/tasks',
@@ -58,7 +58,7 @@ describe('the agent a task route presents', () => {
 
 describe('the waiting an agent task route presents', () => {
   it('says a queued agent task waits for its bench until the bench reports agents', async () => {
-    const agentId = harness.agents.add({ ownerUserId: harness.ownerId() });
+    const agentId = harness.agents.add({});
     const own = await harness.createTask({
       question: 'As myself?',
       benchId: deskId,
@@ -85,7 +85,6 @@ describe('the waiting an agent task route presents', () => {
 describe('the agent a task route presents on every route', () => {
   it('carries the agent through create, the thread, a follow-up and a retry', async () => {
     const agentId = harness.agents.add({
-      ownerUserId: harness.ownerId(),
       name: 'Researcher',
     });
     const agent = { agentId, agentName: 'Researcher' };

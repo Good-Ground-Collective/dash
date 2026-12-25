@@ -199,7 +199,7 @@ export class MissionControlHttpModules {
   private readonly agentProfiles = AgentProfilesModule.on({
     database: this.sources.database,
     auth: this.sources.auth,
-    workspaces: this.sources.workspaces.workspaces,
+    ...this.sources.workspaces.guards(),
     liveEvents: this.sources.liveEvents,
     servicePrincipals: this.sources.servicePrincipals,
     ciphers: new AgentSecretCiphers({ secrets: this.sources.config }),

@@ -40,6 +40,7 @@ export class TaskClaudeTokens extends LentClaudeTokenWorld {
   /** Chooses as a claim does, for the tasks held in memory, which have no transaction. */
   choose(props: {
     agentProfileId: string;
+    starterUserId: string;
     preferredTokenId?: string | null;
     now: Date;
   }): Promise<string | null> {

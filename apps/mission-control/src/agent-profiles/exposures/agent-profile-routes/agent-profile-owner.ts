@@ -8,7 +8,7 @@ const agentProfileOwnerPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** The person an agent profile route answers to. */
+/** The person a route over Claude tokens and their loans answers to. */
 export class AgentProfileOwner {
   private readonly person: SignedInPerson;
 

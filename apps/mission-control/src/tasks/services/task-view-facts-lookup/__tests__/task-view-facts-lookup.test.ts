@@ -6,8 +6,9 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
 import { CombinedTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { ada, deskBench } = taskIds;
+const { deskBench } = taskIds;
 
 describe('CombinedTaskViewFactsLookup', () => {
   it('counts only a queued agent task on a bench without agents as waiting for it', async () => {
@@ -23,7 +24,7 @@ describe('CombinedTaskViewFactsLookup', () => {
     const queued = {
       ...own,
       id: 'agent-task',
-      agentId: agents.add({ ownerUserId: ada }),
+      agentId: agents.add({}),
     };
     const running = {
       ...queued,
@@ -31,7 +32,10 @@ describe('CombinedTaskViewFactsLookup', () => {
       state: 'running' as const,
     };
     const read = () =>
-      factsLookup.of({ ownerUserId: ada, tasks: [own, queued, running, null] });
+      factsLookup.of({
+        workspaceId: foundingWorkspaceId,
+        tasks: [own, queued, running, null],
+      });
 
     const without = await read();
     benches.allowAgents(deskBench);

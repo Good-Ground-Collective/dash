@@ -16,7 +16,7 @@ const drizzleAgentProfileBenchRepositoryPropsSchema = z.object({
 });
 
 export interface AgentProfileBenchRepository {
-  /** Replaces the profile's benches all together, or changes nothing. Throws `AgentProfileNotFoundError` for a profile that is not the owner's, and `BenchNotFoundError` for a bench that is not. */
+  /** Replaces the profile's benches all together, or changes nothing. Throws `AgentProfileNotFoundError` for a profile that is not the workspace's, and `BenchNotFoundError` for a bench that is not. */
   replace(replacement: BenchReplacement): Promise<void>;
   /** Each profile's benches, ordered by name, by profile id. A profile with none has no entry. */
   listFor(props: {
@@ -40,7 +40,7 @@ export class DrizzleAgentProfileBenchRepository implements AgentProfileBenchRepo
     const { agentProfileId, benchIds, defaultBenchId } = replacement;
     await this.database.orm.transaction(async (transaction) => {
       await this.lockProfile(transaction, replacement);
-      await this.lockOwnedBenches(transaction, replacement);
+      await this.lockWorkspaceBenches(transaction, replacement);
 
       await transaction
         .delete(agentProfileBenchTable)
@@ -104,7 +104,7 @@ export class DrizzleAgentProfileBenchRepository implements AgentProfileBenchRepo
       .where(
         and(
           eq(agentProfileTable.id, replacement.agentProfileId),
-          eq(agentProfileTable.ownerUserId, replacement.ownerUserId),
+          eq(agentProfileTable.workspaceId, replacement.workspaceId),
         ),
       )
       .for('update');
@@ -114,7 +114,7 @@ export class DrizzleAgentProfileBenchRepository implements AgentProfileBenchRepo
   }
 
   /** Holds each bench's service account to the end of the transaction, so none is removed before its row is written. */
-  private async lockOwnedBenches(
+  private async lockWorkspaceBenches(
     transaction: Transaction,
     replacement: BenchReplacement,
   ): Promise<void> {
@@ -124,16 +124,16 @@ export class DrizzleAgentProfileBenchRepository implements AgentProfileBenchRepo
       .where(
         and(
           inArray(serviceProfileTable.principalId, [...replacement.benchIds]),
-          eq(serviceProfileTable.ownerUserId, replacement.ownerUserId),
+          eq(serviceProfileTable.workspaceId, replacement.workspaceId),
           isNotNull(serviceProfileTable.benchId),
         ),
       )
       .for('key share');
 
-    const owned = new Set(rows.map(({ id }) => id));
-    const unowned = replacement.benchIds.find((benchId) => !owned.has(benchId));
-    if (unowned !== undefined) {
-      throw new BenchNotFoundError({ benchId: unowned });
+    const found = new Set(rows.map(({ id }) => id));
+    const missing = replacement.benchIds.find((benchId) => !found.has(benchId));
+    if (missing !== undefined) {
+      throw new BenchNotFoundError({ benchId: missing });
     }
   }
 }

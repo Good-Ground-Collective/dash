@@ -38,7 +38,10 @@ type Reply = ActionFailure<MissionStartResult>;
 const refusals = new Map<string, string>([
   ['SIGN_IN_REQUIRED', 'Sign in again to start a mission.'],
   ['OBJECTIVE_NOT_FOUND', 'That objective isn’t in your trackers.'],
-  ['AGENT_PROFILE_NOT_FOUND', 'That agent isn’t yours or was archived.'],
+  [
+    'AGENT_PROFILE_NOT_FOUND',
+    'That agent isn’t in this workspace or was archived.',
+  ],
   ['TASK_NO_BENCH', 'Choose a bench.'],
   ['TASK_BENCH_NOT_PAIRED', 'That bench isn’t paired to run tasks.'],
   ['BENCH_NOT_ASSIGNED', 'That bench isn’t assigned to this agent.'],

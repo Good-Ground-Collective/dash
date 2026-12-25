@@ -13,7 +13,7 @@ const agentProfileNameSchema = z
   .min(1)
   .max(100)
   .describe(
-    'What the agent is called: 1 to 100 characters after trimming. A person holds each name once, whatever its letter case, archived profiles included.',
+    'What the agent is called: 1 to 100 characters after trimming. A workspace holds each name once, whatever its letter case, archived profiles included.',
   );
 
 const personaSchema = z
@@ -79,7 +79,7 @@ export const agentProfileViewSchema = z.object({
   benches: z
     .array(assignedBenchViewSchema)
     .describe(
-      'The benches the agent may run on, ordered by name. At most one is the default; none is until the owner picks one.',
+      'The benches the agent may run on, ordered by name. At most one is the default; none is until a member picks one.',
     ),
   githubApp: agentGithubAppViewSchema
     .nullable()

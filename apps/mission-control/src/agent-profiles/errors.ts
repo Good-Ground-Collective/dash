@@ -3,7 +3,7 @@ import type {
   GithubAppRejection,
 } from '#src/agent-profiles/contracts/github-app-minting.ts';
 
-/** The profile is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+/** The profile is unknown or in another workspace, or, for lending a token, the signed-in person didn't create it. Fastify answers with `statusCode` and `code`. */
 export class AgentProfileNotFoundError extends Error {
   override name = 'AgentProfileNotFoundError';
   readonly statusCode = 404;
@@ -14,14 +14,14 @@ export class AgentProfileNotFoundError extends Error {
   }
 }
 
-/** The person already has an agent profile with this name, whatever its letter case. Fastify answers with `statusCode` and `code`. */
+/** The workspace already has an agent profile with this name, whatever its letter case. Fastify answers with `statusCode` and `code`. */
 export class AgentProfileNameTakenError extends Error {
   override name = 'AgentProfileNameTakenError';
   readonly statusCode = 409;
   readonly code = 'AGENT_PROFILE_NAME_TAKEN';
 
   constructor(props: { profileName: string }) {
-    super(`You already have an agent called “${props.profileName}”.`);
+    super(`This workspace already has an agent called “${props.profileName}”.`);
   }
 }
 

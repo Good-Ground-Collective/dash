@@ -315,7 +315,6 @@ describe('the agent refusals of the task routes', () => {
   it('answers 409 for a bench the agent is not assigned to', async () => {
     const spareId = await harness.pairBench({ benchId: 'spare' });
     const agentId = harness.agents.add({
-      ownerUserId: harness.ownerId(),
       benchIds: [spareId],
       defaultBenchId: spareId,
     });

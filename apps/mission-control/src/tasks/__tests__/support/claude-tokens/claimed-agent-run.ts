@@ -11,7 +11,6 @@ export class ClaimedAgentRun {
     services.startClock();
     services.capableBenches.allowAgents(benchId);
     const agentId = services.agents.add({
-      ownerUserId: ada,
       benchIds: [benchId],
       defaultBenchId: benchId,
     });

@@ -8,6 +8,7 @@ import { RepositoryAgentProfileLookup } from '#src/agent-profiles/services/agent
 const profile: AgentProfile = {
   id: '00000000-0000-4000-8000-0000000000a1',
   ownerUserId: '00000000-0000-4000-8000-0000000000e0',
+  workspaceId: '00000000-0000-4000-8000-0000000000b0',
   name: 'Researcher',
   persona: 'Reads before answering.',
   personaEnabled: true,
@@ -21,7 +22,7 @@ const lookup = new RepositoryAgentProfileLookup({
   profiles: {
     listNames: async () => [],
     get: async (key) =>
-      key.ownerUserId === profile.ownerUserId && key.id === profile.id
+      key.workspaceId === profile.workspaceId && key.id === profile.id
         ? { ...profile, archivedAt: profile.createdAt }
         : null,
   },
@@ -37,10 +38,10 @@ const lookup = new RepositoryAgentProfileLookup({
 });
 
 describe('RepositoryAgentProfileLookup', () => {
-  it("answers the owner's agent with whether it is archived and where it may run", async () => {
+  it("answers the workspace's agent with whether it is archived and where it may run", async () => {
     await expect(
-      lookup.forOwner({
-        ownerUserId: profile.ownerUserId,
+      lookup.forWorkspace({
+        workspaceId: profile.workspaceId,
         agentProfileId: profile.id,
       }),
     ).resolves.toEqual({
@@ -51,10 +52,10 @@ describe('RepositoryAgentProfileLookup', () => {
     });
   });
 
-  it("answers nothing for another person's agent", async () => {
+  it("answers nothing for another workspace's agent", async () => {
     await expect(
-      lookup.forOwner({
-        ownerUserId: '00000000-0000-4000-8000-0000000000e1',
+      lookup.forWorkspace({
+        workspaceId: '00000000-0000-4000-8000-0000000000b1',
         agentProfileId: profile.id,
       }),
     ).resolves.toBeNull();
@@ -62,7 +63,7 @@ describe('RepositoryAgentProfileLookup', () => {
 });
 
 describe('RepositoryAgentProfileLookup names', () => {
-  it("names the owner's agents, archived ones included, and leaves out another person's", async () => {
+  it("names the workspace's agents, archived ones included, and leaves out another workspace's", async () => {
     const profiles = new InMemoryAgentProfiles();
     const listFor = vi.fn(async () => new Map());
     const named = new RepositoryAgentProfileLookup({
@@ -72,22 +73,24 @@ describe('RepositoryAgentProfileLookup names', () => {
     const created = { persona: '', personaEnabled: true, plugins: [] };
     const mine = await profiles.create({
       ...created,
+      workspaceId: profile.workspaceId,
       ownerUserId: profile.ownerUserId,
       name: 'Scout',
     });
     const theirs = await profiles.create({
       ...created,
-      ownerUserId: '00000000-0000-4000-8000-0000000000e1',
+      workspaceId: '00000000-0000-4000-8000-0000000000b1',
+      ownerUserId: profile.ownerUserId,
       name: 'Fixer',
     });
     await profiles.setArchived({
-      ownerUserId: profile.ownerUserId,
+      workspaceId: profile.workspaceId,
       id: mine.id,
       archived: true,
     });
 
     const names = await named.namesFor({
-      ownerUserId: profile.ownerUserId,
+      workspaceId: profile.workspaceId,
       agentProfileIds: [mine.id, theirs.id],
     });
 

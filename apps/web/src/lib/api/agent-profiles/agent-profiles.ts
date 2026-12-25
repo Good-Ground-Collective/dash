@@ -44,10 +44,12 @@ export type HttpAgentProfilesProps = z.input<
 >;
 
 /**
- * The signed-in person's agent profiles. Failures are `MissionControlError`s: `SIGN_IN_REQUIRED`
- * when signed out, `AGENT_PROFILE_NOT_FOUND` (404) for a profile the person doesn't own,
- * `AGENT_PROFILE_NAME_TAKEN` (409) and `BENCH_NOT_FOUND` for a bench that isn't theirs. The GitHub
- * App changes also fail with `AGENT_IDENTITY_UNAVAILABLE` (503) and `GITHUB_UNREACHABLE` (502).
+ * The agent profiles of the signed-in person's active workspace. Failures are
+ * `MissionControlError`s: `SIGN_IN_REQUIRED` when signed out, `NO_ACTIVE_WORKSPACE` (409),
+ * `AGENT_PROFILE_NOT_FOUND` (404) for a profile that isn't the workspace's,
+ * `AGENT_PROFILE_NAME_TAKEN` (409) and `BENCH_NOT_FOUND` for a bench that isn't its own. The GitHub
+ * App changes also fail with `WORKSPACE_PERMISSION_DENIED` (403), `AGENT_IDENTITY_UNAVAILABLE`
+ * (503) and `GITHUB_UNREACHABLE` (502).
  */
 export interface AgentProfilesClient {
   /** Archived profiles come along with the others. */

@@ -76,6 +76,7 @@ describe('POST /objectives/:id/mission/start as others see it', () => {
   it('pins a lent token', async () => {
     const claudeTokenId = await missions.harness.world.claudeTokens.lend({
       agentId: missions.agentId,
+      ownerUserId: missions.harness.ownerId(),
     });
 
     const answer = await missions.begin({ claudeTokenId });
@@ -83,6 +84,18 @@ describe('POST /objectives/:id/mission/start as others see it', () => {
     const { taskId } = startedMissionSchema.parse(answer.body);
     await expect(missions.harness.storedTask(taskId)).resolves.toMatchObject({
       claudeTokenPinId: claudeTokenId,
+    });
+  });
+
+  it('refuses a pin of a token a colleague lent the agent', async () => {
+    const claudeTokenId = await missions.harness.world.claudeTokens.lend({
+      agentId: missions.agentId,
+      ownerUserId: missions.harness.otherId(),
+    });
+
+    await missions.expectRefusal(await missions.begin({ claudeTokenId }), {
+      statusCode: 422,
+      code: 'CLAUDE_TOKEN_NOT_LENT',
     });
   });
 

@@ -60,11 +60,22 @@ export interface AgentProfileResult {
 type Reply = AgentProfileResult | ActionFailure<AgentProfileResult>;
 
 const refusals = new Map<string, string>([
-  ['AGENT_PROFILE_NAME_TAKEN', 'You already have an agent with that name.'],
-  ['BENCH_NOT_FOUND', 'That bench is gone, or isn’t yours.'],
+  [
+    'AGENT_PROFILE_NAME_TAKEN',
+    'This workspace already has an agent with that name.',
+  ],
+  ['BENCH_NOT_FOUND', 'That bench is gone, or isn’t in this workspace.'],
   ['DEFAULT_BENCH_REQUIRED', 'An agent’s benches need a default among them.'],
   ['CLAUDE_TOKEN_NOT_FOUND', 'That token is gone, or isn’t yours.'],
   [claudeTokensUnavailableCode, 'Claude tokens are unavailable.'],
+]);
+
+/** Mission Control finds no agent to lend to when another member created it, which the shared wording would get wrong. */
+const lendingRefusals = new Map<string, string>([
+  [
+    'AGENT_PROFILE_NOT_FOUND',
+    'Claude tokens can be lent only to an agent you created.',
+  ],
 ]);
 
 const unsaved = 'Dash can’t save that.';
@@ -321,6 +332,7 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
       error: props.error,
       refusals: new Map([
         ...refusals,
+        ...(props.section === 'tokens' ? lendingRefusals : []),
         ['FST_ERR_VALIDATION', invalidChanges[props.section]],
       ]),
       failure: 'did not save the agent profile',

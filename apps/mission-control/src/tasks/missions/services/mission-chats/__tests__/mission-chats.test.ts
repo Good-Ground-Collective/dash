@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryMissionTasks } from '#src/tasks/__tests__/support/missions/in-memory-mission-tasks.ts';
 import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
@@ -9,8 +10,13 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { NewMission } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const agentId = '00000000-0000-4000-8000-0000000000a3';
+const deskBench = AgentProfileFixtures.bench({
+  ownerUserId: taskIds.ada,
+  name: 'desk-bench',
+});
 const asked = {
   ownerUserId: taskIds.ada,
   objectiveId: MissionFixtures.ASKED.objectiveId,
@@ -25,8 +31,18 @@ beforeEach(() => {
   chats = new StoredMissionChats({
     missions,
     agents: {
-      namesFor: async ({ agentProfileIds }) =>
-        new Map(agentProfileIds.map((id) => [id, 'Robin'])),
+      namesFor: async ({ workspaceId, agentProfileIds }) =>
+        new Map(
+          workspaceId === foundingWorkspaceId
+            ? agentProfileIds.map((id) => [id, 'Robin'])
+            : [],
+        ),
+    },
+    principals: {
+      find: async ({ id }) =>
+        id === taskIds.deskBench
+          ? { ...deskBench, id, createdAt: TaskFixtures.after(0).toISOString() }
+          : null,
     },
   });
 });
@@ -67,6 +83,15 @@ describe('StoredMissionChats', () => {
       pausedAt: null,
       pauseRequestedAt: null,
       stopRequestedAt: null,
+    });
+  });
+
+  it('leaves the agent unnamed once no bench says which workspace the task is in', async () => {
+    await Missions.start({ agentId, benchId: taskIds.spareBench });
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+      agentId,
+      agentName: null,
     });
   });
 

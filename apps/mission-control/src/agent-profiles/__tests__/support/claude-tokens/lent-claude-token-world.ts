@@ -31,7 +31,7 @@ export const lentClaudeTokenWorldPropsSchema = z.object({
   ownerUserId: z.string().default(agentProfileOwners.ada),
 });
 
-/** One owner's agents and the Claude tokens lent to them, with the services that choose among and report on those tokens. */
+/** Agents and the Claude tokens lent to them, one person's unless a loan says otherwise, with the services that choose among and report on those tokens. */
 export class LentClaudeTokenWorld {
   readonly tokens: ClaudeTokenRepository;
   readonly selection: ClaudeTokenSelection;
@@ -68,9 +68,14 @@ export class LentClaudeTokenWorld {
     return this.store.addAgent();
   }
 
-  async lend(props: { agentId: string; pinned?: boolean }): Promise<string> {
+  /** Lends the agent a new token of the world's owner, or of `ownerUserId` when another person lends. */
+  async lend(props: {
+    agentId: string;
+    pinned?: boolean;
+    ownerUserId?: string;
+  }): Promise<string> {
     const { id } = await this.vault.hold({
-      ownerUserId: this.ownerUserId,
+      ownerUserId: props.ownerUserId ?? this.ownerUserId,
       label: 'Laptop',
       token: 'sk-ant-oat01-test-lent-value-CCCC',
     });

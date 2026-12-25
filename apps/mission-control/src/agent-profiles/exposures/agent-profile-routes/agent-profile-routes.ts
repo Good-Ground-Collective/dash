@@ -8,29 +8,34 @@ import {
   agentProfileViewSchema,
   newAgentProfileSchema,
 } from '#src/agent-profiles/contracts/agent-profiles.ts';
-import { AgentProfileOwner } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-owner.ts';
+import { AgentProfileMember } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-member.ts';
 import { AgentProfileViews } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-views.ts';
 import type { OwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const agentProfilesPath = '/api/agent-profiles';
 
 const agentProfileRoutesPropsSchema = z.object({
   profiles: z.custom<OwnedAgentProfiles>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
-/** List, read, create, edit, archive and unarchive the signed-in person's agent profiles. */
+/** List, read, create, edit, archive and unarchive the active workspace's agent profiles. */
 export class AgentProfileRoutes {
   private readonly profiles: OwnedAgentProfiles;
-  private readonly owner: AgentProfileOwner;
+  private readonly members: AgentProfileMember;
 
   constructor(props: z.input<typeof agentProfileRoutesPropsSchema>) {
     const parsed = agentProfileRoutesPropsSchema.parse(props);
     this.profiles = parsed.profiles;
-    this.owner = new AgentProfileOwner({ identity: parsed.identity });
+    this.members = new AgentProfileMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -50,8 +55,9 @@ export class AgentProfileRoutes {
         },
       },
       async (request) => {
+        const { workspaceId } = await this.members.of(request);
         const profiles = await this.profiles.list({
-          ownerUserId: await this.owner.of(request),
+          workspaceId,
           includeArchived: request.query.archived,
         });
         return {
@@ -70,8 +76,10 @@ export class AgentProfileRoutes {
         },
       },
       async (request, reply) => {
+        const { userId, workspaceId } = await this.members.of(request);
         const created = await this.profiles.create({
-          ownerUserId: await this.owner.of(request),
+          workspaceId,
+          ownerUserId: userId,
           ...request.body,
         });
         return reply.code(201).send(AgentProfileViews.of(created));
@@ -88,13 +96,12 @@ export class AgentProfileRoutes {
           response: { 200: agentProfileViewSchema },
         },
       },
-      async (request) =>
-        AgentProfileViews.of(
-          await this.profiles.get({
-            ownerUserId: await this.owner.of(request),
-            id: request.params.id,
-          }),
-        ),
+      async (request) => {
+        const { workspaceId } = await this.members.of(request);
+        return AgentProfileViews.of(
+          await this.profiles.get({ workspaceId, id: request.params.id }),
+        );
+      },
     );
 
     app.patch(
@@ -107,14 +114,16 @@ export class AgentProfileRoutes {
           response: { 200: agentProfileViewSchema },
         },
       },
-      async (request) =>
-        AgentProfileViews.of(
+      async (request) => {
+        const { workspaceId } = await this.members.of(request);
+        return AgentProfileViews.of(
           await this.profiles.update({
-            ownerUserId: await this.owner.of(request),
+            workspaceId,
             id: request.params.id,
             changes: request.body,
           }),
-        ),
+        );
+      },
     );
   }
 
@@ -131,14 +140,16 @@ export class AgentProfileRoutes {
           response: { 200: agentProfileViewSchema },
         },
       },
-      async (request) =>
-        AgentProfileViews.of(
+      async (request) => {
+        const { workspaceId } = await this.members.of(request);
+        return AgentProfileViews.of(
           await this.profiles.setArchived({
-            ownerUserId: await this.owner.of(request),
+            workspaceId,
             id: request.params.id,
             archived: props.archived,
           }),
-        ),
+        );
+      },
     );
   }
 }

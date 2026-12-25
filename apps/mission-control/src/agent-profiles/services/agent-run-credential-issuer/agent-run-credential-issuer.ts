@@ -47,7 +47,7 @@ export interface AgentRunCredential {
 export interface AgentRunCredentialIssuer {
   /**
    * The credentials of a run claimed at `claimedAt` that draws on `claudeTokenId`. Throws
-   * `AgentProfileNotFoundError` when the agent profile is gone. Throws
+   * `AgentProfileNotFoundError` when the agent profile is gone or isn't `workspaceId`'s. Throws
    * `RunClaudeTokenUnavailableError` when that token is gone, broken or no longer opens, marking it
    * broken in the last case. Throws `AgentIdentityBrokenError` when the agent's GitHub identity is
    * broken or GitHub refuses it, and `GithubUnreachableError` when GitHub fails any other way.
@@ -55,7 +55,7 @@ export interface AgentRunCredentialIssuer {
    * identities are turned off.
    */
   issue(props: {
-    ownerUserId: string;
+    workspaceId: string;
     agentProfileId: string;
     claudeTokenId: string | null;
     claimedAt: Date;
@@ -84,13 +84,13 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
   }
 
   async issue(props: {
-    ownerUserId: string;
+    workspaceId: string;
     agentProfileId: string;
     claudeTokenId: string | null;
     claimedAt: Date;
   }): Promise<AgentRunCredential> {
     const profile = await this.profiles.get({
-      ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       id: props.agentProfileId,
     });
     if (profile === null) {

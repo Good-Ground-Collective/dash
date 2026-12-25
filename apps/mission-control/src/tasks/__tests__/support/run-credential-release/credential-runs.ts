@@ -36,7 +36,10 @@ export class CredentialRuns {
         ownerUserId,
         identity: props.identity ?? true,
       });
-      await this.harness.agentRuns.claudeTokens.lend({ agentId });
+      await this.harness.agentRuns.claudeTokens.lend({
+        agentId,
+        ownerUserId,
+      });
     }
 
     const queued = await TaskQueueing.queue(world, {

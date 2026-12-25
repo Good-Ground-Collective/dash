@@ -3,20 +3,23 @@ import { expect, it } from 'vitest';
 import {
   AgentProfileFixtures,
   agentProfileOwners,
+  otherAgentWorkspaceId,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentProfileNameTakenError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
+import { foundingWorkspaceId as workspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { ada, grace } = agentProfileOwners;
+const { grace } = agentProfileOwners;
 
-/** How agent profiles are stored: whose they are, which names they may take, and what editing and archiving keep. */
+/** How agent profiles are stored: which workspace they are in, which names they may take, and what editing and archiving keep. */
 export class AgentProfileCases {
   static define(profiles: () => AgentProfileRepository): void {
     AgentProfileCases.storesAndEdits(profiles);
-    AgentProfileCases.keepsNamesUniquePerOwner(profiles);
+    AgentProfileCases.keepsNamesUniquePerWorkspace(profiles);
+    AgentProfileCases.allowsTheSameNameInTwoWorkspaces(profiles);
     AgentProfileCases.archives(profiles);
-    AgentProfileCases.hidesAnotherPersonsProfile(profiles);
-    AgentProfileCases.namesTheOwnersProfiles(profiles);
+    AgentProfileCases.hidesAnotherWorkspacesProfile(profiles);
+    AgentProfileCases.namesTheWorkspacesProfiles(profiles);
   }
 
   private static storesAndEdits(profiles: () => AgentProfileRepository): void {
@@ -32,18 +35,18 @@ export class AgentProfileCases {
       });
 
       await profiles().update({
-        ownerUserId: ada,
+        workspaceId,
         id: created.id,
         changes: { persona: 'Terse.', plugins: ['rules@market'] },
       });
       await profiles().update({
-        ownerUserId: ada,
+        workspaceId,
         id: created.id,
         changes: { personaEnabled: false },
       });
 
       expect(
-        await profiles().get({ ownerUserId: ada, id: created.id }),
+        await profiles().get({ workspaceId, id: created.id }),
       ).toMatchObject({
         name: 'Scout',
         persona: 'Terse.',
@@ -53,10 +56,10 @@ export class AgentProfileCases {
     });
   }
 
-  private static keepsNamesUniquePerOwner(
+  private static keepsNamesUniquePerWorkspace(
     profiles: () => AgentProfileRepository,
   ): void {
-    it('holds a name once per owner whatever its letter case', async () => {
+    it('holds a name once per workspace whatever its letter case and whoever creates it', async () => {
       await profiles().create(AgentProfileFixtures.adas('Scout'));
       const other = await profiles().create(AgentProfileFixtures.adas('Fixer'));
 
@@ -64,27 +67,52 @@ export class AgentProfileCases {
         profiles().create(AgentProfileFixtures.adas('SCOUT')),
       ).rejects.toThrow(AgentProfileNameTakenError);
       await expect(
+        profiles().create({
+          ...AgentProfileFixtures.adas('scout'),
+          ownerUserId: grace,
+        }),
+      ).rejects.toThrow(AgentProfileNameTakenError);
+      await expect(
         profiles().update({
-          ownerUserId: ada,
+          workspaceId,
           id: other.id,
           changes: { name: 'scout' },
         }),
       ).rejects.toThrow(AgentProfileNameTakenError);
       await profiles().update({
-        ownerUserId: ada,
+        workspaceId,
         id: other.id,
         changes: { name: 'FIXER' },
       });
-      await profiles().create({
-        ...AgentProfileFixtures.adas('Scout'),
-        ownerUserId: grace,
-      });
 
       const listed = await profiles().list({
-        ownerUserId: ada,
+        workspaceId,
         includeArchived: false,
       });
       expect(listed.map(({ name }) => name)).toEqual(['Scout', 'FIXER']);
+    });
+  }
+
+  private static allowsTheSameNameInTwoWorkspaces(
+    profiles: () => AgentProfileRepository,
+  ): void {
+    it('takes the same name in two workspaces', async () => {
+      const here = await profiles().create(AgentProfileFixtures.adas('Scout'));
+
+      const there = await profiles().create({
+        ...AgentProfileFixtures.adas('Scout'),
+        workspaceId: otherAgentWorkspaceId,
+      });
+
+      await expect(
+        profiles().list({ workspaceId, includeArchived: true }),
+      ).resolves.toMatchObject([{ id: here.id }]);
+      await expect(
+        profiles().list({
+          workspaceId: otherAgentWorkspaceId,
+          includeArchived: true,
+        }),
+      ).resolves.toMatchObject([{ id: there.id }]);
     });
   }
 
@@ -93,7 +121,7 @@ export class AgentProfileCases {
       const { id } = await profiles().create(
         AgentProfileFixtures.adas('Scout'),
       );
-      const key = { ownerUserId: ada, id };
+      const key = { workspaceId, id };
 
       const archived = await profiles().setArchived({
         ...key,
@@ -104,27 +132,27 @@ export class AgentProfileCases {
       expect(archived?.archivedAt).toBeInstanceOf(Date);
       expect(again?.archivedAt).toEqual(archived?.archivedAt);
       expect(
-        await profiles().list({ ownerUserId: ada, includeArchived: false }),
+        await profiles().list({ workspaceId, includeArchived: false }),
       ).toEqual([]);
       expect(
-        await profiles().list({ ownerUserId: ada, includeArchived: true }),
+        await profiles().list({ workspaceId, includeArchived: true }),
       ).toMatchObject([{ id }]);
 
       await profiles().setArchived({ ...key, archived: false });
       expect(
-        await profiles().list({ ownerUserId: ada, includeArchived: false }),
+        await profiles().list({ workspaceId, includeArchived: false }),
       ).toMatchObject([{ id, archivedAt: null }]);
     });
   }
 
-  private static hidesAnotherPersonsProfile(
+  private static hidesAnotherWorkspacesProfile(
     profiles: () => AgentProfileRepository,
   ): void {
-    it('neither shows nor changes another person’s profile', async () => {
+    it('neither shows nor changes another workspace’s profile', async () => {
       const { id } = await profiles().create(
         AgentProfileFixtures.adas('Scout'),
       );
-      const key = { ownerUserId: grace, id };
+      const key = { workspaceId: otherAgentWorkspaceId, id };
 
       expect(await profiles().get(key)).toBeNull();
       expect(
@@ -134,34 +162,37 @@ export class AgentProfileCases {
         await profiles().setArchived({ ...key, archived: true }),
       ).toBeNull();
       expect(
-        await profiles().list({ ownerUserId: grace, includeArchived: true }),
+        await profiles().list({
+          workspaceId: otherAgentWorkspaceId,
+          includeArchived: true,
+        }),
       ).toEqual([]);
-      expect(await profiles().get({ ownerUserId: ada, id })).toMatchObject({
+      expect(await profiles().get({ workspaceId, id })).toMatchObject({
         name: 'Scout',
         archivedAt: null,
       });
     });
   }
 
-  private static namesTheOwnersProfiles(
+  private static namesTheWorkspacesProfiles(
     profiles: () => AgentProfileRepository,
   ): void {
-    it("names the owner's asked-for profiles, archived ones included, and nobody else's", async () => {
-      const mine = await profiles().create(AgentProfileFixtures.adas('Scout'));
+    it("names the workspace's asked-for profiles, archived ones included, and no other workspace's", async () => {
+      const here = await profiles().create(AgentProfileFixtures.adas('Scout'));
       await profiles().create(AgentProfileFixtures.adas('Unasked'));
-      const theirs = await profiles().create({
+      const elsewhere = await profiles().create({
         ...AgentProfileFixtures.adas('Fixer'),
-        ownerUserId: grace,
+        workspaceId: otherAgentWorkspaceId,
       });
       await profiles().setArchived({
-        ownerUserId: ada,
-        id: mine.id,
+        workspaceId,
+        id: here.id,
         archived: true,
       });
 
       await expect(
-        profiles().listNames({ ownerUserId: ada, ids: [mine.id, theirs.id] }),
-      ).resolves.toEqual([{ id: mine.id, name: 'Scout' }]);
+        profiles().listNames({ workspaceId, ids: [here.id, elsewhere.id] }),
+      ).resolves.toEqual([{ id: here.id, name: 'Scout' }]);
     });
   }
 }

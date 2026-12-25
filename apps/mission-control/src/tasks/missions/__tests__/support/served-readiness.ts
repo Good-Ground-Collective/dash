@@ -89,7 +89,7 @@ export class ServedReadiness {
         dependencies: records,
       }),
       agents: {
-        forOwner: async ({ agentProfileId }) =>
+        forWorkspace: async ({ agentProfileId }) =>
           agentProfileId === missionFixtureIds.agent
             ? {
                 id: agentProfileId,

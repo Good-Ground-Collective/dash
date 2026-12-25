@@ -100,6 +100,14 @@ export class InMemoryWorkspaces implements WorkspaceRepository {
     return this.toMembership(added);
   }
 
+  /** Takes the person out of the workspace, as leaving it does. Sessions that name it go on naming it. */
+  removeMember(props: { userId: string; workspaceId: string }): void {
+    const found = this.find(props);
+    if (found !== undefined) {
+      this.members.splice(this.members.indexOf(found), 1);
+    }
+  }
+
   async markUsed(props: {
     userId: string;
     workspaceId: string;

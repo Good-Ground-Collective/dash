@@ -250,7 +250,7 @@ const reviewPicks = ReviewPicksModule.on({
   ...workspaces.guards(),
 });
 
-const signedIn = { database, auth, workspaces: workspaces.workspaces };
+const signedIn = { database, auth, ...workspaces.guards() };
 const agentProfiles = AgentProfilesModule.on({
   ...signedIn,
   liveEvents,
