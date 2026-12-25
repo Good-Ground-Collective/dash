@@ -290,6 +290,7 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
         connections: owned,
         flow,
         identity: module.identity,
+        workspaces: module.workspaces,
         authorization: module.authorization,
         state,
         paths,

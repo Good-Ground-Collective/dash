@@ -33,6 +33,7 @@ import type {
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /**
@@ -40,7 +41,7 @@ import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-
  * - `GET /setup`: the provider's install callback (`installation_id`, and `setup_action` of install, update or request). The provider doesn't say which account a request was for, so one is recorded only when the state names the account, as an install link Dash made for an organisation does. A request from the provider's own picker isn't recorded; the account shows up once an owner installs. A request whose state has expired isn't recorded either, and the person hears so.
  * - `GET /callback`: the OAuth callback, which links the account and finishes an install that was waiting for it.
  *
- * The flow belongs to the workspace it was started in: its state names it, and both callbacks record there whichever workspace the session has since switched to, once the person still holds `connections:manage` in it. An install that reaches `/setup` with no state, as from the provider's own picker or settings page, goes to the active workspace; one with a state that can't be read is not recorded.
+ * The flow belongs to the workspace it was started in: its state names it, and both callbacks finish there whichever workspace the session has since switched to. Recording an installation or a request needs `connections:manage` in it, checked before anything is stored. A callback that names no installation only links the person's own account, so being a member is enough. An install that reaches `/setup` with no state, as from the provider's own picker or settings page, goes to the active workspace; one with a state that can't be read is not recorded.
  *
  * Both callbacks end with a redirect to the web app's `returnTo` path, carrying `connect=<outcome>` and, on failure, `reason`.
  */
@@ -60,6 +61,7 @@ export class ConnectRoutes {
     connections: OwnedConnections;
     flow: ConnectFlow;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     authorization: WorkspaceAuthorization;
     state: ConnectState;
     paths: ConnectPaths;
@@ -209,12 +211,14 @@ export class ConnectRoutes {
     if (state === null) {
       return this.finish({ reply, outcome: 'error', reason: 'state' });
     }
-    const { returnTo } = state;
-    const workspaceId = await this.workspaces.workspaceToConnectIn({
+    const { returnTo, workspaceId } = state;
+    const installationId = state.installationId ?? query.installationId;
+    const allowed = await this.workspaces.mayAuthorize({
       request,
-      workspaceId: state.workspaceId,
+      workspaceId,
+      installationId,
     });
-    if (workspaceId === null) {
+    if (!allowed) {
       return this.notAllowed({ reply, returnTo });
     }
     if (query.error !== undefined || query.code === undefined) {
@@ -236,7 +240,6 @@ export class ConnectRoutes {
       return this.fail({ request, reply, returnTo, error });
     }
 
-    const installationId = state.installationId ?? query.installationId;
     if (installationId !== undefined) {
       return this.install({
         request,

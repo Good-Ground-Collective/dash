@@ -1,3 +1,6 @@
+import { expect } from 'vitest';
+import { z } from 'zod';
+
 import {
   adaId,
   ConnectionsHarness,
@@ -59,6 +62,22 @@ export class TwoWorkspaces {
     };
   }
 
+  /** A harness where Grace, a plain member of Ada's workspace with nothing linked, holds the state of the authorize URL `/accounts` gave her there. */
+  async authorizingMember() {
+    const harness = await this.harness();
+    const there = { userId: graceId, workspaceId: foundingWorkspaceId };
+    harness.join({ ...there, role: 'member' });
+    const app = await harness.start();
+    const accounts = await app.inject({
+      url: '/integrations/github/accounts?returnTo=/setup/github',
+      headers: ConnectionsHarness.cookie(there.userId, there.workspaceId),
+    });
+    const { authorizeUrl } = z
+      .object({ status: z.literal('authorize'), authorizeUrl: z.url() })
+      .parse(accounts.json());
+    return { harness, app, state: ConnectionsHarness.stateOf(authorizeUrl) };
+  }
+
   async stopAll(): Promise<void> {
     await Promise.all(
       this.running.splice(0).map(async (harness) => harness.stop()),
@@ -106,6 +125,35 @@ export class TwoWorkspaces {
         props.workspaceId,
       ),
     });
+  }
+
+  /** Grace's return to `/callback` after authorizing, with her session in her own workspace. */
+  static async authorize(props: {
+    app: ZodFastifyInstance;
+    state: string;
+    installationId?: string;
+  }) {
+    const installation =
+      props.installationId === undefined
+        ? ''
+        : `&installation_id=${props.installationId}`;
+    return props.app.inject({
+      url: `/integrations/github/callback?code=good&state=${props.state}${installation}`,
+      headers: ConnectionsHarness.cookie(graceId),
+    });
+  }
+
+  /** The callback was refused as `not-allowed`, and neither an account nor a connection is stored. */
+  static expectNothingStored(props: {
+    harness: ConnectionsHarness;
+    response: Awaited<ReturnType<typeof TwoWorkspaces.authorize>>;
+  }): void {
+    const { harness, response } = props;
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({ connect: 'error', reason: 'not-allowed' });
+    expect(harness.linkedAccounts.rows.size).toBe(0);
+    expect(harness.connections.owned.size).toBe(0);
   }
 
   /** Where a redirect sends the person, and what it tells them. */
