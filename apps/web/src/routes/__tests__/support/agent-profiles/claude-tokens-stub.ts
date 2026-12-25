@@ -30,6 +30,7 @@ interface StubClaudeToken {
   lastFour: string;
   broken: boolean;
   fiveHour: StubFiveHour | null;
+  lastUsedAt: string | null;
   lentTo: { agentProfileId: string; pinned: boolean }[];
 }
 
@@ -145,6 +146,7 @@ export class ClaudeTokensStub {
         lastFour: 'q7Zd',
         broken: true,
         fiveHour: null,
+        lastUsedAt: null,
         lentTo: this.agents.map(({ id }) => ({
           agentProfileId: id,
           pinned: false,
@@ -156,6 +158,7 @@ export class ClaudeTokensStub {
         lastFour: 'm2Kp',
         broken: false,
         fiveHour: null,
+        lastUsedAt: null,
         lentTo: [],
       },
     ];
@@ -190,6 +193,7 @@ export class ClaudeTokensStub {
         utilization === null
           ? null
           : ClaudeTokensStub.reading({ utilization, ...seed }),
+      lastUsedAt: null,
       lentTo: [{ agentProfileId, pinned: lastFour === query.get('pinned') }],
     }));
     const broken = {
@@ -198,6 +202,7 @@ export class ClaudeTokensStub {
       lastFour: 'ggbk',
       broken: true,
       fiveHour: null,
+      lastUsedAt: null,
       lentTo: [],
     };
     return [...lent, broken];
@@ -257,6 +262,7 @@ export class ClaudeTokensStub {
       lastFour: input.data.token.slice(-4),
       broken: false,
       fiveHour: null,
+      lastUsedAt: null,
       lentTo: [],
     };
     this.tokens.push(token);

@@ -20,6 +20,10 @@ export class MissionPageDriver {
     return this.page.locator('[data-part="objective-mission"]');
   }
 
+  slotButtons(): Locator {
+    return this.page.locator('[data-slot="mission"]').getByRole('button');
+  }
+
   region(): Locator {
     return this.page.getByRole('region', { name: 'Mission' });
   }

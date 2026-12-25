@@ -51,6 +51,52 @@ export const objectiveMissionResponseSchema = z.object({
   missionChat: missionChatSchema.nullable().default(null),
 });
 
+/** A GitHub login, bots included, as Mission Control accepts one for a trusted reviewer. */
+export const trustedLoginSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,38}(?:\[bot\])?$/u);
+
+/** A branch name as Mission Control accepts one. */
+export const baseBranchSchema = z
+  .string()
+  .max(255)
+  .regex(/^[\w.][\w./+@-]*$/u);
+
+export const ticketsInFlightSchema = z.number().int().min(1).max(20);
+
+/** The body of `POST /objectives/:id/mission/start`. */
+export const missionStartRequestSchema = z.object({
+  agentId: z.uuid(),
+  benchId: z.uuid().optional(),
+  claudeTokenId: z.uuid().optional(),
+  trustedLogins: z.array(trustedLoginSchema).min(1).max(50),
+  baseBranch: baseBranchSchema,
+  ticketsInFlight: ticketsInFlightSchema,
+});
+
+export const startedMissionSchema = z.object({
+  threadId: z.uuid(),
+  taskId: z.uuid(),
+});
+
+/** The 409 body that names the mission already running on the objective. */
+export const missionAlreadyRunningSchema = z.object({
+  code: z.literal('MISSION_ALREADY_RUNNING'),
+  threadId: z.uuid(),
+});
+
+export const missionReadinessCheckSchema = z.object({
+  id: z.enum(['breakdown', 'github', 'bench', 'claude']),
+  status: z.enum(['pass', 'warn', 'fail']),
+  detail: z.string().nullable(),
+});
+
+/** `GET /objectives/:id/mission/readiness`. */
+export const missionReadinessSchema = z.object({
+  ready: z.boolean(),
+  checks: z.array(missionReadinessCheckSchema),
+});
+
 export type MissionChat = z.infer<typeof missionChatSchema>;
 
 export type ObjectiveMissionRead = z.infer<
@@ -60,6 +106,14 @@ export type ObjectiveMissionRead = z.infer<
 export type ObjectiveMissionReport = z.infer<
   typeof objectiveMissionReportSchema
 >;
+
+export type MissionStartRequest = z.infer<typeof missionStartRequestSchema>;
+
+export type StartedMission = z.infer<typeof startedMissionSchema>;
+
+export type MissionReadiness = z.infer<typeof missionReadinessSchema>;
+
+export type MissionReadinessCheck = z.infer<typeof missionReadinessCheckSchema>;
 
 export type MissionStopRequested = z.infer<typeof missionStopRequestedSchema>;
 

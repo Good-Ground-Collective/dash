@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const missionChatThreadId = 'd0000000-0000-4000-8000-000000000001';
 export const missionChatTaskId = 'd0000000-0000-4000-8000-000000000002';
 
+const epicId = 'E_passkeys';
+
 const scenarioSchema = z.enum([
   'none',
   'running',
@@ -22,17 +24,20 @@ export const objectivePaths =
   /^\/(?:objectives(?!\/[^/]+\/tasks$)|api\/tasks\/[^/]+\/(?:pause|resume|stop)$)/u;
 
 /**
- * The `missionChat` of the passkeys epic and the task controls over it.
+ * The `missionChat` of one objective and the task controls over it.
  * `POST /objectives/__stub/mission-chat?state=` picks `none`, `running`, `paused`, `stopping` or
- * `ended`, and `GET /objectives/__stub/mission-controls` lists the controls received.
+ * `ended`, on the passkeys epic unless `&on=` names another objective, and
+ * `GET /objectives/__stub/mission-controls` lists the controls received.
  */
 export class MissionChatStub {
   private scenario: z.infer<typeof scenarioSchema> = 'none';
   private received: string[] = [];
+  private objectiveId = epicId;
 
   reset(): void {
     this.scenario = 'none';
     this.received = [];
+    this.objectiveId = epicId;
   }
 
   /** The stub's answer to a mission chat hook or a signed-in person's control, else `null`. */
@@ -44,6 +49,7 @@ export class MissionChatStub {
     if (pathname === '/objectives/__stub/mission-chat') {
       this.scenario = scenarioSchema.parse(searchParams.get('state'));
       this.received = [];
+      this.objectiveId = searchParams.get('on') ?? epicId;
       return { status: 200, body: { scenario: this.scenario } };
     }
     if (pathname === '/objectives/__stub/mission-controls') {
@@ -58,8 +64,11 @@ export class MissionChatStub {
     return { status: 202, body: {} };
   }
 
-  chat(): object | null {
-    if (this.scenario === 'none') return null;
+  /** The chat the mission read of `objectiveId` carries. */
+  chatOn(objectiveId: string): object | null {
+    if (this.scenario === 'none' || objectiveId !== this.objectiveId) {
+      return null;
+    }
     const at = new Date().toISOString();
     return {
       threadId: missionChatThreadId,

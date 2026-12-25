@@ -101,8 +101,7 @@ export class ObjectivesMissionStub {
       status: 200,
       body: {
         mission: this.missionFor(read.groups['id']),
-        missionChat:
-          read.groups['id'] === missionEpicId ? this.chats.chat() : null,
+        missionChat: this.chats.chatOn(read.groups['id']),
       },
     };
   }

@@ -1,3 +1,4 @@
+import { GithubConnectStatusStub } from '#support/github/connect-status/github-connect-status-stub.ts';
 import { GithubReviewBotsStub } from '#support/github/review-bots/github-review-bots-stub.ts';
 import { GithubTicketLinksStub } from '#support/github/ticket-links/github-ticket-links-stub.ts';
 
@@ -13,18 +14,29 @@ interface StubJson {
   body: object;
 }
 
-/** The lists Settings keeps per GitHub connection, in memory: its review bots and its ticket links. */
+/**
+ * The lists Settings keeps per GitHub connection, in memory: its review bots and its ticket links.
+ * It also answers the connect status.
+ */
 export class GithubConnectionListsStub {
   private readonly reviewBots = new GithubReviewBotsStub();
   private readonly ticketLinks = new GithubTicketLinksStub();
+  private readonly connectStatus = new GithubConnectStatusStub();
 
   reset(): void {
     this.reviewBots.reset();
     this.ticketLinks.reset();
   }
 
-  /** Answers a `…/review-bots` or `…/ticket-links` request, or `null` when the path is neither. */
+  /**
+   * Answers a `…/review-bots`, `…/ticket-links` or `…/connect` request, or `null` for any
+   * other path.
+   */
   reply(call: StubCall): StubJson | null {
-    return this.reviewBots.reply(call) ?? this.ticketLinks.reply(call);
+    return (
+      this.connectStatus.reply(call) ??
+      this.reviewBots.reply(call) ??
+      this.ticketLinks.reply(call)
+    );
   }
 }

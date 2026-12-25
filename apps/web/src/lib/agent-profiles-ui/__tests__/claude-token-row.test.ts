@@ -20,6 +20,7 @@ class Row {
           lastFour: 'a1b2',
           broken: false,
           fiveHour: null,
+          lastUsedAt: null,
           ...loan,
         },
         busy: false,

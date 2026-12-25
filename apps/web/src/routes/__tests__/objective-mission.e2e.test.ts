@@ -45,7 +45,7 @@ test('an epic no mission has run over shows no panel and the rest of the page as
   await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Artifacts' })).toBeVisible();
   await expect(mission.panel()).toHaveCount(0);
-  await expect(page.locator('[data-slot="mission"]')).toBeHidden();
+  await expect(mission.slotButtons()).toHaveText(['Start mission']);
 });
 
 test('a mission shows its state, session, waves, buckets and next actions above Artifacts', async () => {

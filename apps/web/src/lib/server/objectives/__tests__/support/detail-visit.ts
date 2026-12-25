@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Viewer } from '#lib/api/mission-control.ts';
 import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
 import type { ObjectiveDetailPageEvent } from '#lib/server/objectives/objective-detail-loader.ts';
@@ -8,26 +9,37 @@ export const noteScope = { repository: 'acme/app', kind: 'epic', id: '41' };
 /** The time the stub says it read the notes. */
 export const noteReadAt = '2026-12-05T10:00:00.000Z';
 
+const reply = z.custom<() => Response>((value) => value instanceof Function);
+
+const detailVisitPropsSchema = z.object({
+  id: z.string(),
+  viewer: z.custom<Viewer | null>(),
+  answer: reply.optional(),
+  mission: z
+    .custom<(pathname: string) => Response>(
+      (value) => value instanceof Function,
+    )
+    .optional(),
+  activity: reply.optional(),
+  profile: reply.optional(),
+  notes: reply.optional(),
+  research: reply.optional(),
+  agents: reply.optional(),
+  connect: reply.optional(),
+  query: z.string().optional(),
+});
+
 /**
  * One visit to an objective's page, with Mission Control's reads answered by the given responses
  * and each request recorded.
  */
 export class DetailVisit {
   readonly queries: string[] = [];
+  private readonly props: z.infer<typeof detailVisitPropsSchema>;
 
-  constructor(
-    private readonly props: {
-      id: string;
-      viewer: Viewer | null;
-      answer?: () => Response;
-      mission?: () => Response;
-      activity?: () => Response;
-      profile?: () => Response;
-      notes?: () => Response;
-      research?: () => Response;
-      query?: string;
-    },
-  ) {}
+  constructor(props: z.input<typeof detailVisitPropsSchema>) {
+    this.props = detailVisitPropsSchema.parse(props);
+  }
 
   get event(): ObjectiveDetailPageEvent {
     return {
@@ -41,6 +53,8 @@ export class DetailVisit {
         this.queries.push(
           `${init?.method ?? 'GET'} ${url.pathname}${url.search}`,
         );
+        const started = this.startRead(url.pathname);
+        if (started !== null) return started;
         if (url.pathname.endsWith('/notes')) {
           return (
             this.props.notes ??
@@ -78,7 +92,7 @@ export class DetailVisit {
         if (url.pathname.endsWith('/mission')) {
           return (
             this.props.mission ?? (() => Response.json({ mission: null }))
-          )();
+          )(url.pathname);
         }
         return (
           this.props.answer ??
@@ -86,5 +100,22 @@ export class DetailVisit {
         )();
       },
     };
+  }
+
+  /** The reads the Start mission sheet is filled from, `null` for any other path. */
+  private startRead(pathname: string): Response | null {
+    if (pathname === '/api/agent-profiles') {
+      return (this.props.agents ?? (() => Response.json({ profiles: [] })))();
+    }
+    if (pathname === '/api/claude-tokens') {
+      return Response.json({ tokens: [] });
+    }
+    if (pathname === '/integrations/github/connect') {
+      return (
+        this.props.connect ??
+        (() => Response.json({ account: null, connections: [] }))
+      )();
+    }
+    return null;
   }
 }

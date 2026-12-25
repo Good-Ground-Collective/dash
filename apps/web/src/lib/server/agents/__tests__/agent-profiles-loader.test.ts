@@ -124,6 +124,7 @@ describe('MissionControlAgentProfilesLoader tokens', () => {
       lastFour: 'a1b2',
       broken: false,
       fiveHour: null,
+      lastUsedAt: null,
       lentTo: [{ agentProfileId: agentId, pinned: true }],
     };
     const event = Visit.of({

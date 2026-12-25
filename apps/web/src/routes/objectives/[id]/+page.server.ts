@@ -8,6 +8,10 @@ import {
   MissionControlMissionRunActions,
 } from '#lib/server/objectives/mission-run-actions.ts';
 import {
+  type MissionStartAction,
+  MissionControlMissionStartAction,
+} from '#lib/server/objectives/mission-start/mission-start-action.ts';
+import {
   MissionControlObjectiveNoteActions,
   type ObjectiveNoteActions,
 } from '#lib/server/objectives/objective-note-actions.ts';
@@ -23,6 +27,9 @@ const detailLoader: ObjectiveDetailLoader =
 const missionRunActions: MissionRunActions =
   new MissionControlMissionRunActions({ apiBaseUrl: API_BASE_URL });
 
+const missionStartAction: MissionStartAction =
+  new MissionControlMissionStartAction({ apiBaseUrl: API_BASE_URL });
+
 const noteActions: ObjectiveNoteActions =
   new MissionControlObjectiveNoteActions({ apiBaseUrl: API_BASE_URL });
 
@@ -35,6 +42,7 @@ export const actions = {
   pauseMission: missionRunActions.pauseMission,
   resumeMission: missionRunActions.resumeMission,
   stopMission: missionRunActions.stopMission,
+  startMission: missionStartAction.startMission,
   research: researchAction.research,
   editNote: noteActions.editNote,
   deleteNote: noteActions.deleteNote,

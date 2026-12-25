@@ -1,5 +1,6 @@
 import { ObjectivesActivityStub } from '#support/objectives/activity/objectives-activity-stub.ts';
 import { ObjectivesNotesStub } from '#support/objectives/notes/objectives-notes-stub.ts';
+import { ObjectivesMissionStartStub } from '#support/objectives/mission/objectives-mission-start-stub.ts';
 import { ObjectivesMissionStub } from '#support/objectives/mission/objectives-mission-stub.ts';
 
 /**
@@ -8,11 +9,13 @@ import { ObjectivesMissionStub } from '#support/objectives/mission/objectives-mi
  */
 export class ObjectivesAgentWorkStub {
   private readonly missions = new ObjectivesMissionStub();
+  private readonly starts = new ObjectivesMissionStartStub();
   private readonly activity = new ObjectivesActivityStub();
   private readonly notes = new ObjectivesNotesStub();
 
   reset(): void {
     this.missions.reset();
+    this.starts.reset();
     this.activity.reset();
     this.notes.reset();
   }
@@ -28,10 +31,9 @@ export class ObjectivesAgentWorkStub {
     signedIn: boolean;
     publish: (frame: { type: string; data: object }) => void;
   }): { status: number; body: object } | null {
-    return (
-      this.missions.answer(props) ??
-      this.activity.answer(props) ??
-      this.notes.answer(props)
-    );
+    const started = this.starts.answer(props);
+    if (started !== null) return started;
+    const mission = this.missions.answer(props);
+    return mission ?? this.activity.answer(props) ?? this.notes.answer(props);
   }
 }
