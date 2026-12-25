@@ -50,6 +50,7 @@ export class StoredSeverities {
       ['FRT-7', 'Sev 1'],
       ['NBND-3', 'Urgent'],
     ].map(([key = '', rawValue = '']) => [key, held?.rawValue ?? rawValue]);
+
     await this.stored.database.writer.replace({
       connectionId: jiraSiteId,
       records: TrackerRecords.from({
@@ -73,6 +74,7 @@ export class StoredSeverities {
       droppedKeys: [],
       syncedAt: new Date(fixedNow.getTime() + 1000),
     });
+
     await this.stored.repository().recordSeen({
       connectionId: jiraSiteId,
       values: [...new Set(values.map(([, rawValue = '']) => rawValue))].map(
