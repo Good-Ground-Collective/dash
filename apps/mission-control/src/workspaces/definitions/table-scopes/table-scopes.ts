@@ -1,90 +1,90 @@
 import type { TableScope } from '#src/workspaces/definitions/table-scopes/table-scope.ts';
 
-/** What belongs to one person: sign-in, devices, and their own choices about workspace data. */
+/** What belongs to one person: sign-in, devices, briefings, and their own choices about workspace data. */
 const personal: TableScope = { kind: 'personal' };
 
-/** What the whole deployment shares: workspace bookkeeping, webhook deliveries, shared caches, deployment budgets and stored artifact content. */
+/** What the whole deployment shares: workspace bookkeeping, webhook deliveries, shared caches and deployment budgets. */
 const system: TableScope = { kind: 'system' };
 
-/** Not scoped yet: Request workspace context. */
+/** Every caller will act in one workspace. Agents and benches get theirs from the principal they sign in as. */
 const requestContext: TableScope = {
   kind: 'pending',
   owner: 'Request workspace context',
 };
 
-/** Not scoped yet: Connections. */
+/** A GitHub installation, guest token or Jira site will join one workspace, taking its credentials, follows and everything read through it along. */
 const connections: TableScope = {
   kind: 'pending',
   owner: 'Connections',
 };
 
-/** Not scoped yet: Mentions. */
+/** A mention will belong to the workspace of the connection that read it, and reach only that workspace's members. */
 const mentions: TableScope = {
   kind: 'pending',
   owner: 'Mentions',
 };
 
-/** Not scoped yet: Objective overlays. */
+/** Parking, progress, priority and due dates stop being one person's view and become the same for every member. */
 const objectiveOverlays: TableScope = {
   kind: 'pending',
   owner: 'Objective overlays',
 };
 
-/** Not scoped yet: Service accounts, API keys and pairing. */
+/** Principals pass from their creator to the workspace, with their keys and paired benches. Bench ids and agent names become unique per workspace. */
 const serviceAccounts: TableScope = {
   kind: 'pending',
   owner: 'Service accounts, API keys and pairing',
 };
 
-/** Not scoped yet: Agent profiles. */
+/** Agents become a shared resource that any member can run, not only the person who created them. */
 const agentProfiles: TableScope = {
   kind: 'pending',
   owner: 'Agent profiles',
 };
 
-/** Not scoped yet: Claude token loans. */
+/** The token stays its owner's, and a run may use only those its starter lent to the agent. */
 const tokenLoans: TableScope = {
   kind: 'pending',
   owner: 'Claude token loans',
 };
 
-/** Not scoped yet: Tasks and research threads. */
+/** Work becomes the workspace's while still recording who started it, and runs only on that workspace's benches. */
 const tasks: TableScope = {
   kind: 'pending',
   owner: 'Tasks and research threads',
 };
 
-/** Not scoped yet: Task settings. */
+/** A default bench will be chosen per person in each workspace, and a bench's limit will bind every member's work on it. */
 const taskSettings: TableScope = {
   kind: 'pending',
   owner: 'Task settings',
 };
 
-/** Not scoped yet: Missions and notes. */
+/** Status and handoffs follow the workspace of the reporting agent, with one open mission per objective in each. */
 const missions: TableScope = {
   kind: 'pending',
   owner: 'Missions and notes',
 };
 
-/** Not scoped yet: Agent sessions. */
+/** Each report will keep the workspace of the agent that sent it, since the reporter alone cannot be relied on to recover it later. */
 const agentSessions: TableScope = {
   kind: 'pending',
   owner: 'Agent sessions',
 };
 
-/** Not scoped yet: Needs you. */
+/** Agent items will show to the workspace they came from, and a person's own items only while that workspace is active. */
 const needsYou: TableScope = {
   kind: 'pending',
   owner: 'Needs you',
 };
 
-/** Not scoped yet: Agent questions. */
+/** Any member of the asking agent's workspace may read and answer, and nobody outside it. */
 const agentQuestions: TableScope = {
   kind: 'pending',
   owner: 'Agent questions',
 };
 
-/** Not scoped yet: Artifacts. */
+/** Every member will read and comment on what the workspace's agents publish, not only the publisher's owner. */
 const artifacts: TableScope = {
   kind: 'pending',
   owner: 'Artifacts',
@@ -112,6 +112,7 @@ export const tableScopes = {
   apns_registration: personal,
   claude_token: personal,
   needs_you_item_dismissal: personal,
+  briefing: personal,
 
   workspace: system,
   workspace_member: system,
@@ -121,9 +122,6 @@ export const tableScopes = {
   mention_spend: system,
   review_pick_spend: system,
   agent_summary_spend: system,
-  briefing: system,
-  artifact_object: system,
-  artifact_render: system,
 
   service_profile: requestContext,
 
@@ -205,6 +203,8 @@ export const tableScopes = {
   agent_question: agentQuestions,
 
   artifact: artifacts,
+  artifact_object: artifacts,
+  artifact_render: artifacts,
   artifact_version: artifacts,
   artifact_comment: artifacts,
   artifact_question: artifacts,

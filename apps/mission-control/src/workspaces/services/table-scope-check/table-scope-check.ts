@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { DatabaseSchema } from '#src/workspaces/definitions/table-scopes/database-schema.ts';
+import type { DatabaseSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
 import {
   type TableScope,
   tableScopeSchema,
@@ -56,12 +56,7 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
   }
 
   private unmetWorkspaceRules(table: string, schema: DatabaseSchema): string[] {
-    const required = schema.columns.some(
-      (column) =>
-        column.table === table &&
-        column.column === 'workspace_id' &&
-        column.notNull,
-    );
+    const required = this.isRequired(schema, table, 'workspace_id');
     const referenced = this.hasForeignKey(
       schema,
       table,
@@ -81,6 +76,9 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
     if (!this.hasForeignKey(schema, table, through, parent)) {
       return [`${table}: needs an FK from ${through} to ${parent}`];
     }
+    if (!this.isRequired(schema, table, through)) {
+      return [`${table}: needs a NOT NULL ${through}`];
+    }
 
     const parentKind = this.scopes.get(parent)?.kind;
     if (parentKind !== 'workspace' && parentKind !== 'inherits') {
@@ -92,6 +90,16 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
     return this.circlesBack(table)
       ? [`${table}: its parents never reach a workspace table`]
       : [];
+  }
+
+  private isRequired(
+    schema: DatabaseSchema,
+    table: string,
+    column: string,
+  ): boolean {
+    return schema.columns.some(
+      (fact) => fact.table === table && fact.column === column && fact.notNull,
+    );
   }
 
   private hasForeignKey(

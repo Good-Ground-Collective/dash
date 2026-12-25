@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
-import { databaseSchemaSchema } from '#src/workspaces/definitions/table-scopes/database-schema.ts';
-import { RegistryTableScopeCheck } from '#src/workspaces/definitions/table-scopes/table-scope-check.ts';
+import { databaseSchemaSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
+import { RegistryTableScopeCheck } from '#src/workspaces/services/table-scope-check/table-scope-check.ts';
 import { tableScopes } from '#src/workspaces/definitions/table-scopes/table-scopes.ts';
 
 const databaseUrl = inject('databaseUrl');
