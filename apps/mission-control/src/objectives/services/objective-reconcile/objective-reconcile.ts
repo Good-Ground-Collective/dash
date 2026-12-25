@@ -74,7 +74,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     writer: ObjectiveRecordWriter;
     /** The pause a rate limit puts on a connection, shared with the other reads made with its credential. */
     pauses: RateLimitPauseRepository;
-    /** Moves the statuses their owner mapped to the stage they chose before a read is stored. */
+    /** Moves the statuses with a chosen stage to that stage before a read is stored. */
     statusStageOverrides: StatusStageOverrides;
   }) {
     this.trackers = props.trackers;

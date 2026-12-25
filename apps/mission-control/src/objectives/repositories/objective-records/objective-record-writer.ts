@@ -36,7 +36,7 @@ export interface ObjectiveReplacement {
   applied: boolean;
 }
 
-/** Moves the records of a read to the stages their owner chose, inside the transaction that stores them. */
+/** Moves the records of a read to the stages chosen for their statuses, inside the transaction that stores them. */
 export type ObjectiveRestage = (props: {
   records: ObjectiveRecords;
   transaction?: Transaction | undefined;

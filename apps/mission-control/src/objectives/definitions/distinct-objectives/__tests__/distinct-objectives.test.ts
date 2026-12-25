@@ -1,69 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DistinctObjectives } from '#src/objectives/definitions/distinct-objectives/distinct-objectives.ts';
-
-/** One connection's records by node id, with a ticket and its activity under each epic. */
-class Held {
-  static connection(props: {
-    site?: string;
-    provider?: string;
-    lastError?: string | undefined;
-    initiatives?: string[];
-    epics?: string[];
-    /** `[initiative, epic]` pairs. */
-    placements?: [string, string][];
-  }) {
-    const epics = props.epics ?? [];
-    return {
-      provider: props.provider ?? 'jira',
-      site: props.site ?? 'acme.atlassian.net',
-      lastError: props.lastError ?? null,
-      records: {
-        initiatives: (props.initiatives ?? []).map((nodeId) => ({ nodeId })),
-        epics: epics.map((nodeId) => ({ nodeId })),
-        placements: (props.placements ?? []).map(
-          ([initiativeNodeId, epicNodeId]) => ({
-            initiativeNodeId,
-            epicNodeId,
-          }),
-        ),
-        tickets: epics.map((epicNodeId) => ({
-          nodeId: `ticket-of-${epicNodeId}`,
-          epicNodeId,
-          position: 0,
-          assignees: [],
-          title: 'Ticket',
-          url: 'https://acme.atlassian.net/browse/APP-1',
-          state: 'open' as const,
-          statusName: 'To do',
-          stage: 'todo' as const,
-          priority: null,
-          lastActivityAt: '2026-12-01T00:00:00Z',
-        })),
-        activity: epics.map((epicNodeId) => ({
-          ticketNodeId: `ticket-of-${epicNodeId}`,
-          kind: 'commented' as const,
-          occurredAt: '2026-12-01T00:00:00Z',
-          actor: null,
-          url: 'https://acme.atlassian.net/browse/APP-1',
-        })),
-      },
-    };
-  }
-
-  static distinct(connections: ReturnType<typeof Held.connection>[]) {
-    return DistinctObjectives.of(connections).map(({ records }) => ({
-      initiatives: records.initiatives.map(({ nodeId }) => nodeId),
-      epics: records.epics.map(({ nodeId }) => nodeId),
-      placements: records.placements.map(({ initiativeNodeId, epicNodeId }) => [
-        initiativeNodeId,
-        epicNodeId,
-      ]),
-      activity: records.activity.map(({ ticketNodeId }) => ticketNodeId),
-      tickets: records.tickets.length,
-    }));
-  }
-}
+import { HeldConnections as Held } from '#src/objectives/definitions/distinct-objectives/__tests__/support/held-connections.ts';
 
 const nothing = { initiatives: [], epics: [], placements: [], activity: [] };
 
@@ -230,4 +167,73 @@ describe('DistinctObjectives over epics with no initiative kept', () => {
       [['10001'], ['10002']],
     ]);
   });
+});
+
+describe('DistinctObjectives over a failing connection’s stale epics', () => {
+  const working = (props: Parameters<typeof Held.connection>[0]) =>
+    Held.connection(props);
+  const failed = (props: Parameters<typeof Held.connection>[0]) =>
+    Held.connection({ ...props, lastError: 'Unauthorized' });
+  const placed = {
+    initiatives: ['I1'],
+    epics: ['E1'],
+    placements: [['I1', 'E1'] satisfies [string, string]],
+  };
+  const fresh = { epics: ['E1'], activity: ['ticket-of-E1'] };
+  const emptied = { ...nothing, initiatives: ['I1'], tickets: 1 };
+
+  it.each(['before', 'after'])(
+    'keeps the working standalone copy when the failing one is placed %s it',
+    (order) => {
+      const connections = [working({ epics: ['E1'] }), failed(placed)];
+      const flipped = order === 'before';
+
+      const distinct = Held.distinct(
+        flipped ? connections.toReversed() : connections,
+      );
+      const [ok, stale] = flipped ? distinct.toReversed() : distinct;
+
+      expect(ok).toMatchObject({ ...fresh, placements: [] });
+      expect(stale).toEqual(emptied);
+    },
+  );
+
+  it('keeps an epic placed elsewhere only where the working connection places it', () => {
+    const [stale, ok] = Held.distinct([
+      failed(placed),
+      working({
+        initiatives: ['I2'],
+        epics: ['E1'],
+        placements: [['I2', 'E1']],
+      }),
+    ]);
+
+    expect(ok).toMatchObject({ ...fresh, placements: [['I2', 'E1']] });
+    expect(stale).toEqual(emptied);
+  });
+
+  it('keeps an epic that only failing connections hold', () => {
+    const [first, second] = Held.distinct([
+      failed({ epics: ['E1'] }),
+      failed(placed),
+    ]);
+
+    expect(first?.epics).toEqual([]);
+    expect(second).toMatchObject({ ...fresh, placements: [['I1', 'E1']] });
+  });
+
+  it.each([
+    ['Jira site', { site: 'other.atlassian.net' }],
+    ['provider', { provider: 'github' }],
+  ])(
+    'leaves it alone when the working one is on another %s',
+    (_, elsewhere) => {
+      const [, stale] = Held.distinct([
+        working({ epics: ['E1'], ...elsewhere }),
+        failed(placed),
+      ]);
+
+      expect(stale).toMatchObject({ ...fresh, placements: [['I1', 'E1']] });
+    },
+  );
 });

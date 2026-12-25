@@ -49,7 +49,7 @@ export class StoredStatusStages {
     });
   }
 
-  /** What a reconcile of the connection does: stores the read, with the owner’s choices applied inside the store. */
+  /** What a reconcile of the connection does: stores the read, with the chosen stages applied inside the store. */
   async read(props: {
     connectionId: string;
     provider: string;

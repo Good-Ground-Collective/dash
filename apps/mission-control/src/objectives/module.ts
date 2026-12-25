@@ -88,7 +88,7 @@ const objectivesModulePropsSchema = z.object({
   statusStages: z
     .custom<StatusStageRepository>()
     .describe(
-      'The statuses each tracker has reported and the stages their owners chose for them.',
+      'The statuses each tracker has reported and the stages members of the workspace chose for them.',
     ),
   fieldMappingRepository: z
     .custom<FieldMappingRepository>()

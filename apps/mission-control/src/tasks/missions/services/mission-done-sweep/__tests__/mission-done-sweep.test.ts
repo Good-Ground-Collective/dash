@@ -87,6 +87,34 @@ class SyncedObjectives {
     });
   }
 
+  /** Ada's read starts failing while a second connection of her workspace reads `id` closed. */
+  static async closedBesideFailing(id: string): Promise<void> {
+    await records.recordFailure({
+      connectionId: ownedId,
+      error: 'Unauthorized',
+      attemptedAt: fixedNow,
+    });
+    records.add(
+      ObjectivesFixtures.target({
+        connectionId: personalId,
+        connectedBy: taskIds.ada,
+      }),
+    );
+    const read = TrackerRecords.from(ObjectivesFixtures.snapshot());
+    await records.replace({
+      connectionId: personalId,
+      records: {
+        ...InMemoryObjectiveRecords.empty(),
+        epics: read.epics
+          .filter(({ nodeId }) => nodeId === id)
+          .map((epic) => ({ ...epic, state: 'closed' as const })),
+      },
+      truncated: false,
+      droppedKeys: [],
+      syncedAt: fixedNow,
+    });
+  }
+
   static mission(
     objectiveId: string,
     scopeKind: 'epic' | 'initiative',
@@ -213,6 +241,17 @@ describe('StoredMissionDoneSweep', () => {
 
     expect(await SyncedObjectives.stored(task.id)).toMatchObject({
       state: 'queued',
+    });
+  });
+
+  it('stops a mission a working connection reads closed, though a failing one still places it open', async () => {
+    const task = await SyncedObjectives.mission('E1', 'epic');
+    await SyncedObjectives.closedBesideFailing('E1');
+
+    expect(await sweep.run()).toBe(1);
+
+    expect(await SyncedObjectives.stored(task.id)).toMatchObject({
+      state: 'cancelled',
     });
   });
 

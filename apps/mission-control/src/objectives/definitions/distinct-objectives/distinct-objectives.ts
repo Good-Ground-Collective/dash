@@ -42,7 +42,11 @@ interface Taken {
  */
 export class DistinctObjectives {
   /**
-   * `connections` in connection order. Of the copies of one initiative, one whose connection's
+   * `connections` in connection order. First, an epic that a connection whose last read worked
+   * holds is taken from every connection of its tracker whose read failed: its record, its
+   * placements and its tickets' activity, so a stale copy never hides the fresh one, in whichever
+   * order they come. The epic then has no parent while the only connection holding its initiative
+   * is failing. Then, of the copies of one initiative, one whose connection's
    * last read worked beats one whose read failed, then the one with the most placed epics its
    * connection holds, then the first. The other copies are dropped with their placements. An epic
    * placed in an initiative its connection keeps stays, since an epic can sit in several. An epic
@@ -56,9 +60,10 @@ export class DistinctObjectives {
   static of<Connection extends HeldByConnection>(
     connections: readonly Connection[],
   ): Connection[] {
-    const winners = DistinctObjectives.winningCopies(connections);
+    const current = DistinctObjectives.withoutStaleEpics(connections);
+    const winners = DistinctObjectives.winningCopies(current);
     const trackers = new Map<string, Taken>();
-    const kept = connections.map((connection, position) => {
+    const kept = current.map((connection, position) => {
       const taken = DistinctObjectives.takenBy(trackers, connection);
       const initiatives = connection.records.initiatives.filter(
         ({ nodeId }) =>
@@ -111,6 +116,44 @@ export class DistinctObjectives {
     });
   }
 
+  /** `connections`, each failed one without the epics a working one of its tracker holds. */
+  private static withoutStaleEpics<Connection extends HeldByConnection>(
+    connections: readonly Connection[],
+  ): Connection[] {
+    const fresh = new Map<string, Set<string>>();
+    for (const connection of connections) {
+      if (connection.lastError !== null) {
+        continue;
+      }
+      const tracker = DistinctObjectives.trackerOf(connection);
+      const held = fresh.get(tracker) ?? new Set<string>();
+      for (const { nodeId } of connection.records.epics) {
+        held.add(nodeId);
+      }
+      fresh.set(tracker, held);
+    }
+
+    return connections.map((connection) => {
+      const held = fresh.get(DistinctObjectives.trackerOf(connection));
+      if (connection.lastError === null || held === undefined) {
+        return connection;
+      }
+      const { epics, placements } = connection.records;
+      // SAFETY: filtering only removes entries, so every list keeps its element type.
+      return {
+        ...connection,
+        records: {
+          ...connection.records,
+          epics: epics.filter(({ nodeId }) => !held.has(nodeId)),
+          placements: placements.filter(
+            ({ epicNodeId }) => !held.has(epicNodeId),
+          ),
+          ...DistinctObjectives.activityWithout(connection, held),
+        },
+      } as Connection;
+    });
+  }
+
   /** The copy each initiative is read from, keyed by `keyOf`. */
   private static winningCopies(
     connections: readonly HeldByConnection[],
@@ -158,11 +201,15 @@ export class DistinctObjectives {
     ]);
   }
 
+  private static trackerOf(connection: HeldByConnection): string {
+    return JSON.stringify([connection.provider, connection.site]);
+  }
+
   private static takenBy(
     trackers: Map<string, Taken>,
     connection: HeldByConnection,
   ): Taken {
-    const tracker = JSON.stringify([connection.provider, connection.site]);
+    const tracker = DistinctObjectives.trackerOf(connection);
     const taken = trackers.get(tracker) ?? {
       placedEpics: new Set<string>(),
       standaloneEpics: new Set<string>(),
