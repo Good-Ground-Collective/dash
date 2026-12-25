@@ -20,6 +20,7 @@ import {
   InMemoryObjectiveOverlays,
   InMemoryObjectiveRecords,
 } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { InMemoryFieldMappings } from '#src/objectives/__tests__/support/field-mappings/in-memory-field-mappings.ts';
 import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
@@ -69,6 +70,10 @@ export class ObjectivesHarness {
   readonly overlays = new InMemoryObjectiveOverlays();
   readonly orphans = new InMemoryObjectiveOrphans({ overlays: this.overlays });
   readonly statusStages = new InMemoryStatusStages({ records: this.records });
+  readonly fieldMappings = new InMemoryFieldMappings({
+    records: this.records,
+    follows: this.follows,
+  });
   readonly liveEvents = new InProcessLiveEvents();
   readonly artifacts = new InMemoryArtifacts();
   readonly artifactTickets = new InMemoryArtifactTickets({
@@ -145,6 +150,7 @@ export class ObjectivesHarness {
       orphans: this.orphans,
       settings: new InMemoryObjectivesSettings(),
       statusStages: this.statusStages,
+      fieldMappingRepository: this.fieldMappings,
       liveEvents: this.liveEvents,
     });
   }

@@ -97,7 +97,7 @@ class DeploymentBeforeConnectionWorkspaces {
       journalPath,
       JSON.stringify({
         ...journal,
-        entries: journal.entries.filter(({ idx }) => idx <= 115),
+        entries: journal.entries.filter(({ idx }) => idx < 117),
       }),
     );
     await database.migrate({ migrationsFolder: folder });

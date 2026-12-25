@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+
+import { ResolvedChoices } from '#src/objectives/services/field-mapping-resolver/__tests__/support/resolved-choices.ts';
+
+describe('StoredFieldMappingResolver on an unmapped scope', () => {
+  it('reads GitHub priority from P labels and gives no due date', async () => {
+    const scope = (await ResolvedChoices.resolve({ provider: 'github' }))(
+      'acme',
+    );
+
+    expect(scope.priorityField).toBeNull();
+    expect(scope.dueDateField).toBeNull();
+    expect(['P2', 'High'].map((raw) => scope.priorityOf(raw))).toEqual([
+      'P2',
+      null,
+    ]);
+  });
+
+  it('reads Jira’s system Priority by the rule and its system Due date', async () => {
+    const scope = (await ResolvedChoices.resolve({ provider: 'jira' }))('NBND');
+
+    expect(scope.priorityField?.id).toBe('priority');
+    expect(scope.dueDateField?.id).toBe('duedate');
+    expect(scope.priorityOf('Urgent')).toBe('P1');
+  });
+});
+
+describe('StoredFieldMappingResolver on a mapped scope', () => {
+  it('takes an override over the default, including none', async () => {
+    const value = { scopeNodeId: 'acme', fieldId: 'Severity' };
+    const fieldsOf = await ResolvedChoices.resolve({
+      provider: 'github',
+      choices: [ResolvedChoices.choice('acme', 'priority', 'Severity')],
+      overrides: [
+        { ...value, rawValue: 'High', priority: 'P3' },
+        { ...value, rawValue: 'Medium', priority: 'none' },
+      ],
+    });
+
+    const scope = fieldsOf('Acme');
+
+    expect(
+      ['High', 'Medium', 'Low'].map((raw) => scope.priorityOf(raw)),
+    ).toEqual(['P3', null, 'P3']);
+    expect(scope.dueDateField).toBeNull();
+  });
+
+  it('never applies one Jira space’s choice to another', async () => {
+    const fieldsOf = await ResolvedChoices.resolve({
+      provider: 'jira',
+      choices: [
+        ResolvedChoices.choice('NBND', 'due_date', 'customfield_1'),
+        ResolvedChoices.choice('FRT', 'due_date', 'customfield_2'),
+      ],
+    });
+
+    expect(
+      ['NBND', 'FRT', 'OPS'].map((key) => fieldsOf(key).dueDateField?.id),
+    ).toEqual(['customfield_1', 'customfield_2', 'duedate']);
+  });
+});

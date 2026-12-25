@@ -146,6 +146,8 @@ export const tableScopes = {
   objective_ticket: throughConnection,
   objective_ticket_dependency: throughConnection,
   tracker_status_stage: throughConnection,
+  tracker_field_choice: throughConnection,
+  tracker_priority_value: throughConnection,
   mention_sync: throughConnection,
   ticket_link_rule: throughConnection,
   major_break_decision: throughConnection,
