@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+
+import type { DatabaseSchema } from '#src/workspaces/definitions/table-scopes/database-schema.ts';
+import { RegistryTableScopeCheck } from '#src/workspaces/definitions/table-scopes/table-scope-check.ts';
+import type { TableScope } from '#src/workspaces/definitions/table-scopes/table-scope.ts';
+
+const scoped = {
+  workspace: { kind: 'system' },
+  connection: { kind: 'workspace' },
+  repository: {
+    kind: 'inherits',
+    through: 'connection_id',
+    parent: 'connection',
+  },
+  release: {
+    kind: 'inherits',
+    through: 'repository_id',
+    parent: 'repository',
+  },
+} satisfies Record<string, TableScope>;
+
+const migrated: DatabaseSchema = {
+  tables: ['workspace', 'connection', 'repository', 'release'],
+  columns: [{ table: 'connection', column: 'workspace_id', notNull: true }],
+  foreignKeys: [
+    { table: 'connection', columns: ['workspace_id'], parent: 'workspace' },
+    { table: 'repository', columns: ['connection_id'], parent: 'connection' },
+    { table: 'release', columns: ['repository_id'], parent: 'repository' },
+  ],
+};
+
+class Classing {
+  static problems(
+    scopes: Record<string, TableScope>,
+    schema: DatabaseSchema = migrated,
+  ): string[] {
+    return new RegistryTableScopeCheck({ scopes }).problems(schema);
+  }
+}
+
+describe('RegistryTableScopeCheck', () => {
+  it('accepts a workspace table and the tables that inherit from it', () => {
+    expect(Classing.problems(scoped)).toEqual([]);
+  });
+
+  it('reports a table the registry is missing', () => {
+    expect(
+      Classing.problems(scoped, {
+        ...migrated,
+        tables: [...migrated.tables, 'note'],
+      }),
+    ).toEqual(['note: the table has no entry in the registry']);
+  });
+
+  it('reports a registry entry that has no table', () => {
+    expect(
+      Classing.problems({ ...scoped, note: { kind: 'personal' } }),
+    ).toEqual(['note: the registry entry has no table in the database']);
+  });
+
+  it('asks no columns of personal, system and pending tables', () => {
+    expect(
+      Classing.problems(
+        {
+          passkey: { kind: 'personal' },
+          briefing: { kind: 'system' },
+          task: { kind: 'pending', owner: 'Tasks' },
+        },
+        {
+          tables: ['passkey', 'briefing', 'task'],
+          columns: [],
+          foreignKeys: [],
+        },
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('RegistryTableScopeCheck scoping rules', () => {
+  it.each([
+    ['has no workspace_id', { columns: [] }],
+    [
+      'allows a null workspace_id',
+      {
+        columns: [
+          { table: 'connection', column: 'workspace_id', notNull: false },
+        ],
+      },
+    ],
+    [
+      'has no FK from workspace_id to workspace',
+      { foreignKeys: migrated.foreignKeys.slice(1) },
+    ],
+  ])('reports a workspace table that %s', (_, change) => {
+    expect(Classing.problems(scoped, { ...migrated, ...change })).toEqual([
+      'connection: needs a NOT NULL workspace_id with an FK to workspace',
+    ]);
+  });
+});
+
+describe('RegistryTableScopeCheck inherited scopes', () => {
+  it.each([
+    ['another column', { through: 'owner_id', parent: 'connection' }],
+    ['another table', { through: 'connection_id', parent: 'workspace' }],
+  ])(
+    'reports an inherited scope whose FK is on %s',
+    (_, { through, parent }) => {
+      expect(
+        Classing.problems({
+          ...scoped,
+          repository: { kind: 'inherits', through, parent },
+        }),
+      ).toEqual([`repository: needs an FK from ${through} to ${parent}`]);
+    },
+  );
+
+  it.each([
+    { kind: 'personal' },
+    { kind: 'system' },
+    { kind: 'pending', owner: 'Connections' },
+  ] as const)('reports a $kind parent', (connection) => {
+    expect(Classing.problems({ ...scoped, connection })).toEqual([
+      `repository: its parent connection is ${connection.kind}, not workspace or inherits`,
+    ]);
+  });
+
+  it('reports parents that only lead back to each other', () => {
+    expect(
+      Classing.problems(
+        {
+          ...scoped,
+          repository: {
+            kind: 'inherits',
+            through: 'latest_release_id',
+            parent: 'release',
+          },
+        },
+        {
+          ...migrated,
+          foreignKeys: [
+            ...migrated.foreignKeys,
+            {
+              table: 'repository',
+              columns: ['latest_release_id'],
+              parent: 'release',
+            },
+          ],
+        },
+      ),
+    ).toEqual([
+      'repository: its parents never reach a workspace table',
+      'release: its parents never reach a workspace table',
+    ]);
+  });
+});
