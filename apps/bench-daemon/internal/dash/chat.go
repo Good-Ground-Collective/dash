@@ -32,12 +32,26 @@ type ChatMessage struct {
 }
 
 // ChatMessages is Dash's answer to a read of a chat's messages: the messages
-// not yet acknowledged that the read's take names, in order, and whether the
-// owner asked the chat to stop what it is doing, which Dash tells once.
+// not yet acknowledged that the read's take names, in order, whether the owner
+// asked the chat to stop what it is doing, and what they asked of its mission.
+// Dash tells both once. Control is empty for nothing new.
 type ChatMessages struct {
-	Messages  []ChatMessage `json:"messages"`
-	Interrupt bool          `json:"interrupt"`
+	Messages  []ChatMessage  `json:"messages"`
+	Interrupt bool           `json:"interrupt"`
+	Control   MissionControl `json:"control,omitempty"`
 }
+
+// MissionControl is what the owner asked of a mission chat.
+type MissionControl string
+
+const (
+	// ControlPause holds the mission after its current step.
+	ControlPause MissionControl = "pause"
+	// ControlResume carries a paused mission on.
+	ControlResume MissionControl = "resume"
+	// ControlStop ends the mission with a handoff.
+	ControlStop MissionControl = "stop"
+)
 
 // MessageTake says which waiting messages of a chat a read asks for. A Dash that
 // predates it answers every one.

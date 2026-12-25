@@ -25,4 +25,6 @@ export const runnerConfig = {
   missionStatusMaxBytes: 4 * 1024 * 1024,
   missionBackoffMinMs: 60_000,
   missionBackoffMaxMs: 15 * 60_000,
+  missionCommandTimeoutMs: 30_000,
+  missionStopLimitMs: 30 * 60_000,
 } as const;

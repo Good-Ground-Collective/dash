@@ -38,6 +38,15 @@ export class RunAbort {
     }
   }
 
+  /**
+   * Aborts the signal to end the session's SDK process without counting the run as aborted:
+   * `reason` stays null and `aborted` does not settle, so the run keeps the outcome it earned.
+   */
+  endSession(): void {
+    this.stop();
+    this.controller.abort();
+  }
+
   private fire(reason: AbortReason): void {
     if (this.firedReason !== null) {
       return;

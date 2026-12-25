@@ -44,6 +44,10 @@ type messagePump struct {
 	// interrupt says the owner asked for an interrupt that is not yet written.
 	interrupt bool
 
+	// control is what the owner asked of the mission that is not yet written,
+	// or empty.
+	control dash.MissionControl
+
 	// asks are the ids of the runner's asks for the messages not yet answered,
 	// in order.
 	asks []int
@@ -126,6 +130,7 @@ func (p *messagePump) fetch(ctx context.Context, take dash.MessageTake) int {
 	}
 
 	p.noteInterrupt(pending.Interrupt)
+	p.noteControl(pending.Control)
 	written := 0
 	for _, message := range pending.Messages {
 		if p.isKnown(message.ID) {

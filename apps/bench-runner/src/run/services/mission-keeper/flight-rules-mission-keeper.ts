@@ -11,6 +11,7 @@ import { ContinuationBackoff } from '#src/run/services/mission-keeper/continuati
 import type {
   MissionDecision,
   MissionKeeper,
+  MissionStopEnd,
 } from '#src/run/services/mission-keeper/mission-keeper.ts';
 import { missionStatusSchema } from '#src/run/services/mission-keeper/mission-status.schema.ts';
 import type { MissionStatus } from '#src/run/services/mission-keeper/mission-status.schema.ts';
@@ -24,8 +25,8 @@ const flightRulesMissionKeeperPropsSchema = z.object({
     .custom<ChatInputQueue>()
     .describe('Where the continuation prompt goes.'),
   prompts: z
-    .custom<Pick<TaskPrompt, 'continueMission'>>()
-    .describe('Writes the continuation prompt.'),
+    .custom<Pick<TaskPrompt, 'continueMission' | 'stopMission'>>()
+    .describe('Writes the continuation prompt and the stop message.'),
   writer: z
     .custom<Pick<LineWriter, 'diagnostic'>>()
     .describe('Where a failed status read is reported.'),
@@ -41,6 +42,11 @@ const flightRulesMissionKeeperPropsSchema = z.object({
     .describe('The most one status read may print.'),
   minDelayMs: z.number().int().positive().describe('The shortest back-off.'),
   maxDelayMs: z.number().int().positive().describe('The longest back-off.'),
+  stopLimitMs: z
+    .number()
+    .int()
+    .positive()
+    .describe('How long a stopped mission has to leave before it is ended.'),
 });
 
 export class FlightRulesMissionKeeper implements MissionKeeper {
@@ -50,7 +56,10 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
   private timer: NodeJS.Timeout | null = null;
   /** Grows with every turn and owner message, so a status read they overtook schedules nothing. */
   private revision = 0;
-  private betweenTurns = false;
+  private stopping = false;
+  private stopSent = false;
+  private stopDeadline: NodeJS.Timeout | null = null;
+  private readonly stopEnd = Promise.withResolvers<MissionStopEnd>();
   private paused = false;
   private closed = false;
   private runSeen = false;
@@ -64,15 +73,21 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
     });
   }
 
+  get stopped(): Promise<MissionStopEnd> {
+    return this.stopEnd.promise;
+  }
+
   async turnEnded(): Promise<MissionDecision> {
     this.cancel();
-    this.betweenTurns = true;
     this.revision += 1;
     const revision = this.revision;
 
     const status = await this.readStatus();
     if (this.closed) {
       return 'wait';
+    }
+    if (this.stopping) {
+      return this.afterStop(status, revision);
     }
     if (status !== null && this.isOver(status)) {
       return 'end';
@@ -91,7 +106,6 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
 
   turnStarted(): void {
     this.cancel();
-    this.betweenTurns = false;
     this.revision += 1;
   }
 
@@ -112,24 +126,56 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
   }
 
   pause(): void {
+    if (this.stopping) {
+      return;
+    }
     this.paused = true;
     this.cancel();
   }
 
-  resume(): void {
-    if (!this.paused) {
+  resume(releasedHold = false): void {
+    const held = this.paused || releasedHold;
+    this.paused = false;
+    if (!held || this.stopping || this.closed) {
       return;
     }
-    this.paused = false;
     this.backoff.reset();
-    if (this.betweenTurns) {
-      this.schedule();
+    this.turnStarted();
+    if (!this.props.queue.hasUnread()) {
+      this.sendContinuation();
     }
+  }
+
+  stopRequested(): void {
+    if (this.stopping) {
+      return;
+    }
+    this.stopping = true;
+    this.turnStarted();
+  }
+
+  stop(): void {
+    if (this.stopSent || this.closed) {
+      return;
+    }
+    this.stopRequested();
+    this.stopSent = true;
+    this.stopDeadline = setTimeout(() => {
+      this.stopEnd.resolve('overdue');
+    }, this.props.stopLimitMs);
+    this.props.queue.push(
+      { text: this.props.prompts.stopMission(), images: [], priority: 'next' },
+      { kind: 'auto-continuation' },
+    );
   }
 
   close(): void {
     this.closed = true;
     this.cancel();
+    if (this.stopDeadline !== null) {
+      clearTimeout(this.stopDeadline);
+      this.stopDeadline = null;
+    }
   }
 
   /**
@@ -167,6 +213,36 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
     return status.complete || runGone;
   }
 
+  /**
+   * A stopped mission ends once its run is gone, nothing runs in the background and the stop
+   * message has been sent and read, since the run can be gone before it is sent. Until then the
+   * status is looked at again, since a background task can leave without starting a turn.
+   */
+  private afterStop(
+    status: MissionStatus | null,
+    revision: number,
+  ): MissionDecision {
+    if (revision !== this.revision) {
+      return 'wait';
+    }
+    const gone = status !== null && (status.complete || status.run === null);
+    const told = this.stopSent && !this.props.queue.hasUnread();
+    if (gone && told && this.backgroundTasks === 0) {
+      return 'end';
+    }
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.lookAgain();
+    }, this.props.minDelayMs);
+    return 'wait';
+  }
+
+  private async lookAgain(): Promise<void> {
+    if ((await this.turnEnded()) === 'end') {
+      this.stopEnd.resolve('exited');
+    }
+  }
+
   private schedule(): void {
     this.cancel();
     this.timer = setTimeout(() => {
@@ -180,12 +256,15 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
    * task is still to wake the session: a task can leave without starting a turn.
    */
   private prompt(): void {
-    const { queue, prompts, mission } = this.props;
-    if (queue.hasUnread() || this.backgroundTasks > 0) {
+    if (this.props.queue.hasUnread() || this.backgroundTasks > 0) {
       this.schedule();
       return;
     }
-    this.betweenTurns = false;
+    this.sendContinuation();
+  }
+
+  private sendContinuation(): void {
+    const { queue, prompts, mission } = this.props;
     queue.push(
       { text: prompts.continueMission(mission), images: [] },
       { kind: 'auto-continuation' },

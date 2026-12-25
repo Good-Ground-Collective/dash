@@ -40,6 +40,7 @@ class MissionChat {
     statusMaxBytes: 4 * 1024 * 1024,
     minDelayMs: 60_000,
     maxDelayMs: 15 * 60_000,
+    stopLimitMs: 30 * 60_000,
   });
   readonly session = new AgentChatSession({
     writer: {
@@ -79,19 +80,17 @@ afterEach(() => {
 });
 
 describe('AgentChatSession mission holds', () => {
-  it('sends no continuation while paused, and one a minute after it resumes', async () => {
+  it('sends no continuation while paused, and one at once when it resumes', async () => {
     const chatOfMission = new MissionChat();
-    const { query, session, queue } = chatOfMission;
+    const { query, keeper, queue } = chatOfMission;
     const done = chatOfMission.drive();
     await vi.advanceTimersByTimeAsync(0);
 
-    session.pause();
+    keeper.pause();
     await vi.advanceTimersByTimeAsync(30 * 60_000);
     expect(query.userMessages).toHaveLength(1);
-    session.resume();
-    await vi.advanceTimersByTimeAsync(59_999);
-    expect(query.userMessages).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
+    keeper.resume();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(query.userMessages).toHaveLength(2);
     expect(query.userMessages[1]?.origin).toEqual({

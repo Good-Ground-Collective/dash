@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 )
 
 const protocolVersion = 1
@@ -209,6 +211,12 @@ type messageImage struct {
 // interruptLine asks a chat's runner to stop the turn it is working on.
 type interruptLine struct {
 	Type string `json:"type"`
+}
+
+// controlLine tells a mission chat's runner to pause, resume or stop the
+// mission, as its type says.
+type controlLine struct {
+	Type dash.MissionControl `json:"type"`
 }
 
 type resultLine struct {
