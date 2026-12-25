@@ -1,4 +1,4 @@
-import { everyFoundingSession } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { everyFoundingSessionFilter } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { sql } from 'drizzle-orm';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
@@ -167,7 +167,9 @@ describe.skipIf(databaseUrl === null)(
         samples: [sample({ sessionId: 'not-yet-seen' })],
       });
 
-      expect(await sessions.listUpdatedSince(everyFoundingSession)).toEqual([]);
+      expect(
+        await sessions.listUpdatedSince(everyFoundingSessionFilter),
+      ).toEqual([]);
       expect(
         await usage.totalsFor({
           sessions: [
@@ -192,9 +194,9 @@ describe.skipIf(databaseUrl === null)(
       });
 
       const rows = await database.orm.execute(
-        sql`select workspace_id from agent_session_usage`,
+        sql`select workspace_id as "workspaceId" from agent_session_usage`,
       );
-      expect(rows.rows).toEqual([{ workspace_id: otherWorkspaceId }]);
+      expect(rows.rows).toEqual([{ workspaceId: otherWorkspaceId }]);
     });
   },
 );

@@ -2,7 +2,7 @@ import { RecordedSessionQuestions } from '#src/agents/services/session-questions
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   sessionId,
-  everyFoundingSession,
+  everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
@@ -41,8 +41,9 @@ describe('Needs you owner lookup', () => {
       questions: new RecordedSessionQuestions(),
     });
     await scenario.hear({ seq: 1 });
-    const [working] =
-      await scenario.records.listUpdatedSince(everyFoundingSession);
+    const [working] = await scenario.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     if (working === undefined) throw new Error('Missing session');
     const unchanged = await triage.triage({
       state: working,
@@ -57,8 +58,9 @@ describe('Needs you owner lookup', () => {
       status: 'question',
       question: { text: 'Which?' },
     });
-    const [question] =
-      await scenario.records.listUpdatedSince(everyFoundingSession);
+    const [question] = await scenario.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     if (question === undefined) throw new Error('Missing session');
     const changed = await triage.triage({ state: question, transaction: null });
     expect(find).not.toHaveBeenCalled();
@@ -205,8 +207,9 @@ describe('Needs you triage session questions', () => {
       // SAFETY: the in-memory repositories ignore the transaction handle, so an empty object stands for it.
       const transaction = {} as DatabaseExecutor;
       await rig.scenario.hear({ seq: 1, status });
-      const [state] =
-        await rig.scenario.records.listUpdatedSince(everyFoundingSession);
+      const [state] = await rig.scenario.records.listUpdatedSince(
+        everyFoundingSessionFilter,
+      );
       if (state === undefined) throw new Error('Missing session');
 
       const outcome = await rig.triage.triage({ state, transaction });

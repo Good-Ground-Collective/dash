@@ -8,6 +8,7 @@ import { AgentSessionUsageTally } from '#src/agents/repositories/agent-session-u
 
 interface HeldSample extends AgentUsageSample {
   reportedBy: string;
+  workspaceId: string;
   updatedAt: Date;
 }
 
@@ -39,6 +40,7 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
         this.held.set(key, {
           ...sample,
           reportedBy: props.reportedBy,
+          workspaceId: props.workspaceId,
           updatedAt: new Date(),
         });
         changed.add(sample.sessionId);
@@ -51,6 +53,14 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
         sessionId,
       })),
     });
+  }
+
+  /** The workspaces the usage held for a session was recorded in, each named once. */
+  workspaceIdsFor(props: { sessionId: string }): string[] {
+    const held = [...this.held.values()].filter(
+      (sample) => sample.sessionId === props.sessionId,
+    );
+    return [...new Set(held.map((sample) => sample.workspaceId))];
   }
 
   async totalsFor(props: {

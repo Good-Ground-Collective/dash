@@ -6,7 +6,7 @@ import {
   bench,
   otherBench,
   sessionId,
-  everyFoundingSession,
+  everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
 
@@ -220,8 +220,9 @@ describe('POST /api/agents/:reporterName/heartbeats stopped responding', () => {
     'resolves the session’s stopped_responding item on a heartbeat from %s',
     async (_label, agentId) => {
       await served.heartbeat({ seq: 1 });
-      const [state] =
-        await served.records.listUpdatedSince(everyFoundingSession);
+      const [state] = await served.records.listUpdatedSince(
+        everyFoundingSessionFilter,
+      );
       await served.needsYouItems.open({
         reportedBy: state?.reportedBy ?? '',
         sessionId,

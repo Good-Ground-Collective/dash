@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import {
   AgentHeartbeatFixtures,
-  everyFoundingSession,
+  everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -93,9 +93,9 @@ describe('CallerCheckedAgentHeartbeats carrying the caller hue', () => {
       message,
     });
 
-    expect(await records.listUpdatedSince(everyFoundingSession)).toMatchObject([
-      { hue: 'rose' },
-    ]);
+    expect(
+      await records.listUpdatedSince(everyFoundingSessionFilter),
+    ).toMatchObject([{ hue: 'rose' }]);
     expect(announced).toMatchObject([
       {
         type: 'agent.session.updated',

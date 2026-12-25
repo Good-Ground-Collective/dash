@@ -21,7 +21,7 @@ const journalSchema = z.looseObject({
   entries: z.array(z.looseObject({ idx: z.number() })),
 });
 
-/** A database migrated to the step before agent sessions carried a workspace, holding what a bench and a since-revoked key reported. */
+/** A database migrated to the step before agent sessions carried a workspace. */
 class DeploymentBeforeSessionWorkspaces {
   readonly database: PostgresDatabase;
 
@@ -45,11 +45,18 @@ class DeploymentBeforeSessionWorkspaces {
     );
   }
 
-  /** Reports a session, its usage and a heartbeat from each of the bench, the revoked key and, for heartbeats, a deleted account. */
+  /** Stores what `storeReports` does, with the bench profiled in the bench’s workspace. */
   async report(): Promise<void> {
+    await this.storeReports();
+    await this.rows(
+      `insert into service_profile (principal_id, owner_user_id, bench_id, description, workspace_id) values ('${bench}', '${person}', 'studio-mac', 'Desk', '${benchWorkspace}')`,
+    );
+  }
+
+  /** Stores a session, its usage and a heartbeat from each of the bench, the revoked key and, for heartbeats, a deleted account. */
+  async storeReports(): Promise<void> {
     for (const statement of [
       `insert into "user" (id, name, email, kind) values ('${person}', 'Ada', 'ada@example.com', 'user'), ('${bench}', 'Bench', 'bench@service.invalid', 'service'), ('${revoked}', 'Old bench', 'old-bench@service.invalid', 'service')`,
-      `insert into service_profile (principal_id, owner_user_id, bench_id, description, workspace_id) values ('${bench}', '${person}', 'studio-mac', 'Desk', '${benchWorkspace}')`,
       `insert into agent_session (reported_by, session_id, reporter_name, harness, status, highest_seq, reported_at) values ('${bench}', 's', 'studio-mac', 'claude-code', 'working', 1, now()), ('${revoked}', 's', 'old-mac', 'claude-code', 'working', 1, now())`,
       `insert into agent_session_usage (reported_by, session_id, measure, series, start_time_unix_nano, time_unix_nano, value) values ('${bench}', 's', 'input_tokens', 'a', 1, 2, 3), ('${revoked}', 's', 'input_tokens', 'a', 1, 2, 3)`,
       `insert into agent_heartbeat (reported_by, reporter_name, session_id, seq, harness, status, emitted_at) values ('${bench}', 'studio-mac', 's', 1, 'claude-code', 'working', now()), ('${revoked}', 'old-mac', 's', 1, 'claude-code', 'working', now()), (null, 'gone-mac', 's', 2, 'claude-code', 'working', now())`,
@@ -98,6 +105,7 @@ class DeploymentBeforeSessionWorkspaces {
 const tables = ['agent_session', 'agent_session_usage', 'agent_heartbeat'];
 let founded: DeploymentBeforeSessionWorkspaces | undefined;
 let setUpSince: DeploymentBeforeSessionWorkspaces | undefined;
+let workspaceless: DeploymentBeforeSessionWorkspaces | undefined;
 
 beforeAll(async () => {
   if (databaseUrl === null) {
@@ -122,11 +130,19 @@ beforeAll(async () => {
   );
   await setUpSince.report();
   await setUpSince.upgrade();
+
+  workspaceless = await DeploymentBeforeSessionWorkspaces.start({
+    serverUrl: databaseUrl,
+    name: 'dash_test_session_workspace_migration_workspaceless',
+  });
+  await workspaceless.storeReports();
+  await workspaceless.upgrade();
 });
 
 afterAll(async () => {
   await founded?.database.close();
   await setUpSince?.database.close();
+  await workspaceless?.database.close();
 });
 
 describe.skipIf(databaseUrl === null)(
@@ -161,6 +177,18 @@ describe.skipIf(databaseUrl === null)(
           { reporter: revoked, workspace: firstWorkspace },
           ...reporterless,
         ]);
+      },
+    );
+
+    it.each(tables)(
+      'deletes %s rows where there is no workspace to put them in',
+      async (table) => {
+        await expect(
+          workspaceless?.rows('select id from workspace'),
+        ).resolves.toEqual([]);
+        await expect(
+          workspaceless?.rows(`select * from ${table}`),
+        ).resolves.toEqual([]);
       },
     );
 

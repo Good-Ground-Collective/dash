@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import {
   AgentHeartbeatFixtures,
-  everyFoundingSession,
+  everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -91,12 +91,16 @@ export class WatchdogScenario {
 
   /** When the first session row's liveness last changed. */
   async livenessChangedAt(): Promise<string | undefined> {
-    const [state] = await this.records.listUpdatedSince(everyFoundingSession);
+    const [state] = await this.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     return state?.livenessChangedAt;
   }
 
   async liveness(): Promise<string[]> {
-    const states = await this.records.listUpdatedSince(everyFoundingSession);
+    const states = await this.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     return states.map((state) => state.liveness);
   }
 }

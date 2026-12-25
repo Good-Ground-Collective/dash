@@ -29,8 +29,8 @@ export const agent: NewServiceAccount = {
   scopes: ['heartbeat:write'],
 };
 
-/** Lists every session the founding workspace's reporters have ever reported. */
-export const everyFoundingSession = {
+/** The `listUpdatedSince` filter matching every session the founding workspace's reporters have ever reported. */
+export const everyFoundingSessionFilter = {
   since: new Date(0),
   workspaceId: foundingWorkspaceId,
 };

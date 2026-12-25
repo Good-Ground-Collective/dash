@@ -1,4 +1,4 @@
-import { everyFoundingSession } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { everyFoundingSessionFilter } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
@@ -142,8 +142,9 @@ export class DbosWatchdogFixture {
 
   /** Each session's liveness, by session id. */
   async liveness(): Promise<Record<string, string>> {
-    const states =
-      await this.records.sessions.listUpdatedSince(everyFoundingSession);
+    const states = await this.records.sessions.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     return Object.fromEntries(
       states.map(({ sessionId, liveness }) => [sessionId, liveness]),
     );

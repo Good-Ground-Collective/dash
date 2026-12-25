@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import {
   sessionId,
-  everyFoundingSession,
+  everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
@@ -214,7 +214,9 @@ describe('PublishingAgentSessionWatchdog failures', () => {
 
     await expect(failing.sweepAfter(31)).rejects.toThrow(AggregateError);
 
-    const states = await failing.records.listUpdatedSince(everyFoundingSession);
+    const states = await failing.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     expect(
       states.map(({ sessionId: id, liveness }) => ({ id, liveness })),
     ).toEqual([

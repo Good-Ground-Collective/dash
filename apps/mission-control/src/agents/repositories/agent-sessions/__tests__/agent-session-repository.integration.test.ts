@@ -155,15 +155,15 @@ describe.skipIf(databaseUrl === null)(
         workspaceId: otherWorkspaceId,
       });
       const heartbeats = await database.database.orm.execute(
-        sql`select session_id, workspace_id from agent_heartbeat order by session_id`,
+        sql`select session_id as "sessionId", workspace_id as "workspaceId" from agent_heartbeat order by session_id`,
       );
 
       expect(listed).toMatchObject([
         { sessionId: 'in-b', workspaceId: otherWorkspaceId },
       ]);
       expect(heartbeats.rows).toEqual([
-        { session_id: 'in-a', workspace_id: foundingWorkspaceId },
-        { session_id: 'in-b', workspace_id: otherWorkspaceId },
+        { sessionId: 'in-a', workspaceId: foundingWorkspaceId },
+        { sessionId: 'in-b', workspaceId: otherWorkspaceId },
       ]);
     });
   },

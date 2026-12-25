@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import {
   AgentHeartbeatFixtures,
-  everyFoundingSession,
+  everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { ClaudeCodeMetricsFixtures } from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
@@ -258,7 +258,9 @@ export class AgentsHarness {
 
   /** Opens a `stopped_responding` item for the bench's session, as the watchdog does when it marks the session lost, and answers its id. */
   async loseSession(props: { sessionId: string }): Promise<string> {
-    const [state] = await this.records.listUpdatedSince(everyFoundingSession);
+    const [state] = await this.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     const item = await this.needsYouItems.open({
       reportedBy: state?.reportedBy ?? '',
       sessionId: props.sessionId,

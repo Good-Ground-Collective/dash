@@ -1,4 +1,4 @@
-import { everyFoundingSession } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { everyFoundingSessionFilter } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { sql } from 'drizzle-orm';
 import {
@@ -116,8 +116,9 @@ describe.skipIf(databaseUrl === null)(
         AgentRecordsDatabase.record({ sessionId: 'gone', seq: 2 }),
       );
 
-      const states =
-        await database.sessions.listUpdatedSince(everyFoundingSession);
+      const states = await database.sessions.listUpdatedSince(
+        everyFoundingSessionFilter,
+      );
       expect(states.map(({ liveness }) => liveness)).toEqual(['live']);
     });
   },
@@ -129,8 +130,9 @@ describe.skipIf(databaseUrl === null)(
     it('moves livenessChangedAt only when liveness changes', async () => {
       const database = AgentRecordsDatabase.required(store);
       const changedAt = async () => {
-        const [state] =
-          await database.sessions.listUpdatedSince(everyFoundingSession);
+        const [state] = await database.sessions.listUpdatedSince(
+          everyFoundingSessionFilter,
+        );
         return state?.livenessChangedAt ?? '';
       };
       await database.heartbeats.record(

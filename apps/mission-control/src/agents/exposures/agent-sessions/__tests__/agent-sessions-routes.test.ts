@@ -37,6 +37,33 @@ describe('GET /api/agents/sessions', () => {
       body: { code: 'SIGN_IN_REQUIRED' },
     });
   });
+
+  it('answers 409 to a person with no active workspace', async () => {
+    const cookie = await served.accounts.signIn({
+      email: 'grace@example.com',
+      inNoWorkspace: true,
+    });
+
+    const response = await served.sessions({ headers: { cookie } });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: { code: 'NO_ACTIVE_WORKSPACE' },
+    });
+  });
+
+  it('answers 409 to a person who has left their active workspace', async () => {
+    served.accounts.tables.workspaceMember.splice(0);
+
+    const response = await served.sessions({
+      headers: { cookie: served.cookie },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: { code: 'NO_ACTIVE_WORKSPACE' },
+    });
+  });
 });
 
 describe('GET /api/agents/sessions listing', () => {

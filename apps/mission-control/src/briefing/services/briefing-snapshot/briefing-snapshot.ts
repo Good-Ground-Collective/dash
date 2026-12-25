@@ -134,6 +134,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     const workspaceIds = new Set(
       props.principals.map((principal) => principal.workspaceId),
     );
+
     const states = await Promise.all(
       [...workspaceIds].map((workspaceId) =>
         this.sessions.listUpdatedSince({ since, workspaceId }),
