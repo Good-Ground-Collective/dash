@@ -4,13 +4,11 @@ import { z } from 'zod';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import { workspaceRolePermissions } from '#src/workspaces/definitions/workspace-roles/workspace-role-permissions.ts';
 import { WorkspaceRoutes } from '#src/workspaces/exposures/workspace-routes/workspace-routes.ts';
 import {
   DrizzleWorkspaceRepository,
   type WorkspaceRepository,
 } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
-import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 import {
   RoleBasedWorkspaceAuthorization,
   type WorkspaceAuthorization,
@@ -30,14 +28,8 @@ export class WorkspacesModule implements HttpModule {
   constructor(input: z.input<typeof workspacesModulePropsSchema>) {
     const props = workspacesModulePropsSchema.parse(input);
     this.workspaces = props.workspaces;
-    this.authorization = new RoleBasedWorkspaceAuthorization({
-      member: new SignedInMember(props),
-      roles: workspaceRolePermissions,
-    });
-    const routes = new WorkspaceRoutes({
-      ...props,
-      roles: workspaceRolePermissions,
-    });
+    this.authorization = new RoleBasedWorkspaceAuthorization(props);
+    const routes = new WorkspaceRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
     };

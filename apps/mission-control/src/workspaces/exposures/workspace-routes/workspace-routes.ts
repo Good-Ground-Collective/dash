@@ -12,7 +12,7 @@ import {
   activeWorkspaceChoiceSchema,
   myWorkspacesSchema,
 } from '#src/workspaces/contracts/workspace.ts';
-import type { WorkspaceRolePermissions } from '#src/workspaces/definitions/workspace-roles/workspace-role-permissions.ts';
+import { workspaceRolePermissions } from '#src/workspaces/definitions/workspace-roles/workspace-role-permissions.ts';
 import {
   WorkspaceNotFoundError,
   WorkspaceSignInRequiredError,
@@ -25,7 +25,6 @@ const workspaceRoutesPropsSchema = z.object({
     z.custom<
       Pick<WorkspaceRepository, 'listForPerson' | 'membership' | 'markUsed'>
     >(),
-  roles: z.custom<WorkspaceRolePermissions>(),
 });
 
 /**
@@ -42,14 +41,12 @@ export class WorkspaceRoutes {
     WorkspaceRepository,
     'listForPerson' | 'membership' | 'markUsed'
   >;
-  private readonly roles: WorkspaceRolePermissions;
   private readonly person: SignedInPerson;
 
   constructor(input: z.input<typeof workspaceRoutesPropsSchema>) {
     const props = workspaceRoutesPropsSchema.parse(input);
     this.identity = props.identity;
     this.workspaces = props.workspaces;
-    this.roles = props.roles;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -66,7 +63,9 @@ export class WorkspaceRoutes {
         return {
           workspaces: workspaces.map((workspace) => ({
             ...workspace,
-            permissions: [...this.roles.permissionsOf(workspace.role)],
+            permissions: [
+              ...workspaceRolePermissions.permissionsOf(workspace.role),
+            ],
           })),
           activeWorkspaceId: active?.id ?? null,
         };

@@ -1,60 +1,68 @@
-import type { FastifyRequest } from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
 
-import { workspaceRolePermissions } from '#src/workspaces/definitions/workspace-roles/workspace-role-permissions.ts';
-import type { ActiveMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { RoleBasedWorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
-const userId = crypto.randomUUID();
-const workspaceId = crypto.randomUUID();
-
-/** Names the same person, or nobody, whatever the request. */
-class FixedSignedInMember {
-  private readonly member: ActiveMember | null;
-
-  constructor(props: { member: ActiveMember | null }) {
-    this.member = props.member;
-  }
-
-  async of(): Promise<ActiveMember | null> {
-    return this.member;
-  }
-}
-
+/** The service over the auth harness, asked about real requests. */
 class Authorizations {
-  static over(member: ActiveMember | null): RoleBasedWorkspaceAuthorization {
-    return new RoleBasedWorkspaceAuthorization({
-      member: new FixedSignedInMember({ member }),
-      roles: workspaceRolePermissions,
+  readonly accounts = new ServiceAccountHarness();
+  private readonly authorization = new RoleBasedWorkspaceAuthorization({
+    identity: this.accounts.auth.identity,
+    workspaces: this.accounts.workspaces,
+  });
+
+  async requireToManageMembers(
+    cookie: string,
+  ): ReturnType<RoleBasedWorkspaceAuthorization['require']> {
+    return this.authorization.require({
+      request: await this.requestWith(cookie),
+      permission: 'members:manage',
     });
   }
-}
 
-/** SAFETY: the fixed member never reads the request. */
-const request = {} as FastifyRequest;
+  private async requestWith(cookie: string): Promise<FastifyRequest> {
+    const received: FastifyRequest[] = [];
+    const app = Fastify();
+    app.get('/', async (request) => {
+      received.push(request);
+      return {};
+    });
+    await app.inject({ method: 'GET', url: '/', headers: { cookie } });
+    await app.close();
+    const [request] = received;
+    if (request === undefined) {
+      throw new Error('The request never reached the route');
+    }
+    return request;
+  }
+}
 
 describe('WorkspaceAuthorization.require', () => {
   it('names the person and their workspace when their role holds the permission', async () => {
-    const authorization = Authorizations.over({
-      userId,
-      workspaceId,
-      role: 'owner',
-    });
+    const authorizations = new Authorizations();
+    const owner = await authorizations.accounts.signIn();
 
-    await expect(
-      authorization.require({ request, permission: 'members:manage' }),
-    ).resolves.toEqual({ userId, workspaceId });
+    await expect(authorizations.requireToManageMembers(owner)).resolves.toEqual(
+      {
+        userId: authorizations.accounts.personIdOf({
+          email: 'ada@example.com',
+        }),
+        workspaceId: foundingWorkspaceId,
+      },
+    );
   });
 
   it('answers 403 when the role lacks the permission', async () => {
-    const authorization = Authorizations.over({
-      userId,
-      workspaceId,
-      role: 'member',
+    const authorizations = new Authorizations();
+    await authorizations.accounts.signIn();
+    const member = await authorizations.accounts.signIn({
+      email: 'grace@example.com',
     });
 
     await expect(
-      authorization.require({ request, permission: 'members:manage' }),
+      authorizations.requireToManageMembers(member),
     ).rejects.toMatchObject({
       name: 'WorkspacePermissionDeniedError',
       statusCode: 403,
@@ -64,10 +72,7 @@ describe('WorkspaceAuthorization.require', () => {
 
   it('answers 401 without a member behind the request', async () => {
     await expect(
-      Authorizations.over(null).require({
-        request,
-        permission: 'members:manage',
-      }),
+      new Authorizations().requireToManageMembers(''),
     ).rejects.toMatchObject({
       name: 'WorkspaceSignInRequiredError',
       statusCode: 401,
