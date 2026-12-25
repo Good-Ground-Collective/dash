@@ -1,6 +1,6 @@
-import type { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
+import type { ObjectiveTabKeys } from '#lib/objectives/tabs/objective-tab-keys.ts';
 
-export type ObjectiveTabKey = (typeof ObjectiveTabs.KEYS)[number];
+export type ObjectiveTabKey = (typeof ObjectiveTabKeys.ALL)[number];
 
 /** One link of the Objective page's tab strip. */
 export interface ObjectiveTabLink {

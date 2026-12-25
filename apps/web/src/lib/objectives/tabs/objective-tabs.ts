@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ObjectiveTabKeys } from '#lib/objectives/tabs/objective-tab-keys.ts';
 import type {
   ObjectiveTabAddress,
   ObjectiveTabKey,
@@ -8,13 +9,7 @@ import { ObjectiveTabWording } from '#lib/objectives/tabs/objective-tab-wording.
 
 /** The Objective page's tabs, named by its `tab` query value so each has its own link. */
 export class ObjectiveTabs {
-  static readonly KEYS = [
-    'overview',
-    'mission',
-    'work',
-    'artifacts',
-    'notes',
-  ] as const;
+  static readonly KEYS = ObjectiveTabKeys.ALL;
   static readonly PARAM = 'tab';
 
   private static readonly TAB_PARAM = z
