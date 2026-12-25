@@ -8,6 +8,8 @@ import { ReviewPicksRoutes } from '#src/review-picks/exposures/review-picks-rout
 import {
   adaId,
   cartPull,
+  graceId,
+  graceWorkspaceId,
   nodeId,
   now,
   resetsAt,
@@ -23,16 +25,22 @@ import {
 } from '#src/review-picks/services/review-pick-reevaluation-throttle/review-pick-reevaluation-throttle.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 class ReadablePulls implements Pick<PullDetailsRepository, 'pullRequestFor'> {
-  asked: { connectedBy: string; nodeId: string }[] = [];
+  asked: { workspaceId: string; userId: string; nodeId: string }[] = [];
 
   async pullRequestFor(props: {
-    connectedBy: string;
+    workspaceId: string;
+    userId: string;
     nodeId: string;
   }): Promise<PullRequestTarget | null> {
     this.asked.push(props);
-    return props.connectedBy === adaId && props.nodeId === nodeId
+    return props.workspaceId === foundingWorkspaceId && props.nodeId === nodeId
       ? cartPull
       : null;
   }
@@ -82,12 +90,14 @@ class FlippableBudget implements ReviewPickBudget {
 class RecordingReruns {
   readonly asked: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     headSha: string;
   }[] = [];
 
   async rerun(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     headSha: string;
   }): Promise<void> {
@@ -95,12 +105,27 @@ class RecordingReruns {
   }
 }
 
+/** The workspace each person's session is in: Ada's reaches the cart pull request and Grace's doesn't. */
+const homeWorkspaces = new Map([
+  [adaId, foundingWorkspaceId],
+  [graceId, graceWorkspaceId],
+]);
+
 export class ServedReviewPicks {
   readonly pulls = new ReadablePulls();
   readonly budget = new FlippableBudget();
   readonly pickSets = new CountedPickSets();
   readonly throttle: CountedThrottle;
   readonly reruns = new RecordingReruns();
+  private readonly members: MemoryMemberRow[] = [...homeWorkspaces].map(
+    ([userId, workspaceId]) => ({
+      userId,
+      workspaceId,
+      role: 'owner',
+      lastUsedAt: null,
+      createdAt: now,
+    }),
+  );
   private app: ZodFastifyInstance | undefined;
   private readonly props: { configured: boolean; perPerson: number };
 
@@ -122,6 +147,7 @@ export class ServedReviewPicks {
       pullDetails: this.pulls,
       workflows: this.reruns,
       throttle: this.throttle,
+      workspaces: new InMemoryWorkspaces({ members: this.members }),
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {
           const userId = /session=(?<id>[\w-]+)/u.exec(
@@ -133,7 +159,7 @@ export class ServedReviewPicks {
                 principalId: userId,
                 kind: 'user',
                 expiresAt: now,
-                workspaceId: null,
+                workspaceId: homeWorkspaces.get(userId) ?? null,
               };
         },
       },
@@ -154,6 +180,11 @@ export class ServedReviewPicks {
       ],
     }).build();
     return this.app;
+  }
+
+  /** Takes Ada out of the workspace her session names. */
+  removeAda(): void {
+    this.members.splice(0, 1);
   }
 
   async get(url: string, userId: string | null = adaId) {

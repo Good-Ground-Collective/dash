@@ -1,7 +1,4 @@
-import type { FastifyRequest } from 'fastify';
-
-import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
 import {
   ticketLinkConnectionParamsSchema,
   ticketLinkRuleDraftSchema,
@@ -9,24 +6,20 @@ import {
   ticketLinkRulesSchema,
 } from '#src/github-feed/contracts/ticket-link-rule/ticket-link-rule.ts';
 import type { TicketLinkRuleLists } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-lists.ts';
-import { TicketLinkSignInRequiredError } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-list-errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const ticketLinksPath =
   '/integrations/github/connections/:connectionId/ticket-links';
 
-/** List, add and remove the ticket link rules of one GitHub connection, for the person who made it. Anyone else gets the answer for a connection that does not exist. */
+/** List, add and remove the ticket link rules of one GitHub connection, of the active workspace: every member reads them, and those who may manage connections change them. A connection of another workspace gets the answer for one that does not exist. */
 export class TicketLinkRuleRoutes {
   private readonly lists: TicketLinkRuleLists;
-  private readonly person: SignedInPerson;
+  private readonly access: ConnectionAccess;
 
-  constructor(props: {
-    lists: TicketLinkRuleLists;
-    identity: Pick<Identity, 'session'>;
-  }) {
+  constructor(props: { lists: TicketLinkRuleLists; access: ConnectionAccess }) {
     this.lists = props.lists;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.access = props.access;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -36,11 +29,13 @@ export class TicketLinkRuleRoutes {
     app.get(
       ticketLinksPath,
       { schema: { params, response } },
-      async (request) =>
-        this.lists.read({
-          userId: await this.signedIn(request),
+      async (request) => {
+        const { workspaceId } = await this.access.reader(request);
+        return this.lists.read({
+          workspaceId,
           connectionId: request.params.connectionId,
-        }),
+        });
+      },
     );
 
     app.post(
@@ -53,14 +48,16 @@ export class TicketLinkRuleRoutes {
           response: { 201: ticketLinkRulesSchema },
         },
       },
-      async (request, reply) =>
-        reply.code(201).send(
+      async (request, reply) => {
+        const { workspaceId } = await this.access.manager(request);
+        return reply.code(201).send(
           await this.lists.add({
-            userId: await this.signedIn(request),
+            workspaceId,
             connectionId: request.params.connectionId,
             ...request.body,
           }),
-        ),
+        );
+      },
     );
 
     app.delete(
@@ -69,20 +66,14 @@ export class TicketLinkRuleRoutes {
         config: RouteWrites.browser(),
         schema: { params: ticketLinkRuleParamsSchema, response },
       },
-      async (request) =>
-        this.lists.remove({
-          userId: await this.signedIn(request),
+      async (request) => {
+        const { workspaceId } = await this.access.manager(request);
+        return this.lists.remove({
+          workspaceId,
           connectionId: request.params.connectionId,
           ruleId: request.params.ruleId,
-        }),
+        });
+      },
     );
-  }
-
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
-      throw new TicketLinkSignInRequiredError();
-    }
-    return userId;
   }
 }

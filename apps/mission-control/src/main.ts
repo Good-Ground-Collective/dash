@@ -90,7 +90,7 @@ const githubRecords = new DrizzleGithubRecordReader({ database });
 const liveEvents = new InProcessLiveEvents();
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
-  identity: auth.identity,
+  ...workspaces.guards(),
   linkedAccounts,
   reader: githubRecords,
   ...GithubFeedModule.storedIn({ database }),
@@ -248,7 +248,7 @@ const reviewPicks = ReviewPicksModule.on({
   config,
   liveEvents,
   feed: githubFeed,
-  identity: auth.identity,
+  ...workspaces.guards(),
 });
 
 const agentProfiles = AgentProfilesModule.on({

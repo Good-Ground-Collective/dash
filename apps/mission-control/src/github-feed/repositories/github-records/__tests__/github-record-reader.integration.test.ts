@@ -9,7 +9,11 @@ import {
 } from 'vitest';
 
 import {
+  adaId,
   fixedNow,
+  graceId,
+  graceWorkspaceId,
+  guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
@@ -18,6 +22,7 @@ import {
   later,
   merged,
 } from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -217,6 +222,34 @@ describe.skipIf(databaseUrl === null)(
         .toSorted();
       expect(openRequested.length).toBeGreaterThan(0);
       expect(ids).toEqual(openRequested);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader records of a workspace',
+  () => {
+    it('lists every connection of the workspace with who made it, and none of another workspace’s', async () => {
+      const database = GithubRecordsDatabase.required(store);
+      await database.addGrace();
+      const colleagues = await database.addGracesConnection();
+      const elsewhere = await database.addGracesConnection({ elsewhere: true });
+
+      const founding = await database.reader.recordsFor({
+        workspaceId: foundingWorkspaceId,
+      });
+      const other = await database.reader.recordsFor({
+        workspaceId: graceWorkspaceId,
+      });
+
+      expect(
+        Object.fromEntries(
+          founding.map((read) => [read.connectionId, read.connectedBy]),
+        ),
+      ).toEqual({ [ownedId]: adaId, [guestId]: adaId, [colleagues]: graceId });
+      expect(other.map(({ connectionId }) => connectionId)).toEqual([
+        elsewhere,
+      ]);
     });
   },
 );

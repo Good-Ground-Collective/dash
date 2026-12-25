@@ -21,8 +21,9 @@ export interface PullDiffRead {
 }
 
 export interface PullDiffReader {
-  /** Reads at most `maxBytes` of patch text. Rejects as `PullDetailsReader` does: `PullRequestUnknownError` for a pull request outside the person's connections or one GitHub no longer has, `PullRequestForbiddenError`, `PullRequestRateLimitedError`, `PullRequestUnavailableError`, and the guest token errors when a guest connection's token can't be used. */
+  /** Reads at most `maxBytes` of patch text. Rejects as `PullDetailsReader` does: `PullRequestUnknownError` for a pull request outside the workspace's connections or one GitHub no longer has, `PullRequestForbiddenError`, `PullRequestRateLimitedError`, `PullRequestUnavailableError`, and the guest token errors when a guest connection's token can't be used. */
   read(props: {
+    workspaceId: string;
     userId: string;
     nodeId: string;
     maxBytes: number;
@@ -46,9 +47,9 @@ const registryPullDiffReaderPropsSchema = z.object({
 });
 
 /**
- * A pull request's diff, read from GitHub on demand. Only pull requests one of the person's
- * own unsuspended connections reaches are read, through an owned connection when one reaches
- * it and otherwise through the guest token. Nothing is held between reads, since a picker
+ * A pull request's diff, read from GitHub on demand. Only pull requests one of the workspace's
+ * unsuspended connections reaches are read, through the reader's own connection when one
+ * reaches it and otherwise an owned one first. Nothing is held between reads, since a picker
  * reads each pull request once per run; callers pin the diff to its own
  * `headSha`, the provider's, and not to the stored `headSha` of the target they get back.
  */
@@ -70,12 +71,14 @@ export class RegistryPullDiffReader implements PullDiffReader {
   }
 
   async read(props: {
+    workspaceId: string;
     userId: string;
     nodeId: string;
     maxBytes: number;
   }): Promise<PullDiffRead> {
     const target = await this.targets.pullRequestFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
+      userId: props.userId,
       nodeId: props.nodeId,
     });
     if (target === null) {

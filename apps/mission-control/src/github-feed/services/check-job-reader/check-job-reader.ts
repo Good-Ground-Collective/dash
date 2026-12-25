@@ -20,8 +20,8 @@ import {
 } from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
 
 export interface CheckJobReader {
-  /** Rejects with `CheckJobUnknownError` for a job outside the person's connections, `CheckLogsForbiddenError` when the App may not read it, and `CheckLogsRateLimitedError` when GitHub is limiting the App. */
-  read(props: { userId: string; jobId: number }): Promise<CheckJobReport>;
+  /** Rejects with `CheckJobUnknownError` for a job outside the workspace's connections, `CheckLogsForbiddenError` when the App may not read it, and `CheckLogsRateLimitedError` when GitHub is limiting the App. */
+  read(props: { workspaceId: string; jobId: number }): Promise<CheckJobReport>;
 }
 
 const installedCheckJobReaderPropsSchema = z.object({
@@ -34,7 +34,7 @@ const installedCheckJobReaderPropsSchema = z.object({
 
 /**
  * A failing check's Actions job, read from GitHub when someone opens it. Only jobs of a
- * repository one of the person's own connections reads are read, with that connection's
+ * repository one of the workspace's connections reads are read, with that connection's
  * installation, and every request is checked that way even when the report is already held.
  * A report whose failing step has no log excerpt is held for one minute only: reopening the
  * check within that minute does not repeat GitHub's reads, and a step log GitHub publishes
@@ -52,11 +52,11 @@ export class InstalledCheckJobReader implements CheckJobReader {
   }
 
   async read(props: {
-    userId: string;
+    workspaceId: string;
     jobId: number;
   }): Promise<CheckJobReport> {
     const target = await this.jobs.checkJobFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
       jobId: props.jobId,
     });
     if (target === null || this.logs === null) {

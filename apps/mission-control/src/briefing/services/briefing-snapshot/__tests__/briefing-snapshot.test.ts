@@ -2,19 +2,30 @@ import { describe, expect, it } from 'vitest';
 
 import {
   StockedWorld,
-  studioId,
   nobodyId,
 } from '#src/briefing/__tests__/support/stocked/stocked-world.ts';
+import {
+  stockedAgents,
+  stockedBenches,
+} from '#src/briefing/__tests__/support/stocked/stocked-agent-sections.ts';
+import {
+  elsewhere,
+  elsewhereActivity,
+  elsewhereConnection,
+} from '#src/briefing/__tests__/support/stocked/second-workspace-github.ts';
+import { forbiddenInSnapshot } from '#src/briefing/__tests__/support/stocked/forbidden-in-snapshot.ts';
 import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agent-sessions.ts';
 import {
   BriefingWorld,
   briefedPersonId,
+  otherPersonId,
   syncedAt,
 } from '#src/briefing/__tests__/support/briefing-world.ts';
 import { briefingSnapshotSchema } from '#src/briefing/contracts/briefing-snapshot.ts';
 import { briefingLimits } from '#src/briefing/definitions/briefing-limits/briefing-limits.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('briefingSnapshotSchema links', () => {
   it.each([
@@ -23,9 +34,7 @@ describe('briefingSnapshotSchema links', () => {
     ['data:text/html,<script>alert(1)</script>', false],
   ])('parses an item link of %s: %s', async (url, accepted) => {
     const world = await StockedWorld.build();
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
     const parsed = briefingSnapshotSchema.safeParse({
       ...digest,
@@ -40,9 +49,7 @@ describe('SourcedBriefingSnapshot assembly', () => {
   it('assembles every section for the person, parsing against the schema', async () => {
     const world = await StockedWorld.build();
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
     expect(briefingSnapshotSchema.safeParse(digest).success).toBe(true);
     expect(digest.takenAt).toBe('2026-11-26T12:00:00.000Z');
@@ -116,9 +123,7 @@ describe('SourcedBriefingSnapshot connection staleness', () => {
     const world = new BriefingWorld();
     world.github.add(GithubFeedFixtures.target());
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
     expect(digest.connections).toMatchObject([
       { lastSyncedAt: null, stale: true },
@@ -130,9 +135,7 @@ describe('SourcedBriefingSnapshot refs', () => {
   it('gives every item a unique ref and its URL where one exists', async () => {
     const world = await StockedWorld.build();
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
     const items = [
       ...digest.objectives,
@@ -170,46 +173,10 @@ describe('SourcedBriefingSnapshot agents', () => {
   it('reads agents from the person’s service accounts and benches from their latest session', async () => {
     const world = await StockedWorld.build();
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
-    expect(digest.agents).toEqual([
-      {
-        ref: 'ag1',
-        agentName: 'studio-mac',
-        harness: 'claude-code',
-        benchId: 'studio-mac',
-        status: 'question',
-        summary: 'Fixing the flaky sync test',
-        question: 'Which database should the sync use?',
-        error: null,
-        repository: 'acme/app',
-        branch: 'fix-sync',
-        subagents: 1,
-        lastHeartbeatAt: '2026-11-26T11:45:00.000Z',
-      },
-      expect.objectContaining({
-        ref: 'ag2',
-        agentName: 'ci-reviewer',
-        status: 'error',
-        error: { kind: 'tool', message: 'The test run exited with 1' },
-      }),
-    ]);
-    expect(digest.benches).toEqual([
-      {
-        ref: 'bn1',
-        benchId: 'studio-mac',
-        description: 'The studio-mac desk',
-        lastHeartbeatAt: '2026-11-26T11:45:00.000Z',
-      },
-      {
-        ref: 'bn2',
-        benchId: 'quiet-mac',
-        description: 'The quiet-mac desk',
-        lastHeartbeatAt: null,
-      },
-    ]);
+    expect(digest.agents).toEqual(stockedAgents);
+    expect(digest.benches).toEqual(stockedBenches);
   });
 });
 
@@ -231,9 +198,7 @@ describe('SourcedBriefingSnapshot benches over the cap', () => {
       }),
     );
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
     expect(digest.counts.benches).toBe(total);
     expect(digest.benches).toHaveLength(briefingLimits.benches);
@@ -250,28 +215,10 @@ describe('SourcedBriefingSnapshot secrets', () => {
   it('leaves out secrets and personal data', async () => {
     const world = await StockedWorld.build();
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
     const serialized = JSON.stringify(digest);
-    for (const forbidden of [
-      /dash_live_/,
-      /dash_dev_/,
-      /sealed/i,
-      /svc-/,
-      /service\.invalid/,
-      /@/,
-      /heartbeat:write/,
-      /telemetry:write/,
-      /secret-option-description/,
-      /\/Users\/ada/,
-      /sha\d/,
-      /headSha/,
-      /connectionId/,
-      new RegExp(studioId),
-      new RegExp('10000000-0000-4000-8000-000000000001'),
-    ]) {
+    for (const forbidden of forbiddenInSnapshot) {
       expect(serialized).not.toMatch(forbidden);
     }
   });
@@ -279,9 +226,7 @@ describe('SourcedBriefingSnapshot secrets', () => {
   it('shows a person with nothing stored an empty snapshot', async () => {
     const world = await StockedWorld.build();
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: nobodyId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest(nobodyId);
 
     expect(digest.objectives).toEqual([]);
     expect(digest.connections).toEqual([]);
@@ -294,9 +239,7 @@ describe('SourcedBriefingSnapshot since the last briefing', () => {
   it('looks back 24 hours when the person has no earlier briefing', async () => {
     const world = await StockedWorld.build();
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.digest();
 
     expect(digest.sinceLastBriefing).toMatchObject({
       since: '2026-11-25T12:00:00.000Z',
@@ -330,5 +273,74 @@ describe('SourcedBriefingSnapshot since the last briefing', () => {
       initiativeTitle: 'Launch',
     });
     expect(briefingSnapshotSchema.safeParse(digest).success).toBe(true);
+  });
+});
+
+describe('SourcedBriefingSnapshot GitHub work across workspaces', () => {
+  it('shows a person who connected nothing their workspace’s connection, with none of its work counted as theirs', async () => {
+    const world = await new BriefingWorld().storeGithub();
+    world.join(foundingWorkspaceId, otherPersonId);
+
+    const digest = await world.digest(otherPersonId);
+
+    expect(digest.connections).toMatchObject([
+      { source: 'github', accountLogin: 'acme' },
+    ]);
+    expect(digest.github.failedRuns.map(({ runNumber }) => runNumber)).toEqual([
+      9,
+    ]);
+    expect(digest.counts).toMatchObject({
+      failedRuns: 1,
+      reviewRequests: 0,
+      myPullRequests: 0,
+      assignedIssues: 0,
+    });
+  });
+
+  it('holds the GitHub work of both workspaces of a person in two', async () => {
+    const world = await new BriefingWorld().storeGithub();
+    world.join(elsewhere);
+    await world.storeGithub(elsewhereActivity, elsewhereConnection);
+
+    const digest = await world.digest();
+
+    const { reviewRequests, myPullRequests } = digest.github;
+    expect(reviewRequests.map(({ number }) => number).toSorted()).toEqual([
+      1, 3,
+    ]);
+    expect(myPullRequests.map(({ number }) => number).toSorted()).toEqual([
+      2, 4,
+    ]);
+    expect(digest.connections).toHaveLength(2);
+  });
+
+  it('counts a failed run once when a colleague’s connection also saw it', async () => {
+    const world = await new BriefingWorld().storeGithub();
+    await world.storeGithub(GithubFeedFixtures.activity(), {
+      connectionId: elsewhereConnection.connectionId,
+      connectedBy: otherPersonId,
+    });
+
+    const digest = await world.digest();
+
+    expect(digest.connections).toHaveLength(2);
+    expect(digest.counts).toMatchObject({ failedRuns: 1, reviewRequests: 1 });
+  });
+
+  it('holds nothing of a workspace the person does not belong to', async () => {
+    const world = await new BriefingWorld().storeGithub(
+      elsewhereActivity,
+      elsewhereConnection,
+    );
+
+    const digest = await world.digest();
+
+    expect(digest.connections).toEqual([]);
+    expect(digest.counts).toMatchObject({
+      failedRuns: 0,
+      reviewRequests: 0,
+      myPullRequests: 0,
+      assignedIssues: 0,
+    });
   });
 });

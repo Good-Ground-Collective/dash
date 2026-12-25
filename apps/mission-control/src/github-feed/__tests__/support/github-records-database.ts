@@ -9,6 +9,8 @@ import {
 } from '#src/connections/repositories/connections/connections-table.ts';
 import {
   adaId,
+  graceId,
+  graceWorkspaceId,
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -18,6 +20,7 @@ import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-fol
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
@@ -98,6 +101,42 @@ export class GithubRecordsDatabase {
         archived: true,
       },
     ]);
+  }
+
+  /** Adds Grace, who has no connection of her own. */
+  async addGrace(): Promise<void> {
+    const orm = this.database.orm;
+    await orm.delete(userTable).where(eq(userTable.id, graceId));
+    await orm
+      .insert(userTable)
+      .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
+  }
+
+  /** A connection Grace made: an owned one when it has an installation and a guest one otherwise, in the founding workspace unless it is `elsewhere`. Answers its id. */
+  async addGracesConnection(
+    props: { installationId?: string; elsewhere?: boolean } = {},
+  ): Promise<string> {
+    const login = `graces-${crypto.randomUUID()}`;
+    const row = {
+      workspaceId:
+        props.elsewhere === true ? graceWorkspaceId : foundingWorkspaceId,
+      provider: 'github' as const,
+      accountExternalId: login,
+      accountLogin: login,
+      accountKind: 'organization' as const,
+      accountUrl: `https://github.com/${login}`,
+      connectedBy: graceId,
+    };
+    if (props.installationId === undefined) {
+      return SeededConnection.in(this.database, { ...row, kind: 'guest' });
+    }
+    return SeededConnection.in(this.database, {
+      ...row,
+      kind: 'owned',
+      installationId: props.installationId,
+      settingsUrl: `https://github.com/organizations/${login}/settings/installations`,
+      repositorySelection: 'all',
+    });
   }
 
   async close(): Promise<void> {

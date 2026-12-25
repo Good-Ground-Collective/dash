@@ -1,22 +1,11 @@
-/** Fastify answers with `statusCode` and `code`. */
-export class TicketLinkSignInRequiredError extends Error {
-  override name = 'TicketLinkSignInRequiredError';
-  readonly statusCode = 401;
-  readonly code = 'SIGN_IN_REQUIRED';
-
-  constructor() {
-    super('Sign in to Dash as a person to choose your ticket links.');
-  }
-}
-
-/** Fastify answers with `statusCode` and `code`. The connection does not exist or someone else made it, and the answer is the same either way. */
+/** Fastify answers with `statusCode` and `code`. The connection does not exist or belongs to another workspace, and the answer is the same either way. */
 export class TicketLinkConnectionUnknownError extends Error {
   override name = 'TicketLinkConnectionUnknownError';
   readonly statusCode = 404;
   readonly code = 'CONNECTION_NOT_FOUND';
 
   constructor(props: { connectionId: string }) {
-    super(`You have no GitHub connection ${props.connectionId}`);
+    super(`This workspace has no GitHub connection ${props.connectionId}`);
   }
 }
 

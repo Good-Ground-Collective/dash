@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  adaId,
   GithubFeedFixtures,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -102,6 +103,7 @@ class Views {
       kind: 'owned',
       accountLogin: 'acme',
       accountKind: 'organization',
+      connectedBy: adaId,
       viewerLogin: 'ada',
       lastSyncedAt: '2026-11-26T12:00:00.000Z',
       lastError: null,

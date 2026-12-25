@@ -6,6 +6,7 @@ import {
   ReconcileOutsideWorkflowError,
 } from '#src/github-feed/errors.ts';
 import type { GithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { SteppedGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/stepped-github-feed-announcement.ts';
 import { GithubReconcileLog } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-log.ts';
 import { githubReconcileWorkflowsPropsSchema } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows-props.ts';
 import type { GithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
@@ -100,7 +101,9 @@ export class GithubReconcileWorkflows
     const parsed = githubReconcileWorkflowsPropsSchema.parse(props);
     this.reconcile = parsed.reconcile;
     this.syncRequests = parsed.syncRequests;
-    this.announcement = parsed.announcement;
+    this.announcement = new SteppedGithubFeedAnnouncement({
+      announcement: parsed.announcement,
+    });
     this.reviewRequestReport = new SteppedReviewRequestReport({
       reconcile: parsed.reconcile,
       watch: parsed.reviewRequests,
@@ -182,7 +185,7 @@ export class GithubReconcileWorkflows
           { ...readStepRetries, name: 'githubSyncConnection' },
         );
         GithubReconcileLog.read({ connectionId, outcome });
-        this.announcement.announce({ connectionId, outcome });
+        await this.announcement.announce({ connectionId, outcome });
 
         const readWorkflowId = DBOS.workflowID;
         if (readWorkflowId === undefined) {
@@ -197,6 +200,7 @@ export class GithubReconcileWorkflows
           await this.reviewRequestReport.after({
             connectionId,
             userId: outcome.connectedBy,
+            workspaceId: outcome.workspaceId,
           });
         }
       },

@@ -9,8 +9,8 @@ const recordedGithubWorkCountsPropsSchema = z.object({
 
 /** How much GitHub work of kinds Needs you once raised, and no longer does, was read. */
 export interface GithubWorkCounts {
-  /** The pull requests that asked the person for a review, and the person's own open pull requests with a failing check, that were updated since `since`, as the last reads of their connections left them. */
-  since(props: { userId: string; since: Date }): Promise<{
+  /** The pull requests that asked the person for a review, and the person's own open pull requests with a failing check, that were updated since `since`, as the last reads of the workspace's connections left them. */
+  since(props: { userId: string; workspaceId: string; since: Date }): Promise<{
     reviewRequests: number;
     failingOwnPullRequests: number;
   }>;
@@ -23,12 +23,17 @@ export class RecordedGithubWorkCounts implements GithubWorkCounts {
     this.reader = recordedGithubWorkCountsPropsSchema.parse(props).reader;
   }
 
-  async since(props: { userId: string; since: Date }): Promise<{
+  async since(props: {
+    userId: string;
+    workspaceId: string;
+    since: Date;
+  }): Promise<{
     reviewRequests: number;
     failingOwnPullRequests: number;
   }> {
     const feed = GithubFeedAssembly.assemble(
-      await this.reader.recordsFor({ connectedBy: props.userId }),
+      await this.reader.recordsFor({ workspaceId: props.workspaceId }),
+      { readerUserId: props.userId },
     );
     const recent = ({ updatedAt }: { updatedAt: string }): boolean =>
       new Date(updatedAt).getTime() >= props.since.getTime();

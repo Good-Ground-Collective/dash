@@ -18,7 +18,10 @@ import { BriefingFit } from '#src/briefing/services/briefing-fit/briefing-fit.ts
 import { BriefingGithubSections } from '#src/briefing/services/briefing-github-sections/briefing-github-sections.ts';
 import { BriefingObjectiveSections } from '#src/briefing/services/briefing-objective-sections/briefing-objective-sections.ts';
 import { BriefingText } from '#src/briefing/services/briefing-text/briefing-text.ts';
-import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
+import type {
+  ConnectionRecords,
+  GithubRecordReader,
+} from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 import { DistinctObjectives } from '#src/objectives/definitions/distinct-objectives/distinct-objectives.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
@@ -57,9 +60,10 @@ interface ConnectionRead {
 /**
  * The snapshot the briefing writer reads, built from the same readers and assemblies the
  * objectives, GitHub feed and agent sessions endpoints use, so it holds nothing they don't.
- * Objectives, agents and benches are those of every workspace the person belongs to, an objective
- * several of them hold appearing once. Agents and benches are those of its service accounts,
- * with the sessions those accounts reported in the last 24 hours.
+ * Objectives and GitHub work are those of the connections of every workspace the person belongs to:
+ * an objective several of them hold appears once, and only the GitHub connections they made
+ * themselves count as theirs. Agents and benches are those of the service accounts in those
+ * workspaces, with the sessions those accounts reported in the last 24 hours.
  * `counts` report each source before trimming.
  */
 export class SourcedBriefingSnapshot implements BriefingSnapshot {
@@ -95,7 +99,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
       await Promise.all([
         this.objectivesOf(workspaceIds),
         this.overlays.listFor({ userId }),
-        this.github.recordsFor({ connectedBy: userId }),
+        this.githubRecordsOf(workspaceIds),
         this.principalsOf(workspaceIds),
       ]);
     const states = await this.sessionStatesOf({ principals, now });
@@ -106,7 +110,9 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
       statuses: ['active'],
       now,
     });
-    const feed = GithubFeedAssembly.assemble(githubRecords);
+    const feed = GithubFeedAssembly.assemble(githubRecords, {
+      readerUserId: userId,
+    });
     const sessions = BriefingAgentSections.sessionsOf({ states, principals });
 
     const draft: BriefingDraft = {
@@ -155,6 +161,17 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
             Number(left.lastError !== null) - Number(right.lastError !== null),
         ),
     );
+  }
+
+  private async githubRecordsOf(
+    workspaceIds: readonly string[],
+  ): Promise<ConnectionRecords[]> {
+    const records = await Promise.all(
+      workspaceIds.map((workspaceId) =>
+        this.github.recordsFor({ workspaceId }),
+      ),
+    );
+    return records.flat();
   }
 
   private async principalsOf(

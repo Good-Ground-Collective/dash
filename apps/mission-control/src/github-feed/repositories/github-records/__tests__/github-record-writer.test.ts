@@ -10,7 +10,6 @@ import {
 } from 'vitest';
 
 import {
-  adaId,
   fixedNow,
   GithubFeedFixtures,
   ownedId,
@@ -18,6 +17,7 @@ import {
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { githubSyncTable } from '#src/github-feed/repositories/github-records/github-records-table.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const later = new Date(fixedNow.getTime() + 15 * 60_000);
@@ -38,9 +38,7 @@ class Stored {
   static async owned() {
     const [owned] = await GithubRecordsDatabase.required(
       store,
-    ).reader.recordsFor({
-      connectedBy: adaId,
-    });
+    ).reader.recordsFor({ workspaceId: foundingWorkspaceId });
     return owned;
   }
 }

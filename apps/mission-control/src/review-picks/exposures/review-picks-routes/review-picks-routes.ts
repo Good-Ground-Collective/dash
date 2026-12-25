@@ -27,6 +27,11 @@ import type { ReviewPickWorkflows } from '#src/review-picks/services/review-pick
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -41,6 +46,7 @@ const reviewPicksRoutesPropsSchema = z.object({
   workflows: z.custom<Pick<ReviewPickWorkflows, 'rerun'>>(),
   throttle: z.custom<ReviewPickReevaluationThrottle>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 const reviewPicksParamsSchema = z.object({
@@ -52,8 +58,8 @@ const reviewPicksParamsSchema = z.object({
 });
 
 /**
- * The lines picked for a pull request, for the person reading it. Every route first checks the
- * person's own connections reach the pull request, because one pick set is shared by everyone
+ * The lines picked for a pull request, for the person reading it. Both pull request routes first
+ * check the connections of the person's active workspace reach the pull request, because one pick set is shared by everyone
  * who can read it. `GET /review-picks/:pullId` returns the latest set with where the budget
  * for picking stands, `GET /review-picks/budget` returns only that budget for Settings, which has
  * no pull request to name, and `POST /review-picks/:pullId/re-evaluate` queues a new run through the
@@ -68,6 +74,7 @@ export class ReviewPicksRoutes {
   private readonly workflows: Pick<ReviewPickWorkflows, 'rerun'>;
   private readonly throttle: ReviewPickReevaluationThrottle;
   private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof reviewPicksRoutesPropsSchema>) {
     const props = reviewPicksRoutesPropsSchema.parse(input);
@@ -78,6 +85,7 @@ export class ReviewPicksRoutes {
     this.workflows = props.workflows;
     this.throttle = props.throttle;
     this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -99,8 +107,9 @@ export class ReviewPicksRoutes {
         },
       },
       async (request) => {
-        const userId = await this.signedIn(request);
+        const { userId, workspaceId } = await this.member(request);
         const target = await this.readable({
+          workspaceId,
           userId,
           nodeId: request.params.pullId,
         });
@@ -119,10 +128,10 @@ export class ReviewPicksRoutes {
       },
       async (request, reply) => {
         try {
-          const userId = await this.signedIn(request);
+          const { userId, workspaceId } = await this.member(request);
           const nodeId = request.params.pullId;
-          const target = await this.readable({ userId, nodeId });
-          await this.reevaluate({ userId, nodeId, target });
+          const target = await this.readable({ workspaceId, userId, nodeId });
+          await this.reevaluate({ userId, workspaceId, nodeId, target });
           return await reply.code(202).send({ status: 'queued' });
         } catch (error) {
           return ReviewPicksRoutes.refusal({ error, reply });
@@ -133,6 +142,7 @@ export class ReviewPicksRoutes {
 
   private async reevaluate(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     target: PullRequestTarget;
   }): Promise<void> {
@@ -148,6 +158,7 @@ export class ReviewPicksRoutes {
 
     await this.workflows.rerun({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       nodeId: props.nodeId,
       headSha: props.target.headSha,
     });
@@ -219,17 +230,27 @@ export class ReviewPicksRoutes {
   }
 
   private async readable(props: {
+    workspaceId: string;
     userId: string;
     nodeId: string;
   }): Promise<PullRequestTarget> {
     const target = await this.pullDetails.pullRequestFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
+      userId: props.userId,
       nodeId: props.nodeId,
     });
     if (target === null) {
       throw new ReviewPicksPullRequestUnknownError({ id: props.nodeId });
     }
     return target;
+  }
+
+  private async member(request: FastifyRequest): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
+      throw new ReviewPicksSignInRequiredError();
+    }
+    return member;
   }
 
   private async signedIn(request: FastifyRequest): Promise<string> {

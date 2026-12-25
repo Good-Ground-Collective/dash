@@ -21,6 +21,7 @@ import { GithubReconcileWorkflows } from '#src/github-feed/services/github-recon
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 class RecordingReconcile implements GithubReconcile {
   readonly synced: string[] = [];
@@ -43,7 +44,11 @@ class RecordingReconcile implements GithubReconcile {
 
   async syncConnection(props: { connectionId: string }): Promise<SyncOutcome> {
     this.synced.push(props.connectionId);
-    return { status: 'synced', connectedBy: null };
+    return {
+      status: 'synced',
+      connectedBy: null,
+      workspaceId: foundingWorkspaceId,
+    };
   }
 }
 
@@ -93,6 +98,7 @@ export class DbosConnectionsFixture {
       syncRequests,
       announcement: new LiveGithubFeedAnnouncement({
         liveEvents: new InProcessLiveEvents(),
+        workspaces: new InMemoryWorkspaces(),
       }),
     });
     for (const { event, actions } of githubFeedEvents) {

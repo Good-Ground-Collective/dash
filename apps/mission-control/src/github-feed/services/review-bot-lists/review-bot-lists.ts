@@ -2,12 +2,12 @@ import { z } from 'zod';
 
 import type { ReviewBotListResult } from '#src/github-feed/contracts/review-bot-login.ts';
 import { ReviewBotConnectionUnknownError } from '#src/github-feed/errors.ts';
-import type { GithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import type { GithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 import type { ReviewBotRepository } from '#src/github-feed/repositories/review-bots/review-bot-repository.ts';
 
 const seededReviewBotListsPropsSchema = z.object({
   bots: z.custom<ReviewBotRepository>(),
-  owners: z.custom<GithubConnectionOwnership>(),
+  connections: z.custom<GithubConnectionWorkspaces>(),
   seedLogin: z
     .string()
     .min(1)
@@ -22,14 +22,14 @@ export interface ReviewBotLists {
   forConnections(props: {
     connectionIds: readonly string[];
   }): Promise<Map<string, string[]>>;
-  /** The connection's list for the person who made it. Anyone else is told the connection is unknown. */
+  /** The list of one of the workspace's connections. Any other connection is unknown. */
   read(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<ReviewBotListResult>;
-  /** Replaces the whole list of a connection the person made. Anyone else is told the connection is unknown. */
+  /** Replaces the whole list of one of the workspace's connections. Any other connection is unknown. */
   replace(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     logins: string[];
   }): Promise<ReviewBotListResult>;
@@ -37,13 +37,13 @@ export interface ReviewBotLists {
 
 export class SeededReviewBotLists implements ReviewBotLists {
   private readonly bots: ReviewBotRepository;
-  private readonly owners: GithubConnectionOwnership;
+  private readonly connections: GithubConnectionWorkspaces;
   private readonly seedLogin: string;
 
   constructor(props: z.input<typeof seededReviewBotListsPropsSchema>) {
     const parsed = seededReviewBotListsPropsSchema.parse(props);
     this.bots = parsed.bots;
-    this.owners = parsed.owners;
+    this.connections = parsed.connections;
     this.seedLogin = parsed.seedLogin;
   }
 
@@ -58,10 +58,10 @@ export class SeededReviewBotLists implements ReviewBotLists {
   }
 
   async read(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<ReviewBotListResult> {
-    await this.requireMadeBy(props);
+    await this.requireInWorkspace(props);
     const saved = (
       await this.bots.listsFor({
         connectionIds: [props.connectionId],
@@ -74,11 +74,11 @@ export class SeededReviewBotLists implements ReviewBotLists {
   }
 
   async replace(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     logins: string[];
   }): Promise<ReviewBotListResult> {
-    await this.requireMadeBy(props);
+    await this.requireInWorkspace(props);
     await this.bots.replace({
       connectionId: props.connectionId,
       logins: props.logins,
@@ -87,11 +87,11 @@ export class SeededReviewBotLists implements ReviewBotLists {
     return { logins: props.logins, saved: true };
   }
 
-  private async requireMadeBy(props: {
-    userId: string;
+  private async requireInWorkspace(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<void> {
-    if (!(await this.owners.madeBy(props))) {
+    if (!(await this.connections.inWorkspace(props))) {
       throw new ReviewBotConnectionUnknownError({
         connectionId: props.connectionId,
       });

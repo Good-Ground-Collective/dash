@@ -5,7 +5,7 @@ import type { LinkedAccountRepository } from '#src/connections/repositories/link
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import type { CheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
-import type { GithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import type { GithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import type {
   PullDetailsRepository,
@@ -19,18 +19,22 @@ import type { WatchedChecksRepository } from '#src/github-feed/repositories/watc
 import type { PullReviewStateReader } from '#src/github-feed/services/pull-review-state/pull-review-state.ts';
 import type { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /** What the module holds that its routes are built from. */
 export interface GithubFeedRoutesProps {
   registry: IntegrationRegistry;
   identity: Pick<Identity, 'session'>;
+  workspaces: Pick<WorkspaceRepository, 'membership'>;
+  authorization: WorkspaceAuthorization;
   linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
   reader: GithubRecordReader;
   checkJobs: CheckJobRepository;
   targets: PullDetailsRepository & ReviewTargetRepository;
   watchedChecks: WatchedChecksRepository;
   reviewSnoozes: ReviewSnoozeRepository;
-  connectionOwnership: GithubConnectionOwnership;
+  connectionWorkspaces: GithubConnectionWorkspaces;
   reviewBots: ReviewBotRepository;
   ticketLinkRules: TicketLinkRuleRepository;
   liveEvents: LiveEvents;

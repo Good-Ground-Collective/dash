@@ -10,9 +10,9 @@ import {
 import type { Database } from '#src/platform/services/database/database.ts';
 
 export interface CheckJobRepository {
-  /** Where Actions job `jobId` runs, when a stored check run of an unsuspended owned connection `connectedBy` made is that job. `null` for any other job. */
+  /** Where Actions job `jobId` runs, when a stored check run of an unsuspended owned connection of the workspace is that job. `null` for any other job. */
   checkJobFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     jobId: number;
   }): Promise<CheckJobTarget | null>;
 }
@@ -25,7 +25,7 @@ export class DrizzleCheckJobRepository implements CheckJobRepository {
   }
 
   async checkJobFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     jobId: number;
   }): Promise<CheckJobTarget | null> {
     const [found] = await this.database.orm
@@ -46,7 +46,7 @@ export class DrizzleCheckJobRepository implements CheckJobRepository {
           eq(connectionTable.provider, 'github'),
           eq(connectionTable.kind, 'owned'),
           eq(connectionTable.suspended, false),
-          eq(connectionTable.connectedBy, props.connectedBy),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
       .limit(1);

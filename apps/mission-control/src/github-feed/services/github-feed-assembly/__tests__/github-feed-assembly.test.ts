@@ -1,40 +1,30 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  GithubFeedFixtures,
+  adaId,
+  graceId,
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
-import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
+import { AssembledConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/assembled-connections.ts';
+import {
+  CheckedConnections,
+  failingSince,
+} from '#src/github-feed/services/github-feed-assembly/__tests__/support/checked-connections.ts';
+import {
+  colleaguesId,
+  TwoPeopleConnections,
+} from '#src/github-feed/services/github-feed-assembly/__tests__/support/two-people-connections.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 
-class Connections {
-  static read(overrides: Partial<ConnectionRecords> = {}): ConnectionRecords {
-    return {
-      connectionId: ownedId,
-      kind: 'owned',
-      accountLogin: 'acme',
-      accountKind: 'organization',
-      viewerLogin: 'ada',
-      lastSyncedAt: '2026-11-26T12:00:00.000Z',
-      lastError: null,
-      truncated: false,
-      defaultBranchNotice: null,
-      records: ActivityRecords.from({
-        activity: GithubFeedFixtures.activity(),
-        viewerLogin: 'ada',
-      }),
-      ...overrides,
-    };
-  }
-}
+const asAda = { readerUserId: adaId };
 
 describe('GithubFeedAssembly', () => {
   it('matches the viewer’s login without regard to case', () => {
-    const feed = GithubFeedAssembly.assemble([
-      Connections.read({ viewerLogin: 'ADA' }),
-    ]);
+    const feed = GithubFeedAssembly.assemble(
+      [AssembledConnections.read({ viewerLogin: 'ADA' })],
+      asAda,
+    );
 
     expect(feed.myPullRequests.map(({ id }) => id)).toEqual(['PR_2']);
     expect(feed.reviewRequests.map(({ id }) => id)).toEqual(['PR_1']);
@@ -42,9 +32,10 @@ describe('GithubFeedAssembly', () => {
   });
 
   it('shows no personal groups for a connection never read for anyone', () => {
-    const feed = GithubFeedAssembly.assemble([
-      Connections.read({ viewerLogin: null }),
-    ]);
+    const feed = GithubFeedAssembly.assemble(
+      [AssembledConnections.read({ viewerLogin: null })],
+      asAda,
+    );
 
     expect(feed.reviewRequests).toEqual([]);
     expect(feed.myPullRequests).toEqual([]);
@@ -54,10 +45,13 @@ describe('GithubFeedAssembly', () => {
 
 describe('GithubFeedAssembly one item seen by several connections', () => {
   it('lists an item two connections both see once, newest first, naming both', () => {
-    const feed = GithubFeedAssembly.assemble([
-      Connections.read(),
-      Connections.read({ connectionId: guestId, kind: 'guest' }),
-    ]);
+    const feed = GithubFeedAssembly.assemble(
+      [
+        AssembledConnections.read(),
+        AssembledConnections.read({ connectionId: guestId, kind: 'guest' }),
+      ],
+      asAda,
+    );
 
     expect(feed.connections.map(({ kind }) => kind)).toEqual([
       'owned',
@@ -73,10 +67,13 @@ describe('GithubFeedAssembly one item seen by several connections', () => {
   });
 
   it('names every connection that saw an item, in every group', () => {
-    const feed = GithubFeedAssembly.assemble([
-      Connections.read(),
-      Connections.read({ connectionId: guestId, kind: 'guest' }),
-    ]);
+    const feed = GithubFeedAssembly.assemble(
+      [
+        AssembledConnections.read(),
+        AssembledConnections.read({ connectionId: guestId, kind: 'guest' }),
+      ],
+      asAda,
+    );
     const both = [ownedId, guestId].toSorted();
 
     expect(feed.reviewRequests[0]?.connectionIds).toEqual(both);
@@ -87,9 +84,9 @@ describe('GithubFeedAssembly one item seen by several connections', () => {
 
 describe('GithubFeedAssembly check rollups', () => {
   it('leaves out a check rollup stored for an older head', () => {
-    const read = Connections.read();
+    const read = AssembledConnections.read();
     const [rollup] = read.records.checkRollups;
-    const stale = Connections.read({
+    const stale = AssembledConnections.read({
       records: {
         ...read.records,
         checkRollups:
@@ -97,34 +94,18 @@ describe('GithubFeedAssembly check rollups', () => {
       },
     });
 
-    const feed = GithubFeedAssembly.assemble([stale]);
+    const feed = GithubFeedAssembly.assemble([stale], asAda);
 
     expect(feed.reviewRequests[0]?.checks).toBeNull();
   });
 });
 
-const failingSince = '2026-11-24T08:00:00.000Z';
-
-class CheckedConnections {
-  static read(overrides: Partial<ConnectionRecords> = {}): ConnectionRecords {
-    const connection = Connections.read(overrides);
-    return {
-      ...connection,
-      records: {
-        ...connection.records,
-        checks: connection.records.checks.map((check) =>
-          check.state === 'failure'
-            ? { ...check, failingSince: failingSince }
-            : check,
-        ),
-      },
-    };
-  }
-}
-
 describe('GithubFeedAssembly default branches', () => {
   it('shows each default branch with its head and state, failing checks first, with when they began failing', () => {
-    const feed = GithubFeedAssembly.assemble([CheckedConnections.read()]);
+    const feed = GithubFeedAssembly.assemble(
+      [CheckedConnections.read()],
+      asAda,
+    );
 
     expect(feed.defaultBranches).toEqual([
       {
@@ -156,91 +137,24 @@ describe('GithubFeedAssembly default branches', () => {
     ]);
   });
 
-  it('shows a repository once when two connections read it', () => {
-    const feed = GithubFeedAssembly.assemble([
-      CheckedConnections.read(),
-      CheckedConnections.read({ connectionId: guestId, kind: 'guest' }),
-    ]);
-
-    expect(feed.defaultBranches).toHaveLength(1);
-  });
-
   it('names every connection that read a repository, sorted, whichever synced last', () => {
-    const feed = GithubFeedAssembly.assemble([
-      CheckedConnections.read({
-        connectionId: guestId,
-        kind: 'guest',
-        lastSyncedAt: '2026-11-26T12:00:00.000Z',
-      }),
-      CheckedConnections.read({ lastSyncedAt: '2026-11-26T11:00:00.000Z' }),
-    ]);
+    const feed = GithubFeedAssembly.assemble(
+      [
+        CheckedConnections.read({
+          connectionId: guestId,
+          kind: 'guest',
+          lastSyncedAt: '2026-11-26T12:00:00.000Z',
+        }),
+        CheckedConnections.read({
+          lastSyncedAt: '2026-11-26T11:00:00.000Z',
+        }),
+      ],
+      asAda,
+    );
 
     expect(feed.defaultBranches[0]?.connectionIds).toEqual(
       [ownedId, guestId].toSorted(),
     );
-  });
-});
-
-describe('GithubFeedAssembly default branches read by several connections', () => {
-  describe('a repository read by two connections', () => {
-    const older = () =>
-      CheckedConnections.read({ lastSyncedAt: '2026-11-26T11:00:00.000Z' });
-
-    const newer = () => {
-      const connection = CheckedConnections.read({
-        connectionId: guestId,
-        kind: 'guest',
-        lastSyncedAt: '2026-11-26T12:00:00.000Z',
-      });
-      return {
-        ...connection,
-        records: {
-          ...connection.records,
-          repositories: connection.records.repositories.map((repository) => ({
-            ...repository,
-            defaultBranchHeadSha: 'newer-head',
-            defaultBranchState: 'success' as const,
-          })),
-        },
-      };
-    };
-
-    it.each([
-      { order: 'older first', connections: () => [older(), newer()] },
-      { order: 'newer first', connections: () => [newer(), older()] },
-    ])(
-      'shows the entry of the most recently synced connection ($order)',
-      ({ connections }) => {
-        const feed = GithubFeedAssembly.assemble(connections());
-
-        expect(feed.defaultBranches).toEqual([
-          expect.objectContaining({ headSha: 'newer-head', state: 'success' }),
-        ]);
-      },
-    );
-  });
-
-  it('carries whether the head has more checks than the read named', () => {
-    const connection = CheckedConnections.read();
-    const truncated = {
-      ...connection,
-      records: {
-        ...connection.records,
-        repositories: connection.records.repositories.map((repository) => ({
-          ...repository,
-          defaultBranchChecksTruncated: true,
-        })),
-      },
-    };
-
-    expect(
-      GithubFeedAssembly.assemble([truncated]).defaultBranches[0]
-        ?.checksTruncated,
-    ).toBe(true);
-    expect(
-      GithubFeedAssembly.assemble([connection]).defaultBranches[0]
-        ?.checksTruncated,
-    ).toBe(false);
   });
 });
 
@@ -259,7 +173,7 @@ describe('GithubFeedAssembly default branch heads', () => {
       },
     };
 
-    const feed = GithubFeedAssembly.assemble([stale]);
+    const feed = GithubFeedAssembly.assemble([stale], asAda);
 
     expect(feed.defaultBranches).toEqual([
       expect.objectContaining({
@@ -283,7 +197,9 @@ describe('GithubFeedAssembly default branch heads', () => {
       },
     };
 
-    expect(GithubFeedAssembly.assemble([unread]).defaultBranches).toEqual([]);
+    expect(
+      GithubFeedAssembly.assemble([unread], asAda).defaultBranches,
+    ).toEqual([]);
   });
 });
 
@@ -307,7 +223,7 @@ describe('GithubFeedAssembly pull request checks', () => {
       },
     };
 
-    const feed = GithubFeedAssembly.assemble([counted]);
+    const feed = GithubFeedAssembly.assemble([counted], asAda);
 
     expect(feed.myPullRequests).toEqual([
       expect.objectContaining({
@@ -329,8 +245,86 @@ describe('GithubFeedAssembly pull request checks', () => {
   });
 
   it('counts none for a pull request whose checks were never read', () => {
-    const feed = GithubFeedAssembly.assemble([CheckedConnections.read()]);
+    const feed = GithubFeedAssembly.assemble(
+      [CheckedConnections.read()],
+      asAda,
+    );
 
     expect(feed.myPullRequests[0]).toMatchObject({ checkCount: 0 });
+  });
+});
+
+describe('GithubFeedAssembly for a reader who did not make the connection', () => {
+  it('shows what the connection read with none of it as theirs', () => {
+    const feed = GithubFeedAssembly.assemble([AssembledConnections.read()], {
+      readerUserId: graceId,
+    });
+
+    expect([
+      feed.reviewRequests,
+      feed.myPullRequests,
+      feed.recentMerges,
+      feed.assignedIssues,
+    ]).toEqual([[], [], [], []]);
+    expect(feed.connections).toHaveLength(1);
+    expect(feed.failedRuns).not.toEqual([]);
+    expect(feed.defaultBranches).not.toEqual([]);
+  });
+});
+
+describe('GithubFeedAssembly two people’s connections to one organization', () => {
+  it.each([
+    [
+      'their own first',
+      [TwoPeopleConnections.readers(), TwoPeopleConnections.colleagues()],
+    ],
+    [
+      'their own last',
+      [TwoPeopleConnections.colleagues(), TwoPeopleConnections.readers()],
+    ],
+  ])(
+    'lists each item once, as the reader’s own connection saw it, with %s',
+    (_order, connections) => {
+      const feed = GithubFeedAssembly.assemble(connections, asAda);
+
+      const shared = [feed.releases, feed.failedRuns, feed.defaultBranches];
+      expect(shared.map((items) => items.length)).toEqual([1, 1, 1]);
+      expect(feed.releases[0]).toMatchObject({
+        tagName: 'v1',
+        connectionId: guestId,
+        connectionIds: [colleaguesId, guestId],
+      });
+      expect(feed.failedRuns[0]?.workflowName).toBe('ci');
+      expect(feed.defaultBranches[0]?.headSha).toBe('main-head');
+      expect(feed.reviewRequests.map(({ title }) => title)).toEqual([
+        'Change 1',
+      ]);
+      expect(feed.myPullRequests.map(({ title }) => title)).toEqual([
+        'Change 2',
+      ]);
+      expect(feed.assignedIssues).toHaveLength(1);
+      expect(feed.assignedIssues[0]?.title).not.toContain('theirs');
+      expect(feed.reviewRequests[0]?.connectionId).toBe(guestId);
+    },
+  );
+
+  it('lists each item once for a member with no connection, none of them theirs', () => {
+    const feed = GithubFeedAssembly.assemble(
+      [TwoPeopleConnections.readers(), TwoPeopleConnections.colleagues()],
+      { readerUserId: '00000000-0000-4000-8000-0000000000ff' },
+    );
+
+    expect(
+      [feed.releases, feed.failedRuns, feed.defaultBranches].map(
+        (items) => items.length,
+      ),
+    ).toEqual([1, 1, 1]);
+    expect(feed.releases[0]?.connectionId).toBe(colleaguesId);
+    expect([
+      feed.reviewRequests,
+      feed.myPullRequests,
+      feed.recentMerges,
+      feed.assignedIssues,
+    ]).toEqual([[], [], [], []]);
   });
 });

@@ -13,6 +13,17 @@ export class ReviewHeadMovedError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. A guest token posts as whoever added it, so nobody else may review with it. */
+export class ReviewGuestTokenNotYoursError extends Error {
+  override name = 'ReviewGuestTokenNotYoursError';
+  readonly statusCode = 403;
+  readonly code = 'REVIEW_GUEST_TOKEN_NOT_YOURS';
+
+  constructor(props: { owner: string }) {
+    super(PullReviewPermissionWording.guestTokenNotYours(props.owner));
+  }
+}
+
 /** Fastify answers with `statusCode` and `code`. The same review is still being posted. */
 export class ReviewInProgressError extends Error {
   override name = 'ReviewInProgressError';

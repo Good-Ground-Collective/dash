@@ -41,6 +41,8 @@ const membershipColumns = {
 export interface WorkspaceRepository {
   /** The workspaces the person is in, oldest first. */
   listForPerson(props: { userId: string }): Promise<PersonWorkspace[]>;
+  /** The ids of everyone in the workspace, in id order. */
+  memberIds(props: { workspaceId: string }): Promise<string[]>;
   /** The person's membership of the workspace, or `null` when they aren't in it. */
   membership(props: {
     userId: string;
@@ -99,6 +101,15 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
         ),
       );
     return row ?? null;
+  }
+
+  async memberIds(props: { workspaceId: string }): Promise<string[]> {
+    const rows = await this.database.orm
+      .select({ userId: workspaceMemberTable.userId })
+      .from(workspaceMemberTable)
+      .where(eq(workspaceMemberTable.workspaceId, props.workspaceId))
+      .orderBy(asc(workspaceMemberTable.userId));
+    return rows.map(({ userId }) => userId);
   }
 
   async create(props: {

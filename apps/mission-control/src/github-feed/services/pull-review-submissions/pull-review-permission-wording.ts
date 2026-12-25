@@ -1,8 +1,13 @@
-/** The two ways a review can lack GitHub's permission, worded once for the refusal of a post and the review state that predicts it. */
+/** The ways a review can lack the permission to post, worded once for the refusal of a post and the review state that predicts it. */
 export class PullReviewPermissionWording {
   /** The App is installed on `owner` without write access to pull requests. */
   static installation(owner: string): string {
     return `The Dash GitHub App can't write pull requests in ${owner}. An organization owner can grant Pull requests: write.`;
+  }
+
+  /** The guest token for `owner` was added by somebody other than the reviewer. */
+  static guestTokenNotYours(owner: string): string {
+    return `Only the person who added the token for ${owner} can review with it.`;
   }
 
   /** The guest token the person gave for `owner` can't post reviews. */

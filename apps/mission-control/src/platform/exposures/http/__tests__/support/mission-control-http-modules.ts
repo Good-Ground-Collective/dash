@@ -44,7 +44,7 @@ export class MissionControlHttpModules {
   readonly config = this.sources.config;
   private readonly githubFeed = new GithubFeedModule({
     registry: this.sources.integrations.registry,
-    identity: this.sources.auth.identity,
+    ...this.sources.workspaces.guards(),
     linkedAccounts: this.sources.linkedAccounts,
     reader: this.sources.githubRecords,
     ...GithubFeedModule.storedIn({ database: this.sources.database }),
@@ -175,6 +175,7 @@ export class MissionControlHttpModules {
     connections: this.sources.connectionRepository,
     webhookEvents: this.sources.webhookEvents,
     githubFeed: this.githubFeed,
+    workspaces: this.sources.workspaces.workspaces,
   });
 
   private readonly artifacts = ArtifactsModule.on({

@@ -4,6 +4,7 @@ import type {
   StaleConnection,
   SyncOutcome,
 } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Each read waits until the test releases it, so a test can act while a read is running. */
 export class HeldReconcile implements GithubReconcile {
@@ -68,7 +69,11 @@ export class HeldReconcile implements GithubReconcile {
     if (this.ending === 'skipped') {
       return { status: 'skipped' };
     }
-    return { status: 'synced', connectedBy: this.connectedBy };
+    return {
+      status: 'synced',
+      connectedBy: this.connectedBy,
+      workspaceId: foundingWorkspaceId,
+    };
   }
 
   release(): void {
