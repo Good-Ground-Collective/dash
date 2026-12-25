@@ -16,17 +16,7 @@ import { ObjectivesDetailItems } from './detail/objectives-detail-items.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
 import { ScenarioObjectivesItems } from './scenario-objectives-items.ts';
 import type { StubRouteRequest } from './stub-base/stub-route-request.ts';
-
-const scenarioSchema = z.enum([
-  'not-connected',
-  'first-sync',
-  'empty',
-  'populated',
-  'with-jira',
-  'dash-v1',
-  'sync-error',
-  'failing',
-]);
+import { type Scenario, scenarioSchema } from './stub-base/stub-scenario.ts';
 
 const overlayBodySchema = z.strictObject({
   parked: z.boolean().optional(),
@@ -41,8 +31,6 @@ const resolutionBodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reparent'), targetNodeId: z.string() }),
 ]);
 
-type Scenario = z.infer<typeof scenarioSchema>;
-
 interface StubJson {
   status: number;
   body: object;
@@ -56,6 +44,8 @@ interface StubJson {
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed, the
  * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
+ * the `overview` scenario is one initiative `OverviewObjectivesItems` lays out for the Overview
+ * tab, and `overview-truncated` is that initiative after a read that hit a cap,
  * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`,
  * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
  * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500, and
@@ -200,7 +190,8 @@ export class ObjectivesStub {
       lastSyncedAt: scenario === 'first-sync' ? null : ObjectivesItems.ago(6),
       lastError:
         scenario === 'sync-error' ? 'GitHub rate-limited the read.' : null,
-      truncated: scenario === 'first-sync' ? null : false,
+      truncated:
+        scenario === 'first-sync' ? null : scenario === 'overview-truncated',
     };
     const items = ScenarioObjectivesItems.of(scenario);
     const shown = (wire: { status: string }) => statuses.includes(wire.status);

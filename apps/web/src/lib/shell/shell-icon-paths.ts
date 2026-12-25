@@ -24,6 +24,7 @@ export const shellIconPaths = {
   pause: 'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z',
   resume: 'M7 3.5 20 12 7 20.5z',
   stop: 'M5 5h14v14H5z',
+  chevron: 'M8 3.5 18.5 12 8 20.5z',
 } as const;
 
 export type ShellIconName = keyof typeof shellIconPaths;

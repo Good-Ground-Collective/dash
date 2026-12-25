@@ -18,9 +18,9 @@
   import MissionHeaderControls from '#lib/objectives-ui/mission-chat/MissionHeaderControls.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
+  import ObjectiveOverview from '#lib/objectives-ui/ObjectiveOverview.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
   import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
-  import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
   import type { PageProps } from './$types';
@@ -71,6 +71,7 @@
     ObjectiveTabs.links({
       url: page.url,
       counts: {
+        overview: detail?.waiting.length || undefined,
         work: detail?.ticketCount,
         artifacts: detail?.artifacts.length,
         notes:
@@ -83,7 +84,7 @@
 <PageTitle title={`${detail?.title ?? 'Objective'} · Objectives`} />
 
 <section class="objective" aria-labelledby="objective-title">
-  {#if detail === null}
+  {#if detail === null || data.detail.status !== 'loaded'}
     <a class="back" href="/objectives">← Objectives</a>
     <div class="notice" role="status">
       <h1 id="objective-title" class="notice-title">
@@ -108,7 +109,12 @@
     </ObjectiveDetailHeader>
     <ObjectiveTabStrip {tabs} />
     {#if tab === 'overview'}
-      <ObjectiveProgressBar progress={detail.progress} />
+      <ObjectiveOverview
+        {detail}
+        objective={data.detail.objective}
+        mission={data.mission}
+        truncated={data.detail.truncated}
+      />
       {#if detail.description !== null}
         <ObjectiveDescription source={detail.description} />
       {/if}

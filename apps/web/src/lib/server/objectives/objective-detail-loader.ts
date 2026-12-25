@@ -19,6 +19,7 @@ import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts'
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+import { ObjectiveOverview } from '#lib/objectives/overview/objective-overview.ts';
 import {
   type MissionStartOffer,
   MissionStartOffers,
@@ -63,7 +64,12 @@ class ObjectiveDetailLoaderMission {
 
 /** The objective, or `failed` when Mission Control didn't send the objectives. */
 export type ObjectiveDetailState =
-  | { status: 'loaded'; objective: InitiativeObjective | EpicObjective }
+  | {
+      status: 'loaded';
+      objective: InitiativeObjective | EpicObjective;
+      /** Whether the last read of the objective's connection hit a cap, so lists are partial. */
+      truncated: boolean;
+    }
   | { status: 'failed' };
 
 export interface ObjectiveDetailPageData {
@@ -161,8 +167,12 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       id,
     });
     if (objective === null) error(404, notAnObjective);
+    const truncated = ObjectiveOverview.truncatedRead({
+      connections: read.objectives.connections,
+      objective,
+    });
     return {
-      detail: { status: 'loaded', objective },
+      detail: { status: 'loaded', objective, truncated },
       mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
       missionChat,
       missionStart,
