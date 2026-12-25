@@ -9,6 +9,8 @@ import {
   MissionWording,
 } from '#lib/objectives/mission/mission-wording.ts';
 
+const endedStates = ['done', 'failed', 'cancelled'] as const;
+
 export const missionChatStatePropsSchema = z.object({
   chat: missionChatSchema,
 });
@@ -39,30 +41,23 @@ export class MissionChatState {
     this.taskId = chat.taskId;
     this.agentName = chat.agentName;
     this.benchName = chat.benchName;
-    this.open = MissionChatState.isOpen(chat);
+    this.open = MissionChatState.endedStateOf(chat) === undefined;
     this.canPause = this.standing === 'running';
     this.canResume = this.standing === 'paused';
     this.canStop = this.open && this.standing !== 'stopping';
   }
 
-  /** Whether Start mission is offered: no mission was started here, or the last one ended. */
-  static allowsStart(chat: MissionChat | null): boolean {
-    return chat === null || !MissionChatState.isOpen(chat);
-  }
-
-  private static isOpen(chat: MissionChat): boolean {
-    return !['done', 'failed', 'cancelled'].includes(chat.state);
+  private static endedStateOf(chat: MissionChat) {
+    return endedStates.find((ended) => ended === chat.state);
   }
 
   private static standingOf(chat: MissionChat): MissionChatStanding {
-    const { state } = chat;
-    if (state === 'done' || state === 'failed' || state === 'cancelled') {
-      return state;
-    }
+    const ended = MissionChatState.endedStateOf(chat);
+    if (ended !== undefined) return ended;
     if (chat.stopRequestedAt !== null) return 'stopping';
     if (chat.pausedAt !== null) return 'paused';
     if (chat.pauseRequestedAt !== null) return 'pausing';
-    if (state === 'queued') return 'starting';
-    return state === 'waiting_on_you' ? 'waiting' : state;
+    if (chat.state === 'queued') return 'starting';
+    return chat.state === 'waiting_on_you' ? 'waiting' : chat.state;
   }
 }

@@ -64,14 +64,4 @@ describe('MissionChatState', () => {
   it('links to the chat’s thread', () => {
     expect(Chats.state().href).toBe('/tasks/thread-1');
   });
-
-  it('offers Start mission with no chat or an ended one, never an open one', () => {
-    expect(MissionChatState.allowsStart(null)).toBe(true);
-    expect(MissionChatState.allowsStart(Chats.of({ state: 'done' }))).toBe(
-      true,
-    );
-    expect(MissionChatState.allowsStart(Chats.of({ state: 'queued' }))).toBe(
-      false,
-    );
-  });
 });
