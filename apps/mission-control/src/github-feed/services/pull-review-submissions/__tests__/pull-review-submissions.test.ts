@@ -87,15 +87,15 @@ describe('RecordedPullReviewSubmissions refusing who or what it does not know', 
     setup.expectNoCallAndNoRecord();
   });
 
-  it('answers a person who never authorized the App with authorize again', async () => {
+  it('answers a linked person whose grant is gone with authorize again', async () => {
     const setup = new PullReviewSubmissionsSetup();
+    setup.ownedGithub.failure = new GithubAuthorizeAgainError();
     const submitter = await setup.submitter();
-    setup.linkedAccounts.rows.clear();
 
     await expect(
       submitter.submit(PullReviewSubmissionsSetup.input()),
-    ).rejects.toBeInstanceOf(GithubAuthorizeAgainError);
-    setup.expectNoCallAndNoRecord();
+    ).rejects.toMatchObject({ code: 'GITHUB_AUTHORIZE_AGAIN' });
+    expect(setup.ownedWriter.submissions).toEqual([]);
   });
 });
 
@@ -286,5 +286,44 @@ describe('RecordedPullReviewSubmissions throttling', () => {
     });
     expect(setup.ownedWriter.submissions).toHaveLength(20);
     expect(setup.records.rows).toHaveLength(20);
+  });
+});
+
+describe('RecordedPullReviewSubmissions refusing a login that can’t take the review', () => {
+  it.each(['owned', 'guest'] as const)(
+    'refuses an unlinked person on an %s connection, before any call or record',
+    async (kind) => {
+      const setup = new PullReviewSubmissionsSetup();
+      if (kind === 'guest') {
+        setup.useGuestTarget();
+      }
+      setup.linkedLogin = null;
+      const submitter = await setup.submitter();
+
+      await expect(
+        submitter.submit(PullReviewSubmissionsSetup.input()),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+        code: 'GITHUB_LOGIN_NOT_LINKED',
+        message: 'No GitHub account linked.',
+      });
+      setup.expectNoCallAndNoRecord();
+    },
+  );
+
+  it('refuses a guest token that posts as another login', async () => {
+    const setup = new PullReviewSubmissionsSetup();
+    setup.useGuestTarget();
+    setup.linkedLogin = 'ada-work';
+    const submitter = await setup.submitter();
+
+    await expect(
+      submitter.submit(PullReviewSubmissionsSetup.input()),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'REVIEW_TOKEN_LOGIN_MISMATCH',
+      message: 'The token for acme-labs posts as @guest-login, not @ada-work.',
+    });
+    setup.expectNoCallAndNoRecord();
   });
 });

@@ -126,6 +126,17 @@ export class PullRequestSignInRequiredError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. A review is the person's own act, so Dash needs to know which GitHub account is theirs. A 403, because the web reads a 401 as signed out. */
+export class GithubLoginNotLinkedError extends Error {
+  override name = 'GithubLoginNotLinkedError';
+  readonly statusCode = 403;
+  readonly code = 'GITHUB_LOGIN_NOT_LINKED';
+
+  constructor() {
+    super('No GitHub account linked.');
+  }
+}
+
 /** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the workspace's connections reads, or GitHub no longer has it. */
 export class PullRequestUnknownError extends Error {
   override name = 'PullRequestUnknownError';

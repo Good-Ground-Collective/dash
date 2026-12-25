@@ -13,12 +13,18 @@ import type { OwnedConnections } from '#src/connections/services/owned-connectio
 import type {
   PullReviewState,
   ReviewAction,
-  ReviewBlockCode,
 } from '#src/github-feed/contracts/pull-reviews/pull-review-state.ts';
 import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
 import { PullRequestUnknownError } from '#src/github-feed/errors.ts';
 import type { ReviewTargetRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
-import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
+import {
+  PullReviewBlocks,
+  type ReviewBlock,
+} from '#src/github-feed/services/pull-review-state/pull-review-blocks.ts';
+import {
+  PullReviewPostings,
+  type ReviewPosting,
+} from '#src/github-feed/services/pull-review-state/pull-review-postings.ts';
 
 export const installationPermissionsLifetimeMs = 5 * 60 * 1000;
 
@@ -34,12 +40,6 @@ export interface PullReviewStateReader {
 export interface InstallationPermissionsCache {
   /** Drops what is held for the installation, so the next read asks GitHub again. */
   forgetPermissions(props: { installationId: string }): void;
-}
-
-interface Posting {
-  postsAs: string | null;
-  guestAccess:
-    'not-yours' | 'unreadable' | 'unknown' | 'granted' | 'missing' | null;
 }
 
 interface CachedPermissions {
@@ -66,10 +66,11 @@ const readPullReviewStatePropsSchema = z.object({
 
 /**
  * Whether the person can review a pull request from Dash and the login the review would post
- * as. Only open pull requests can be reviewed. An owned connection posts with the person's
- * App user token, so it needs a grant and an installation that may write pull requests; a
- * guest connection posts as whoever added its token, so only that person may use it, and it
- * needs a token that is not known to lack the permission. What is not known,
+ * as. Only open pull requests can be reviewed, and only by a person with a linked GitHub
+ * login. An owned connection posts with the person's App user token, so it needs a grant and
+ * an installation that may write pull requests; a guest connection posts as whoever added its
+ * token, so only that person may use it, and it needs a token that posts as their linked
+ * login and is not known to lack the permission. What is not known,
  * as when the installation's permissions can't be read, leaves the actions allowed, because
  * the post itself has the final word. Installation permissions are held for five minutes, or
  * until they are forgotten.
@@ -78,11 +79,7 @@ export class ReadPullReviewState
   implements PullReviewStateReader, InstallationPermissionsCache
 {
   private readonly targets: ReviewTargetRepository;
-  private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
-  private readonly guestTokens: Pick<
-    GithubGuestVault,
-    'open' | 'reviewAccess'
-  > | null;
+  private readonly postings: PullReviewPostings;
   private readonly ownedGithub: () =>
     Pick<OwnedConnections, 'userGrant'> | undefined;
   private readonly permissions: InstallationPermissionsReader | null;
@@ -92,8 +89,7 @@ export class ReadPullReviewState
   constructor(props: z.input<typeof readPullReviewStatePropsSchema>) {
     const valid = readPullReviewStatePropsSchema.parse(props);
     this.targets = valid.targets;
-    this.linkedAccounts = valid.linkedAccounts;
-    this.guestTokens = valid.guestTokens;
+    this.postings = new PullReviewPostings(valid);
     this.ownedGithub = valid.ownedGithub;
     this.permissions = valid.permissions;
   }
@@ -112,18 +108,23 @@ export class ReadPullReviewState
       throw new PullRequestUnknownError({ id: props.id });
     }
 
-    const posting = await this.postingFor(target, props.userId);
+    const posting = await this.postings.of({
+      target,
+      userId: props.userId,
+    });
     const blocked = await this.blockOf(target, props.userId, posting);
     const ownPullRequest =
       posting.postsAs !== null &&
       target.author?.toLowerCase() === posting.postsAs.toLowerCase();
     const own = ownPullRequest
-      ? ReadPullReviewState.action(target, 'own-pull-request')
+      ? ReadPullReviewState.refused(
+          PullReviewBlocks.of(target, 'own-pull-request'),
+        )
       : ReadPullReviewState.allowed();
     const general =
       blocked === null
         ? ReadPullReviewState.allowed()
-        : ReadPullReviewState.action(target, blocked);
+        : ReadPullReviewState.refused(blocked);
 
     return {
       pullRequestId: props.id,
@@ -147,63 +148,38 @@ export class ReadPullReviewState
     this.held.delete(installationId);
   }
 
-  private async postingFor(
-    target: ReviewTarget,
-    userId: string,
-  ): Promise<Posting> {
-    if (target.kind === 'owned') {
-      const linked = await this.linkedAccounts.find({
-        userId,
-        provider: 'github',
-      });
-      return { postsAs: linked?.account.login ?? null, guestAccess: null };
-    }
-
-    if (target.connectedBy !== userId) {
-      return { postsAs: null, guestAccess: 'not-yours' };
-    }
-
-    const props = { connectionId: target.connectionId };
-    const opened = await this.guestTokens?.open(props);
-    if (opened === null || opened === undefined) {
-      return { postsAs: null, guestAccess: 'unreadable' };
-    }
-    const access = await this.guestTokens?.reviewAccess(props);
-    if (access === null || access === undefined) {
-      return { postsAs: null, guestAccess: 'unreadable' };
-    }
-    return { postsAs: opened.viewerLogin, guestAccess: access.reviewAccess };
-  }
-
   private async blockOf(
     target: ReviewTarget,
     userId: string,
-    posting: Posting,
-  ): Promise<ReviewBlockCode | null> {
+    posting: ReviewPosting,
+  ): Promise<ReviewBlock | null> {
     if (target.state !== 'open') {
-      return 'not-open';
+      return PullReviewBlocks.of(target, 'not-open');
+    }
+    if (posting.loginBlock !== null) {
+      return posting.loginBlock;
     }
     if (posting.guestAccess === 'not-yours') {
-      return 'guest-token-not-yours';
+      return PullReviewBlocks.of(target, 'guest-token-not-yours');
     }
     if (posting.guestAccess === 'unreadable') {
-      return 'guest-token-unreadable';
+      return PullReviewBlocks.of(target, 'guest-token-unreadable');
     }
     if (posting.guestAccess === 'missing') {
-      return 'guest-token-missing-permission';
+      return PullReviewBlocks.of(target, 'guest-token-missing-permission');
     }
     if (target.kind === 'guest') {
       return null;
     }
 
     if ((await this.grantOf(userId)) === null) {
-      return 'authorize-again';
+      return PullReviewBlocks.of(target, 'authorize-again');
     }
     const permission = await this.installationPullRequests(
       target.installationId,
     );
     return permission === 'none' || permission === 'read'
-      ? 'installation-missing-permission'
+      ? PullReviewBlocks.of(target, 'installation-missing-permission')
       : null;
   }
 
@@ -242,22 +218,6 @@ export class ReadPullReviewState
     }
   }
 
-  private static readonly MESSAGES = {
-    'not-open': () => 'Only open pull requests can be reviewed from Dash.',
-    'authorize-again': () =>
-      'Dash can no longer post as you. Connect GitHub again in Settings.',
-    'installation-missing-permission': (owner) =>
-      PullReviewPermissionWording.installation(owner),
-    'guest-token-missing-permission': (owner) =>
-      PullReviewPermissionWording.guestToken(owner),
-    'guest-token-unreadable': (owner) =>
-      `Dash can no longer read the token you gave for ${owner}. Add it again in Settings.`,
-    'guest-token-not-yours': (owner) =>
-      PullReviewPermissionWording.guestTokenNotYours(owner),
-    'own-pull-request': () =>
-      "You can't approve or request changes on your own pull request. You can still comment.",
-  } satisfies Record<ReviewBlockCode, (owner: string) => string>;
-
   /** Reads through whatever the registry offers for GitHub. */
   static fromRegistry(props: {
     registry: IntegrationRegistry;
@@ -283,14 +243,7 @@ export class ReadPullReviewState
     return { allowed: true, reason: null };
   }
 
-  private static action(
-    target: ReviewTarget,
-    code: ReviewBlockCode,
-  ): ReviewAction {
-    const owner = target.repository.split('/')[0] ?? target.repository;
-    return {
-      allowed: false,
-      reason: { code, message: ReadPullReviewState.MESSAGES[code](owner) },
-    };
+  private static refused(reason: ReviewBlock): ReviewAction {
+    return { allowed: false, reason };
   }
 }

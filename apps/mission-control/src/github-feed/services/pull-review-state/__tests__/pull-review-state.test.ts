@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
+import { LinkedGithubAccounts } from '#src/connections/__tests__/support/linked-github-accounts.ts';
 import {
   adaId,
   graceId,
@@ -133,7 +133,7 @@ describe('ReadPullReviewState when the grant can’t be read', () => {
     const setup = new PullReviewStateSetup();
     const reader = new ReadPullReviewState({
       targets: { reviewTargetFor: async () => setup.target },
-      linkedAccounts: new InMemoryLinkedAccountRepository(),
+      linkedAccounts: LinkedGithubAccounts.of({ [adaId]: 'ada-example' }),
       guestTokens: null,
       ownedGithub: () => undefined,
       permissions: setup.permissions,

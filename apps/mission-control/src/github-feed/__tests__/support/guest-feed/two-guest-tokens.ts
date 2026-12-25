@@ -10,7 +10,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const colleaguesId = '00000000-0000-4000-8000-000000000001';
 
-/** Ada and Grace in one workspace, each with their own guest token for acme, both read. */
+/** Ada, linked to GitHub as `ada`, and Grace in one workspace, each with their own guest token for acme, both read. */
 export class TwoGuestTokens {
   static async harness(): Promise<GithubFeedHarness> {
     const harness = new GithubFeedHarness({ guests: true });
@@ -20,6 +20,7 @@ export class TwoGuestTokens {
       workspaceId: foundingWorkspaceId,
       role: 'member',
     });
+    await harness.link({ userId: adaId, login: 'ada' });
     harness.guestFeed.activity = {
       ...GithubFeedFixtures.activity(),
       viewerLogin: 'ada',

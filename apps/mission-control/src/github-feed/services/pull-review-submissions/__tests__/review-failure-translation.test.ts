@@ -311,6 +311,7 @@ describe('ReviewFailureTranslation when no writer can be reached', () => {
     setup.useGuestTarget();
     setup.guestTokens.tokens.delete(connectionId);
     setup.guestTokens.unopenable.add(connectionId);
+    setup.linkedLogin = 'ada-example';
     const submitter = await setup.submitter();
 
     await expect(

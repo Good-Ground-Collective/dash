@@ -185,6 +185,7 @@ const briefing = new BriefingModule({
       sessions: agentSessions,
       principals: servicePrincipals,
       workspaces: workspaces.workspaces,
+      linkedAccounts,
     }),
     liveEvents,
     generation:
@@ -244,11 +245,10 @@ const mentions = MentionsModule.on({
 });
 
 const reviewPicks = ReviewPicksModule.on({
-  database,
+  ...signedIn,
   config,
   liveEvents,
   feed: githubFeed,
-  ...workspaces.guards(),
 });
 
 const agentProfiles = AgentProfilesModule.on({

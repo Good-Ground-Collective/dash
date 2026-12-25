@@ -9,8 +9,8 @@ import {
 } from '@dash/integrations-core';
 import type { z } from 'zod';
 
-import { GithubAuthorizeAgainError } from '#src/connections/errors.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
+import { LinkedLogins } from '#src/connections/services/linked-logins/linked-logins.ts';
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import type { PullReviewSubmissionRow } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
 import {
@@ -20,6 +20,7 @@ import {
 } from '#src/github-feed/contracts/pull-reviews/pull-review-request.ts';
 import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
 import {
+  GithubLoginNotLinkedError,
   PullRequestGuestTokenUnreadableError,
   PullRequestUnknownError,
 } from '#src/github-feed/errors.ts';
@@ -30,6 +31,7 @@ import {
   ReviewHeadMovedError,
   ReviewNotOpenError,
   ReviewOwnPullRequestError,
+  ReviewTokenLoginMismatchError,
 } from '#src/github-feed/services/pull-review-submissions/pull-review-submission-errors.ts';
 import {
   type CodedError,
@@ -44,7 +46,7 @@ import { SubmissionAnswers } from '#src/github-feed/services/pull-review-submiss
 import type { PullReviewThrottle } from '#src/github-feed/services/pull-review-throttle/pull-review-throttle.ts';
 
 export interface PullReviewSubmissions {
-  /** Posts the review and records it, answering with the connection that posted it and whether the key had been used before. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, `ReviewInProgressError` while the review is being posted, or `ReviewOutcomeUnknownError` once a record has stayed pending for more than five minutes, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Input failing `pullReviewInputSchema` rejects with a validation error before any lookup. Otherwise rejects with `PullRequestUnknownError` for a pull request outside the workspace's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewGuestTokenNotYoursError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call. Once GitHub is called, a failure is recorded on a best-effort basis (a failed write is logged and dropped) and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
+  /** Posts the review and records it, answering with the connection that posted it and whether the key had been used before. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, `ReviewInProgressError` while the review is being posted, or `ReviewOutcomeUnknownError` once a record has stayed pending for more than five minutes, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Input failing `pullReviewInputSchema` rejects with a validation error before any lookup. Otherwise rejects with `PullRequestUnknownError` for a pull request outside the workspace's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `GithubLoginNotLinkedError`, `ReviewGuestTokenNotYoursError`, `ReviewTokenLoginMismatchError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call. Once GitHub is called, a failure is recorded on a best-effort basis (a failed write is logged and dropped) and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
   submit(input: PullReviewInput): Promise<PostedPullReview>;
 }
 
@@ -55,7 +57,8 @@ type ValidInput = z.output<typeof pullReviewInputSchema>;
  * person made comes before anyone else's, so their own guest token is used ahead of a
  * colleague's installation; after that an owned connection comes before a guest one. Through an
  * owned connection the review is posted as the person through the App. A guest token is only
- * used by the person who added it. The review carries the commit the person saw, and is refused
+ * used by the person who added it, and only when it posts as the GitHub login they linked.
+ * Nobody without a linked login can review. The review carries the commit the person saw, and is refused
  * before any call when the pull request moved on, is closed, is the person's own, or the person
  * has posted too many reviews. A pending record is written before GitHub is called and finished
  * after, so a key used twice never posts twice. A review is never retried: when GitHub's answer
@@ -64,7 +67,7 @@ type ValidInput = z.output<typeof pullReviewInputSchema>;
 export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
   private readonly targets: ReviewTargetRepository;
   private readonly submissions: PullReviewSubmissionRepository;
-  private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
+  private readonly logins: LinkedLogins;
   private readonly ownedGithub: () =>
     Pick<OwnedConnections, 'writeAsPerson'> | undefined;
   private readonly guestTokens: ReviewGuestVault | null;
@@ -78,7 +81,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     const valid = recordedPullReviewSubmissionsPropsSchema.parse(props);
     this.targets = valid.targets;
     this.submissions = valid.submissions;
-    this.linkedAccounts = valid.linkedAccounts;
+    this.logins = new LinkedLogins(valid);
     this.ownedGithub = valid.ownedGithub;
     this.guestTokens = valid.guestTokens;
     this.owned = valid.owned;
@@ -262,21 +265,17 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     target: ReviewTarget,
     userId: string,
   ): Promise<string> {
+    const linkedLogin = await this.logins.githubLoginOf({ userId });
+    if (linkedLogin === null) {
+      throw new GithubLoginNotLinkedError();
+    }
     if (target.kind === 'owned') {
-      const linked = await this.linkedAccounts.find({
-        userId,
-        provider: 'github',
-      });
-      if (linked === null) {
-        throw new GithubAuthorizeAgainError();
-      }
-      return linked.account.login;
+      return linkedLogin;
     }
 
+    const owner = target.repository.split('/')[0] ?? target.repository;
     if (target.connectedBy !== userId) {
-      throw new ReviewGuestTokenNotYoursError({
-        owner: target.repository.split('/')[0] ?? target.repository,
-      });
+      throw new ReviewGuestTokenNotYoursError({ owner });
     }
 
     const known = await this.guestTokens?.reviewAccess({
@@ -284,6 +283,13 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     });
     if (known === null || known === undefined) {
       throw new PullRequestGuestTokenUnreadableError();
+    }
+    if (known.viewerLogin.toLowerCase() !== linkedLogin.toLowerCase()) {
+      throw new ReviewTokenLoginMismatchError({
+        owner,
+        tokenLogin: known.viewerLogin,
+        linkedLogin,
+      });
     }
     return known.viewerLogin;
   }

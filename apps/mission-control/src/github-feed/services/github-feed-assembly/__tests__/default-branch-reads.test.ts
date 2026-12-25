@@ -7,10 +7,13 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
-import { CheckedConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/checked-connections.ts';
+import {
+  CheckedConnections,
+  failingSince,
+} from '#src/github-feed/services/github-feed-assembly/__tests__/support/checked-connections.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 
-const asAda = { readerUserId: adaId };
+const asAda = { readerUserId: adaId, readerLogin: 'ada' };
 
 class BranchReads {
   /** A colleague's connection, synced after Ada's, on a newer head. */
@@ -136,5 +139,108 @@ describe('DefaultBranchReads of another person’s connection', () => {
     );
 
     expect(feed.defaultBranches[0]?.headSha).toBe('main-head');
+  });
+});
+
+describe('DefaultBranchReads as the feed shows them', () => {
+  it('shows each default branch with its head and state, failing checks first, with when they began failing', () => {
+    const feed = GithubFeedAssembly.assemble(
+      [CheckedConnections.read()],
+      asAda,
+    );
+
+    expect(feed.defaultBranches).toEqual([
+      {
+        repository: {
+          fullName: 'acme/app',
+          url: 'https://github.com/acme/app',
+        },
+        connectionIds: [ownedId],
+        branch: 'main',
+        headSha: 'main-head',
+        state: 'failure',
+        watchedState: 'none',
+        checksTruncated: false,
+        checks: [
+          expect.objectContaining({
+            name: 'build',
+            state: 'failure',
+            failingSince,
+            watched: false,
+            watchSource: null,
+          }),
+          expect.objectContaining({
+            name: 'codecov/patch',
+            state: 'success',
+            failingSince: null,
+          }),
+        ],
+      },
+    ]);
+  });
+
+  it('names every connection that read a repository, sorted, whichever synced last', () => {
+    const feed = GithubFeedAssembly.assemble(
+      [
+        CheckedConnections.read({
+          connectionId: guestId,
+          kind: 'guest',
+          lastSyncedAt: '2026-11-26T12:00:00.000Z',
+        }),
+        CheckedConnections.read({
+          lastSyncedAt: '2026-11-26T11:00:00.000Z',
+        }),
+      ],
+      asAda,
+    );
+
+    expect(feed.defaultBranches[0]?.connectionIds).toEqual(
+      [ownedId, guestId].toSorted(),
+    );
+  });
+});
+
+describe('DefaultBranchReads of one head', () => {
+  it('leaves the state null for a head whose checks could not be read, and drops checks of an older head', () => {
+    const connection = CheckedConnections.read();
+    const stale = {
+      ...connection,
+      records: {
+        ...connection.records,
+        repositories: connection.records.repositories.map((repository) => ({
+          ...repository,
+          defaultBranchState: null,
+          defaultBranchHeadSha: 'newer-head',
+        })),
+      },
+    };
+
+    const feed = GithubFeedAssembly.assemble([stale], asAda);
+
+    expect(feed.defaultBranches).toEqual([
+      expect.objectContaining({
+        headSha: 'newer-head',
+        state: null,
+        checks: [],
+      }),
+    ]);
+  });
+
+  it('shows no default branch for a repository whose head was never read', () => {
+    const connection = CheckedConnections.read();
+    const unread = {
+      ...connection,
+      records: {
+        ...connection.records,
+        repositories: connection.records.repositories.map((repository) => ({
+          ...repository,
+          defaultBranchHeadSha: null,
+        })),
+      },
+    };
+
+    expect(
+      GithubFeedAssembly.assemble([unread], asAda).defaultBranches,
+    ).toEqual([]);
   });
 });

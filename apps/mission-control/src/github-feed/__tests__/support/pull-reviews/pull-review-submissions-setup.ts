@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 
 import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
+import { LinkedGithubAccounts } from '#src/connections/__tests__/support/linked-github-accounts.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import {
   FakeOwnedWriter,
@@ -34,6 +35,8 @@ export class PullReviewSubmissionsSetup {
   readonly guestTokens = new RecordingGuestTokens();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
   target: ReviewTarget | null = PullReviewStateSetup.owned();
+  /** The GitHub login Ada has linked when the submitter is made, or `null` for none. */
+  linkedLogin: string | null = 'Ada-Example';
   ownedGithubAvailable = true;
   readonly warnings: string[] = [];
   loggerFailure: Error | null = null;
@@ -47,20 +50,13 @@ export class PullReviewSubmissionsSetup {
       now?: () => Date;
     } = {},
   ): Promise<RecordedPullReviewSubmissions> {
-    await this.linkedAccounts.save({
-      userId: adaId,
-      account: {
-        provider: 'github',
-        externalId: 'id-ada-example',
-        url: 'https://github.com/ada-example',
-        login: 'Ada-Example',
-        kind: 'user',
-      },
-      sealedAccessToken: 'sealed',
-      accessTokenExpiresAt: null,
-      sealedRefreshToken: null,
-      refreshTokenExpiresAt: null,
-    });
+    if (this.linkedLogin !== null) {
+      LinkedGithubAccounts.link({
+        linkedAccounts: this.linkedAccounts,
+        userId: adaId,
+        login: this.linkedLogin,
+      });
+    }
     const throttle = props.throttle ?? new WindowPullReviewThrottle();
     return new RecordedPullReviewSubmissions({
       targets: { reviewTargetFor: async () => this.target },
@@ -92,6 +88,7 @@ export class PullReviewSubmissionsSetup {
 
   useGuestTarget(overrides: Partial<ReviewTarget> = {}): void {
     this.target = PullReviewStateSetup.guest(overrides);
+    this.linkedLogin = 'Guest-Login';
     this.guestTokens.tokens.set(connectionId, {
       organization: 'acme-labs',
       viewerLogin: 'guest-login',

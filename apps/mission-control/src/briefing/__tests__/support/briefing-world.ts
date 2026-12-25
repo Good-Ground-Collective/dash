@@ -2,6 +2,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import type { Activity, TrackerSnapshot } from '@dash/integrations-core';
 
 import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
+import { LinkedGithubAccounts } from '#src/connections/__tests__/support/linked-github-accounts.ts';
 import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agent-sessions.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -36,6 +37,10 @@ export class BriefingWorld {
   readonly github = new InMemoryGithubRecords();
   readonly sessions = new StoredAgentSessions();
   readonly principals = new InMemoryServicePrincipalRepository();
+  /** Ada has linked `ada`, the login her connections are read with. */
+  readonly linkedAccounts = LinkedGithubAccounts.of({
+    [briefedPersonId]: 'ada',
+  });
   /** Ada's memberships: the founding workspace, until `join` adds another. */
   readonly memberships = {
     workspaces: new Array<MemoryWorkspaceRow>(),
@@ -80,6 +85,7 @@ export class BriefingWorld {
       sessions: this.sessions,
       principals: this.principals,
       workspaces: this.workspaces,
+      linkedAccounts: this.linkedAccounts,
     });
   }
 

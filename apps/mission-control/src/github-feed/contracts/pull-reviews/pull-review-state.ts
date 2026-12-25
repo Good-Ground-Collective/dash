@@ -4,11 +4,13 @@ import { connectionKindSchema } from '#src/github-feed/contracts/github-records.
 
 export const reviewBlockCodes = [
   'not-open',
+  'github-login-not-linked',
   'authorize-again',
   'installation-missing-permission',
   'guest-token-missing-permission',
   'guest-token-unreadable',
   'guest-token-not-yours',
+  'guest-token-login-mismatch',
   'own-pull-request',
 ] as const;
 
