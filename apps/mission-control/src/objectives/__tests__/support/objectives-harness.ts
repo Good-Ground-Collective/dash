@@ -90,6 +90,7 @@ export class ObjectivesHarness {
   readonly agentQuestions = new InMemoryAgentQuestions();
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
+  private readonly sessionWorkspaces = new Map(homeWorkspaces);
   private readonly members: MemoryMemberRow[] = [...homeWorkspaces].map(
     ([userId, workspaceId]) => ({
       workspaceId,
@@ -142,7 +143,7 @@ export class ObjectivesHarness {
                 principalId: userId,
                 kind: 'user',
                 expiresAt: fixedNow,
-                workspaceId: homeWorkspaces.get(userId) ?? null,
+                workspaceId: this.sessionWorkspaces.get(userId) ?? null,
               };
         },
       },
@@ -155,6 +156,18 @@ export class ObjectivesHarness {
       statusStages: this.statusStages,
       fieldMappingRepository: this.fieldMappings,
       liveEvents: this.liveEvents,
+    });
+  }
+
+  /** Adds the person to the founding workspace as a member, with their session in it. */
+  join(props: { userId: string }): void {
+    this.sessionWorkspaces.set(props.userId, foundingWorkspaceId);
+    this.members.push({
+      workspaceId: foundingWorkspaceId,
+      userId: props.userId,
+      role: 'member',
+      lastUsedAt: null,
+      createdAt: fixedNow,
     });
   }
 

@@ -25,6 +25,8 @@ const installationResponseSchema = z
       .object({
         contents: z.enum(['read', 'write', 'admin']).optional(),
         pull_requests: z.enum(['read', 'write', 'admin']).optional(),
+        issues: z.enum(['read', 'write', 'admin']).optional(),
+        organization_projects: z.enum(['read', 'write', 'admin']).optional(),
       })
       .default({}),
   })
@@ -37,6 +39,8 @@ const installationResponseSchema = z
     permissions: {
       contents: installation.permissions.contents,
       pullRequests: installation.permissions.pull_requests,
+      issues: installation.permissions.issues,
+      organizationProjects: installation.permissions.organization_projects,
     },
   }));
 

@@ -13,6 +13,7 @@ import { DrizzleMentionRepository } from '#src/mentions/repositories/mentions/me
 import { DrizzleWebhookPayloadRepository } from '#src/mentions/repositories/webhook-payloads/webhook-payload-repository.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 export const mentionPeople = {
@@ -86,6 +87,7 @@ export class MentionsDatabase {
       .insert(connectionGithubGuestCredentialTable)
       .values({
         connectionId: props.id,
+        workspaceId: foundingWorkspaceId,
         connectedBy: props.connectedBy,
         organization: 'acme-widgets',
         viewerLogin: props.viewerLogin,
@@ -112,6 +114,7 @@ export class MentionsDatabase {
     });
     await this.database.orm.insert(connectionJiraCredentialTable).values({
       connectionId: props.id,
+      workspaceId: foundingWorkspaceId,
       connectedBy: props.connectedBy,
       site: 'example.atlassian.net',
       email: 'ada@example.com',

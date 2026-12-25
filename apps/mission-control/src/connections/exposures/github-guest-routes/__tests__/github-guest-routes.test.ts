@@ -105,8 +105,8 @@ describe('github guest routes', () => {
   });
 });
 
-describe('github guest routes between people', () => {
-  it('show each person only their own guest connections', async () => {
+describe('github guest routes between workspaces', () => {
+  it('show each workspace only its own guest connections', async () => {
     const { app } = await Guests.started();
     await Guests.add({ app });
 
@@ -159,7 +159,7 @@ describe('github guest routes removing', () => {
     expect(harness.githubGuestRows.rows.size).toBe(0);
   });
 
-  it('answer 404 to another person removing it, and leave it in place', async () => {
+  it('answer 404 to another workspace removing it, and leave it in place', async () => {
     const { app, harness } = await Guests.started();
     const { id } = (await Guests.add({ app })).json<{ id: string }>();
 

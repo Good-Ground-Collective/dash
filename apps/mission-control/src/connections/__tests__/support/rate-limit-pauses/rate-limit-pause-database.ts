@@ -7,6 +7,7 @@ import { connectionJiraCredentialTable } from '#src/connections/repositories/jir
 import { DrizzleRateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 export const jiraPeople = {
@@ -69,6 +70,7 @@ export class RateLimitPauseDatabase {
     });
     await this.database.orm.insert(connectionJiraCredentialTable).values({
       connectionId: props.id,
+      workspaceId: foundingWorkspaceId,
       connectedBy: props.connectedBy,
       site,
       email: 'ada@example.com',

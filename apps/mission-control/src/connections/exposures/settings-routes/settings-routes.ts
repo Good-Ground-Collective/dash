@@ -3,7 +3,6 @@ import {
   projectsTokenCapability,
 } from '@dash/integrations-core';
 
-import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { GithubProjectFollowing } from '#src/connections/contracts/github-project-following.ts';
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
 import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
@@ -22,7 +21,7 @@ import type { ProjectsTokenThrottle } from '#src/connections/services/projects-t
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { VaultedProjectsTokens } from '#src/connections/services/projects-tokens/projects-tokens.ts';
 
-/** The routes a person uses to set up how Dash reads their connections: a personal Projects token, GitHub guest tokens, Jira sites and what is followed on them, and the GitHub Projects followed. */
+/** The routes a person uses to set up how Dash reads their workspace's connections: a personal Projects token, GitHub guest tokens, Jira sites and what is followed on them, and the GitHub Projects followed. */
 export type SettingsRoute =
   | GithubGuestRoutes
   | GithubProjectFollowRoutes
@@ -32,7 +31,6 @@ export type SettingsRoute =
 
 export interface SettingsRoutesProps {
   registry: IntegrationRegistry;
-  identity: Pick<Identity, 'session'>;
   access: ConnectionAccess;
   connections: ConnectionRepository;
   projectsTokenVault: ProjectsTokenVault | null;
@@ -62,14 +60,12 @@ export class SettingsRoutes {
         registry: props.registry,
         vault: props.jiraSiteVault,
         throttle: props.jiraSiteThrottle,
-        identity: props.identity,
         access: props.access,
       }),
       GithubGuestRoutes.offered({
         registry: props.registry,
         vault: props.githubGuestVault,
         throttle: props.githubGuestThrottle,
-        identity: props.identity,
         access: props.access,
         listeners: props.listeners,
       }),
@@ -77,7 +73,7 @@ export class SettingsRoutes {
         registry: props.registry,
         vault: props.jiraSiteVault,
         following: props.jiraFollowing,
-        identity: props.identity,
+        access: props.access,
       }),
     ].filter((route) => route !== null);
   }

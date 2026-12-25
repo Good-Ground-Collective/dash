@@ -7,17 +7,20 @@ import type { Database } from '#src/platform/services/database/database.ts';
 
 const provider = 'jira';
 
-/** Postgres's unique_violation on the one-site-per-person index, as node-postgres reports it under Drizzle's query error. */
+/** Postgres's unique_violation on the index of one site and email per person in a workspace, as node-postgres reports it under Drizzle's query error. */
 const duplicateSiteViolationSchema = z.object({
   cause: z.object({
     code: z.literal('23505'),
-    constraint: z.literal('connection_jira_credential_person_site_email_idx'),
+    constraint: z.literal(
+      'connection_jira_credential_workspace_person_site_email_idx',
+    ),
   }),
 });
 
 /** A Jira site as stored. `sealedToken` opens only with the Jira token secret. */
 export interface StoredJiraSite {
   connectionId: string;
+  connectedBy: string;
   site: string;
   email: string;
   accountName: string;
@@ -28,7 +31,7 @@ export interface StoredJiraSite {
 }
 
 export interface JiraSiteRepository {
-  /** Stores the site as a new `guest` connection of the `jira` provider with its credential. Null when `connectedBy` already stored the site with that email, including when two saves race. */
+  /** Stores the site as a new `guest` connection of the `jira` provider with its credential. Null when the person already holds the site with that email in the workspace, including when two saves race. */
   save(props: {
     connectionId: string;
     connectedBy: string;
@@ -40,11 +43,14 @@ export interface JiraSiteRepository {
     sealedToken: string;
     lastFour: string;
   }): Promise<StoredJiraSite | null>;
-  /** The sites `userId` connected, by site address. */
-  list(props: { userId: string }): Promise<StoredJiraSite[]>;
+  /** The workspace's sites, by site address and email, and the oldest first when several people hold the same one. */
+  list(props: { workspaceId: string }): Promise<StoredJiraSite[]>;
   find(props: { connectionId: string }): Promise<StoredJiraSite | null>;
-  /** Deletes the connection `userId` made, and with it the credential and anything read through it. False when `userId` has no such site. */
-  remove(props: { connectionId: string; userId: string }): Promise<boolean>;
+  /** Deletes the workspace's connection, and with it the credential and anything read through it. False when the workspace has no such site. */
+  remove(props: {
+    connectionId: string;
+    workspaceId: string;
+  }): Promise<boolean>;
 }
 
 const drizzleJiraSiteRepositoryPropsSchema = z.object({
@@ -73,17 +79,19 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
     return connectionId === null ? null : this.find({ connectionId });
   }
 
-  async list(props: { userId: string }): Promise<StoredJiraSite[]> {
+  async list(props: { workspaceId: string }): Promise<StoredJiraSite[]> {
     const rows = await this.rows()
       .where(
         and(
           eq(connectionTable.provider, provider),
-          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
       .orderBy(
         asc(connectionJiraCredentialTable.site),
         asc(connectionJiraCredentialTable.email),
+        asc(connectionJiraCredentialTable.createdAt),
+        asc(connectionJiraCredentialTable.connectionId),
       );
     return rows.map((row) => JiraSiteRows.stored(row));
   }
@@ -100,7 +108,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
 
   async remove(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<boolean> {
     const removed = await this.database.orm
       .delete(connectionTable)
@@ -108,7 +116,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
         and(
           eq(connectionTable.id, props.connectionId),
           eq(connectionTable.provider, provider),
-          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
       .returning({ id: connectionTable.id });
@@ -135,6 +143,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
           .from(connectionJiraCredentialTable)
           .where(
             and(
+              eq(connectionJiraCredentialTable.workspaceId, props.workspaceId),
               eq(connectionJiraCredentialTable.connectedBy, props.connectedBy),
               eq(connectionJiraCredentialTable.site, props.site),
               eq(connectionJiraCredentialTable.email, props.email),
@@ -157,6 +166,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
         });
         await transaction.insert(connectionJiraCredentialTable).values({
           connectionId: props.connectionId,
+          workspaceId: props.workspaceId,
           connectedBy: props.connectedBy,
           site: props.site,
           email: props.email,
@@ -177,6 +187,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
     return this.database.orm
       .select({
         connectionId: connectionTable.id,
+        connectedBy: connectionJiraCredentialTable.connectedBy,
         accountName: connectionTable.accountLogin,
         connectedAt: connectionTable.createdAt,
         site: connectionJiraCredentialTable.site,
@@ -195,6 +206,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
 
 interface JiraSiteRow {
   connectionId: string;
+  connectedBy: string;
   accountName: string;
   connectedAt: Date;
   site: string;
@@ -208,6 +220,7 @@ class JiraSiteRows {
   static stored(row: JiraSiteRow): StoredJiraSite {
     return {
       connectionId: row.connectionId,
+      connectedBy: row.connectedBy,
       site: row.site,
       email: row.email,
       accountName: row.accountName,

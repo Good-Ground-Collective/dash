@@ -31,6 +31,17 @@ describe('ObjectivesModule webhook handlers', () => {
     ['sub_issues', 'sub_issue_removed'],
     ['sub_issues', 'parent_issue_added'],
     ['sub_issues', 'parent_issue_removed'],
+    ['issue_dependencies', 'blocked_by_added'],
+    ['issue_dependencies', 'blocked_by_removed'],
+    ['issue_dependencies', 'blocking_added'],
+    ['issue_dependencies', 'blocking_removed'],
+    ['projects_v2_item', 'created'],
+    ['projects_v2_item', 'edited'],
+    ['projects_v2_item', 'deleted'],
+    ['projects_v2_item', 'archived'],
+    ['projects_v2_item', 'restored'],
+    ['projects_v2_item', 'converted'],
+    ['projects_v2_item', 'reordered'],
   ])('refreshes objectives on %s %s', (event, action) => {
     expect(Events.handled(event, action)).toBe(true);
   });
