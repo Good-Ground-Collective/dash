@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  ObjectiveMissionRead,
+  ObjectiveMissionReport,
+} from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import { objectiveMissionResponseSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import type { EpicObjective } from '#lib/api/objectives-contracts.ts';
+import type { TaskState } from '#lib/api/tasks/task-contracts.ts';
+import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
+import {
+  type MissionStartParent,
+  MissionStartOffers,
+} from '#lib/objectives/mission-start/mission-start-offers.ts';
+
+/** A minute after the sample snapshot was received. */
+const now = new Date('2026-12-05T10:01:05Z');
+
+const chatId = 'd0000000-0000-4000-8000-000000000001';
+
+/** The offer for one epic in `orchard/sync`, whose default branch is `trunk`. */
+class Offers {
+  static of(props: {
+    status?: EpicObjective['status'];
+    mission?: ObjectiveMissionRead | null;
+    parents?: MissionStartParent[];
+  }) {
+    return MissionStartOffers.of({
+      objective: Offers.epic(props.status ?? 'active'),
+      parents: props.parents ?? [],
+      mission: props.mission === undefined ? { mission: null } : props.mission,
+      benches: null,
+      now,
+      reads: {
+        agents: null,
+        tokens: null,
+        connect: {
+          account: null,
+          connections: [
+            {
+              repositories: [
+                { fullName: 'orchard/sync', defaultBranch: 'trunk' },
+              ],
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  /** What an initiative's own mission read answers while a mission runs over it, as changed. */
+  static initiativeMission(
+    props: {
+      receivedAt?: Date;
+      run?: null;
+      stop?: ObjectiveMissionReport['stop'];
+      chat?: TaskState;
+    } = {},
+  ): ObjectiveMissionRead {
+    const report = SampleMissions.running();
+    return objectiveMissionResponseSchema.parse({
+      mission: {
+        ...report,
+        receivedAt: props.receivedAt ?? report.receivedAt,
+        stop: props.stop ?? null,
+        status: {
+          ...report.status,
+          scope: { kind: 'initiative', id: '1', title: 'Launch' },
+          run:
+            props.run === null
+              ? null
+              : {
+                  goAhead: {
+                    givenAt: '2026-12-05T08:00:00Z',
+                    trustedLogins: [],
+                    baseBranch: 'main',
+                    bases: {},
+                    subset: null,
+                  },
+                  settled: [],
+                },
+        },
+      },
+      missionChat:
+        props.chat === undefined
+          ? null
+          : { threadId: chatId, state: props.chat },
+    });
+  }
+
+  private static epic(status: EpicObjective['status']): EpicObjective {
+    // SAFETY: the offer reads only id, title, url, provider and status of an epic.
+    return {
+      id: 'E_1',
+      title: 'Sync queue',
+      url: 'https://github.com/Orchard/Sync/issues/41',
+      provider: 'github',
+      status,
+    } as EpicObjective;
+  }
+}
+
+describe('MissionStartOffers.of', () => {
+  it('branches an epic from its repository’s default branch', () => {
+    expect(Offers.of({})?.baseBranch).toBe('trunk');
+  });
+
+  it('offers nothing for a done objective', () => {
+    expect(Offers.of({ status: 'done' })).toBeNull();
+  });
+
+  it('offers nothing when the mission read failed', () => {
+    expect(Offers.of({ mission: null })).toBeNull();
+  });
+});
+
+describe('MissionStartOffers.of on an epic in an initiative', () => {
+  it.each([
+    { covering: 'a running snapshot', mission: Offers.initiativeMission() },
+    {
+      covering: 'an unended mission chat',
+      mission: objectiveMissionResponseSchema.parse({
+        mission: null,
+        missionChat: { threadId: chatId, state: 'running' },
+      }),
+    },
+    { covering: 'a mission read that failed', mission: null },
+  ])('offers nothing on an epic whose initiative has $covering', (parent) => {
+    const parents = [{ title: 'Launch', mission: parent.mission }];
+
+    expect(Offers.of({ parents })).toBeNull();
+  });
+
+  it.each([
+    {
+      parent: 'a run last heard from 30 days ago',
+      mission: Offers.initiativeMission({
+        receivedAt: new Date('2026-11-05T10:00:05Z'),
+      }),
+    },
+    {
+      parent: 'a run handed a stop',
+      mission: Offers.initiativeMission({
+        stop: {
+          requestedAt: new Date('2026-12-05T10:00:00Z'),
+          deliveredAt: new Date('2026-12-05T10:00:30Z'),
+          expiredAt: null,
+        },
+      }),
+    },
+    {
+      parent: 'a mission chat that failed',
+      mission: Offers.initiativeMission({ chat: 'failed' }),
+    },
+    {
+      parent: 'a snapshot without the go-ahead',
+      mission: Offers.initiativeMission({ run: null }),
+    },
+  ])('offers a mission on an epic whose initiative has $parent', (parent) => {
+    const parents = [{ title: 'Launch', mission: parent.mission }];
+
+    expect(Offers.of({ parents })?.initiativeTitle).toBe('Launch');
+  });
+
+  it('offers nothing on an epic whose initiative run waits on a stop not yet delivered', () => {
+    const mission = Offers.initiativeMission({
+      stop: {
+        requestedAt: new Date('2026-12-05T10:00:00Z'),
+        deliveredAt: null,
+        expiredAt: null,
+      },
+    });
+
+    expect(Offers.of({ parents: [{ title: 'Launch', mission }] })).toBeNull();
+  });
+
+  it('names the initiative of an epic no initiative mission covers', () => {
+    const parents = [{ title: 'Launch', mission: { mission: null } }];
+
+    expect(Offers.of({ parents })?.initiativeTitle).toBe('Launch');
+  });
+});

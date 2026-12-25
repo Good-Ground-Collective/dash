@@ -1,0 +1,184 @@
+<script lang="ts">
+  import '#lib/auth-ui/auth-form.css';
+  import { enhance, type SubmitFunction } from '$app/forms';
+  import { API_BASE_URL } from '$app/env/public';
+  import MissionAgentPicker from '#lib/objectives-ui/MissionAgentPicker.svelte';
+  import MissionReadinessRow from '#lib/objectives-ui/MissionReadinessRow.svelte';
+  import MissionRunSettings from '#lib/objectives-ui/MissionRunSettings.svelte';
+  import { HttpObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
+  import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
+  import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
+  import { MissionStartWording } from '#lib/objectives/mission-start/mission-start-wording.ts';
+  import { untrack } from 'svelte';
+
+  let {
+    offer,
+    timeZone,
+    message,
+    onCancel,
+  }: {
+    offer: MissionStartOffer;
+    timeZone: string | undefined;
+    message: string | null;
+    onCancel: () => void;
+  } = $props();
+
+  const draft = untrack(
+    () =>
+      new MissionStartDraftSvelte({
+        offer,
+        starts: HttpObjectiveMissionStarts.inBrowser({ baseUrl: API_BASE_URL }),
+      }),
+  );
+  const readinessKey = $derived(draft.readinessKey);
+  let starting = $state(false);
+  /** A refusal left over from an earlier opening of the sheet is not this form's to show. */
+  let tried = $state(false);
+
+  $effect(() => {
+    if (readinessKey !== null) untrack(() => void draft.check());
+  });
+
+  const submitted: SubmitFunction = () => {
+    starting = true;
+    tried = true;
+    return async ({ update }) => {
+      await update({ reset: false });
+      starting = false;
+    };
+  };
+</script>
+
+<form method="POST" action="?/startMission" novalidate use:enhance={submitted}>
+  <div class="body">
+    <MissionAgentPicker {draft} />
+
+    {#if draft.agentId !== ''}
+      <section aria-labelledby="mission-readiness" aria-busy={draft.checking}>
+        <h3 id="mission-readiness">Ready to start</h3>
+        {#if draft.checkFailed}
+          <p class="auth-error" role="alert">
+            Mission Control didn’t answer the readiness check.
+          </p>
+          <button
+            type="button"
+            class="auth-button quiet small"
+            onclick={() => void draft.check()}
+          >
+            Retry
+          </button>
+        {:else}
+          <ul class:stale={draft.checking}>
+            {#each draft.checks as check (check.id)}
+              <MissionReadinessRow
+                {check}
+                {timeZone}
+                fix={MissionStartWording.fix({
+                  check: check.id,
+                  agentId: draft.agentId,
+                  trackerUrl: offer.trackerUrl,
+                  provider: offer.provider,
+                  benchUnassigned: draft.benchUnassigned,
+                })}
+              />
+            {/each}
+          </ul>
+          {#if draft.checking && draft.checks.length === 0}
+            <p class="checking" role="status">Checking…</p>
+          {/if}
+        {/if}
+      </section>
+
+      <MissionRunSettings {draft} />
+    {/if}
+  </div>
+
+  <footer>
+    {#if tried && message !== null}
+      <p class="auth-error" role="alert">{message}</p>
+    {/if}
+    <div class="choices">
+      <button type="button" class="auth-button quiet" onclick={onCancel}>
+        Cancel
+      </button>
+      <button
+        type="submit"
+        class="auth-button start"
+        disabled={!draft.canStart || starting}
+      >
+        {MissionStartWording.TRIGGER}
+      </button>
+    </div>
+  </footer>
+</form>
+
+<style>
+  form {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+
+  .body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-4) var(--space-5);
+  }
+
+  section {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  h3 {
+    color: var(--ink-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ul.stale {
+    opacity: 0.6;
+  }
+
+  .checking {
+    color: var(--ink-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  footer {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border-top: var(--border-divider) solid var(--line-divider);
+  }
+
+  .choices {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .start:disabled {
+    cursor: not-allowed;
+  }
+
+  @media (width < 40rem) {
+    .body,
+    footer {
+      padding-inline: var(--space-4);
+    }
+  }
+</style>

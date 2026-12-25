@@ -6,11 +6,14 @@
     id,
     benches,
     picked = $bindable(''),
+    hints = true,
   }: {
     id: string;
     benches: TaskBenchChoices | null;
     /** The bench chosen now, `''` while none is. The box that owns the choice starts it on `TaskBenchOptions.preset`. */
     picked?: string;
+    /** Whether to say why the list is empty. */
+    hints?: boolean;
   } = $props();
 
   const options = $derived(TaskBenchOptions.of(benches));
@@ -26,12 +29,12 @@
       </option>
     {/each}
   </select>
-  {#if benches === null}
+  {#if hints && benches === null}
     <p class="hint">
       Mission Control didn’t send your benches. A question still goes to your
       default bench.
     </p>
-  {:else if options.length === 0}
+  {:else if hints && options.length === 0}
     <p class="hint">
       You have no benches yet. Pair one under
       <a href="/settings/service-accounts">Service accounts</a>.

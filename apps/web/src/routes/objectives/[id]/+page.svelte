@@ -13,6 +13,7 @@
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
   import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
+  import MissionStartSheet from '#lib/objectives-ui/MissionStartSheet.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
@@ -87,6 +88,15 @@
       <ObjectiveWork {detail} />
       <div class="side">
         <div class="mission-slot" data-slot="mission">
+          {#if data.missionStart !== null}
+            {#key data.missionStart.objectiveId}
+              <MissionStartSheet
+                offer={data.missionStart}
+                timeZone={data.viewer?.timeZone}
+                message={form?.missionStart?.message ?? null}
+              />
+            {/key}
+          {/if}
           {#if data.mission !== null}
             <ObjectiveMission
               report={data.mission}
@@ -139,6 +149,11 @@
     display: grid;
     gap: var(--space-5);
     min-width: 0;
+  }
+
+  .mission-slot {
+    display: grid;
+    gap: var(--space-3);
   }
 
   .mission-slot:empty {

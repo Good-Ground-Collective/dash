@@ -1,5 +1,6 @@
 import { missionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
+import { taskStateSchema } from '#lib/api/tasks/task-contracts.ts';
 
 /** The latest stop asked for over a mission's session: `deliveredAt` is null until a forwarder has written it to the session's inbox, and `expiredAt` is set once Mission Control stopped offering it. */
 export const missionStopSchema = z.object({
@@ -23,14 +24,81 @@ export const objectiveMissionReportSchema = missionStatus.payload
     stop: missionStopSchema.nullable(),
   });
 
+/** The chat of the mission the person started on an objective, unended or else the last ended. */
+export const missionChatSchema = z.object({
+  threadId: z.uuid(),
+  state: taskStateSchema,
+});
+
 /** `GET /objectives/:id/mission`. */
 export const objectiveMissionResponseSchema = z.object({
   mission: objectiveMissionReportSchema.nullable(),
+  missionChat: missionChatSchema.nullable().optional(),
+});
+
+/** A GitHub login, bots included, as Mission Control accepts one for a trusted reviewer. */
+export const trustedLoginSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,38}(?:\[bot\])?$/u);
+
+/** A branch name as Mission Control accepts one. */
+export const baseBranchSchema = z
+  .string()
+  .max(255)
+  .regex(/^[\w.][\w./+@-]*$/u);
+
+export const ticketsInFlightSchema = z.number().int().min(1).max(20);
+
+/** The body of `POST /objectives/:id/mission/start`. */
+export const missionStartRequestSchema = z.object({
+  agentId: z.uuid(),
+  benchId: z.uuid().optional(),
+  claudeTokenId: z.uuid().optional(),
+  trustedLogins: z.array(trustedLoginSchema).min(1).max(50),
+  baseBranch: baseBranchSchema,
+  ticketsInFlight: ticketsInFlightSchema,
+});
+
+export const startedMissionSchema = z.object({
+  threadId: z.uuid(),
+  taskId: z.uuid(),
+});
+
+/** The 409 body that names the mission already running on the objective. */
+export const missionAlreadyRunningSchema = z.object({
+  code: z.literal('MISSION_ALREADY_RUNNING'),
+  threadId: z.uuid(),
+});
+
+export const missionReadinessCheckSchema = z.object({
+  id: z.enum(['breakdown', 'github', 'bench', 'claude']),
+  status: z.enum(['pass', 'warn', 'fail']),
+  detail: z.string().nullable(),
+});
+
+/** `GET /objectives/:id/mission/readiness`. */
+export const missionReadinessSchema = z.object({
+  ready: z.boolean(),
+  checks: z.array(missionReadinessCheckSchema),
 });
 
 export type ObjectiveMissionReport = z.infer<
   typeof objectiveMissionReportSchema
 >;
+
+export type MissionChat = z.infer<typeof missionChatSchema>;
+
+export type ObjectiveMissionRead = z.infer<
+  typeof objectiveMissionResponseSchema
+>;
+
+export type MissionStartRequest = z.infer<typeof missionStartRequestSchema>;
+
+export type StartedMission = z.infer<typeof startedMissionSchema>;
+
+export type MissionReadiness = z.infer<typeof missionReadinessSchema>;
+
+export type MissionReadinessCheck = z.infer<typeof missionReadinessCheckSchema>;
 
 export type MissionStopRequested = z.infer<typeof missionStopRequestedSchema>;
 

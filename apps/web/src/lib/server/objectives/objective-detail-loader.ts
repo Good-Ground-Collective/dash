@@ -7,7 +7,10 @@ import type {
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
-import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import type {
+  ObjectiveMissionRead,
+  ObjectiveMissionReport,
+} from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { HttpTasks } from '#lib/api/tasks/http-tasks.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
@@ -15,6 +18,11 @@ import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts'
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+import {
+  type MissionStartOffer,
+  MissionStartOffers,
+} from '#lib/objectives/mission-start/mission-start-offers.ts';
+import { MissionStartReader } from '#lib/server/objectives/mission-start-reader.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
@@ -60,6 +68,8 @@ export interface ObjectiveDetailPageData {
   detail: ObjectiveDetailState;
   /** The latest mission over this epic or initiative. `null` when no mission ran over it directly, or the read failed. */
   mission: ObjectiveMissionReport | null;
+  /** What the Start mission sheet is filled from, `null` when a mission can't be started here. */
+  missionStart: MissionStartOffer | null;
   /** What the person's agents published and wait on for the objective's tickets. Empty when the read failed. */
   activity: ObjectiveActivity;
   /** The engineer and description Mission Control stored for the objective. `null` when the read failed, so the page can tell an unknown engineer from none. */
@@ -109,7 +119,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const id = event.params['id'];
     if (id === undefined) error(404, notAnObjective);
 
-    const [read, mission, activity, profile, notes, research] =
+    const [read, mission, activity, profile, notes, research, startReads] =
       await Promise.all([
         this.reads.everyObjective(event),
         this.mission(event, id),
@@ -117,17 +127,19 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
         this.profile(event, id),
         this.notes(event, id),
         this.research(event, id),
+        MissionStartReader.read({
+          baseUrl: this.apiBaseUrl,
+          fetch: event.fetch,
+        }),
       ]);
     const area = ObjectiveNoteArea.of(event.url);
+    const reads = { activity, profile, notes, research, area };
     if (read.status === 'failed') {
       return {
         detail: { status: 'failed' },
         mission: null,
-        activity,
-        profile,
-        notes,
-        research,
-        area,
+        missionStart: null,
+        ...reads,
       };
     }
 
@@ -138,14 +150,47 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     if (objective === null) error(404, notAnObjective);
     return {
       detail: { status: 'loaded', objective },
-      mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
-      activity,
-      profile,
-      notes,
-      research,
-      area,
+      mission: ObjectiveDetailLoaderMission.ownTo({
+        objective,
+        mission: mission?.mission ?? null,
+      }),
+      missionStart: await this.missionStart(event, {
+        objective,
+        initiatives: read.objectives.initiatives,
+        mission,
+        benches: research.benches,
+        reads: startReads,
+      }),
+      ...reads,
     };
   };
+
+  /** A mission over an initiative is read only there, so an epic asks each initiative it is in. */
+  private async missionStart(
+    event: ObjectiveDetailPageEvent,
+    props: Omit<
+      Parameters<typeof MissionStartOffers.of>[0],
+      'parents' | 'now'
+    > & {
+      initiatives: InitiativeObjective[];
+    },
+  ): Promise<MissionStartOffer | null> {
+    const { initiatives, ...offer } = props;
+    const placed =
+      offer.mission === null
+        ? []
+        : MissionStartOffers.parentsOf({
+            objective: offer.objective,
+            initiatives,
+          });
+    const parents = await Promise.all(
+      placed.map(async ({ id, title }) => ({
+        title,
+        mission: await this.mission(event, id),
+      })),
+    );
+    return MissionStartOffers.of({ ...offer, parents, now: new Date() });
+  }
 
   private research(
     event: ObjectiveDetailPageEvent,
@@ -213,7 +258,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
   private async mission(
     event: ObjectiveDetailPageEvent,
     id: string,
-  ): Promise<ObjectiveMissionReport | null> {
+  ): Promise<ObjectiveMissionRead | null> {
     try {
       return await new HttpObjectives({
         baseUrl: this.apiBaseUrl,

@@ -1,0 +1,116 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Viewer } from '#lib/api/mission-control.ts';
+import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
+import { DetailVisit } from './support/detail-visit.ts';
+
+const ada: Viewer = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  theme: 'characters',
+  colorMode: null,
+  timeZone: 'America/New_York',
+};
+
+const loader = new MissionControlObjectiveDetailLoader({
+  apiBaseUrl: 'https://api.example.test',
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** A mission read with the person's chat on the objective in `state`. */
+class ChatReply {
+  static in(state: string) {
+    return () =>
+      Response.json({
+        mission: null,
+        missionChat: {
+          threadId: 'd0000000-0000-4000-8000-000000000001',
+          state,
+        },
+      });
+  }
+}
+
+describe('MissionStartReader on the objective page', () => {
+  it('offers an epic no mission runs over, filled from the person’s account', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        connect: () =>
+          Response.json({ account: { login: 'ada' }, connections: [] }),
+      }).event,
+    );
+
+    expect(data.missionStart).toMatchObject({
+      kind: 'epic',
+      objectiveId: 'E_1',
+      login: 'ada',
+      baseBranch: 'main',
+      agents: [],
+      tokens: [],
+    });
+  });
+
+  it.each(['queued', 'running', 'waiting_on_you', 'resumable'])(
+    'offers nothing while the mission chat is %s',
+    async (state) => {
+      const data = await loader.load(
+        new DetailVisit({
+          id: 'E_1',
+          viewer: ada,
+          mission: ChatReply.in(state),
+        }).event,
+      );
+
+      expect(data.missionStart).toBeNull();
+    },
+  );
+
+  it('offers again once the mission chat has ended', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        mission: ChatReply.in('cancelled'),
+      }).event,
+    );
+
+    expect(data.missionStart).not.toBeNull();
+  });
+
+  it('keeps the offer when the agents read fails, without them', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        agents: () => new Response('down', { status: 503 }),
+      }).event,
+    );
+
+    expect(data.missionStart?.agents).toBeNull();
+  });
+});
+
+describe('MissionStartReader under an initiative', () => {
+  it('offers nothing on an epic while its initiative’s mission chat is open', async () => {
+    const visit = new DetailVisit({
+      id: 'E_1',
+      viewer: ada,
+      mission: (pathname) =>
+        pathname === '/objectives/PVT_1/mission'
+          ? ChatReply.in('running')()
+          : Response.json({ mission: null }),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(visit.queries).toContain('GET /objectives/PVT_1/mission');
+    expect(data.missionStart).toBeNull();
+  });
+});

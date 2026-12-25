@@ -1,28 +1,10 @@
 import { z } from 'zod';
+import { MissionAgents } from './mission-agents.ts';
+import type { StubProfile } from './stub-profile.ts';
 
 export interface AgentProfilesStubAnswer {
   status: number;
   body: object;
-}
-
-interface StubProfile {
-  id: string;
-  name: string;
-  persona: string;
-  personaEnabled: boolean;
-  plugins: string[];
-  benches: { benchId: string; isDefault: boolean }[];
-  githubApp: StubGithubApp | null;
-  archivedAt: string | null;
-}
-
-interface StubGithubApp {
-  appId: string;
-  slug: string;
-  installationId: string;
-  botLogin: string;
-  checkedAt: string;
-  broken: { at: string; reason: string } | null;
 }
 
 /** An installation id the stub refuses as lacking permissions. */
@@ -65,7 +47,8 @@ const assignmentSchema = z.object({
  * starts empty. Created ids count up from `a0000000-0000-4000-8000-000000000001` after each reset,
  * whatever `add` put in, so a test can name a profile's page. Benches are the person's bench
  * service accounts, by name. A GitHub App is accepted unless its installation id is `403`, and
- * `POST :id/break-github-app`, which only the stub has, marks it broken.
+ * `POST :id/break-github-app`, which only the stub has, marks it broken, and
+ * `POST __stub/mission-agents?benchId=` holds the agents a mission is started with.
  */
 export class AgentProfilesStub {
   private profiles: StubProfile[] = [];
@@ -111,6 +94,10 @@ export class AgentProfilesStub {
     if (!props.signedIn) return this.refuse(401, 'SIGN_IN_REQUIRED');
 
     const { body } = props;
+    if (props.pathname === `${root}/__stub/mission-agents`) {
+      this.profiles = MissionAgents.on(props.query.get('benchId') ?? '');
+      return { status: 200, body: { agents: this.profiles.length } };
+    }
     if (props.pathname === root) {
       return props.method === 'POST'
         ? this.create(body)

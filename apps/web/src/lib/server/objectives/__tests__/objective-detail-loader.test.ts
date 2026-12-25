@@ -20,9 +20,7 @@ const loader = new MissionControlObjectiveDetailLoader({
   apiBaseUrl: 'https://api.example.test',
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+afterEach(() => vi.restoreAllMocks());
 
 describe('MissionControlObjectiveDetailLoader', () => {
   it('finds an initiative among every objective, whatever its status', async () => {
@@ -69,6 +67,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
     expect(data).toEqual({
       detail: { status: 'failed' },
       mission: null,
+      missionStart: null,
       activity: { artifacts: [], waiting: [] },
       profile: { description: null, engineer: null },
       notes: {
