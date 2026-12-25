@@ -12,10 +12,9 @@ export class ObjectiveSources {
     return provider.charAt(0).toUpperCase() + provider.slice(1);
   }
 
-  /** The link-out copy for opening an objective on its tracker: “Open on GitHub”, “Open in Jira”. */
+  /** The link-out copy for opening an objective on its tracker: “Open in GitHub”, “Open in Jira”. */
   static linkOut(provider: string): string {
-    const preposition = provider === 'github' ? 'on' : 'in';
-    return `Open ${preposition} ${ObjectiveSources.label(provider)}`;
+    return `Open in ${ObjectiveSources.label(provider)}`;
   }
 
   /** Whether the tracker marks an epic by labelling an issue, so a Project with no epics should tell people to label one. */

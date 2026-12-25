@@ -4,7 +4,7 @@ import { z } from 'zod';
 const receivedSchema = z.object({ received: z.array(z.string()) });
 
 /** The page of the epic the stub's mission runs over. */
-export const missionEpicPath = '/objectives/E_passkeys';
+export const missionEpicPath = '/objectives/E_passkeys?tab=mission';
 
 /** The Mission panel on an epic's Objective page, and the stub's mission behind it, as the person sees and sets them. */
 export class MissionPageDriver {
@@ -20,8 +20,9 @@ export class MissionPageDriver {
     return this.page.locator('[data-part="objective-mission"]');
   }
 
-  slotButtons(): Locator {
-    return this.page.locator('[data-slot="mission"]').getByRole('button');
+  /** The mission controls in the page header. */
+  headerControls(): Locator {
+    return this.page.locator('[data-part="objective-actions"]');
   }
 
   region(): Locator {

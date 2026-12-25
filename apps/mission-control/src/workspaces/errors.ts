@@ -39,3 +39,14 @@ export class WorkspaceNotFoundError extends Error {
     super('You have no workspace with that id.');
   }
 }
+
+/** The person's role in their workspace doesn't hold the permission. Fastify answers with `statusCode` and `code`. */
+export class WorkspacePermissionDeniedError extends Error {
+  override name = 'WorkspacePermissionDeniedError';
+  readonly statusCode = 403;
+  readonly code = 'WORKSPACE_PERMISSION_DENIED';
+
+  constructor() {
+    super('Your role in this workspace doesn’t allow that.');
+  }
+}

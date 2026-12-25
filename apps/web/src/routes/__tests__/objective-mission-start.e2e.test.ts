@@ -55,7 +55,9 @@ test('Start mission shows again once the objective’s mission chat has ended', 
   ]) {
     await start.chat('running', id);
     await page.goto(path);
-    await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Objective' }),
+    ).toBeVisible();
     await expect(start.trigger()).toHaveCount(0);
 
     await start.chat('ended', id);
@@ -75,7 +77,9 @@ test('Start mission is hidden under the objective’s own live run until a stop 
   ] as const) {
     await mission.setMission(scenario);
     await page.goto(path);
-    await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Objective' }),
+    ).toBeVisible();
     await expect(start.trigger()).toHaveCount(0);
 
     await start.stopMission(id);
@@ -94,21 +98,27 @@ test('Start mission shows on an epic whose initiative mission was handed a stop'
 test('Start mission is hidden when done, under an initiative’s open chat and under a running initiative mission', async () => {
   await start.chat('running', 'PVT_launch');
   await page.goto(epicPath);
-  await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Objective' }),
+  ).toBeVisible();
   await expect(start.trigger()).toHaveCount(0);
 
   await mission.setMission('initiative');
   for (const state of ['none', 'ended'] as const) {
     await start.chat(state, 'PVT_launch');
     await page.goto(epicPath);
-    await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Objective' }),
+    ).toBeVisible();
     await expect(start.trigger()).toHaveCount(0);
   }
   await start.chat('none');
 
   await mission.setMission('none');
   await page.goto('/objectives/PVT_beta');
-  await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Objective' }),
+  ).toBeVisible();
   await expect(start.trigger()).toHaveCount(0);
 });
 

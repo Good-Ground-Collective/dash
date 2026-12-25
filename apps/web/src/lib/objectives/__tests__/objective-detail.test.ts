@@ -5,42 +5,19 @@ import { SampleObjectives } from './support/sample-objectives.ts';
 import { SampleTasks } from './support/sample-tasks.ts';
 
 describe('ObjectiveDetail source', () => {
-  it('names a GitHub Project, a Jira idea and a Jira epic from the provider and whether the epic stands alone', () => {
+  it('names the tracker and its link out from the provider', () => {
     const project = new ObjectiveDetail({
       objective: SampleObjectives.initiative(),
     });
     const idea = new ObjectiveDetail({
       objective: SampleObjectives.initiative({ provider: 'jira' }),
     });
-    const epic = new ObjectiveDetail({
-      objective: SampleObjectives.initiative({
-        provider: 'jira',
-        standalone: true,
-      }),
-    });
 
     expect(project.source).toEqual({
-      label: 'GitHub Project',
       tracker: 'GitHub',
-      linkOut: 'Open on GitHub',
+      linkOut: 'Open in GitHub',
     });
-    expect(idea.source).toEqual({
-      label: 'Jira idea',
-      tracker: 'Jira',
-      linkOut: 'Open in Jira',
-    });
-    expect(epic.source.label).toBe('Jira epic');
-  });
-
-  it('calls an epic under an initiative an epic of its tracker', () => {
-    expect(
-      new ObjectiveDetail({
-        objective: SampleObjectives.epic({ provider: 'jira' }),
-      }).source.label,
-    ).toBe('Jira epic');
-    expect(
-      new ObjectiveDetail({ objective: SampleObjectives.epic() }).source.label,
-    ).toBe('GitHub epic');
+    expect(idea.source).toEqual({ tracker: 'Jira', linkOut: 'Open in Jira' });
   });
 });
 
@@ -194,6 +171,7 @@ describe('ObjectiveDetail work across epics', () => {
       ['todo', 1],
     ]);
     expect(detail.hiddenCount).toBe(28);
+    expect(detail.ticketCount).toBe(32);
   });
 
   it('keeps a standalone epic’s tasks, which sit on the initiative entry', () => {

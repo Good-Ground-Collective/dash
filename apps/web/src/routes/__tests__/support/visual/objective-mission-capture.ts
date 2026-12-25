@@ -34,7 +34,7 @@ export class ObjectiveMissionCapture {
         [phone, '390'],
       ] as const) {
         await page.setViewportSize(size);
-        await page.goto('/objectives/E_passkeys');
+        await page.goto('/objectives/E_passkeys?tab=mission');
         await expect(heading).toBeVisible();
         if (scenario !== 'none') {
           await expect(
@@ -56,6 +56,7 @@ export class ObjectiveMissionCapture {
       }
     }
     await ObjectiveMissionCapture.captureInitiative({ ...props, post });
+    await ObjectiveMissionCapture.captureHeaderControls({ ...props, post });
     await ObjectiveMissionCapture.captureStop({
       ...props,
       post,
@@ -79,7 +80,7 @@ export class ObjectiveMissionCapture {
       [phone, '390'],
     ] as const) {
       await page.setViewportSize(size);
-      await page.goto('/objectives/PVT_launch');
+      await page.goto('/objectives/PVT_launch?tab=mission');
       await expect(
         page.getByRole('heading', { level: 1, name: 'Public launch' }),
       ).toBeVisible();
@@ -114,7 +115,7 @@ export class ObjectiveMissionCapture {
         testInfo,
       });
 
-      await page.goto('/objectives/E_passkeys');
+      await page.goto('/objectives/E_passkeys?tab=mission');
       await expect(
         page.getByRole('heading', { level: 1, name: 'Sign-in with passkeys' }),
       ).toBeVisible();
@@ -123,6 +124,41 @@ export class ObjectiveMissionCapture {
       );
     }
     await post('/objectives/__stub/mission?name=none');
+  }
+
+  /** The page header while a mission chat runs, and with its Stop asking to be confirmed. */
+  private static async captureHeaderControls(props: {
+    page: CaptureProps['page'];
+    testInfo: CaptureProps['testInfo'];
+    name: string;
+    post: (path: string) => Promise<APIResponse>;
+  }): Promise<void> {
+    const { page, testInfo, post } = props;
+    const shoot = async (view: string) =>
+      ScreenShot.attach({
+        page,
+        name: `objective-mission-header-${view}-${props.name}.png`,
+        testInfo,
+      });
+
+    await post('/objectives/__stub/mission?name=running');
+    for (const state of ['running', 'paused'] as const) {
+      await post(`/objectives/__stub/mission-chat?state=${state}`);
+      for (const [size, view] of [
+        [desktop, 'desktop'],
+        [phone, '390'],
+      ] as const) {
+        await page.setViewportSize(size);
+        await page.goto('/objectives/E_passkeys?tab=mission');
+        const controls = page.locator('[data-part="objective-actions"]');
+        await expect(controls).toBeVisible();
+        await shoot(`${state}-${view}`);
+
+        await controls.locator('summary', { hasText: 'Stop' }).click();
+        await shoot(`${state}-stop-confirm-${view}`);
+      }
+    }
+    await post('/objectives/__stub/mission-chat?state=none');
   }
 
   private static async captureStop(props: {
@@ -147,7 +183,7 @@ export class ObjectiveMissionCapture {
       [phone, '390'],
     ] as const) {
       await page.setViewportSize(size);
-      await page.goto('/objectives/E_passkeys');
+      await page.goto('/objectives/E_passkeys?tab=mission');
       await expect(heading).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await shoot(`stop-before-${view}`);
@@ -162,19 +198,19 @@ export class ObjectiveMissionCapture {
       await shoot(`stop-requested-${view}`);
 
       await post('/objectives/__stub/mission-stop-delivered');
-      await page.goto('/objectives/E_passkeys');
+      await page.goto('/objectives/E_passkeys?tab=mission');
       await expect(panel.getByRole('status')).toHaveText('Stop delivered');
       await page.evaluate(() => window.scrollTo(0, 0));
       await shoot(`stop-delivered-${view}`);
 
       await post('/objectives/__stub/mission?name=running');
-      await page.goto('/objectives/E_passkeys');
+      await page.goto('/objectives/E_passkeys?tab=mission');
       await expect(heading).toBeVisible();
       await panel.locator('summary', { hasText: 'Stop mission' }).click();
       await panel.getByRole('button', { name: 'Ask it to stop' }).click();
       await expect(panel.getByRole('status')).toHaveText('Stop requested');
       await post('/objectives/__stub/mission-stop-expired');
-      await page.goto('/objectives/E_passkeys');
+      await page.goto('/objectives/E_passkeys?tab=mission');
       await expect(panel.getByRole('status')).toHaveText('Stop expired');
       await expect(
         panel.locator('summary', { hasText: 'Stop mission' }),
