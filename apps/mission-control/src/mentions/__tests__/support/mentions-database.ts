@@ -32,6 +32,9 @@ export const mentionConnections = {
   githubGuest: '00000000-0000-4000-8000-0000000000c1',
   jiraSite: '00000000-0000-4000-8000-0000000000c2',
   graceJiraSite: '00000000-0000-4000-8000-0000000000c3',
+  adaSecondJiraSite: '00000000-0000-4000-8000-0000000000c4',
+  adaOtherWorkspaceGithubGuest: '00000000-0000-4000-8000-0000000000c5',
+  graceGithubGuest: '00000000-0000-4000-8000-0000000000c6',
 } as const;
 
 /**
@@ -83,7 +86,7 @@ export class MentionsDatabase {
     );
   }
 
-  /** Stores a second workspace, which `memberOf` belongs to in addition to the founding one unless `only` is set, when they leave the founding one. Answers its id. */
+  /** Stores a second workspace and answers its id. `memberOf` joins that workspace. `only` also takes that person out of the founding workspace. */
   async addWorkspace(
     props: { memberOf?: string; only?: boolean } = {},
   ): Promise<string> {
@@ -153,7 +156,7 @@ export class MentionsDatabase {
   async addJiraSite(props: {
     id: string;
     workspaceId?: string;
-    site?: string;
+    email?: string;
     connectedBy: string;
     accountId: string;
   }): Promise<void> {
@@ -173,8 +176,8 @@ export class MentionsDatabase {
       connectionId: props.id,
       workspaceId,
       connectedBy: props.connectedBy,
-      site: props.site ?? 'example.atlassian.net',
-      email: 'ada@example.com',
+      site: 'example.atlassian.net',
+      email: props.email ?? 'ada@example.com',
       sealedToken: 'v1.sealed.for.test',
       lastFour: '6789',
     });

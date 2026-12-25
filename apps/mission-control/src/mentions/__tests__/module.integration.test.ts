@@ -81,13 +81,13 @@ describe.skipIf(databaseUrl === null)(
     it('stays one mention from two Jira connections of one person', async () => {
       const database = MentionsDatabase.required(store);
       const rig = new MentionWorkspacesRig({ store: database });
-      for (const [id, site] of [
-        [mentionConnections.jiraSite, 'example.atlassian.net'],
-        [mentionConnections.graceJiraSite, 'other.atlassian.net'],
+      for (const [id, email] of [
+        [mentionConnections.jiraSite, 'ada@example.com'],
+        [mentionConnections.adaSecondJiraSite, 'ada.example@example.com'],
       ] as const) {
         await database.addJiraSite({
           id,
-          site,
+          email,
           connectedBy: ada,
           accountId: 'acct-ada',
         });
@@ -97,7 +97,7 @@ describe.skipIf(databaseUrl === null)(
       ];
 
       await rig.read(mentionConnections.jiraSite);
-      await rig.read(mentionConnections.graceJiraSite);
+      await rig.read(mentionConnections.adaSecondJiraSite);
 
       expect(await rig.kept()).toEqual([adaHere]);
     });
@@ -111,14 +111,14 @@ describe.skipIf(databaseUrl === null)(
         viewerLogin: 'ada-example',
       });
       await database.addGithubGuest({
-        id: mentionConnections.graceJiraSite,
+        id: mentionConnections.graceGithubGuest,
         connectedBy: grace,
         viewerLogin: 'grace-example',
       });
       rig.github.mentions = [Comments.namingBoth()];
 
       await rig.read(mentionConnections.githubGuest);
-      await rig.read(mentionConnections.graceJiraSite);
+      await rig.read(mentionConnections.graceGithubGuest);
 
       expect(await rig.kept()).toEqual([adaHere, graceHere]);
     });
@@ -136,7 +136,7 @@ describe.skipIf(databaseUrl === null)('mentions across workspaces', () => {
       viewerLogin: 'ada-example',
     });
     await database.addGithubGuest({
-      id: mentionConnections.graceJiraSite,
+      id: mentionConnections.adaOtherWorkspaceGithubGuest,
       workspaceId,
       connectedBy: ada,
       viewerLogin: 'ada-example',
@@ -144,7 +144,7 @@ describe.skipIf(databaseUrl === null)('mentions across workspaces', () => {
     rig.github.mentions = [Comments.namingBoth()];
 
     await rig.read(mentionConnections.githubGuest);
-    await rig.read(mentionConnections.graceJiraSite);
+    await rig.read(mentionConnections.adaOtherWorkspaceGithubGuest);
 
     expect(await rig.kept()).toEqual([{ userId: ada, workspaceId }, adaHere]);
   });

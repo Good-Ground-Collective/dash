@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { ClassificationRig } from '#src/mentions/__tests__/support/classification/classification-rig.ts';
@@ -18,6 +20,8 @@ export const graceId = '00000000-0000-4000-8000-0000000000a2';
 
 const elsewhere = '00000000-0000-4000-8000-0000000000b0';
 
+const servedMentionRoutesPropsSchema = z.object({ configured: z.boolean() });
+
 /** The mention routes over the in-memory rig, where Ada and Grace are members of the founding workspace and a session starts in it. */
 export class ServedMentionRoutes {
   readonly rig = new ClassificationRig();
@@ -34,10 +38,10 @@ export class ServedMentionRoutes {
   private activeWorkspaceId: string = foundingWorkspaceId;
   private app: ZodFastifyInstance | undefined;
 
-  private readonly props: { configured: boolean };
+  private readonly props: z.output<typeof servedMentionRoutesPropsSchema>;
 
-  constructor(props: { configured: boolean }) {
-    this.props = props;
+  constructor(props: z.input<typeof servedMentionRoutesPropsSchema>) {
+    this.props = servedMentionRoutesPropsSchema.parse(props);
   }
 
   async start(): Promise<ZodFastifyInstance> {

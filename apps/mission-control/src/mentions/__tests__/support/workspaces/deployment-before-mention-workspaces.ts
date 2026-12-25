@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { DatabaseBeforeMigration } from '#src/platform/__tests__/support/database-before-migration.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
@@ -5,12 +7,19 @@ import type { PostgresDatabase } from '#src/platform/services/database/database.
 const person = 'f0000000-0000-4000-8000-000000000001';
 const connection = 'f0000000-0000-4000-8000-000000000002';
 
+const deploymentBeforeMentionWorkspacesPropsSchema = z.object({
+  database: z.custom<PostgresDatabase>(),
+});
+
 /** A database migrated to the step before mentions had a workspace. */
 export class DeploymentBeforeMentionWorkspaces {
   readonly database: PostgresDatabase;
 
-  private constructor(props: { database: PostgresDatabase }) {
-    this.database = props.database;
+  private constructor(
+    props: z.input<typeof deploymentBeforeMentionWorkspacesPropsSchema>,
+  ) {
+    this.database =
+      deploymentBeforeMentionWorkspacesPropsSchema.parse(props).database;
   }
 
   /** A `guest` connection in the workspace and a mention called `connected` read through it. */

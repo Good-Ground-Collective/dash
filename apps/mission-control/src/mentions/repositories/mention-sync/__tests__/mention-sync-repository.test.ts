@@ -240,7 +240,9 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('names each target the workspace of its connection', async () => {
       const database = MentionsDatabase.required(store);
-      const workspaceId = await database.addWorkspace();
+      const workspaceId = await database.addWorkspace({
+        memberOf: mentionPeople.grace,
+      });
       await database.addJiraSite({
         id: mentionConnections.graceJiraSite,
         workspaceId,
@@ -255,6 +257,35 @@ describe.skipIf(databaseUrl === null)(
           limit: 1,
         }),
       ).toMatchObject([{ workspaceId }]);
+    });
+
+    it('passes over a connection whose connector has left its workspace, before the cap is applied', async () => {
+      const database = MentionsDatabase.required(store);
+      await database.addJiraSite({
+        id: mentionConnections.graceJiraSite,
+        connectedBy: mentionPeople.grace,
+        accountId: 'acct-grace',
+      });
+      await database.targets.recordSkip({
+        connectionId: mentionConnections.graceJiraSite,
+        attemptedAt: later,
+      });
+
+      await database.addWorkspace({ memberOf: mentionPeople.ada, only: true });
+
+      expect(
+        await database.targets.targets({
+          providers: ['github', 'jira'],
+          limit: 1,
+        }),
+      ).toMatchObject([{ connectionId: mentionConnections.graceJiraSite }]);
+      expect(
+        await database.targets.targets({
+          connectionId: mentionConnections.githubGuest,
+          providers: ['github', 'jira'],
+          limit: 1,
+        }),
+      ).toEqual([]);
     });
   },
 );

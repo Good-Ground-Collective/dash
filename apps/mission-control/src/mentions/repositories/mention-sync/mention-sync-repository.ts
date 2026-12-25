@@ -8,13 +8,14 @@ import type { MentionTarget } from '#src/mentions/contracts/mention-target.ts';
 import { MentionTargetRows } from '#src/mentions/repositories/mention-sync/mention-target-rows.ts';
 import { mentionSyncTable } from '#src/mentions/repositories/mention-sync/mention-sync-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const drizzleMentionSyncRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
 export interface MentionSyncRepository {
-  /** The connections of the given providers that hold credentials and a connecting person, least recently tried first so a capped run still reaches every one in turn. Only those providers count toward `limit`. */
+  /** The connections of the given providers that hold credentials and a connecting person who is a member of the connection's workspace, least recently tried first so a capped run still reaches every one in turn. Only those providers count toward `limit`. */
   targets(props: {
     connectionId?: string;
     providers: readonly MentionTarget['provider'][];
@@ -150,6 +151,13 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
         windowStartedAt: mentionSyncTable.windowStartedAt,
       })
       .from(connectionTable)
+      .innerJoin(
+        workspaceMemberTable,
+        and(
+          eq(workspaceMemberTable.userId, connectionTable.connectedBy),
+          eq(workspaceMemberTable.workspaceId, connectionTable.workspaceId),
+        ),
+      )
       .leftJoin(
         connectionGithubGuestCredentialTable,
         eq(

@@ -64,16 +64,17 @@ const trackedMentionSyncPropsSchema = z.object({
 export interface MentionSync {
   /** The connections to read now, least recently tried first, at most 50. */
   dueConnectionIds(): Promise<string[]>;
-  /** Reads the connection unless it is paused until the provider's budget is back, whichever read hit the limit, in which case the outcome is `skipped`. A failed read keeps what was collected and is read again from the same moment. A read cut short by more than one read looks at continues from where it stopped. */
+  /** Reads the connection unless its owner is no longer a member of its workspace, or it is paused until the provider's budget is back, whichever read hit the limit, in which case the outcome is `skipped`. A failed read keeps what was collected and is read again from the same moment. A read cut short by more than one read looks at continues from where it stopped. */
   syncConnection(props: { connectionId: string }): Promise<MentionSyncOutcome>;
 }
 
 /**
- * Collects the mentions of each guest connection's owner: GitHub organizations read with the
- * owner's token, and Jira sites read with their email and API token. Each read covers what
- * changed since the last successful one, and never reaches back more than seven days. It
- * records how the attempt went on the connection, and a rate-limited read pauses every read of
- * the connection until the provider's `Retry-After` has passed.
+ * Collects the mentions of each guest connection's owner while they are a member of its
+ * workspace: GitHub organizations read with the owner's token, and Jira sites read with their
+ * email and API token. Each read covers what changed since the last successful one, and never
+ * reaches back more than seven days. It records how the attempt went on the connection, and a
+ * rate-limited read pauses every read of the connection until the provider's `Retry-After` has
+ * passed.
  */
 export class TrackedMentionSync implements MentionSync {
   private readonly githubReader: GuestMentionReader | null;

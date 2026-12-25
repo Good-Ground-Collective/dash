@@ -1,4 +1,5 @@
 import type { Mention } from '@dash/integrations-core';
+import { z } from 'zod';
 
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
@@ -15,14 +16,18 @@ import { TrackedMentionSync } from '#src/mentions/services/mention-sync/mention-
 
 export const installationId = '777';
 
+const mentionWorkspacesRigPropsSchema = z.object({
+  store: z.custom<MentionsDatabase>(),
+});
+
 /** Scheduled reads and webhook deliveries over a real database, each answering the mentions the test writes. */
 export class MentionWorkspacesRig {
   readonly github = new ScriptedGithubReader();
   readonly jira = new ScriptedJiraReader();
   private readonly store: MentionsDatabase;
 
-  constructor(props: { store: MentionsDatabase }) {
-    this.store = props.store;
+  constructor(props: z.input<typeof mentionWorkspacesRigPropsSchema>) {
+    this.store = mentionWorkspacesRigPropsSchema.parse(props).store;
   }
 
   /** An app installation the workspace owns, recorded under `installationId`. */
