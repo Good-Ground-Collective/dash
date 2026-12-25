@@ -4,7 +4,6 @@ import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentica
 import { BenchCallers } from '#src/benches/services/bench-callers/bench-callers.ts';
 import { benchTasksParamsSchema } from '#src/tasks/contracts/bench-task-routes.ts';
 
-/** A bench and the workspace it belongs to. */
 interface BenchPlace {
   benchId: string;
   workspaceId: string;

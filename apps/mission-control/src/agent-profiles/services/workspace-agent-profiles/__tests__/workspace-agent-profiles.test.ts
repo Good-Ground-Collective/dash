@@ -2,25 +2,25 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   AgentProfileFixtures,
-  agentProfileOwners,
+  agentProfilePeople,
   otherAgentWorkspaceId,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
-import { StoredOwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
+import { StoredWorkspaceAgentProfiles } from '#src/agent-profiles/services/workspace-agent-profiles/workspace-agent-profiles.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-describe('StoredOwnedAgentProfiles.assignBenches', () => {
+describe('StoredWorkspaceAgentProfiles.assignBenches', () => {
   it('refuses another workspace’s bench before asking for any write', async () => {
     const profiles = new InMemoryAgentProfiles();
     const { id } = await profiles.create(AgentProfileFixtures.adas('Scout'));
     const foreign = AgentProfileFixtures.bench({
-      ownerUserId: agentProfileOwners.ada,
+      ownerUserId: agentProfilePeople.ada,
       name: 'Kiln',
       workspaceId: otherAgentWorkspaceId,
     });
     const replace = vi.fn();
-    const owned = new StoredOwnedAgentProfiles({
+    const agents = new StoredWorkspaceAgentProfiles({
       profiles,
       assignments: { replace, listFor: async () => new Map() },
       principals: {
@@ -38,7 +38,7 @@ describe('StoredOwnedAgentProfiles.assignBenches', () => {
     });
 
     await expect(
-      owned.assignBenches({
+      agents.assignBenches({
         workspaceId: foundingWorkspaceId,
         id,
         assignment: {

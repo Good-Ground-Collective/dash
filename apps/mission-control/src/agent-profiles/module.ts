@@ -61,7 +61,7 @@ import { LiveAgentProfileUpdates } from '#src/agent-profiles/services/agent-prof
 import { StoredAgentTokenLoans } from '#src/agent-profiles/services/agent-token-loans/agent-token-loans.ts';
 import { LiveClaudeTokenUpdates } from '#src/agent-profiles/services/claude-token-updates/claude-token-updates.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
-import { StoredOwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
+import { StoredWorkspaceAgentProfiles } from '#src/agent-profiles/services/workspace-agent-profiles/workspace-agent-profiles.ts';
 import { StoredOwnedClaudeTokens } from '#src/agent-profiles/services/owned-claude-tokens/owned-claude-tokens.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -221,7 +221,7 @@ export class AgentProfilesModule implements HttpModule {
       appKeyVault: SealedAgentAppKeyVault | null;
     },
   ) {
-    const profiles = new StoredOwnedAgentProfiles({
+    const profiles = new StoredWorkspaceAgentProfiles({
       githubApps: new VerifiedAgentGithubApps({
         vault: props.appKeyVault,
         minting: props.minting,

@@ -256,7 +256,7 @@ describe('MissionControlAgentProfilesAction lendToken', () => {
     });
   });
 
-  it('says only the creator’s agent can be lent a token when Mission Control finds none to lend to', async () => {
+  it('says the agent is gone or someone else’s when Mission Control finds none to lend to', async () => {
     const post = new AgentProfilePost({
       fields: { claudeTokenId: workId, lent: 'true' },
       tokens: [HeldToken.of({ id: workId })],
@@ -269,7 +269,7 @@ describe('MissionControlAgentProfilesAction lendToken', () => {
       data: {
         agent: {
           section: 'tokens',
-          message: 'Claude tokens can be lent only to an agent you created.',
+          message: 'That agent is gone, or isn’t one you created.',
         },
       },
     });

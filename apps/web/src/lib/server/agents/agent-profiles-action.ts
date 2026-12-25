@@ -72,10 +72,7 @@ const refusals = new Map<string, string>([
 
 /** Mission Control finds no agent to lend to when another member created it, which the shared wording would get wrong. */
 const lendingRefusals = new Map<string, string>([
-  [
-    'AGENT_PROFILE_NOT_FOUND',
-    'Claude tokens can be lent only to an agent you created.',
-  ],
+  ['AGENT_PROFILE_NOT_FOUND', 'That agent is gone, or isn’t one you created.'],
 ]);
 
 const unsaved = 'Dash can’t save that.';

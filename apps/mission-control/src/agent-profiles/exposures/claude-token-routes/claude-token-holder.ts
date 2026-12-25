@@ -4,17 +4,17 @@ import { AgentProfilesSignInRequiredError } from '#src/agent-profiles/errors.ts'
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 
-const agentProfileOwnerPropsSchema = z.object({
+const claudeTokenHolderPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
 /** The person a route over Claude tokens and their loans answers to. */
-export class AgentProfileOwner {
+export class ClaudeTokenHolder {
   private readonly person: SignedInPerson;
 
-  constructor(props: z.input<typeof agentProfileOwnerPropsSchema>) {
+  constructor(props: z.input<typeof claudeTokenHolderPropsSchema>) {
     this.person = new SignedInPerson({
-      identity: agentProfileOwnerPropsSchema.parse(props).identity,
+      identity: claudeTokenHolderPropsSchema.parse(props).identity,
     });
   }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub-github-app-minting.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
@@ -66,7 +66,7 @@ describe('StoredAgentRunCredentialIssuer refusals', () => {
 
   it('issues for an agent someone else in the workspace created', async () => {
     const agentProfileId = await world.agent({
-      ownerUserId: agentProfileOwners.grace,
+      ownerUserId: agentProfilePeople.grace,
     });
     const claudeTokenId = await world.claudeTokens.lend({
       agentId: agentProfileId,

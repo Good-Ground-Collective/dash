@@ -2,14 +2,14 @@ import { expect, it } from 'vitest';
 
 import {
   AgentProfileFixtures,
-  agentProfileOwners,
+  agentProfilePeople,
   otherAgentWorkspaceId,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentProfileNameTakenError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import { foundingWorkspaceId as workspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { grace } = agentProfileOwners;
+const { grace } = agentProfilePeople;
 
 /** How agent profiles are stored: which workspace they are in, which names they may take, and what editing and archiving keep. */
 export class AgentProfileCases {

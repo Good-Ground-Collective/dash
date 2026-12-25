@@ -11,7 +11,7 @@ import {
 import { GithubAppRejectedError } from '#src/agent-profiles/errors.ts';
 import { AgentProfileMember } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-member.ts';
 import { AgentProfileViews } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-views.ts';
-import type { OwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
+import type { WorkspaceAgentProfiles } from '#src/agent-profiles/services/workspace-agent-profiles/workspace-agent-profiles.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
@@ -24,7 +24,7 @@ const githubAppPath = '/api/agent-profiles/:id/github-app';
 const agentGithubAppRoutesPropsSchema = z.object({
   profiles:
     z.custom<
-      Pick<OwnedAgentProfiles, 'connectGithubApp' | 'disconnectGithubApp'>
+      Pick<WorkspaceAgentProfiles, 'connectGithubApp' | 'disconnectGithubApp'>
     >(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
@@ -34,7 +34,7 @@ const agentGithubAppRoutesPropsSchema = z.object({
 /** Connect, replace and disconnect the GitHub App of one of the active workspace's agent profiles, which needs `connections:manage` there. The request body holds a private key, so it is never logged or answered back. */
 export class AgentGithubAppRoutes {
   private readonly profiles: Pick<
-    OwnedAgentProfiles,
+    WorkspaceAgentProfiles,
     'connectGithubApp' | 'disconnectGithubApp'
   >;
   private readonly members: AgentProfileMember;

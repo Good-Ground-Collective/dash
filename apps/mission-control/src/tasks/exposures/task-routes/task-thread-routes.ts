@@ -4,7 +4,6 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
-import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import {
   createdTaskSchema,
   createTaskBodySchema,
@@ -40,7 +39,8 @@ const taskThreadRoutesPropsSchema = z.object({
  * answered, and cancel or retry a task. Every route is scoped to the person, so a thread or task
  * that is not theirs answers 404. Starting, following up and retrying run on a bench they paired in
  * their active workspace, and any other bench answers 404. Agents are named from that workspace, so
- * every route but marking answered answers 409 for a person with no active workspace.
+ * a person with no active workspace gets 409, except to mark a thread answered or cancel a task. The
+ * task they cancel names no agent.
  */
 export class TaskThreadRoutes {
   private readonly queue: TaskQueue;
@@ -191,12 +191,12 @@ export class TaskThreadRoutes {
         },
       },
       async (request) => {
-        const member = await this.member.of(request);
         const task = await this.queue.cancel({
-          ownerUserId: member.ownerUserId,
+          ownerUserId: await this.owner.of(request),
           taskId: request.params.taskId,
         });
-        return this.view(task, member);
+        const workspaceId = await this.member.workspaceOf(request);
+        return this.view(task, { workspaceId });
       },
     );
 
@@ -223,7 +223,10 @@ export class TaskThreadRoutes {
     );
   }
 
-  private async view(task: Task, reader: TaskRequester): Promise<TaskView> {
+  private async view(
+    task: Task,
+    reader: { workspaceId: string | null },
+  ): Promise<TaskView> {
     const facts = await this.factsLookup.of({
       workspaceId: reader.workspaceId,
       tasks: [task],

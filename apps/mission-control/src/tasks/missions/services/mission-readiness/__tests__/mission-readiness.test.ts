@@ -25,7 +25,7 @@ const request = {
   log: { error: vi.fn() },
 };
 
-/** The readiness of a mission over an epic, with only the checks a test gives it. */
+/** The readiness of a mission over an epic, with only the checks a test gives it. Its agent is found only in the workspace that asks. */
 class Readiness {
   static of(
     checks: MissionReadinessCheck[],
@@ -34,7 +34,13 @@ class Readiness {
   ) {
     return new CheckedMissionReadiness({
       objectives: { find: async () => ProposedMissionFixtures.objective() },
-      agents: { forWorkspace: async () => agent },
+      agents: {
+        forWorkspace: async ({ workspaceId, agentProfileId }) =>
+          workspaceId === request.workspaceId &&
+          agentProfileId === request.agentId
+            ? agent
+            : null,
+      },
       checks,
     });
   }

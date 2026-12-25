@@ -10,7 +10,7 @@ import {
 } from '#src/agent-profiles/contracts/agent-profiles.ts';
 import { AgentProfileMember } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-member.ts';
 import { AgentProfileViews } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-views.ts';
-import type { OwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
+import type { WorkspaceAgentProfiles } from '#src/agent-profiles/services/workspace-agent-profiles/workspace-agent-profiles.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
@@ -19,14 +19,14 @@ import type { WorkspaceRepository } from '#src/workspaces/repositories/workspace
 const agentProfilesPath = '/api/agent-profiles';
 
 const agentProfileRoutesPropsSchema = z.object({
-  profiles: z.custom<OwnedAgentProfiles>(),
+  profiles: z.custom<WorkspaceAgentProfiles>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /** List, read, create, edit, archive and unarchive the active workspace's agent profiles. */
 export class AgentProfileRoutes {
-  private readonly profiles: OwnedAgentProfiles;
+  private readonly profiles: WorkspaceAgentProfiles;
   private readonly members: AgentProfileMember;
 
   constructor(props: z.input<typeof agentProfileRoutesPropsSchema>) {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
 import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { LentClaudeTokenRepository } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
@@ -28,7 +28,7 @@ export interface LentClaudeTokenStore {
 
 export const lentClaudeTokenWorldPropsSchema = z.object({
   store: z.custom<LentClaudeTokenStore>(),
-  ownerUserId: z.string().default(agentProfileOwners.ada),
+  ownerUserId: z.string().default(agentProfilePeople.ada),
 });
 
 /** Agents and the Claude tokens lent to them, one person's unless a loan says otherwise, with the services that choose among and report on those tokens. */

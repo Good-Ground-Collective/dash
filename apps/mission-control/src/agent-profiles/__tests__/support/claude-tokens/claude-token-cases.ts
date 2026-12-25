@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 
-const { ada, grace } = agentProfileOwners;
+const { ada, grace } = agentProfilePeople;
 
 export interface ClaudeTokenStore {
   tokens: ClaudeTokenRepository;

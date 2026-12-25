@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import {
   AgentProfileFixtures,
-  agentProfileOwners,
+  agentProfilePeople,
   otherAgentWorkspaceId,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
@@ -12,7 +12,7 @@ import type { ServicePrincipalRepository } from '#src/auth/repositories/service-
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { foundingWorkspaceId as workspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { ada, grace } = agentProfileOwners;
+const { ada, grace } = agentProfilePeople;
 
 export interface AgentProfileBenchStores {
   profiles: AgentProfileRepository;

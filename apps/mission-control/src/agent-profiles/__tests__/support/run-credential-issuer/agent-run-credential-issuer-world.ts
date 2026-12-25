@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
 import { LentClaudeTokenWorld } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
@@ -106,7 +106,7 @@ export class AgentRunCredentialIssuerWorld {
   ): Promise<string> {
     const { id } = await this.profiles.create({
       workspaceId: foundingWorkspaceId,
-      ownerUserId: props.ownerUserId ?? agentProfileOwners.ada,
+      ownerUserId: props.ownerUserId ?? agentProfilePeople.ada,
       name: `Agent ${crypto.randomUUID()}`,
       persona: props.persona ?? 'Answer briefly.',
       personaEnabled: props.personaEnabled ?? true,

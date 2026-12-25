@@ -3,7 +3,7 @@ import pg from 'pg';
 import { z } from 'zod';
 
 import {
-  agentProfileOwners,
+  agentProfilePeople,
   otherAgentWorkspaceId,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { DrizzleAgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
@@ -59,12 +59,12 @@ export class AgentProfilesDatabase {
       .onConflictDoNothing();
     await this.database.orm.insert(userTable).values([
       {
-        id: agentProfileOwners.ada,
+        id: agentProfilePeople.ada,
         name: 'Ada',
         email: 'ada@example.com',
       },
       {
-        id: agentProfileOwners.grace,
+        id: agentProfilePeople.grace,
         name: 'Grace',
         email: 'grace@example.com',
       },

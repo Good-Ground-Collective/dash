@@ -1,4 +1,5 @@
 import { inject } from 'vitest';
+import { z } from 'zod';
 
 import { DatabaseBeforeMigration } from '#src/platform/__tests__/support/database-before-migration.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
@@ -17,6 +18,10 @@ export const newer = 'f0000000-0000-4000-8000-00000000000a';
 export const longName = 'n'.repeat(100);
 export const emojiName = '🤖'.repeat(50);
 
+const deploymentPropsSchema = z.object({
+  database: z.custom<PostgresDatabase>(),
+});
+
 interface StoredAgent {
   id: number;
   name: string;
@@ -29,8 +34,8 @@ interface StoredAgent {
 export class DeploymentBeforeAgentWorkspaces {
   readonly database: PostgresDatabase;
 
-  private constructor(database: PostgresDatabase) {
-    this.database = database;
+  private constructor(props: z.input<typeof deploymentPropsSchema>) {
+    this.database = deploymentPropsSchema.parse(props).database;
   }
 
   async rows(query: string): Promise<unknown[]> {
@@ -167,13 +172,13 @@ export class DeploymentBeforeAgentWorkspaces {
   }
 
   static async create(name: string): Promise<DeploymentBeforeAgentWorkspaces> {
-    const deployment = new DeploymentBeforeAgentWorkspaces(
-      await DatabaseBeforeMigration.create({
-        serverUrl: databaseUrl ?? '',
-        name,
-        migration: 'agent_profile_workspace',
-      }),
-    );
+    const database = await DatabaseBeforeMigration.create({
+      serverUrl: databaseUrl ?? '',
+      name,
+      migration: 'agent_profile_workspace',
+    });
+    const deployment = new DeploymentBeforeAgentWorkspaces({ database });
+
     await deployment.run([
       `insert into "user" (id, name, email, kind, created_at) values ('${ada}', 'Ada', 'ada@example.com', 'user', '2026-01-01'), ('${grace}', 'Grace', 'grace@example.com', 'user', '2026-01-02'), ('${linus}', 'Linus', 'linus@example.com', 'user', '2026-01-03')`,
     ]);

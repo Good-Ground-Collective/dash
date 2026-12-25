@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { LentClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
 import { LentClaudeTokenWorld } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
 
-const { ada: starterUserId, grace: colleagueUserId } = agentProfileOwners;
+const { ada: starterUserId, grace: colleagueUserId } = agentProfilePeople;
 
 describe('LentClaudeTokenSelection', () => {
   it('finds no usable token for an agent whose tokens no longer open', async () => {

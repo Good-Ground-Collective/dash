@@ -145,7 +145,7 @@ export class AgentIdentityUnavailableError extends Error {
   }
 }
 
-/** The agent has no GitHub App whose key still opens, so its owner connects one. Fastify answers with `statusCode` and `code`. */
+/** The agent has no GitHub App whose key still opens, so someone who manages connections connects one. Fastify answers with `statusCode` and `code`. */
 export class AgentGithubAppNotConnectedError extends Error {
   override name = 'AgentGithubAppNotConnectedError';
   readonly statusCode = 404;

@@ -5,7 +5,7 @@ import {
 } from '#src/agent-profiles/contracts/agent-profiles.ts';
 import type { ServicePrincipalRecord } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 
-export const agentProfileOwners = {
+export const agentProfilePeople = {
   ada: '00000000-0000-4000-8000-0000000000a1',
   grace: '00000000-0000-4000-8000-0000000000a2',
 } as const;
@@ -20,7 +20,7 @@ export class AgentProfileFixtures {
   ): NewAgentProfile & { workspaceId: string; ownerUserId: string } {
     return {
       workspaceId: foundingWorkspaceId,
-      ownerUserId: agentProfileOwners.ada,
+      ownerUserId: agentProfilePeople.ada,
       ...newAgentProfileSchema.parse({ name }),
     };
   }

@@ -31,7 +31,7 @@ const taskChatRoutesPropsSchema = z.object({
 });
 
 /**
- * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, and interrupt it. Every route is scoped to the person, so a task that is not theirs answers 404, and a message or interrupt for a chat that ended answers 409. A message naming more than 4 images, or one the person did not upload for the chat, answers 422.
+ * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, and interrupt it. Every route is scoped to the person, so a task that is not theirs answers 404, and a message or interrupt for a chat that ended answers 409. A message naming more than 4 images, or one the person did not upload for the chat, answers 422. Reading a chat answers 409 for a person with no active workspace; interrupting one still works, and names no agent.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
@@ -140,11 +140,11 @@ export class TaskChatRoutes {
         },
       },
       async (request) => {
-        const { ownerUserId, workspaceId } = await this.member.of(request);
         const task = await this.chats.interrupt({
-          ownerUserId,
+          ownerUserId: await this.owner.of(request),
           taskId: request.params.taskId,
         });
+        const workspaceId = await this.member.workspaceOf(request);
         return TaskPresenter.task(
           task,
           await this.factsLookup.of({ workspaceId, tasks: [task] }),
