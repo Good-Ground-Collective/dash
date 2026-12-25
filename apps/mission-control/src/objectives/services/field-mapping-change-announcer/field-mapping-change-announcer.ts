@@ -16,8 +16,8 @@ export interface FieldMappingChangeAnnouncer {
 }
 
 /**
- * Publishes `objectives.synced` to every open browser and rewrites no stored row: a stored ticket
- * keeps only the P it was read with, not the tracker's raw value, so there is nothing to map again.
+ * Publishes `objectives.synced` to every open browser, which reads again the tickets a changed
+ * value re-staged. A changed field shows once the connection is next read.
  */
 export class LiveFieldMappingChangeAnnouncer implements FieldMappingChangeAnnouncer {
   private readonly liveEvents: LiveEvents;

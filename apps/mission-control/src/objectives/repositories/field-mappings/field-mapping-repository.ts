@@ -12,6 +12,7 @@ import type {
 } from '#src/objectives/contracts/field-mapping.ts';
 import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
+import { FieldMappingValueOverride } from '#src/objectives/repositories/field-mappings/field-mapping-value-override.ts';
 import { FieldMappingScopeRows } from '#src/objectives/repositories/field-mappings/field-mapping-scope-rows.ts';
 import {
   trackerFieldChoiceTable,
@@ -57,6 +58,7 @@ export interface FieldMappingRepository {
       userId: string;
     },
   ): Promise<boolean>;
+  /** Also re-stages the stored tickets read with the value. So does `reset` of a value. */
   setValue(
     props: Extract<FieldMappingChange, { setting: 'value' }> & {
       userId: string;
@@ -226,7 +228,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
     },
   ): Promise<boolean> {
     return this.inScope(props, async (transaction, scopeNodeId) =>
-      this.override({ ...props, transaction, scopeNodeId }),
+      FieldMappingValueOverride.set({ ...props, transaction, scopeNodeId }),
     );
   }
 
@@ -235,7 +237,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   ): Promise<boolean> {
     return this.inScope(props, async (transaction, scopeNodeId) => {
       if (props.setting === 'value') {
-        return this.override({
+        return FieldMappingValueOverride.set({
           ...props,
           transaction,
           scopeNodeId,
@@ -253,31 +255,6 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
         );
       return true;
     });
-  }
-
-  private async override(
-    props: SeenPriorityValue & {
-      transaction: Transaction;
-      connectionId: string;
-      priority: PriorityOverride['priority'] | null;
-    },
-  ): Promise<boolean> {
-    const changed = await props.transaction
-      .update(trackerPriorityValueTable)
-      .set({ overridePriority: props.priority })
-      .where(
-        and(
-          eq(trackerPriorityValueTable.connectionId, props.connectionId),
-          eq(
-            trackerPriorityValueTable.scopeNodeId,
-            FieldMappingScopes.canonical(props.scopeNodeId),
-          ),
-          eq(trackerPriorityValueTable.fieldId, props.fieldId),
-          eq(trackerPriorityValueTable.rawValue, props.rawValue),
-        ),
-      )
-      .returning({ rawValue: trackerPriorityValueTable.rawValue });
-    return changed.length > 0;
   }
 
   /**

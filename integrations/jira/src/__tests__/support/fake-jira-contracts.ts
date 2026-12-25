@@ -33,11 +33,16 @@ export const fakeJiraIssueSchema = z.object({
   customFields: z
     .record(
       z.string(),
-      z.union([fakeJiraUserSchema, z.array(fakeJiraUserSchema)]),
+      z.union([
+        fakeJiraUserSchema,
+        z.array(fakeJiraUserSchema),
+        z.string(),
+        z.object({ value: z.string() }),
+      ]),
     )
     .optional()
     .describe(
-      'Custom field values by field id. An empty array is an empty people field.',
+      'Custom field values by field id: users, a day for a date field or a `value` for a select one. An empty array is an empty people field.',
     ),
   links: z
     .array(
