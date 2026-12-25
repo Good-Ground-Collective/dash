@@ -106,8 +106,7 @@ const githubFeed = new GithubFeedModule({
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });
 const objectives = new ObjectivesModule({
-  identity: auth.identity,
-  workspaces: workspaces.workspaces,
+  ...workspaces.guards(),
   reader: objectiveRecords,
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
