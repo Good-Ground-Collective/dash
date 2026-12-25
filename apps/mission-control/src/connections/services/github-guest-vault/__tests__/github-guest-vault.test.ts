@@ -11,7 +11,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const secret = 'github-guest-secret-that-is-at-least-32-characters';
 const ada = '00000000-0000-4000-8000-00000000000a';
-const grace = '00000000-0000-4000-8000-00000000000b';
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 class Held {
   static vault(
@@ -25,12 +25,12 @@ class Held {
 
   static async hold(
     vault: SealedGithubGuestVault,
-    userId = ada,
+    workspaceId: string = foundingWorkspaceId,
     token = fakeGuestToken,
   ) {
     const held = await vault.hold({
-      userId,
-      workspaceId: foundingWorkspaceId,
+      userId: ada,
+      workspaceId,
       organization: fakeGuestInspection.organization,
       viewerLogin: fakeGuestInspection.viewerLogin,
       token,
@@ -54,7 +54,7 @@ describe('SealedGithubGuestVault', () => {
       viewerLogin: 'ada-example',
       token: fakeGuestToken,
     });
-    expect(await vault.list({ userId: ada })).toEqual([
+    expect(await vault.list({ workspaceId: foundingWorkspaceId })).toEqual([
       {
         connectionId: held.connectionId,
         organization: 'acme-widgets',
@@ -79,7 +79,7 @@ describe('SealedGithubGuestVault', () => {
     expect(JSON.stringify(row)).not.toContain(fakeGuestToken);
   });
 
-  it('holds an organization once for each person and says so when it is held already', async () => {
+  it('holds an organization once for each person in a workspace and says so when it is held already', async () => {
     const vault = Held.vault();
     await Held.hold(vault);
 
@@ -93,7 +93,7 @@ describe('SealedGithubGuestVault', () => {
         expiresAt: null,
       }),
     ).toBeNull();
-    expect(await Held.hold(vault, grace)).toMatchObject({
+    expect(await Held.hold(vault, otherWorkspaceId)).toMatchObject({
       organization: 'acme-widgets',
     });
   });
@@ -108,7 +108,7 @@ describe('SealedGithubGuestVault review access', () => {
     const before = await vault.reviewAccess({ connectionId });
     await vault.recordReviewAccess({ connectionId, access: 'missing' });
     const after = await vault.reviewAccess({ connectionId });
-    await vault.discard({ userId: ada, connectionId });
+    await vault.discard({ workspaceId: foundingWorkspaceId, connectionId });
     const again = await Held.hold(vault);
 
     expect(before).toEqual({
@@ -136,23 +136,27 @@ describe('SealedGithubGuestVault token kind', () => {
     const guests = new InMemoryGithubGuestRepository();
     const held = await Held.hold(
       Held.vault({ guests }),
-      ada,
+      foundingWorkspaceId,
       'github_pat_synthetic_old',
     );
 
-    expect(await Held.vault({ guests }).list({ userId: ada })).toMatchObject([
-      { fineGrained: true },
-    ]);
+    expect(
+      await Held.vault({ guests }).list({ workspaceId: foundingWorkspaceId }),
+    ).toMatchObject([{ fineGrained: true }]);
     expect(held.fineGrained).toBe(true);
   });
 
   it('lists a token that no longer opens as classic', async () => {
     const guests = new InMemoryGithubGuestRepository();
-    await Held.hold(Held.vault({ guests }), ada, 'github_pat_synthetic_old');
+    await Held.hold(
+      Held.vault({ guests }),
+      foundingWorkspaceId,
+      'github_pat_synthetic_old',
+    );
 
     expect(
       await Held.vault({ guests, secret: `${secret}-rotated` }).list({
-        userId: ada,
+        workspaceId: foundingWorkspaceId,
       }),
     ).toMatchObject([{ fineGrained: false }]);
   });
@@ -186,15 +190,21 @@ describe('SealedGithubGuestVault opening', () => {
     ).toBeNull();
   });
 
-  it('discards only the guest connections a person holds', async () => {
+  it('discards only the guest connections a workspace holds', async () => {
     const vault = Held.vault();
     const held = await Held.hold(vault);
 
     expect(
-      await vault.discard({ userId: grace, connectionId: held.connectionId }),
+      await vault.discard({
+        workspaceId: otherWorkspaceId,
+        connectionId: held.connectionId,
+      }),
     ).toBe(false);
     expect(
-      await vault.discard({ userId: ada, connectionId: held.connectionId }),
+      await vault.discard({
+        workspaceId: foundingWorkspaceId,
+        connectionId: held.connectionId,
+      }),
     ).toBe(true);
     expect(await vault.open({ connectionId: held.connectionId })).toBeNull();
   });

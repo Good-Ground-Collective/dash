@@ -17,6 +17,7 @@ import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objec
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 /**
@@ -104,6 +105,7 @@ export class ObjectiveRecordsDatabase {
     if (props.withCredential !== false) {
       await this.database.orm.insert(connectionJiraCredentialTable).values({
         connectionId: props.id,
+        workspaceId: foundingWorkspaceId,
         connectedBy: adaId,
         site: 'acme.atlassian.net',
         email: 'ada@example.com',

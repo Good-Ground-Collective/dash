@@ -181,22 +181,8 @@ export class ObjectiveDetail {
     return null;
   }
 
-  private static sourceOf(objective: Objective): ObjectiveSource {
-    return {
-      tracker: ObjectiveSources.label(objective.provider),
-      linkOut: ObjectiveSources.linkOut(objective.provider),
-    };
-  }
-
-  private static ticketLists(objective: Objective): EpicObjective['tasks'][] {
-    if (!('epics' in objective)) return [objective.tasks];
-    return [objective.tasks, ...objective.epics.map(({ tasks }) => tasks)];
-  }
-
   /** An initiative counts its epics' tickets, not its closed epics; a hand-set percent stays as set. */
-  private static progressOf(
-    objective: Objective,
-  ): ObjectiveDetailProgress | null {
+  static progressOf(objective: Objective): ObjectiveDetailProgress | null {
     const { progress } = objective;
     if (progress.source === 'none') return null;
     if (progress.source === 'manual') {
@@ -227,6 +213,18 @@ export class ObjectiveDetail {
         })),
       fromDash: false,
     };
+  }
+
+  private static sourceOf(objective: Objective): ObjectiveSource {
+    return {
+      tracker: ObjectiveSources.label(objective.provider),
+      linkOut: ObjectiveSources.linkOut(objective.provider),
+    };
+  }
+
+  private static ticketLists(objective: Objective): EpicObjective['tasks'][] {
+    if (!('epics' in objective)) return [objective.tasks];
+    return [objective.tasks, ...objective.epics.map(({ tasks }) => tasks)];
   }
 
   private static ticketCounts(objective: Objective): {

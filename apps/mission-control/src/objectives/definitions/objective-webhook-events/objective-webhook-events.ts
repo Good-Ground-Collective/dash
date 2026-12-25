@@ -23,4 +23,18 @@ export const objectiveWebhookEvents: readonly {
     ],
   },
   { provider: 'github', event: 'sub_issues', actions: null },
+  { provider: 'github', event: 'issue_dependencies', actions: null },
+  {
+    provider: 'github',
+    event: 'projects_v2_item',
+    actions: [
+      'created',
+      'edited',
+      'deleted',
+      'archived',
+      'restored',
+      'converted',
+      'reordered',
+    ],
+  },
 ];

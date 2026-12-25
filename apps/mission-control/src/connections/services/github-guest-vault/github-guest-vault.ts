@@ -42,8 +42,8 @@ export interface GithubGuestVault {
     token: string;
     expiresAt: Date | null;
   }): Promise<HeldGithubGuest | null>;
-  list(props: { userId: string }): Promise<HeldGithubGuest[]>;
-  /** The token, or null when there is no such guest connection or its token no longer opens, as after the guest token secret changed: the person adds the organization again. */
+  list(props: { workspaceId: string }): Promise<HeldGithubGuest[]>;
+  /** The token, or null when there is no such guest connection or its token no longer opens, as after the guest token secret changed: someone adds the organization again. */
   open(props: { connectionId: string }): Promise<OpenedGithubGuest | null>;
   /** What is known of whether the token may post reviews, with the account it acts as. Null when there is no such guest connection. */
   reviewAccess(props: {
@@ -54,8 +54,11 @@ export interface GithubGuestVault {
     connectionId: string;
     access: RecordedReviewAccess;
   }): Promise<void>;
-  /** False when `userId` has no such guest connection. */
-  discard(props: { userId: string; connectionId: string }): Promise<boolean>;
+  /** False when the workspace has no such guest connection. */
+  discard(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<boolean>;
 }
 
 /** Guest tokens sealed with the GitHub guest token secret, bound to their connection so a sealed value can't be moved to another. */
@@ -95,7 +98,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
     return stored === null ? null : this.held(stored);
   }
 
-  async list(props: { userId: string }): Promise<HeldGithubGuest[]> {
+  async list(props: { workspaceId: string }): Promise<HeldGithubGuest[]> {
     return (await this.guests.list(props)).map((stored) => this.held(stored));
   }
 
@@ -143,7 +146,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
   }
 
   async discard(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<boolean> {
     return this.guests.remove(props);

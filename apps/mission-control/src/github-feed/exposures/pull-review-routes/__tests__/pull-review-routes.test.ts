@@ -83,7 +83,7 @@ describe('GET /integrations/github/pulls/:id/review-state', () => {
 describe('GET /integrations/github/pulls/:id/review-state reasons', () => {
   it('serves the reason when the installation may not write pull requests', async () => {
     const harness = await Served.linked();
-    harness.permissions.permissions = { pullRequests: 'read' };
+    harness.permissions.grantPullRequests('read');
 
     const response = await Served.state({ harness });
 

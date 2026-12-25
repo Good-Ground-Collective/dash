@@ -31,7 +31,7 @@ export const jiraFollowBodySchema = followableWorkSchema.extend({
   summary: z.string().trim().min(1).max(500),
 });
 
-/** What a person follows on one site. Following and unfollowing answer it whole, so the page can show it without reading again. */
+/** What is followed on one site. Following and unfollowing answer it whole, so the page can show it without reading again. */
 export const jiraFollowsSchema = z.object({
   follows: z.array(followableWorkSchema),
 });

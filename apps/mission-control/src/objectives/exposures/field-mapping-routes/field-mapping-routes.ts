@@ -27,8 +27,8 @@ const fieldMappingRoutesPropsSchema = z.object({
 
 /**
  * The priority and due date mapping settings. The fields offered are those of the active workspace’s
- * GitHub connections and the signed-in person’s Jira sites, and the mappings those of the person’s
- * own connections; any other connection answers 404:
+ * GitHub connections and of the Jira sites the person added there, and the mappings those of the
+ * person’s own connections; any other connection answers 404:
  * - `GET /objectives/field-mapping/fields?connectionId&scopeNodeId`: the mappable fields of one
  *   GitHub organization or Jira space, listed by the tracker as it is asked.
  * - `GET /objectives/field-mapping`: the mapping of every organization and space.

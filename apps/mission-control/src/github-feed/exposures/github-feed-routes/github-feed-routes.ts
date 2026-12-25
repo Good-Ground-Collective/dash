@@ -9,7 +9,6 @@ import { ReviewSnoozeRoutes } from '#src/github-feed/exposures/review-snooze-rou
 import { TicketLinkRuleRoutes } from '#src/github-feed/exposures/ticket-link-rule-routes/ticket-link-rule-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
 import { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
-import { ReadPullReviewState } from '#src/github-feed/services/pull-review-state/pull-review-state.ts';
 import { RefreshingPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/refreshing-pull-review-submissions.ts';
 import { RecordedPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import { SeededReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
@@ -74,13 +73,7 @@ export class GithubFeedRoutes {
     return [
       PullDetailsRoutes.fromRegistry({ ...props, cache }),
       new PullReviewRoutes({
-        states: ReadPullReviewState.fromRegistry({
-          registry: props.registry,
-          targets: props.targets,
-          linkedAccounts: props.linkedAccounts,
-          guestTokens: props.guestTokens,
-          ownedGithub: props.ownedGithub,
-        }),
+        states: props.reviewStates,
         identity: props.identity,
       }),
       new PullReviewSubmitRoutes({

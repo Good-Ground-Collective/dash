@@ -214,6 +214,46 @@ Every Needs you item that opens, whichever module opened it, also goes out as a 
 
 Dash's Needs you count is what Mission Control holds open for a person, less the lost agents and the artifacts to look at. An agent asking a question is in it; review requests and failing checks on the person's own pull requests are not, because they stay on the GitHub page. A session the watchdog marks lost opens its own item so the Agents page can offer Dismiss on it, but Needs you does not count it. A session that stops responding sends no push notification. A workflow that fails on its repository's default branch is a major break when one of the person's watched-check rules matches it: the rule names the repositories it covers (every one, a name or a prefix such as `lps-*`) and the check or workflow name (exact or a prefix). Each GitHub read opens one item per broken workflow, naming the repository, the workflow and the failing run and linking to it, and resolves it when the same workflow next passes on that branch, or the person stops watching it. A workflow that fails again while its item is open adds nothing, and one with no run on the newest commit ends nothing. An artifact to look at is a quiet card for something an agent made for the person without asking a question about it, listed after the other items, with its title and thumbnail, and linking to the artifact's page; it is not counted and never pushed. It opens for the owner of the account that made the artifact when a version of it is accepted with audience `owner` and no question is linked to the artifact; a version kept for the record or with no audience opens nothing. It closes when a question shows its artifact, which the person is told live, or when the person dismisses it with `POST /api/needs-you/:id/dismiss`. An artifact has one card for good: a version sent again or a newer one never brings back a card that closed.
 
+### GitHub App permissions and events
+
+The GitHub App's settings are changed by hand, under Developer settings › GitHub Apps › Permissions & events. A webhook does nothing until the App subscribes to it, and a new or raised permission takes effect in an installation only once that installation's owner approves it in their installation settings. Mission Control then reads the new levels as soon as GitHub reports the approval.
+
+Repository permissions:
+
+- [ ] **Metadata: Read-only.** GitHub requires it of every App. It lists the repositories an installation covers.
+- [ ] **Contents: Read-only.** The feed reads default branches, their head commits and releases.
+- [ ] **Pull requests: Read and write.** The feed, pull request details and diffs read them, and a review submitted from Dash is written with it.
+- [ ] **Issues: Read and write.** Objectives read issues, sub-issues and what blocks them. Write is for the ticket actions Dash takes on a person's behalf.
+- [ ] **Checks: Read-only.** The feed shows each commit's check runs and suites.
+- [ ] **Commit statuses: Read-only.** The feed shows the statuses other CI systems report on a commit.
+- [ ] **Actions: Read-only.** The feed reads failed workflow runs and a failing job's log.
+
+Organization permissions:
+
+- [ ] **Members: Read-only.** Connecting an account reads your own role in each organization the App is installed on.
+- [ ] **Projects: Read and write.** Objectives read an organization's Projects, their items and fields. Write is for the ticket actions Dash takes on a person's behalf.
+
+Subscribe to events:
+
+- [ ] **Issues** (`issues`): refreshes objectives and the feed, and reads mentions in issue bodies.
+- [ ] **Sub issues** (`sub_issues`): refreshes objectives when an epic's or initiative's tickets change.
+- [ ] **Issue dependencies** (`issue_dependencies`): refreshes objectives when what blocks a ticket changes.
+- [ ] **Projects v2 item** (`projects_v2_item`): refreshes objectives when a Project item or its priority or due date changes. It is in public preview and only fires for Projects an organization owns, so a personal account's Projects are read on the 15-minute schedule.
+- [ ] **Pull request** (`pull_request`): refreshes the feed and reads mentions in pull request bodies.
+- [ ] **Pull request review** (`pull_request_review`): refreshes the feed and reads mentions in reviews.
+- [ ] **Pull request review comment** (`pull_request_review_comment`): reads mentions in comments on a diff.
+- [ ] **Issue comment** (`issue_comment`): reads mentions in comments.
+- [ ] **Check suite** (`check_suite`): refreshes the feed's checks.
+- [ ] **Check run** (`check_run`): refreshes the feed's checks.
+- [ ] **Status** (`status`): refreshes the feed's commit statuses.
+- [ ] **Workflow run** (`workflow_run`): refreshes the feed when a workflow runs.
+- [ ] **Release** (`release`): refreshes the feed's releases.
+
+GitHub sends these two to every App, with nothing to subscribe to:
+
+- `installation`: records that the App was uninstalled, suspended or unsuspended, or that an owner accepted new permissions.
+- `installation_repositories`: keeps a connection's repositories current.
+
 ## Deploys
 
 Production is one Linode box, `dash-app`, running the apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio`, Mission Control on the same host at `https://dash.doublel.studio/mc`, where kamal-proxy routes the `/mc` path prefix to it and strips the prefix, and the artifact origin at `https://artifacts.doublel.studio`. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `deploy`, an unprivileged user with no sudo and no password that the CI key alone can log in as (see [`infra/hosts/app`](infra/hosts/app/README.md)).

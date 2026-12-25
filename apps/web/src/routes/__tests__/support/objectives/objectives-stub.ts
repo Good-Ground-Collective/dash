@@ -38,6 +38,8 @@ interface StubJson {
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed, the
  * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
+ * the `overview` scenario is one initiative `OverviewObjectivesItems` lays out for the Overview
+ * tab, and `overview-truncated` is that initiative after a read that hit a cap,
  * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`,
  * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
  * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500,
@@ -190,7 +192,8 @@ export class ObjectivesStub {
       lastSyncedAt: scenario === 'first-sync' ? null : ObjectivesItems.ago(6),
       lastError:
         scenario === 'sync-error' ? 'GitHub rate-limited the read.' : null,
-      truncated: scenario === 'first-sync' ? null : false,
+      truncated:
+        scenario === 'first-sync' ? null : scenario === 'overview-truncated',
     };
     const items = ScenarioObjectivesItems.of(scenario);
     const shown = (wire: { status: string }) => statuses.includes(wire.status);

@@ -192,8 +192,8 @@ describe('jira follow routes refusing', () => {
   });
 });
 
-describe('jira follow routes between people', () => {
-  it('answer 404 to another person for every route, and change nothing', async () => {
+describe('jira follow routes between workspaces', () => {
+  it('answer 404 to another workspace for every route, and change nothing', async () => {
     const { app, harness, siteId } = await Follows.started();
     await Follows.follow({ app, siteId });
 

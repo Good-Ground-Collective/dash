@@ -8,6 +8,7 @@ import type { TokenCipher } from '#src/connections/services/token-cipher/token-c
 /** What the vault may say about a stored site without opening its token. */
 export interface HeldJiraSite {
   connectionId: string;
+  connectedBy: string;
   site: string;
   accountName: string;
   lastFour: string;
@@ -34,11 +35,14 @@ export interface JiraSiteVault {
     accountId: string;
     accountName: string;
   }): Promise<HeldJiraSite | null>;
-  list(props: { userId: string }): Promise<HeldJiraSite[]>;
-  /** The credentials, or null when there is no such site or its token no longer opens, as after the Jira token secret changed: the person adds the site again. */
+  list(props: { workspaceId: string }): Promise<HeldJiraSite[]>;
+  /** The credentials, or null when there is no such site or its token no longer opens, as after the Jira token secret changed: someone adds the site again. */
   open(props: { connectionId: string }): Promise<OpenedJiraSite | null>;
-  /** False when `userId` has no such site. */
-  discard(props: { userId: string; connectionId: string }): Promise<boolean>;
+  /** False when the workspace has no such site. */
+  discard(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<boolean>;
 }
 
 /** Jira tokens sealed with the Jira token secret, bound to their connection so a sealed value can't be moved to another. */
@@ -78,7 +82,7 @@ export class SealedJiraSiteVault implements JiraSiteVault {
     return stored === null ? null : SealedJiraSiteVault.held(stored);
   }
 
-  async list(props: { userId: string }): Promise<HeldJiraSite[]> {
+  async list(props: { workspaceId: string }): Promise<HeldJiraSite[]> {
     return (await this.sites.list(props)).map((stored) =>
       SealedJiraSiteVault.held(stored),
     );
@@ -107,7 +111,7 @@ export class SealedJiraSiteVault implements JiraSiteVault {
   }
 
   async discard(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<boolean> {
     return this.sites.remove(props);
@@ -116,6 +120,7 @@ export class SealedJiraSiteVault implements JiraSiteVault {
   private static held(stored: StoredJiraSite): HeldJiraSite {
     return {
       connectionId: stored.connectionId,
+      connectedBy: stored.connectedBy,
       site: stored.site,
       accountName: stored.accountName,
       lastFour: stored.lastFour,
