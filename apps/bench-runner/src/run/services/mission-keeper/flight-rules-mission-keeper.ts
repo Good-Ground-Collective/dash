@@ -141,7 +141,9 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
     }
     this.backoff.reset();
     this.turnStarted();
-    this.sendContinuation();
+    if (!this.props.queue.hasUnread()) {
+      this.sendContinuation();
+    }
   }
 
   stopRequested(): void {

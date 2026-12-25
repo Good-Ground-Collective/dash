@@ -25,8 +25,9 @@ export interface MissionKeeper {
   /** Holds every continuation until `resume`. */
   pause(): void;
   /**
-   * Lifts a pause and sends the mission back to work at once, its back-off at the shortest. Does
-   * nothing to a mission that was not paused, unless `releasedHold` says its run was held.
+   * Lifts a pause and sends the mission back to work at once, its back-off at the shortest. No
+   * continuation is pushed while a message waits to be read, since that one starts the next turn.
+   * Does nothing to a mission that was not paused, unless `releasedHold` says its run was held.
    */
   resume(releasedHold?: boolean): void;
   /**

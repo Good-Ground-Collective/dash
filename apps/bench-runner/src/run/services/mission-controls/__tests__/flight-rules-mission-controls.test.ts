@@ -10,10 +10,12 @@ class Controls {
     sessionId?: string;
     held?: boolean;
     pauseThrows?: boolean;
+    stopReturns?: Promise<void>;
   }) {
     const commands = new RecordingMissionCommands({
       failing: props.failing ?? [],
       held: props.held ?? false,
+      stopReturns: props.stopReturns,
     });
     const asked: string[] = [];
     const diagnostics: string[] = [];
@@ -124,5 +126,39 @@ describe('FlightRulesMissionControls failures', () => {
     ]);
     expect(asked).toEqual(['stopRequested', 'stop']);
     expect(diagnostics).toEqual(['Mission control failed: Error: keeper gone']);
+  });
+});
+
+describe('FlightRulesMissionControls after a stop', () => {
+  it.each([
+    { stop: 'succeeded', failing: [] },
+    { stop: 'failed', failing: ['stop' as const] },
+  ])('holds and releases nothing once the stop $stop', async ({ failing }) => {
+    const { commands, controls, asked, diagnostics } = missions.of({ failing });
+    await controls.stop();
+    diagnostics.length = 0;
+
+    await controls.pause();
+    await controls.resume();
+
+    expect(commands.controls).toEqual([['mission', 'stop', 'epic', '1197']]);
+    expect(asked).toEqual(['stopRequested', 'stop']);
+    expect(diagnostics).toEqual([
+      'Ignored pause: the mission is stopping',
+      'Ignored resume: the mission is stopping',
+    ]);
+  });
+
+  it('holds and releases nothing asked while the stop is still running', async () => {
+    const stopReturns = Promise.withResolvers<void>();
+    const { commands, controls } = missions.of({
+      stopReturns: stopReturns.promise,
+    });
+
+    const asked = [controls.stop(), controls.pause(), controls.resume()];
+    stopReturns.resolve();
+    await Promise.all(asked);
+
+    expect(commands.controls).toEqual([['mission', 'stop', 'epic', '1197']]);
   });
 });

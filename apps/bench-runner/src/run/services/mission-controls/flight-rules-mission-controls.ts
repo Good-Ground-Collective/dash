@@ -37,13 +37,15 @@ export class FlightRulesMissionControls implements MissionControls {
   >;
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
   private last: Promise<void> = Promise.resolve();
+  /** Set for good once a stop runs, since a hold on a run that remains would block its exit. */
+  private stopAsked = false;
 
   constructor(props: z.input<typeof flightRulesMissionControlsPropsSchema>) {
     this.props = flightRulesMissionControlsPropsSchema.parse(props);
   }
 
   pause(): Promise<void> {
-    return this.inOrder(async () => {
+    return this.unlessStopping('pause', async () => {
       if ((await this.command('hold', ['--by', 'dash'])) !== null) {
         this.props.keeper.pause();
       }
@@ -51,7 +53,7 @@ export class FlightRulesMissionControls implements MissionControls {
   }
 
   resume(): Promise<void> {
-    return this.inOrder(async () => {
+    return this.unlessStopping('resume', async () => {
       const printed = await this.command('unhold', []);
       if (printed !== null) {
         this.props.keeper.resume(this.releasedHold(printed));
@@ -61,6 +63,7 @@ export class FlightRulesMissionControls implements MissionControls {
 
   stop(): Promise<void> {
     return this.inOrder(async () => {
+      this.stopAsked = true;
       this.props.keeper.stopRequested();
       const sessionId = this.props.sessionId();
       await this.command(
@@ -68,6 +71,21 @@ export class FlightRulesMissionControls implements MissionControls {
         sessionId === undefined ? [] : ['--session', sessionId],
       );
       this.props.keeper.stop();
+    });
+  }
+
+  private unlessStopping(
+    asked: 'pause' | 'resume',
+    control: () => Promise<void>,
+  ): Promise<void> {
+    return this.inOrder(async () => {
+      if (this.stopAsked) {
+        this.props.writer.diagnostic(
+          `Ignored ${asked}: the mission is stopping`,
+        );
+        return;
+      }
+      await control();
     });
   }
 

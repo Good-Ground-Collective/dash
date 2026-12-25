@@ -185,6 +185,28 @@ describe('FlightRulesMissionKeeper resume without a pause', () => {
   });
 });
 
+describe('FlightRulesMissionKeeper resume', () => {
+  it('adds no continuation on resume while an owner message waits to be read', async () => {
+    const harness = new KeeperHarness({ readings: [{}] });
+    harness.keeper.pause();
+    harness.queue.push({ text: 'Skip the last ticket', images: [] });
+
+    harness.keeper.resume();
+
+    expect(await harness.unread()).toBe(1);
+  });
+
+  it('continues at once on resume while a background task runs', async () => {
+    const harness = new KeeperHarness({ readings: [{}] });
+    harness.backgroundTasks([{}]);
+    harness.keeper.pause();
+
+    harness.keeper.resume();
+
+    expect(await harness.read()).not.toBeNull();
+  });
+});
+
 describe('FlightRulesMissionKeeper holds', () => {
   it('sends nothing while paused, and continues at once when resumed', async () => {
     const harness = new KeeperHarness({ readings: [{}] });
