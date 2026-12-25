@@ -86,6 +86,29 @@ export class MissionEpicOrder {
     });
   }
 
+  /** The items of one epic, matched as the initiative’s Epic order matches them. */
+  static itemsOf(props: {
+    initiative: InitiativeObjective | null;
+    epic: { id: string; url: string };
+    items: BucketedItem[];
+    repository: string | null;
+  }): BucketedItem[] {
+    const { initiative, epic, repository } = props;
+    const listed = initiative?.epics.some(({ id }) => id === epic.id) ?? false;
+    const claims =
+      initiative === null ||
+      !listed ||
+      MissionEpicOrder.claimants({ initiative, repository }).has(epic.id);
+    const match = {
+      key: MissionEpicMatch.trailingKey(epic.url),
+      url: epic.url,
+      claims,
+    };
+    return props.items.filter(({ item }) =>
+      MissionEpicMatch.holds(match, item.ticket.epicId),
+    );
+  }
+
   /** The initiative's epics in its order, then any epic the status names that Dash doesn't list, each with its items. A bare epic id belongs to one epic only, so two epics numbered alike never claim the same tickets; a qualified id names its epic exactly. */
   private static groups(props: {
     initiative: InitiativeObjective;

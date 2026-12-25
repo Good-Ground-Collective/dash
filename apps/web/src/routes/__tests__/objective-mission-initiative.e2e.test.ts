@@ -1,7 +1,10 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { desktop, phone } from './support/layout/tap-targets.ts';
-import { MissionPageDriver } from './support/objectives/mission/mission-page-driver.ts';
+import {
+  MissionPageDriver,
+  missionEpicPath,
+} from './support/objectives/mission/mission-page-driver.ts';
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -11,11 +14,12 @@ test.describe.configure({ mode: 'serial' });
 
 let page: Page;
 let mission: MissionPageDriver;
+let missionControl: string;
 
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
-  const { missionControlUrl: missionControl } = projectSettingsSchema.parse(
+  ({ missionControlUrl: missionControl } = projectSettingsSchema.parse(
     testInfo.project.metadata,
-  );
+  ));
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   page = await context.newPage();
   mission = new MissionPageDriver({ page, missionControl });
@@ -143,6 +147,79 @@ test('with no epic in flight, epic order spans the mission body', async () => {
   }));
   expect(width).toBeCloseTo(available, 0);
 });
+
+test('a covered epic shows its own tickets and waves of the initiative mission, naming it', async () => {
+  await mission.setMission('initiative-planned');
+  await page.goto('/objectives/E_billing?tab=mission');
+
+  const region = mission.region();
+  await expect(
+    region.getByRole('link', { name: 'Public launch' }),
+  ).toHaveAttribute('href', '/objectives/PVT_launch');
+  await expect(region.getByRole('list', { name: 'Epic order' })).toHaveCount(0);
+  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
+  await expect(waves).toHaveCount(1);
+  await expect(waves).toContainText('Wave 1');
+  await expect(waves).toContainText('#110');
+  await expect(region).not.toContainText('#107');
+});
+
+test('stopping from a covered epic says it stops the whole initiative mission', async () => {
+  await mission.setMission('initiative');
+  await page.goto(missionEpicPath);
+  const region = mission.region();
+  const warning = 'stops the mission for the whole initiative Public launch';
+
+  await region.locator('summary', { hasText: 'Stop mission' }).click();
+  await expect(region).toContainText(warning);
+  await region.getByRole('button', { name: 'Ask it to stop' }).click();
+  await expect(region.getByRole('status')).toHaveText('Stop requested');
+});
+
+test('a covered epic’s header Stop for the initiative’s chat says the same', async () => {
+  await mission.setMission('initiative');
+  await mission.setChat('running', 'PVT_launch');
+  await page.goto(missionEpicPath);
+  const controls = mission.headerControls();
+
+  await controls.locator('summary', { hasText: 'Stop' }).click();
+  await expect(controls).toContainText(
+    'stops the mission for the whole initiative Public launch',
+  );
+  await expect(page.getByRole('button', { name: 'Start mission' })).toHaveCount(
+    0,
+  );
+  await mission.setChat('none');
+});
+
+test('an epic standing alone shows its own mission', async () => {
+  const objectives = new ObjectivesPageDriver({ page, missionControl });
+  await objectives.scenario('with-jira');
+  await mission.setMission('standalone');
+  await page.goto('/objectives/10012?tab=mission');
+
+  const region = mission.region();
+  await expect(region).toContainText('Epic DL-12 Standalone epic');
+  await expect(region.getByRole('list', { name: 'Waves' })).toContainText(
+    'DL-24',
+  );
+  await expect(region).not.toContainText('Part of');
+  await objectives.scenario('populated');
+});
+
+for (const viewport of [desktop, phone]) {
+  test(`at ${String(viewport.width)} px a covered epic’s panel and Stop fit`, async () => {
+    await mission.setMission('initiative');
+    await page.setViewportSize(viewport);
+    await page.goto(missionEpicPath);
+
+    await mission
+      .region()
+      .locator('summary', { hasText: 'Stop mission' })
+      .click();
+    expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+  });
+}
 
 for (const viewport of [desktop, phone]) {
   test(`at ${String(viewport.width)} px the initiative panel does not scroll sideways`, async () => {
