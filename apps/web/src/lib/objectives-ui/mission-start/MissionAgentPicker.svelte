@@ -1,6 +1,5 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import type { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
 
   let { draft }: { draft: MissionStartDraftSvelte } = $props();
@@ -37,9 +36,7 @@
           </span>
         </span>
         {#if draft.agentId === agent.id}
-          <span aria-hidden="true">
-            <AgentTonePill label="Selected" tone="ok" />
-          </span>
+          <span class="chip" aria-hidden="true">Selected</span>
         {/if}
       </label>
     {/each}
@@ -79,7 +76,7 @@
 
   .agent:has(input:checked) {
     border-color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--ink);
+    box-shadow: inset 0 0 0 3px var(--mark);
   }
 
   .agent:has(input:focus-visible) {
@@ -105,6 +102,16 @@
     color: var(--surface);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
+  }
+
+  .chip {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--mark);
+    color: var(--ink);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
   }
 
   .meta {

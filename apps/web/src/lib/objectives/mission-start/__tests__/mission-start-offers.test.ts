@@ -58,6 +58,7 @@ class Offers {
       run?: null;
       stop?: ObjectiveMissionReport['stop'];
       chat?: TaskState;
+      complete?: boolean;
     } = {},
   ): ObjectiveMissionRead {
     const report = SampleMissions.running();
@@ -68,6 +69,7 @@ class Offers {
         stop: props.stop ?? null,
         status: {
           ...report.status,
+          complete: props.complete ?? false,
           scope: { kind: 'initiative', id: '1', title: 'Launch' },
           run:
             props.run === null
@@ -217,5 +219,52 @@ describe('MissionStartOffers.of on an epic under a running initiative mission', 
     });
 
     expect(Offers.of({ parents: [{ title: 'Launch', mission }] })).toBeNull();
+  });
+});
+
+describe('MissionStartOffers.of on an objective with its own snapshot', () => {
+  /** The epic's own mission read, its snapshot scoped to `kind`. */
+  const own = (
+    kind: 'initiative' | 'epic',
+    props: Parameters<typeof Offers.initiativeMission>[0] = {},
+  ): ObjectiveMissionRead => {
+    const read = Offers.initiativeMission(props);
+    const report = read.mission;
+    if (report === null) return read;
+    const scope = { ...report.status.scope, kind };
+    return {
+      ...read,
+      mission: { ...report, status: { ...report.status, scope } },
+    };
+  };
+
+  it('offers nothing while the run is live', () => {
+    expect(Offers.of({ mission: own('epic') })).toBeNull();
+  });
+
+  it.each([
+    {
+      snapshot: 'a run handed a stop',
+      mission: own('epic', {
+        stop: {
+          requestedAt: new Date('2026-12-05T10:00:00Z'),
+          deliveredAt: new Date('2026-12-05T10:00:30Z'),
+          expiredAt: null,
+        },
+      }),
+    },
+    {
+      snapshot: 'a silent run',
+      mission: own('epic', {
+        receivedAt: new Date('2026-11-05T10:00:05Z'),
+      }),
+    },
+    {
+      snapshot: 'a finished run',
+      mission: own('epic', { complete: true }),
+    },
+    { snapshot: 'a live run over another scope', mission: own('initiative') },
+  ])('offers a mission with $snapshot', ({ mission }) => {
+    expect(Offers.of({ mission })).not.toBeNull();
   });
 });

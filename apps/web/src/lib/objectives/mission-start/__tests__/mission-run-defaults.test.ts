@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
 import type { ClaudeToken } from '#lib/api/claude-tokens/claude-token-contracts.ts';
 import { MissionRunDefaults } from '#lib/objectives/mission-start/mission-run-defaults.ts';
 import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
@@ -14,13 +15,14 @@ class Fixtures {
       used?: number;
       rejected?: boolean;
       lastUsedAt?: string;
+      broken?: boolean;
     } = {},
   ): ClaudeToken {
     return {
       id,
       label: id,
       lastFour: 'abcd',
-      broken: false,
+      broken: props.broken ?? false,
       lastUsedAt: props.lastUsedAt ?? null,
       fiveHour: {
         utilization: props.used ?? 0,
@@ -35,6 +37,23 @@ class Fixtures {
   /** The token Goodie would get from these. */
   static chosen(tokens: ClaudeToken[]): string {
     return MissionRunDefaults.claudeTokenId({ agentId: 'goodie', tokens, now });
+  }
+
+  /** Goodie, whose default bench is `benchId`, or with no bench of its own. */
+  static agent(benchId: string | null): AgentProfile {
+    return {
+      id: 'goodie',
+      name: 'Goodie',
+      persona: '',
+      personaEnabled: false,
+      plugins: [],
+      benches:
+        benchId === null
+          ? []
+          : [{ benchId, benchName: benchId, isDefault: true }],
+      githubApp: null,
+      archivedAt: null,
+    };
   }
 
   static choices(capacity: number, used: number): TaskBenchChoices {
@@ -138,6 +157,43 @@ describe('MissionRunDefaults.claudeTokenId on a headroom tie', () => {
     },
   ])('breaks a headroom tie by $tie', ({ tokens, picked }) => {
     expect(Fixtures.chosen(tokens)).toBe(picked);
+  });
+});
+
+describe('MissionRunDefaults on a broken token', () => {
+  const tokens = [
+    Fixtures.token('broken', { pinned: true, broken: true }),
+    Fixtures.token('spare', { used: 0.9 }),
+  ];
+
+  it('leaves it out of the tokens offered', () => {
+    expect(
+      MissionRunDefaults.lentTokens({ agentId: 'goodie', tokens }).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['spare']);
+  });
+
+  it.each([
+    { left: 'another', offered: tokens, picked: 'spare' },
+    { left: 'no other', offered: tokens.slice(0, 1), picked: '' },
+  ])('never chooses it, with $left lent', ({ offered, picked }) => {
+    expect(Fixtures.chosen(offered)).toBe(picked);
+  });
+});
+
+describe('MissionRunDefaults.benchId', () => {
+  it.each([
+    { from: 'the agent’s default', own: 'mini', person: 'studio', id: 'mini' },
+    { from: 'the person’s default', own: null, person: 'mini', id: 'mini' },
+    { from: 'neither when unlisted', own: 'gone', person: 'lost', id: '' },
+  ])('takes $from', ({ own, person, id }) => {
+    expect(
+      MissionRunDefaults.benchId({
+        agent: Fixtures.agent(own),
+        benches: { ...Fixtures.choices(8, 0), defaultBenchId: person },
+      }),
+    ).toBe(id);
   });
 });
 

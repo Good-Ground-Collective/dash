@@ -74,11 +74,13 @@ export class HttpObjectiveMissionStarts implements ObjectiveMissionStarts {
     for (const [name, value] of Object.entries(props.query)) {
       if (value !== undefined) url.searchParams.set(name, String(value));
     }
+
     const response = await this.fetcher(url, {
       credentials: 'include',
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(this.timeoutMs),
     });
+
     return this.endpoint.read({
       path,
       response,

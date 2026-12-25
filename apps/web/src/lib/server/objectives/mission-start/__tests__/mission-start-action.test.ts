@@ -12,12 +12,12 @@ const action = new MissionControlMissionStartAction({
 const threadId = 'd0000000-0000-4000-8000-000000000001';
 const agentId = 'a0000000-0000-4000-8000-000000000001';
 
-/** One submit of the Start mission form, recording what reached Mission Control. */
 const startVisitPropsSchema = z.object({
   answer: z.custom<() => Response>((value) => value instanceof Function),
   tickets: z.string().default('3'),
 });
 
+/** One submit of the Start mission form, recording what reached Mission Control. */
 class StartVisit {
   readonly bodies: unknown[] = [];
   private readonly props: z.infer<typeof startVisitPropsSchema>;

@@ -64,6 +64,26 @@ test('Start mission shows again once the objective’s mission chat has ended', 
   }
 });
 
+test('Start mission is hidden under the objective’s own live run until a stop reaches it', async () => {
+  for (const { scenario, id, path } of [
+    { scenario: 'running', id: 'E_passkeys', path: epicPath },
+    {
+      scenario: 'initiative',
+      id: 'PVT_launch',
+      path: '/objectives/PVT_launch',
+    },
+  ] as const) {
+    await mission.setMission(scenario);
+    await page.goto(path);
+    await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+    await expect(start.trigger()).toHaveCount(0);
+
+    await start.stopMission(id);
+    await page.goto(path);
+    await expect(start.trigger()).toBeVisible();
+  }
+});
+
 test('Start mission shows on an epic whose initiative mission was handed a stop', async () => {
   await mission.setMission('initiative');
   await start.stopMission('PVT_launch');

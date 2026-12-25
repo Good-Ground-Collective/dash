@@ -13,7 +13,7 @@
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
   import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
-  import MissionStartSheet from '#lib/objectives-ui/MissionStartSheet.svelte';
+  import MissionStartSheet from '#lib/objectives-ui/mission-start/MissionStartSheet.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';

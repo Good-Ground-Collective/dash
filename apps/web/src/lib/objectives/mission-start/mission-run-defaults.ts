@@ -72,6 +72,7 @@ export class MissionRunDefaults {
     now: Date;
   }): string {
     const lent = MissionRunDefaults.lentTokens(props);
+
     const ranked = lent
       .map(({ id, pinned }) => {
         const token = props.tokens?.find((candidate) => candidate.id === id);
@@ -91,6 +92,7 @@ export class MissionRunDefaults {
           left.lastUse - right.lastUse ||
           left.id.localeCompare(right.id),
       );
+
     return ranked[0]?.id ?? lent[0]?.id ?? '';
   }
 

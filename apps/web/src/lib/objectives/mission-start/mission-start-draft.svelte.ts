@@ -162,8 +162,10 @@ export class MissionStartDraftSvelte {
   async check(): Promise<void> {
     const { query, readinessKey: key } = this;
     if (query === null || key === null) return;
+
     this.asked = key;
     if (this.answer?.checks === null) this.answer = null;
+
     let checks: MissionReadinessCheck[] | null = null;
     try {
       const report = await this.starts.missionReadiness({
@@ -174,6 +176,7 @@ export class MissionStartDraftSvelte {
     } catch (error) {
       console.warn(`Mission Control did not check readiness: ${String(error)}`);
     }
+
     if (this.asked === key) this.answer = { key, checks };
   }
 }

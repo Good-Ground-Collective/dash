@@ -1,6 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import CloseIcon from '#lib/objectives-ui/CloseIcon.svelte';
+  import CloseIcon from '#lib/objectives-ui/mission-start/CloseIcon.svelte';
   import type { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
 
   let { draft }: { draft: MissionStartDraftSvelte } = $props();

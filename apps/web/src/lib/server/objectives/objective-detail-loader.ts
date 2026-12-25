@@ -23,6 +23,7 @@ import {
   type MissionStartOffer,
   MissionStartOffers,
 } from '#lib/objectives/mission-start/mission-start-offers.ts';
+import type { ObjectivesRead } from '#lib/server/objectives-loader.ts';
 import { MissionStartReader } from '#lib/server/objectives/mission-start/mission-start-reader.ts';
 import {
   type AuthPageLoadEvent,
@@ -124,20 +125,25 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const id = event.params['id'];
     if (id === undefined) error(404, notAnObjective);
 
-    const [read, missionRead, activity, profile, notes, research, startReads] =
+    const objectivesRead = this.reads.everyObjective(event);
+    const missionRead = this.mission(event, id);
+    const researchRead = this.research(event, id);
+    const [read, ownRead, activity, profile, notes, research, missionStart] =
       await Promise.all([
-        this.reads.everyObjective(event),
-        this.mission(event, id),
+        objectivesRead,
+        missionRead,
         this.activity(event, id),
         this.profile(event, id),
         this.notes(event, id),
-        this.research(event, id),
-        MissionStartReader.read({
-          baseUrl: this.apiBaseUrl,
-          fetch: event.fetch,
+        researchRead,
+        this.missionStart(event, {
+          id,
+          objectivesRead,
+          missionRead,
+          researchRead,
         }),
       ]);
-    const { mission, missionChat } = missionRead ?? noMission;
+    const { mission, missionChat } = ownRead ?? noMission;
     const area = ObjectiveNoteArea.of(event.url);
     const reads = { activity, profile, notes, research, area };
     if (read.status === 'failed') {
@@ -159,42 +165,56 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       detail: { status: 'loaded', objective },
       mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
       missionChat,
-      missionStart: await this.missionStart(event, {
-        objective,
-        initiatives: read.objectives.initiatives,
-        mission: missionRead,
-        benches: research.benches,
-        reads: startReads,
-      }),
+      missionStart,
       ...reads,
     };
   };
 
-  /** A mission over an initiative is read only there, so an epic asks each initiative it is in. */
+  /**
+   * A mission over an initiative is read only there, so an epic asks each initiative it is in, as
+   * soon as the objectives name them and without waiting for the page's other reads.
+   */
   private async missionStart(
     event: ObjectiveDetailPageEvent,
-    props: Omit<
-      Parameters<typeof MissionStartOffers.of>[0],
-      'parents' | 'now'
-    > & {
-      initiatives: InitiativeObjective[];
+    props: {
+      id: string;
+      objectivesRead: Promise<ObjectivesRead>;
+      missionRead: Promise<ObjectiveMissionRead | null>;
+      researchRead: Promise<ObjectiveResearchState>;
     },
   ): Promise<MissionStartOffer | null> {
-    const { initiatives, ...offer } = props;
-    const placed =
-      offer.mission === null
-        ? []
-        : MissionStartOffers.parentsOf({
-            objective: offer.objective,
-            initiatives,
-          });
-    const parents = await Promise.all(
-      placed.map(async ({ id, title }) => ({
-        title,
-        mission: await this.mission(event, id),
-      })),
-    );
-    return MissionStartOffers.of({ ...offer, parents, now: new Date() });
+    const sheetReads = MissionStartReader.read({
+      baseUrl: this.apiBaseUrl,
+      fetch: event.fetch,
+    });
+    const [read, mission] = await Promise.all([
+      props.objectivesRead,
+      props.missionRead,
+    ]);
+    if (read.status === 'failed' || mission === null) return null;
+    const { initiatives } = read.objectives;
+    const objective = ObjectiveDetail.find({ initiatives, id: props.id });
+    if (objective === null) return null;
+
+    const placed = MissionStartOffers.parentsOf({ objective, initiatives });
+    const [parents, reads, { benches }] = await Promise.all([
+      Promise.all(
+        placed.map(async ({ id, title }) => ({
+          title,
+          mission: await this.mission(event, id),
+        })),
+      ),
+      sheetReads,
+      props.researchRead,
+    ]);
+    return MissionStartOffers.of({
+      objective,
+      parents,
+      mission,
+      benches,
+      reads,
+      now: new Date(),
+    });
   }
 
   private research(

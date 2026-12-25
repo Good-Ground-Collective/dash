@@ -1,7 +1,10 @@
 import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
 import type { ClaudeToken } from '#lib/api/claude-tokens/claude-token-contracts.ts';
 import type { GithubConnectStatus } from '#lib/api/github-connect/github-connect-contracts.ts';
-import type { ObjectiveMissionRead } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import type {
+  ObjectiveMissionRead,
+  ObjectiveMissionReport,
+} from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type {
   EpicObjective,
   InitiativeObjective,
@@ -57,7 +60,8 @@ export class MissionStartOffers {
 
   /**
    * `null` when a mission read failed, a mission the person started there is unended, the
-   * objective is done, or an initiative the epic is in covers it at `now`.
+   * objective is done, its own snapshot shows a live run, or an initiative the epic is in covers
+   * it at `now`.
    */
   static of(props: {
     objective: InitiativeObjective | EpicObjective;
@@ -72,6 +76,13 @@ export class MissionStartOffers {
       'epics' in objective && !objective.standalone ? 'initiative' : 'epic';
     if (mission === null || objective.status === 'done') return null;
     if (MissionStartOffers.hasOpenChat(mission)) return null;
+    const own = mission.mission;
+    if (
+      own?.status.scope.kind === kind &&
+      MissionStartOffers.showsLiveRun(own, now)
+    ) {
+      return null;
+    }
     if (parents.some((parent) => MissionStartOffers.covers(parent, now))) {
       return null;
     }
@@ -103,16 +114,26 @@ export class MissionStartOffers {
 
   /**
    * An initiative covers its epics while the mission chat on it is unended, and, whatever that
-   * chat's state, while its latest snapshot shows a run that has the go-ahead, is unfinished, has
-   * reported within the silence limit and has not been handed a stop. An unread initiative may
-   * cover them, so it counts.
+   * chat's state, while its latest snapshot shows a live run. An unread initiative may cover
+   * them, so it counts.
    */
   private static covers({ mission }: MissionStartParent, now: Date): boolean {
     if (mission === null || MissionStartOffers.hasOpenChat(mission)) {
       return true;
     }
     const report = mission.mission;
-    if (report === null || (report.status.run ?? null) === null) return false;
+    return report !== null && MissionStartOffers.showsLiveRun(report, now);
+  }
+
+  /**
+   * A live run has the go-ahead, is unfinished, has reported within the silence limit and has not
+   * been handed a stop.
+   */
+  private static showsLiveRun(
+    report: ObjectiveMissionReport,
+    now: Date,
+  ): boolean {
+    if ((report.status.run ?? null) === null) return false;
     const run = new ObjectiveMission({ report });
     const health = run.health.stateAt(now).status;
     return (

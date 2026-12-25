@@ -33,7 +33,7 @@ class ChatReply {
   }
 }
 
-describe('MissionStartReader on the objective page', () => {
+describe('MissionControlObjectiveDetailLoader missionStart', () => {
   it('offers an epic no mission runs over, filled from the person’s account', async () => {
     const data = await loader.load(
       new DetailVisit({
@@ -96,7 +96,7 @@ describe('MissionStartReader on the objective page', () => {
   });
 });
 
-describe('MissionStartReader under an initiative', () => {
+describe('MissionControlObjectiveDetailLoader missionStart under an initiative', () => {
   it('offers nothing on an epic while its initiative’s mission chat is open', async () => {
     const visit = new DetailVisit({
       id: 'E_1',
@@ -111,5 +111,25 @@ describe('MissionStartReader under an initiative', () => {
 
     expect(visit.queries).toContain('GET /objectives/PVT_1/mission');
     expect(data.missionStart).toBeNull();
+  });
+
+  it('reads the initiative’s mission without waiting for the page’s other reads', async () => {
+    const visit = new DetailVisit({ id: 'E_1', viewer: ada });
+    const { event } = visit;
+    const held = Promise.withResolvers<void>();
+
+    const loading = loader.load({
+      ...event,
+      fetch: async (input, init) => {
+        if (String(input).endsWith('/activity')) await held.promise;
+        return event.fetch(input, init);
+      },
+    });
+    await vi.waitFor(() =>
+      expect(visit.queries).toContain('GET /objectives/PVT_1/mission'),
+    );
+    held.resolve();
+
+    expect((await loading).missionStart?.initiativeTitle).not.toBeNull();
   });
 });

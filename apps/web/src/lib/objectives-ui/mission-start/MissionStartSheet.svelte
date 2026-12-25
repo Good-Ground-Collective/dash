@@ -1,8 +1,8 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import CloseIcon from '#lib/objectives-ui/CloseIcon.svelte';
+  import CloseIcon from '#lib/objectives-ui/mission-start/CloseIcon.svelte';
   import { Dialog } from 'bits-ui';
-  import MissionStartForm from '#lib/objectives-ui/MissionStartForm.svelte';
+  import MissionStartForm from '#lib/objectives-ui/mission-start/MissionStartForm.svelte';
   import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
   import { MissionStartWording } from '#lib/objectives/mission-start/mission-start-wording.ts';
 

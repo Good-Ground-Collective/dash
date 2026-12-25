@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
 import type {
   MissionReadiness,
@@ -7,11 +7,12 @@ import type {
 import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
 import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
 import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
-import { MissionStartWording } from '#lib/objectives/mission-start/mission-start-wording.ts';
 
 /** A draft for Goodie, whose bench list holds only Mini, for a person whose default is Studio. */
 class Drafts {
-  static goodie(): MissionStartDraftSvelte {
+  static goodie(
+    starts: ObjectiveMissionStarts = new SilentStarts(),
+  ): MissionStartDraftSvelte {
     const goodie: AgentProfile = {
       id: 'goodie',
       name: 'Goodie',
@@ -35,7 +36,7 @@ class Drafts {
       login: null,
       baseBranch: 'main',
     };
-    return new MissionStartDraftSvelte({ offer, starts: new SilentStarts() });
+    return new MissionStartDraftSvelte({ offer, starts });
   }
 }
 
@@ -49,6 +50,79 @@ class SilentStarts implements ObjectiveMissionStarts {
     return Promise.reject(new Error('a mission was started'));
   }
 }
+
+/** Mission Control answering each readiness question only when a case says so. */
+class HeldStarts implements ObjectiveMissionStarts {
+  readonly questions: PromiseWithResolvers<MissionReadiness>[] = [];
+
+  missionReadiness(): Promise<MissionReadiness> {
+    const question = Promise.withResolvers<MissionReadiness>();
+    this.questions.push(question);
+    return question.promise;
+  }
+
+  startMission(): Promise<StartedMission> {
+    return Promise.reject(new Error('a mission was started'));
+  }
+
+  answer(question: number, status: 'pass' | 'fail'): void {
+    this.questions[question]?.resolve({
+      ready: status === 'pass',
+      checks: [{ id: 'github', status, detail: null }],
+    });
+  }
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('MissionStartDraftSvelte.check', () => {
+  it('drops an answer overtaken by a newer question', async () => {
+    const starts = new HeldStarts();
+    const draft = Drafts.goodie(starts);
+    const older = draft.check();
+    draft.chooseTickets(2);
+    const newer = draft.check();
+
+    starts.answer(1, 'pass');
+    await newer;
+    starts.answer(0, 'fail');
+    await older;
+
+    expect(draft.checks.map(({ status }) => status)).toEqual(['pass']);
+    expect(draft.checking).toBe(false);
+  });
+
+  it('marks a rejected check as failed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const starts = new HeldStarts();
+    const draft = Drafts.goodie(starts);
+    const asked = draft.check();
+
+    starts.questions[0]?.reject(new Error('down'));
+    await asked;
+
+    expect(draft.checkFailed).toBe(true);
+    expect(draft.canStart).toBe(false);
+  });
+});
+
+describe('MissionStartDraftSvelte.canStart', () => {
+  it.each([
+    { given: 'passing checks and a reviewer', status: 'pass', logins: ['ada'] },
+    { given: 'a failing check', status: 'fail', logins: ['ada'] },
+    { given: 'no reviewers', status: 'pass', logins: [] },
+  ] as const)('answers for $given', async ({ status, logins }) => {
+    const starts = new HeldStarts();
+    const draft = Drafts.goodie(starts);
+    for (const login of logins) draft.addLogin(login);
+    const asked = draft.check();
+
+    starts.answer(0, status);
+    await asked;
+
+    expect(draft.canStart).toBe(status === 'pass' && logins.length > 0);
+  });
+});
 
 describe('MissionStartDraftSvelte.benchUnassigned', () => {
   it('reads a bench outside the agent’s list as unassigned', () => {
@@ -66,24 +140,4 @@ describe('MissionStartDraftSvelte.benchUnassigned', () => {
 
     expect(draft.benchUnassigned).toBe(false);
   });
-});
-
-describe('MissionStartWording.fix', () => {
-  it.each([
-    { benchUnassigned: true, href: '/settings/agents/goodie' },
-    { benchUnassigned: false, href: '/settings/tasks' },
-  ])(
-    'sends a failing bench check with unassigned $benchUnassigned to $href',
-    ({ benchUnassigned, href }) => {
-      const fix = MissionStartWording.fix({
-        check: 'bench',
-        agentId: 'goodie',
-        trackerUrl: 'https://github.com/orchard/sync/issues/41',
-        provider: 'github',
-        benchUnassigned,
-      });
-
-      expect(fix.href).toBe(href);
-    },
-  );
 });
