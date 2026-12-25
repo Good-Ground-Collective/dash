@@ -39,7 +39,7 @@ class Checklist {
     const report: SetupChecklistReport = await new SourcedSetupChecklist({
       connections: new ConnectedProviders({ providers: props.connected }),
       initiatives: new StoredInitiatives({ stored: props.initiative ?? false }),
-    }).report();
+    }).report({ workspaceId: 'workspace' });
     return Object.fromEntries(report.items.map(({ id, done }) => [id, done]));
   }
 }

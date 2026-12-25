@@ -37,6 +37,7 @@ export class PasskeyIdentity {
     recoveryCode: new Array<StoredRow>(),
     workspace: new Array<StoredRow>(),
     workspaceMember: new Array<StoredRow>(),
+    workspaceInvite: new Array<StoredRow>(),
   };
 
   constructor() {

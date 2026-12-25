@@ -2,13 +2,20 @@
   import '#lib/auth-ui/auth-form.css';
   import { onMount } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
-  import { workItemStageSchema } from '#lib/api/objectives-contracts.ts';
+  import type { FieldMapping } from '#lib/api/field-mapping/field-mapping-contracts.ts';
+  import { HttpFieldMapping } from '#lib/api/field-mapping/field-mapping.ts';
   import type {
     StatusStage,
     StatusStageList,
     WorkItemStage,
   } from '#lib/api/status-stages/status-stage-contracts.ts';
   import { HttpStatusStages } from '#lib/api/status-stages/status-stages.ts';
+  import {
+    FieldMappingFlow,
+    type FieldMappingOutcome,
+  } from '#lib/field-mapping/field-mapping-flow.ts';
+  import { TrackerConnections } from '#lib/field-mapping/tracker-connections.ts';
+  import { FieldMappingWording } from '#lib/field-mapping/field-mapping-wording.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
@@ -17,9 +24,15 @@
     StatusStageFlow,
     type StatusStageOutcome,
   } from '#lib/status-stages/status-stage-flow.ts';
+  import '#lib/status-stages-ui/mapping-rows.css';
+  import PriorityDueDateSection from '#lib/field-mapping-ui/PriorityDueDateSection.svelte';
+  import StatusListSection from '#lib/status-stages-ui/StatusListSection.svelte';
 
   const flow = new StatusStageFlow({
     stages: HttpStatusStages.inBrowser({ baseUrl: API_BASE_URL }),
+  });
+  const mappingFlow = new FieldMappingFlow({
+    client: HttpFieldMapping.inBrowser({ baseUrl: API_BASE_URL }),
   });
   const liveEvents = getLiveEventStream();
 
@@ -28,6 +41,11 @@
   let mounted = $state(false);
   let problem = $state<string | null>(null);
   let saved = $state<string | null>(null);
+  let mappings = $state<FieldMapping[] | null>(null);
+
+  const connections = $derived(
+    TrackerConnections.of({ lists: lists ?? [], mappings: mappings ?? [] }),
+  );
 
   const show = (outcome: StatusStageOutcome) => {
     if (outcome.kind === 'lists') {
@@ -61,17 +79,53 @@
     statusName: status.statusName,
   });
 
-  const source = (list: StatusStageList) =>
-    list.provider === 'jira'
-      ? `Jira site · ${list.account}`
-      : `GitHub Project · ${list.account}`;
+  const changeStage = async (
+    list: StatusStageList,
+    status: StatusStage,
+    stage: WorkItemStage,
+  ) => {
+    const outcome = await run(
+      async () => flow.change({ ...target(list, status), stage }),
+      `${status.statusName} is now ${StageLabels.of(stage)}.`,
+    );
+    return outcome === null || outcome.kind === 'lists';
+  };
 
-  const stageOf = (status: StatusStage): WorkItemStage =>
-    status.overrideStage ?? status.defaultStage;
+  const resetStage = (list: StatusStageList, status: StatusStage) => {
+    void run(
+      async () => flow.reset(target(list, status)),
+      `${status.statusName} is back to ${StageLabels.of(status.defaultStage)}.`,
+    );
+  };
+
+  const saveMapping = async (
+    work: () => Promise<FieldMappingOutcome>,
+    scope: string,
+  ): Promise<string | null> => {
+    if (busy) return null;
+    busy = true;
+    problem = null;
+    saved = null;
+    const outcome = await work();
+    busy = false;
+    if (outcome.kind === 'problem') return outcome.message;
+    mappings = outcome.mappings;
+    saved = FieldMappingWording.saved(scope);
+    return null;
+  };
+
+  const loadMappings = async () => {
+    const outcome = await mappingFlow.load();
+    if (outcome.kind === 'mappings') mappings = outcome.mappings;
+    return outcome;
+  };
 
   onMount(() => {
     mounted = true;
     void flow.load().then(show);
+    void loadMappings().then((outcome) => {
+      if (outcome.kind === 'problem') problem = outcome.message;
+    });
   });
 
   $effect(() =>
@@ -79,14 +133,14 @@
       stream: liveEvents,
       definitions: [ObjectivesLiveEvents.SYNCED],
       refresh: async () => {
-        const outcome = await flow.load();
+        const [outcome] = await Promise.all([flow.load(), loadMappings()]);
         if (outcome.kind === 'lists') lists = outcome.lists;
       },
     }).start(),
   );
 </script>
 
-<section class="panel" aria-labelledby="status-mapping-title">
+<section class="panel status-mapping" aria-labelledby="status-mapping-title">
   <header>
     <h2 id="status-mapping-title">Status mapping</h2>
     <p class="muted">
@@ -95,74 +149,36 @@
     </p>
   </header>
 
-  {#if lists === null}
+  {#if lists === null && mappings === null}
     <p class="muted" role="status">Checking for statuses…</p>
-  {:else if lists.length === 0}
+  {:else if lists !== null && mappings !== null && connections.length === 0}
     <p class="muted">
       No statuses yet. They appear here once Dash has read a Jira site or a
       GitHub Project.
     </p>
   {:else}
-    {#each lists as list, index (`${list.connectionId}:${list.scopeNodeId}`)}
-      <section class="tracker" aria-labelledby="status-list-{index}">
-        <header>
-          <h3 id="status-list-{index}">{list.title}</h3>
-          <span class="detail">{source(list)}</span>
-        </header>
-        <ul class="statuses" aria-label="Statuses in {list.title}">
-          {#each list.statuses as status, position (status.statusName)}
-            {@const fieldId = `stage-${String(index)}-${String(position)}`}
-            <li data-status={status.statusName}>
-              <div class="who">
-                <label class="name" for={fieldId}>{status.statusName}</label>
-                <span class="detail">
-                  Default: {StageLabels.of(status.defaultStage)}
-                </span>
-              </div>
-              <div class="controls">
-                <select
-                  id={fieldId}
-                  value={stageOf(status)}
-                  disabled={busy || !mounted}
-                  onchange={async (event) => {
-                    const select = event.currentTarget;
-                    const stage = workItemStageSchema.parse(select.value);
-                    const outcome = await run(
-                      async () =>
-                        flow.change({ ...target(list, status), stage }),
-                      `${status.statusName} is now ${StageLabels.of(stage)}.`,
-                    );
-                    if (outcome !== null && outcome.kind !== 'lists') {
-                      select.value = stageOf(status);
-                    }
-                  }}
-                >
-                  {#each StageLabels.ORDER as stage (stage)}
-                    <option value={stage}>{StageLabels.of(stage)}</option>
-                  {/each}
-                </select>
-                {#if status.overrideStage !== null}
-                  <button
-                    class="auth-button quiet"
-                    type="button"
-                    disabled={busy}
-                    onclick={() => {
-                      void run(
-                        async () => flow.reset(target(list, status)),
-                        `${status.statusName} is back to ${StageLabels.of(status.defaultStage)}.`,
-                      );
-                    }}
-                  >
-                    Reset to default<span class="visually-hidden">
-                      for {status.statusName}
-                    </span>
-                  </button>
-                {/if}
-              </div>
-            </li>
-          {/each}
-        </ul>
-      </section>
+    {#each connections as connection (connection.connectionId)}
+      {#each connection.lists as list (list.scopeNodeId)}
+        <StatusListSection
+          {list}
+          id="status-list-{connection.connectionId}-{list.scopeNodeId}"
+          {busy}
+          {mounted}
+          onchange={async (status, stage) => changeStage(list, status, stage)}
+          onreset={(status) => {
+            resetStage(list, status);
+          }}
+        />
+      {/each}
+      {#each connection.mappings as mapping (mapping.scopeNodeId)}
+        <PriorityDueDateSection
+          {mapping}
+          id="field-mapping-{connection.connectionId}-{mapping.scopeNodeId}"
+          flow={mappingFlow}
+          {busy}
+          save={saveMapping}
+        />
+      {/each}
     {/each}
   {/if}
 
@@ -195,14 +211,7 @@
     font-weight: var(--font-weight-semibold);
   }
 
-  h3 {
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-semibold);
-    overflow-wrap: anywhere;
-  }
-
-  .muted,
-  .detail {
+  .muted {
     color: var(--ink-muted);
   }
 
@@ -210,73 +219,8 @@
     margin-top: var(--space-1);
   }
 
-  .detail,
   .saved {
     font-size: var(--font-size-sm);
-  }
-
-  .tracker {
-    display: grid;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .tracker header {
-    display: grid;
-    gap: 2px;
-  }
-
-  .statuses {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-control);
-  }
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--density-row-block) var(--density-row-inline);
-  }
-
-  li + li {
-    border-top: var(--border-divider) solid var(--line-divider);
-  }
-
-  .who {
-    display: grid;
-    flex: 1 1 10rem;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .name {
-    font-weight: var(--font-weight-medium);
-    overflow-wrap: anywhere;
-  }
-
-  .controls {
-    display: flex;
-    flex: 1 1 12rem;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  select {
-    flex: 1 1 8rem;
-    min-width: 0;
-    min-height: var(--touch-target);
-    padding: 0 var(--space-3);
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--bg);
-    color: var(--ink);
   }
 
   .region:empty {

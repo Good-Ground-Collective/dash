@@ -1,3 +1,5 @@
+import { APIError } from 'better-auth/api';
+
 /** The person already belongs to the workspace. Fastify answers with `statusCode` and `code`. */
 export class WorkspaceMemberExistsError extends Error {
   override name = 'WorkspaceMemberExistsError';
@@ -59,5 +61,95 @@ export class WorkspacePermissionDeniedError extends Error {
 
   constructor() {
     super('Your role in this workspace doesn’t allow that.');
+  }
+}
+
+/**
+ * Why an invite link, or the account it asks for, can't be used. Raised by Fastify routes and inside
+ * Better Auth alike, so each carries `code` where Fastify reads it and in the body Better Auth sends.
+ */
+export class InviteRefusedError extends APIError {
+  override name = 'InviteRefusedError';
+  readonly code: string;
+
+  constructor(props: {
+    status: 'NOT_FOUND' | 'CONFLICT' | 'GONE';
+    code: string;
+    message: string;
+  }) {
+    super(props.status, { code: props.code, message: props.message });
+    this.code = props.code;
+  }
+}
+
+export class InviteUnknownError extends InviteRefusedError {
+  override name = 'InviteUnknownError';
+
+  constructor() {
+    super({
+      status: 'NOT_FOUND',
+      code: 'INVITE_UNKNOWN',
+      message: 'That invite link doesn’t exist.',
+    });
+  }
+}
+
+export class InviteExpiredError extends InviteRefusedError {
+  override name = 'InviteExpiredError';
+
+  constructor() {
+    super({
+      status: 'GONE',
+      code: 'INVITE_EXPIRED',
+      message: 'That invite link has expired.',
+    });
+  }
+}
+
+export class InviteUsedError extends InviteRefusedError {
+  override name = 'InviteUsedError';
+
+  constructor() {
+    super({
+      status: 'CONFLICT',
+      code: 'INVITE_USED',
+      message: 'That invite link has already been used.',
+    });
+  }
+}
+
+export class InviteRevokedError extends InviteRefusedError {
+  override name = 'InviteRevokedError';
+
+  constructor() {
+    super({
+      status: 'GONE',
+      code: 'INVITE_REVOKED',
+      message: 'That invite link was revoked.',
+    });
+  }
+}
+
+export class InviteEmailTakenError extends InviteRefusedError {
+  override name = 'InviteEmailTakenError';
+
+  constructor() {
+    super({
+      status: 'CONFLICT',
+      code: 'INVITE_EMAIL_TAKEN',
+      message:
+        'An account already uses that email. Sign in, then open the link again.',
+    });
+  }
+}
+
+/** The active workspace has no invite with that id. One that belongs to another workspace answers the same. */
+export class InviteNotFoundError extends Error {
+  override name = 'InviteNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'INVITE_NOT_FOUND';
+
+  constructor() {
+    super('This workspace has no invite with that id.');
   }
 }

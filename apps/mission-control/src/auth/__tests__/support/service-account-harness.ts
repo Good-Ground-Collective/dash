@@ -4,6 +4,10 @@ import {
   type MemoryMemberRow,
   type MemoryWorkspaceRow,
 } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import {
+  InMemoryWorkspaceInvites,
+  type MemoryInviteRow,
+} from '#src/workspaces/__tests__/support/invites/in-memory-workspace-invites.ts';
 import type { VerifiedDevice } from '#src/auth/contracts/device-token.ts';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { makeSignature } from 'better-auth/crypto';
@@ -112,9 +116,16 @@ export class ServiceAccountHarness {
     deviceCode: new Array<HarnessRow>(),
     workspace: new Array<MemoryWorkspaceRow>(),
     workspaceMember: new Array<MemoryMemberRow>(),
+    workspaceInvite: new Array<MemoryInviteRow>(),
   };
   /** The same workspaces the auth module reads through Better Auth. */
   readonly workspaces = new InMemoryWorkspaces({
+    workspaces: this.tables.workspace,
+    members: this.tables.workspaceMember,
+  });
+  /** The same invites the auth module reads through Better Auth. */
+  readonly invites = new InMemoryWorkspaceInvites({
+    invites: this.tables.workspaceInvite,
     workspaces: this.tables.workspace,
     members: this.tables.workspaceMember,
   });
@@ -153,6 +164,21 @@ export class ServiceAccountHarness {
     const session = await context.internalAdapter.createSession(person.id);
     const signature = await makeSignature(session.token, secret);
     return `${context.authCookies.sessionToken.name}=${session.token}.${signature}`;
+  }
+
+  /** Signs in Grace, who works only in a workspace of her own, and answers her cookie. */
+  async memberOfAnotherWorkspace(): Promise<string> {
+    const email = 'grace@example.com';
+    const cookie = await this.signIn({ email, inNoWorkspace: true });
+    const workspace = await this.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: this.personIdOf({ email }),
+    });
+    await this.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId: workspace.id,
+    });
+    return cookie;
   }
 
   /** The id of the person who signed in with `email`, failing the test when nobody did. */

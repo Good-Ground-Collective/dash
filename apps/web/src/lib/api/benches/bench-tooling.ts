@@ -21,7 +21,7 @@ export const httpBenchToolingPropsSchema = z.object({
 
 export type HttpBenchToolingProps = z.input<typeof httpBenchToolingPropsSchema>;
 
-/** The daemon and plugin versions of a bench the signed-in person owns. Failures are `MissionControlError`s: `SIGN_IN_REQUIRED` when signed out and `BENCH_NOT_FOUND` (404) for a bench the person doesn't own. */
+/** The daemon and plugin versions of a bench in the signed-in person's active workspace. Failures are `MissionControlError`s: `SIGN_IN_REQUIRED` when signed out and `BENCH_NOT_FOUND` (404) for a bench that workspace doesn't have. */
 export interface BenchToolingClient {
   read(props: { benchId: string }): Promise<BenchTooling>;
 }

@@ -55,6 +55,14 @@ const errorReasons = new Map<string, string>([
     'That installation belongs to a GitHub account you can’t manage, so Dash didn’t record it.',
   ],
   [
+    'not-allowed',
+    'Your role in this workspace can’t manage its connections, so Dash didn’t record anything.',
+  ],
+  [
+    'other-workspace',
+    'That installation is connected to another workspace, so Dash didn’t record it.',
+  ],
+  [
     'linked-elsewhere',
     'That GitHub account is already linked to another Dash account.',
   ],

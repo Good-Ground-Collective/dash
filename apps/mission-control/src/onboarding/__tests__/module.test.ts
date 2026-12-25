@@ -14,6 +14,7 @@ import {
 import { OnboardingModule } from '#src/onboarding/module.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const running: ZodFastifyInstance[] = [];
 
@@ -25,6 +26,17 @@ afterEach(async () => {
 class FreshAccount {
   readonly fixture = new PasskeyIdentity();
   readonly connections = new InMemoryConnectionRepository();
+  /** Membership as the rows setup wrote hold it. */
+  readonly workspaces: Pick<WorkspaceRepository, 'membership'> = {
+    membership: async (props) =>
+      this.fixture.tables.workspaceMember.some(
+        (member) =>
+          member.userId === props.userId &&
+          member.workspaceId === props.workspaceId,
+      )
+        ? { ...props, role: 'owner', lastUsedAt: null }
+        : null,
+  };
   initiativeStored = false;
   private app: ZodFastifyInstance | undefined;
 
@@ -38,6 +50,7 @@ class FreshAccount {
       modules: [
         new OnboardingModule({
           identity: this.fixture.identity,
+          workspaces: this.workspaces,
           connections: this.connections,
           initiatives: { anyInitiative: async () => this.initiativeStored },
         }),
@@ -66,6 +79,7 @@ class FreshAccount {
   async connectGitHub(props: { suspended?: boolean } = {}): Promise<void> {
     await this.connections.saveOwned({
       provider: 'github',
+      workspaceId: this.fixture.tables.workspace[0]?.id ?? '',
       connectedBy: this.fixture.tables.user[0]?.id ?? '',
       installation: {
         ...acmeInstallation,

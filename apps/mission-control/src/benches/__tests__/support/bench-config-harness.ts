@@ -165,6 +165,7 @@ export class BenchConfigHarness {
         new BenchesModule({
           authentication: accounts.auth.agentAuthentication,
           identity: accounts.auth.identity,
+          workspaces: accounts.workspaces,
           stateRepository: records,
           sampleRepository: records,
           rollupRepository: records,

@@ -7,6 +7,7 @@ import { acmeInstallation } from '#src/connections/__tests__/support/fake-connec
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const readInputSchema = z.tuple([z.string()]);
@@ -42,6 +43,7 @@ class Reads {
   static async connection(installationId: string): Promise<string> {
     const { id } = await harness.connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: { ...acmeInstallation, externalId: installationId },
     });

@@ -1,5 +1,7 @@
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 import { inArray } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -24,6 +26,7 @@ export const benchIds = {
   owner: '00000000-0000-4000-8000-0000000000a0',
   studioMac: '00000000-0000-4000-8000-0000000000b1',
   otherMac: '00000000-0000-4000-8000-0000000000b2',
+  neighbourStudioMac: '00000000-0000-4000-8000-0000000000b3',
 } as const;
 
 /**
@@ -96,6 +99,27 @@ export class BenchRecordsDatabase {
         description: 'Another desk',
       },
     ]);
+  }
+
+  /** Adds a second workspace with a bench of its own that is also called `studio-mac`. */
+  async pairNeighbourStudioMac(): Promise<void> {
+    const orm = this.database.orm;
+    await orm
+      .insert(workspaceTable)
+      .values({ id: otherWorkspaceId, name: 'Another workspace' })
+      .onConflictDoNothing();
+    await orm.insert(userTable).values({
+      id: benchIds.neighbourStudioMac,
+      name: 'Neighbour Studio Mac',
+      email: 'neighbour-studio-mac@example.com',
+    });
+    await orm.insert(serviceProfileTable).values({
+      principalId: benchIds.neighbourStudioMac,
+      ownerUserId: benchIds.owner,
+      workspaceId: otherWorkspaceId,
+      benchId: 'studio-mac',
+      description: 'A desk in another workspace',
+    });
   }
 
   async close(): Promise<void> {

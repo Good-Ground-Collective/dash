@@ -20,6 +20,11 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+  type MemoryWorkspaceRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 export const briefedPersonId = adaId;
 export const otherPersonId = '00000000-0000-4000-8000-00000000000b';
@@ -32,6 +37,27 @@ export class BriefingWorld {
   readonly github = new InMemoryGithubRecords();
   readonly sessions = new StoredAgentSessions();
   readonly principals = new InMemoryServicePrincipalRepository();
+  /** Ada's memberships: the founding workspace, until `join` adds another. */
+  readonly memberships = {
+    workspaces: new Array<MemoryWorkspaceRow>(),
+    members: new Array<MemoryMemberRow>(),
+  };
+  readonly workspaces = new InMemoryWorkspaces(this.memberships);
+  constructor() {
+    this.join(foundingWorkspaceId);
+  }
+
+  /** Adds the workspace with Ada as a member of it. */
+  join(workspaceId: string): void {
+    this.memberships.workspaces.push({ id: workspaceId, name: 'A workspace' });
+    this.memberships.members.push({
+      workspaceId,
+      userId: briefedPersonId,
+      role: 'member',
+      lastUsedAt: null,
+      createdAt: new Date(),
+    });
+  }
 
   snapshot(): SourcedBriefingSnapshot {
     return new SourcedBriefingSnapshot({
@@ -40,6 +66,7 @@ export class BriefingWorld {
       github: this.github,
       sessions: this.sessions,
       principals: this.principals,
+      workspaces: this.workspaces,
     });
   }
 

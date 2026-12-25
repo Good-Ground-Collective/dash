@@ -8,41 +8,45 @@ import {
   taskBenchesSchema,
   taskSettingsSchema,
 } from '#src/tasks/contracts/task-routes.ts';
-import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
+import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
 import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import type { OwnedTaskSettings } from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const taskSettingsRoutesPropsSchema = z.object({
   settings: z.custom<OwnedTaskSettings>(),
   benchPicker: z.custom<TaskBenchPicker>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
  * For the signed-in person: `GET`/`PUT /api/tasks/settings`, the default bench tasks go to, each
  * bench's task limits in minutes (5 to 480 for a task and a chat's silence, 1 to 120 for a chat's
- * idle wait) and its slots (1 to 32), and `GET /api/tasks/benches`, their own benches with whether
- * each can take a task and how full its slots are. A bench that is not theirs answers 404, and one
+ * idle wait) and its slots (1 to 32), and `GET /api/tasks/benches`, the benches they paired in their
+ * active workspace with whether each can take a task and how full its slots are. A bench that is not one of those answers 404, and one
  * not paired for tasks answers 422 `TASK_BENCH_NOT_PAIRED`.
  */
 export class TaskSettingsRoutes {
   private readonly settings: OwnedTaskSettings;
   private readonly benchPicker: TaskBenchPicker;
-  private readonly owner: TaskOwner;
+  private readonly member: TaskMember;
 
   constructor(props: z.input<typeof taskSettingsRoutesPropsSchema>) {
     const parsed = taskSettingsRoutesPropsSchema.parse(props);
     this.settings = parsed.settings;
     this.benchPicker = parsed.benchPicker;
-    this.owner = new TaskOwner({ identity: parsed.identity });
+    this.member = new TaskMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
   }
 
   register(app: ZodFastifyInstance): void {
     app.get(
       '/api/tasks/settings',
       { schema: { response: { 200: taskSettingsSchema } } },
-      async (request) =>
-        this.settings.read({ ownerUserId: await this.owner.of(request) }),
+      async (request) => this.settings.read(await this.member.of(request)),
     );
 
     app.put(
@@ -56,7 +60,7 @@ export class TaskSettingsRoutes {
       },
       async (request) =>
         this.settings.save({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.member.of(request)),
           defaultBenchId: request.body.defaultBenchId,
           benches: request.body.benches,
         }),
@@ -66,9 +70,7 @@ export class TaskSettingsRoutes {
       '/api/tasks/benches',
       { schema: { response: { 200: taskBenchesSchema } } },
       async (request) => ({
-        benches: await this.benchPicker.list({
-          ownerUserId: await this.owner.of(request),
-        }),
+        benches: await this.benchPicker.list(await this.member.of(request)),
       }),
     );
   }

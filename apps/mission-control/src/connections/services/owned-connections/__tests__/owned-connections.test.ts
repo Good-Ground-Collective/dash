@@ -13,6 +13,7 @@ import {
 } from '#src/connections/errors.ts';
 import { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const adaId = '00000000-0000-4000-8000-00000000000a';
 const graceId = '00000000-0000-4000-8000-00000000000b';
@@ -130,7 +131,11 @@ describe('OwnedConnections refused grants', () => {
     subject.flow.revoked.add('access-1');
 
     await expect(
-      subject.owned.recordInstallation({ userId: adaId, installationId: '42' }),
+      subject.owned.recordInstallation({
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+        installationId: '42',
+      }),
     ).rejects.toThrow(AccountNotLinkedError);
   });
 });

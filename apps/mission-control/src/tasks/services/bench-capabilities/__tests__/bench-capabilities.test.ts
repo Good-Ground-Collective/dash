@@ -4,6 +4,7 @@ import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts'
 import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A desk bench whose daemon last reported `tasks`. */
 class ReportingBench {
@@ -14,15 +15,18 @@ class ReportingBench {
     return new ReportedBenchCapabilities({
       principals: new TaskBenchPrincipals(),
       states: {
-        find: async () => ({
-          benchId: 'bench-f1',
-          name: 'desk-bench',
-          hue: 'neutral',
-          info: { ...BenchFixtures.info().payload, tasks },
-          processes: null,
-          harnesses: null,
-          lastReportedAt: null,
-        }),
+        find: async ({ workspaceId, benchId }) =>
+          workspaceId === foundingWorkspaceId && benchId === 'bench-f1'
+            ? {
+                benchId,
+                name: 'desk-bench',
+                hue: 'neutral',
+                info: { ...BenchFixtures.info().payload, tasks },
+                processes: null,
+                harnesses: null,
+                lastReportedAt: null,
+              }
+            : null,
       },
     });
   }

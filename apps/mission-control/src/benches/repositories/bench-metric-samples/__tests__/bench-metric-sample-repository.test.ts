@@ -9,10 +9,12 @@ import {
 } from 'vitest';
 
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import {
   benchIds,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: BenchRecordsDatabase | undefined;
@@ -57,7 +59,11 @@ withDatabase('DrizzleBenchMetricSampleRepository', () => {
 
     expect([first, repeat]).toEqual(['created', 'duplicate']);
     expect(
-      await samples.listBetween({ benchId: 'studio-mac', ...wholeYear }),
+      await samples.listBetween({
+        workspaceId: foundingWorkspaceId,
+        benchId: 'studio-mac',
+        ...wholeYear,
+      }),
     ).toEqual([BenchFixtures.sample(sampledAt, { cpuPercent: 10 })]);
   });
 
@@ -118,6 +124,7 @@ withDatabase('DrizzleBenchMetricSampleRepository reading', () => {
     });
 
     const listed = await samples.listBetween({
+      workspaceId: foundingWorkspaceId,
       benchId: 'studio-mac',
       from: new Date('2026-11-30T12:00:00.000Z'),
       until: new Date('2026-11-30T12:02:00.000Z'),
@@ -127,5 +134,35 @@ withDatabase('DrizzleBenchMetricSampleRepository reading', () => {
       '2026-11-30T12:00:00.000Z',
       '2026-11-30T12:02:00.000Z',
     ]);
+  });
+});
+
+withDatabase('DrizzleBenchMetricSampleRepository across workspaces', () => {
+  it('lists only the samples of the workspace’s own bench when two share a bench id', async () => {
+    const records = BenchRecordsDatabase.required(store);
+    await records.pairNeighbourStudioMac();
+    const sampledAt = '2026-11-30T12:00:00.000Z';
+    for (const [principalId, cpuPercent] of [
+      [benchIds.studioMac, 10],
+      [benchIds.neighbourStudioMac, 90],
+    ] as const) {
+      await records.samples.record({
+        principalId,
+        sample: BenchFixtures.sample(sampledAt, { cpuPercent }),
+      });
+    }
+
+    const [founding, neighbour] = await Promise.all(
+      [foundingWorkspaceId, otherWorkspaceId].map((workspaceId) =>
+        records.samples.listBetween({
+          workspaceId,
+          benchId: 'studio-mac',
+          ...wholeYear,
+        }),
+      ),
+    );
+
+    expect(founding).toMatchObject([{ cpuPercent: 10 }]);
+    expect(neighbour).toMatchObject([{ cpuPercent: 90 }]);
   });
 });

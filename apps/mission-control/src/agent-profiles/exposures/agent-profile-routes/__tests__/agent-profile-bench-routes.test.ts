@@ -62,6 +62,22 @@ describe('PUT /api/agent-profiles/:id/benches', () => {
 });
 
 describe('the benches an assignment is refused for', () => {
+  it('answers 404 BENCH_NOT_FOUND for the owner’s own bench in another workspace', async () => {
+    const away = await harness.benchId(
+      'Kiln',
+      'ada@example.com',
+      '00000000-0000-4000-8000-00000000000c',
+    );
+
+    const answer = await harness.assign({ id, benchIds: [away] });
+
+    expect(answer).toMatchObject({
+      statusCode: 404,
+      body: { code: 'BENCH_NOT_FOUND' },
+    });
+    expect(harness.published).toEqual([]);
+  });
+
   it('answers 400 DEFAULT_BENCH_REQUIRED without a default among the listed benches, and writes nothing', async () => {
     const forge = await harness.benchId('Forge');
     const anvil = await harness.benchId('Anvil');

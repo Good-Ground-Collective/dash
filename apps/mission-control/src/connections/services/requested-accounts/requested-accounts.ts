@@ -32,7 +32,7 @@ const requestedAccountsPropsSchema = z.object({
 });
 
 /**
- * The organisations a person asked to install the app through a link from Dash. A request
+ * The organisations a person, working in one workspace, asked to install the app through a link from Dash. A request
  * ends once the installation appears to the person, or the account no longer exists.
  */
 export class RequestedAccounts {
@@ -50,6 +50,7 @@ export class RequestedAccounts {
   /** The open requests, read as the person, five profiles at a time. One whose account fails to load is left out this time and kept. */
   async list(props: {
     userId: string;
+    workspaceId: string;
     accessToken: string;
     listed: UserAccounts;
   }): Promise<RequestedAccount[]> {
@@ -57,6 +58,7 @@ export class RequestedAccounts {
       props.listed.installations.map(({ account }) => account.externalId),
     );
     const requests = await this.requests.list({
+      workspaceId: props.workspaceId,
       userId: props.userId,
       provider: this.provider,
     });
@@ -70,6 +72,7 @@ export class RequestedAccounts {
     });
 
     await this.requests.clear({
+      workspaceId: props.workspaceId,
       userId: props.userId,
       provider: this.provider,
       accountExternalIds: readings
@@ -84,9 +87,11 @@ export class RequestedAccounts {
   /** The person's open request for this account, if they have one. */
   async find(props: {
     userId: string;
+    workspaceId: string;
     accountExternalId: string;
   }): Promise<InstallRequest | null> {
     const requests = await this.requests.list({
+      workspaceId: props.workspaceId,
       userId: props.userId,
       provider: this.provider,
     });

@@ -38,6 +38,8 @@ describe('ConnectResults.fromUrl', () => {
       'denied',
       'not-yours',
       'linked-elsewhere',
+      'not-allowed',
+      'other-workspace',
       'provider',
       'constructor',
     ];
@@ -48,7 +50,7 @@ describe('ConnectResults.fromUrl', () => {
         )?.message,
     );
 
-    expect(new Set(messages).size).toBe(7);
+    expect(new Set(messages).size).toBe(9);
     expect(messages.at(-1)).toBe('GitHub didn’t finish connecting. Try again.');
     expect(messages.at(-2)).toBe(messages.at(-1));
     expect(

@@ -15,16 +15,20 @@ import type { FieldMappingFields } from '#src/objectives/services/field-mapping-
 import type { FieldMappingSettings } from '#src/objectives/services/field-mapping-settings/field-mapping-settings.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const fieldMappingRoutesPropsSchema = z.object({
   fields: z.custom<FieldMappingFields>(),
   settings: z.custom<FieldMappingSettings>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
- * The priority and due date mapping settings, for the signed-in person’s connections only; a
- * connection of anyone else’s answers 404:
+ * The priority and due date mapping settings. The fields offered are those of the active workspace’s
+ * GitHub connections and the signed-in person’s Jira sites, and the mappings those of the person’s
+ * own connections; any other connection answers 404:
  * - `GET /objectives/field-mapping/fields?connectionId&scopeNodeId`: the mappable fields of one
  *   GitHub organization or Jira space, listed by the tracker as it is asked.
  * - `GET /objectives/field-mapping`: the mapping of every organization and space.
@@ -36,12 +40,14 @@ const fieldMappingRoutesPropsSchema = z.object({
 export class FieldMappingRoutes {
   private readonly fields: FieldMappingFields;
   private readonly settings: FieldMappingSettings;
+  private readonly members: SignedInMember;
   private readonly person: SignedInPerson;
 
   constructor(props: z.input<typeof fieldMappingRoutesPropsSchema>) {
     const parsed = fieldMappingRoutesPropsSchema.parse(props);
     this.fields = parsed.fields;
     this.settings = parsed.settings;
+    this.members = new SignedInMember(parsed);
     this.person = new SignedInPerson({ identity: parsed.identity });
   }
 
@@ -60,8 +66,15 @@ export class FieldMappingRoutes {
         },
       },
       async (request) => {
-        const userId = await this.signedIn(request);
-        const fields = await this.fields.list({ ...request.query, userId });
+        const member = await this.members.inActiveWorkspace(request);
+        if (member === null) {
+          throw new ObjectivesSignInRequiredError();
+        }
+        const fields = await this.fields.list({
+          ...request.query,
+          userId: member.userId,
+          workspaceId: member.workspaceId,
+        });
         return { fields: [...fields] };
       },
     );

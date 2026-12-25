@@ -22,6 +22,8 @@ const principal: ServicePrincipal = {
   createdAt: '2026-03-01T09:00:00.000Z',
 };
 
+const requester = { ownerUserId, workspaceId: foundingWorkspaceId };
+
 class BenchCases {
   static state(
     lastReportedAt: string | null,
@@ -61,8 +63,16 @@ class BenchCases {
     };
     return new OwnerTaskBenchPicker({
       slots: { of: async () => ({ capacity: 2, used: 0, free: 2 }) },
-      principals: { listOwnedBy: async () => [principal] },
-      states: { find: async () => found },
+      principals: {
+        listInWorkspace: async ({ workspaceId }) =>
+          workspaceId === principal.workspaceId ? [principal] : [],
+      },
+      states: {
+        find: async ({ workspaceId, benchId }) =>
+          workspaceId === principal.workspaceId && benchId === principal.benchId
+            ? found
+            : null,
+      },
       configs: {
         findAll: async () =>
           samplingIntervalSeconds === undefined
@@ -78,6 +88,15 @@ class BenchCases {
 }
 
 describe('OwnerTaskBenchPicker', () => {
+  it('lists no bench of another workspace of the same person', async () => {
+    await expect(
+      BenchCases.benches(null).list({
+        ...requester,
+        workspaceId: '00000000-0000-4000-8000-00000000000c',
+      }),
+    ).resolves.toEqual([]);
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -93,9 +112,7 @@ describe('OwnerTaskBenchPicker', () => {
       const [bench] = await BenchCases.benches(
         BenchCases.state(at),
         interval,
-      ).list({
-        ownerUserId,
-      });
+      ).list(requester);
 
       expect(bench?.online).toBe(online);
     },
@@ -114,14 +131,14 @@ describe('OwnerTaskBenchPicker', () => {
       const [bench] = await BenchCases.benches(
         BenchCases.state(BenchCases.minutesAgo(minutes)),
         interval,
-      ).list({ ownerUserId });
+      ).list(requester);
 
       expect(bench?.online).toBe(online);
     },
   );
 
   it('lists a bench with no state at all as offline and not ready', async () => {
-    const [bench] = await BenchCases.benches(null).list({ ownerUserId });
+    const [bench] = await BenchCases.benches(null).list(requester);
 
     expect(bench).toMatchObject({
       online: false,
@@ -145,7 +162,7 @@ describe('OwnerTaskBenchPicker chat support', () => {
         BenchCases.reporting(reported === undefined ? {} : { chat: reported }),
       );
 
-      const [bench] = await BenchCases.benches(state).list({ ownerUserId });
+      const [bench] = await BenchCases.benches(state).list(requester);
 
       expect(bench).toMatchObject({ ready: true, chat });
     },

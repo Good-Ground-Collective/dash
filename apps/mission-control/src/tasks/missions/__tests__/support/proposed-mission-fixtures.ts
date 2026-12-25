@@ -1,6 +1,7 @@
 import type { TicketRecord } from '#src/objectives/contracts/objective-records.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const missionFixtureIds = {
   ada: '00000000-0000-4000-8000-00000000000a',
@@ -48,6 +49,7 @@ export class ProposedMissionFixtures {
   static mission(changes: Partial<ProposedMission> = {}): ProposedMission {
     return {
       ownerUserId: missionFixtureIds.ada,
+      workspaceId: foundingWorkspaceId,
       objective: ProposedMissionFixtures.objective(),
       agent: {
         id: missionFixtureIds.agent,

@@ -9,10 +9,12 @@ import {
 } from 'vitest';
 
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import {
   benchIds,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: BenchRecordsDatabase | undefined;
@@ -71,6 +73,7 @@ withDatabase('DrizzleBenchMetricRollupRepository', () => {
     expect(written).toBe(1);
     expect(
       await rollups.listStartingBetween({
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         from: wholeYear.from,
         before: wholeYear.until,
@@ -111,6 +114,7 @@ withDatabase('DrizzleBenchMetricRollupRepository benches', () => {
     });
 
     const other = await rollups.listStartingBetween({
+      workspaceId: foundingWorkspaceId,
       benchId: 'other-mac',
       from: wholeYear.from,
       before: wholeYear.until,
@@ -154,6 +158,7 @@ withDatabase('DrizzleBenchMetricRollupRepository late samples', () => {
     expect(again).toBe(0);
     expect(
       await rollups.listStartingBetween({
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         from: wholeYear.from,
         before: wholeYear.until,
@@ -189,11 +194,48 @@ withDatabase('DrizzleBenchMetricRollupRepository pruning', () => {
     expect(
       (
         await rollups.listStartingBetween({
+          workspaceId: foundingWorkspaceId,
           benchId: 'studio-mac',
           from: wholeYear.from,
           before: wholeYear.until,
         })
       ).map((rollup) => rollup.bucketStart),
     ).toEqual(['2026-09-01T12:00:00.000Z']);
+  });
+});
+
+withDatabase('DrizzleBenchMetricRollupRepository across workspaces', () => {
+  it('lists only the rollups of the workspace’s own bench when two share a bench id', async () => {
+    const records = BenchRecordsDatabase.required(store);
+    await records.pairNeighbourStudioMac();
+    for (const [principalId, cpuPercent] of [
+      [benchIds.studioMac, 10],
+      [benchIds.neighbourStudioMac, 90],
+    ] as const) {
+      await records.samples.record({
+        principalId,
+        sample: BenchFixtures.sample('2026-11-30T12:01:00.000Z', {
+          cpuPercent,
+        }),
+      });
+    }
+    await records.rollups.rollUpFinished({
+      before: new Date('2026-11-30T12:05:00.000Z'),
+      rolledUpAt: new Date('2026-11-30T12:05:00.000Z'),
+    });
+
+    const [founding, neighbour] = await Promise.all(
+      [foundingWorkspaceId, otherWorkspaceId].map((workspaceId) =>
+        records.rollups.listStartingBetween({
+          workspaceId,
+          benchId: 'studio-mac',
+          from: wholeYear.from,
+          before: wholeYear.until,
+        }),
+      ),
+    );
+
+    expect(founding).toMatchObject([{ cpuPercent: { average: 10 } }]);
+    expect(neighbour).toMatchObject([{ cpuPercent: { average: 90 } }]);
   });
 });

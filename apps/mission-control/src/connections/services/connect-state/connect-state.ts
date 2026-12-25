@@ -14,6 +14,7 @@ const lifetimeSeconds = 600;
 
 const statePayloadSchema = z.object({
   userId: z.uuid(),
+  workspaceId: z.uuid(),
   provider: z.string().min(1),
   returnTo: returnToSchema,
   expiresAt: z.number().int(),
@@ -39,6 +40,8 @@ export type ConnectStatePayload = z.infer<typeof statePayloadSchema>;
 /** What a state carries besides its expiry and nonce. */
 export interface ConnectStateRequest {
   userId: string;
+  /** The workspace the flow was started in, where its connection or install request is recorded. */
+  workspaceId: string;
   provider: string;
   returnTo: string;
   /** An installation waiting for the person to authorize, so the callback can record it. */

@@ -1,0 +1,75 @@
+import {
+  harnessWebOrigin,
+  ServiceAccountHarness,
+} from '#src/auth/__tests__/support/service-account-harness.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { WorkspacesModule } from '#src/workspaces/module.ts';
+
+/** The workspaces module over the auth harness, with Ada owning the shared workspace and Grace a member of it. */
+export class ServedInvites {
+  readonly accounts: ServiceAccountHarness;
+  readonly ada: string;
+  readonly grace: string;
+  private readonly app: ZodFastifyInstance;
+
+  private constructor(props: {
+    accounts: ServiceAccountHarness;
+    app: ZodFastifyInstance;
+    ada: string;
+    grace: string;
+  }) {
+    this.accounts = props.accounts;
+    this.app = props.app;
+    this.ada = props.ada;
+    this.grace = props.grace;
+  }
+
+  async send(props: {
+    method: 'GET' | 'POST' | 'DELETE';
+    path: string;
+    cookie?: string;
+    body?: object;
+  }): Promise<{ statusCode: number; body: unknown; text: string }> {
+    const response = await this.app.inject({
+      method: props.method,
+      url: `/api/workspaces/invites${props.path}`,
+      headers: {
+        origin: harnessWebOrigin,
+        ...(props.cookie !== undefined && { cookie: props.cookie }),
+      },
+      ...(props.body !== undefined && { payload: props.body }),
+    });
+    return {
+      statusCode: response.statusCode,
+      body: response.body === '' ? null : response.json(),
+      text: response.body,
+    };
+  }
+
+  async stop(): Promise<void> {
+    await this.app.close();
+  }
+
+  static async start(): Promise<ServedInvites> {
+    const accounts = new ServiceAccountHarness();
+    const ada = await accounts.signIn();
+    const grace = await accounts.signIn({ email: 'grace@example.com' });
+    const app = await new HttpServer({
+      config: {
+        corsOrigins: [harnessWebOrigin],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [
+        new WorkspacesModule({
+          workspaces: accounts.workspaces,
+          invites: accounts.invites,
+          identity: accounts.auth.identity,
+        }),
+      ],
+      carriesNativeCredential: () => false,
+    }).build();
+    return new ServedInvites({ accounts, app, ada, grace });
+  }
+}

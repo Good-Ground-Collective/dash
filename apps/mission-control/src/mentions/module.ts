@@ -87,7 +87,8 @@ const mentionsModulePropsSchema = z.object({
   pauses: z.custom<RateLimitPauseRepository>(),
   payloads: z.custom<WebhookPayloadRepository>(),
   people: z.custom<MentionRecipientRepository>(),
-  connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
+  connections:
+    z.custom<Pick<ConnectionRepository, 'connectionsForInstallations'>>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
   verdicts: z.custom<MentionVerdictRepository>(),
   spend: z.custom<MentionSpendRepository>(),
@@ -205,7 +206,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
       githubGuests: Pick<GithubGuestVault, 'open'> | null;
       jiraSites: Pick<JiraSiteVault, 'open'> | null;
     };
-    connections: Pick<ConnectionRepository, 'connectionIdsFor'>;
+    connections: Pick<ConnectionRepository, 'connectionsForInstallations'>;
     webhookEvents: WebhookEventRegistry;
     attention: MentionAttention;
     identity: Pick<Identity, 'session'>;

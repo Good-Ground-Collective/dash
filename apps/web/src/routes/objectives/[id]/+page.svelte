@@ -124,7 +124,12 @@
           <ObjectiveMission
             report={data.mission}
             chat={data.missionChat}
-            {initiative}
+            initiative={data.mission?.coveredBy
+              ? data.coveringInitiative
+              : initiative}
+            epic={data.mission?.coveredBy && data.detail.status === 'loaded'
+              ? data.detail.objective
+              : null}
             stopMessage={form?.missionStop?.message ?? null}
           />
         </div>

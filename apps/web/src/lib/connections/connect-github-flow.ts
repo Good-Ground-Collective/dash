@@ -59,6 +59,12 @@ export class ConnectGithubFlow {
       if (cause instanceof MissionControlError && cause.status === 401) {
         return { state: 'signed-out' };
       }
+      if (
+        cause instanceof MissionControlError &&
+        cause.code === 'NO_ACTIVE_WORKSPACE'
+      ) {
+        return { state: 'failed', error: 'No active workspace' };
+      }
       return {
         state: 'failed',
         error:

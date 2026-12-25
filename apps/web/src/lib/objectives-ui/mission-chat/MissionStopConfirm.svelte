@@ -2,6 +2,8 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
   import { page } from '$app/state';
+  import type { MissionCover } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+  import { MissionCoverWording } from '#lib/objectives/mission/covered/mission-cover-wording.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
 
@@ -10,6 +12,7 @@
     confirmLabel,
     taskId = null,
     inHeader = false,
+    coveredBy = null,
   }: {
     label: string;
     confirmLabel: string;
@@ -17,6 +20,8 @@
     taskId?: string | null;
     /** In the page header the trigger shows its icon and the confirmation floats under it. */
     inHeader?: boolean;
+    /** The initiative whose whole mission this stops, from an epic’s page. */
+    coveredBy?: MissionCover | null;
   } = $props();
 
   let confirmation = $state<HTMLDetailsElement>();
@@ -52,6 +57,9 @@
     {#if taskId !== null}
       <input type="hidden" name="taskId" value={taskId} />
     {/if}
+    {#if coveredBy !== null}
+      <p class="warning">{MissionCoverWording.stopWarning(coveredBy.title)}</p>
+    {/if}
     <button type="submit" class="auth-button quiet small">
       {confirmLabel}
     </button>
@@ -85,6 +93,15 @@
     min-width: 0;
   }
 
+  .warning {
+    flex: 1 1 100%;
+    margin: 0;
+    min-width: 0;
+    font-size: var(--font-size-sm);
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
   .floating,
   .floating[open] {
     display: block;
@@ -100,8 +117,8 @@
     top: calc(100% + var(--space-1));
     right: 0;
     z-index: var(--z-popover);
-    flex-wrap: nowrap;
     width: max-content;
+    max-width: min(20rem, calc(100vw - 2 * var(--space-4)));
     padding: var(--space-2);
     background: var(--surface);
     border: var(--border-hairline) solid var(--line);

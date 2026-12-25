@@ -47,7 +47,9 @@ describe('MissionControlObjectiveDetailLoader', () => {
       loader.load(new DetailVisit({ id: 'PVT_gone', viewer: ada }).event),
     ).rejects.toMatchObject({ status: 404 });
   });
+});
 
+describe('MissionControlObjectiveDetailLoader refusals', () => {
   it('reads a failed objectives read as failed, without failing the page', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -62,6 +64,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
     expect(data).toEqual({
       detail: { status: 'failed' },
       mission: null,
+      coveringInitiative: null,
       missionStart: null,
       missionChat: null,
       activity: { artifacts: [], waiting: [] },
@@ -143,44 +146,6 @@ describe('MissionControlObjectiveDetailLoader mission', () => {
     expect(data.missionChat).toBeNull();
     expect(data.missionStart).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
-  });
-});
-
-describe('MissionControlObjectiveDetailLoader initiative mission', () => {
-  it('reads an initiative mission for the initiative page', async () => {
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'PVT_1',
-        viewer: ada,
-        mission: () => Response.json({ mission: SampleMissions.initiative() }),
-      }).event,
-    );
-
-    expect(data.mission?.status.scope.kind).toBe('initiative');
-  });
-
-  it('shows an epic inside a running initiative mission no panel of its own', async () => {
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'E_1',
-        viewer: ada,
-        mission: () => Response.json({ mission: SampleMissions.initiative() }),
-      }).event,
-    );
-
-    expect(data.mission).toBeNull();
-  });
-
-  it('shows no epic mission over an initiative', async () => {
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'PVT_1',
-        viewer: ada,
-        mission: () => Response.json({ mission: SampleMissions.running() }),
-      }).event,
-    );
-
-    expect(data.mission).toBeNull();
   });
 });
 

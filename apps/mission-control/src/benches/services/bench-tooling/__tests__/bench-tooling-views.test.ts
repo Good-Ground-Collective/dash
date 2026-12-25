@@ -2,9 +2,11 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
+import { benchIds } from '#src/benches/__tests__/support/bench-records-database.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { OwnedBenchToolingViews } from '#src/benches/services/bench-tooling/bench-tooling-views.ts';
@@ -40,13 +42,16 @@ class Reports {
     });
   }
 
-  static view(latest: Record<string, string> = {}) {
+  static view(
+    latest: Record<string, string> = {},
+    workspaceId: string = foundingWorkspaceId,
+  ) {
     return new OwnedBenchToolingViews({
-      principals: { listOwnedBy: async () => [studioMac] },
+      principals: { listInWorkspace: async () => [studioMac] },
       states: records,
       sessions,
       versions: { latest: async () => latest },
-    }).view({ ownerUserId, benchId: 'studio-mac' });
+    }).view({ workspaceId, benchId: 'studio-mac' });
   }
 }
 
@@ -55,6 +60,7 @@ beforeEach(() => {
   records = new InMemoryBenchRecords();
   records.addBench({
     principalId: studioMac.id,
+    workspaceId: studioMac.workspaceId,
     benchId: 'studio-mac',
     name: studioMac.name,
   });
@@ -175,14 +181,14 @@ describe('OwnedBenchToolingViews of what is unknown', () => {
     });
   });
 
-  it('refuses a bench the person does not own', async () => {
+  it('refuses a bench the workspace does not have', async () => {
     await expect(
       new OwnedBenchToolingViews({
-        principals: { listOwnedBy: async () => [studioMac] },
+        principals: { listInWorkspace: async () => [studioMac] },
         states: records,
         sessions,
         versions: { latest: async () => ({}) },
-      }).view({ ownerUserId, benchId: 'someone-elses' }),
+      }).view({ workspaceId: foundingWorkspaceId, benchId: 'someone-elses' }),
     ).rejects.toBeInstanceOf(BenchNotFoundError);
   });
 });
@@ -194,6 +200,7 @@ class Sessions {
     benchId?: string;
     pluginId?: string;
     workspace?: { repository?: string; directory?: string };
+    reporter?: { reportedBy: string; workspaceId: string };
   }): Promise<void> {
     await sessions.record({
       reporterName: 'studio-mac',
@@ -201,6 +208,7 @@ class Sessions {
       reportedBy: studioMac.id,
       workspaceId: foundingWorkspaceId,
       hue: 'blue',
+      ...props.reporter,
       message: AgentHeartbeatFixtures.message({
         sessionId: props.sessionId,
         workspace: props.workspace,
@@ -248,6 +256,26 @@ describe('OwnedBenchToolingViews of sessions on an older plugin', () => {
       },
     ]);
   });
+
+  it('lists only the asked workspace sessions for a bench id two workspaces hold', async () => {
+    await records.addReportingBench(BenchFixtures.neighbourStudioMac());
+    await Sessions.report({ sessionId: 'in-a', version: '1.20.0' });
+    await Sessions.report({
+      sessionId: 'in-b',
+      version: '1.20.0',
+      reporter: {
+        reportedBy: benchIds.neighbourStudioMac,
+        workspaceId: otherWorkspaceId,
+      },
+    });
+    const listedIn = async (workspaceId: string) =>
+      (await Reports.view(latest, workspaceId)).outdatedSessions.map(
+        ({ sessionId }) => sessionId,
+      );
+
+    expect(await listedIn(foundingWorkspaceId)).toEqual(['in-a']);
+    expect(await listedIn(otherWorkspaceId)).toEqual(['in-b']);
+  });
 });
 
 describe('OwnedBenchToolingViews of sessions that cannot be compared', () => {
@@ -286,6 +314,7 @@ describe('OwnedBenchToolingViews of sessions that cannot be compared', () => {
     records = new InMemoryBenchRecords();
     records.addBench({
       principalId: studioMac.id,
+      workspaceId: studioMac.workspaceId,
       benchId: 'studio-mac',
       name: studioMac.name,
     });

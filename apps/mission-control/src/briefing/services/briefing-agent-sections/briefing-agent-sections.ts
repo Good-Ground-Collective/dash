@@ -14,20 +14,20 @@ import { BriefingText } from '#src/briefing/services/briefing-text/briefing-text
 
 /**
  * Agents and benches from the session state `GET /api/agents/sessions` reads, limited to
- * what the person's own service accounts reported. A bench's last heartbeat is the latest
+ * what the given service accounts reported. A bench's last heartbeat is the latest
  * update among the sessions its key reported, so a bench quiet for a day has none. Benches
  * with a recent heartbeat come first, so the newest active benches survive the cap. Service
  * principals contribute a bench id and a description, never an email or a scope.
  */
 export class BriefingAgentSections {
-  /** The sessions the person's service accounts reported, most recently updated first. */
+  /** The sessions the service accounts reported, most recently updated first. */
   static sessionsOf(props: {
     states: readonly AgentSessionState[];
     principals: readonly ServicePrincipal[];
   }): AgentSession[] {
-    const owned = new Set(props.principals.map(({ id }) => id));
+    const reporters = new Set(props.principals.map(({ id }) => id));
     return AgentSessionRollup.sessions(
-      props.states.filter(({ reportedBy }) => owned.has(reportedBy)),
+      props.states.filter(({ reportedBy }) => reporters.has(reportedBy)),
     );
   }
 

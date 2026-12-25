@@ -32,7 +32,7 @@ export const benchSettingsSchema = z.object({
   }),
 });
 
-/** `GET /api/benches/settings` on Mission Control: the benches the person owns. */
+/** `GET /api/benches/settings` on Mission Control: the benches of the person's active workspace. */
 export const benchSettingsListSchema = z.object({
   benches: z.array(benchSettingsSchema),
 });

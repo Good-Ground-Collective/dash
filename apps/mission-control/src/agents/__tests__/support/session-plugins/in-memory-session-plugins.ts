@@ -22,9 +22,10 @@ export class InMemorySessionPlugins implements InMemoryRollbackParticipant {
     }
   }
 
-  /** The sessions' own rows on `benchId` that reported a version, were heard from at or after `since` and are not lost, most recent first. */
+  /** The workspace's sessions' own rows on `benchId` that reported a version, were heard from at or after `since` and are not lost, most recent first. */
   onBench(props: {
     states: Map<string, AgentSessionState>;
+    workspaceId: string;
     benchId: string;
     since: Date;
   }): AgentSessionPlugin[] {
@@ -33,6 +34,7 @@ export class InMemorySessionPlugins implements InMemoryRollbackParticipant {
         const plugin = this.versions.get(key);
         const open =
           state.agentId === null &&
+          state.workspaceId === props.workspaceId &&
           state.benchId === props.benchId &&
           state.liveness !== 'lost' &&
           Date.parse(state.updatedAt) >= props.since.getTime();

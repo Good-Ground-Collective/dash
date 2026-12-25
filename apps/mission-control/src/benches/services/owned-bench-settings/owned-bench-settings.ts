@@ -19,26 +19,29 @@ import { EffectiveBenchConfig } from '#src/benches/services/effective-bench-conf
 
 const repositoryOwnedBenchSettingsPropsSchema = z.object({
   repository: z.custom<BenchConfigRepository>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
 });
 
 export interface OwnedBenchSettings {
-  /** The settings of every bench the person owns, oldest account first. */
-  list(props: { ownerUserId: string }): Promise<BenchSettings[]>;
-  /** The settings of one bench. Rejects with `BenchNotFoundError` for an unknown bench and for one the person doesn't own. */
-  find(props: { ownerUserId: string; benchId: string }): Promise<BenchSettings>;
+  /** The settings of every bench in the workspace, oldest account first. */
+  list(props: { workspaceId: string }): Promise<BenchSettings[]>;
+  /** The settings of one bench. Rejects with `BenchNotFoundError` for an unknown bench and for another workspace's. */
+  find(props: { workspaceId: string; benchId: string }): Promise<BenchSettings>;
   /** Replaces the bench's overrides and answers its settings afterwards. Rejects with `BenchNotFoundError` as `find` does. */
   change(props: {
-    ownerUserId: string;
+    workspaceId: string;
     benchId: string;
     overrides: BenchConfigOverrides;
   }): Promise<BenchSettings>;
 }
 
-/** Bench settings for the benches a person owns. A bench that hasn't reported its OS shows no watch list, because its defaults depend on it. */
+/** Bench settings for the benches of a workspace, which any member may change. A bench that hasn't reported its OS shows no watch list, because its defaults depend on it. */
 export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
   private readonly repository: BenchConfigRepository;
-  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly principals: Pick<
+    ServicePrincipalRepository,
+    'listInWorkspace'
+  >;
 
   constructor(props: z.input<typeof repositoryOwnedBenchSettingsPropsSchema>) {
     const parsed = repositoryOwnedBenchSettingsPropsSchema.parse(props);
@@ -46,8 +49,8 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
     this.principals = parsed.principals;
   }
 
-  async list(props: { ownerUserId: string }): Promise<BenchSettings[]> {
-    const benches = await this.ownedBenches(props);
+  async list(props: { workspaceId: string }): Promise<BenchSettings[]> {
+    const benches = await this.benchesIn(props);
     const records = await this.repository.findAll({
       principalIds: benches.map((bench) => bench.id),
     });
@@ -60,10 +63,10 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
   }
 
   async find(props: {
-    ownerUserId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<BenchSettings> {
-    const bench = await this.ownedBench(props);
+    const bench = await this.benchIn(props);
     const [record] = await this.repository.findAll({
       principalIds: [bench.id],
     });
@@ -71,11 +74,11 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
   }
 
   async change(props: {
-    ownerUserId: string;
+    workspaceId: string;
     benchId: string;
     overrides: BenchConfigOverrides;
   }): Promise<BenchSettings> {
-    const bench = await this.ownedBench(props);
+    const bench = await this.benchIn(props);
     await this.repository.saveOverrides({
       principalId: bench.id,
       overrides: props.overrides,
@@ -83,19 +86,21 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
     return this.find(props);
   }
 
-  private async ownedBenches(props: {
-    ownerUserId: string;
+  private async benchesIn(props: {
+    workspaceId: string;
   }): Promise<ServicePrincipal[]> {
-    const owned = await this.principals.listOwnedBy(props);
-    return owned.filter((principal) => principal.benchId !== null);
+    const principals = await this.principals.listInWorkspace(props);
+    return principals.filter((principal) => principal.benchId !== null);
   }
 
-  private async ownedBench(props: {
-    ownerUserId: string;
+  private async benchIn(props: {
+    workspaceId: string;
     benchId: string;
   }): Promise<ServicePrincipal> {
-    const benches = await this.ownedBenches(props);
-    const bench = benches.find((owned) => owned.benchId === props.benchId);
+    const benches = await this.benchesIn(props);
+    const bench = benches.find(
+      (candidate) => candidate.benchId === props.benchId,
+    );
     if (bench === undefined) {
       throw new BenchNotFoundError({ benchId: props.benchId });
     }

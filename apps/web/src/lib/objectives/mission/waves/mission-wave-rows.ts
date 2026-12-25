@@ -22,18 +22,23 @@ interface WaveGrouping {
  * The waves of a mission's items, each with its tickets: which are done, which is Now, and the
  * rest Blocked. A report with planned waves places every ticket in the wave it was planned in,
  * numbered from 1 within these items. Without them, `wave` counts only what is still open, so the
- * finished tickets make one Done group ahead of the open waves.
+ * finished tickets make one Done group ahead of the open waves. With `renumber`, the open waves
+ * count from 1 too, for items cut out of a larger plan.
  */
 export class MissionWaveRows {
   static of(props: {
     items: BucketedItem[];
     repository: string | null;
+    renumber?: boolean;
   }): MissionWave[] {
     const { items, repository } = props;
     const planned = items.some(({ item }) => item.plannedWave !== undefined);
     const { finished, groups } = planned
       ? MissionWaveRows.byPlannedWave(items)
-      : MissionWaveRows.byOpenWave(items);
+      : MissionWaveRows.byOpenWave({
+          items,
+          renumber: props.renumber ?? false,
+        });
 
     const current = groups.find(({ members }) =>
       members.some(({ bucket }) => bucket !== 'done'),
@@ -71,13 +76,17 @@ export class MissionWaveRows {
     };
   }
 
-  private static byOpenWave(items: BucketedItem[]): WaveGrouping {
+  private static byOpenWave(props: {
+    items: BucketedItem[];
+    renumber: boolean;
+  }): WaveGrouping {
+    const { items, renumber } = props;
     const open = items.filter(({ bucket }) => bucket !== 'done');
     return {
       finished: items.filter(({ bucket }) => bucket === 'done'),
       groups: MissionWaveRows.numbersOf(open.map(({ item }) => item.wave)).map(
-        (number) => ({
-          number,
+        (number, index) => ({
+          number: renumber ? index + 1 : number,
           members: open.filter(({ item }) => item.wave === number),
         }),
       ),

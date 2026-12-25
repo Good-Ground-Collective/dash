@@ -2,9 +2,9 @@ import type { SetupChecklistReport } from '#src/onboarding/contracts/setup-check
 
 const githubProvider = 'github';
 
-/** Whether Dash can read a provider through any connection that isn't suspended. */
+/** Whether Dash can read a provider for a workspace through any connection that isn't suspended. */
 export interface ConnectionPresence {
-  exists(props: { provider: string }): Promise<boolean>;
+  exists(props: { provider: string; workspaceId: string }): Promise<boolean>;
 }
 
 /** Whether any connection's tracker has given Dash an initiative, in any status. */
@@ -14,13 +14,13 @@ export interface InitiativePresence {
 
 export interface SetupChecklist {
   /** Each item's status, read fresh so an item ticks off as soon as its condition holds. */
-  report(): Promise<SetupChecklistReport>;
+  report(props: { workspaceId: string }): Promise<SetupChecklistReport>;
 }
 
 /**
- * The setup checklist home shows. GitHub counts as connected once Dash has any GitHub
- * connection, owned or guest, whoever made it, and the first initiative as made once any
- * read stored one: Dash has one person for now.
+ * The setup checklist home shows. GitHub counts as connected once the workspace has any
+ * GitHub connection, owned or guest, whoever made it, and the first initiative as made once
+ * any read stored one, in any workspace.
  */
 export class SourcedSetupChecklist implements SetupChecklist {
   private readonly connections: ConnectionPresence;
@@ -34,9 +34,12 @@ export class SourcedSetupChecklist implements SetupChecklist {
     this.initiatives = props.initiatives;
   }
 
-  async report(): Promise<SetupChecklistReport> {
+  async report(props: { workspaceId: string }): Promise<SetupChecklistReport> {
     const [connected, initiative] = await Promise.all([
-      this.connections.exists({ provider: githubProvider }),
+      this.connections.exists({
+        provider: githubProvider,
+        workspaceId: props.workspaceId,
+      }),
       this.initiatives.anyInitiative(),
     ]);
 

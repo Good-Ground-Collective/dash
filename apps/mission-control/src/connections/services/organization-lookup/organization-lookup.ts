@@ -40,6 +40,7 @@ export class OrganizationLookup {
   /** Null when the person hasn't authorized the app, or must authorize it again. */
   async find(props: {
     userId: string;
+    workspaceId: string;
     login: string;
   }): Promise<OrganizationLookupResult | null> {
     return this.owned.readAsPerson({
@@ -54,6 +55,7 @@ export class OrganizationLookup {
         }
 
         const request = await this.requested.find({
+          workspaceId: props.workspaceId,
           userId: props.userId,
           accountExternalId: account.externalId,
         });

@@ -57,6 +57,7 @@ export class SampleMissions {
       reportedAt: new Date('2026-12-05T10:00:00Z'),
       receivedAt: new Date('2026-12-05T10:00:05Z'),
       stop: null,
+      coveredBy: null,
       status: {
         v: 1,
         scope: { kind: 'epic', id: '41', title: 'Sync queue' },

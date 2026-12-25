@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import {
@@ -10,10 +9,13 @@ import {
   missionReadinessResponseSchema,
 } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { MissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const missionReadinessRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   readiness: z.custom<MissionReadiness>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
@@ -22,12 +24,15 @@ const missionReadinessRoutesPropsSchema = z.object({
  * the person cannot see or an agent they cannot run.
  */
 export class MissionReadinessRoutes {
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
   private readonly readiness: MissionReadiness;
 
   constructor(props: z.input<typeof missionReadinessRoutesPropsSchema>) {
     const parsed = missionReadinessRoutesPropsSchema.parse(props);
-    this.person = new SignedInPerson({ identity: parsed.identity });
+    this.members = new SignedInMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
     this.readiness = parsed.readiness;
   }
 
@@ -42,13 +47,14 @@ export class MissionReadinessRoutes {
         },
       },
       async (request) => {
-        const userId = await this.person.of(request);
-        if (userId === null) {
+        const member = await this.members.inActiveWorkspace(request);
+        if (member === null) {
           throw new ObjectivesSignInRequiredError();
         }
         return this.readiness.of({
           ...request.query,
-          ownerUserId: userId,
+          ownerUserId: member.userId,
+          workspaceId: member.workspaceId,
           objectiveId: request.params.id,
           log: request.log,
         });
