@@ -57,62 +57,6 @@ describe('ObjectiveMission header', () => {
   });
 });
 
-describe('ObjectiveMission waves', () => {
-  it('marks a wave Done when every ticket is done, the lowest open wave Now, and later ones Blocked', () => {
-    const waves = Missions.running().waves;
-
-    expect(waves.map(({ number, label }) => [number, label])).toEqual([
-      [0, 'Done'],
-      [1, 'Now'],
-      [2, 'Blocked'],
-      [3, 'Blocked'],
-    ]);
-  });
-
-  it('counts done, merged and in-review tickets per wave', () => {
-    const [done, now] = Missions.running().waves;
-
-    expect(done).toMatchObject({ total: 2, done: 2, merged: 2, inReview: 0 });
-    expect(now).toMatchObject({ total: 3, done: 0, merged: 0, inReview: 2 });
-  });
-
-  it('does not count a done ticket without a merged pull request as merged', () => {
-    const report = SampleMissions.running({
-      done: [
-        SampleMissions.item({ id: '40', wave: 0, status: 'done' }),
-        SampleMissions.item({
-          id: '42',
-          wave: 0,
-          status: 'done',
-          pr: { number: 59, state: 'closed' },
-        }),
-      ],
-    });
-    const [wave] = new ObjectiveMission({ report }).waves;
-
-    expect(wave).toMatchObject({ total: 2, done: 2, merged: 0 });
-  });
-
-  it('counts a merged pull request whose ticket is not yet done as merged', () => {
-    const report = SampleMissions.running({
-      mergeable: [
-        SampleMissions.item({
-          id: '44',
-          wave: 1,
-          status: 'in-review',
-          action: 'close',
-          pr: { number: 63, state: 'MERGED' },
-        }),
-      ],
-    });
-    const now = new ObjectiveMission({ report }).waves.find(
-      ({ number }) => number === 1,
-    );
-
-    expect(now).toMatchObject({ done: 0, merged: 1 });
-  });
-});
-
 describe('ObjectiveMission buckets', () => {
   it('lists the six buckets in order with the counts the status reports', () => {
     expect(

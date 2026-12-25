@@ -60,11 +60,13 @@ test('a mission shows its state, session, waves, buckets and next actions on the
 
   const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
   await expect(waves).toHaveCount(3);
-  await expect(waves.nth(0)).toContainText('Wave 0');
   await expect(waves.nth(0)).toContainText('Done');
-  await expect(waves.nth(1)).toContainText('Now');
-  await expect(waves.nth(1)).toContainText('3 in review');
-  await expect(waves.nth(2)).toContainText('Blocked');
+  await expect(waves.nth(0)).toContainText('2 tickets');
+  await expect(waves.nth(1)).toContainText('Wave 1');
+  await expect(waves.nth(1)).toContainText('Now · 0 of 4');
+  await expect(waves.nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect(waves.nth(2)).toContainText('Blocked · 0 of 1');
+  await expect(waves.locator('ul > li')).toHaveCount(7);
 
   await expect(
     region

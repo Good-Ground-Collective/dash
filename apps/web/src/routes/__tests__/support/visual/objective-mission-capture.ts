@@ -3,7 +3,11 @@ import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from './capture-props.ts';
 import { ScreenShot } from './screen-shot.ts';
 
-/** An epic's detail page with no mission, with a running mission, with one that stopped reporting, and with a mission waiting on the viewer, each on desktop and a phone, and an initiative's page with its reasons, collapsed finished epics and current wave. */
+/**
+ * An epic's detail page with no mission, with a running mission, with one that stopped reporting,
+ * and with a mission waiting on the viewer, each on desktop and a phone, and an initiative's page
+ * with its reasons, numbered epic order and current wave.
+ */
 export class ObjectiveMissionCapture {
   static async capture(props: CaptureProps): Promise<void> {
     const { page, testInfo, missionControl } = props;
@@ -25,6 +29,7 @@ export class ObjectiveMissionCapture {
     for (const [scenario, label] of [
       ['none', 'no-mission'],
       ['running', 'running'],
+      ['planned', 'planned'],
       ['stale', 'stale'],
       ['waiting', 'waiting'],
     ] as const) {
@@ -66,7 +71,10 @@ export class ObjectiveMissionCapture {
     await page.setViewportSize(desktop);
   }
 
-  /** An initiative's page with a mission over it, which lists the epics in order, and a member epic's page, which has no panel. */
+  /**
+   * An initiative's page with a mission over it, with and without planned waves, which lists the
+   * epics in order beside the current epic's waves, and a member epic's page, which has no panel.
+   */
   private static async captureInitiative(props: {
     page: CaptureProps['page'];
     testInfo: CaptureProps['testInfo'];
@@ -74,54 +82,50 @@ export class ObjectiveMissionCapture {
     post: (path: string) => Promise<APIResponse>;
   }): Promise<void> {
     const { page, testInfo, post } = props;
-    await post('/objectives/__stub/mission?name=initiative');
-    for (const [size, view] of [
-      [desktop, 'desktop'],
-      [phone, '390'],
+    for (const [scenario, label, wave] of [
+      ['initiative', 'initiative', 'Wave 1 tickets'],
+      ['initiative-planned', 'initiative-planned', 'Wave 2 tickets'],
     ] as const) {
-      await page.setViewportSize(size);
-      await page.goto('/objectives/PVT_launch?tab=mission');
-      await expect(
-        page.getByRole('heading', { level: 1, name: 'Public launch' }),
-      ).toBeVisible();
-      const panel = page.getByRole('region', { name: 'Mission' });
-      await expect(panel).toBeVisible();
-      await expect(
-        panel.locator('ol[aria-label="Epic order"] > li'),
-      ).toHaveCount(7);
-      await expect(
-        panel.locator('ol[aria-label="Epic order"] > li[data-state="done"]'),
-      ).toHaveCount(2);
-      await expect(panel.locator('[data-part="waiting-on-you"]')).toContainText(
-        'Review bot usage limit, resets 07:00 UTC',
-      );
-      await expect(
-        panel.getByRole('list', { name: 'Wave 1 tickets' }),
-      ).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await ScreenShot.attach({
-        page,
-        name: `objective-mission-initiative-${view}-${props.name}.png`,
-        testInfo,
-      });
+      await post(`/objectives/__stub/mission?name=${scenario}`);
+      for (const [size, view] of [
+        [desktop, 'desktop'],
+        [phone, '390'],
+      ] as const) {
+        await page.setViewportSize(size);
+        await page.goto('/objectives/PVT_launch?tab=mission');
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Public launch' }),
+        ).toBeVisible();
+        const panel = page.getByRole('region', { name: 'Mission' });
+        await expect(panel).toBeVisible();
+        await expect(
+          panel.locator('ol[aria-label="Epic order"] > li'),
+        ).toHaveCount(7);
+        await expect(
+          panel.locator('ol[aria-label="Epic order"] > li[data-state="done"]'),
+        ).toHaveCount(2);
+        await expect(
+          panel.locator('[data-part="waiting-on-you"]'),
+        ).toContainText('Review bot usage limit, resets 07:00 UTC');
+        await expect(panel.getByRole('list', { name: wave })).toBeVisible();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await ScreenShot.attach({
+          page,
+          name: `objective-mission-${label}-${view}-${props.name}.png`,
+          testInfo,
+        });
 
-      await panel
-        .locator('ol[aria-label="Epic order"] > li[data-state="done"] summary')
-        .first()
-        .click();
-      await ScreenShot.attach({
-        page,
-        name: `objective-mission-initiative-finished-open-${view}-${props.name}.png`,
-        testInfo,
-      });
-
-      await page.goto('/objectives/E_passkeys?tab=mission');
-      await expect(
-        page.getByRole('heading', { level: 1, name: 'Sign-in with passkeys' }),
-      ).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Mission' })).toHaveCount(
-        0,
-      );
+        await page.goto('/objectives/E_passkeys?tab=mission');
+        await expect(
+          page.getByRole('heading', {
+            level: 1,
+            name: 'Sign-in with passkeys',
+          }),
+        ).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Mission' })).toHaveCount(
+          0,
+        );
+      }
     }
     await post('/objectives/__stub/mission?name=none');
   }

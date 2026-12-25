@@ -9,8 +9,8 @@ describe('MissionEpicMatch with epics numbered alike holding tickets', () => {
         TwinEpicMissions.mission({ order, epicInFlight: '11' }),
       );
 
-      expect(labels['local']).toBe('Now');
-      expect(labels['foreign']).not.toBe('Now');
+      expect(labels['local']).toMatch(/^Now/u);
+      expect(labels['foreign']).not.toMatch(/^Now/u);
     },
   );
 
@@ -21,8 +21,8 @@ describe('MissionEpicMatch with epics numbered alike holding tickets', () => {
         TwinEpicMissions.mission({ order, epicInFlight: 'acme/api#11' }),
       );
 
-      expect(labels['foreign']).toBe('Now');
-      expect(labels['local']).not.toBe('Now');
+      expect(labels['foreign']).toMatch(/^Now/u);
+      expect(labels['local']).not.toMatch(/^Now/u);
     },
   );
 });
