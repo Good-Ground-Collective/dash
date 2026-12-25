@@ -7,7 +7,10 @@ import {
 import { ObjectiveSyncCooldownError } from '#src/objectives/errors.ts';
 
 export interface ObjectiveSyncCooldown {
-  /** Counts one Sync now of the connection, throwing `ObjectiveSyncCooldownError` while it cools down. */
+  /**
+   * Counts one Sync now of the connection, throwing `ObjectiveSyncCooldownError` while it cools
+   * down.
+   */
   attempt(props: { connectionId: string }): void;
 }
 

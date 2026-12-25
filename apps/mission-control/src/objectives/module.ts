@@ -261,9 +261,9 @@ export class ObjectivesModule
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
    * each connection's sync state, the orphaned overlays, each person's chosen filter, the stages
-   * chosen for statuses and the priority and due date mapping. It reads the artifacts, comments and questions of the person's
-   * agents from the same database, with thumbnails served from `config`'s artifact origin when
-   * there is one.
+   * chosen for statuses and the priority and due date mapping. It reads the artifacts, comments
+   * and questions of the person's agents from the same database, with thumbnails served from
+   * `config`'s artifact origin when there is one.
    */
   static storedIn(props: {
     database: Database;

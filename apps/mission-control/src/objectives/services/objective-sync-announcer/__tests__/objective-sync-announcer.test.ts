@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
@@ -14,15 +15,19 @@ import { LiveObjectiveSyncAnnouncer } from '#src/objectives/services/objective-s
 
 const later = new Date('2026-11-26T12:30:00.000Z');
 
+const announcingPropsSchema = z.object({
+  connectedBy: z.string().nullable().default(adaId),
+});
+
 class Announcing {
   readonly records: InMemoryObjectiveRecords;
   readonly pauses = new InMemoryRateLimitPauses();
   readonly published: LiveEvent[] = [];
   readonly announcer: LiveObjectiveSyncAnnouncer;
 
-  constructor(props: { connectedBy?: string | null } = {}) {
+  constructor(props: z.input<typeof announcingPropsSchema> = {}) {
     this.records = new InMemoryObjectiveRecords().add(
-      ObjectivesFixtures.target(props),
+      ObjectivesFixtures.target(announcingPropsSchema.parse(props)),
     );
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => this.published.push(event));
