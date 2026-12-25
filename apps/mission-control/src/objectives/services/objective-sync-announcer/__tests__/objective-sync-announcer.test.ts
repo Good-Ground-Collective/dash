@@ -61,7 +61,7 @@ describe('LiveObjectiveSyncAnnouncer', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      status: 'synced',
+      ending: 'synced',
     });
 
     expect(announcing.published).toEqual([
@@ -89,7 +89,10 @@ describe('LiveObjectiveSyncAnnouncer', () => {
       const announcing = new Announcing();
       await announcing.failedRead();
 
-      await announcing.announcer.announce({ connectionId: ownedId, status });
+      await announcing.announcer.announce({
+        connectionId: ownedId,
+        ending: status,
+      });
 
       expect(announcing.published).toEqual([
         expect.objectContaining({
@@ -111,7 +114,7 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      status: 'skipped',
+      ending: 'skipped',
     });
 
     expect(announcing.published[0]?.data).toMatchObject({
@@ -125,9 +128,87 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      status: 'failed',
+      ending: 'failed',
     });
 
     expect(announcing.published).toEqual([]);
+  });
+
+  it('still tells every browser about a synced read of a connection nobody owns', async () => {
+    const announcing = new Announcing({ connectedBy: null });
+
+    await announcing.announcer.announce({
+      connectionId: ownedId,
+      ending: 'synced',
+    });
+
+    expect(announcing.published.map(({ type }) => type)).toEqual([
+      'objectives.synced',
+    ]);
+  });
+
+  it('still tells every browser about a synced read of a missing connection', async () => {
+    const announcing = new Announcing();
+
+    await announcing.announcer.announce({
+      connectionId: '10000000-0000-4000-8000-000000000999',
+      ending: 'synced',
+    });
+
+    expect(announcing.published.map(({ type }) => type)).toEqual([
+      'objectives.synced',
+    ]);
+  });
+});
+
+describe('LiveObjectiveSyncAnnouncer failures', () => {
+  it('says a failed read with no stored error failed', async () => {
+    const announcing = new Announcing();
+
+    await announcing.announcer.announce({
+      connectionId: ownedId,
+      ending: 'failed',
+    });
+
+    expect(announcing.published[0]?.data).toMatchObject({
+      status: 'failed',
+      message: 'Reading the tracker failed. Dash tries again at the next sync.',
+    });
+  });
+
+  it('never shows an earlier read’s error for an abandoned read', async () => {
+    const announcing = new Announcing();
+    await announcing.records.recordFailure({
+      connectionId: ownedId,
+      error: 'Your Projects token was rejected.',
+      attemptedAt: fixedNow,
+    });
+
+    await announcing.announcer.announce({
+      connectionId: ownedId,
+      ending: 'abandoned',
+    });
+
+    expect(announcing.published[0]?.data).toMatchObject({
+      status: 'failed',
+      message: 'Reading the tracker failed. Dash tries again at the next sync.',
+    });
+  });
+
+  it('publishes a synced read once when its first announcement fails', async () => {
+    const announcing = new Announcing();
+    vi.spyOn(announcing.records, 'stateOf').mockRejectedValueOnce(
+      new Error('database down'),
+    );
+    const synced = { connectionId: ownedId, ending: 'synced' } as const;
+
+    await expect(announcing.announcer.announce(synced)).rejects.toThrow(
+      'database down',
+    );
+    await announcing.announcer.announce(synced);
+
+    expect(
+      announcing.published.filter(({ type }) => type === 'objectives.synced'),
+    ).toHaveLength(1);
   });
 });

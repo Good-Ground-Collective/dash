@@ -9,7 +9,8 @@ import type { ObjectiveSyncCooldown } from '#src/objectives/services/objective-s
 export interface ObjectiveSyncNow {
   /**
    * Starts a read of the connection holding the initiative or epic, without waiting for it.
-   * Rejects with `ObjectiveNotFoundError` when it is none of the person's.
+   * Rejects with `ObjectiveNotFoundError` when it is none of the person's. A read that fails to
+   * start leaves the connection out of cooldown.
    */
   start(props: {
     userId: string;
@@ -43,10 +44,15 @@ export class CooledObjectiveSyncNow implements ObjectiveSyncNow {
     objectiveId: string;
   }): Promise<ObjectiveSyncStarted> {
     const connectionId = await this.connectionOf(props);
-    this.cooldown.attempt({ connectionId });
+    const release = this.cooldown.attempt({ connectionId });
 
     const startedAt = new Date().toISOString();
-    await this.workflows.syncConnection({ connectionId });
+    try {
+      await this.workflows.syncConnection({ connectionId });
+    } catch (thrown) {
+      release();
+      throw thrown;
+    }
     return { connectionId, startedAt };
   }
 

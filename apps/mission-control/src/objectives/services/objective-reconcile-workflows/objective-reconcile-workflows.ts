@@ -8,7 +8,10 @@ import type {
   ObjectiveSyncOutcome,
 } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 import { FollowUpObjectiveRefreshRun } from '#src/objectives/services/objective-refresh-run/objective-refresh-run.ts';
-import type { ObjectiveSyncAnnouncer } from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
+import type {
+  ObjectiveSyncAnnouncer,
+  ObjectiveSyncEnding,
+} from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const queueName = 'objective-reconcile';
@@ -221,7 +224,10 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         );
   }
 
-  /** The read workflow. A read that gives up after its retries is announced as failed too. */
+  /**
+   * The read workflow. A read that gives up after its retries is announced too, and the
+   * workflow fails with the read's error even when that announcement fails.
+   */
   private registerRead() {
     return DBOS.registerWorkflow(
       async (connectionId: string) => {
@@ -232,11 +238,11 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
             { ...workStepRetries, name: 'objectiveSyncConnection' },
           );
         } catch (thrown) {
-          await this.announce({ connectionId, status: 'failed' });
+          await this.announceAbandoned({ connectionId });
           throw thrown;
         }
         ObjectiveReconcileWorkflows.log({ connectionId, outcome });
-        await this.announce({ connectionId, status: outcome.status });
+        await this.announce({ connectionId, ending: outcome.status });
       },
       { name: 'objectiveReconcileConnection' },
     );
@@ -314,9 +320,25 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     return DBOS.startWorkflow(props.connection, params)(props.connectionId);
   }
 
+  /** Logs a failed announcement, so it can't replace the error of the read it reports. */
+  private async announceAbandoned(props: {
+    connectionId: string;
+  }): Promise<void> {
+    try {
+      await this.announce({
+        connectionId: props.connectionId,
+        ending: 'abandoned',
+      });
+    } catch (thrown) {
+      DBOS.logger.warn(
+        `Announcing the abandoned read of connection ${props.connectionId} failed: ${String(thrown)}`,
+      );
+    }
+  }
+
   private async announce(props: {
     connectionId: string;
-    status: ObjectiveSyncOutcome['status'];
+    ending: ObjectiveSyncEnding;
   }): Promise<void> {
     await DBOS.runStep(() => this.announcer.announce(props), {
       ...workStepRetries,

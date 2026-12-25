@@ -19,7 +19,10 @@ Served.install();
 
 /** The route over a synced harness's rows, recording each read it starts. */
 class Syncing {
-  static async serve(records: InMemoryObjectiveRecords) {
+  static async serve(
+    records: InMemoryObjectiveRecords,
+    enqueue: () => Promise<void> = async () => {},
+  ) {
     const started: string[] = [];
     const routes = new ObjectiveSyncRoutes({
       identity: {
@@ -42,6 +45,7 @@ class Syncing {
         cooldown: new WindowObjectiveSyncCooldown(),
         workflows: {
           syncConnection: async ({ connectionId }) => {
+            await enqueue();
             started.push(connectionId);
           },
         },
@@ -125,7 +129,25 @@ describe('POST /objectives/:id/sync', () => {
     expect((await sync('E1')).statusCode).toBe(202);
     expect(started).toHaveLength(2);
   });
+});
 
+describe('POST /objectives/:id/sync after a failed enqueue', () => {
+  it('lets the person retry at once when the read couldn’t be enqueued', async () => {
+    const { records } = await Served.synced();
+    const enqueue = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('queue down'))
+      .mockResolvedValue();
+    const { sync, started } = await Syncing.serve(records, enqueue);
+
+    expect((await sync('PVT_launch')).statusCode).toBe(500);
+    expect((await sync('PVT_launch')).statusCode).toBe(202);
+    expect((await sync('PVT_launch')).statusCode).toBe(429);
+    expect(started).toEqual([ownedId]);
+  });
+});
+
+describe('ObjectivesModule sync route', () => {
   it('is served by the objectives module', async () => {
     const harness = await Served.synced();
 

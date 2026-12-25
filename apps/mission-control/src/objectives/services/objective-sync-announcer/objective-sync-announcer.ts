@@ -15,14 +15,25 @@ import type {
 } from '#src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts';
 import type { ObjectiveSyncOutcome } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
+/**
+ * How a read ended: with its outcome, or `abandoned` when it gave up after its retries without
+ * one.
+ */
+export type ObjectiveSyncEnding = ObjectiveSyncOutcome['status'] | 'abandoned';
+
+/** What a person is told about a failed read that left nothing better to show. */
+const failedReadMessage =
+  'Reading the tracker failed. Dash tries again at the next sync.';
+
 export interface ObjectiveSyncAnnouncer {
   /**
    * Says how a read of the connection ended: to its owner whatever the ending, and to every open
-   * browser too when the read stored objectives.
+   * browser too when the read stored objectives. An abandoned read is told as failed. Publishes
+   * nothing when it rejects, so announcing again repeats no event.
    */
   announce(props: {
     connectionId: string;
-    status: ObjectiveSyncOutcome['status'];
+    ending: ObjectiveSyncEnding;
   }): Promise<void>;
 }
 
@@ -46,44 +57,58 @@ export class LiveObjectiveSyncAnnouncer implements ObjectiveSyncAnnouncer {
 
   async announce(props: {
     connectionId: string;
-    status: ObjectiveSyncOutcome['status'];
+    ending: ObjectiveSyncEnding;
   }): Promise<void> {
-    const { connectionId, status } = props;
-    if (status === 'synced') {
+    const { connectionId, ending } = props;
+    const state = await this.syncStates.stateOf({ connectionId });
+    const owner =
+      state === null || state.ownerUserId === null
+        ? null
+        : {
+            userId: state.ownerUserId,
+            message: await this.message({ connectionId, ending, state }),
+          };
+
+    if (ending === 'synced') {
       this.liveEvents.publish({
         type: objectivesSyncedEventType,
         audience: { kind: 'workspace' },
         data: objectivesSyncedEventSchema.parse({ connectionId }),
       });
     }
-
-    const state = await this.syncStates.stateOf({ connectionId });
-    if (state === null || state.ownerUserId === null) {
+    if (owner === null) {
       return;
     }
     this.liveEvents.publish({
       type: objectivesSyncFinishedEventType,
-      audience: { kind: 'person', userId: state.ownerUserId },
+      audience: { kind: 'person', userId: owner.userId },
       data: objectivesSyncFinishedEventSchema.parse({
         connectionId,
-        status,
-        message: await this.message({ connectionId, status, state }),
+        status: ending === 'abandoned' ? 'failed' : ending,
+        message: owner.message,
         finishedAt: new Date().toISOString(),
       }),
     });
   }
 
   /**
-   * The stored error, except for a read skipped by a pause: a pause another read of the same
-   * credential hit leaves no error on this connection.
+   * The stored error, with two exceptions. A pause another read of the same credential hit
+   * leaves no error on a connection whose read it skipped. An abandoned read recorded nothing,
+   * so any stored error belongs to an earlier one.
    */
   private async message(props: {
     connectionId: string;
-    status: ObjectiveSyncOutcome['status'];
+    ending: ObjectiveSyncEnding;
     state: ObjectiveSyncState;
   }): Promise<string | null> {
-    const { state } = props;
-    if (props.status !== 'skipped') {
+    const { ending, state } = props;
+    if (ending === 'abandoned') {
+      return failedReadMessage;
+    }
+    if (ending === 'failed') {
+      return state.lastError ?? failedReadMessage;
+    }
+    if (ending !== 'skipped') {
       return state.lastError;
     }
     const shared = await this.pauses.pausedUntil({

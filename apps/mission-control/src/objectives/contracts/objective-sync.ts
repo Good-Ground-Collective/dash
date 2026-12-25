@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** `POST /objectives/:id/sync`. */
+/** The 202 body of `POST /objectives/:id/sync`: the read was accepted, not finished. */
 export const objectiveSyncStartedSchema = z.object({
   connectionId: z
     .uuid()

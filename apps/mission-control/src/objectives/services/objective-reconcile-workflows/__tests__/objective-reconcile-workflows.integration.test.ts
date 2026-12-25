@@ -169,6 +169,11 @@ describe.skipIf(databaseUrl === null)('Objective read failures on DBOS', () => {
 
   it('announces a read that gave up after its retries', async () => {
     const connectionId = reading.connection();
+    await reading.reconciling.records.recordFailure({
+      connectionId,
+      error: 'An earlier read’s error.',
+      attemptedAt: new Date(),
+    });
     const broken = vi
       .spyOn(reading.reconciling.pauses, 'pausedUntil')
       .mockRejectedValue(new Error('database down'));
@@ -177,8 +182,48 @@ describe.skipIf(databaseUrl === null)('Objective read failures on DBOS', () => {
     broken.mockRestore();
 
     expect(events).toMatchObject([
-      { data: { status: 'failed', message: null } },
+      {
+        data: {
+          status: 'failed',
+          message:
+            'Reading the tracker failed. Dash tries again at the next sync.',
+        },
+      },
     ]);
+  }, 30_000);
+});
+
+describe.skipIf(databaseUrl === null)('Objective read give-up on DBOS', () => {
+  it('fails with the read’s error when announcing it fails too', async () => {
+    const connectionId = reading.connection();
+    const brokenRead = vi
+      .spyOn(reading.reconciling.pauses, 'pausedUntil')
+      .mockRejectedValue(new Error('database down'));
+    const brokenAnnounce = vi
+      .spyOn(reading.reconciling.records, 'stateOf')
+      .mockRejectedValue(new Error('announce down'));
+    const warn = vi.spyOn(DBOS.logger, 'warn');
+
+    const events = await reading.read(connectionId);
+    brokenRead.mockRestore();
+    brokenAnnounce.mockRestore();
+
+    const failed = await DBOS.listWorkflows({
+      workflowName: 'objectiveReconcileConnection',
+      status: 'ERROR',
+      loadInput: true,
+      loadOutput: true,
+    });
+    const own = failed.find(({ input }) => input?.[0] === connectionId);
+    expect(events).toEqual([]);
+    expect(String(own?.error)).toContain('database down');
+    expect(String(own?.error)).not.toContain('announce down');
+    expect(warn.mock.calls.map(([logged]) => logged)).toContainEqual(
+      expect.stringContaining(
+        `abandoned read of connection ${connectionId} failed`,
+      ),
+    );
+    warn.mockRestore();
   }, 30_000);
 });
 
