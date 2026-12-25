@@ -3,7 +3,7 @@ import type {
   InstallRequestRepository,
 } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 
-export class InMemoryInstallRequestRepository implements InstallRequestRepository {
+export class InMemoryInstallRequests implements InstallRequestRepository {
   /** Each person's requests in a workspace, keyed by `<workspace id>:<user id>:<provider>`. */
   readonly requests = new Map<string, InstallRequest[]>();
 
@@ -16,7 +16,7 @@ export class InMemoryInstallRequestRepository implements InstallRequestRepositor
     const others = (await this.list(props)).filter(
       ({ accountExternalId }) => accountExternalId !== props.accountExternalId,
     );
-    this.requests.set(InMemoryInstallRequestRepository.key(props), [
+    this.requests.set(InMemoryInstallRequests.key(props), [
       ...others,
       {
         accountExternalId: props.accountExternalId,
@@ -30,7 +30,7 @@ export class InMemoryInstallRequestRepository implements InstallRequestRepositor
     userId: string;
     provider: string;
   }): Promise<InstallRequest[]> {
-    return this.requests.get(InMemoryInstallRequestRepository.key(props)) ?? [];
+    return this.requests.get(InMemoryInstallRequests.key(props)) ?? [];
   }
 
   async clear(props: {
@@ -43,7 +43,7 @@ export class InMemoryInstallRequestRepository implements InstallRequestRepositor
       ({ accountExternalId }) =>
         !props.accountExternalIds.includes(accountExternalId),
     );
-    this.requests.set(InMemoryInstallRequestRepository.key(props), kept);
+    this.requests.set(InMemoryInstallRequests.key(props), kept);
   }
 
   private static key(props: {

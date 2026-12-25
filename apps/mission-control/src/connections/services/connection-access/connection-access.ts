@@ -20,7 +20,7 @@ const connectionAccessPropsSchema = z.object({
 export interface ConnectionAccess {
   /** The signed-in person in their active workspace. Throws `SignInRequiredError` when signed out or for a service principal, and `ActiveWorkspaceRequiredError` when their session names no workspace they are in. */
   reader(request: FastifyRequest): Promise<ActiveMember>;
-  /** The person, once their role in their active workspace holds `connections:manage`. Refuses as `WorkspaceAuthorization.require` does. */
+  /** The person, once their role in their active workspace holds `connections:manage`. Refuses as `reader` does, and throws `WorkspacePermissionDeniedError` when the role lacks it. */
   manager(
     request: FastifyRequest,
   ): Promise<Pick<ActiveMember, 'userId' | 'workspaceId'>>;
@@ -47,6 +47,7 @@ export class WorkspaceConnectionAccess implements ConnectionAccess {
   async manager(
     request: FastifyRequest,
   ): Promise<Pick<ActiveMember, 'userId' | 'workspaceId'>> {
+    await this.reader(request);
     return this.authorization.require({
       request,
       permission: 'connections:manage',

@@ -121,7 +121,7 @@ export class ConnectRoutes {
       return this.unreadable({ reply, query });
     }
     const returnTo = state?.returnTo ?? this.paths.defaultReturnTo;
-    const workspaceId = await this.workspaces.managedBy({
+    const workspaceId = await this.workspaces.workspaceToConnectIn({
       request,
       workspaceId: state?.workspaceId,
     });
@@ -210,7 +210,7 @@ export class ConnectRoutes {
       return this.finish({ reply, outcome: 'error', reason: 'state' });
     }
     const { returnTo } = state;
-    const workspaceId = await this.workspaces.managedBy({
+    const workspaceId = await this.workspaces.workspaceToConnectIn({
       request,
       workspaceId: state.workspaceId,
     });

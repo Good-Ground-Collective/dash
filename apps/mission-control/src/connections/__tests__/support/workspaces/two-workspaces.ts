@@ -109,7 +109,7 @@ export class TwoWorkspaces {
   }
 
   /** Where a redirect sends the person, and what it tells them. */
-  static answer(location: string | undefined) {
+  static redirectQuery(location: string | undefined) {
     const url = new URL(location ?? '');
     return Object.fromEntries(url.searchParams);
   }

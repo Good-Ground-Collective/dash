@@ -53,6 +53,7 @@ export class RoleBasedWorkspaceAuthorization implements WorkspaceAuthorization {
     ) {
       throw new WorkspaceSignInRequiredError();
     }
+
     if (
       member === null ||
       !workspaceRolePermissions
@@ -61,6 +62,7 @@ export class RoleBasedWorkspaceAuthorization implements WorkspaceAuthorization {
     ) {
       throw new WorkspacePermissionDeniedError();
     }
+
     return { userId: member.userId, workspaceId: member.workspaceId };
   }
 }

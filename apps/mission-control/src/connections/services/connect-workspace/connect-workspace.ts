@@ -14,7 +14,7 @@ const connectWorkspacePropsSchema = z.object({
 /** The workspace a provider's callback may add a connection to. */
 export interface ConnectWorkspace {
   /** `workspaceId`, else the person's active workspace. Null when they are not in it or their role there doesn't hold `connections:manage`. */
-  managedBy(props: {
+  workspaceToConnectIn(props: {
     request: FastifyRequest;
     workspaceId: string | undefined;
   }): Promise<string | null>;
@@ -27,7 +27,7 @@ export class AuthorizedConnectWorkspace implements ConnectWorkspace {
     this.authorization = connectWorkspacePropsSchema.parse(input).authorization;
   }
 
-  async managedBy(props: {
+  async workspaceToConnectIn(props: {
     request: FastifyRequest;
     workspaceId: string | undefined;
   }): Promise<string | null> {

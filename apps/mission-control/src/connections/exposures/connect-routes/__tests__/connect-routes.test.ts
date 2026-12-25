@@ -274,7 +274,7 @@ describe('GET /setup in a second workspace', () => {
       app: await harness.start(),
     });
 
-    expect(TwoWorkspaces.answer(response.headers.location)).toEqual({
+    expect(TwoWorkspaces.redirectQuery(response.headers.location)).toEqual({
       connect: 'error',
       provider: 'github',
       reason: 'other-workspace',

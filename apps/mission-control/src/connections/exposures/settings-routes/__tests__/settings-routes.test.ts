@@ -57,6 +57,45 @@ describe('the settings routes between workspaces', () => {
   );
 });
 
+describe('the settings routes’ writes without a workspace', () => {
+  it.each([
+    { method: 'PUT', url: tokenUrl, payload: { token: fakeToken } },
+    { method: 'DELETE', url: tokenUrl },
+    { method: 'POST', url: followsUrl, payload: launchProject },
+    { method: 'DELETE', url: `${followsUrl}/PVT_launch` },
+    {
+      method: 'POST',
+      url: '/api/github/guests',
+      payload: { organization: fakeGuestOrganization, token: fakeGuestToken },
+    },
+    {
+      method: 'POST',
+      url: '/api/jira/sites',
+      payload: {
+        site: fakeJiraSite,
+        email: fakeJiraEmail,
+        token: fakeJiraToken,
+      },
+    },
+  ] as const)(
+    'answers 401 signed out and 409 to a session naming a workspace the person has left at $method $url',
+    async (write) => {
+      const harness = await workspaces.harness();
+      const app = await harness.start();
+
+      const signedOut = await app.inject(write);
+      harness.leave({ userId: adaId, workspaceId: foundingWorkspaceId });
+      const left = await app.inject({
+        ...write,
+        headers: ConnectionsHarness.cookie(adaId),
+      });
+
+      expect([signedOut.statusCode, left.statusCode]).toEqual([401, 409]);
+      expect(left.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+    },
+  );
+});
+
 describe('the settings routes over another workspace’s connection', () => {
   it('answers 404 to reads and writes', async () => {
     const harness = await workspaces.harness();

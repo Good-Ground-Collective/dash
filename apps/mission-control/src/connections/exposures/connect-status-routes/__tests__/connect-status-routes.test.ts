@@ -62,7 +62,7 @@ describe('GET /connect between workspaces', () => {
     });
   });
 
-  it('answers 401 signed out and to a session naming a workspace the person has left', async () => {
+  it('answers 401 signed out and 409 to a session naming a workspace the person has left', async () => {
     const harness = await workspaces.harness();
     const app = await harness.start();
 
@@ -73,6 +73,7 @@ describe('GET /connect between workspaces', () => {
       headers: ConnectionsHarness.cookie(adaId),
     });
 
-    expect([signedOut.statusCode, left.statusCode]).toEqual([401, 401]);
+    expect([signedOut.statusCode, left.statusCode]).toEqual([401, 409]);
+    expect(left.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
   });
 });

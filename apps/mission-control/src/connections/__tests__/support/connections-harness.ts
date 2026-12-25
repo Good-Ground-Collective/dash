@@ -34,7 +34,7 @@ import {
   InMemoryLinkedAccountRepository,
   InMemoryWebhookDeliveryRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
-import { InMemoryInstallRequestRepository } from '#src/connections/__tests__/support/install-requests/in-memory-install-requests.ts';
+import { InMemoryInstallRequests } from '#src/connections/__tests__/support/install-requests/in-memory-install-requests.ts';
 import {
   FakeJiraIntegration,
   FakeSiteCredentialInspector,
@@ -125,7 +125,7 @@ export class ConnectionsHarness {
   readonly flow = new FakeConnectFlow();
   readonly connections = new InMemoryConnectionRepository();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
-  readonly installRequests = new InMemoryInstallRequestRepository();
+  readonly installRequests = new InMemoryInstallRequests();
   readonly deliveries = new InMemoryWebhookDeliveryRepository();
   readonly projectsTokenRows = new InMemoryProjectsTokenRepository();
   readonly projectsTokenInspector = new FakeProjectsTokenInspector();
@@ -227,7 +227,6 @@ export class ConnectionsHarness {
     this.members.push({ ...props, lastUsedAt: null, createdAt: fixedNow });
   }
 
-  /** Takes the person out of the workspace. */
   leave(props: { userId: string; workspaceId: string }): void {
     const at = this.members.findIndex(
       (member) =>

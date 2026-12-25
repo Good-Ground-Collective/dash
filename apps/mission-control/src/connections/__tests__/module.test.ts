@@ -52,7 +52,7 @@ describe('ConnectionsModule connect', () => {
 
     expect(response.statusCode).toBe(401);
     expect(response.json()).toMatchObject({
-      code: 'WORKSPACE_SIGN_IN_REQUIRED',
+      code: 'SIGN_IN_REQUIRED',
     });
   });
 
@@ -199,7 +199,9 @@ describe('the connect state’s workspace', () => {
       workspaceId: graceWorkspaceId,
     });
 
-    expect(TwoWorkspaces.answer(response.headers.location)).toMatchObject({
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({
       connect: 'installed',
     });
     await expect(
@@ -230,7 +232,9 @@ describe('the connect state’s workspace', () => {
       ]);
 
       for (const response of responses) {
-        expect(TwoWorkspaces.answer(response.headers.location)).toMatchObject({
+        expect(
+          TwoWorkspaces.redirectQuery(response.headers.location),
+        ).toMatchObject({
           connect: 'error',
           reason: 'not-allowed',
         });
@@ -261,7 +265,9 @@ describe('the install callbacks without permission', () => {
       headers: ConnectionsHarness.cookie(adaId),
     });
 
-    expect(TwoWorkspaces.answer(response.headers.location)).toMatchObject({
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({
       connect: 'error',
       reason: 'not-allowed',
     });
@@ -276,7 +282,9 @@ describe('the install callbacks without permission', () => {
       workspaceId: graceWorkspaceId,
     });
 
-    expect(TwoWorkspaces.answer(response.headers.location)).toMatchObject({
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({
       connect: 'error',
       reason: 'not-allowed',
     });
@@ -289,7 +297,9 @@ describe('the install callbacks without permission', () => {
 
     const response = await TwoWorkspaces.install({ app, state });
 
-    expect(TwoWorkspaces.answer(response.headers.location)).toMatchObject({
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({
       connect: 'error',
       reason: 'state',
     });
