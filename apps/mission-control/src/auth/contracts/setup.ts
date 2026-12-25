@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { workspaceNameSchema } from '#src/workspaces/contracts/workspace.ts';
+
 export const setupStatusSchema = z.object({
   open: z
     .boolean()
@@ -22,6 +24,9 @@ export const setupBeginSchema = z.object({
     .trim()
     .toLowerCase()
     .describe('Identifies the person to break-glass recovery.'),
+  workspaceName: workspaceNameSchema.describe(
+    "The first workspace's name. The person becomes its owner.",
+  ),
 });
 
 export type SetupBegin = z.input<typeof setupBeginSchema>;
@@ -55,6 +60,7 @@ export const setupGrantSchema = z.object({
   tokenHash: z.string().min(1),
   name: z.string().min(1),
   email: z.email(),
+  workspaceName: workspaceNameSchema,
 });
 
 export type SetupGrant = z.infer<typeof setupGrantSchema>;

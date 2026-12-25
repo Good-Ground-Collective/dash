@@ -15,6 +15,8 @@ export interface StoredRow {
   emailVerified?: boolean;
   image?: string | null;
   userId?: string;
+  workspaceId?: string;
+  role?: string;
   identifier?: string;
   state?: string;
   expiresAt?: Date;
@@ -33,6 +35,8 @@ export class PasskeyIdentity {
     passkey: new Array<StoredRow>(),
     setupToken: new Array<StoredRow>(),
     recoveryCode: new Array<StoredRow>(),
+    workspace: new Array<StoredRow>(),
+    workspaceMember: new Array<StoredRow>(),
   };
 
   constructor() {

@@ -51,8 +51,13 @@ export interface PreparedEnrolment {
 export interface PasskeyAuth {
   /** Confirms the setup token is the current one, without spending it. Rejects like `setUp` does. */
   checkSetupToken(props: { token: string }): Promise<void>;
-  /** Trades the setup token for an enrolment, enrols a passkey and signs the new person in. */
-  setUp(props: { token: string; name: string; email: string }): Promise<void>;
+  /** Trades the setup token for an enrolment, enrols a passkey and signs the new person in, as the owner of the workspace named. */
+  setUp(props: {
+    token: string;
+    name: string;
+    email: string;
+    workspaceName: string;
+  }): Promise<void>;
   /** Signs in with a passkey. With `autofill`, waits for the browser's passkey autofill instead of prompting. */
   signIn(props: { autofill: boolean }): Promise<void>;
   /** Trades an email and an unused recovery code for an enrolment. Rejects with `RECOVERY_REJECTED` or `RECOVERY_RATE_LIMITED`, neither of which says whether the email exists. */
@@ -96,6 +101,7 @@ export class HttpPasskeyAuth implements PasskeyAuth {
     token: string;
     name: string;
     email: string;
+    workspaceName: string;
   }): Promise<void> {
     const { enrolment } = await this.post({
       path: 'setup/begin',

@@ -119,6 +119,7 @@ class SetupCaller {
           token: 'guess',
           name: 'Ada Lovelace',
           email: 'ada@example.com',
+          workspaceName: 'Analytical Engines',
         }),
       }),
     );

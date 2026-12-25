@@ -56,6 +56,7 @@ import { PushModule } from '#src/push/module.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
+import { WorkspacesModule } from '#src/workspaces/module.ts';
 
 const config = AppConfig.fromEnvironment();
 const database = new PostgresDatabase({ url: config.databaseUrl });
@@ -80,6 +81,7 @@ const auth = new AuthModule({
   apiKeyPrefix: config.apiKeyPrefix,
   deviceRegistry: StoredDeviceRegistry.on({ database }),
 });
+const workspaces = WorkspacesModule.on({ database });
 const integrations = new IntegrationsModule({ githubApp: config.githubApp });
 const connectionRepository = new DrizzleConnectionRepository({ database });
 const linkedAccounts = new DrizzleLinkedAccountRepository({ database });
@@ -275,6 +277,7 @@ const modules = new MissionControlModules({
   servicePrincipals,
   connectionRepository,
   auth,
+  workspaces,
   agents,
   agentProfiles,
   benches,

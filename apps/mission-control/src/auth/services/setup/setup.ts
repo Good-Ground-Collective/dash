@@ -27,6 +27,10 @@ import {
   SetupClosedError,
   SetupTokenRejectedError,
 } from '#src/auth/errors.ts';
+import {
+  AdapterFirstWorkspace,
+  type FirstWorkspace,
+} from '#src/auth/services/setup/first-workspace.ts';
 import type {
   PasskeyEnrolmentSource,
   PasskeyEnrolmentUser,
@@ -54,13 +58,15 @@ export interface Setup extends PasskeyEnrolmentSource {
  * Bootstraps the first person. Only the token's hash is stored. Checking the token answers whether
  * it's the current one without spending it. Beginning setup trades the token
  * for a short-lived enrolment, which the passkey registration then spends: in one transaction it
- * deletes the token, creates the person and stores the passkey. Every step refuses once anyone
- * has signed up. Check and begin share one throttle that ignores the client address; it counts
- * only while setup is open, so a closed instance always answers `SETUP_CLOSED`.
+ * deletes the token, creates the person, creates their workspace with them as its owner and stores
+ * the passkey. Every step refuses once anyone has signed up. Check and begin share one throttle
+ * that ignores the client address; it counts only while setup is open, so a closed instance always
+ * answers `SETUP_CLOSED`.
  */
 export class TokenSetup implements Setup {
   readonly plugin: BetterAuthPlugin;
   private readonly throttle = new SetupThrottle();
+  private readonly firstWorkspace: FirstWorkspace = new AdapterFirstWorkspace();
 
   constructor() {
     this.plugin = {
@@ -73,6 +79,7 @@ export class TokenSetup implements Setup {
             createdAt: { type: 'date', required: true },
           },
         },
+        ...this.firstWorkspace.schema,
       },
       endpoints: {
         setupStatus: createAuthEndpoint(
@@ -185,6 +192,11 @@ export class TokenSetup implements Setup {
       { name: grant.name, email: grant.email, emailVerified: false },
       { method: 'setup-token' },
     );
+    await this.firstWorkspace.create({
+      adapter,
+      name: grant.workspaceName,
+      ownerUserId: person.id,
+    });
     return person.id;
   }
 
@@ -241,6 +253,7 @@ export class TokenSetup implements Setup {
       tokenHash,
       name: input.name,
       email: input.email,
+      workspaceName: input.workspaceName,
     };
     const enrolment = `${enrolmentPrefix}${generateRandomString(32)}`;
     await props.context.internalAdapter.createVerificationValue({

@@ -92,6 +92,7 @@ test('saving codes during setup leads to the optional second passkey step', asyn
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Display name').fill('Ada Lovelace');
   await page.getByLabel('Email').fill('ada@example.com');
+  await page.getByLabel('Workspace').fill('Analytical Engines');
   await page.getByRole('button', { name: 'Register passkey' }).click();
   await page.getByLabel('I’ve saved these codes somewhere safe').check();
   await page.getByRole('button', { name: 'Continue' }).click();

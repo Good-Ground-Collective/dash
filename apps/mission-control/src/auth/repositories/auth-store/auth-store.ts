@@ -14,11 +14,15 @@ import {
 } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { HashedDeviceCodes } from '#src/auth/repositories/auth-store/hashed-device-codes.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import {
+  workspaceMemberTable,
+  workspaceTable,
+} from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** The storage Better Auth reads and writes through: Drizzle in Postgres, or Better Auth's memory adapter in tests. */
 export type AuthStorage = NonNullable<BetterAuthOptions['database']>;
 
-/** Where Better Auth keeps its models: users, sessions, accounts, verification values, passkeys, the setup token, API keys, recovery codes and bench pairing requests. */
+/** Where Better Auth keeps its models: users, sessions, accounts, verification values, passkeys, the setup token, API keys, recovery codes, bench pairing requests, and the first workspace with its owner. */
 export interface AuthStore {
   readonly storage: AuthStorage;
 }
@@ -41,6 +45,8 @@ export class DrizzleAuthStore implements AuthStore {
         apikey: apikeyTable,
         recoveryCode: recoveryCodeTable,
         deviceCode: deviceCodeTable,
+        workspace: workspaceTable,
+        workspaceMember: workspaceMemberTable,
       },
     });
     const deviceCodes = new HashedDeviceCodes();

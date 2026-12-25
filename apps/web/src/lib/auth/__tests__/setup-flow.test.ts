@@ -6,7 +6,7 @@ import { SetupFlow } from '#lib/auth/setup-flow.ts';
 
 class FakeSetup implements Pick<PasskeyAuth, 'checkSetupToken' | 'setUp'> {
   readonly checked: string[] = [];
-  readonly begun: { token: string; name: string; email: string }[] = [];
+  readonly begun: Parameters<PasskeyAuth['setUp']>[0][] = [];
   checkFails: PasskeyAuthError | null = null;
   setUpFails: PasskeyAuthError | null = null;
 
@@ -15,11 +15,7 @@ class FakeSetup implements Pick<PasskeyAuth, 'checkSetupToken' | 'setUp'> {
     if (this.checkFails !== null) throw this.checkFails;
   }
 
-  async setUp(props: {
-    token: string;
-    name: string;
-    email: string;
-  }): Promise<void> {
+  async setUp(props: Parameters<PasskeyAuth['setUp']>[0]): Promise<void> {
     this.begun.push(props);
     if (this.setUpFails !== null) throw this.setUpFails;
   }
@@ -82,6 +78,7 @@ describe('SetupFlow once someone else has finished setup', () => {
       token: 'abc123',
       name: 'Ada',
       email: 'ada@example.com',
+      workspaceName: 'Engines',
     });
 
     expect(next).toEqual({ step: 'closed' });
@@ -96,11 +93,17 @@ describe('SetupFlow account step', () => {
       token: 'abc123',
       name: ' Ada Lovelace ',
       email: ' ada@example.com ',
+      workspaceName: ' Analytical Engines ',
     });
 
     expect(next).toEqual({ step: 'done' });
     expect(auth.begun).toEqual([
-      { token: 'abc123', name: 'Ada Lovelace', email: 'ada@example.com' },
+      {
+        token: 'abc123',
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        workspaceName: 'Analytical Engines',
+      },
     ]);
   });
 
@@ -112,6 +115,7 @@ describe('SetupFlow account step', () => {
       token: 'abc123',
       name: 'Ada',
       email: 'ada@example.com',
+      workspaceName: 'Engines',
     });
 
     expect(next).toEqual({
@@ -131,6 +135,7 @@ describe('SetupFlow account step', () => {
       token: 'abc123',
       name: 'Ada',
       email: 'ada@example.com',
+      workspaceName: 'Engines',
     });
 
     expect(next).toEqual({

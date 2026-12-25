@@ -22,6 +22,7 @@
   let token = $state('');
   let name = $state('');
   let email = $state('');
+  let workspaceName = $state('');
   let busy = $state(false);
   let tokenInput = $state<HTMLInputElement>();
   let card = $state<AuthCard>();
@@ -63,7 +64,7 @@
     if (current.step !== 'account') return;
     const checked = current.token;
     await advance(async () =>
-      flow.createAccount({ token: checked, name, email }),
+      flow.createAccount({ token: checked, name, email, workspaceName }),
     );
   };
 </script>
@@ -134,6 +135,16 @@
           autocomplete="email"
         />
         <span class="hint">Used to identify you. Dash never emails you.</span>
+      </div>
+      <div class="auth-field">
+        <label for="setup-workspace">Workspace</label>
+        <input
+          id="setup-workspace"
+          bind:value={workspaceName}
+          required
+          maxlength="200"
+          autocomplete="organization"
+        />
       </div>
       {#if current.step === 'account' && current.error}
         <p class="auth-error" role="alert">{current.error}</p>

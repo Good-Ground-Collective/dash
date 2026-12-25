@@ -37,6 +37,7 @@ import type { ArtifactsModule } from '#src/artifacts/module.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import type { TasksModule } from '#src/tasks/module.ts';
+import type { WorkspacesModule } from '#src/workspaces/module.ts';
 
 const missionControlModulesPropsSchema = z.object({
   config: z.custom<AppConfig>(),
@@ -47,6 +48,7 @@ const missionControlModulesPropsSchema = z.object({
   servicePrincipals: z.custom<ServicePrincipalRepository>(),
   connectionRepository: z.custom<ConnectionRepository>(),
   auth: z.custom<AuthModule>(),
+  workspaces: z.custom<WorkspacesModule>(),
   agents: z.custom<AgentsModule>(),
   agentProfiles: z.custom<AgentProfilesModule>(),
   benches: z.custom<BenchesModule>(),
@@ -99,6 +101,7 @@ export class MissionControlModules {
         build: config.build,
       }),
       auth,
+      props.workspaces,
       props.agents,
       props.benches,
       props.connections,
