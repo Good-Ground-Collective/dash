@@ -70,6 +70,7 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
       this.states.find({ benchId: props.benchId }),
       this.versions.latest(),
       this.sessions.listPluginsOnBench({
+        workspaceId: props.workspaceId,
         benchId: props.benchId,
         since: new Date(Date.now() - currentSessionWindowMilliseconds),
       }),
