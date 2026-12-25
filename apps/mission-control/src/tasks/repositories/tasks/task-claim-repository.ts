@@ -43,7 +43,7 @@ export interface TaskClaimRepository {
    * claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when
    * `agents` is `false`, and a paused task with no unread owner message. A `resumable` chat holds
    * no slot. An agent task also gets the Claude token for this run, chosen again on every claim,
-   * and is refused with `no_claude_token`, still queued, when its agent has none usable. A token
+   * from those its owner lent the agent, and is refused with `no_claude_token`, still queued, when none of them is usable. A token
    * pinned on the task is the one chosen while it is usable.
    */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
@@ -96,6 +96,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       const [candidate] = await transaction
         .select({
           agentId: taskTable.agentProfileId,
+          ownerUserId: taskTable.ownerUserId,
           slotWeight: taskTable.slotWeight,
           claudeTokenPinId: taskTable.claudeTokenPinId,
         })
@@ -125,6 +126,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       return this.startRun(transaction, {
         ...props,
         agentId: candidate.agentId,
+        ownerUserId: candidate.ownerUserId,
         claudeTokenPinId: candidate.claudeTokenPinId,
       });
     });
@@ -250,6 +252,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
     props: {
       taskId: string;
       agentId: string | null;
+      ownerUserId: string;
       claudeTokenPinId: string | null;
       now: Date;
     },
@@ -260,6 +263,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         : await this.claudeTokens.choose({
             transaction,
             agentProfileId: props.agentId,
+            starterUserId: props.ownerUserId,
             preferredTokenId: props.claudeTokenPinId,
             now: props.now,
           });

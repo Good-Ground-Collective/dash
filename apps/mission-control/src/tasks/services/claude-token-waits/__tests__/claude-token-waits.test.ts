@@ -4,14 +4,13 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { ada, deskBench } = taskIds;
+const { ada, grace, deskBench } = taskIds;
 
 describe('SelectionClaudeTokenWaits', () => {
   it('holds back an agent task until its agent has a usable token', async () => {
     const services = new TaskServicesWorld();
     services.capableBenches.allowAgents(deskBench);
     const agentId = services.agents.add({
-      ownerUserId: ada,
       benchIds: [deskBench],
       defaultBenchId: deskBench,
     });
@@ -40,5 +39,33 @@ describe('SelectionClaudeTokenWaits', () => {
 
     await expect(waits.among([task, own])).resolves.toEqual(new Set());
     await expect(offered()).resolves.toEqual([task.id, own.id]);
+  });
+
+  it('answers for each task by the tokens of the person who started it', async () => {
+    const services = new TaskServicesWorld();
+    services.capableBenches.allowAgents(deskBench);
+    const agentId = services.agents.add({
+      benchIds: [deskBench],
+      defaultBenchId: deskBench,
+    });
+    const { task } = await services.queue.create({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      question: 'What broke?',
+      agentId,
+    });
+    const colleagues = { ...task, id: 'colleagues', ownerUserId: grace };
+    const { claudeTokens } = services.world;
+    await claudeTokens.lend({ agentId });
+
+    await expect(claudeTokens.waits.among([task, colleagues])).resolves.toEqual(
+      new Set(['colleagues']),
+    );
+
+    await claudeTokens.lend({ agentId, ownerUserId: grace });
+
+    await expect(claudeTokens.waits.among([task, colleagues])).resolves.toEqual(
+      new Set(),
+    );
   });
 });

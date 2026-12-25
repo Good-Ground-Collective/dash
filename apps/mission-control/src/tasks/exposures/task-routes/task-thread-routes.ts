@@ -38,7 +38,9 @@ const taskThreadRoutesPropsSchema = z.object({
  * For the signed-in person: start a research task, read their threads, follow one up, mark it
  * answered, and cancel or retry a task. Every route is scoped to the person, so a thread or task
  * that is not theirs answers 404. Starting, following up and retrying run on a bench they paired in
- * their active workspace, and any other bench answers 404.
+ * their active workspace, and any other bench answers 404. Agents are named from that workspace, so
+ * a person with no active workspace gets 409, except to mark a thread answered or cancel a task. The
+ * task they cancel names no agent.
  */
 export class TaskThreadRoutes {
   private readonly queue: TaskQueue;
@@ -75,13 +77,13 @@ export class TaskThreadRoutes {
         },
       },
       async (request) => {
-        const ownerUserId = await this.owner.of(request);
+        const { ownerUserId, workspaceId } = await this.member.of(request);
         const listed = await this.threads.list({
           ownerUserId,
           status: request.query.status,
         });
         const facts = await this.factsLookup.of({
-          ownerUserId,
+          workspaceId,
           tasks: listed.map((item) => item.latestTask),
         });
         return {
@@ -101,12 +103,12 @@ export class TaskThreadRoutes {
         },
       },
       async (request) => {
-        const ownerUserId = await this.owner.of(request);
+        const { ownerUserId, workspaceId } = await this.member.of(request);
         const { thread, tasks } = await this.threads.detail({
           ownerUserId,
           threadId: request.params.threadId,
         });
-        const facts = await this.factsLookup.of({ ownerUserId, tasks });
+        const facts = await this.factsLookup.of({ workspaceId, tasks });
         return {
           thread: TaskPresenter.thread(thread),
           tasks: tasks.map((task) => TaskPresenter.task(task, facts)),
@@ -126,13 +128,14 @@ export class TaskThreadRoutes {
         },
       },
       async (request, reply) => {
+        const member = await this.member.of(request);
         const created = await this.queue.create({
           ...request.body,
-          ...(await this.member.of(request)),
+          ...member,
         });
         return reply.code(201).send({
           thread: TaskPresenter.thread(created.thread),
-          task: await this.view(created.task),
+          task: await this.view(created.task, member),
         });
       },
     );
@@ -148,12 +151,13 @@ export class TaskThreadRoutes {
         },
       },
       async (request, reply) => {
+        const member = await this.member.of(request);
         const task = await this.queue.followUp({
           ...request.body,
-          ...(await this.member.of(request)),
+          ...member,
           threadId: request.params.threadId,
         });
-        return reply.code(201).send(await this.view(task));
+        return reply.code(201).send(await this.view(task, member));
       },
     );
 
@@ -186,13 +190,14 @@ export class TaskThreadRoutes {
           response: { 200: taskViewSchema },
         },
       },
-      async (request) =>
-        this.view(
-          await this.queue.cancel({
-            ownerUserId: await this.owner.of(request),
-            taskId: request.params.taskId,
-          }),
-        ),
+      async (request) => {
+        const task = await this.queue.cancel({
+          ownerUserId: await this.owner.of(request),
+          taskId: request.params.taskId,
+        });
+        const workspaceId = await this.member.workspaceOf(request);
+        return this.view(task, { workspaceId });
+      },
     );
 
     app.post(
@@ -206,20 +211,24 @@ export class TaskThreadRoutes {
         },
       },
       async (request, reply) => {
+        const member = await this.member.of(request);
         const task = await this.queue.retry({
-          ...(await this.member.of(request)),
+          ...member,
           taskId: request.params.taskId,
           benchId: request.body?.benchId,
           agentId: request.body?.agentId,
         });
-        return reply.code(201).send(await this.view(task));
+        return reply.code(201).send(await this.view(task, member));
       },
     );
   }
 
-  private async view(task: Task): Promise<TaskView> {
+  private async view(
+    task: Task,
+    reader: { workspaceId: string | null },
+  ): Promise<TaskView> {
     const facts = await this.factsLookup.of({
-      ownerUserId: task.ownerUserId,
+      workspaceId: reader.workspaceId,
       tasks: [task],
     });
     return TaskPresenter.task(task, facts);

@@ -2,17 +2,18 @@ import { randomUUID } from 'node:crypto';
 
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-profile-lookup/assigned-agent-profile.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-/** Each person's agents, as the tasks module reads them. */
+/** Each workspace's agents, as the tasks module reads them. */
 export class InMemoryTaskAgents implements AgentProfileLookup {
   private readonly stored = new Map<
     string,
-    { ownerUserId: string; agent: AssignedAgentProfile }
+    { workspaceId: string; agent: AssignedAgentProfile }
   >();
 
-  /** Gives the owner an agent assigned to `benchIds`, with `defaultBenchId` as its default, and answers its id. */
+  /** Gives the founding workspace, or `workspaceId`, an agent assigned to `benchIds`, with `defaultBenchId` as its default, and answers its id. */
   add(props: {
-    ownerUserId: string;
+    workspaceId?: string;
     name?: string;
     benchIds?: string[];
     defaultBenchId?: string;
@@ -20,7 +21,7 @@ export class InMemoryTaskAgents implements AgentProfileLookup {
   }): string {
     const id = randomUUID();
     this.stored.set(id, {
-      ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
       agent: {
         id,
         name: props.name ?? 'Researcher',
@@ -57,12 +58,15 @@ export class InMemoryTaskAgents implements AgentProfileLookup {
   }
 
   async namesFor(props: {
-    ownerUserId: string;
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<ReadonlyMap<string, string>> {
     const found = await Promise.all(
       props.agentProfileIds.map((agentProfileId) =>
-        this.forOwner({ ownerUserId: props.ownerUserId, agentProfileId }),
+        this.forWorkspace({
+          workspaceId: props.workspaceId,
+          agentProfileId,
+        }),
       ),
     );
     return new Map(
@@ -72,11 +76,11 @@ export class InMemoryTaskAgents implements AgentProfileLookup {
     );
   }
 
-  async forOwner(props: {
-    ownerUserId: string;
+  async forWorkspace(props: {
+    workspaceId: string;
     agentProfileId: string;
   }): Promise<AssignedAgentProfile | null> {
     const found = this.stored.get(props.agentProfileId);
-    return found?.ownerUserId === props.ownerUserId ? found.agent : null;
+    return found?.workspaceId === props.workspaceId ? found.agent : null;
   }
 }

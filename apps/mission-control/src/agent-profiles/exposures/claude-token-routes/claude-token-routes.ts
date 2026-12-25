@@ -8,7 +8,7 @@ import {
   claudeTokenViewSchema,
   newClaudeTokenSchema,
 } from '#src/agent-profiles/contracts/claude-tokens.ts';
-import { AgentProfileOwner } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-owner.ts';
+import { ClaudeTokenHolder } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-holder.ts';
 import { ClaudeTokenViews } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-views.ts';
 import type { OwnedClaudeTokens } from '#src/agent-profiles/services/owned-claude-tokens/owned-claude-tokens.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
@@ -25,12 +25,12 @@ const claudeTokenRoutesPropsSchema = z.object({
 /** List, add, rename, add again and remove the signed-in person's Claude tokens. */
 export class ClaudeTokenRoutes {
   private readonly tokens: OwnedClaudeTokens;
-  private readonly owner: AgentProfileOwner;
+  private readonly holder: ClaudeTokenHolder;
 
   constructor(props: z.input<typeof claudeTokenRoutesPropsSchema>) {
     const parsed = claudeTokenRoutesPropsSchema.parse(props);
     this.tokens = parsed.tokens;
-    this.owner = new AgentProfileOwner({ identity: parsed.identity });
+    this.holder = new ClaudeTokenHolder({ identity: parsed.identity });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -45,7 +45,7 @@ export class ClaudeTokenRoutes {
       { schema: { response: { 200: claudeTokenListSchema } } },
       async (request) => {
         const tokens = await this.tokens.list({
-          ownerUserId: await this.owner.of(request),
+          ownerUserId: await this.holder.of(request),
         });
         return {
           tokens: tokens.map((token) => ClaudeTokenViews.of(token)),
@@ -64,7 +64,7 @@ export class ClaudeTokenRoutes {
       },
       async (request, reply) => {
         const added = await this.tokens.add({
-          ownerUserId: await this.owner.of(request),
+          ownerUserId: await this.holder.of(request),
           ...request.body,
         });
         return reply.code(201).send(ClaudeTokenViews.of(added));
@@ -86,7 +86,7 @@ export class ClaudeTokenRoutes {
       async (request) =>
         ClaudeTokenViews.of(
           await this.tokens.rename({
-            ownerUserId: await this.owner.of(request),
+            ownerUserId: await this.holder.of(request),
             id: request.params.id,
             label: request.body.label,
           }),
@@ -106,7 +106,7 @@ export class ClaudeTokenRoutes {
       async (request) =>
         ClaudeTokenViews.of(
           await this.tokens.replaceValue({
-            ownerUserId: await this.owner.of(request),
+            ownerUserId: await this.holder.of(request),
             id: request.params.id,
             token: request.body.token,
           }),
@@ -123,7 +123,7 @@ export class ClaudeTokenRoutes {
       },
       async (request, reply) => {
         await this.tokens.remove({
-          ownerUserId: await this.owner.of(request),
+          ownerUserId: await this.holder.of(request),
           id: request.params.id,
         });
         return reply.code(204).send();

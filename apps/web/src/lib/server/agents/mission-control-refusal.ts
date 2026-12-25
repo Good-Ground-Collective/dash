@@ -2,7 +2,11 @@ import { MissionControlError } from '#lib/api/mission-control-error.ts';
 
 const sharedRefusals = new Map<string, string>([
   ['SIGN_IN_REQUIRED', 'Sign in again to change this.'],
-  ['AGENT_PROFILE_NOT_FOUND', 'That agent is gone, or isn’t yours.'],
+  [
+    'AGENT_PROFILE_NOT_FOUND',
+    'That agent is gone, or isn’t in this workspace.',
+  ],
+  ['NO_ACTIVE_WORKSPACE', 'No active workspace'],
 ]);
 
 const unsaved = 'Mission Control didn’t save that. Try again.';

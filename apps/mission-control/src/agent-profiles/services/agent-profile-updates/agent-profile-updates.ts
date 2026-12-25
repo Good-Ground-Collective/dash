@@ -11,10 +11,10 @@ const liveAgentProfileUpdatesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** Tells an owner's open settings pages that one of their agent profiles changed, so they read them again. */
+/** Tells the open settings pages of a workspace's members that one of its agent profiles changed, so they read them again. */
 export interface AgentProfileUpdates {
   /** Call it after the change has committed. A failed publish is logged and never thrown. */
-  announce(props: { userId: string; agentProfileId: string }): void;
+  announce(props: { workspaceId: string; agentProfileId: string }): void;
 }
 
 export class LiveAgentProfileUpdates implements AgentProfileUpdates {
@@ -25,11 +25,11 @@ export class LiveAgentProfileUpdates implements AgentProfileUpdates {
       liveAgentProfileUpdatesPropsSchema.parse(props).liveEvents;
   }
 
-  announce(props: { userId: string; agentProfileId: string }): void {
+  announce(props: { workspaceId: string; agentProfileId: string }): void {
     try {
       this.liveEvents.publish({
         type: agentProfilesUpdatedEventType,
-        audience: { kind: 'person', userId: props.userId },
+        audience: { kind: 'workspace', workspaceId: props.workspaceId },
         data: agentProfilesUpdatedEventSchema.parse({
           id: props.agentProfileId,
         }),

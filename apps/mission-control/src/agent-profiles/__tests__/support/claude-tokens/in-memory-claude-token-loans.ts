@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
+import type { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
 import {
   AgentProfileNotFoundError,
   ClaudeTokenNotFoundError,
 } from '#src/agent-profiles/errors.ts';
-import type { AgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import type {
   ClaudeTokenLoanRepository,
   LentProfile,
@@ -13,13 +13,13 @@ import type { LoanReplacement } from '#src/agent-profiles/repositories/claude-to
 import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 
 const inMemoryClaudeTokenLoansPropsSchema = z.object({
-  profiles: z.custom<AgentProfileRepository>(),
+  profiles: z.custom<InMemoryAgentProfiles>(),
   tokens: z.custom<ClaudeTokenRepository>(),
 });
 
 /** Loans held in memory. A removed token's loans are never listed, as the database's cascade removes them. */
 export class InMemoryClaudeTokenLoans implements ClaudeTokenLoanRepository {
-  private readonly profiles: AgentProfileRepository;
+  private readonly profiles: InMemoryAgentProfiles;
   private readonly tokens: ClaudeTokenRepository;
   private readonly rows = new Map<string, LoanReplacement['loans']>();
 
@@ -31,11 +31,7 @@ export class InMemoryClaudeTokenLoans implements ClaudeTokenLoanRepository {
 
   async replace(replacement: LoanReplacement): Promise<string[]> {
     const { ownerUserId, agentProfileId, loans } = replacement;
-    const profile = await this.profiles.get({
-      ownerUserId,
-      id: agentProfileId,
-    });
-    if (profile === null) {
+    if (!this.profiles.isCreatedBy({ id: agentProfileId, ownerUserId })) {
       throw new AgentProfileNotFoundError({ agentProfileId });
     }
     for (const { claudeTokenId } of loans) {

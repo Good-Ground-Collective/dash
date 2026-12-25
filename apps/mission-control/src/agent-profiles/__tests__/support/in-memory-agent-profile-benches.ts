@@ -26,9 +26,9 @@ export class InMemoryAgentProfileBenches implements AgentProfileBenchRepository 
   }
 
   async replace(replacement: BenchReplacement): Promise<void> {
-    const { ownerUserId, agentProfileId } = replacement;
+    const { workspaceId, agentProfileId } = replacement;
     const profile = await this.profiles.get({
-      ownerUserId,
+      workspaceId,
       id: agentProfileId,
     });
     if (profile === null) {
@@ -37,7 +37,7 @@ export class InMemoryAgentProfileBenches implements AgentProfileBenchRepository 
     for (const benchId of replacement.benchIds) {
       const principal = await this.principals.find({ id: benchId });
       if (
-        principal?.ownerUserId !== ownerUserId ||
+        principal?.workspaceId !== workspaceId ||
         principal.benchId === null
       ) {
         throw new BenchNotFoundError({ benchId });

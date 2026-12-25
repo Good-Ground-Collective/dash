@@ -9,16 +9,16 @@ const repositoryAgentProfileLookupPropsSchema = z.object({
   assignments: z.custom<Pick<AgentProfileBenchRepository, 'listFor'>>(),
 });
 
-/** What other parts of Dash may read about a person's agent: who it is and where it may run. */
+/** What other parts of Dash may read about a workspace's agent: who it is and where it may run. */
 export interface AgentProfileLookup {
-  /** The owner's profile, archived or not, or `null` for one that is unknown or another person's. */
-  forOwner(props: {
-    ownerUserId: string;
+  /** The workspace's profile, archived or not, or `null` for one that is unknown or another workspace's. */
+  forWorkspace(props: {
+    workspaceId: string;
     agentProfileId: string;
   }): Promise<AssignedAgentProfile | null>;
-  /** The names, by id, of those of `agentProfileIds` that are the owner's, archived profiles included. Unknown ids and other people's have no entry. */
+  /** The names, by id, of those of `agentProfileIds` that are the workspace's, archived profiles included. Unknown ids and other workspaces' have no entry. */
   namesFor(props: {
-    ownerUserId: string;
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<ReadonlyMap<string, string>>;
 }
@@ -33,12 +33,12 @@ export class RepositoryAgentProfileLookup implements AgentProfileLookup {
     this.assignments = parsed.assignments;
   }
 
-  async forOwner(props: {
-    ownerUserId: string;
+  async forWorkspace(props: {
+    workspaceId: string;
     agentProfileId: string;
   }): Promise<AssignedAgentProfile | null> {
     const profile = await this.profiles.get({
-      ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       id: props.agentProfileId,
     });
     if (profile === null) {
@@ -59,14 +59,14 @@ export class RepositoryAgentProfileLookup implements AgentProfileLookup {
   }
 
   async namesFor(props: {
-    ownerUserId: string;
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<ReadonlyMap<string, string>> {
     if (props.agentProfileIds.length === 0) {
       return new Map();
     }
     const named = await this.profiles.listNames({
-      ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       ids: props.agentProfileIds,
     });
     return new Map(named.map(({ id, name }) => [id, name]));
