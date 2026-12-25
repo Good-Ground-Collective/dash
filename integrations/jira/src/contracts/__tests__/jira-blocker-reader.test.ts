@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { JiraBlockingLinks } from '#src/contracts/jira-blocking-links.ts';
+import { JiraBlockerReader } from '#src/contracts/jira-blocker-reader.ts';
 import { jiraIssueSchema } from '#src/contracts/jira-search-response.ts';
 
 const blocks = {
@@ -43,7 +43,7 @@ class LinkedIssues {
   }
 }
 
-describe('JiraBlockingLinks', () => {
+describe('JiraBlockerReader', () => {
   it.each([
     ['a Blocks link', blocks],
     ['a Blocks link with other wording', { ...relates, name: 'BLOCKS' }],
@@ -53,7 +53,7 @@ describe('JiraBlockingLinks', () => {
       { type, inwardIssue: LinkedIssues.end('2') },
     ]);
 
-    expect(JiraBlockingLinks.blockersOf(issue)).toEqual(['2']);
+    expect(JiraBlockerReader.blockersOf(issue)).toEqual(['2']);
   });
 
   it('takes no blocker from a link of a non-blocking type', () => {
@@ -61,7 +61,7 @@ describe('JiraBlockingLinks', () => {
       { type: relates, inwardIssue: LinkedIssues.end('2') },
     ]);
 
-    expect(JiraBlockingLinks.blockersOf(issue)).toEqual([]);
+    expect(JiraBlockerReader.blockersOf(issue)).toEqual([]);
   });
 
   it('takes no blocker from the outward issue, which this one blocks', () => {
@@ -70,7 +70,7 @@ describe('JiraBlockingLinks', () => {
       { type: blocks, inwardIssue: LinkedIssues.end('3') },
     ]);
 
-    expect(JiraBlockingLinks.blockersOf(issue)).toEqual(['3']);
+    expect(JiraBlockerReader.blockersOf(issue)).toEqual(['3']);
   });
 
   it('names a blocker once when two blocking links reach it', () => {
@@ -79,6 +79,6 @@ describe('JiraBlockingLinks', () => {
       { type: renamed, inwardIssue: LinkedIssues.end('2') },
     ]);
 
-    expect(JiraBlockingLinks.blockersOf(issue)).toEqual(['2']);
+    expect(JiraBlockerReader.blockersOf(issue)).toEqual(['2']);
   });
 });

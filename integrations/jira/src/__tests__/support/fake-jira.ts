@@ -176,11 +176,13 @@ export class FakeJira {
       if (linked === undefined) {
         return [];
       }
+
       const end = {
         id: this.idOf(linked),
         key,
         fields: { issuetype: { name: linked.issueType } },
       };
+
       return [
         {
           type: { name: type, inward, outward },

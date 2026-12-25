@@ -9,14 +9,14 @@ type JiraIssueLinkType = JiraIssue['fields']['issueLinks'][number]['type'];
  * Which of an issue's links say it is blocked. A link type blocks when it is named "Blocks" or its
  * inward text is "is blocked by", ignoring case, so a site that renamed the type still counts.
  */
-export class JiraBlockingLinks {
+export class JiraBlockerReader {
   /**
    * The ids of the issues that block this one, each once: the inward end of every blocking link.
    * An outward end is an issue this one blocks, so it is read from that issue's own links.
    */
   static blockersOf(issue: JiraIssue): string[] {
     const blockers = issue.fields.issueLinks
-      .filter(({ type }) => JiraBlockingLinks.isBlocking(type))
+      .filter(({ type }) => JiraBlockerReader.isBlocking(type))
       .flatMap(({ inwardIssue }) =>
         inwardIssue === undefined ? [] : [inwardIssue.id],
       );

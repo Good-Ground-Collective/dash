@@ -46,7 +46,12 @@ export const fakeJiraIssueSchema = z.object({
         key: z.string(),
         inward: z.string().default('relates to'),
         outward: z.string().default('relates to'),
-        direction: z.enum(['inward', 'outward']).default('inward'),
+        direction: z
+          .enum(['inward', 'outward'])
+          .default('inward')
+          .describe(
+            'Which end the linked issue, the one with `key`, is served as. Inward serves it as the `inwardIssue`, so under a Blocks type it blocks the issue showing the link; outward serves it as the `outwardIssue`.',
+          ),
       }),
     )
     .optional()
