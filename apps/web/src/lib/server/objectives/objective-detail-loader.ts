@@ -18,6 +18,7 @@ import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts'
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+import { ObjectiveConnections } from '#lib/objectives/connections/objective-connections.ts';
 import {
   type MissionStartOffer,
   MissionStartOffers,
@@ -53,7 +54,12 @@ export type ObjectiveDetailPageEvent = AuthPageLoadEvent &
 
 /** The objective, or `failed` when Mission Control didn't send the objectives. */
 export type ObjectiveDetailState =
-  | { status: 'loaded'; objective: InitiativeObjective | EpicObjective }
+  | {
+      status: 'loaded';
+      objective: InitiativeObjective | EpicObjective;
+      /** Whether the last read of the objective's connection hit a cap, so lists are partial. */
+      truncated: boolean;
+    }
   | { status: 'failed' };
 
 export interface ObjectiveDetailPageData extends ShownMission {
@@ -148,13 +154,13 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const { initiatives } = read.objectives;
     const objective = ObjectiveDetail.find({ initiatives, id });
     if (objective === null) error(404, notAnObjective);
+    const truncated = ObjectiveConnections.truncatedRead({
+      connections: read.objectives.connections,
+      objective,
+    });
     return {
-      detail: { status: 'loaded', objective },
-      ...ShownObjectiveMission.on({
-        objective,
-        initiatives,
-        mission,
-      }),
+      detail: { status: 'loaded', objective, truncated },
+      ...ShownObjectiveMission.on({ objective, initiatives, mission }),
       missionChat,
       missionStart,
       ...reads,

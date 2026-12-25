@@ -1,7 +1,16 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { ObjectiveDetailProgress } from '#lib/objectives/objective-detail.ts';
+  import ObjectiveStageBar from '#lib/objectives-ui/ObjectiveStageBar.svelte';
 
-  let { progress }: { progress: ObjectiveDetailProgress | null } = $props();
+  let {
+    progress,
+    aside,
+  }: {
+    progress: ObjectiveDetailProgress | null;
+    /** What sits opposite the “X of Y done” line. */
+    aside?: Snippet;
+  } = $props();
 
   const stageWords = {
     done: 'done',
@@ -12,19 +21,16 @@
 </script>
 
 <div class="meter" data-part="objective-progress">
-  {#if progress === null}
-    <p class="label muted">No progress yet</p>
-  {:else}
-    <p class="label">{progress.label}</p>
-    <div class="bar" aria-hidden="true">
-      {#each progress.segments as segment (segment.stage)}
-        <span
-          class="fill {segment.stage}"
-          data-stage={segment.stage}
-          style:width={`${segment.percent}%`}
-        ></span>
-      {/each}
-    </div>
+  <div class="head">
+    {#if progress === null}
+      <p class="label muted">No progress yet</p>
+    {:else}
+      <p class="label">{progress.label}</p>
+    {/if}
+    {@render aside?.()}
+  </div>
+  {#if progress !== null}
+    <ObjectiveStageBar segments={progress.segments} />
     {#if !progress.fromDash}
       <ul class="legend" aria-label="Tickets by state">
         {#each progress.segments as segment (segment.stage)}
@@ -56,33 +62,22 @@
     color: var(--ink-muted);
   }
 
-  .bar {
+  .head {
     display: flex;
-    box-sizing: border-box;
-    width: 100%;
-    height: 0.75rem;
-    overflow: hidden;
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--surface);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
-  .fill {
-    flex: none;
-    height: 100%;
-  }
-
-  .fill.done,
   .key.done {
     background: var(--ok);
   }
 
-  .fill.review,
   .key.review {
     background: var(--warn);
   }
 
-  .fill.doing,
   .key.doing {
     background: repeating-linear-gradient(
       135deg,
@@ -91,7 +86,6 @@
     );
   }
 
-  .fill.open,
   .key.open {
     background: var(--faint);
   }

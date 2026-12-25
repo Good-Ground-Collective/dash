@@ -22,6 +22,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'objective-activity', port: 4413 },
   { name: 'objective-notes', port: 4359 },
   { name: 'objective-tabs', port: 4550 },
+  { name: 'objective-overview', port: 4671 },
   { name: 'objective-profile', port: 4344 },
   { name: 'artifact-frame', port: 4405 },
   { name: 'question-artifacts', port: 4406 },
