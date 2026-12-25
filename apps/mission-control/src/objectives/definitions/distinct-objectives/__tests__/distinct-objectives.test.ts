@@ -7,6 +7,7 @@ class Held {
   static connection(props: {
     site?: string;
     provider?: string;
+    lastError?: string | undefined;
     initiatives?: string[];
     epics?: string[];
     /** `[initiative, epic]` pairs. */
@@ -16,6 +17,7 @@ class Held {
     return {
       provider: props.provider ?? 'jira',
       site: props.site ?? 'acme.atlassian.net',
+      lastError: props.lastError ?? null,
       records: {
         initiatives: (props.initiatives ?? []).map((nodeId) => ({ nodeId })),
         epics: epics.map((nodeId) => ({ nodeId })),
@@ -96,6 +98,74 @@ describe('DistinctObjectives', () => {
   });
 });
 
+describe('DistinctObjectives choosing the copy of an initiative', () => {
+  const withEpics = (epics: string[], lastError?: string) =>
+    Held.connection({
+      initiatives: ['I1'],
+      epics,
+      placements: epics.map((epic) => ['I1', epic]),
+      lastError,
+    });
+
+  it('takes a later copy that holds more of its epics, so they keep their parent', () => {
+    const [first, second] = Held.distinct([withEpics([]), withEpics(['E1'])]);
+
+    expect(first).toEqual({ ...nothing, tickets: 0 });
+    expect(second).toMatchObject({
+      initiatives: ['I1'],
+      epics: ['E1'],
+      placements: [['I1', 'E1']],
+    });
+  });
+
+  it('counts only the placed epics the connection holds', () => {
+    const [first, second] = Held.distinct([
+      withEpics(['E1']),
+      Held.connection({
+        initiatives: ['I1'],
+        placements: [
+          ['I1', 'E2'],
+          ['I1', 'E3'],
+        ],
+      }),
+    ]);
+
+    expect(first?.initiatives).toEqual(['I1']);
+    expect(second?.initiatives).toEqual([]);
+  });
+
+  it.each([
+    ['before', [withEpics(['E1', 'E2'], 'Unauthorized'), withEpics([])]],
+    ['after', [withEpics([]), withEpics(['E1', 'E2'], 'Unauthorized')]],
+  ])(
+    'never takes a failing copy with more epics, %s the working one',
+    (_order, connections) => {
+      const distinct = Held.distinct(connections);
+
+      expect(distinct.map(({ initiatives }) => initiatives).toSorted()).toEqual(
+        [[], ['I1']],
+      );
+      expect(
+        distinct.find(({ initiatives }) => initiatives.length > 0)?.epics,
+      ).toEqual([]);
+    },
+  );
+
+  it('lists standalone the epics only the losing copy holds', () => {
+    const [first, second] = Held.distinct([
+      withEpics(['E1']),
+      withEpics(['E2']),
+    ]);
+
+    expect(first?.placements).toEqual([['I1', 'E1']]);
+    expect(second).toMatchObject({
+      initiatives: [],
+      epics: ['E2'],
+      placements: [],
+    });
+  });
+});
+
 describe('DistinctObjectives over epics with no initiative kept', () => {
   it('drops a standalone epic that a later connection keeps placed', () => {
     const [first, second] = Held.distinct([
@@ -122,7 +192,11 @@ describe('DistinctObjectives over epics with no initiative kept', () => {
 
   it('keeps standalone an epic that lost its placement and is held nowhere else', () => {
     const [, second] = Held.distinct([
-      Held.connection({ initiatives: ['I1'] }),
+      Held.connection({
+        initiatives: ['I1'],
+        epics: ['E1'],
+        placements: [['I1', 'E1']],
+      }),
       Held.connection({
         initiatives: ['I1'],
         epics: ['E2'],

@@ -138,7 +138,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     );
   }
 
-  /** Connections whose last read worked go first, so another workspace's stale copy never hides a fresh one. */
+  /** Connections whose last read worked go first, so another workspace's stale copy of an epic never hides a fresh one. */
   private async objectivesOf(
     workspaceIds: readonly string[],
   ): Promise<ConnectionObjectives[]> {

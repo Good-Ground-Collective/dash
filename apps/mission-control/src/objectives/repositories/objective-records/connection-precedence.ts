@@ -4,8 +4,9 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
 import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 
 /**
- * The order in which connections holding the same objective win, for every read that joins
- * `objective_sync`: a connection whose last read worked before one whose read failed, so a dead
+ * The order of connections holding the same objective, for every read that joins
+ * `objective_sync`. The first wins, except where `DistinctObjectives` picks an initiative's copy
+ * by the epics it holds. The order is a connection whose last read worked before one whose read failed, so a dead
  * credential's stale copy never hides a fresh one, then by account.
  */
 export const connectionPrecedence = [

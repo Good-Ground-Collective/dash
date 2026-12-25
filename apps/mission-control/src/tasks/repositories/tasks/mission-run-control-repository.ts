@@ -105,7 +105,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  /** A task has no workspace of its own yet, so this is its bench's, which never changes and is the one the mission was asked for in. A `workspace_id` on the task would replace the join. */
+  /** A task has no workspace of its own yet, so this is its bench's, which never changes and is the one the mission was asked for in. */
   async allOpen(): Promise<OpenMission[]> {
     const rows = await this.database.orm
       .select({ task: taskTable, workspaceId: serviceProfileTable.workspaceId })

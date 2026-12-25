@@ -182,6 +182,7 @@ describe('DrizzleObjectiveRecordReader placements', () => {
           connectionId: ownedId,
           provider: 'github',
           site: null,
+          lastError: 'Reading the tracker failed.',
           records: { initiatives: [], epics: [], placements: [] },
         },
       ]);

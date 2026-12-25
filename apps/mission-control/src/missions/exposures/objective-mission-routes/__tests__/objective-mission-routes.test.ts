@@ -104,7 +104,9 @@ describe('GET /objectives/:id/mission for an epic with no snapshot of its own', 
       mission: { status: { scope: { kind: 'epic' } }, coveredBy: null },
     });
   });
+});
 
+describe('GET /objectives/:id/mission initiative cover access', () => {
   it('never answers another person’s initiative snapshot', async () => {
     await CoveredEpic.start();
     await CoveredEpic.report({
@@ -231,5 +233,17 @@ describe('GET /objectives/:id/mission mission chat', () => {
     });
 
     expect(response.statusCode).toBe(401);
+  });
+});
+
+describe('a person whose session names a workspace they have left', () => {
+  it('answers 409 to reading the mission', async () => {
+    await ChatServer.start();
+    served.accounts.tables.workspaceMember.splice(0);
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
   });
 });

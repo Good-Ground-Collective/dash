@@ -40,6 +40,7 @@ export interface ConnectionPlacements {
   provider: ProviderId;
   /** The Jira site the connection reads, or null for a tracker with no site. */
   site: string | null;
+  lastError: string | null;
   records: Pick<StoredObjectiveRecords, 'initiatives' | 'epics' | 'placements'>;
 }
 
@@ -184,7 +185,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     const { initiatives, epics, placements } =
       await this.placementRowsWithin(within);
 
-    const read = connections.map(({ connection, site }) => {
+    const read = connections.map(({ connection, sync, site }) => {
       const connectionId = connection.id;
       const of = <T extends { connectionId: string }>(table: readonly T[]) =>
         table.filter((row) => row.connectionId === connectionId);
@@ -192,6 +193,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         connectionId,
         provider: connection.provider,
         site,
+        lastError: sync.lastError,
         records: {
           initiatives: of(initiatives).map(ObjectiveRecordRows.initiative),
           epics: of(epics).map(ObjectiveRecordRows.epic),

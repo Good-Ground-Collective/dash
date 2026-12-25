@@ -107,10 +107,11 @@ export class InMemoryObjectiveRecords
     workspaceId: string;
   }): Promise<ConnectionPlacements[]> {
     return (await this.recordsFor(props)).map(
-      ({ connectionId, provider, site, records }) => ({
+      ({ connectionId, provider, site, lastError, records }) => ({
         connectionId,
         provider,
         site,
+        lastError,
         records: {
           initiatives: records.initiatives,
           epics: records.epics,

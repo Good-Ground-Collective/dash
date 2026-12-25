@@ -9,6 +9,8 @@ interface HeldByConnection {
   provider: string;
   /** The Jira site the connection reads, or null for a tracker with no site. */
   site: string | null;
+  /** Why the connection's last read failed, or null when it worked. */
+  lastError: string | null;
   records: {
     initiatives: readonly { nodeId: string }[];
     epics: readonly { nodeId: string }[];
@@ -18,9 +20,17 @@ interface HeldByConnection {
   };
 }
 
-/** The objectives of one tracker already taken by a connection. */
+/** One connection's copy of an initiative. */
+interface InitiativeCopy {
+  /** The connection's place in the order. */
+  position: number;
+  failed: boolean;
+  /** How many epics the connection both holds and places in the initiative. */
+  placedEpics: number;
+}
+
+/** The epics of one tracker already taken by a connection. */
 interface Taken {
-  initiatives: Set<string>;
   placedEpics: Set<string>;
   standaloneEpics: Set<string>;
 }
@@ -32,25 +42,37 @@ interface Taken {
  */
 export class DistinctObjectives {
   /**
-   * `connections` in the order their copies win. An initiative an earlier connection holds is
-   * dropped with its placements. An epic placed in an initiative its connection keeps stays, since
-   * an epic can sit in several. An epic left with no such placement is dropped when any connection
-   * keeps it placed, or an earlier one keeps it standalone; otherwise it stays, standalone. A
-   * dropped epic takes its tickets' activity with it, so nothing counts it twice. Its tickets stay,
-   * because dependency cycles run over all of a connection's tickets. Every connection is
+   * `connections` in connection order. Of the copies of one initiative, one whose connection's
+   * last read worked beats one whose read failed, then the one with the most placed epics its
+   * connection holds, then the first. The other copies are dropped with their placements. An epic
+   * placed in an initiative its connection keeps stays, since an epic can sit in several. An epic
+   * left with no such placement is dropped when any connection keeps it placed, or an earlier one
+   * keeps it standalone; otherwise it stays, standalone. So when two tokens each see epics the
+   * other can't under one initiative, the losing copy's own epics are listed standalone. A
+   * dropped epic takes its tickets' activity with it, so nothing counts it twice. Its tickets
+   * stay, because dependency cycles run over all of a connection's tickets. Every connection is
    * answered, even one left with no objective.
    */
   static of<Connection extends HeldByConnection>(
     connections: readonly Connection[],
   ): Connection[] {
+    const winners = DistinctObjectives.winningCopies(connections);
     const trackers = new Map<string, Taken>();
-    const kept = connections.map((connection) => {
+    const kept = connections.map((connection, position) => {
       const taken = DistinctObjectives.takenBy(trackers, connection);
-      return {
-        connection,
-        taken,
-        ...DistinctObjectives.kept(connection, taken),
-      };
+      const initiatives = connection.records.initiatives.filter(
+        ({ nodeId }) =>
+          winners.get(DistinctObjectives.keyOf(connection, nodeId))
+            ?.position === position,
+      );
+      const ids = new Set(initiatives.map(({ nodeId }) => nodeId));
+      const placements = connection.records.placements.filter(
+        ({ initiativeNodeId }) => ids.has(initiativeNodeId),
+      );
+      for (const { epicNodeId } of placements) {
+        taken.placedEpics.add(epicNodeId);
+      }
+      return { connection, taken, initiatives, placements };
     });
 
     return kept.map(({ connection, taken, initiatives, placements }) => {
@@ -89,37 +111,64 @@ export class DistinctObjectives {
     });
   }
 
+  /** The copy each initiative is read from, keyed by `keyOf`. */
+  private static winningCopies(
+    connections: readonly HeldByConnection[],
+  ): ReadonlyMap<string, InitiativeCopy> {
+    const winners = new Map<string, InitiativeCopy>();
+    for (const [position, connection] of connections.entries()) {
+      const epics = new Set(
+        connection.records.epics.map(({ nodeId }) => nodeId),
+      );
+      for (const { nodeId } of connection.records.initiatives) {
+        const key = DistinctObjectives.keyOf(connection, nodeId);
+        const copy = {
+          position,
+          failed: connection.lastError !== null,
+          placedEpics: connection.records.placements.filter(
+            (placement) =>
+              placement.initiativeNodeId === nodeId &&
+              epics.has(placement.epicNodeId),
+          ).length,
+        };
+        const winner = winners.get(key);
+        if (winner === undefined || DistinctObjectives.beats(copy, winner)) {
+          winners.set(key, copy);
+        }
+      }
+    }
+    return winners;
+  }
+
+  /** Whether `copy` wins over `earlier`, a copy from a connection before it in the order. */
+  private static beats(copy: InitiativeCopy, earlier: InitiativeCopy): boolean {
+    return copy.failed === earlier.failed
+      ? copy.placedEpics > earlier.placedEpics
+      : earlier.failed;
+  }
+
+  private static keyOf(
+    connection: HeldByConnection,
+    initiativeNodeId: string,
+  ): string {
+    return JSON.stringify([
+      connection.provider,
+      connection.site,
+      initiativeNodeId,
+    ]);
+  }
+
   private static takenBy(
     trackers: Map<string, Taken>,
     connection: HeldByConnection,
   ): Taken {
     const tracker = JSON.stringify([connection.provider, connection.site]);
     const taken = trackers.get(tracker) ?? {
-      initiatives: new Set<string>(),
       placedEpics: new Set<string>(),
       standaloneEpics: new Set<string>(),
     };
     trackers.set(tracker, taken);
     return taken;
-  }
-
-  /** The initiatives the connection keeps, and the placements in them, noting both as taken. */
-  private static kept(connection: HeldByConnection, taken: Taken) {
-    const initiatives = connection.records.initiatives.filter(
-      ({ nodeId }) => !taken.initiatives.has(nodeId),
-    );
-    const ids = new Set(initiatives.map(({ nodeId }) => nodeId));
-    const placements = connection.records.placements.filter(
-      ({ initiativeNodeId }) => ids.has(initiativeNodeId),
-    );
-
-    for (const id of ids) {
-      taken.initiatives.add(id);
-    }
-    for (const { epicNodeId } of placements) {
-      taken.placedEpics.add(epicNodeId);
-    }
-    return { initiatives, placements };
   }
 
   /** Whether the placement's initiative is one the connection held and had dropped. */
