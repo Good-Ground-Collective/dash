@@ -130,6 +130,6 @@ describe('MissionControlObjectiveDetailLoader missionStart under an initiative',
     );
     held.resolve();
 
-    expect((await loading).missionStart?.initiativeTitle).not.toBeNull();
+    expect((await loading).missionStart?.initiativeTitle).toBe('Launch');
   });
 });
