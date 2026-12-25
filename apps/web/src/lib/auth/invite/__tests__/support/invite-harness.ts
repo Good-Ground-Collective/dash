@@ -5,15 +5,14 @@ import type {
 } from '#lib/api/workspaces/workspace-invite-contracts.ts';
 import type { WorkspaceInvites } from '#lib/api/workspaces/workspace-invites.ts';
 import type { Workspaces } from '#lib/api/workspaces/workspaces.ts';
-import {
-  type LinkInviteFlowProps,
-  LinkInviteFlow,
-  type NewPersonStep,
-  type SignedInInviteStep,
-} from '#lib/auth/invite/invite-flow.ts';
+import { LinkInviteFlow } from '#lib/auth/invite/invite-flow.ts';
+import type { LinkInviteFlowProps } from '#lib/auth/invite/invite-flow-props.ts';
+import type {
+  NewPersonStep,
+  SignedInInviteStep,
+} from '#lib/auth/invite/invite-steps.ts';
 import type { PreparedEnrolment } from '#lib/auth/passkey-auth.ts';
 import { PasskeyAuthError } from '#lib/auth/passkey-auth-error.ts';
-import { passkeyWording } from '#lib/auth/passkey-wording.ts';
 
 export const offered = {
   token: 'made-up-token',
@@ -35,16 +34,15 @@ export const signedInStep: SignedInInviteStep = {
   error: null,
 };
 
+type InviteAuthAsk = 'begin' | 'prepare' | 'enrol' | 'signIn' | 'signOut';
+
 /** Records what the flow asked of passkeys, and fails the step named in `failing`. */
 class FakeInviteAuth implements Pick<
   LinkInviteFlowProps['auth'],
   'acceptInvite' | 'prepareEnrolment' | 'enrol' | 'signIn' | 'signOut'
 > {
-  readonly calls: unknown[] = [];
-  failing: {
-    at: 'begin' | 'prepare' | 'enrol' | 'signIn' | 'signOut';
-    with: Error;
-  } | null = null;
+  readonly calls: { at: InviteAuthAsk }[] = [];
+  failing: { at: InviteAuthAsk; with: Error } | null = null;
 
   async acceptInvite(props: {
     token: string;
@@ -83,7 +81,7 @@ class FakeInviteAuth implements Pick<
   }
 
   private record(
-    at: NonNullable<FakeInviteAuth['failing']>['at'],
+    at: InviteAuthAsk,
     props: {
       token?: string;
       name?: string;
@@ -135,7 +133,6 @@ export class InviteHarness {
     auth: this.auth,
     invites: this.invites,
     workspaces: this.workspaces,
-    wording: passkeyWording,
   });
 
   static refused(status: number, code: string): MissionControlError {

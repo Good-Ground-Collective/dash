@@ -17,7 +17,9 @@ test.beforeEach(async ({ page, context }, testInfo) => {
 });
 
 class InvitesPanel {
+  /** Waits for the page to hydrate before the click, which is lost if it lands first. */
   static async createMemberLink(page: Page): Promise<void> {
+    await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'Invite', exact: true }).click();
     await expect(page.getByRole('radio', { name: 'Member' })).toBeChecked();
     await page.getByRole('button', { name: 'Create link' }).click();
@@ -54,6 +56,7 @@ test('an invite is created, its link copied once, then revoked', async ({
     /Member\s*Expires in 6 days\s*Revoke/u,
   ]);
   await page.reload();
+  await page.waitForLoadState('networkidle');
   await expect(rows).toBeVisible();
   await expect(page.getByText('stub-invite-created-1')).toHaveCount(0);
 

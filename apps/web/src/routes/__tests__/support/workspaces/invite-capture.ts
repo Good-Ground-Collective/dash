@@ -29,6 +29,7 @@ export class InviteCapture {
     await InviteCapture.signIn(props);
     await page.goto('/settings/workspace/invites');
     await expect(page.getByText('No invites')).toBeVisible();
+    await page.waitForLoadState('networkidle');
 
     await page.getByRole('button', { name: 'Invite', exact: true }).click();
     await InviteCapture.shootDialog(props, 'Invite', `invites-role-${width}`);

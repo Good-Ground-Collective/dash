@@ -29,18 +29,18 @@
   let busy = $state(false);
   let card = $state<AuthCard>();
 
-  /** Runs one request. When a new set appears, focus goes to the title so the step is announced again with the codes below it. Once confirmed, the page stays busy until the next page loads: the second passkey step during setup, otherwise wherever `OnboardingRoute` says. */
+  /** Runs one request. When a new set appears, focus goes to the title so the step is announced again with the codes below it. Once confirmed, the page stays busy until the step `OnboardingRoute.afterRecoveryCodes` picks has loaded. */
   const advance = async (next: () => Promise<RecoveryCodeStep>) => {
     const before = current.step === 'saving' ? current.set.setId : null;
     busy = true;
     current = await next();
 
     if (current.step === 'confirmed') {
-      const next = OnboardingRoute.afterRecoveryCodes(
+      const destination = OnboardingRoute.afterRecoveryCodes(
         page.url,
         data.workspaces,
       );
-      await goto(next, { invalidateAll: true });
+      await goto(destination, { invalidateAll: true });
       return;
     }
 

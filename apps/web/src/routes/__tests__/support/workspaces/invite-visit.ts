@@ -1,4 +1,9 @@
-import { expect, type Page, type Request } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from '@playwright/test';
 import { z } from 'zod';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -58,6 +63,13 @@ export class InviteVisit {
     );
   }
 
+  /** Past the window in which Mission Control takes a sign-in as fresh. */
+  async ageSession(): Promise<void> {
+    await this.page.request.post(
+      `${this.missionControl}/api/auth/__stub/age-session`,
+    );
+  }
+
   async scenario(name: string): Promise<void> {
     await this.page.request.post(
       `${this.missionControl}/api/workspaces/__stub/scenario?name=${name}`,
@@ -77,6 +89,41 @@ export class InviteVisit {
   async saveRecoveryCodes(): Promise<void> {
     await this.page.getByRole('checkbox').check();
     await this.page.getByRole('button', { name: 'Continue' }).click();
+  }
+
+  /** Clicks, answering the page load of `pathname` that follows with nothing, so the old document stays. */
+  async clickAndStay(button: Locator, pathname: string): Promise<void> {
+    await this.page.route(
+      (url) => url.pathname === pathname,
+      (route) => route.fulfill({ status: 204 }),
+    );
+    const held = this.page.waitForResponse((response) =>
+      response.request().isNavigationRequest(),
+    );
+    await button.click();
+    await held;
+    await this.page.unrouteAll();
+  }
+
+  /** Sends the document `pageshow`, and says whether that started a navigation. */
+  async showDocument(persisted: boolean): Promise<boolean> {
+    return this.page.evaluate((persisted) => {
+      let navigating = false;
+      const note = () => {
+        navigating = true;
+      };
+      window.navigation.addEventListener('navigate', note);
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+      window.navigation.removeEventListener('navigate', note);
+      return navigating;
+    }, persisted);
+  }
+
+  /** Whether any request went to a path ending in `path`. */
+  asked(path: string): boolean {
+    return this.requests.some((request) =>
+      new URL(request.url()).pathname.endsWith(path),
+    );
   }
 
   async expectTitle(name: string): Promise<void> {

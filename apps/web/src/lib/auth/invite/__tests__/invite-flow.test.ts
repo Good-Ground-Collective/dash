@@ -15,6 +15,10 @@ const refusals = [
 ] as const;
 
 class Viewer {
+  static async nobody(): Promise<string | null> {
+    return null;
+  }
+
   static async ada(): Promise<string | null> {
     return 'ada@example.com';
   }
@@ -88,7 +92,11 @@ describe('LinkInviteFlow refusing a link', () => {
 });
 
 describe('LinkInviteFlow as a new person', () => {
-  const details = { name: ' Grace ', email: ' grace@example.com ' };
+  const details = {
+    name: ' Grace ',
+    email: ' grace@example.com ',
+    viewer: Viewer.nobody,
+  };
 
   it('begins, registers a passkey and leaves for the codes step', async () => {
     const { flow, auth } = new InviteHarness();
@@ -128,15 +136,52 @@ describe('LinkInviteFlow as a new person', () => {
       await expect(flow.register(newPersonStep, details)).resolves.toEqual({
         step: 'enrolled',
       });
-      expect(
-        auth.calls.filter((call) => JSON.stringify(call).includes('begin')),
-      ).toHaveLength(2);
+      expect(auth.calls.filter((call) => call.at === 'begin')).toHaveLength(2);
+    },
+  );
+});
+
+describe('LinkInviteFlow registering after the form was shown', () => {
+  const details = {
+    name: 'Grace',
+    email: 'grace@example.com',
+    viewer: Viewer.nobody,
+  };
+
+  it('registers an email typed in another case than the account’s', async () => {
+    const { flow } = new InviteHarness();
+
+    await expect(
+      flow.register(newPersonStep, {
+        ...details,
+        email: ' Grace@Example.com ',
+      }),
+    ).resolves.toEqual({ step: 'enrolled' });
+  });
+
+  it.each(['grace@example.com', ' ADA@example.com '])(
+    'offers someone who has since signed in the invite, registering nothing for %j',
+    async (email) => {
+      const { flow, auth } = new InviteHarness();
+
+      await expect(
+        flow.register(newPersonStep, {
+          ...details,
+          email,
+          viewer: Viewer.ada,
+        }),
+      ).resolves.toEqual(signedInStep);
+      expect(auth.calls).toEqual([]);
     },
   );
 });
 
 describe('LinkInviteFlow refusing a new person', () => {
-  const details = { name: 'Grace', email: 'grace@example.com' };
+  const details = {
+    name: 'Grace',
+    email: 'grace@example.com',
+    viewer: Viewer.nobody,
+  };
 
   it('marks a taken email', async () => {
     const { flow, auth } = new InviteHarness();

@@ -1,81 +1,23 @@
-import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import type { InvitePreview } from '#lib/api/workspaces/workspace-invite-contracts.ts';
+import {
+  type LinkInviteFlowProps,
+  linkInviteFlowPropsSchema,
+} from '#lib/auth/invite/invite-flow-props.ts';
 import type {
-  InvitePreview,
-  WorkspaceRole,
-} from '#lib/api/workspaces/workspace-invite-contracts.ts';
-import type { WorkspaceInvites } from '#lib/api/workspaces/workspace-invites.ts';
-import type { Workspaces } from '#lib/api/workspaces/workspaces.ts';
-import type { PasskeyAuth } from '#lib/auth/passkey-auth.ts';
+  InviteRefusal,
+  InviteStep,
+  JoinedStep,
+  NewPersonStep,
+  OfferedInvite,
+  SignedInInviteStep,
+  UncheckedStep,
+} from '#lib/auth/invite/invite-steps.ts';
 import { PasskeyAuthError } from '#lib/auth/passkey-auth-error.ts';
-import type { PasskeyWording } from '#lib/auth/passkey-wording.ts';
+import { passkeyWording } from '#lib/auth/passkey-wording.ts';
 
 /** The longest token Mission Control accepts. */
 const longestToken = 200;
-
-export const linkInviteFlowPropsSchema = z.object({
-  auth: z.custom<
-    Pick<
-      PasskeyAuth,
-      'acceptInvite' | 'prepareEnrolment' | 'enrol' | 'signIn' | 'signOut'
-    >
-  >(),
-  invites: z.custom<Pick<WorkspaceInvites, 'preview' | 'join'>>(),
-  workspaces: z.custom<Pick<Workspaces, 'switchTo'>>(),
-  wording: z.custom<Pick<PasskeyWording, 'explain' | 'isCancellation'>>(),
-});
-
-export type LinkInviteFlowProps = z.input<typeof linkInviteFlowPropsSchema>;
-
-/** Why a link can't be used, for good. */
-export type InviteRefusal = 'unknown' | 'expired' | 'used' | 'revoked';
-
-interface OfferedInvite {
-  token: string;
-  workspaceName: string;
-  role: WorkspaceRole;
-}
-
-export interface NewPersonStep extends OfferedInvite {
-  step: 'new-person';
-  error: string | null;
-  emailTaken: boolean;
-}
-
-export interface SignedInInviteStep extends OfferedInvite {
-  step: 'signed-in';
-  /** The email the person is signed in with. */
-  account: string;
-  error: string | null;
-}
-
-/** Joined, with the session still acting in another workspace. The link is spent. */
-export interface JoinedStep {
-  step: 'joined';
-  workspaceId: string;
-  workspaceName: string;
-  error: string | null;
-}
-
-export interface UncheckedStep {
-  step: 'unavailable';
-  token: string;
-}
-
-/**
- * Where `/invite` is. The token lives only here, in page state, never in the URL or storage.
- * `enrolled` and `entered` leave the page: the first for the new person's recovery codes, the
- * second for the workspace joined.
- */
-export type InviteStep =
-  | { step: 'checking' }
-  | NewPersonStep
-  | SignedInInviteStep
-  | JoinedStep
-  | UncheckedStep
-  | { step: InviteRefusal }
-  | { step: 'enrolled' }
-  | { step: 'entered' };
 
 /** What someone holding an invite link does with it. */
 export interface InviteFlow {
@@ -85,10 +27,18 @@ export interface InviteFlow {
     current: UncheckedStep,
     props: { viewer: string | null },
   ): Promise<InviteStep>;
-  /** Creates the new person's account with a passkey. Each try begins afresh, so a closed prompt can be tried again. */
+  /**
+   * Creates the new person's account with a passkey. Each try begins afresh, so a closed prompt can
+   * be tried again. Someone who has signed in since the form was shown, as from another tab, already
+   * has an account, so `viewer` is read first and they're offered the invite instead.
+   */
   register(
     current: NewPersonStep,
-    props: { name: string; email: string },
+    props: {
+      name: string;
+      email: string;
+      viewer: () => Promise<string | null>;
+    },
   ): Promise<InviteStep>;
   /** Signs in someone who already has an account without leaving the page, which would lose the token. `viewer` reads who is signed in afterwards. */
   signIn(
@@ -113,14 +63,12 @@ export class LinkInviteFlow implements InviteFlow {
   private readonly auth: LinkInviteFlowProps['auth'];
   private readonly invites: LinkInviteFlowProps['invites'];
   private readonly workspaces: LinkInviteFlowProps['workspaces'];
-  private readonly wording: LinkInviteFlowProps['wording'];
 
   constructor(props: LinkInviteFlowProps) {
     const valid = linkInviteFlowPropsSchema.parse(props);
     this.auth = valid.auth;
     this.invites = valid.invites;
     this.workspaces = valid.workspaces;
-    this.wording = valid.wording;
   }
 
   async open(props: {
@@ -141,8 +89,15 @@ export class LinkInviteFlow implements InviteFlow {
 
   async register(
     current: NewPersonStep,
-    props: { name: string; email: string },
+    props: {
+      name: string;
+      email: string;
+      viewer: () => Promise<string | null>;
+    },
   ): Promise<InviteStep> {
+    const account = await props.viewer();
+    if (account !== null) return LinkInviteFlow.signedIn(current, account);
+
     try {
       const enrolment = await this.auth.acceptInvite({
         token: current.token,
@@ -165,8 +120,8 @@ export class LinkInviteFlow implements InviteFlow {
     try {
       await this.auth.signIn({ autofill: false });
     } catch (cause) {
-      if (this.wording.isCancellation(cause)) return retried;
-      return { ...retried, error: this.wording.explain(cause) };
+      if (passkeyWording.isCancellation(cause)) return retried;
+      return { ...retried, error: passkeyWording.explain(cause) };
     }
 
     const account = await props.viewer();
@@ -247,7 +202,7 @@ export class LinkInviteFlow implements InviteFlow {
     const error =
       code === 'PASSKEY_ENROLMENT_REJECTED'
         ? 'Couldn’t register the passkey. Try again.'
-        : this.wording.explain(cause);
+        : passkeyWording.explain(cause);
     return { ...current, error, emailTaken: false };
   }
 

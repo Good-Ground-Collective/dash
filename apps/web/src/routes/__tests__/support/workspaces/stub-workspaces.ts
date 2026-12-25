@@ -16,7 +16,7 @@ export interface StubWorkspace {
   permissions: string[];
 }
 
-/** The workspaces the stubs put people in. */
+/** The two workspaces the stubs know. Every invite link leads to the second. */
 export class StubWorkspaces {
   static readonly FIRST_ID = '11111111-1111-4111-8111-111111111111';
   static readonly SECOND_ID = '22222222-2222-4222-8222-222222222222';

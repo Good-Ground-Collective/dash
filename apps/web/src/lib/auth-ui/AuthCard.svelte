@@ -6,7 +6,7 @@
     lede,
     step,
     wide = false,
-    marked = true,
+    showKeyMark = true,
     children,
     footer,
   }: {
@@ -17,7 +17,7 @@
     /** For a screen with a list, such as Connect GitHub. */
     wide?: boolean;
     /** Whether the key mark sits above the title. */
-    marked?: boolean;
+    showKeyMark?: boolean;
     children: Snippet;
     footer?: Snippet;
   } = $props();
@@ -32,7 +32,7 @@
 
 <section class="auth" aria-labelledby="auth-title">
   <div class="card" class:wide>
-    {#if marked}
+    {#if showKeyMark}
       <span class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22">
           <circle

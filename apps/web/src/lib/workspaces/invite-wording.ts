@@ -8,13 +8,19 @@ const roleLabels = {
   member: 'Member',
 } as const satisfies Record<WorkspaceRole, string>;
 
-/** What Dash says about invites. */
-export class InviteWording {
+export interface InviteWording {
+  role(role: WorkspaceRole): string;
+  /** Whole days left, or whole hours in the last day. */
+  expiry(expiresAt: string, now: Date): string;
+  /** The link that redeems `token`. The token sits in the fragment, which browsers never send. */
+  link(props: { origin: string; token: string }): string;
+}
+
+export class EnglishInviteWording implements InviteWording {
   role(role: WorkspaceRole): string {
     return roleLabels[role];
   }
 
-  /** Whole days left, or whole hours in the last day. */
   expiry(expiresAt: string, now: Date): string {
     const left = Date.parse(expiresAt) - now.getTime();
     if (left <= 0) return 'Expired';
@@ -27,10 +33,9 @@ export class InviteWording {
     return `Expires in ${count} ${unit}${count === 1 ? '' : 's'}`;
   }
 
-  /** The link that redeems `token`. The token sits in the fragment, which browsers never send. */
   link(props: { origin: string; token: string }): string {
     return `${props.origin}/invite#${props.token}`;
   }
 }
 
-export const inviteWording = new InviteWording();
+export const inviteWording: InviteWording = new EnglishInviteWording();

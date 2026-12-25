@@ -7,13 +7,14 @@
   import { HttpWorkspaces } from '#lib/api/workspaces/workspaces.ts';
   import {
     type InviteFlow,
-    type InviteStep,
     LinkInviteFlow,
-    type NewPersonStep,
   } from '#lib/auth/invite/invite-flow.ts';
+  import type {
+    InviteStep,
+    NewPersonStep,
+  } from '#lib/auth/invite/invite-steps.ts';
   import { invitedRecoveryCodesPath } from '#lib/auth/onboarding-route.ts';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
-  import { passkeyWording } from '#lib/auth/passkey-wording.ts';
   import AuthCard from '#lib/auth-ui/AuthCard.svelte';
   import Chip from '#lib/objectives-ui/Chip.svelte';
   import PageTitle from '#lib/shell/PageTitle.svelte';
@@ -26,7 +27,6 @@
     auth: HttpPasskeyAuth.inBrowser({ baseUrl: API_BASE_URL }),
     invites: HttpWorkspaceInvites.inBrowser({ baseUrl: API_BASE_URL }),
     workspaces: HttpWorkspaces.inBrowser({ baseUrl: API_BASE_URL }),
-    wording: passkeyWording,
   });
 
   const refusalTitles = {
@@ -39,41 +39,55 @@
   let current = $state<InviteStep>(LinkInviteFlow.start());
   let name = $state('');
   let email = $state('');
-  let waiting = $state<'register' | 'sign-in' | 'other' | null>(null);
+  let waiting = $state<'register' | 'sign-in' | 'other' | 'leaving' | null>(
+    null,
+  );
   let arrived: string | null = null;
   let card = $state<AuthCard>();
 
   const busy = $derived(waiting !== null);
   const viewer = $derived(data.viewer?.email ?? null);
 
+  /** The card acted on stays on screen, busy, until the next page replaces it. */
+  const leaveFor = (path: string): void => {
+    waiting = 'leaving';
+    window.location.assign(path);
+  };
+
+  /** The back/forward cache restores a page that was left as it was, busy and with nothing running. */
+  const goHomeIfRestored = ({ persisted }: PageTransitionEvent): void => {
+    if (persisted && waiting === 'leaving') window.location.replace('/');
+  };
+
   /**
    * Runs one step and focuses a new screen's title, so it is announced. A link that arrived while
-   * the step ran is opened next. Leaving steps load the next page in full, and the page stays busy
-   * until it does.
+   * the step ran is opened next. Leaving steps load the next page in full.
    */
   const advance = async (
-    next: () => Promise<InviteStep>,
+    run: () => Promise<InviteStep>,
     action: 'register' | 'sign-in' | 'other' = 'other',
   ): Promise<void> => {
     if (waiting !== null) return;
     const before = current.step;
     waiting = action;
+    let next: InviteStep;
     try {
-      current = await next();
+      next = await run();
     } catch (cause) {
       waiting = null;
       throw cause;
     }
 
-    if (current.step === 'enrolled') {
-      window.location.assign(invitedRecoveryCodesPath);
+    if (next.step === 'enrolled') {
+      leaveFor(invitedRecoveryCodesPath);
       return;
     }
-    if (current.step === 'entered') {
-      window.location.assign('/');
+    if (next.step === 'entered') {
+      leaveFor('/');
       return;
     }
 
+    current = next;
     waiting = null;
     const later = arrived;
     arrived = null;
@@ -114,26 +128,26 @@
     else arrived = hash;
   };
 
+  /** Who is signed in now, which the layout only learns by loading again. */
+  const readViewer = async (): Promise<string | null> => {
+    await invalidateAll();
+    return viewer;
+  };
+
   const register = async (
     event: SubmitEvent,
     offered: NewPersonStep,
   ): Promise<void> => {
     event.preventDefault();
     await advance(
-      async () => flow.register(offered, { name, email }),
+      async () => flow.register(offered, { name, email, viewer: readViewer }),
       'register',
     );
   };
 
   const signIn = async (offered: NewPersonStep): Promise<void> => {
     await advance(
-      async () =>
-        flow.signIn(offered, {
-          viewer: async () => {
-            await invalidateAll();
-            return viewer;
-          },
-        }),
+      async () => flow.signIn(offered, { viewer: readViewer }),
       'sign-in',
     );
   };
@@ -152,7 +166,7 @@
   });
 </script>
 
-<svelte:window onhashchange={openLaterLink} />
+<svelte:window onhashchange={openLaterLink} onpageshow={goHomeIfRestored} />
 
 <PageTitle title="Invite" />
 
@@ -169,7 +183,7 @@
   <AuthCard
     bind:this={card}
     title="Join {offered.workspaceName}"
-    marked={false}
+    showKeyMark={false}
   >
     <p class="role">
       <Chip tone="neutral">{inviteWording.role(offered.role)}</Chip>
@@ -216,7 +230,7 @@
   </AuthCard>
 {:else if current.step === 'signed-in'}
   {@const offered = current}
-  <AuthCard bind:this={card} title={offered.workspaceName} marked={false}>
+  <AuthCard bind:this={card} title={offered.workspaceName} showKeyMark={false}>
     <p class="role">
       <Chip tone="neutral">{inviteWording.role(offered.role)}</Chip>
     </p>
@@ -251,7 +265,7 @@
   <AuthCard
     bind:this={card}
     title="You joined {joined.workspaceName}"
-    marked={false}
+    showKeyMark={false}
   >
     {#if joined.error}
       <p class="auth-error" role="alert">{joined.error}</p>
@@ -267,7 +281,11 @@
   </AuthCard>
 {:else if current.step === 'unavailable'}
   {@const unchecked = current}
-  <AuthCard bind:this={card} title="Can’t check this invite" marked={false}>
+  <AuthCard
+    bind:this={card}
+    title="Can’t check this invite"
+    showKeyMark={false}
+  >
     <button
       class="auth-button"
       type="button"
@@ -279,11 +297,15 @@
     </button>
   </AuthCard>
 {:else if current.step === 'unknown' || current.step === 'expired' || current.step === 'used' || current.step === 'revoked'}
-  <AuthCard bind:this={card} title={refusalTitles[current.step]} marked={false}>
+  <AuthCard
+    bind:this={card}
+    title={refusalTitles[current.step]}
+    showKeyMark={false}
+  >
     {@render leave()}
   </AuthCard>
 {:else}
-  <AuthCard bind:this={card} title="Checking your invite" marked={false}>
+  <AuthCard bind:this={card} title="Checking your invite" showKeyMark={false}>
     <p class="muted" role="status">One moment…</p>
   </AuthCard>
 {/if}

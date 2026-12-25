@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ShellParts } from '#support/shell/shell-parts.ts';
 import { InviteVisit } from '#support/workspaces/invite-visit.ts';
 
 const newPerson = { name: 'Grace Hopper', email: 'grace@example.com' };
@@ -24,6 +25,8 @@ test('the token leaves the address bar and is kept nowhere', async ({
 test('a new person registers a passkey and lands in the workspace without Connect GitHub', async ({
   page,
 }) => {
+  const visited: string[] = [];
+  page.on('framenavigated', (frame) => visited.push(frame.url()));
   await page.goto('/invite#stub-invite-open');
   await visit.fillDetails(newPerson);
   await visit.register();
@@ -33,10 +36,18 @@ test('a new person registers a passkey and lands in the workspace without Connec
   await expect(page.getByText(/Step \d of 4/u)).toHaveCount(0);
   await visit.saveRecoveryCodes();
 
+  await expect(page).toHaveURL('/setup/second-passkey?invited');
+  await expect(
+    page.getByRole('heading', { name: 'Add a second passkey' }),
+  ).toHaveAccessibleDescription('Optional');
+  await expect(page.getByText(/of 4/u)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Skip for now' }).click();
+
   await expect(page).toHaveURL('/');
   await expect(page.locator('.workspace-trigger')).toContainText(
     'ThinkLP Staging',
   );
+  expect(visited.filter((url) => url.includes('/setup/github'))).toEqual([]);
 });
 
 test('a cancelled passkey prompt keeps what was typed and the next try works', async ({
@@ -84,6 +95,34 @@ test('a taken email signs in on the page, then joins', async ({ page }) => {
     'ThinkLP Staging',
   );
 });
+
+for (const { since, email, stale } of [
+  { since: 'fresh, under another email', email: newPerson.email, stale: false },
+  {
+    since: 'no longer fresh, under its email',
+    email: 'ada@example.com',
+    stale: true,
+  },
+]) {
+  test(`registering after a sign-in that is ${since} offers Join instead`, async ({
+    page,
+  }) => {
+    await page.goto('/invite#stub-invite-open');
+    await visit.fillDetails({ name: newPerson.name, email });
+    await visit.signInDirectly();
+    if (stale) await visit.ageSession();
+    await visit.register();
+
+    await visit.expectTitle('ThinkLP Staging');
+    await expect(page.getByText('Signed in as ada@example.com')).toBeVisible();
+    await expect(page.getByText('Member', { exact: true })).toBeVisible();
+    await expect(ShellParts.account(page)).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(visit.asked('/invites/begin')).toBe(false);
+    expect(visit.asked('/generate-register-options')).toBe(false);
+    await visit.expectForgotten('stub-invite-open');
+  });
+}
 
 test('a signed-in person joins and lands in that workspace', async ({
   page,
@@ -197,4 +236,63 @@ test('another link opened in the same tab replaces the one on offer, and leaves 
   await visit.expectTitle('This invite was revoked');
   await page.waitForLoadState('networkidle');
   await visit.expectForgotten('stub-invite-revoked');
+});
+
+test('the card joined from stays while the workspace loads, and loads home when restored', async ({
+  page,
+}) => {
+  await visit.signInDirectly();
+  await page.goto('/invite#stub-invite-open');
+  await visit.expectTitle('ThinkLP Staging');
+  expect(await visit.showDocument(true)).toBe(false);
+
+  const join = page.getByRole('button', { name: 'Join' });
+  await visit.clickAndStay(join, '/');
+
+  await expect(join).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+  await visit.expectTitle('ThinkLP Staging');
+  await expect(page.getByText('Checking your invite')).toHaveCount(0);
+  expect(await visit.showDocument(false)).toBe(false);
+
+  expect(await visit.showDocument(true)).toBe(true);
+
+  await expect(page).toHaveURL('/');
+});
+
+test('the form registered from stays while the codes step loads', async ({
+  page,
+}) => {
+  await page.goto('/invite#stub-invite-open');
+  await visit.fillDetails(newPerson);
+  const register = page.getByRole('button', { name: 'Register passkey' });
+
+  await visit.clickAndStay(register, '/setup/recovery-codes');
+
+  await expect(register).toBeDisabled();
+  await visit.expectTitle('Join ThinkLP Staging');
+  await expect(page.getByText('Checking your invite')).toHaveCount(0);
+  expect(await visit.showDocument(true)).toBe(true);
+  await expect(page).toHaveURL('/setup/recovery-codes');
+});
+
+test('the card a workspace was opened from stays while it loads', async ({
+  page,
+}) => {
+  await visit.signInDirectly();
+  await page.goto('/invite#stub-invite-unswitched');
+  await page.route('**/api/workspaces/active', (route) => route.abort(), {
+    times: 1,
+  });
+  await page.getByRole('button', { name: 'Join' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  const open = page.getByRole('button', { name: 'Open workspace' });
+
+  await visit.clickAndStay(open, '/');
+
+  await expect(open).toBeDisabled();
+  await visit.expectTitle('You joined ThinkLP Staging');
+  await expect(page.getByText('Checking your invite')).toHaveCount(0);
+  expect(await visit.showDocument(true)).toBe(true);
+  await expect(page).toHaveURL('/');
 });
