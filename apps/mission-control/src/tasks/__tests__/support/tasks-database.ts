@@ -1,3 +1,5 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -138,22 +140,26 @@ export class TasksDatabase implements TaskWorld {
         email: 'grace-bench@example.com',
       },
     ]);
+    await SeededFoundingWorkspace.in(this.database);
     await orm.insert(serviceProfileTable).values([
       {
         principalId: taskIds.deskBench,
         ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         benchId: 'desk-bench',
         description: 'The desk machine',
       },
       {
         principalId: taskIds.spareBench,
         ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         benchId: 'spare-bench',
         description: 'Another desk',
       },
       {
         principalId: taskIds.graceBench,
         ownerUserId: taskIds.grace,
+        workspaceId: foundingWorkspaceId,
         benchId: 'grace-bench',
         description: 'Grace’s desk',
       },

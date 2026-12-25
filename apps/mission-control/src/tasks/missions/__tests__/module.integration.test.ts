@@ -87,6 +87,7 @@ class MissionServer {
                 kind: 'user',
                 principalId: ada,
                 expiresAt: new Date(Date.now() + 60_000),
+                workspaceId: null,
               }),
             },
           },

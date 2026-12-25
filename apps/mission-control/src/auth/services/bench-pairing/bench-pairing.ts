@@ -28,6 +28,7 @@ import type { PairedBenches } from '#src/auth/services/paired-benches/paired-ben
 /** The fields Dash adds to a device code when a person approves it. */
 const approvedDeviceCodeSchema = z.object({
   userId: z.uuid(),
+  workspaceId: z.uuid(),
   benchId: agentIdentifierSchema,
   harnessUpdate: z
     .boolean()
@@ -47,10 +48,11 @@ export interface BenchPairing {
     personId: string;
     userCode: string;
   }): Promise<PairingLookup>;
-  /** Approves the person's claimed request for a bench. The caller has already checked that their sign-in is fresh. Rejects with `ServiceAccountTakenError` when another person's account holds the bench id. */
+  /** Approves the person's claimed request for a bench in their workspace. The caller has already checked that their sign-in is fresh. Rejects with `ServiceAccountTakenError` when another person's account holds the bench id. */
   approve(props: {
     context: AuthContext;
     personId: string;
+    workspaceId: string;
     input: BenchApproval;
   }): Promise<void>;
   deny(props: {
@@ -100,6 +102,7 @@ export class OwnedBenchPairing implements BenchPairing {
   async approve(props: {
     context: AuthContext;
     personId: string;
+    workspaceId: string;
     input: BenchApproval;
   }): Promise<void> {
     const input = benchApprovalSchema.parse(props.input);
@@ -116,6 +119,7 @@ export class OwnedBenchPairing implements BenchPairing {
       decision: {
         status: 'approved',
         benchId: input.benchId,
+        workspaceId: props.workspaceId,
         harnessUpdate: input.harnessUpdate,
         tasks: input.tasks,
       },
@@ -175,6 +179,7 @@ export class OwnedBenchPairing implements BenchPairing {
       paired = await this.pairedBenches.pair({
         context: props.endpoint.context,
         ownerUserId: approved.data.userId,
+        workspaceId: approved.data.workspaceId,
         benchId: approved.data.benchId,
         harnessUpdate: approved.data.harnessUpdate,
         tasks: approved.data.tasks,

@@ -80,7 +80,7 @@ const auth = new AuthModule({
   apiKeyPrefix: config.apiKeyPrefix,
   deviceRegistry: StoredDeviceRegistry.on({ database }),
 });
-const workspaces = WorkspacesModule.on({ database });
+const workspaces = WorkspacesModule.on({ database, auth });
 const integrations = new IntegrationsModule({ githubApp: config.githubApp });
 const connectionRepository = new DrizzleConnectionRepository({ database });
 const linkedAccounts = new DrizzleLinkedAccountRepository({ database });

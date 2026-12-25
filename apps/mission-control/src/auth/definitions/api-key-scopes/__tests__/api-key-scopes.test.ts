@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { servicePrincipalSchema } from '#src/auth/contracts/principal.ts';
@@ -65,6 +66,7 @@ describe('storedApiKeyScopesSchema', () => {
       email: 'svc-0b6a3c3e@service.invalid',
       name: 'Studio Mac',
       ownerUserId: '5d2f1c9a-3b4e-4f6a-8c7d-9e0f1a2b3c4d',
+      workspaceId: foundingWorkspaceId,
       benchId: 'studio-mac',
       agentName: null,
       description: 'The desk machine',

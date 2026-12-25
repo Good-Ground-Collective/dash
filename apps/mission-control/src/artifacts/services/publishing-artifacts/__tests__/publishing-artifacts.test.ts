@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -25,6 +26,7 @@ beforeEach(async () => {
     email: 'agent-one@example.com',
     name: 'Agent one',
     ownerUserId: artifactPrincipals.owner,
+    workspaceId: foundingWorkspaceId,
     benchId: null,
     agentName: 'agent-one',
     description: 'The first agent',

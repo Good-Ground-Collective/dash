@@ -12,6 +12,7 @@ export type PairingDecision =
   | {
       status: 'approved';
       benchId: string;
+      workspaceId: string;
       harnessUpdate: boolean;
       tasks: boolean;
     }

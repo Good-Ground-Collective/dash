@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { z } from 'zod';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
@@ -37,6 +38,7 @@ export class TaskBenchPrincipals {
         email: `svc-${id}@service.invalid`,
         name: `bench-${id.slice(-2)}`,
         ownerUserId,
+        workspaceId: foundingWorkspaceId,
         benchId: `bench-${id.slice(-2)}`,
         agentName: null,
         description: 'A bench',

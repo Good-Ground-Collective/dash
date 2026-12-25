@@ -55,6 +55,7 @@ export class StoredServicePrincipals implements ServicePrincipals {
       email: `svc-${id}@${serviceEmailDomain}`,
       name: input.name,
       ownerUserId: input.ownerUserId,
+      workspaceId: input.workspaceId,
       benchId: input.benchId ?? null,
       agentName: input.agentName ?? null,
       description: input.description,

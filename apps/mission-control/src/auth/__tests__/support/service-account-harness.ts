@@ -1,3 +1,10 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+  type MemoryWorkspaceRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import type { VerifiedDevice } from '#src/auth/contracts/device-token.ts';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { makeSignature } from 'better-auth/crypto';
 import { z } from 'zod';
@@ -59,13 +66,17 @@ class MapDeviceRegistry implements DeviceRegistry {
     this.tokens = props.tokens;
   }
 
-  async verify(props: {
-    token: string;
-  }): Promise<{ deviceId: string; personId: string } | null> {
+  async verify(props: { token: string }): Promise<VerifiedDevice | null> {
     const personId = this.tokens.get(props.token);
     return personId === undefined
       ? this.minted.verify(props)
-      : { deviceId: props.token, personId };
+      : { deviceId: props.token, personId, workspaceId: null };
+  }
+
+  switchWorkspace(
+    props: Parameters<DeviceRegistry['switchWorkspace']>[0],
+  ): ReturnType<DeviceRegistry['switchWorkspace']> {
+    return this.minted.switchWorkspace(props);
   }
 
   issue(
@@ -99,7 +110,14 @@ export class ServiceAccountHarness {
     recoveryCode: new Array<HarnessRow>(),
     apikey: new Array<HarnessRow>(),
     deviceCode: new Array<HarnessRow>(),
+    workspace: new Array<MemoryWorkspaceRow>(),
+    workspaceMember: new Array<MemoryMemberRow>(),
   };
+  /** The same workspaces the auth module reads through Better Auth. */
+  readonly workspaces = new InMemoryWorkspaces({
+    workspaces: this.tables.workspace,
+    members: this.tables.workspaceMember,
+  });
   /** Device tokens the auth module accepts, each mapped to its person's id. */
   readonly deviceTokens = new Map<string, string>();
   readonly repository = new InMemoryServicePrincipalRepository({
@@ -120,13 +138,18 @@ export class ServiceAccountHarness {
     secureCookies: false,
   });
 
-  /** Creates a person with a session that started just now, and returns its cookie. */
-  async signIn(props: { email?: string } = {}): Promise<string> {
+  /** Creates a person in the harness's one shared workspace, with a session that started just now, and returns its cookie. `inNoWorkspace` leaves them in none. */
+  async signIn(
+    props: { email?: string; inNoWorkspace?: boolean } = {},
+  ): Promise<string> {
     const context = await this.auth.identity.auth.$context;
     const person = await context.internalAdapter.createUser(
       { name: 'Ada', email: props.email ?? 'ada@example.com' },
       { method: 'test' },
     );
+    if (props.inNoWorkspace !== true) {
+      this.joinSharedWorkspace({ userId: person.id });
+    }
     const session = await context.internalAdapter.createSession(person.id);
     const signature = await makeSignature(session.token, secret);
     return `${context.authCookies.sessionToken.name}=${session.token}.${signature}`;
@@ -249,6 +272,25 @@ export class ServiceAccountHarness {
     });
     const issued = issuedCodeSchema.parse(await response.json());
     return issued;
+  }
+
+  private joinSharedWorkspace(props: { userId: string }): void {
+    const joined = this.tables.workspace.some(
+      ({ id }) => id === foundingWorkspaceId,
+    );
+    if (!joined) {
+      this.tables.workspace.push({
+        id: foundingWorkspaceId,
+        name: 'Good Ground Collective',
+      });
+    }
+    this.tables.workspaceMember.push({
+      workspaceId: foundingWorkspaceId,
+      userId: props.userId,
+      role: joined ? 'member' : 'owner',
+      lastUsedAt: null,
+      createdAt: new Date(),
+    });
   }
 
   private async send(props: {

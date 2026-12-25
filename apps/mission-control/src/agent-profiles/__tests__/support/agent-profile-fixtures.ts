@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   type NewAgentProfile,
   newAgentProfileSchema,
@@ -27,6 +28,7 @@ export class AgentProfileFixtures {
     return {
       ...props,
       id,
+      workspaceId: foundingWorkspaceId,
       email: `svc-${id}@service.invalid`,
       benchId: `bench-${id}`,
       agentName: null,

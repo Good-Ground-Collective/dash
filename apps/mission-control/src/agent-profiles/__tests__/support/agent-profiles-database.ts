@@ -1,3 +1,4 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -47,6 +48,7 @@ export class AgentProfilesDatabase {
   async reset(): Promise<void> {
     await this.database.orm.delete(serviceProfileTable);
     await this.database.orm.delete(userTable);
+    await SeededFoundingWorkspace.in(this.database);
     await this.database.orm.insert(userTable).values([
       {
         id: agentProfileOwners.ada,

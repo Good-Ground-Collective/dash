@@ -22,3 +22,19 @@ export const personWorkspaceSchema = workspaceMembershipSchema
   .extend({ id: z.uuid(), name: workspaceNameSchema });
 
 export type PersonWorkspace = z.infer<typeof personWorkspaceSchema>;
+
+/** The person's workspaces and the one they are acting in. */
+export const myWorkspacesSchema = z.object({
+  workspaces: z.array(
+    personWorkspaceSchema.pick({ id: true, name: true, role: true }),
+  ),
+  activeWorkspaceId: z.uuid().nullable(),
+});
+
+export type MyWorkspaces = z.infer<typeof myWorkspacesSchema>;
+
+export const activeWorkspaceChoiceSchema = z.object({
+  workspaceId: z.string().describe('One of the person’s own workspaces.'),
+});
+
+export type ActiveWorkspaceChoice = z.infer<typeof activeWorkspaceChoiceSchema>;

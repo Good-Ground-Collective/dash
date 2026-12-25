@@ -141,6 +141,11 @@ export type CreatedServiceAccount = z.infer<typeof createdServiceAccountSchema>;
 /** Who an API key speaks for, as routes see it. A `service` caller has no bench or agent identity, so routes that act for a bench or an agent refuse it. */
 export const agentCallerSchema = z.object({
   principalId: z.uuid(),
+  workspaceId: z
+    .uuid()
+    .describe(
+      'The workspace the account belongs to, which the caller acts in.',
+    ),
   keyId: z.string(),
   scopes: z.array(apiKeyScopeSchema),
   hue: characterHueSchema.describe(

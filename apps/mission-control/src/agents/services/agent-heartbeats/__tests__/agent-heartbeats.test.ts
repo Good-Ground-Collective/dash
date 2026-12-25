@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
@@ -31,6 +32,7 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
     });
     const caller = {
       principalId: reportedBy,
+      workspaceId: foundingWorkspaceId,
       keyId: 'key',
       scopes: ['heartbeat:write' as const],
       hue: 'blue' as const,
@@ -78,6 +80,7 @@ describe('CallerCheckedAgentHeartbeats carrying the caller hue', () => {
     await heartbeats.report({
       caller: {
         principalId: reportedBy,
+        workspaceId: foundingWorkspaceId,
         keyId: 'key',
         scopes: ['heartbeat:write'],
         hue: 'rose',

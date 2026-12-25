@@ -51,7 +51,12 @@ export class BriefingsHarness {
           )?.groups?.['id'];
           return userId === undefined
             ? null
-            : { principalId: userId, kind: 'user', expiresAt: fixedNow };
+            : {
+                principalId: userId,
+                kind: 'user',
+                expiresAt: fixedNow,
+                workspaceId: null,
+              };
         },
       },
       settings:

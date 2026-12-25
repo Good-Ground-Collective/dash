@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
 
 /** The person who owns every reporting service account these tests create. */
@@ -15,6 +16,7 @@ export class ReporterOwners {
         email: `reporter-${index}@example.com`,
         name: `Reporter ${index}`,
         ownerUserId: reporterOwnerId,
+        workspaceId: foundingWorkspaceId,
         benchId: null,
         agentName: `reporter-${index}`,
         description: 'Reports heartbeats',
