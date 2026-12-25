@@ -23,6 +23,7 @@ export const claudeTokenSchema = z.object({
   lastFour: z.string(),
   broken: z.boolean(),
   fiveHour: fiveHourReadingSchema.nullable(),
+  lastUsedAt: z.iso.datetime({ offset: true }).nullable(),
   lentTo: z.array(z.object({ agentProfileId: z.uuid(), pinned: z.boolean() })),
 });
 

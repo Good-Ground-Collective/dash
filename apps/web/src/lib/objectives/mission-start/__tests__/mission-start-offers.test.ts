@@ -113,6 +113,30 @@ describe('MissionStartOffers.of', () => {
   });
 });
 
+describe('MissionStartOffers.of on an objective with a mission chat', () => {
+  const offered = (state: TaskState) =>
+    Offers.of({
+      mission: objectiveMissionResponseSchema.parse({
+        mission: null,
+        missionChat: { threadId: chatId, state },
+      }),
+    });
+
+  it.each(['done', 'failed', 'cancelled'] as const)(
+    'offers a mission again once the chat is %s',
+    (state) => {
+      expect(offered(state)).not.toBeNull();
+    },
+  );
+
+  it.each(['queued', 'running', 'waiting_on_you', 'resumable'] as const)(
+    'offers nothing while the chat is %s',
+    (state) => {
+      expect(offered(state)).toBeNull();
+    },
+  );
+});
+
 describe('MissionStartOffers.of on an epic in an initiative', () => {
   it.each([
     { covering: 'a running snapshot', mission: Offers.initiativeMission() },
@@ -148,8 +172,11 @@ describe('MissionStartOffers.of on an epic in an initiative', () => {
       }),
     },
     {
-      parent: 'a mission chat that failed',
-      mission: Offers.initiativeMission({ chat: 'failed' }),
+      parent: 'a failed mission chat and a run last heard from 30 days ago',
+      mission: Offers.initiativeMission({
+        chat: 'failed',
+        receivedAt: new Date('2026-11-05T10:00:05Z'),
+      }),
     },
     {
       parent: 'a snapshot without the go-ahead',
@@ -161,6 +188,23 @@ describe('MissionStartOffers.of on an epic in an initiative', () => {
     expect(Offers.of({ parents })?.initiativeTitle).toBe('Launch');
   });
 
+  it('names the initiative of an epic no initiative mission covers', () => {
+    const parents = [{ title: 'Launch', mission: { mission: null } }];
+
+    expect(Offers.of({ parents })?.initiativeTitle).toBe('Launch');
+  });
+});
+
+describe('MissionStartOffers.of on an epic under a running initiative mission', () => {
+  it.each(['done', 'failed', 'cancelled'] as const)(
+    'offers nothing on an epic whose initiative run is live though its chat is %s',
+    (chat) => {
+      const mission = Offers.initiativeMission({ chat });
+
+      expect(Offers.of({ parents: [{ title: 'Launch', mission }] })).toBeNull();
+    },
+  );
+
   it('offers nothing on an epic whose initiative run waits on a stop not yet delivered', () => {
     const mission = Offers.initiativeMission({
       stop: {
@@ -171,11 +215,5 @@ describe('MissionStartOffers.of on an epic in an initiative', () => {
     });
 
     expect(Offers.of({ parents: [{ title: 'Launch', mission }] })).toBeNull();
-  });
-
-  it('names the initiative of an epic no initiative mission covers', () => {
-    const parents = [{ title: 'Launch', mission: { mission: null } }];
-
-    expect(Offers.of({ parents })?.initiativeTitle).toBe('Launch');
   });
 });

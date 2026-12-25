@@ -44,6 +44,7 @@ class HeldToken {
       lastFour: 'abcd',
       broken: props.broken ?? false,
       fiveHour: null,
+      lastUsedAt: null,
       lentTo:
         props.pinned === undefined
           ? []

@@ -46,19 +46,23 @@ test('Start mission shows on an initiative and an epic with no open mission', as
     await page.goto(path);
     await expect(start.trigger()).toBeVisible();
   }
-
-  await start.chat('done');
-  await page.goto(epicPath);
-  await expect(start.trigger()).toBeVisible();
 });
 
-test('Start mission shows on an epic whose initiative mission ended, or was handed a stop', async () => {
-  await mission.setMission('initiative');
-  await start.chat('done');
-  await page.goto(epicPath);
-  await expect(start.trigger()).toBeVisible();
+test('Start mission shows again once the objective’s mission chat has ended', async () => {
+  await start.chat('running');
+  await page.goto('/objectives/PVT_launch');
+  await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+  await expect(start.trigger()).toHaveCount(0);
 
-  await start.chat('none');
+  await start.chat('done');
+  for (const path of ['/objectives/PVT_launch', epicPath]) {
+    await page.goto(path);
+    await expect(start.trigger()).toBeVisible();
+  }
+});
+
+test('Start mission shows on an epic whose initiative mission was handed a stop', async () => {
+  await mission.setMission('initiative');
   await start.stopMission('PVT_launch');
   await page.goto(epicPath);
   await expect(start.trigger()).toBeVisible();
@@ -70,11 +74,14 @@ test('Start mission is hidden while a mission chat is open, when done, and under
   await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
   await expect(start.trigger()).toHaveCount(0);
 
-  await start.chat('none');
   await mission.setMission('initiative');
-  await page.goto(epicPath);
-  await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
-  await expect(start.trigger()).toHaveCount(0);
+  for (const state of ['none', 'done'] as const) {
+    await start.chat(state);
+    await page.goto(epicPath);
+    await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+    await expect(start.trigger()).toHaveCount(0);
+  }
+  await start.chat('none');
 
   await mission.setMission('none');
   await page.goto('/objectives/PVT_beta');

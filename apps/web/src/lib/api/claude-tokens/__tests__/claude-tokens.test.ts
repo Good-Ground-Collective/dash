@@ -10,6 +10,7 @@ const token = {
   lastFour: 'wxyz',
   broken: false,
   fiveHour: null,
+  lastUsedAt: null,
   lentTo: [{ agentProfileId: agentId, pinned: false }],
 };
 const fakeValue = 'fake-claude-token-for-tests-wxyz';

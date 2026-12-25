@@ -10,12 +10,7 @@ import type { TaskState } from '#lib/api/tasks/task-contracts.ts';
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 
-const openStates: readonly TaskState[] = [
-  'queued',
-  'running',
-  'waiting_on_you',
-  'resumable',
-];
+const endedStates: readonly TaskState[] = ['done', 'failed', 'cancelled'];
 
 const fallbackBranch = 'main';
 
@@ -64,7 +59,7 @@ export class MissionStartOffers {
 
   /**
    * `null` when a mission read failed, a mission the person started there is unended, the
-   * objective is done, or an initiative the epic is in has a mission running at `now`.
+   * objective is done, or an initiative the epic is in covers it at `now`.
    */
   static of(props: {
     objective: InitiativeObjective | EpicObjective;
@@ -104,22 +99,21 @@ export class MissionStartOffers {
 
   private static hasOpenChat(mission: ObjectiveMissionRead): boolean {
     const state = mission.missionChat?.state;
-    return state !== undefined && openStates.includes(state);
+    return state !== undefined && !endedStates.includes(state);
   }
 
   /**
-   * An initiative covers its epics while the mission chat on it is unended; once that chat ended,
-   * it covers none. With no chat, its latest snapshot covers them while the run has the go-ahead,
-   * is unfinished, has reported within the silence limit and has not been handed a stop. An
-   * unread initiative may cover them, so it counts.
+   * An initiative covers its epics while the mission chat on it is unended, and, whatever that
+   * chat's state, while its latest snapshot shows a run that has the go-ahead, is unfinished, has
+   * reported within the silence limit and has not been handed a stop. An unread initiative may
+   * cover them, so it counts.
    */
   private static covers({ mission }: MissionStartParent, now: Date): boolean {
     if (mission === null || MissionStartOffers.hasOpenChat(mission)) {
       return true;
     }
     const report = mission.mission;
-    if (report === null || (mission.missionChat ?? null) !== null) return false;
-    if ((report.status.run ?? null) === null) return false;
+    if (report === null || (report.status.run ?? null) === null) return false;
     const run = new ObjectiveMission({ report });
     const health = run.health.stateAt(now).status;
     return (

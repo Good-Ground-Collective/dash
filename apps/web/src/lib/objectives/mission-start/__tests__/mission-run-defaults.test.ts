@@ -9,13 +9,19 @@ const now = new Date('2026-12-24T12:00:00Z');
 class Fixtures {
   static token(
     id: string,
-    props: { pinned?: boolean; used?: number; rejected?: boolean } = {},
+    props: {
+      pinned?: boolean;
+      used?: number;
+      rejected?: boolean;
+      lastUsedAt?: string;
+    } = {},
   ): ClaudeToken {
     return {
       id,
       label: id,
       lastFour: 'abcd',
       broken: false,
+      lastUsedAt: props.lastUsedAt ?? null,
       fiveHour: {
         utilization: props.used ?? 0,
         resetsAt: '2026-12-24T17:00:00Z',
@@ -24,6 +30,11 @@ class Fixtures {
       },
       lentTo: [{ agentProfileId: 'goodie', pinned: props.pinned ?? false }],
     };
+  }
+
+  /** The token Goodie would get from these. */
+  static chosen(tokens: ClaudeToken[]): string {
+    return MissionRunDefaults.claudeTokenId({ agentId: 'goodie', tokens, now });
   }
 
   static choices(capacity: number, used: number): TaskBenchChoices {
@@ -46,12 +57,9 @@ class Fixtures {
 }
 
 describe('MissionRunDefaults.claudeTokenId', () => {
-  const chosen = (tokens: ClaudeToken[]) =>
-    MissionRunDefaults.claudeTokenId({ agentId: 'goodie', tokens, now });
-
   it('picks the pinned token over one with more room', () => {
     expect(
-      chosen([
+      Fixtures.chosen([
         Fixtures.token('fresh'),
         Fixtures.token('held', { pinned: true, used: 0.9 }),
       ]),
@@ -60,7 +68,7 @@ describe('MissionRunDefaults.claudeTokenId', () => {
 
   it('passes over a rejected pinned token', () => {
     expect(
-      chosen([
+      Fixtures.chosen([
         Fixtures.token('held', { pinned: true, rejected: true }),
         Fixtures.token('spare', { used: 0.5 }),
       ]),
@@ -81,13 +89,13 @@ describe('MissionRunDefaults.claudeTokenId', () => {
         observedAt,
       };
 
-      expect(chosen([held, Fixtures.token('spare')])).toBe(picked);
+      expect(Fixtures.chosen([held, Fixtures.token('spare')])).toBe(picked);
     },
   );
 
   it('picks the token with most of its window left', () => {
     expect(
-      chosen([
+      Fixtures.chosen([
         Fixtures.token('tired', { used: 0.8 }),
         Fixtures.token('fresh', { used: 0.1 }),
       ]),
@@ -102,6 +110,34 @@ describe('MissionRunDefaults.claudeTokenId', () => {
         now,
       }),
     ).toBe('');
+  });
+});
+
+describe('MissionRunDefaults.claudeTokenId on a headroom tie', () => {
+  it.each([
+    {
+      tie: 'the one used longest ago',
+      tokens: [
+        Fixtures.token('a-recent', { lastUsedAt: '2026-12-24T11:00:00Z' }),
+        Fixtures.token('b-stale', { lastUsedAt: '2026-12-20T11:00:00Z' }),
+      ],
+      picked: 'b-stale',
+    },
+    {
+      tie: 'a never used one over a used one',
+      tokens: [
+        Fixtures.token('a-used', { lastUsedAt: '2026-12-20T11:00:00Z' }),
+        Fixtures.token('b-unused'),
+      ],
+      picked: 'b-unused',
+    },
+    {
+      tie: 'the first by id when last used together',
+      tokens: [Fixtures.token('second'), Fixtures.token('first')],
+      picked: 'first',
+    },
+  ])('breaks a headroom tie by $tie', ({ tokens, picked }) => {
+    expect(Fixtures.chosen(tokens)).toBe(picked);
   });
 });
 

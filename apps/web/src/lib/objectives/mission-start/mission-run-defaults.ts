@@ -63,7 +63,8 @@ export class MissionRunDefaults {
 
   /**
    * The token the agent would get at claim: the pinned one unless it is rejected, else the one with
-   * most of its five-hour window left. Empty when none is lent.
+   * most of its five-hour window left, and of equals the one used longest ago, a token never used
+   * first. Empty when none is lent.
    */
   static claudeTokenId(props: {
     agentId: string;
@@ -72,23 +73,23 @@ export class MissionRunDefaults {
   }): string {
     const lent = MissionRunDefaults.lentTokens(props);
     const ranked = lent
-      .map(({ id, pinned }) => ({
-        id,
-        pinned,
-        reading: props.tokens?.find((token) => token.id === id)?.fiveHour,
-      }))
-      .map(({ id, pinned, reading }) => {
+      .map(({ id, pinned }) => {
+        const token = props.tokens?.find((candidate) => candidate.id === id);
+        const reading = token?.fiveHour;
         const resetsAt = MissionRunDefaults.resetsAt(reading);
         const reset = resetsAt !== null && resetsAt < props.now.getTime();
         const rejected = !reset && reading?.status === 'rejected';
         const used = reset ? 0 : rejected ? 1 : (reading?.utilization ?? 0);
-        return { id, pinned, rejected, headroom: 1 - used };
+        const lastUse = Date.parse(token?.lastUsedAt ?? '') || 0;
+        return { id, pinned, rejected, headroom: 1 - used, lastUse };
       })
       .filter(({ pinned, rejected }) => !(pinned && rejected))
       .toSorted(
         (left, right) =>
           Number(right.pinned) - Number(left.pinned) ||
-          right.headroom - left.headroom,
+          right.headroom - left.headroom ||
+          left.lastUse - right.lastUse ||
+          left.id.localeCompare(right.id),
       );
     return ranked[0]?.id ?? lent[0]?.id ?? '';
   }
