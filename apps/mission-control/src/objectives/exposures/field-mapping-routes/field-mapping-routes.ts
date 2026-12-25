@@ -11,8 +11,14 @@ import {
   fieldMappingsSchema,
 } from '#src/objectives/contracts/field-mapping.ts';
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
+import type { FieldMappingRepository } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
+import { LiveFieldMappingChangeAnnouncer } from '#src/objectives/services/field-mapping-change-announcer/field-mapping-change-announcer.ts';
 import type { FieldMappingFields } from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
-import type { FieldMappingSettings } from '#src/objectives/services/field-mapping-settings/field-mapping-settings.ts';
+import {
+  type FieldMappingSettings,
+  StoredFieldMappingSettings,
+} from '#src/objectives/services/field-mapping-settings/field-mapping-settings.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
@@ -127,5 +133,26 @@ export class FieldMappingRoutes {
       throw new ObjectivesSignInRequiredError();
     }
     return userId;
+  }
+
+  /** The routes over the mappings the module stores, announcing each change. */
+  static over(props: {
+    fieldMapping: FieldMappingFields;
+    fieldMappingRepository: FieldMappingRepository;
+    liveEvents: LiveEvents;
+    identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
+  }): FieldMappingRoutes {
+    return new FieldMappingRoutes({
+      fields: props.fieldMapping,
+      settings: new StoredFieldMappingSettings({
+        fieldMappings: props.fieldMappingRepository,
+        announcer: new LiveFieldMappingChangeAnnouncer({
+          liveEvents: props.liveEvents,
+        }),
+      }),
+      identity: props.identity,
+      workspaces: props.workspaces,
+    });
   }
 }
