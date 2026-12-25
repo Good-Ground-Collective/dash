@@ -170,20 +170,31 @@ export class FakeJira {
   }
 
   private linksOf(issue: FakeJiraIssue) {
-    return (issue.links ?? []).flatMap(({ type, key }) => {
+    return (issue.links ?? []).flatMap((link) => {
+      const {
+        type,
+        key,
+        inward = 'relates to',
+        outward = 'relates to',
+        direction = 'inward',
+      } = link;
       const linked = this.issues.find((candidate) => candidate.key === key);
-      return linked === undefined
-        ? []
-        : [
-            {
-              type: { name: type },
-              inwardIssue: {
-                id: this.idOf(linked),
-                key,
-                fields: { issuetype: { name: linked.issueType } },
-              },
-            },
-          ];
+      if (linked === undefined) {
+        return [];
+      }
+      const end = {
+        id: this.idOf(linked),
+        key,
+        fields: { issuetype: { name: linked.issueType } },
+      };
+      return [
+        {
+          type: { name: type, inward, outward },
+          ...(direction === 'inward'
+            ? { inwardIssue: end }
+            : { outwardIssue: end }),
+        },
+      ];
     });
   }
 

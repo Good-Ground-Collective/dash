@@ -37,7 +37,9 @@ export const jiraIssueSchema = z.object({
       issuelinks: z
         .array(jiraIssueLinkSchema)
         .nullish()
-        .describe('Only sent when asked for, on idea and epic searches.'),
+        .describe(
+          'Only sent when asked for. Every search Dash builds objectives from asks.',
+        ),
       updated: z.coerce
         .date()
         .transform((moment) => moment.toISOString())

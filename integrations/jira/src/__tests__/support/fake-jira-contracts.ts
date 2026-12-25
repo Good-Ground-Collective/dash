@@ -40,7 +40,15 @@ export const fakeJiraIssueSchema = z.object({
       'Custom field values by field id. An empty array is an empty people field.',
     ),
   links: z
-    .array(z.object({ type: z.string(), key: z.string() }))
+    .array(
+      z.object({
+        type: z.string(),
+        key: z.string(),
+        inward: z.string().default('relates to'),
+        outward: z.string().default('relates to'),
+        direction: z.enum(['inward', 'outward']).default('inward'),
+      }),
+    )
     .optional()
     .describe('Issue links this issue shows, each to the issue with that key.'),
 });

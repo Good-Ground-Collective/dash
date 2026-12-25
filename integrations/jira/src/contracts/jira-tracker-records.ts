@@ -10,6 +10,7 @@ import {
   type WorkItemState,
 } from '@dash/integrations-core';
 
+import { JiraBlockingLinks } from '#src/contracts/jira-blocking-links.ts';
 import { JiraMarkdown } from '#src/contracts/jira-rich-text/jira-markdown.ts';
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 
@@ -80,7 +81,7 @@ export class JiraTrackerRecords {
         issue.fields.assignee === null
           ? []
           : [issue.fields.assignee.displayName],
-      blockedByIds: [],
+      blockedByIds: JiraBlockingLinks.blockersOf(issue),
     };
   }
 
