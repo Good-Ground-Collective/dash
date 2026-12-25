@@ -9,7 +9,7 @@ import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /** Moves the stored tickets that carry a priority value to the priority it now stands for. */
 export class FieldMappingRestaging {
-  /** Re-stages the space's tickets whose value was read from the value's field. */
+  /** Re-stages the scope's tickets whose value was read from the value's field. */
   static async restage(
     props: SeenPriorityValue & {
       transaction: Transaction;
@@ -26,7 +26,7 @@ export class FieldMappingRestaging {
           eq(objectiveTicketTable.connectionId, props.connectionId),
           eq(objectiveTicketTable.priorityRaw, props.rawValue),
           eq(objectiveTicketTable.priorityFieldId, props.fieldId),
-          sql`lower(${FieldMappingScopeRows.ticketSpaceKey()}) = ${scope}`,
+          sql`lower(${FieldMappingScopeRows.ticketScope()}) = ${scope}`,
         ),
       );
   }

@@ -1,21 +1,19 @@
 import { z } from 'zod';
-
-const first = {
-  id: '11111111-1111-4111-8111-111111111111',
-  name: 'Good Ground Collective',
-  role: 'owner',
-};
-const second = {
-  id: '22222222-2222-4222-8222-222222222222',
-  name: 'ThinkLP Staging',
-  role: 'member',
-};
+import {
+  type StubWorkspace,
+  StubWorkspaces,
+} from '#support/workspaces/stub-workspaces.ts';
+import {
+  type StubMemberships,
+  WorkspaceInvitesStub,
+} from '#support/workspaces/workspace-invites-stub.ts';
 
 const scenarioSchema = z.enum([
   'no-workspaces',
   'one-workspace',
   'two-workspaces',
   'no-active-workspace',
+  'member',
   'unavailable',
   'switch-refused',
 ]);
@@ -28,17 +26,39 @@ interface WorkspacesAnswer {
 }
 
 /**
- * Stands in for `/api/workspaces/mine` and `/api/workspaces/active`. The person is in one workspace
- * until `POST /api/workspaces/__stub/scenario?name=` says otherwise: `no-workspaces`,
- * `two-workspaces`, `no-active-workspace` (two, acting in neither), `unavailable` (the list fails)
- * or `switch-refused` (two, and every switch answers 404).
+ * Stands in for `/api/workspaces`: `mine`, `active`, and the invites `WorkspaceInvitesStub`
+ * answers. The person owns one workspace until `POST /api/workspaces/__stub/scenario?name=` says
+ * otherwise: `no-workspaces`, `two-workspaces`, `no-active-workspace` (two, acting in neither),
+ * `member` (one, which they can't manage), `unavailable` (the list fails) or `switch-refused` (two,
+ * and every switch answers 404).
  */
-export class WorkspacesStub {
+export class WorkspacesStub implements StubMemberships {
+  readonly invites = new WorkspaceInvitesStub({ memberships: this });
   private scenario: z.infer<typeof scenarioSchema> = 'one-workspace';
-  private activeId: string | null = first.id;
+  private joined: StubWorkspace[] = [StubWorkspaces.first()];
+  private activeId: string | null = StubWorkspaces.FIRST_ID;
 
   reset(): void {
     this.choose('one-workspace');
+    this.invites.reset();
+  }
+
+  active(): StubWorkspace | null {
+    return this.joined.find(({ id }) => id === this.activeId) ?? null;
+  }
+
+  join(workspace: StubWorkspace): void {
+    if (this.joined.some(({ id }) => id === workspace.id)) return;
+    this.joined = [...this.joined, workspace];
+  }
+
+  activate(workspaceId: string): void {
+    this.activeId = workspaceId;
+  }
+
+  replaceWith(workspace: StubWorkspace): void {
+    this.joined = [workspace];
+    this.activeId = workspace.id;
   }
 
   serve(asked: {
@@ -52,6 +72,9 @@ export class WorkspacesStub {
       this.choose(scenarioSchema.parse(asked.query.get('name')));
       return { status: 200, body: { status: true } };
     }
+    if (WorkspaceInvitesStub.handles(asked.pathname)) {
+      return this.invites.serve(asked);
+    }
     if (!asked.signedIn) {
       return { status: 401, body: { code: 'UNAUTHORIZED' } };
     }
@@ -63,28 +86,21 @@ export class WorkspacesStub {
     }
     return {
       status: 200,
-      body: {
-        workspaces: this.joinedWorkspaces(),
-        activeWorkspaceId: this.activeId,
-      },
+      body: { workspaces: this.joined, activeWorkspaceId: this.activeId },
     };
   }
 
   private choose(scenario: z.infer<typeof scenarioSchema>): void {
     this.scenario = scenario;
+    this.joined = WorkspacesStub.joinedIn(scenario);
     const actingInNone =
       scenario === 'no-workspaces' || scenario === 'no-active-workspace';
-    this.activeId = actingInNone ? null : first.id;
-  }
-
-  private joinedWorkspaces(): (typeof first)[] {
-    if (this.scenario === 'no-workspaces') return [];
-    return this.scenario === 'one-workspace' ? [first] : [first, second];
+    this.activeId = actingInNone ? null : StubWorkspaces.FIRST_ID;
   }
 
   private switchTo(body: string): WorkspacesAnswer {
     const { workspaceId } = choiceSchema.parse(JSON.parse(body));
-    const joined = this.joinedWorkspaces().some(({ id }) => id === workspaceId);
+    const joined = this.joined.some(({ id }) => id === workspaceId);
 
     if (!joined || this.scenario === 'switch-refused') {
       return { status: 404, body: { code: 'NOT_FOUND' } };
@@ -95,5 +111,14 @@ export class WorkspacesStub {
 
   static handles(pathname: string): boolean {
     return pathname.startsWith('/api/workspaces/');
+  }
+
+  private static joinedIn(
+    scenario: z.infer<typeof scenarioSchema>,
+  ): StubWorkspace[] {
+    if (scenario === 'no-workspaces') return [];
+    if (scenario === 'member') return [StubWorkspaces.first('member')];
+    if (scenario === 'one-workspace') return [StubWorkspaces.first()];
+    return [StubWorkspaces.first(), StubWorkspaces.second()];
   }
 }

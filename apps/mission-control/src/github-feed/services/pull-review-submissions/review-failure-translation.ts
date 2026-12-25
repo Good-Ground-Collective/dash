@@ -20,6 +20,7 @@ import {
   PullRequestUnavailableError,
   PullRequestUnknownError,
 } from '#src/github-feed/errors.ts';
+import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
 import {
   ReviewNotPermittedError,
   ReviewOutcomeUnknownError,
@@ -32,7 +33,7 @@ export type CodedError = Error & { code: string };
 /** What a failed review post means to the person. Anything not named here leaves it unknown whether GitHub took the review, so it never invites a second post. */
 export class ReviewFailureTranslation {
   static of(error: Error, target: ReviewTarget): CodedError {
-    const owner = target.repository.split('/')[0] ?? target.repository;
+    const owner = PullReviewPermissionWording.ownerOf(target);
     if (
       error instanceof GithubAuthorizeAgainError ||
       error instanceof PullRequestUnavailableError ||

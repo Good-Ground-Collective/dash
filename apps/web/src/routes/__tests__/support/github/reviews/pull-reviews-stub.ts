@@ -4,6 +4,7 @@ import { GithubFeedItems } from '#support/github/github-feed-items.ts';
 const scenarioSchema = z.enum([
   'allowed',
   'installation-missing',
+  'login-not-linked',
   'guest-missing',
   'unavailable',
   'guest-unknown',
@@ -41,7 +42,7 @@ const states = {
 /**
  * Mission Control's `GET /pulls/:id/review-state` and
  * `POST /pulls/:id/reviews` for the e2e tests, in memory. The review
- * state follows the scenario `allowed` (the default), `installation-missing`, `guest-missing`,
+ * state follows the scenario `allowed` (the default), `installation-missing`, `login-not-linked`, `guest-missing`,
  * `unavailable` (502) or `guest-unknown`, each choice forgetting the reviews posted before it. With `guest-unknown` the actions are allowed until the first post is
  * refused for missing permission and not after. `acme-labs/web/pull/90` is the person's own pull
  * request, so only Comment is allowed on it. A post whose body contains `throttle` answers 429,
@@ -134,7 +135,7 @@ export class PullReviewsStub {
       body: {
         pullRequestId: id,
         connectionKind: this.scenario.startsWith('guest') ? 'guest' : 'owned',
-        postsAs: 'ada-example',
+        postsAs: this.scenario === 'login-not-linked' ? null : 'ada-example',
         headSha: this.headSha,
         actions: {
           approve: review(ownBlocked),
@@ -152,6 +153,12 @@ export class PullReviewsStub {
       return PullReviewsStub.notAllowed(
         'installation-missing-permission',
         'The Dash GitHub App can’t review pull requests in acme-labs yet. Ask an organisation owner to accept its new permission.',
+      );
+    }
+    if (this.scenario === 'login-not-linked') {
+      return PullReviewsStub.notAllowed(
+        'github-login-not-linked',
+        'No GitHub account linked.',
       );
     }
     if (

@@ -1,4 +1,5 @@
 import {
+  adaId,
   GithubFeedFixtures,
   guestId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -9,7 +10,10 @@ import { headSha } from '#src/github-feed/exposures/pull-review-routes/__tests__
 /** Ada, whose only way to pull request 1 is a guest connection. */
 export class GuestReviewers {
   static async reviewer(): Promise<GithubFeedHarness> {
-    const harness = new GithubFeedHarness({ guests: true });
+    const harness = await new GithubFeedHarness({ guests: true }).link({
+      userId: adaId,
+      login: 'ada-example',
+    });
     ServedGithubFeed.track(harness);
     harness.guestTokens.tokens.set(guestId, {
       organization: 'acme',

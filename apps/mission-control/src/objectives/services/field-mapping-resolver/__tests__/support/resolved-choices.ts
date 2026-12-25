@@ -23,6 +23,15 @@ export class ResolvedChoices {
     }).jiraFieldsOf({ connectionId: 'c1' });
   }
 
+  static async githubFields(choices: FieldChoice[]) {
+    return new StoredFieldMappingResolver({
+      fieldMappings: {
+        choicesOf: async () => choices,
+        overridesOf: async () => [],
+      },
+    }).githubFieldsOf({ connectionId: 'c1' });
+  }
+
   static async resolve(props: {
     provider: 'github' | 'jira';
     choices?: FieldChoice[];

@@ -81,6 +81,7 @@ test('the keyboard reaches settings from the menu', async () => {
 const settingsSections = [
   { href: '/settings/profile', label: 'Profile' },
   { href: '/settings/security', label: 'Security' },
+  { href: '/settings/workspace/invites', label: 'Invites' },
   { href: '/settings/github', label: 'Connections' },
   { href: '/settings/watched-checks', label: 'Watched checks' },
   { href: '/settings/review-bots', label: 'Review bots' },
@@ -107,6 +108,7 @@ test('the settings sidebar groups the sections and marks the current one', async
   const sidebar = page.getByRole('navigation', { name: 'Settings sections' });
   for (const group of [
     'Account',
+    'Workspace',
     'GitHub',
     'Jira',
     'Objectives',

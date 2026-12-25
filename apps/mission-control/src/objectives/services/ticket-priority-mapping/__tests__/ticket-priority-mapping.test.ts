@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import { launchProject } from '#src/connections/__tests__/support/github-project-follow-support.ts';
+import { GithubSeverityReads } from '#src/objectives/__tests__/support/field-mappings/github-severity-reads.ts';
 import { JiraReconciling } from '#src/objectives/__tests__/support/jira-reconciling.ts';
+import { Reconciling } from '#src/objectives/__tests__/support/reconciling.ts';
 import {
   jiraSeverity,
   nbnd,
 } from '#src/objectives/__tests__/support/field-mappings/jira-severity.ts';
-import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import {
+  adaId,
+  ObjectivesFixtures,
+  ownedId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { SeverityReads } from '#src/objectives/services/ticket-priority-mapping/__tests__/support/severity-reads.ts';
 
 describe('StoredTicketPriorityMapping on a Jira read', () => {
@@ -94,5 +101,89 @@ describe('StoredTicketPriorityMapping recording a Jira read', () => {
     await jira.sync();
 
     expect(SeverityReads.priorities(jira)).toEqual([['NBND-1', 'P3']]);
+  });
+});
+
+describe('StoredTicketPriorityMapping on a GitHub read', () => {
+  it('maps and records each value under the login that owns the epic’s first Project', async () => {
+    const github = new Reconciling();
+    github.tracker.snapshot = GithubSeverityReads.of({
+      T1: ['acme'],
+      T2: ['globex', 'acme'],
+    });
+    await github.fieldMappings.setChoice({
+      userId: adaId,
+      connectionId: ownedId,
+      scopeNodeId: 'acme',
+      setting: 'field',
+      kind: 'priority',
+      field: { id: 'Severity', name: 'Severity' },
+    });
+    await github.sync();
+    await github.fieldMappings.setValue({
+      userId: adaId,
+      connectionId: ownedId,
+      scopeNodeId: 'acme',
+      setting: 'value',
+      fieldId: 'Severity',
+      rawValue: 'High',
+      priority: 'P3',
+    });
+
+    await github.sync();
+
+    expect(
+      github
+        .stored()
+        ?.records.tickets.map(({ nodeId, priority }) => [nodeId, priority]),
+    ).toEqual([
+      ['T1', 'P3'],
+      ['T2', 'P1'],
+    ]);
+    const [mapping] = await github.fieldMappings.listFor({ userId: adaId });
+    expect(mapping?.values).toEqual([
+      { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'P3' },
+    ]);
+  });
+});
+
+describe('StoredTicketPriorityMapping on a personal GitHub account’s read', () => {
+  it('maps the ticket under the login in its /users/ Project address', async () => {
+    const github = new Reconciling({
+      target: ObjectivesFixtures.target({
+        account: { login: 'ada', kind: 'user' },
+      }),
+      tokens: new Map([[ownedId, 'fake-projects-token']]),
+      follows: [{ ...launchProject, owner: 'ada' }],
+    });
+    github.tracker.snapshot = GithubSeverityReads.of({ T1: ['ada'] }, 'users');
+    const scope = {
+      userId: adaId,
+      connectionId: ownedId,
+      scopeNodeId: 'ada',
+    };
+    const chosen = await github.fieldMappings.setChoice({
+      ...scope,
+      setting: 'field',
+      kind: 'priority',
+      field: { id: 'Severity', name: 'Severity' },
+    });
+    await github.sync();
+    const overridden = await github.fieldMappings.setValue({
+      ...scope,
+      setting: 'value',
+      fieldId: 'Severity',
+      rawValue: 'High',
+      priority: 'P2',
+    });
+
+    await github.sync();
+
+    expect([chosen, overridden]).toEqual([true, true]);
+    expect(
+      github
+        .stored()
+        ?.records.tickets.map(({ nodeId, priority }) => [nodeId, priority]),
+    ).toEqual([['T1', 'P2']]);
   });
 });

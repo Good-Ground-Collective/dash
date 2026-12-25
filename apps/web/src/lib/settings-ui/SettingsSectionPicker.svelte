@@ -2,12 +2,15 @@
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { Dialog } from 'bits-ui';
+  import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
   import {
-    settingsGroups,
     SettingsSections,
     settingsSection,
   } from '#lib/settings/settings-sections.ts';
 
+  let { workspaces }: { workspaces: MyWorkspaces | null } = $props();
+
+  const groups = $derived(SettingsSections.visible(workspaces));
   const uid = $props.id();
   let open = $state(false);
 
@@ -57,7 +60,7 @@
             </Dialog.Close>
           </header>
           <nav class="sections" aria-label="Settings sections">
-            {#each settingsGroups as group, index (group.label)}
+            {#each groups as group, index (group.label)}
               <div class="group" role="group" aria-labelledby="{uid}-{index}">
                 <span class="group-label" id="{uid}-{index}">
                   {group.label}

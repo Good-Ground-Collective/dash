@@ -11,33 +11,16 @@ import { sampleAccounts } from './support/visual/sample-accounts.ts';
 import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
 import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts';
+import { screens } from './support/visual/screens/visual-screens.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
 import { StatusMappingCapture } from '#support/visual/status-mapping/status-mapping-capture.ts';
+import { InviteCapture } from './support/workspaces/invite-capture.ts';
 import { WorkspaceMenuCapture } from './support/workspaces/workspace-menu-capture.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
 const themes = ['characters', 'disciplined'] as const;
 const modes = ['light', 'dark'] as const;
-const screens = [
-  { name: 'home', path: '/' },
-  { name: 'home-all-objectives', path: '/?show=parked,done' },
-  { name: 'github', path: '/github' },
-  { name: 'github-mine', path: '/github?tab=mine' },
-  { name: 'github-assigned', path: '/github?tab=assigned' },
-  { name: 'github-ci', path: '/github?tab=ci' },
-  { name: 'artifacts', path: '/artifacts' },
-  { name: 'settings-profile', path: '/settings/profile' },
-  { name: 'settings-security', path: '/settings/security' },
-  { name: 'settings-github', path: '/settings/github' },
-  { name: 'settings-watched-checks', path: '/settings/watched-checks' },
-  { name: 'settings-briefings', path: '/settings/briefings' },
-  { name: 'settings-claude-tokens', path: '/settings/claude-tokens' },
-  { name: 'service-accounts', path: '/settings/service-accounts' },
-  { name: 'settings-agents', path: '/settings/agents' },
-  { name: 'settings-agent', path: AgentProfileSeed.PATH },
-] as const;
-
 test.describe.configure({ mode: 'serial' });
 
 let missionControl = '';
@@ -259,6 +242,17 @@ for (const theme of themes) {
       await SidebarStartCapture.capture({ ...capture, theme, mode });
       await StatusMappingCapture.capture(capture);
       await WorkspaceMenuCapture.capture({ ...capture, theme, mode });
+    });
+
+    test(`${theme} ${mode}: invites`, async ({ page }, testInfo) => {
+      await InviteCapture.capture({
+        page,
+        missionControl,
+        name: `${theme}-${mode}`,
+        testInfo,
+        theme,
+        mode,
+      });
     });
 
     test(`${theme} ${mode}: review queue`, async ({ page }, testInfo) => {
