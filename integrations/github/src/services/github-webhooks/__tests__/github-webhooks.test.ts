@@ -84,7 +84,7 @@ describe('GithubWebhooks installation changes', () => {
     ['installation', 'unsuspend', 'unsuspended'],
     ['installation_repositories', 'added', 'repositoriesChanged'],
     ['installation_repositories', 'removed', 'repositoriesChanged'],
-    ['installation', 'new_permissions_accepted', null],
+    ['installation', 'new_permissions_accepted', 'permissionsAccepted'],
     ['pull_request', 'opened', null],
   ])('reads %s %s as %s', async (event, action, change) => {
     const changed = JSON.stringify({ action, installation: { id: 42 } });

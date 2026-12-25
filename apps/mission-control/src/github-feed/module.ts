@@ -16,7 +16,6 @@ import type { GithubGuestVault } from '#src/connections/services/github-guest-va
 import type { WebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
 import { GithubFeedRoutes } from '#src/github-feed/exposures/github-feed-routes/github-feed-routes.ts';
-import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-events.ts';
 import {
   type CheckJobRepository,
   DrizzleCheckJobRepository,
@@ -64,7 +63,7 @@ import {
   type WatchedChecksRepository,
 } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
-import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
+import { GithubFeedWebhookHandlers } from '#src/github-feed/services/github-feed-webhook-handlers/github-feed-webhook-handlers.ts';
 import { GithubGuestReconcileWorkflows } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
 import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import {
@@ -85,6 +84,7 @@ import {
   type PullDiffReader,
   RegistryPullDiffReader,
 } from '#src/github-feed/services/pull-diff-reader/pull-diff-reader.ts';
+import { ReadPullReviewState } from '#src/github-feed/services/pull-review-state/pull-review-state.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
@@ -196,19 +196,18 @@ export class GithubFeedModule
       reconcile: this.reconcile,
       reads: this.workflows,
     });
-    for (const { event, actions } of githubFeedEvents) {
-      props.webhookEvents.register(
-        new GithubFeedEventHandler({
-          event,
-          actions,
-          syncRequests,
-          workflows: this.workflows,
-        }),
-      );
+    const reviewStates = ReadPullReviewState.fromRegistry(props);
+    for (const handler of GithubFeedWebhookHandlers.for({
+      syncRequests,
+      workflows: this.workflows,
+      permissions: reviewStates,
+    })) {
+      props.webhookEvents.register(handler);
     }
     const routeSets = GithubFeedRoutes.for({
       ...props,
       workflows: this.workflows,
+      reviewStates,
     });
     this.plugin = async (app) => {
       for (const routeSet of routeSets) {

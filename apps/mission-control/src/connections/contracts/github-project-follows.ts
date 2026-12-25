@@ -24,7 +24,7 @@ export const githubProjectChoicesQuerySchema = z.object({
 
 export const githubProjectFollowBodySchema = followableProjectSchema;
 
-/** The Projects a person follows on one connection. Following and unfollowing answer it whole, so the page can show it without reading again. */
+/** The Projects followed on one connection. Following and unfollowing answer it whole, so the page can show it without reading again. */
 export const githubProjectFollowsSchema = z.object({
   follows: z.array(followableProjectSchema),
 });

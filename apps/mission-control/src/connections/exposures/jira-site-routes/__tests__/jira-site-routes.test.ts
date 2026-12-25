@@ -149,8 +149,8 @@ describe('jira site routes adding', () => {
   });
 });
 
-describe('jira site routes between people', () => {
-  it('show each person only their own sites', async () => {
+describe('jira site routes between workspaces', () => {
+  it('show each workspace only its own sites', async () => {
     const { app } = await Sites.started();
     await Sites.add({ app });
 
@@ -179,7 +179,7 @@ describe('jira site routes removing', () => {
     expect(harness.jiraSiteRows.rows.size).toBe(0);
   });
 
-  it('answer 404 to another person removing a site, and leave it in place', async () => {
+  it('answer 404 to another workspace removing a site, and leave it in place', async () => {
     const { app, harness } = await Sites.started();
     const { id } = (await Sites.add({ app })).json<{ id: string }>();
 

@@ -23,13 +23,13 @@ import type {
 } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 
 /**
- * The Atlassian sites a person reads Jira from, each with their own email and API token.
+ * The Atlassian sites a workspace reads Jira from, each with an email and API token.
  * A site is checked with Atlassian before it is kept, and the web only ever learns its
  * address, the account's name, and the last four characters of the token. Adding and
- * removing count against the person's rate limit.
+ * removing count against the rate limit of the person doing it.
  */
 export interface JiraSites {
-  list(props: { userId: string }): Promise<JiraSiteList>;
+  list(props: { workspaceId: string }): Promise<JiraSiteList>;
   /**
    * Checks the credentials with Atlassian and keeps them as a new site. Throws
    * `JiraSiteRefusedError` when the site doesn't exist, Atlassian refuses the email and
@@ -43,9 +43,10 @@ export interface JiraSites {
     email: string;
     token: string;
   }): Promise<JiraSite>;
-  /** Deletes the site with its token and anything read through it, and answers the sites left. Throws `JiraSiteNotFoundError` unless `userId` added it. */
+  /** Deletes the site with its token and anything read through it, and answers the sites left. Throws `JiraSiteNotFoundError` unless the workspace has it. */
   remove(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<JiraSiteList>;
 }
@@ -65,7 +66,7 @@ export class VaultedJiraSites implements JiraSites {
     this.throttle = props.throttle;
   }
 
-  async list(props: { userId: string }): Promise<JiraSiteList> {
+  async list(props: { workspaceId: string }): Promise<JiraSiteList> {
     return {
       sites: (await this.vault.list(props)).map(VaultedJiraSites.shown),
     };
@@ -101,6 +102,7 @@ export class VaultedJiraSites implements JiraSites {
 
   async remove(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<JiraSiteList> {
     this.throttle.attempt({ userId: props.userId });

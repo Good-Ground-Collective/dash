@@ -10,6 +10,7 @@ import {
 } from 'vitest';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { CredentialDates } from '#src/connections/__tests__/support/workspaces/credential-dates.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { DrizzleGithubGuestRepository } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 import { connectionGithubGuestCredentialTable } from '#src/connections/repositories/github-guests/github-guests-table.ts';
@@ -20,8 +21,10 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const databaseUrl = inject('databaseUrl');
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 let store: GithubRecordsDatabase | undefined;
 
 const firstId = '00000000-0000-4000-8000-0000000000e1';
@@ -51,6 +54,19 @@ class Stored {
       ...props,
     });
   }
+
+  static async addedOn(dates: Record<string, string>) {
+    await CredentialDates.set({
+      database: GithubRecordsDatabase.required(store).database,
+      table: connectionGithubGuestCredentialTable,
+      dates,
+    });
+  }
+
+  static async listedIds(workspaceId: string = foundingWorkspaceId) {
+    const listed = await Stored.guests().list({ workspaceId });
+    return listed.map((stored) => stored.connectionId);
+  }
 }
 
 beforeAll(async () => {
@@ -69,6 +85,10 @@ beforeEach(async () => {
   await database.orm
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
+  await database.orm
+    .insert(workspaceTable)
+    .values({ id: otherWorkspaceId, name: 'Another workspace' })
+    .onConflictDoNothing();
 });
 
 afterAll(async () => {
@@ -113,47 +133,80 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubGuestRepository', () => {
   });
 });
 
-describe('DrizzleGithubGuestRepository one per person', () => {
-  it('stores an organization once for a person, and another organization beside it', async () => {
-    await Stored.save();
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubGuestRepository one per person in a workspace',
+  () => {
+    it('stores an organization once for a person in a workspace, and another organization beside it', async () => {
+      await Stored.save();
 
-    expect(await Stored.save({ connectionId: secondId })).toBeNull();
-    expect(
-      await Stored.save({
-        connectionId: secondId,
-        organization: 'acme-gadgets',
-      }),
-    ).not.toBeNull();
-    expect(
-      (await Stored.guests().list({ userId: adaId })).map(
-        ({ organization }) => organization,
-      ),
-    ).toEqual(['acme-gadgets', 'acme-widgets']);
-  });
-
-  it('lets two people store the same organization, each seeing only their own', async () => {
-    await Stored.save();
-
-    const graces = await Stored.save({
-      connectionId: secondId,
-      connectedBy: graceId,
+      expect(await Stored.save({ connectionId: secondId })).toBeNull();
+      expect(
+        await Stored.save({
+          connectionId: secondId,
+          organization: 'acme-gadgets',
+        }),
+      ).not.toBeNull();
+      expect(
+        (await Stored.guests().list({ workspaceId: foundingWorkspaceId })).map(
+          ({ organization }) => organization,
+        ),
+      ).toEqual(['acme-gadgets', 'acme-widgets']);
     });
 
-    expect(graces).not.toBeNull();
-    expect(await Stored.guests().list({ userId: adaId })).toHaveLength(1);
-    expect(await Stored.guests().list({ userId: graceId })).toHaveLength(1);
-  });
+    it('stores the same organization in two workspaces, each listing only its own', async () => {
+      await Stored.save();
 
-  it('answers a duplicate to one of two saves racing for the same person and organization, without throwing', async () => {
-    const results = await Promise.all([
-      Stored.save({ connectionId: firstId }),
-      Stored.save({ connectionId: secondId }),
-    ]);
+      const theirs = await Stored.save({
+        connectionId: secondId,
+        connectedBy: graceId,
+        workspaceId: otherWorkspaceId,
+      });
 
-    expect(results.filter((saved) => saved !== null)).toHaveLength(1);
-    expect(await Stored.guests().list({ userId: adaId })).toHaveLength(1);
-  });
-});
+      expect(theirs).not.toBeNull();
+      expect(await Stored.listedIds()).toEqual([firstId]);
+      expect(await Stored.listedIds(otherWorkspaceId)).toEqual([secondId]);
+    });
+
+    it('stores the same organization for each of two people in a workspace', async () => {
+      await Stored.save({ connectionId: secondId, connectedBy: graceId });
+      await Stored.save();
+
+      await Stored.addedOn({
+        [secondId]: '2026-11-01',
+        [firstId]: '2026-11-02',
+      });
+      expect(await Stored.listedIds()).toEqual([secondId, firstId]);
+
+      await Stored.addedOn({ [firstId]: '2026-11-01' });
+      expect(await Stored.listedIds()).toEqual([firstId, secondId]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubGuestRepository saving at once',
+  () => {
+    it('stores an organization for each of two people saving it at once', async () => {
+      const results = await Promise.all([
+        Stored.save({ connectionId: firstId }),
+        Stored.save({ connectionId: secondId, connectedBy: graceId }),
+      ]);
+
+      expect(results.filter((saved) => saved !== null)).toHaveLength(2);
+      expect(await Stored.listedIds()).toHaveLength(2);
+    });
+
+    it('answers a duplicate to one of two saves of an organization by one person at once, without throwing', async () => {
+      const results = await Promise.all([
+        Stored.save({ connectionId: firstId }),
+        Stored.save({ connectionId: secondId }),
+      ]);
+
+      expect(results.filter((saved) => saved !== null)).toHaveLength(1);
+      expect(await Stored.listedIds()).toHaveLength(1);
+    });
+  },
+);
 
 describe.skipIf(databaseUrl === null)(
   'DrizzleGithubGuestRepository reading and removing',
@@ -165,20 +218,25 @@ describe.skipIf(databaseUrl === null)(
         (await Stored.guests().find({ connectionId: firstId }))?.sealedToken,
       ).toBe('v1.first');
       expect(await Stored.guests().find({ connectionId: ownedId })).toBeNull();
-      expect(await Stored.guests().list({ userId: graceId })).toEqual([]);
+      expect(
+        await Stored.guests().list({ workspaceId: otherWorkspaceId }),
+      ).toEqual([]);
     });
 
-    it('removes a guest connection only for the person who connected it', async () => {
+    it('removes a guest connection only from the workspace that holds it', async () => {
       await Stored.save();
 
       expect(
         await Stored.guests().remove({
           connectionId: firstId,
-          userId: graceId,
+          workspaceId: otherWorkspaceId,
         }),
       ).toBe(false);
       expect(
-        await Stored.guests().remove({ connectionId: firstId, userId: adaId }),
+        await Stored.guests().remove({
+          connectionId: firstId,
+          workspaceId: foundingWorkspaceId,
+        }),
       ).toBe(true);
       expect(await Stored.guests().find({ connectionId: firstId })).toBeNull();
     });
@@ -187,7 +245,10 @@ describe.skipIf(databaseUrl === null)(
       await Stored.save();
       const { orm } = GithubRecordsDatabase.required(store).database;
 
-      await Stored.guests().remove({ connectionId: firstId, userId: adaId });
+      await Stored.guests().remove({
+        connectionId: firstId,
+        workspaceId: foundingWorkspaceId,
+      });
 
       expect(
         await orm
@@ -201,7 +262,10 @@ describe.skipIf(databaseUrl === null)(
 
     it('never removes an owned GitHub connection', async () => {
       expect(
-        await Stored.guests().remove({ connectionId: ownedId, userId: adaId }),
+        await Stored.guests().remove({
+          connectionId: ownedId,
+          workspaceId: foundingWorkspaceId,
+        }),
       ).toBe(false);
     });
   },
@@ -262,7 +326,10 @@ describe.skipIf(databaseUrl === null)(
         at: new Date(),
       });
 
-      await Stored.guests().remove({ connectionId: firstId, userId: adaId });
+      await Stored.guests().remove({
+        connectionId: firstId,
+        workspaceId: foundingWorkspaceId,
+      });
       const again = await Stored.save({ connectionId: secondId });
 
       expect(again?.reviewAccess).toBeNull();

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   pgTable,
   text,
   timestamp,
@@ -10,16 +11,18 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * The classic token a person gave to read one GitHub organization as a guest. One per
  * `guest` connection of the `github` provider, sealed with the GitHub guest token secret,
  * and deleted with the connection.
  *
- * A person stores an organization once; `connectedBy` repeats the connection's owner so the
- * database can enforce that. `lastFour` is what the web may show of the token; the token
- * itself never leaves Mission Control. `expiresAt` is when GitHub stops accepting it, null
- * for a token that never expires.
+ * A person stores an organization once in each workspace; `workspaceId` repeats the
+ * connection's workspace so the database can enforce that. `connectedBy` is who added the
+ * token. `lastFour` is what the web may show of the token; the token itself never leaves
+ * Mission Control. `expiresAt` is when GitHub stops accepting it, null for a token that never
+ * expires.
  *
  * `reviewAccess` is what Dash learned of whether the token may post pull request reviews, and
  * `reviewAccessCheckedAt` when it learned it. Null means not learned yet: GitHub offers no way
@@ -28,9 +31,10 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
 export const connectionGithubGuestCredentialTable = pgTable(
   'connection_github_guest_credential',
   {
-    connectionId: uuid('connection_id')
-      .primaryKey()
-      .references(() => connectionTable.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id').primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     connectedBy: uuid('connected_by')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
@@ -55,10 +59,14 @@ export const connectionGithubGuestCredentialTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    uniqueIndex('connection_github_guest_credential_person_org_idx').on(
-      table.connectedBy,
-      table.organization,
-    ),
+    foreignKey({
+      name: 'connection_github_guest_credential_connection_workspace_fk',
+      columns: [table.connectionId, table.workspaceId],
+      foreignColumns: [connectionTable.id, connectionTable.workspaceId],
+    }).onDelete('cascade'),
+    uniqueIndex(
+      'connection_github_guest_credential_workspace_person_org_idx',
+    ).on(table.workspaceId, table.connectedBy, table.organization),
     check(
       'connection_github_guest_credential_review_access_check',
       sql`${table.reviewAccess} is null or ${table.reviewAccess} in ('granted', 'missing')`,

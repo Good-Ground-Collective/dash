@@ -7,6 +7,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -56,6 +57,7 @@ export const connectionTable = pgTable(
       table.installationId,
     ),
     index('connection_workspace_id_idx').on(table.workspaceId),
+    unique('connection_id_workspace_id_unique').on(table.id, table.workspaceId),
     check('connection_kind_check', sql`${table.kind} in ('owned', 'guest')`),
     check(
       'connection_owned_installation_check',

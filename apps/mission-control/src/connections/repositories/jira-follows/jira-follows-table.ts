@@ -9,9 +9,9 @@ import {
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
 /**
- * An idea or epic a person follows on one Jira site: Dash reads it, what it is implemented
+ * An idea or epic followed on one Jira site: Dash reads it, what it is implemented
  * by and its children. Hangs off the site's `guest` connection and is deleted with it. `summary`
- * and `kind` are what the person saw when they chose it, so the list shows without asking Jira.
+ * and `kind` are what was shown when it was chosen, so the list shows without asking Jira.
  */
 export const connectionJiraFollowTable = pgTable(
   'connection_jira_follow',

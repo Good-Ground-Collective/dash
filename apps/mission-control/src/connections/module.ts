@@ -165,9 +165,9 @@ type ProviderRoutes = Pick<WebhookRoutes, 'register'>;
  * `/integrations/<provider>`, the workflows that process and prune stored deliveries, and the
  * one that lifts a suspension the provider no longer reports, and, when a vault is given, the
  * routes for the personal Projects token of a personal-account connection. When a GitHub guest
- * vault is given and a provider checks guest tokens, the routes for a person's guest
+ * vault is given and a provider checks guest tokens, the routes for a workspace's guest
  * connections, which are `guest` connections of their own. When a Jira vault
- * is given and a provider checks site credentials, the routes for a person's Jira sites. When
+ * is given and a provider checks site credentials, the routes for a workspace's Jira sites. When
  * Project follows are given and a provider lists an account's Projects, the routes to choose
  * which of a connection's Projects Dash reads.
  * Provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
