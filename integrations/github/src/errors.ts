@@ -53,12 +53,3 @@ export class GithubOAuthError extends Error {
     this.code = props.code;
   }
 }
-
-/** A followed Project was deleted, or the token in use can no longer read it. */
-export class GithubProjectUnreadableError extends Error {
-  override name = 'GithubProjectUnreadableError';
-
-  constructor(props: { projectId: string }) {
-    super(`GitHub shows no Project ${props.projectId} to read fields from`);
-  }
-}

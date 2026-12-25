@@ -141,18 +141,24 @@ export class FieldMappingConnectionNotFoundError extends Error {
   }
 }
 
-/** The login owns none of the Projects followed on the connection. */
+/**
+ * The GitHub login owns none of the Projects followed on the connection, or the Jira site shows no
+ * space with that key.
+ */
 export class FieldMappingScopeNotFoundError extends Error {
   override name = 'FieldMappingScopeNotFoundError';
   readonly statusCode = 404;
   readonly code = 'FIELD_MAPPING_SCOPE_NOT_FOUND';
 
-  constructor(props: { scope: string }) {
-    super(`You follow no Project that ${props.scope} owns`);
+  constructor(props: { scope: string; cause?: unknown }) {
+    super(
+      `There are no fields of yours to list under ${props.scope}. Check the organization login or space key.`,
+      { cause: props.cause },
+    );
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The tracker gave no usable list of fields. */
+/** The tracker gave no usable list of fields. */
 export class FieldMappingFieldsUnreadableError extends Error {
   override name = 'FieldMappingFieldsUnreadableError';
   readonly statusCode = 502;
@@ -190,6 +196,38 @@ export class FieldMappingRateLimitedError extends Error {
   constructor(props: { resetAt: Date; cause: unknown }) {
     super(
       `The tracker’s rate limit is used up. Try again after ${props.resetAt.toISOString().slice(11, 16)} UTC.`,
+      { cause: props.cause },
+    );
+  }
+}
+
+/**
+ * The tracker refused the stored credentials, so asking again can't work until they are replaced.
+ */
+export class FieldMappingTrackerRefusedError extends Error {
+  override name = 'FieldMappingTrackerRefusedError';
+  readonly statusCode = 422;
+  readonly code = 'FIELD_MAPPING_TRACKER_REFUSED';
+
+  constructor(props: { cause: unknown }) {
+    super(
+      'The tracker refused the stored credentials. Add them again with access to these fields.',
+      { cause: props.cause },
+    );
+  }
+}
+
+/**
+ * A followed Project was deleted or can no longer be read, so no complete list exists.
+ */
+export class FieldMappingProjectUnreadableError extends Error {
+  override name = 'FieldMappingProjectUnreadableError';
+  readonly statusCode = 422;
+  readonly code = 'FIELD_MAPPING_PROJECT_UNREADABLE';
+
+  constructor(props: { cause: unknown }) {
+    super(
+      'A followed Project can’t be read. Stop following it or restore access to it.',
       { cause: props.cause },
     );
   }

@@ -110,14 +110,29 @@ const recordedJiraSitePropsSchema = z.object({
     .int()
     .optional()
     .describe('Answers every context request with this status instead.'),
+  selectFields: z
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Lists this many select fields and no others, each with one option, answering later fields sooner.',
+    ),
 });
 
 export class RecordedJiraSite {
   readonly requested: string[] = [];
   private readonly contextStatus: number | undefined;
+  private readonly answers: ReadonlyMap<string, object>;
+  private readonly selectFields: number;
 
   constructor(props: z.input<typeof recordedJiraSitePropsSchema> = {}) {
-    this.contextStatus = recordedJiraSitePropsSchema.parse(props).contextStatus;
+    const valid = recordedJiraSitePropsSchema.parse(props);
+    this.contextStatus = valid.contextStatus;
+    this.selectFields = valid.selectFields ?? 0;
+    this.answers =
+      valid.selectFields === undefined
+        ? recorded
+        : RecordedJiraSite.withSelectFields(valid.selectFields);
   }
 
   fetch(): typeof fetch {
@@ -126,10 +141,12 @@ export class RecordedJiraSite {
       const path = `${url.pathname.replace('/rest/api/3', '')}${url.search}`;
       this.requested.push(path);
 
+      await this.delayed(path);
+
       if (this.contextStatus !== undefined && path.includes('/context/')) {
         return Response.json({}, { status: this.contextStatus });
       }
-      const body = recorded.get(path);
+      const body = this.answers.get(path);
       return body === undefined
         ? Response.json({ errorMessages: ['Not found'] }, { status: 404 })
         : Response.json(body);
@@ -143,5 +160,43 @@ export class RecordedJiraSite {
       token: 'synthetic-token',
       fetch: this.fetch(),
     });
+  }
+
+  private async delayed(path: string): Promise<void> {
+    const index = /customfield_bulk_(?<index>\d+)/u.exec(path)?.groups?.[
+      'index'
+    ];
+    if (index === undefined) {
+      return;
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, this.selectFields - Number(index));
+    });
+  }
+
+  private static withSelectFields(count: number): Map<string, object> {
+    const ids = Array.from(
+      { length: count },
+      (_, index) => `customfield_bulk_${String(index)}`,
+    );
+    const answers = new Map(recorded);
+    answers.set(
+      '/field',
+      ids.map((id) => ({
+        id,
+        name: id,
+        custom: true,
+        schema: { type: 'option' },
+      })),
+    );
+    for (const id of ids) {
+      answers.set(`/field/${id}/context/projectmapping?startAt=0`, {
+        values: [{ contextId: '1', isGlobalContext: true }],
+      });
+      answers.set(`/field/${id}/context/1/option?startAt=0`, {
+        values: [{ value: `${id} option` }],
+      });
+    }
+    return answers;
   }
 }

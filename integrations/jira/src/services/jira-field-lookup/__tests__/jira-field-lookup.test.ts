@@ -1,18 +1,23 @@
-import { TrackerRateLimitedError } from '@dash/integrations-core';
+import {
+  BatchedWork,
+  TrackerAccessRefusedError,
+  TrackerRateLimitedError,
+  TrackerScopeNotFoundError,
+} from '@dash/integrations-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { RecordedJiraSite } from '#src/__tests__/support/recorded-jira-site.ts';
 import { roadmap, TrackerJira } from '#src/__tests__/support/tracker-jira.ts';
 import {
   JiraAccessRefusedError,
-  JiraRequestFailedError,
   JiraResponseUnreadableError,
 } from '#src/errors.ts';
 
-let jira: TrackerJira;
+let jira: TrackerJira | undefined;
 
 afterEach(async () => {
   await jira?.stop();
+  jira = undefined;
 });
 
 describe('HttpJiraFieldLookup names', () => {
@@ -166,7 +171,22 @@ describe('HttpJiraFieldLookup mappable fields', () => {
 
     await expect(
       site.lookup().mappableFields({ spaceKey: 'NOPE' }),
-    ).rejects.toBeInstanceOf(JiraRequestFailedError);
+    ).rejects.toBeInstanceOf(TrackerScopeNotFoundError);
+  });
+});
+
+describe('HttpJiraFieldLookup mappable fields on a site with many', () => {
+  it('keeps the site’s field order however soon each context answers', async () => {
+    const site = new RecordedJiraSite({ selectFields: 12 });
+
+    const fields = await site.lookup().mappableFields();
+
+    expect(fields.map(({ id, options }) => [id, options])).toEqual(
+      Array.from({ length: 12 }, (_, index) => {
+        const id = `customfield_bulk_${String(index)}`;
+        return [id, [`${id} option`]];
+      }),
+    );
   });
 });
 
@@ -183,16 +203,23 @@ describe('HttpJiraFieldLookup mappable fields without context access', () => {
       ['Due date', 0],
       ['Launch date', 0],
     ]);
-    expect(
-      site.requested.filter((path) => path.includes('/context/')),
-    ).toHaveLength(1);
   });
 
-  it('fails when the token is refused', async () => {
+  it('sends no further batch of context requests once Jira refuses one', async () => {
+    const site = new RecordedJiraSite({ contextStatus: 403, selectFields: 12 });
+
+    await site.lookup().mappableFields();
+
+    expect(
+      site.requested.filter((path) => path.includes('/context/')),
+    ).toHaveLength(BatchedWork.CONCURRENCY);
+  });
+
+  it('fails as refused access when the token is refused', async () => {
     const site = new RecordedJiraSite({ contextStatus: 401 });
 
     await expect(site.lookup().mappableFields()).rejects.toBeInstanceOf(
-      JiraAccessRefusedError,
+      TrackerAccessRefusedError,
     );
   });
 });

@@ -1,12 +1,12 @@
 import {
   TrackerAccountUnsupportedError,
+  TrackerProjectUnreadableError,
   TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
 import { FakeGithubGraphql } from '#src/__tests__/support/fake-github-graphql.ts';
 import { appConfig } from '#src/__tests__/support/fake-github.ts';
-import { GithubProjectUnreadableError } from '#src/errors.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
 
 const rateLimit = {
@@ -135,8 +135,28 @@ describe('GithubProjectFields failures', () => {
         ...organization,
         projectIds: ['PVT_1', 'PVT_2'],
       }),
-    ).rejects.toBeInstanceOf(GithubProjectUnreadableError);
+    ).rejects.toBeInstanceOf(TrackerProjectUnreadableError);
   });
+
+  it.each(['NOT_FOUND', 'FORBIDDEN'])(
+    'reports a Project GitHub answers with %s as unreadable',
+    async (type) => {
+      const github = new FakeGithubGraphql().on({
+        operation: 'DashProjectFields',
+        reply: () => ({
+          data: { rateLimit, node: null },
+          errors: [{ type, message: 'Could not resolve to a node' }],
+        }),
+      });
+
+      await expect(
+        RecordedProjects.reader(github).listCustomFields({
+          ...organization,
+          projectIds: ['PVT_1'],
+        }),
+      ).rejects.toBeInstanceOf(TrackerProjectUnreadableError);
+    },
+  );
 
   it('stops before the next Project once the hour is nearly spent', async () => {
     const github = RecordedProjects.serving({ remaining: 10 });

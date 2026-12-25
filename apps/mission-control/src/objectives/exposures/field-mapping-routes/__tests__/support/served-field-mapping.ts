@@ -1,8 +1,10 @@
-import type {
-  CustomFieldReader,
-  MappableField,
-  SiteFieldReader,
+import {
+  type CustomFieldReader,
+  type MappableField,
+  type SiteFieldReader,
+  TrackerAccountUnsupportedError,
 } from '@dash/integrations-core';
+import { z } from 'zod';
 
 import { acmeInstallation } from '#src/connections/__tests__/support/fake-connect-flow.ts';
 import {
@@ -43,6 +45,22 @@ export const dueDate: MappableField = {
   options: [],
 };
 
+const servedFieldMappingPropsSchema = z.object({
+  accountKind: z
+    .enum(['organization', 'user'])
+    .default('organization')
+    .describe('The kind of account the GitHub installation is on.'),
+  projectsToken: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('What the Projects token vault opens.'),
+  siteCredentialsOpen: z
+    .boolean()
+    .default(true)
+    .describe('Whether the Jira site’s stored token still opens.'),
+});
+
 /**
  * The route over Ada's acme installation, which follows two of acme's Projects, and her one
  * Jira site, with readers that answer from memory or fail with `failure`.
@@ -55,6 +73,11 @@ export class ServedFieldMapping {
   readonly siteQueries: Parameters<SiteFieldReader['mappableFields']>[0][] = [];
   connectionId = '';
   private harness: ObjectivesHarness | undefined;
+  private readonly setup: z.output<typeof servedFieldMappingPropsSchema>;
+
+  constructor(props: z.input<typeof servedFieldMappingPropsSchema> = {}) {
+    this.setup = servedFieldMappingPropsSchema.parse(props);
+  }
 
   async get(props: { userId: string | null; query: Record<string, string> }) {
     const harness = await this.served();
@@ -77,7 +100,13 @@ export class ServedFieldMapping {
     const connection = await connections.saveOwned({
       provider: 'github',
       connectedBy: adaId,
-      installation: acmeInstallation,
+      installation: {
+        ...acmeInstallation,
+        account: {
+          ...acmeInstallation.account,
+          kind: this.setup.accountKind,
+        },
+      },
     });
     this.connectionId = connection.id;
     projectFollows.rows.set(connection.id, [launchProject, archiveProject]);
@@ -87,11 +116,11 @@ export class ServedFieldMapping {
       reader: this.projectReader(),
       connections,
       projectFollows,
-      projectsTokens: null,
+      projectsTokens: { open: async () => this.setup.projectsToken },
     });
     const jira = new JiraFieldMappingSource({
       reader: this.siteReader(),
-      vault: ServedFieldMapping.vault(),
+      vault: this.vault(),
     });
     this.harness = new ObjectivesHarness({
       fieldMapping: new TrackedFieldMappingFields({
@@ -112,6 +141,15 @@ export class ServedFieldMapping {
         if (this.failure !== null) {
           throw this.failure;
         }
+        if (
+          query.account.kind === 'user' &&
+          query.projectsToken === undefined
+        ) {
+          throw new TrackerAccountUnsupportedError({
+            provider: 'github',
+            accountKind: query.account.kind,
+          });
+        }
         return query.projectIds.map((id) => projectFields.get(id) ?? []);
       },
     };
@@ -129,7 +167,7 @@ export class ServedFieldMapping {
     };
   }
 
-  private static vault() {
+  private vault() {
     const credentials = {
       site: 'example.atlassian.net',
       email: 'ada@example.com',
@@ -149,7 +187,7 @@ export class ServedFieldMapping {
               },
             ]
           : [],
-      open: async () => credentials,
+      open: async () => (this.setup.siteCredentialsOpen ? credentials : null),
     };
   }
 }

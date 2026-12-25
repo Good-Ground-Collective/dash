@@ -1,6 +1,9 @@
 import {
   ProjectsTokenRejectedError,
+  TrackerAccessRefusedError,
+  TrackerProjectUnreadableError,
   TrackerRateLimitedError,
+  TrackerScopeNotFoundError,
 } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -112,6 +115,14 @@ describe('GET /objectives/field-mapping/fields refusals', () => {
       'FIELD_MAPPING_PROJECTS_TOKEN',
       new ProjectsTokenRejectedError({ provider: 'github' }),
     ],
+    [
+      422,
+      'FIELD_MAPPING_PROJECT_UNREADABLE',
+      new TrackerProjectUnreadableError({
+        provider: 'github',
+        projectId: 'PVT_launch',
+      }),
+    ],
   ])('answers %i %s when the tracker fails', async (status, code, failure) => {
     served.failure = failure;
 
@@ -142,4 +153,91 @@ describe('GET /objectives/field-mapping/fields refusals', () => {
       expect(response.statusCode).toBe(400);
     },
   );
+});
+
+describe('GET /objectives/field-mapping/fields Jira refusals', () => {
+  it.each([
+    [
+      404,
+      'FIELD_MAPPING_SCOPE_NOT_FOUND',
+      new TrackerScopeNotFoundError({
+        provider: 'jira',
+        scope: 'NOPE',
+        cause: new Error('secret detail'),
+      }),
+    ],
+    [
+      422,
+      'FIELD_MAPPING_TRACKER_REFUSED',
+      new TrackerAccessRefusedError({
+        provider: 'jira',
+        cause: new Error('secret detail'),
+      }),
+    ],
+  ])('answers %i %s when the Jira site refuses', async (status, code, fail) => {
+    served.failure = fail;
+
+    const response = await served.get({
+      userId: adaId,
+      query: { connectionId: jiraSiteId, scopeNodeId: 'NOPE' },
+    });
+
+    expect(response.statusCode).toBe(status);
+    expect(response.json()).toMatchObject({ code });
+    expect(response.body).not.toContain('secret detail');
+    expect(response.json().message).not.toContain('Project');
+  });
+});
+
+describe('GET /objectives/field-mapping/fields stored credentials', () => {
+  const acme = () => ({
+    userId: adaId,
+    query: { connectionId: served.connectionId, scopeNodeId: 'acme' },
+  });
+
+  it('reads a personal account’s Projects with its Projects token', async () => {
+    served = new ServedFieldMapping({
+      accountKind: 'user',
+      projectsToken: 'ghp_fake_projects_token',
+    });
+    await served.served();
+
+    const response = await served.get(acme());
+
+    expect(response.statusCode).toBe(200);
+    expect(served.projectQueries).toMatchObject([
+      {
+        account: { kind: 'user' },
+        projectsToken: 'ghp_fake_projects_token',
+      },
+    ]);
+  });
+
+  it('asks for a Projects token when a personal account has none', async () => {
+    served = new ServedFieldMapping({ accountKind: 'user' });
+    await served.served();
+
+    const response = await served.get(acme());
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      code: 'FIELD_MAPPING_PROJECTS_TOKEN',
+    });
+  });
+
+  it('answers 422 when the Jira site’s token no longer opens', async () => {
+    served = new ServedFieldMapping({ siteCredentialsOpen: false });
+    await served.served();
+
+    const response = await served.get({
+      userId: adaId,
+      query: { connectionId: jiraSiteId, scopeNodeId: 'NBND' },
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      code: 'JIRA_CREDENTIALS_UNREADABLE',
+    });
+    expect(served.siteQueries).toEqual([]);
+  });
 });

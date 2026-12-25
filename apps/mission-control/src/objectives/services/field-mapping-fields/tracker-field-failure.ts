@@ -1,13 +1,19 @@
 import {
   ProjectsTokenRejectedError,
+  TrackerAccessRefusedError,
   TrackerAccountUnsupportedError,
+  TrackerProjectUnreadableError,
   TrackerRateLimitedError,
+  TrackerScopeNotFoundError,
 } from '@dash/integrations-core';
 
 import {
   FieldMappingFieldsUnreadableError,
   FieldMappingProjectsTokenError,
+  FieldMappingProjectUnreadableError,
   FieldMappingRateLimitedError,
+  FieldMappingScopeNotFoundError,
+  FieldMappingTrackerRefusedError,
 } from '#src/objectives/errors.ts';
 
 /**
@@ -28,6 +34,15 @@ export class TrackerFieldFailure {
       cause instanceof TrackerAccountUnsupportedError
     ) {
       return new FieldMappingProjectsTokenError({ cause });
+    }
+    if (cause instanceof TrackerScopeNotFoundError) {
+      return new FieldMappingScopeNotFoundError({ scope: cause.scope, cause });
+    }
+    if (cause instanceof TrackerAccessRefusedError) {
+      return new FieldMappingTrackerRefusedError({ cause });
+    }
+    if (cause instanceof TrackerProjectUnreadableError) {
+      return new FieldMappingProjectUnreadableError({ cause });
     }
     return new FieldMappingFieldsUnreadableError({ cause });
   }

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   jiraContextMappingSchema,
   jiraFieldOptionSchema,
@@ -9,7 +11,7 @@ import type { JiraRestReader } from '#src/services/jira-field-lookup/jira-rest-r
  * Whether a custom field applies where it was asked about, and the context that holds its values
  * there.
  */
-export interface JiraFieldApplication {
+export interface JiraFieldScope {
   applies: boolean;
   contextId?: string;
 }
@@ -19,32 +21,36 @@ export interface JiraFieldApplication {
  */
 export interface JiraFieldContexts {
   /** In a space, its own context or else the global one; without a space, the global one. */
-  applicationOf(props: {
+  scopeOf(props: {
     fieldId: string;
     projectId: string | undefined;
-  }): Promise<JiraFieldApplication>;
+  }): Promise<JiraFieldScope>;
   /** The values that can still be chosen. */
   optionsOf(props: { fieldId: string; contextId: string }): Promise<string[]>;
 }
 
+const httpJiraFieldContextsPropsSchema = z.object({
+  rest: z.custom<JiraRestReader>(),
+});
+
 /**
  * Jira shows contexts only to people who may administer it, and has none for some fields. Where
  * it won't say, a field is taken to apply and to have no listed values. Once Jira refuses the
- * person, it isn't asked again.
+ * person, later reads aren't sent; those already in flight finish.
  */
 export class HttpJiraFieldContexts implements JiraFieldContexts {
   private readonly rest: JiraRestReader;
   private refused = false;
 
-  constructor(props: { rest: JiraRestReader }) {
-    this.rest = props.rest;
+  constructor(props: z.input<typeof httpJiraFieldContextsPropsSchema>) {
+    this.rest = httpJiraFieldContextsPropsSchema.parse(props).rest;
   }
 
-  async applicationOf(props: {
+  async scopeOf(props: {
     fieldId: string;
     projectId: string | undefined;
-  }): Promise<JiraFieldApplication> {
-    const mappings = await this.told(
+  }): Promise<JiraFieldScope> {
+    const mappings = await this.everyUnlessWithheld(
       `/field/${encodeURIComponent(props.fieldId)}/context/projectmapping`,
       jiraContextMappingSchema,
     );
@@ -70,7 +76,7 @@ export class HttpJiraFieldContexts implements JiraFieldContexts {
     fieldId: string;
     contextId: string;
   }): Promise<string[]> {
-    const options = await this.told(
+    const options = await this.everyUnlessWithheld(
       `/field/${encodeURIComponent(props.fieldId)}/context/${encodeURIComponent(props.contextId)}/option`,
       jiraFieldOptionSchema,
     );
@@ -79,11 +85,10 @@ export class HttpJiraFieldContexts implements JiraFieldContexts {
       .map(({ value }) => value);
   }
 
-  /** Null when Jira won't say. */
-  private async told<Schema extends Parameters<JiraRestReader['every']>[1]>(
-    path: string,
-    item: Schema,
-  ) {
+  /** Every value of a paged list, or null when Jira won't say. */
+  private async everyUnlessWithheld<
+    Schema extends Parameters<JiraRestReader['every']>[1],
+  >(path: string, item: Schema) {
     if (this.refused) {
       return null;
     }

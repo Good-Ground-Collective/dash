@@ -3,6 +3,7 @@ import {
   type MappableField,
   maxFollowedProjects,
   TrackerAccountUnsupportedError,
+  TrackerProjectUnreadableError,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
@@ -10,7 +11,6 @@ import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import { githubProjectFieldsDataSchema } from '#src/contracts/github-project-fields/github-project-fields-response.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { githubTrackerQueries } from '#src/contracts/github-tracker-queries.ts';
-import { GithubProjectUnreadableError } from '#src/errors.ts';
 import {
   AppGithubGraphql,
   type GithubGraphql,
@@ -21,6 +21,9 @@ import {
   type ProjectsTokenGraphql,
 } from '#src/services/github-graphql/projects-token-graphql.ts';
 import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
+
+/** GitHub answers a deleted or hidden Project with these, which leave its node null. */
+const unreadableProjectErrors = new Set(['NOT_FOUND', 'FORBIDDEN']);
 
 const githubProjectFieldsPropsSchema = githubAppConfigSchema
   .pick({ appId: true, privateKey: true })
@@ -89,10 +92,14 @@ export class GithubProjectFields implements CustomFieldReader {
       await props.call({
         query: githubTrackerQueries.projectFields,
         variables: { projectId: props.projectId },
+        tolerate: unreadableProjectErrors,
       }),
     );
     if (node === null) {
-      throw new GithubProjectUnreadableError({ projectId: props.projectId });
+      throw new TrackerProjectUnreadableError({
+        provider: 'github',
+        projectId: props.projectId,
+      });
     }
     return node.fields;
   }

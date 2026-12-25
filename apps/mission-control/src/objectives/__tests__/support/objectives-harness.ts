@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-memory-artifact-comments.ts';
 import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
 import { InMemoryArtifactTickets } from '#src/artifacts/__tests__/support/tickets/in-memory-artifact-tickets.ts';
@@ -37,6 +39,10 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
+const objectivesHarnessPropsSchema = z.object({
+  fieldMapping: z.custom<FieldMappingFields>().optional(),
+});
+
 /**
  * The objectives module over in-memory rows and overlays and a fake provider tracker, with
  * Ada's owned acme connection added. A `session=<user id>` cookie signs that person in.
@@ -64,7 +70,8 @@ export class ObjectivesHarness {
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
 
-  constructor(props: { fieldMapping?: FieldMappingFields } = {}) {
+  constructor(props: z.input<typeof objectivesHarnessPropsSchema> = {}) {
+    const { fieldMapping } = objectivesHarnessPropsSchema.parse(props);
     const reporter = {
       principalId: agentId,
       ownerUserId: adaId,
@@ -75,7 +82,7 @@ export class ObjectivesHarness {
     this.agentQuestions.knowReporter(reporter);
     this.module = new ObjectivesModule({
       fieldMapping:
-        props.fieldMapping ?? new TrackedFieldMappingFields({ sources: [] }),
+        fieldMapping ?? new TrackedFieldMappingFields({ sources: [] }),
       artifacts: this.artifactTickets,
       artifactComments: this.artifactComments,
       agentQuestions: this.agentQuestions,

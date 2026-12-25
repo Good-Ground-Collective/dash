@@ -1,4 +1,9 @@
-import type { MappableField } from '@dash/integrations-core';
+import {
+  BatchedWork,
+  type MappableField,
+  TrackerAccessRefusedError,
+  TrackerScopeNotFoundError,
+} from '@dash/integrations-core';
 import type { z } from 'zod';
 
 import type { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
@@ -9,6 +14,7 @@ import {
   jiraPrioritySchema,
   jiraProjectSchema,
 } from '#src/contracts/jira-field-responses.ts';
+import { JiraAccessRefusedError, JiraRequestFailedError } from '#src/errors.ts';
 import {
   HttpJiraFieldContexts,
   type JiraFieldContexts,
@@ -30,7 +36,9 @@ export interface JiraFieldLookup {
   engineerFields(): Promise<JiraEngineerFieldIds>;
   /**
    * The system Priority, the custom select fields, the system Due date and the custom date fields.
-   * With `spaceKey`, custom fields Jira says don't apply to that space are left out.
+   * With `spaceKey`, custom fields Jira says don't apply to that space are left out. A space the
+   * site doesn't have rejects with `TrackerScopeNotFoundError`, and refused credentials with
+   * `TrackerAccessRefusedError`.
    */
   mappableFields(props?: {
     spaceKey?: string | undefined;
@@ -60,6 +68,22 @@ export class HttpJiraFieldLookup implements JiraFieldLookup {
   async mappableFields(
     props: { spaceKey?: string | undefined } = {},
   ): Promise<MappableField[]> {
+    try {
+      return await this.readMappable(props);
+    } catch (error) {
+      if (error instanceof JiraAccessRefusedError) {
+        throw new TrackerAccessRefusedError({
+          provider: 'jira',
+          cause: error,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async readMappable(props: {
+    spaceKey?: string | undefined;
+  }): Promise<MappableField[]> {
     const fields = await this.list();
     const projectId =
       props.spaceKey === undefined
@@ -74,32 +98,21 @@ export class HttpJiraFieldLookup implements JiraFieldLookup {
           HttpJiraFieldLookup.isInScope({ field, projectId }),
       );
 
-    const mappable = await this.priorityFields(fields);
-    for (const field of customOfType('option')) {
-      mappable.push(
-        ...(await HttpJiraFieldLookup.selectField({
-          contexts,
-          field,
-          projectId,
-        })),
-      );
-    }
-    for (const { id, name } of fields.filter(
-      (field) => field.id === dueDateFieldId,
-    )) {
-      mappable.push({ id, name, kind: 'date', options: [] });
-    }
-    for (const field of customOfType('date')) {
-      const applies =
-        projectId === undefined ||
-        (await contexts.applicationOf({ fieldId: field.id, projectId }))
-          .applies;
-      if (applies) {
-        const { id, name } = field;
-        mappable.push({ id, name, kind: 'date', options: [] });
-      }
-    }
-    return mappable;
+    const priority = await this.priorityFields(fields);
+    const selects = await BatchedWork.map({
+      items: customOfType('option'),
+      work: (field) =>
+        HttpJiraFieldLookup.selectField({ contexts, field, projectId }),
+    });
+    const dueDates = fields
+      .filter((field) => field.id === dueDateFieldId)
+      .map((field) => HttpJiraFieldLookup.dateField(field));
+    const customDates = await BatchedWork.map({
+      items: customOfType('date'),
+      work: (field) =>
+        HttpJiraFieldLookup.customDateField({ contexts, field, projectId }),
+    });
+    return [...priority, ...selects.flat(), ...dueDates, ...customDates.flat()];
   }
 
   private async priorityFields(
@@ -124,11 +137,22 @@ export class HttpJiraFieldLookup implements JiraFieldLookup {
   }
 
   private async projectIdOf(spaceKey: string): Promise<string> {
-    const project = await this.rest.get(
-      `/project/${encodeURIComponent(spaceKey)}`,
-      jiraProjectSchema,
-    );
-    return project.id;
+    try {
+      const project = await this.rest.get(
+        `/project/${encodeURIComponent(spaceKey)}`,
+        jiraProjectSchema,
+      );
+      return project.id;
+    } catch (error) {
+      if (error instanceof JiraRequestFailedError && error.status === 404) {
+        throw new TrackerScopeNotFoundError({
+          provider: 'jira',
+          scope: spaceKey,
+          cause: error,
+        });
+      }
+      throw error;
+    }
   }
 
   private async list(): Promise<JiraField[]> {
@@ -142,7 +166,7 @@ export class HttpJiraFieldLookup implements JiraFieldLookup {
   }): Promise<MappableField[]> {
     const { contexts, projectId } = props;
     const { id, name } = props.field;
-    const { applies, contextId } = await contexts.applicationOf({
+    const { applies, contextId } = await contexts.scopeOf({
       fieldId: id,
       projectId,
     });
@@ -154,6 +178,22 @@ export class HttpJiraFieldLookup implements JiraFieldLookup {
         ? []
         : await contexts.optionsOf({ fieldId: id, contextId });
     return [{ id, name, kind: 'choice', options }];
+  }
+
+  private static async customDateField(props: {
+    contexts: JiraFieldContexts;
+    field: JiraField;
+    projectId: string | undefined;
+  }): Promise<MappableField[]> {
+    const { contexts, field, projectId } = props;
+    const applies =
+      projectId === undefined ||
+      (await contexts.scopeOf({ fieldId: field.id, projectId })).applies;
+    return applies ? [HttpJiraFieldLookup.dateField(field)] : [];
+  }
+
+  private static dateField({ id, name }: JiraField): MappableField {
+    return { id, name, kind: 'date', options: [] };
   }
 
   private static isInScope(props: {
