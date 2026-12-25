@@ -1,4 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
 
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import {
@@ -6,9 +15,23 @@ import {
   artifactOrigin,
   studioBench,
 } from '#src/auth/__tests__/support/service-account-owner.ts';
-import { PasskeyIdentity } from '#src/auth/__tests__/support/passkey-identity.ts';
+import { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
+import {
+  PasskeyIdentity,
+  passkeyWebOrigin,
+} from '#src/auth/__tests__/support/passkey-identity.ts';
 import { serviceAccountListSchema } from '#src/auth/contracts/service-account.ts';
 import { ApiKeyScopeError } from '#src/auth/errors.ts';
+import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
+import {
+  setupTokenTable,
+  userTable,
+} from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { BetterAuthIdentity } from '#src/auth/services/identity/identity.ts';
+import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
+import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 describe('first setup', () => {
   it('leaves the first person owning a workspace with the name they gave', async () => {
@@ -31,6 +54,110 @@ describe('first setup', () => {
         role: 'owner',
       }),
     ]);
+  });
+});
+
+const databaseUrl = inject('databaseUrl');
+let database: PostgresDatabase | undefined;
+
+class FirstSetup {
+  static database(): PostgresDatabase {
+    if (database === undefined) {
+      throw new TypeError('Set DASH_TEST_DATABASE_URL to run these tests');
+    }
+    return database;
+  }
+
+  static async person(): Promise<typeof userTable.$inferSelect> {
+    const [person] = await FirstSetup.database().orm.select().from(userTable);
+    if (person === undefined) {
+      throw new TypeError('Setup created no person');
+    }
+    return person;
+  }
+
+  /** Runs setup to the end against the test database. */
+  static async run(): Promise<Response> {
+    const identity = new BetterAuthIdentity({
+      storage: new DrizzleAuthStore({ database: FirstSetup.database() })
+        .storage,
+      secret: 'test-secret-that-is-at-least-32-characters',
+      baseUrl: 'http://localhost:3000',
+      webOrigin: passkeyWebOrigin,
+      trustedOrigins: [passkeyWebOrigin],
+      secureCookies: false,
+    });
+    const token = await identity.issueSetupToken();
+    const browser = new PasskeyBrowser({ identity, origin: passkeyWebOrigin });
+    return browser.setUp({
+      token: token ?? '',
+      workspaceName: 'Analytical Engines',
+    });
+  }
+}
+
+describe.skipIf(databaseUrl === null)('first setup in Postgres', () => {
+  beforeAll(async () => {
+    if (databaseUrl !== null) {
+      database = await MigratedTestDatabase.open({
+        serverUrl: databaseUrl,
+        name: 'dash_test_first_setup',
+      });
+    }
+  });
+  beforeEach(async () => {
+    await database?.orm.delete(workspaceTable);
+    await database?.orm.delete(userTable);
+    await database?.orm.delete(setupTokenTable);
+  });
+  afterAll(async () => {
+    await database?.close();
+  });
+
+  it('makes the first person the owner of the workspace they named', async () => {
+    const response = await FirstSetup.run();
+
+    expect(response.status).toBe(200);
+    const person = await FirstSetup.person();
+    const [workspace] = await FirstSetup.database()
+      .orm.select()
+      .from(workspaceTable);
+    const workspaces = new DrizzleWorkspaceRepository({
+      database: FirstSetup.database(),
+    });
+    expect(await workspaces.listForPerson({ userId: person.id })).toEqual([
+      {
+        id: workspace?.id,
+        name: 'Analytical Engines',
+        role: 'owner',
+        lastUsedAt: null,
+      },
+    ]);
+  });
+
+  it('creates neither the person nor the workspace when the membership fails', async () => {
+    await FirstSetup.database().orm.execute(
+      sql`alter table workspace_member add constraint refuse_members check (false) not valid`,
+    );
+
+    try {
+      const response = await FirstSetup.run();
+
+      expect(response.ok).toBe(false);
+      expect(await FirstSetup.database().orm.select().from(userTable)).toEqual(
+        [],
+      );
+      expect(
+        await FirstSetup.database().orm.select().from(workspaceTable),
+      ).toEqual([]);
+      expect(
+        await FirstSetup.database().orm.select().from(setupTokenTable),
+      ).toHaveLength(1);
+    } finally {
+      await FirstSetup.database().orm.execute(
+        sql`alter table workspace_member drop constraint refuse_members`,
+      );
+    }
   });
 });
 

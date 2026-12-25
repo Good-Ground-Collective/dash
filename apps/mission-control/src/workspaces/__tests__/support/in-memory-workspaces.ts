@@ -2,7 +2,10 @@ import type {
   PersonWorkspace,
   WorkspaceMembership,
 } from '#src/workspaces/contracts/workspace.ts';
-import type { WorkspaceRole } from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
+import {
+  type WorkspaceRole,
+  workspaceRoleSchema,
+} from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
 import { WorkspaceMemberExistsError } from '#src/workspaces/errors.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
@@ -39,10 +42,14 @@ export class InMemoryWorkspaces implements WorkspaceRepository {
     this.members.push({
       workspaceId: workspace.id,
       userId: props.ownerUserId,
-      role: 'owner',
+      role: workspaceRoleSchema.enum.owner,
       lastUsedAt: null,
     });
-    return { ...workspace, role: 'owner', lastUsedAt: null };
+    return {
+      ...workspace,
+      role: workspaceRoleSchema.enum.owner,
+      lastUsedAt: null,
+    };
   }
 
   async addMember(props: {

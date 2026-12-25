@@ -16,7 +16,10 @@ export interface FirstWorkspace {
   }): Promise<void>;
 }
 
-/** The first person's workspace, written through Better Auth's adapter so it commits with them or not at all. */
+/**
+ * The first person's workspace, written through Better Auth's adapter so it commits with them or not at all.
+ * `WorkspaceRepository.create` writes the same rows outside setup, so the two must change together.
+ */
 export class AdapterFirstWorkspace implements FirstWorkspace {
   readonly schema: BetterAuthPluginDBSchema = {
     workspace: {

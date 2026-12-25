@@ -10,6 +10,10 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import {
+  type WorkspaceRole,
+  workspaceRoleSchema,
+} from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
 
 /** A group of people, and what they own together. */
 export const workspaceTable = pgTable('workspace', {
@@ -34,7 +38,10 @@ export const workspaceMemberTable = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
-    role: text('role', { enum: ['owner', 'member'] }).notNull(),
+    role: text('role', {
+      // SAFETY: The Zod enum is declared with a nonempty literal list.
+      enum: workspaceRoleSchema.options as [WorkspaceRole, ...WorkspaceRole[]],
+    }).notNull(),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

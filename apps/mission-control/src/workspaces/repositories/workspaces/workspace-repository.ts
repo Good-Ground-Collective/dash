@@ -5,7 +5,10 @@ import type {
   PersonWorkspace,
   WorkspaceMembership,
 } from '#src/workspaces/contracts/workspace.ts';
-import type { WorkspaceRole } from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
+import {
+  type WorkspaceRole,
+  workspaceRoleSchema,
+} from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
 import {
   WorkspaceMemberExistsError,
   WorkspaceStoreWriteError,
@@ -112,9 +115,13 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
       await transaction.insert(workspaceMemberTable).values({
         workspaceId: workspace.id,
         userId: props.ownerUserId,
-        role: 'owner',
+        role: workspaceRoleSchema.enum.owner,
       });
-      return { ...workspace, role: 'owner', lastUsedAt: null };
+      return {
+        ...workspace,
+        role: workspaceRoleSchema.enum.owner,
+        lastUsedAt: null,
+      };
     });
   }
 
