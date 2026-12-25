@@ -4,13 +4,19 @@
  * applies across scopes.
  */
 export class FieldMappingScopes {
-  /** Whether the provider's scopes are Jira spaces rather than GitHub logins. */
   static isJiraSpace(provider: string): boolean {
     return provider === 'jira';
   }
 
   /** Whether two spellings name one scope, since neither logins nor space keys differ by case. */
   static isSame(left: string, right: string): boolean {
-    return left.toLowerCase() === right.toLowerCase();
+    return (
+      FieldMappingScopes.canonical(left) === FieldMappingScopes.canonical(right)
+    );
+  }
+
+  /** The one spelling priority values are stored under, so case never splits a value in two. */
+  static canonical(scopeNodeId: string): string {
+    return scopeNodeId.toLowerCase();
   }
 }

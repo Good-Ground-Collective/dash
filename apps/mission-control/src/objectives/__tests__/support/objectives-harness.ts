@@ -127,7 +127,7 @@ export class ObjectivesHarness {
       orphans: this.orphans,
       settings: new InMemoryObjectivesSettings(),
       statusStages: this.statusStages,
-      fieldMappingChoices: this.fieldMappings,
+      fieldMappingRepository: this.fieldMappings,
       liveEvents: this.liveEvents,
     });
   }

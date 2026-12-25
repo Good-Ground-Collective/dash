@@ -12,7 +12,10 @@ import type { FieldMappingChangeAnnouncer } from '#src/objectives/services/field
 /** How a person's GitHub organizations and Jira spaces map priority and due date. */
 export interface FieldMappingSettings {
   list(props: { userId: string }): Promise<FieldMappings>;
-  /** Chooses a field, or the priority a value stands for. Throws `FieldMappingNotFoundError` for a scope or value that is not the person's. */
+  /**
+   * Chooses a field, or the priority a value stands for. Throws `FieldMappingNotFoundError` for a
+   * scope or value that is not the person's.
+   */
   change(
     props: FieldMappingChange & { userId: string },
   ): Promise<FieldMappings>;
@@ -46,17 +49,17 @@ export class StoredFieldMappingSettings implements FieldMappingSettings {
       props.setting === 'field'
         ? await this.fieldMappings.setChoice(props)
         : await this.fieldMappings.setValue(props);
-    return this.answer({ ...props, changed });
+    return this.announceAndList({ ...props, changed });
   }
 
   async reset(
     props: FieldMappingTarget & { userId: string },
   ): Promise<FieldMappings> {
     const changed = await this.fieldMappings.reset(props);
-    return this.answer({ ...props, changed });
+    return this.announceAndList({ ...props, changed });
   }
 
-  private async answer(props: {
+  private async announceAndList(props: {
     userId: string;
     connectionId: string;
     scopeNodeId: string;

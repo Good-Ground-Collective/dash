@@ -14,7 +14,11 @@ import type { Transaction } from '#src/platform/services/database/database.ts';
 const jiraPriority: MappedField = { id: 'priority', name: 'Priority' };
 const jiraDueDate: MappedField = { id: 'duedate', name: 'Due date' };
 
-/** Which fields a read takes a ticket's priority and due date from. */
+/**
+ * Which fields a read takes a ticket's priority and due date from. It answers for tickets only:
+ * epic and initiative reads do not use it and keep their own reads (GitHub's Project "Priority"
+ * and "Target date" fields, and Jira's own fields).
+ */
 export interface ScopeFields {
   /** Null on GitHub with no choice, where priority comes from the issue's `P1`–`P3` labels. */
   priorityField: MappedField | null;
@@ -42,8 +46,11 @@ const storedFieldMappingResolverPropsSchema = z.object({
 });
 
 /**
- * Answers from the stored choices. Each scope stands alone: one with no choice keeps what its
- * tracker's reads do by default, whatever other scopes chose.
+ * Answers from the stored choices. Each scope stands alone, whatever other scopes chose. With no
+ * choice, GitHub priority comes from the issue's `P1`–`P3` labels and there is no due date. Jira
+ * reads the system Priority and Due date, ranking the Priority by Dash's default rule
+ * (`PriorityDefaults`). That is deliberately wider than the current Jira read: Urgent, Critical
+ * and `P1`–`P3` prefixed names also get a priority.
  */
 export class StoredFieldMappingResolver implements FieldMappingResolver {
   private readonly fieldMappings: Pick<

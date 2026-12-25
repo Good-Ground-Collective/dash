@@ -28,7 +28,10 @@ import type {
  * changing nothing, when the scope or value it names is not one of that person's.
  */
 export interface FieldMappingRepository {
-  /** Remembers the priority values a read met, with what the default rule gives each. A value already known keeps what its owner chose. Inside `transaction` when one is given. */
+  /**
+   * Remembers the priority values a read met, with what the default rule gives each. A value
+   * already known keeps what its owner chose. Inside `transaction` when one is given.
+   */
   recordSeen(props: {
     connectionId: string;
     values: readonly SeenPriorityValue[];
@@ -39,7 +42,10 @@ export interface FieldMappingRepository {
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<FieldChoice[]>;
-  /** The priorities the connection's owner chose for values, read inside `transaction` when one is given. */
+  /**
+   * The priorities the connection's owner chose for values, read inside `transaction` when one
+   * is given.
+   */
   overridesOf(props: {
     connectionId: string;
     transaction?: Transaction | undefined;
@@ -78,16 +84,20 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
     transaction?: Transaction | undefined;
   }): Promise<void> {
     const distinct = new Map(
-      props.values.map(({ scopeNodeId, fieldId, rawValue }) => [
-        JSON.stringify([scopeNodeId, fieldId, rawValue]),
-        {
-          connectionId: props.connectionId,
-          scopeNodeId,
-          fieldId,
-          rawValue,
-          defaultPriority: PriorityDefaults.of(rawValue),
-        },
-      ]),
+      props.values.map((value) => {
+        const scopeNodeId = FieldMappingScopes.canonical(value.scopeNodeId);
+        const { fieldId, rawValue } = value;
+        return [
+          JSON.stringify([scopeNodeId, fieldId, rawValue]),
+          {
+            connectionId: props.connectionId,
+            scopeNodeId,
+            fieldId,
+            rawValue,
+            defaultPriority: PriorityDefaults.of(rawValue),
+          },
+        ];
+      }),
     );
     if (distinct.size === 0) {
       return;
@@ -258,7 +268,10 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
       .where(
         and(
           eq(trackerPriorityValueTable.connectionId, props.connectionId),
-          eq(trackerPriorityValueTable.scopeNodeId, props.scopeNodeId),
+          eq(
+            trackerPriorityValueTable.scopeNodeId,
+            FieldMappingScopes.canonical(props.scopeNodeId),
+          ),
           eq(trackerPriorityValueTable.fieldId, props.fieldId),
           eq(trackerPriorityValueTable.rawValue, props.rawValue),
         ),

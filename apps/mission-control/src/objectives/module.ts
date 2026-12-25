@@ -86,7 +86,7 @@ const objectivesModulePropsSchema = z.object({
     .describe(
       'The statuses each tracker has reported and the stages their owners chose for them.',
     ),
-  fieldMappingChoices: z
+  fieldMappingRepository: z
     .custom<FieldMappingRepository>()
     .describe(
       'The priority and due date fields and values chosen for each organization and space.',
@@ -256,7 +256,7 @@ export class ObjectivesModule
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
       statusStages: new DrizzleStatusStageRepository(props),
-      fieldMappingChoices: new DrizzleFieldMappingRepository({ database }),
+      fieldMappingRepository: new DrizzleFieldMappingRepository({ database }),
       artifacts: new DrizzleArtifactTickets({ database }),
       artifactComments: new DrizzleArtifactComments({ database }),
       agentQuestions: new DrizzleAgentQuestionTickets({ database }),
@@ -270,7 +270,7 @@ export class ObjectivesModule
     return new FieldMappingRoutes({
       fields: props.fieldMapping,
       settings: new StoredFieldMappingSettings({
-        fieldMappings: props.fieldMappingChoices,
+        fieldMappings: props.fieldMappingRepository,
         announcer: new LiveFieldMappingChangeAnnouncer({
           liveEvents: props.liveEvents,
         }),

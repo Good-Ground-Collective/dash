@@ -25,7 +25,7 @@ export const nbnd = {
   scopeNodeId: 'NBND',
 };
 export const severity = { id: 'Severity', name: 'Severity' };
-export const sev = {
+export const seenValues = {
   high: { scopeNodeId: 'acme', fieldId: severity.id, rawValue: 'High' },
 };
 
@@ -82,11 +82,13 @@ export class StoredFieldMappings {
   async see(...rawValues: string[]): Promise<void> {
     await this.repository().recordSeen({
       connectionId: ownedId,
-      values: rawValues.map((rawValue) => ({ ...sev.high, rawValue })),
+      values: rawValues.map((rawValue) => ({ ...seenValues.high, rawValue })),
     });
   }
 
-  /** What reads of each followed Project’s tickets resolve High to, asked by the Project’s owner. */
+  /**
+   * What reads of each followed Project’s tickets resolve High to, asked by the Project’s owner.
+   */
   async highByProject() {
     const fieldsOf = await new StoredFieldMappingResolver({
       fieldMappings: this.repository(),

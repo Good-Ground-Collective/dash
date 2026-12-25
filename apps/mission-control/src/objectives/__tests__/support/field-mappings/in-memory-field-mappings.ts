@@ -12,6 +12,7 @@ import type {
   PriorityValue,
   SeenPriorityValue,
 } from '#src/objectives/contracts/field-mapping.ts';
+import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
 import type { FieldMappingRepository } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
 
@@ -27,6 +28,8 @@ const inMemoryFieldMappingsPropsSchema = z.object({
  * `follows`.
  */
 export class InMemoryFieldMappings implements FieldMappingRepository {
+  /** The site address of each Jira connection that has a credential. */
+  readonly sites = new Map<string, string>();
   private readonly choices = new Map<
     string,
     FieldChoice & { connectionId: string }
@@ -43,7 +46,11 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     values: readonly SeenPriorityValue[];
   }): Promise<void> {
     for (const value of props.values) {
-      const seen = { ...value, connectionId: props.connectionId };
+      const seen = {
+        ...value,
+        scopeNodeId: FieldMappingScopes.canonical(value.scopeNodeId),
+        connectionId: props.connectionId,
+      };
       if (this.held(seen) === undefined) {
         this.values.push({
           ...seen,
@@ -81,7 +88,10 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
           return {
             ...scope,
             provider,
-            title: provider === 'jira' ? account.login : scopeNodeId,
+            title:
+              provider === 'jira'
+                ? (this.sites.get(connectionId) ?? account.login)
+                : scopeNodeId,
             account: account.login,
             priorityField,
             dueDateField: this.chosen({ ...scope, kind: 'due_date' }),
@@ -89,7 +99,7 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
               .filter(
                 (value) =>
                   value.connectionId === connectionId &&
-                  value.scopeNodeId === scopeNodeId &&
+                  FieldMappingScopes.isSame(value.scopeNodeId, scopeNodeId) &&
                   value.fieldId === priorityField?.id,
               )
               .map(({ rawValue, defaultPriority, overridePriority }) => ({
@@ -107,16 +117,15 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
       userId: string;
     },
   ): Promise<boolean> {
-    if (!(await this.owns(props))) {
+    const scopeNodeId = await this.listedScope(props);
+    if (scopeNodeId === undefined) {
       return false;
     }
-    const { connectionId, scopeNodeId, kind, field } = props;
-    this.choices.set(InMemoryFieldMappings.key(props), {
-      connectionId,
-      scopeNodeId,
-      kind,
-      field,
-    });
+    const { connectionId, kind, field } = props;
+    this.choices.set(
+      InMemoryFieldMappings.key({ connectionId, scopeNodeId, kind }),
+      { connectionId, scopeNodeId, kind, field },
+    );
     return true;
   }
 
@@ -126,7 +135,7 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     },
   ): Promise<boolean> {
     const value = this.held(props);
-    if (!(await this.owns(props)) || value === undefined) {
+    if ((await this.listedScope(props)) === undefined || value === undefined) {
       return false;
     }
     value.overridePriority = props.priority;
@@ -136,11 +145,12 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
   async reset(
     props: FieldMappingTarget & { userId: string },
   ): Promise<boolean> {
-    if (!(await this.owns(props))) {
+    const scopeNodeId = await this.listedScope(props);
+    if (scopeNodeId === undefined) {
       return false;
     }
     if (props.setting === 'field') {
-      this.choices.delete(InMemoryFieldMappings.key(props));
+      this.choices.delete(InMemoryFieldMappings.key({ ...props, scopeNodeId }));
       return true;
     }
     const value = this.held(props);
@@ -151,17 +161,18 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     return true;
   }
 
-  private async owns(props: {
+  /** The person's scope as it is listed, however `scopeNodeId` spells it. */
+  private async listedScope(props: {
     userId: string;
     connectionId: string;
     scopeNodeId: string;
-  }): Promise<boolean> {
+  }): Promise<string | undefined> {
     const mappings = await this.listFor(props);
-    return mappings.some(
+    return mappings.find(
       (mapping) =>
         mapping.connectionId === props.connectionId &&
-        mapping.scopeNodeId === props.scopeNodeId,
-    );
+        FieldMappingScopes.isSame(mapping.scopeNodeId, props.scopeNodeId),
+    )?.scopeNodeId;
   }
 
   private scopesOf(props: {
@@ -172,7 +183,10 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
       this.props.records.syncs.get(props.connectionId)?.records.tickets ?? [];
     const scopes =
       props.provider === 'jira'
-        ? tickets.flatMap(({ url }) => url.match(/\w+(?=-\d+$)/u) ?? [])
+        ? tickets.flatMap(
+            ({ url }) =>
+              /\/browse\/(?<key>\w+)-\d+/u.exec(url)?.groups?.['key'] ?? [],
+          )
         : (this.props.follows.rows.get(props.connectionId) ?? []).map(
             ({ owner }) => owner,
           );
@@ -186,7 +200,13 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     scopeNodeId: string;
     kind: FieldMappingKind;
   }) {
-    return this.choices.get(InMemoryFieldMappings.key(props))?.field ?? null;
+    const choice = [...this.choices.values()].find(
+      (held) =>
+        held.connectionId === props.connectionId &&
+        held.kind === props.kind &&
+        FieldMappingScopes.isSame(held.scopeNodeId, props.scopeNodeId),
+    );
+    return choice?.field ?? null;
   }
 
   private held(
@@ -195,7 +215,7 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     return this.values.find(
       (value) =>
         value.connectionId === props.connectionId &&
-        value.scopeNodeId === props.scopeNodeId &&
+        FieldMappingScopes.isSame(value.scopeNodeId, props.scopeNodeId) &&
         value.fieldId === props.fieldId &&
         value.rawValue === props.rawValue,
     );

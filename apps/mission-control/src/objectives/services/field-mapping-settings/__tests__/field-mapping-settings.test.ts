@@ -77,6 +77,32 @@ describe('StoredFieldMappingSettings', () => {
     expect(events).toEqual([synced, synced, synced]);
   });
 
+  it('takes a change to a scope spelled in another case', async () => {
+    const under = new SettingsUnderTest();
+    const { settings } = under;
+    const shouted = { userId: adaId, scopeNodeId: 'ACME' };
+    await under.seeHigh();
+
+    await settings.change({
+      ...target,
+      ...shouted,
+      field: { id: 'Severity', name: 'Severity' },
+    });
+    const { mappings } = await settings.change({
+      ...highValue,
+      ...shouted,
+      priority: 'P3',
+    });
+
+    expect(mappings).toMatchObject([
+      {
+        scopeNodeId: 'acme',
+        priorityField: { id: 'Severity' },
+        values: [{ rawValue: 'High', overridePriority: 'P3' }],
+      },
+    ]);
+  });
+
   it('refuses another person’s scope and tells nobody', async () => {
     const { settings, events } = new SettingsUnderTest();
 

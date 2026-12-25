@@ -19,7 +19,7 @@ import {
   acme,
   nbnd,
   severity,
-  sev,
+  seenValues,
   StoredFieldMappings,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import {
@@ -135,7 +135,7 @@ describe.skipIf(databaseUrl === null)('priority values', () => {
       { rawValue: 'Someday', defaultPriority: null, overridePriority: null },
     ]);
     expect(await repository.overridesOf({ connectionId: ownedId })).toEqual([
-      { ...sev.high, priority: 'none' },
+      { ...seenValues.high, priority: 'none' },
     ]);
   });
 
@@ -156,6 +156,34 @@ describe.skipIf(databaseUrl === null)('priority values', () => {
 
     await repository.reset({ ...acme, setting: 'field', kind: 'priority' });
     expect(await repository.choicesOf({ connectionId: ownedId })).toEqual([]);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('a scope spelled in another case', () => {
+  it('keeps one value, open to change, however a read spells its scope', async () => {
+    const repository = stored.repository();
+    const value = { fieldId: severity.id, rawValue: 'High' };
+    const seeAs = (scopeNodeId: string) =>
+      repository.recordSeen({
+        connectionId: ownedId,
+        values: [{ ...value, scopeNodeId }],
+      });
+    const listedValues = async () =>
+      (await repository.listFor({ userId: adaId }))[0]?.values;
+    const change = { ...acme, ...value, setting: 'value' } as const;
+    await stored.chooseSeverity();
+    await seeAs('ACME');
+
+    expect(await repository.setValue({ ...change, priority: 'P3' })).toBe(true);
+    await seeAs('acme');
+    expect(await listedValues()).toEqual([
+      { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'P3' },
+    ]);
+
+    expect(await repository.reset(change)).toBe(true);
+    expect(await listedValues()).toEqual([
+      { rawValue: 'High', defaultPriority: 'P1', overridePriority: null },
+    ]);
   });
 });
 
