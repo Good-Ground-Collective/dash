@@ -49,8 +49,11 @@ export interface AgentSessionRepository {
     source: string;
     text: string;
   }): Promise<AgentSessionState | null>;
-  /** Every row of each session where the session or any subagent was updated at or after `since`, oldest first. A session is its `(reportedBy, sessionId)`. */
-  listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]>;
+  /** Every row of each of the workspace's sessions where the session or any subagent was updated at or after `since`, oldest first. A session is its `(reportedBy, sessionId)`. */
+  listUpdatedSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<AgentSessionState[]>;
   /** The sessions reported through the bench's key, updated at or after `since` and not lost, that have reported the plugin version their hooks run, most recently updated first. Only a session's own row counts, not its subagents'. */
   listPluginsOnBench(props: {
     benchId: string;
@@ -114,7 +117,10 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     return row === undefined ? null : AgentSessionRows.state(row);
   }
 
-  async listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]> {
+  async listUpdatedSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<AgentSessionState[]> {
     const orm = this.database.orm;
     const updated = orm
       .selectDistinct({
@@ -122,13 +128,21 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
         sessionId: agentSessionTable.sessionId,
       })
       .from(agentSessionTable)
-      .where(gte(agentSessionTable.updatedAt, props.since));
+      .where(
+        and(
+          eq(agentSessionTable.workspaceId, props.workspaceId),
+          gte(agentSessionTable.updatedAt, props.since),
+        ),
+      );
 
     const rows = await orm
       .select()
       .from(agentSessionTable)
       .where(
-        sql`(${agentSessionTable.reportedBy}, ${agentSessionTable.sessionId}) in ${updated}`,
+        and(
+          eq(agentSessionTable.workspaceId, props.workspaceId),
+          sql`(${agentSessionTable.reportedBy}, ${agentSessionTable.sessionId}) in ${updated}`,
+        ),
       )
       .orderBy(
         asc(agentSessionTable.startedAt),

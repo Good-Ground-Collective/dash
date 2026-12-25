@@ -194,6 +194,7 @@
 <ThemeRoot
   saved={data.appearance}
   viewer={data.viewer}
+  workspaces={data.workspaces}
   build={data.build}
   sidebar={data.sidebar}
 >

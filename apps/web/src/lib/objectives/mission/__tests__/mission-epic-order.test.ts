@@ -47,7 +47,7 @@ describe('ObjectiveMission epic order', () => {
       Launch.mission().epicOrder.map(({ key, label }) => [key, label]),
     ).toEqual([
       ['10', 'Done'],
-      ['11', 'Now'],
+      ['11', 'Now · Wave 1 of 2'],
       ['12', 'Next'],
       ['13', 'Later'],
       ['99', 'Later'],
@@ -96,10 +96,10 @@ describe('ObjectiveMission over an initiative', () => {
   it('expands only the Now epic to its own waves', () => {
     const [done, now, next, later, unknown] = Launch.mission().epicOrder;
 
-    expect(now?.waves.map(({ number, label }) => [number, label])).toEqual([
-      [0, 'Done'],
-      [1, 'Now'],
-      [2, 'Blocked'],
+    expect(now?.waves.map(({ title, label }) => [title, label])).toEqual([
+      ['Done', '1 ticket'],
+      ['Wave 1', 'Now · 0 of 1'],
+      ['Wave 2', 'Blocked · 0 of 1'],
     ]);
     expect(
       [done, next, later, unknown].map((row) => row?.waves.length),
@@ -159,7 +159,7 @@ describe('ObjectiveMission epic order with qualified epic ids', () => {
       Qualified.mission().epicOrder.map(({ key, label }) => [key, label]),
     ).toEqual([
       ['10', 'Done'],
-      ['11', 'Now'],
+      ['11', 'Now · Wave 1 of 2'],
       ['12', 'Next'],
       ['13', 'Later'],
       ['Acme/Web#99', 'Later'],
@@ -171,7 +171,7 @@ describe('ObjectiveMission epic order with qualified epic ids', () => {
 
     expect(done).toMatchObject({ total: 2, detail: '2 of 2 done' });
     expect(now).toMatchObject({ total: 3, detail: '1 of 3 done' });
-    expect(now?.waves.map(({ number }) => number)).toEqual([0, 1, 2]);
+    expect(now?.waves.map(({ number }) => number)).toEqual([null, 1, 2]);
   });
 
   it('shows an epic of another repository as an untitled row named by its repository', () => {
@@ -199,7 +199,7 @@ describe('ObjectiveMission epic order with qualified epic ids', () => {
       rows.slice(0, 2).map(({ id, label, total }) => [id, label, total]),
     ).toEqual([
       ['E_b', 'Later', 0],
-      ['E_a', 'Now', 3],
+      ['E_a', 'Now · Wave 1 of 2', 3],
     ]);
   });
 });
@@ -228,7 +228,7 @@ describe('ObjectiveMission epic order edge cases', () => {
         .map(({ id, label, total }) => [id, label, total]),
     ).toEqual([
       ['E_a', 'Later', 0],
-      ['E_b', 'Now', 3],
+      ['E_b', 'Now · Wave 1 of 2', 3],
     ]);
     expect(new Set(rows.map(({ id }) => id)).size).toBe(rows.length);
   });
@@ -240,7 +240,7 @@ describe('ObjectiveMission epic order edge cases', () => {
     }).epicOrder;
 
     expect(rows.find(({ id }) => id === 'E_a')).toMatchObject({
-      label: 'Now',
+      label: 'Now · Wave 1 of 2',
       total: 3,
     });
     expect(rows.find(({ id }) => id === 'E_b')).toMatchObject({
@@ -266,7 +266,7 @@ describe('ObjectiveMission epics without tickets', () => {
     }).epicOrder;
 
     expect(rows.map(({ key, label }) => [key, label])).toEqual([
-      ['11', 'Now'],
+      ['11', 'Now · Wave 1 of 2'],
       ['14', 'Later'],
       ['12', 'Next'],
       ['10', 'Done'],

@@ -1,7 +1,11 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { z } from 'zod';
 
-import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import {
+  AgentHeartbeatFixtures,
+  everyFoundingSessionFilter,
+} from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
@@ -67,6 +71,7 @@ export class WatchdogScenario {
       reporterName: 'seth-laptop',
       benchId: 'studio-mac',
       reportedBy,
+      workspaceId: foundingWorkspaceId,
       hue: 'blue',
       message: AgentHeartbeatFixtures.message(payload),
     });
@@ -84,8 +89,18 @@ export class WatchdogScenario {
     });
   }
 
+  /** When the first session row's liveness last changed. */
+  async livenessChangedAt(): Promise<string | undefined> {
+    const [state] = await this.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
+    return state?.livenessChangedAt;
+  }
+
   async liveness(): Promise<string[]> {
-    const states = await this.records.listUpdatedSince({ since: new Date(0) });
+    const states = await this.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     return states.map((state) => state.liveness);
   }
 }

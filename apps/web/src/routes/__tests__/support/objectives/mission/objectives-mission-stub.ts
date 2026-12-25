@@ -5,6 +5,7 @@ import {
   type StubMissionBuckets,
   type StubMissionItem,
 } from './mission-stub-items.ts';
+import { PlannedWaveStubItems } from './planned-wave-stub-items.ts';
 
 /** The session whose Needs you question the `waiting` mission is about. */
 export const missionSessionId = 'a3f9c2d1-7b4e-4c58-9d20-5e1f8b6a0c47';
@@ -23,6 +24,9 @@ const scenarioSchema = z.enum([
   'unlisted',
   'complete',
   'initiative',
+  'planned',
+  'initiative-planned',
+  'initiative-between',
 ]);
 
 interface MissionStubReply {
@@ -35,10 +39,18 @@ type MissionScenario = z.infer<typeof scenarioSchema>;
 const epic = { id: '41', title: 'Sync queue' };
 
 /**
- * The mission `ObjectivesStub` serves over the Sign-in with passkeys epic. `POST /objectives/__stub/mission?name=`
- * picks `none`, `running`, `stale` (the running mission, last reported four minutes ago), `waiting` (a held pull request waits on you, with the wave boundary question open from
- * its session) `unlisted` (the `waiting` mission plus an item whose action Dash has no words for, with a 183-character `owner/repo#n` id from another repository) or `complete`. `initiative` instead runs a mission over the Public launch initiative, and the epic then has none. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
- * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST /objectives/__stub/mission-stop-delivered` marks it delivered, and `POST /objectives/__stub/mission-stop-expired` marks it expired.
+ * The mission `ObjectivesStub` serves over the Sign-in with passkeys epic. `POST
+ * /objectives/__stub/mission?name=` picks `none`, `running`, `stale` (the running mission, last
+ * reported four minutes ago), `waiting` (a held pull request waits on you, with the wave boundary
+ * question open from its session) `unlisted` (the `waiting` mission plus an item whose action Dash
+ * has no words for, with a 183-character `owner/repo#n` id from another repository) or `complete`.
+ * `initiative` instead runs a mission over the Public launch initiative, and the epic then has
+ * none. `planned` and `initiative-planned` are the `running` and `initiative` missions with each
+ * ticket's planned wave, and `initiative-between` is the `initiative` mission with no epic in
+ * flight. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
+ * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST
+ * /objectives/__stub/mission-stop-delivered` marks it delivered, and `POST
+ * /objectives/__stub/mission-stop-expired` marks it expired.
  */
 export class ObjectivesMissionStub {
   private scenario: MissionScenario = 'none';
@@ -107,7 +119,7 @@ export class ObjectivesMissionStub {
   }
 
   private missionFor(id: string) {
-    const initiative = this.scenario === 'initiative';
+    const initiative = this.overInitiative();
     if (id === missionInitiativeId) return initiative ? this.mission() : null;
     return id === missionEpicId && !initiative ? this.mission() : null;
   }
@@ -134,12 +146,26 @@ export class ObjectivesMissionStub {
     };
   }
 
+  private overInitiative(): boolean {
+    return this.scenario.startsWith('initiative');
+  }
+
+  private epicInFlight(): string | null {
+    const none = ['complete', 'initiative-between'].includes(this.scenario);
+    const current = this.overInitiative() ? '10' : epic.id;
+    return none ? null : current;
+  }
+
   private mission() {
     if (this.scenario === 'none') return null;
-    const initiative = this.scenario === 'initiative';
-    const buckets = initiative
+    const initiative = this.overInitiative();
+    const unplanned = initiative
       ? MissionStubItems.initiative()
       : ObjectivesMissionStub.buckets(this.scenario);
+    const buckets =
+      this.scenario === 'planned' || this.scenario === 'initiative-planned'
+        ? PlannedWaveStubItems.of(unplanned)
+        : unplanned;
     const complete = this.scenario === 'complete';
     const reportAge = this.scenario === 'stale' ? 4 * 60_000 : 60_000;
     return {
@@ -161,7 +187,7 @@ export class ObjectivesMissionStub {
         scope: initiative
           ? { kind: 'initiative', id: '1', title: 'Public launch' }
           : { kind: 'epic', ...epic },
-        epicInFlight: complete ? null : initiative ? '10' : epic.id,
+        epicInFlight: this.epicInFlight(),
         complete,
         next: ObjectivesMissionStub.next(this.scenario),
         counts: {
@@ -191,9 +217,11 @@ export class ObjectivesMissionStub {
   }
 
   private static next(scenario: MissionScenario): string[] {
-    if (scenario === 'running' || scenario === 'stale')
+    if (['running', 'stale', 'planned'].includes(scenario))
       return ['merge', 'remediate', 'start'];
-    if (scenario === 'initiative') return ['merge', 'start'];
+    if (scenario === 'initiative' || scenario === 'initiative-planned') {
+      return ['merge', 'start'];
+    }
     if (scenario === 'waiting') return [];
     return [];
   }

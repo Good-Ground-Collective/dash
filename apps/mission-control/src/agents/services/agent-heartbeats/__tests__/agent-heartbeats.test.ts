@@ -2,7 +2,10 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
-import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import {
+  AgentHeartbeatFixtures,
+  everyFoundingSessionFilter,
+} from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import { RecordedSessionSummaryRequests } from '#src/agents/__tests__/support/recorded-session-summary-requests.ts';
@@ -91,7 +94,7 @@ describe('CallerCheckedAgentHeartbeats carrying the caller hue', () => {
     });
 
     expect(
-      await records.listUpdatedSince({ since: new Date(0) }),
+      await records.listUpdatedSince(everyFoundingSessionFilter),
     ).toMatchObject([{ hue: 'rose' }]);
     expect(announced).toMatchObject([
       {

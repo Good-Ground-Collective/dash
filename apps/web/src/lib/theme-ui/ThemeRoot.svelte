@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { Viewer } from '#lib/api/mission-control.ts';
+  import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
   import {
     setThemeContext,
@@ -17,6 +18,7 @@
   let {
     saved,
     viewer,
+    workspaces,
     build,
     sidebar,
     children,
@@ -24,6 +26,7 @@
     /** The appearance the server rendered the page in. */
     saved: ThemePreference;
     viewer: Viewer | null;
+    workspaces: MyWorkspaces | null;
     build: BuildStamp;
     /** The sidebar the server rendered the page with. */
     sidebar: SidebarChoice;
@@ -58,6 +61,6 @@
   });
 </script>
 
-<Layout {viewer} {build} {sidebar}>
+<Layout {viewer} {workspaces} {build} {sidebar}>
   {@render children()}
 </Layout>

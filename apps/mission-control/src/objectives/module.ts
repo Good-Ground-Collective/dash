@@ -26,6 +26,12 @@ import {
   StoredObjectiveDependencyCycles,
 } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { FieldMappingRoutes } from '#src/objectives/exposures/field-mapping-routes/field-mapping-routes.ts';
+import {
+  DrizzleFieldMappingRepository,
+  type FieldMappingRepository,
+} from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
+import { LiveFieldMappingChangeAnnouncer } from '#src/objectives/services/field-mapping-change-announcer/field-mapping-change-announcer.ts';
+import { StoredFieldMappingSettings } from '#src/objectives/services/field-mapping-settings/field-mapping-settings.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
@@ -80,6 +86,11 @@ const objectivesModulePropsSchema = z.object({
     .describe(
       'The statuses each tracker has reported and the stages their owners chose for them.',
     ),
+  fieldMappingRepository: z
+    .custom<FieldMappingRepository>()
+    .describe(
+      'The priority and due date fields and values chosen for each organization and space.',
+    ),
   tracking: z
     .custom<ObjectiveTracking>()
     .describe(
@@ -109,8 +120,10 @@ const objectivesModulePropsSchema = z.object({
  * `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`,
  * `GET /objectives/:id/detail`, the resolve route for orphaned overlays, and `GET`/`PUT
  * /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE
- * /objectives/status-stages` for the stages a person gives their trackers' statuses, and `GET
- * /objectives/field-mapping/fields` for the fields a tracker offers to map.
+ * /objectives/status-stages` for the stages a person gives their trackers' statuses, `GET`/`PUT`/
+ * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
+ * and Jira space, and `GET /objectives/field-mapping/fields` for the fields a tracker offers to
+ * map.
  */
 export class ObjectivesModule
   implements
@@ -172,10 +185,7 @@ export class ObjectivesModule
       }),
       identity: props.identity,
     });
-    const fieldMappingRoutes = new FieldMappingRoutes({
-      fields: props.fieldMapping,
-      identity: props.identity,
-    });
+    const fieldMappingRoutes = ObjectivesModule.fieldMappingRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
       settingsRoutes.register(app);
@@ -231,9 +241,10 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * the orphaned overlays, each person's chosen filter and the stages chosen for statuses. It reads
-   * the artifacts, comments and questions of the person's agents from the same database, with
-   * thumbnails served from `config`'s artifact origin when there is one.
+   * the orphaned overlays, each person's chosen filter, the stages chosen for statuses and the
+   * priority and due date mapping. It reads the artifacts, comments and questions of the person's
+   * agents from the same database, with thumbnails served from `config`'s artifact origin when
+   * there is one.
    */
   static storedIn(props: {
     database: Database;
@@ -245,11 +256,27 @@ export class ObjectivesModule
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
       statusStages: new DrizzleStatusStageRepository(props),
+      fieldMappingRepository: new DrizzleFieldMappingRepository({ database }),
       artifacts: new DrizzleArtifactTickets({ database }),
       artifactComments: new DrizzleArtifactComments({ database }),
       agentQuestions: new DrizzleAgentQuestionTickets({ database }),
       thumbnailOrigin: props.config?.artifactStorage?.origin ?? null,
     };
+  }
+
+  private static fieldMappingRoutes(
+    props: z.output<typeof objectivesModulePropsSchema>,
+  ): FieldMappingRoutes {
+    return new FieldMappingRoutes({
+      fields: props.fieldMapping,
+      settings: new StoredFieldMappingSettings({
+        fieldMappings: props.fieldMappingRepository,
+        announcer: new LiveFieldMappingChangeAnnouncer({
+          liveEvents: props.liveEvents,
+        }),
+      }),
+      identity: props.identity,
+    });
   }
 
   private static objectivesRoutes(

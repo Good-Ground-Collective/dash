@@ -89,7 +89,7 @@ export default defineConfig({
         '**/github-feed.e2e.test.ts',
         '**/github-tabs.e2e.test.ts',
         '**/objectives.e2e.test.ts',
-        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-unlisted,mission-initiative,mission-start,activity,notes,tabs,overview}.e2e.test.ts',
+        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-unlisted,mission-initiative,mission-waves,mission-start,activity,notes,tabs,overview}.e2e.test.ts',
         '**/artifact-{frame,sheet}.e2e.test.ts',
         '**/artifacts.e2e.test.ts',
         '**/objectives-{page,progress,remembered-filter,filter,jira,collapse}.e2e.test.ts',
@@ -147,6 +147,8 @@ export default defineConfig({
         '**/agent-settings.e2e.test.ts',
         '**/agent-claude-tokens.e2e.test.ts',
         '**/agent-identity.e2e.test.ts',
+        '**/workspace-menu.e2e.test.ts',
+        '**/agents-notice.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

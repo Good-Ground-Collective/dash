@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
@@ -208,6 +209,7 @@ export class PushDeliveryFixture {
       reporterName: 'seth-laptop',
       benchId: 'studio-mac',
       reportedBy: reporterId,
+      workspaceId: foundingWorkspaceId,
       hue: 'blue',
       message: AgentHeartbeatFixtures.message({
         seq: 1,

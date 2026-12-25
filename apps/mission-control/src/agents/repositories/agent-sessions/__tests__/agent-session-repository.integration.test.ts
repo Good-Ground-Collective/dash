@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -9,7 +10,11 @@ import {
   it,
 } from 'vitest';
 
-import { AgentRecordsDatabase } from '#src/agents/__tests__/support/agent-records-database.ts';
+import {
+  AgentRecordsDatabase,
+  otherWorkspaceId,
+  reporterIds,
+} from '#src/agents/__tests__/support/agent-records-database.ts';
 import { SweepCutoffs } from '#src/agents/__tests__/fixtures/sweep-cutoffs.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -126,6 +131,40 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(listed.map(({ sessionId }) => sessionId)).toEqual(['revived']);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionRepository workspaces',
+  () => {
+    it('lists only the sessions of the asked workspace, each naming it', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({ sessionId: 'in-a', seq: 1 }),
+      );
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record(
+          { sessionId: 'in-b', seq: 1 },
+          { reportedBy: reporterIds.other, workspaceId: otherWorkspaceId },
+        ),
+      );
+
+      const listed = await database.sessions.listUpdatedSince({
+        since: new Date(0),
+        workspaceId: otherWorkspaceId,
+      });
+      const heartbeats = await database.database.orm.execute(
+        sql`select session_id as "sessionId", workspace_id as "workspaceId" from agent_heartbeat order by session_id`,
+      );
+
+      expect(listed).toMatchObject([
+        { sessionId: 'in-b', workspaceId: otherWorkspaceId },
+      ]);
+      expect(heartbeats.rows).toEqual([
+        { sessionId: 'in-a', workspaceId: foundingWorkspaceId },
+        { sessionId: 'in-b', workspaceId: otherWorkspaceId },
+      ]);
     });
   },
 );
