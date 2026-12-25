@@ -50,3 +50,20 @@ describe('JiraFollowedWorkTracker', () => {
     expect(snapshot.droppedKeys).toEqual([]);
   });
 });
+
+describe('JiraFollowedWorkTracker field mapping', () => {
+  it('reads tickets from the fields mapped for their space', async () => {
+    jira = await TrackerJira.start(roadmap);
+    const tracker = new JiraFollowedWorkTracker({ fetch: jira.jira.fetch() });
+
+    const snapshot = await tracker.read({
+      site: jiraTestSite,
+      email: 'reader@example.com',
+      token: 'synthetic-token',
+      followedKeys: ['DL-12'],
+      fieldMapping: { bySpace: { DL: { priorityFieldId: 'customfield_10' } } },
+    });
+
+    expect(snapshot.tickets[0]?.priorityFieldId).toBe('customfield_10');
+  });
+});

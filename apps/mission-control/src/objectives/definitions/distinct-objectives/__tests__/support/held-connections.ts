@@ -36,6 +36,9 @@ export class HeldConnections {
           statusName: 'To do',
           stage: 'todo' as const,
           priority: null,
+          priorityRaw: null,
+          priorityFieldId: null,
+          dueDate: null,
           lastActivityAt: '2026-12-01T00:00:00Z',
         })),
         activity: epics.map((epicNodeId) => ({

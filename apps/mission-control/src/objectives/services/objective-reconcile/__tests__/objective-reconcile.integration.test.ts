@@ -104,6 +104,7 @@ describe('Objectives reconcile of a Jira site', () => {
         email: 'ada@example.com',
         token: 'synthetic-token',
         followedKeys: ['IDEA-1', 'DL-12'],
+        fieldMapping: { bySpace: {} },
       },
     ]);
     expect(jira.stored()?.records.initiatives.map(({ url }) => url)).toEqual([

@@ -10,6 +10,7 @@ import {
 } from 'vitest';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { nbnd } from '#src/objectives/__tests__/support/field-mappings/jira-severity.ts';
 import {
   adaId,
   graceId,
@@ -17,7 +18,6 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   acme,
-  nbnd,
   severity,
   seenValues,
   StoredFieldMappings,

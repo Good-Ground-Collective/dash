@@ -59,3 +59,21 @@ describe('StoredFieldMappingResolver on a mapped scope', () => {
     ).toEqual(['customfield_1', 'customfield_2', 'duedate']);
   });
 });
+
+describe('StoredFieldMappingResolver listing a Jira connection’s fields', () => {
+  it('gathers the fields chosen for each space under its key', async () => {
+    const mapping = await ResolvedChoices.jiraFields([
+      ResolvedChoices.choice('NBND', 'priority', 'customfield_1'),
+      ResolvedChoices.choice('NBND', 'due_date', 'customfield_2'),
+      ResolvedChoices.choice('FRT', 'due_date', 'customfield_3'),
+    ]);
+
+    expect(mapping.bySpace).toEqual({
+      NBND: {
+        priorityFieldId: 'customfield_1',
+        dueDateFieldId: 'customfield_2',
+      },
+      FRT: { dueDateFieldId: 'customfield_3' },
+    });
+  });
+});
