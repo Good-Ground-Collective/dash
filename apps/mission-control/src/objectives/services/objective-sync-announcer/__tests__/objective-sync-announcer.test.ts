@@ -17,6 +17,7 @@ const later = new Date('2026-11-26T12:30:00.000Z');
 
 const announcingPropsSchema = z.object({
   connectedBy: z.string().nullable().default(adaId),
+  provider: z.string().default('github'),
 });
 
 class Announcing {
@@ -176,24 +177,33 @@ describe('LiveObjectiveSyncAnnouncer failures', () => {
     });
   });
 
-  it('never shows an earlier read’s error for an abandoned read', async () => {
-    const announcing = new Announcing();
-    await announcing.records.recordFailure({
-      connectionId: ownedId,
-      error: 'Your Projects token was rejected.',
-      attemptedAt: fixedNow,
-    });
+  it.each([
+    [
+      'github',
+      'Reading the tracker failed. Dash tries again at the next sync.',
+    ],
+    ['jira', 'Reading Jira failed. Dash tries again at the next sync.'],
+  ])(
+    'never shows an earlier read’s error for an abandoned %s read',
+    async (provider, message) => {
+      const announcing = new Announcing({ provider });
+      await announcing.records.recordFailure({
+        connectionId: ownedId,
+        error: 'Your Projects token was rejected.',
+        attemptedAt: fixedNow,
+      });
 
-    await announcing.announcer.announce({
-      connectionId: ownedId,
-      ending: 'abandoned',
-    });
+      await announcing.announcer.announce({
+        connectionId: ownedId,
+        ending: 'abandoned',
+      });
 
-    expect(announcing.published[0]?.data).toMatchObject({
-      status: 'failed',
-      message: 'Reading the tracker failed. Dash tries again at the next sync.',
-    });
-  });
+      expect(announcing.published[0]?.data).toMatchObject({
+        status: 'failed',
+        message,
+      });
+    },
+  );
 
   it('publishes a synced read once when its first announcement fails', async () => {
     const announcing = new Announcing();

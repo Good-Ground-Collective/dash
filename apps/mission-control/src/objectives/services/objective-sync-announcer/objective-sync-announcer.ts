@@ -9,6 +9,7 @@ import {
   objectivesSyncFinishedEventType,
 } from '#src/objectives/contracts/objectives-live-events.ts';
 import { RateLimitPauseMessage } from '#src/objectives/definitions/rate-limit-pause-message/rate-limit-pause-message.ts';
+import { ReadFailureMessage } from '#src/objectives/definitions/read-failure-message/read-failure-message.ts';
 import type {
   ObjectiveSyncState,
   ObjectiveSyncStateReader,
@@ -20,10 +21,6 @@ import type { ObjectiveSyncOutcome } from '#src/objectives/services/objective-re
  * one.
  */
 export type ObjectiveSyncEnding = ObjectiveSyncOutcome['status'] | 'abandoned';
-
-/** What a person is told about a failed read that left nothing better to show. */
-const failedReadMessage =
-  'Reading the tracker failed. Dash tries again at the next sync.';
 
 export interface ObjectiveSyncAnnouncer {
   /**
@@ -103,10 +100,10 @@ export class LiveObjectiveSyncAnnouncer implements ObjectiveSyncAnnouncer {
   }): Promise<string | null> {
     const { ending, state } = props;
     if (ending === 'abandoned') {
-      return failedReadMessage;
+      return ReadFailureMessage.of(state);
     }
     if (ending === 'failed') {
-      return state.lastError ?? failedReadMessage;
+      return state.lastError ?? ReadFailureMessage.of(state);
     }
     if (ending !== 'skipped') {
       return state.lastError;

@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { RateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import { RateLimitPauseMessage } from '#src/objectives/definitions/rate-limit-pause-message/rate-limit-pause-message.ts';
+import { ReadFailureMessage } from '#src/objectives/definitions/read-failure-message/read-failure-message.ts';
 import {
   ObjectiveConnectionUnreadableError,
   ObjectiveInstallationSuspendedError,
@@ -292,7 +293,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
     return status.success
       ? `The tracker answered ${status.data.status}. Dash tries again at the next sync.`
-      : 'Reading the tracker failed. Dash tries again at the next sync.';
+      : ReadFailureMessage.of({ provider });
   }
 
   /** What home shows for a Jira site's failed read, given the status Jira answered with when it answered. */
@@ -301,7 +302,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
       return 'Jira refused the stored credentials; add the site again in Settings.';
     }
     return status === null
-      ? 'Reading Jira failed. Dash tries again at the next sync.'
+      ? ReadFailureMessage.of({ provider: 'jira' })
       : `Jira answered ${String(status)}. Dash tries again at the next sync.`;
   }
 }
