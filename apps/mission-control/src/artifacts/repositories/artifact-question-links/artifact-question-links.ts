@@ -4,6 +4,7 @@ import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-row
 import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import type { ArtifactRecord } from '#src/artifacts/contracts/artifact-records.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
@@ -25,10 +26,11 @@ export class ArtifactQuestionLinks {
     return rows.map(({ questionId }) => questionId);
   }
 
-  /** The id of the newest open question the artifact is attached to, or null when none is open. */
+  /** The id of the newest open question the artifact is attached to among those asked by accounts `readerUserId` owns, who alone may read them, or null when there is none. */
   static async openQuestionOf(props: {
     executor: DatabaseExecutor;
     artifactId: string;
+    readerUserId: string;
   }): Promise<string | null> {
     const [row] = await props.executor
       .select({ questionId: agentQuestionTable.id })
@@ -37,8 +39,13 @@ export class ArtifactQuestionLinks {
         agentQuestionTable,
         eq(agentQuestionTable.id, artifactQuestionTable.questionId),
       )
+      .innerJoin(
+        serviceProfileTable,
+        eq(serviceProfileTable.principalId, agentQuestionTable.reportedBy),
+      )
       .where(
         and(
+          eq(serviceProfileTable.ownerUserId, props.readerUserId),
           eq(artifactQuestionTable.artifactId, props.artifactId),
           eq(agentQuestionTable.status, 'open'),
         ),

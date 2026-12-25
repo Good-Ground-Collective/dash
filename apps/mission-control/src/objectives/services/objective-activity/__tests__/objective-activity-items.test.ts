@@ -11,6 +11,7 @@ import {
 import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/activity/objective-activity-world.ts';
 import { ObjectiveActivitySeeded } from '#src/objectives/__tests__/support/activity/objective-activity-seeded.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 ObjectiveActivitySeeded.install();
 
@@ -44,7 +45,8 @@ describe('GET /objectives/:id/activity artifact items', () => {
     });
     await harness.artifactComments.post({
       id: randomUUID(),
-      ownerUserId: adaId,
+      workspaceId: foundingWorkspaceId,
+      authorUserId: adaId,
       artifactId,
       version: 1,
       variantKey: null,

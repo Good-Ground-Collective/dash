@@ -13,6 +13,13 @@ const throughConnection: TableScope = {
   parent: 'connection',
 };
 
+/** An artifact's versions, comments and questions belong to the artifact's workspace. */
+const throughArtifact: TableScope = {
+  kind: 'inherits',
+  through: 'artifact_id',
+  parent: 'artifact',
+};
+
 /** Parking, progress, priority and due dates stop being one person's view and become the same for every member. */
 const objectiveOverlays: TableScope = {
   kind: 'pending',
@@ -67,12 +74,6 @@ const needsYou: TableScope = {
 const agentQuestions: TableScope = {
   kind: 'pending',
   owner: 'Agent questions',
-};
-
-/** Every member will read and comment on what the workspace's agents publish, not only the publisher's owner. */
-const artifacts: TableScope = {
-  kind: 'pending',
-  owner: 'Artifacts',
 };
 
 /** The scope of every table in the database's `public` schema. A new table is classed here when it is added. */
@@ -203,10 +204,18 @@ export const tableScopes = {
 
   agent_question: agentQuestions,
 
-  artifact: artifacts,
-  artifact_object: artifacts,
-  artifact_render: artifacts,
-  artifact_version: artifacts,
-  artifact_comment: artifacts,
-  artifact_question: artifacts,
+  artifact: { kind: 'workspace' },
+  artifact_object: {
+    kind: 'inherits',
+    through: 'service_profile_id',
+    parent: 'service_profile',
+  },
+  artifact_render: {
+    kind: 'inherits',
+    through: 'version_id',
+    parent: 'artifact_version',
+  },
+  artifact_version: throughArtifact,
+  artifact_comment: throughArtifact,
+  artifact_question: throughArtifact,
 } satisfies Record<string, TableScope>;

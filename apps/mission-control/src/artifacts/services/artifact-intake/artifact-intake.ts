@@ -42,9 +42,10 @@ export interface ArtifactIntake {
     principalId: string;
     messages: AgentArtifact[];
   }): Promise<string[]>;
-  /** Records the version and checks its content. It is settled as rejected with the problems found, or as accepted when nothing needs a renderer, and the verdicts are told so; otherwise it stays pending until its renders settle. Taking in the same message again changes nothing, unless the first time stopped before the version was settled, in which case it settles it now. The content must have been uploaded; see `missingContent`. */
+  /** Records the version, in `workspaceId` when it is the artifact's first, and checks its content. It is settled as rejected with the problems found, or as accepted when nothing needs a renderer, and the verdicts are told so; otherwise it stays pending until its renders settle. Taking in the same message again changes nothing, unless the first time stopped before the version was settled, in which case it settles it now. The content must have been uploaded; see `missingContent`. */
   take(props: {
     principalId: string;
+    workspaceId: string;
     message: AgentArtifact;
   }): Promise<ArtifactIntakeResult>;
 }
@@ -91,6 +92,7 @@ export class StoredArtifactIntake implements ArtifactIntake {
 
   async take(props: {
     principalId: string;
+    workspaceId: string;
     message: AgentArtifact;
   }): Promise<ArtifactIntakeResult> {
     const { principalId, message } = props;
@@ -258,12 +260,14 @@ export class StoredArtifactIntake implements ArtifactIntake {
 
   private static versionOf(props: {
     principalId: string;
+    workspaceId: string;
     message: AgentArtifact;
   }): ArtifactVersionInput {
     const { message } = props;
     const { payload } = message;
     return {
       principalId: props.principalId,
+      workspaceId: props.workspaceId,
       versionId: message.id,
       artifactId: payload.artifactId,
       sessionId: payload.sessionId,

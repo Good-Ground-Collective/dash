@@ -39,7 +39,7 @@ export interface ArtifactRenders {
       thumbnailSha256: string | null;
     },
   ): Promise<QueueRenderResult>;
-  /** Takes the oldest pending render nobody holds, or whose claim began before `staleBefore` and that has been claimed fewer than `maxAttempts` times, marks it claimed at `claimedAt` under a new claim id, counts the attempt, and answers it, or answers null when none is waiting. */
+  /** Takes the oldest pending render nobody holds, or whose claim began before `staleBefore` and that has been claimed fewer than `maxAttempts` times, marks it claimed at `claimedAt` under a new claim id, counts the attempt, and answers it, or answers null when none is waiting. The queue is a system reader that reads across workspaces, since one renderer draws for every workspace. */
   claim(props: {
     claimedAt: Date;
     staleBefore: Date;

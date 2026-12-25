@@ -112,7 +112,7 @@ const objectivesModulePropsSchema = z.object({
     .describe('What a tracker offers to map priority and due date to.'),
   artifacts: z
     .custom<ArtifactTickets>()
-    .describe('The artifacts the person’s agents published for tickets.'),
+    .describe('The artifacts agents published for tickets in a workspace.'),
   artifactComments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
   agentQuestions: z
     .custom<AgentQuestionTickets>()

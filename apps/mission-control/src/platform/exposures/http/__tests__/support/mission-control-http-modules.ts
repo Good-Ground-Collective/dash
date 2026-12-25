@@ -184,6 +184,7 @@ export class MissionControlHttpModules {
     settings: this.sources.config.artifactStorage,
     auth: this.sources.auth,
     liveEvents: this.sources.liveEvents,
+    workspaces: this.sources.workspaces.workspaces,
   });
   private readonly memory = MemoryModule.on({
     database: this.sources.database,

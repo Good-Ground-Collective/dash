@@ -25,9 +25,11 @@ export type ArtifactListLoaderProps = z.input<
 export type ArtifactListPageEvent = AuthPageLoadEvent &
   Pick<ServerLoadEvent, 'url'>;
 
-/** The first page of the list, or `failed` when Mission Control didn't send it. */
+/** The first page of the list, `no-active-workspace` for a signed-in person who has none, or `failed` when Mission Control didn't send it. */
 export type ArtifactListState =
-  { status: 'loaded'; page: ArtifactLibraryList } | { status: 'failed' };
+  | { status: 'loaded'; page: ArtifactLibraryList }
+  | { status: 'no-active-workspace' }
+  | { status: 'failed' };
 
 export interface ArtifactListPageData {
   list: ArtifactListState;
@@ -35,7 +37,7 @@ export interface ArtifactListPageData {
   filter: ArtifactLibraryFilterState;
 }
 
-/** `/artifacts`' data for a signed-in person: the newest artifacts their agents published, narrowed by the address's `kind` and `query`. A failed read never fails the page. */
+/** `/artifacts`' data for a signed-in person: the newest artifacts published in their active workspace, narrowed by the address's `kind` and `query`. A failed read never fails the page. */
 export interface ArtifactListLoader {
   /** Sends a signed-out visitor to sign-in, back to this address afterwards. */
   readonly load: (
@@ -74,6 +76,12 @@ export class MissionControlArtifactListLoader implements ArtifactListLoader {
           303,
           ReturnTo.signInFor(`${event.url.pathname}${event.url.search}`),
         );
+      }
+      if (
+        failure instanceof MissionControlError &&
+        failure.code === 'NO_ACTIVE_WORKSPACE'
+      ) {
+        return { list: { status: 'no-active-workspace' }, filter };
       }
       console.warn(
         `Mission Control did not send the artifacts: ${String(failure)}`,

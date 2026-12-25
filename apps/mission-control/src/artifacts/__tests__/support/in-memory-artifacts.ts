@@ -16,11 +16,13 @@ import type {
 import { InMemoryArtifactStatusDeliveries } from '#src/artifacts/__tests__/support/deliveries/in-memory-artifact-status-deliveries.ts';
 import { InMemoryArtifactQuestionLinks } from '#src/artifacts/__tests__/support/links/in-memory-artifact-question-links.ts';
 import { ArtifactOrder } from '#src/artifacts/__tests__/support/ordering/artifact-order.ts';
+import { InMemoryArtifactWorkspaces } from '#src/artifacts/__tests__/support/workspaces/in-memory-artifact-workspaces.ts';
 import { ArtifactMoves } from '#src/artifacts/__tests__/support/artifact-moves.ts';
 
 /** Artifacts and their versions held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifacts implements Artifacts {
   readonly links = new InMemoryArtifactQuestionLinks();
+  readonly workspaces = new InMemoryArtifactWorkspaces();
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private readonly versionRecords: ArtifactVersionRecord[] = [];
   private readonly statusDeliveries = new InMemoryArtifactStatusDeliveries({
@@ -82,6 +84,7 @@ export class InMemoryArtifacts implements Artifacts {
     const now = new Date();
     const artifact = ArtifactMoves.of(props, existing, now);
     this.artifacts.set(artifact.id, artifact);
+    this.workspaces.keepFirst(artifact.id, props.workspaceId);
     const version: ArtifactVersionRecord = {
       id: props.versionId,
       artifactId: props.artifactId,
@@ -136,8 +139,7 @@ export class InMemoryArtifacts implements Artifacts {
   async latest(props: {
     artifactId: string;
   }): Promise<ArtifactVersionRecord | null> {
-    const versions = await this.versions(props);
-    return versions.at(-1) ?? null;
+    return (await this.versions(props)).at(-1) ?? null;
   }
 
   async versions(props: {

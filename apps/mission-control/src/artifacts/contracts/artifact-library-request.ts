@@ -32,7 +32,7 @@ export const artifactLibraryQuerySchema = z.object({
     .uuid()
     .optional()
     .describe(
-      'Only artifacts published by the agent session of this task of the person’s. A task that is not theirs, or that has no session yet, has none.',
+      'Only artifacts of the workspace published by the agent session of this task. A task that has no session yet has none.',
     ),
 });
 

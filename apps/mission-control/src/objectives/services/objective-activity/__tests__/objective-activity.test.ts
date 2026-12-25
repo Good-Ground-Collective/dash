@@ -6,6 +6,7 @@ import {
   adaId,
   fixedNow,
   graceId,
+  linusId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/activity/objective-activity-world.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
@@ -103,17 +104,17 @@ describe('GET /objectives/:id/activity leaves out', () => {
     expect(artifacts).toEqual([]);
   });
 
-  it('artifacts reported by accounts someone else owns', async () => {
+  it('artifacts of another workspace', async () => {
     const harness = await ObjectiveActivitySeeded.harness();
     const strangerAgent = randomUUID();
     harness.artifactTickets.knowReporter({
       principalId: strangerAgent,
-      ownerUserId: graceId,
       name: 'Other agent',
     });
     await World.publish(harness, {
       ticket: World.TICKET_URL,
       principalId: strangerAgent,
+      workspaceId: randomUUID(),
     });
 
     const { artifacts } = await World.read(harness, World.LAUNCH);
@@ -159,6 +160,22 @@ describe('GET /objectives/:id/activity artifact cap', () => {
 });
 
 describe('GET /objectives/:id/activity', () => {
+  it('shows a second member the artifact of a colleague’s agent, and none of the questions it waits on', async () => {
+    const harness = await ObjectiveActivitySeeded.harness();
+    const questionId = await World.ask(harness, { ticket: World.TICKET_URL });
+    const artifactId = await World.publish(harness, {
+      ticket: World.TICKET_URL,
+      questionId,
+    });
+
+    const report = await World.read(harness, World.LAUNCH, linusId);
+
+    expect(report.artifacts.map((artifact) => artifact.artifactId)).toEqual([
+      artifactId,
+    ]);
+    expect(report.waiting).toEqual([]);
+  });
+
   it('answers 404 for an id that is no objective of the person’s', async () => {
     const harness = await ObjectiveActivitySeeded.harness();
 

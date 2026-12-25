@@ -1,3 +1,4 @@
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import {
@@ -10,31 +11,40 @@ import type { ArtifactCommentRecord } from '#src/artifacts/contracts/artifact-co
 import { ArtifactCommentSignInRequiredError } from '#src/artifacts/errors.ts';
 import type { ArtifactCommenting } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const artifactParamsSchema = z.object({ artifactId: z.uuid() });
 
 const artifactCommentsRoutesPropsSchema = z.object({
   commenting: z.custom<ArtifactCommenting>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
- * The comments a signed-in person makes on the artifacts their agents made: `POST` and `GET` on
+ * The comments the members of a workspace make on its artifacts: `POST` and `GET` on
  * `/api/artifacts/:artifactId/comments`, and `POST .../comments/:commentId/resolve`. Writes are
- * JSON from a Dash web origin only. An artifact that is not the person's answers 404, the same as
- * one that does not exist. A text anchor on a version that is not a `document` answers 400.
+ * JSON from a Dash web origin only. An artifact of another workspace answers 404, the same as one
+ * that does not exist. A signed-out request answers 401, and a person with no active workspace
+ * 409. A text anchor on a version that is not a `document` answers 400.
  */
 export class ArtifactCommentsRoutes {
   private readonly commenting: ArtifactCommenting;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(props: z.input<typeof artifactCommentsRoutesPropsSchema>) {
     const parsed = artifactCommentsRoutesPropsSchema.parse(props);
     this.commenting = parsed.commenting;
-    this.person = new SignedInPerson({ identity: parsed.identity });
+    this.members = new SignedInMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -55,9 +65,10 @@ export class ArtifactCommentsRoutes {
         },
       },
       async (request, reply) => {
-        const userId = await this.signedInUser(request);
+        const { userId, workspaceId } = await this.signedInMember(request);
         const comment = await this.commenting.post({
           userId,
+          workspaceId,
           artifactId: request.params.artifactId,
           request: request.body,
         });
@@ -76,9 +87,9 @@ export class ArtifactCommentsRoutes {
         },
       },
       async (request) => {
-        const userId = await this.signedInUser(request);
+        const { workspaceId } = await this.signedInMember(request);
         const comments = await this.commenting.list({
-          userId,
+          workspaceId,
           artifactId: request.params.artifactId,
         });
         return {
@@ -103,9 +114,9 @@ export class ArtifactCommentsRoutes {
         },
       },
       async (request) => {
-        const userId = await this.signedInUser(request);
+        const { workspaceId } = await this.signedInMember(request);
         const comment = await this.commenting.resolve({
-          userId,
+          workspaceId,
           artifactId: request.params.artifactId,
           commentId: request.params.commentId,
         });
@@ -114,14 +125,12 @@ export class ArtifactCommentsRoutes {
     );
   }
 
-  private async signedInUser(
-    request: Parameters<SignedInPerson['of']>[0],
-  ): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async signedInMember(request: FastifyRequest): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new ArtifactCommentSignInRequiredError();
     }
-    return userId;
+    return member;
   }
 
   private static present(

@@ -5,6 +5,7 @@ import {
   type ArtifactWorld,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const {
   ARTIFACT_ID: artifactId,
@@ -174,8 +175,8 @@ export class ArtifactCommentDeliveryCases {
       ).toEqual([]);
       expect(
         (
-          await comments.listForOwner({
-            ownerUserId: artifactPrincipals.owner,
+          await comments.listInWorkspace({
+            workspaceId: foundingWorkspaceId,
             artifactId,
           })
         )?.[0]?.deliveredAt,

@@ -139,6 +139,7 @@ export class ArtifactRecording {
       .values({
         id: props.artifactId,
         serviceProfileId: props.principalId,
+        workspaceId: props.workspaceId,
         sessionId: props.sessionId,
         agentId: props.agentId,
         title: props.title,

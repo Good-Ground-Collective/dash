@@ -31,6 +31,7 @@ const drizzleArtifactsPropsSchema = z.object({
 /** One `agent.artifact` message as the repository records it, with the principal that reported it. */
 export interface ArtifactVersionInput {
   principalId: string;
+  workspaceId: string;
   versionId: string;
   artifactId: string;
   sessionId: string;
@@ -64,7 +65,7 @@ export type SettleVersionResult =
   | { outcome: 'notFound' };
 
 export interface Artifacts {
-  /** Records a version, creating its artifact on the first one. The artifact's `latestVersion`, title, kind and links follow the highest version recorded, and an older version never lowers them. Recording the same envelope again is a `duplicate`. */
+  /** Records a version, creating its artifact on the first one, in `workspaceId`; a later version never moves it. The artifact's `latestVersion`, title, kind and links follow the highest version recorded, and an older version never lowers them. Recording the same envelope again is a `duplicate`. */
   recordVersion(props: ArtifactVersionInput): Promise<RecordVersionResult>;
   /** The artifact with this id, whoever reported it, or null. */
   find(props: { artifactId: string }): Promise<ArtifactRecord | null>;

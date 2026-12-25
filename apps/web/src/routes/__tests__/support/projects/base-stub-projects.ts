@@ -105,4 +105,5 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'agent-identity', port: 4545 },
   { name: 'workspace-menu', port: 4551 },
   { name: 'agents-notice', port: 4552 },
+  { name: 'artifacts-notice', port: 4553 },
 ];

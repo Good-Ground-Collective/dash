@@ -47,7 +47,7 @@ describe('artifact comments who may call', () => {
     expect(await served.commentCount()).toBe(0);
   });
 
-  it('keeps one person’s comments out of reach of another', async () => {
+  it('keeps one workspace’s comments out of reach of another', async () => {
     await served.postComment('Private');
 
     const intruder = await served.send({
@@ -99,6 +99,6 @@ describe('artifact comments browser writes', () => {
     });
 
     expect(response.statusCode).toBe(403);
-    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(1);
+    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(2);
   });
 });

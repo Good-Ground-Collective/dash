@@ -15,9 +15,10 @@ import type {
   ArtifactLinks,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * Each artifact an agent handed Dash, kept across its revisions so one card shows the newest. It is deleted with the reporting agent's or bench's account, and its owner (`service_profile.owner_user_id`) is who may see it.
+ * Each artifact an agent handed Dash, kept across its revisions so one card shows the newest. It belongs to the workspace its publisher was in when it was first recorded, every member of which may read it and comment on it, and is deleted with that workspace or with the reporting agent's or bench's account.
  *
  * `id` is the `artifactId` the agent chose and is stable across versions. A row is created by the first version recorded, and `latest_version`, `title`, `kind` and `links` follow the highest version since; `updated_at` moves with them. The questions it is attached to are in `artifact_question`.
  */
@@ -30,6 +31,9 @@ export const artifactTable = pgTable(
       .references(() => serviceProfileTable.principalId, {
         onDelete: 'cascade',
       }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     sessionId: text('session_id').notNull(),
     agentId: text('agent_id'),
     title: text('title').notNull(),
@@ -48,6 +52,7 @@ export const artifactTable = pgTable(
       table.serviceProfileId,
       table.updatedAt,
     ),
+    index('artifact_workspace_idx').on(table.workspaceId),
     check(
       'artifact_kind_check',
       sql`${table.kind} in ('html', 'image', 'markdown', 'document', 'mermaid')`,

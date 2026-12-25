@@ -90,7 +90,7 @@ export class ObjectivesHarness {
   readonly renders = new InMemoryArtifactRenders({ artifacts: this.artifacts });
   readonly artifactComments = new InMemoryArtifactComments({
     artifacts: this.artifacts,
-    owners: { [agentId]: { userId: adaId, name: 'Juniper' } },
+    authors: { [adaId]: 'Ada' },
   });
   readonly agentQuestions = new InMemoryAgentQuestions();
   readonly module: ObjectivesModule;

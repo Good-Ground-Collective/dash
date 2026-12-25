@@ -89,7 +89,9 @@ export const artifactLibraryDetailSchema = z.object({
   openQuestionId: z
     .uuid()
     .nullable()
-    .describe('The open question that shows this artifact, if there is one.'),
+    .describe(
+      'The open question that shows this artifact, if there is one asked by an account the reader owns.',
+    ),
   versions: z
     .array(artifactLibraryVersionSchema)
     .describe('The accepted versions, oldest first.'),

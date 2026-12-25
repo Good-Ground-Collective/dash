@@ -209,14 +209,12 @@ const push = PushModule.on({
   apns: config.apns,
 });
 
+const signedIn = { database, auth, ...workspaces.guards() };
 const artifacts = ArtifactsModule.on({
-  database,
+  ...signedIn,
   settings: config.artifactStorage,
-  auth,
   liveEvents,
 });
-
-const signedIn = { database, auth, ...workspaces.guards() };
 const memory = MemoryModule.on({ ...signedIn, liveEvents });
 
 const questions = QuestionsModule.on({

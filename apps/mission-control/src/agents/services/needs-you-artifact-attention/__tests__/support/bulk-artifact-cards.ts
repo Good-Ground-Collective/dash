@@ -43,6 +43,7 @@ export class BulkArtifactCards {
       versions.map((version) => ({
         id: version.artifactId,
         serviceProfileId: version.principalId,
+        workspaceId: version.workspaceId,
         sessionId: version.sessionId,
         agentId: version.agentId,
         title: version.title,
