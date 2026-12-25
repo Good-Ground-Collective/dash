@@ -12,6 +12,7 @@ import {
   activeWorkspaceChoiceSchema,
   myWorkspacesSchema,
 } from '#src/workspaces/contracts/workspace.ts';
+import type { WorkspaceRolePermissions } from '#src/workspaces/definitions/workspace-roles/workspace-role-permissions.ts';
 import {
   WorkspaceNotFoundError,
   WorkspaceSignInRequiredError,
@@ -24,11 +25,12 @@ const workspaceRoutesPropsSchema = z.object({
     z.custom<
       Pick<WorkspaceRepository, 'listForPerson' | 'membership' | 'markUsed'>
     >(),
+  roles: z.custom<WorkspaceRolePermissions>(),
 });
 
 /**
  * `GET /api/workspaces/mine` returns the signed-in person's workspaces and the one they are acting in,
- * which is `null` when they aren't in it. `POST /api/workspaces/active` switches their web session, or
+ * which is `null` when they aren't in it. Each workspace carries the person's permissions there. `POST /api/workspaces/active` switches their web session, or
  * their phone's device token, to another of their workspaces and, once switched, records it as the
  * last one used.
  * Both answer 401 without a signed-in person, and a switch to a workspace they aren't in answers
@@ -40,12 +42,14 @@ export class WorkspaceRoutes {
     WorkspaceRepository,
     'listForPerson' | 'membership' | 'markUsed'
   >;
+  private readonly roles: WorkspaceRolePermissions;
   private readonly person: SignedInPerson;
 
   constructor(input: z.input<typeof workspaceRoutesPropsSchema>) {
     const props = workspaceRoutesPropsSchema.parse(input);
     this.identity = props.identity;
     this.workspaces = props.workspaces;
+    this.roles = props.roles;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -59,7 +63,13 @@ export class WorkspaceRoutes {
           userId: session.principalId,
         });
         const active = workspaces.find(({ id }) => id === session.workspaceId);
-        return { workspaces, activeWorkspaceId: active?.id ?? null };
+        return {
+          workspaces: workspaces.map((workspace) => ({
+            ...workspace,
+            permissions: [...this.roles.permissionsOf(workspace.role)],
+          })),
+          activeWorkspaceId: active?.id ?? null,
+        };
       },
     );
 
