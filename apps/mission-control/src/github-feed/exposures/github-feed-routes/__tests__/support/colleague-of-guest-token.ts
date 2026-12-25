@@ -8,7 +8,7 @@ import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-gith
 import { headSha } from '#src/github-feed/exposures/pull-review-routes/__tests__/support/review-requests.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-/** Grace in Ada's workspace, whose only way to pull request 1 is the guest token Ada added. */
+/** Grace in Ada's workspace, linked to GitHub as `grace-reviewer`, whose only way to pull request 1 is the guest token Ada added. */
 export class ColleagueOfGuestToken {
   static async harness(): Promise<GithubFeedHarness> {
     const harness = new GithubFeedHarness({ guests: true });
@@ -18,6 +18,7 @@ export class ColleagueOfGuestToken {
       workspaceId: foundingWorkspaceId,
       role: 'member',
     });
+    await harness.link({ userId: graceId, login: 'grace-reviewer' });
     harness.guestTokens.tokens.set(guestId, {
       organization: 'acme',
       viewerLogin: 'ada-example',

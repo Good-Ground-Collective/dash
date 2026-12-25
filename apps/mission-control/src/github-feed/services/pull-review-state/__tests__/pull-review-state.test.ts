@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
+import { LinkedGithubAccounts } from '#src/connections/__tests__/support/linked-github-accounts.ts';
 import {
   adaId,
   graceId,
@@ -59,22 +59,26 @@ describe('ReadPullReviewState', () => {
 });
 
 describe('ReadPullReviewState reasons', () => {
-  it('blocks every action on a merged pull request, ahead of any other reason', async () => {
-    const setup = new PullReviewStateSetup();
-    setup.target = PullReviewStateSetup.owned({ state: 'merged' });
-    setup.grants.grant = null;
-    setup.permissions.grantPullRequests('read');
+  it.each([
+    ['a linked login', 'ada-example'],
+    ['no linked login', null],
+  ])(
+    'blocks a merged pull request as not open first, with %s',
+    async (_name, linkedLogin) => {
+      const setup = new PullReviewStateSetup();
+      setup.target = PullReviewStateSetup.owned({ state: 'merged' });
+      setup.grants.grant = null;
+      setup.permissions.grantPullRequests('read');
 
-    const { actions } = await (await setup.reader()).read(adaAsks);
+      const { actions } = await (
+        await setup.reader({ linkedLogin })
+      ).read(adaAsks);
 
-    for (const action of [
-      actions.approve,
-      actions.requestChanges,
-      actions.comment,
-    ]) {
-      expect(action.reason?.code).toBe('not-open');
-    }
-  });
+      for (const action of Object.values(actions)) {
+        expect(action.reason?.code).toBe('not-open');
+      }
+    },
+  );
 
   it('asks the person to authorize again when an owned connection has no grant, ahead of the installation', async () => {
     const setup = new PullReviewStateSetup();
@@ -88,6 +92,22 @@ describe('ReadPullReviewState reasons', () => {
       reason: { code: 'authorize-again', message: expect.any(String) },
     });
     expect(setup.permissions.queries).toEqual([]);
+  });
+
+  it.each([
+    ['github-login-not-linked', null, PullReviewStateSetup.owned()],
+    ['guest-token-login-mismatch', 'ada-work', PullReviewStateSetup.guest()],
+  ])('refuses all three actions for %s', async (code, linkedLogin, target) => {
+    const setup = new PullReviewStateSetup();
+    setup.target = target;
+    setup.addGuestToken();
+
+    const state = await (await setup.reader({ linkedLogin })).read(adaAsks);
+
+    expect(state.postsAs).toBeNull();
+    expect(
+      Object.values(state.actions).map(({ reason }) => reason?.code),
+    ).toEqual([code, code, code]);
   });
 
   it.each(['none', 'read'] as const)(
@@ -133,7 +153,7 @@ describe('ReadPullReviewState when the grant can’t be read', () => {
     const setup = new PullReviewStateSetup();
     const reader = new ReadPullReviewState({
       targets: { reviewTargetFor: async () => setup.target },
-      linkedAccounts: new InMemoryLinkedAccountRepository(),
+      linkedAccounts: LinkedGithubAccounts.of({ [adaId]: 'ada-example' }),
       guestTokens: null,
       ownedGithub: () => undefined,
       permissions: setup.permissions,
@@ -229,12 +249,14 @@ describe('ReadPullReviewState installation permissions', () => {
 });
 
 describe('ReadPullReviewState for guest connections', () => {
-  it('allows the actions of a guest connection whose token is not known to lack the permission', async () => {
+  it('allows a guest token not known to lack the permission, matching its login in any case', async () => {
     const setup = new PullReviewStateSetup();
     setup.target = PullReviewStateSetup.guest();
     setup.addGuestToken();
 
-    await expect((await setup.reader()).read(adaAsks)).resolves.toMatchObject({
+    const reader = await setup.reader({ linkedLogin: 'Ada-Example' });
+
+    await expect(reader.read(adaAsks)).resolves.toMatchObject({
       connectionKind: 'guest',
       postsAs: 'ada-example',
       actions: { approve: { allowed: true, reason: null } },

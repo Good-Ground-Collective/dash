@@ -1,4 +1,4 @@
-import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
+import { LinkedGithubAccounts } from '#src/connections/__tests__/support/linked-github-accounts.ts';
 import { FakeGuestTokens } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { FakeInstallationPermissions } from '#src/github-feed/__tests__/support/pull-reviews/fake-installation-permissions.ts';
@@ -16,24 +16,15 @@ export class PullReviewStateSetup {
   readonly guestTokens = new FakeGuestTokens();
   target: ReviewTarget | null = PullReviewStateSetup.owned();
 
+  /** `linkedLogin` is the GitHub login Ada has linked, or `null` for none. */
   async reader(
-    props: { permissions?: boolean } = {},
+    props: { permissions?: boolean; linkedLogin?: string | null } = {},
   ): Promise<ReadPullReviewState> {
-    const linkedAccounts = new InMemoryLinkedAccountRepository();
-    await linkedAccounts.save({
-      userId: adaId,
-      account: {
-        provider: 'github',
-        externalId: 'id-ada-example',
-        url: 'https://github.com/ada-example',
-        login: 'ada-example',
-        kind: 'user',
-      },
-      sealedAccessToken: 'sealed',
-      accessTokenExpiresAt: null,
-      sealedRefreshToken: null,
-      refreshTokenExpiresAt: null,
-    });
+    const linkedLogin =
+      props.linkedLogin === undefined ? 'ada-example' : props.linkedLogin;
+    const linkedAccounts = LinkedGithubAccounts.of(
+      linkedLogin === null ? {} : { [adaId]: linkedLogin },
+    );
     return new ReadPullReviewState({
       targets: { reviewTargetFor: async () => this.target },
       linkedAccounts,

@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
+import { LinkedLogins } from '#src/connections/services/linked-logins/linked-logins.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 
 const recordedGithubWorkCountsPropsSchema = z.object({
   reader: z.custom<Pick<GithubRecordReader, 'recordsFor'>>(),
+  linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
 });
 
 /** How much GitHub work of kinds Needs you once raised, and no longer does, was read. */
@@ -19,8 +22,12 @@ export interface GithubWorkCounts {
 export class RecordedGithubWorkCounts implements GithubWorkCounts {
   private readonly reader: Pick<GithubRecordReader, 'recordsFor'>;
 
+  private readonly logins: LinkedLogins;
+
   constructor(props: z.input<typeof recordedGithubWorkCountsPropsSchema>) {
-    this.reader = recordedGithubWorkCountsPropsSchema.parse(props).reader;
+    const valid = recordedGithubWorkCountsPropsSchema.parse(props);
+    this.reader = valid.reader;
+    this.logins = new LinkedLogins(valid);
   }
 
   async since(props: {
@@ -31,10 +38,14 @@ export class RecordedGithubWorkCounts implements GithubWorkCounts {
     reviewRequests: number;
     failingOwnPullRequests: number;
   }> {
-    const feed = GithubFeedAssembly.assemble(
-      await this.reader.recordsFor({ workspaceId: props.workspaceId }),
-      { readerUserId: props.userId },
-    );
+    const [records, readerLogin] = await Promise.all([
+      this.reader.recordsFor({ workspaceId: props.workspaceId }),
+      this.logins.githubLoginOf({ userId: props.userId }),
+    ]);
+    const feed = GithubFeedAssembly.assemble(records, {
+      readerUserId: props.userId,
+      readerLogin,
+    });
     const recent = ({ updatedAt }: { updatedAt: string }): boolean =>
       new Date(updatedAt).getTime() >= props.since.getTime();
 

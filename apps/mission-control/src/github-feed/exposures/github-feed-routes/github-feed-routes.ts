@@ -46,6 +46,7 @@ export class GithubFeedRoutes {
         checks: props.watchedChecks,
         snoozes: props.reviewSnoozes,
         reviewBots,
+        linkedAccounts: props.linkedAccounts,
         identity: props.identity,
         workspaces: props.workspaces,
       }),

@@ -6,13 +6,19 @@ import {
 } from '@dash/integrations-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import {
+  adaId,
+  graceId,
+} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { postedReview } from '#src/github-feed/__tests__/support/pull-reviews/fake-review-writers.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
 import {
   headSha,
+  reviewKey,
   ReviewRequests,
 } from '#src/github-feed/exposures/pull-review-routes/__tests__/support/review-requests.ts';
+import { WorkspaceRouteRequests } from '#src/github-feed/exposures/github-feed-routes/__tests__/support/workspace-route-requests.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { pullReviewResultSchema } from '#src/github-feed/contracts/pull-reviews/pull-review-request.ts';
 
 afterEach(async () => {
@@ -217,5 +223,63 @@ describe('POST /integrations/github/pulls/:id/reviews refreshing', () => {
 
     expect(response.statusCode).toBe(422);
     expect(response.json()).toMatchObject({ code: 'REVIEW_KEY_REUSED' });
+  });
+});
+
+describe('PullReviewSubmitRoutes reviews by a member with no linked account', () => {
+  class Unlinked {
+    static async harness() {
+      const harness = await WorkspaceRouteRequests.harness();
+      harness.join({
+        userId: graceId,
+        workspaceId: foundingWorkspaceId,
+        role: 'member',
+      });
+      return harness;
+    }
+  }
+
+  it('refuses the submission before recording it or calling GitHub', async () => {
+    const harness = await Unlinked.harness();
+
+    const response = await WorkspaceRouteRequests.asMemberGrace(harness, {
+      method: 'POST',
+      url: '/integrations/github/pulls/PR_1/reviews',
+      payload: {
+        event: 'APPROVE',
+        commitId: headSha,
+        idempotencyKey: reviewKey,
+      },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'GITHUB_LOGIN_NOT_LINKED' });
+    expect(harness.reviewSubmissions.rows).toEqual([]);
+    expect(harness.ownedReviews.submissions).toEqual([]);
+  });
+
+  it('says so in the review state', async () => {
+    const harness = await Unlinked.harness();
+    const blocked = {
+      allowed: false,
+      reason: {
+        code: 'github-login-not-linked',
+        message: 'No GitHub account linked.',
+      },
+    };
+
+    const response = await WorkspaceRouteRequests.asMemberGrace(harness, {
+      url: '/integrations/github/pulls/PR_1/review-state',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      postsAs: null,
+      actions: {
+        approve: blocked,
+        requestChanges: blocked,
+        comment: blocked,
+      },
+    });
   });
 });

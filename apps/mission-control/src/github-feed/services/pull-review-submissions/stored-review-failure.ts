@@ -8,6 +8,7 @@ import {
   PullRequestUnavailableError,
   PullRequestUnknownError,
 } from '#src/github-feed/errors.ts';
+import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
 import {
   ReviewNotPermittedError,
   ReviewOutcomeUnknownError,
@@ -18,7 +19,7 @@ import {
 /** The error a failed review answers with each time its key is used again, rebuilt from the code stored on its audit row. A code this build doesn't know answers as an unknown outcome, the one answer that never invites a second post. */
 export class StoredReviewFailure {
   static of(row: PullReviewSubmissionRow): Error {
-    const owner = row.repository.split('/')[0] ?? row.repository;
+    const owner = PullReviewPermissionWording.ownerOf(row);
 
     switch (row.errorCode) {
       case 'GITHUB_AUTHORIZE_AGAIN':
