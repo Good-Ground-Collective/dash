@@ -37,7 +37,7 @@ import {
 import {
   type MissionStopRequested,
   missionStopRequestedSchema,
-  type ObjectiveMissionReport,
+  type ObjectiveMissionRead,
   objectiveMissionResponseSchema,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 
@@ -61,8 +61,8 @@ export interface ObjectivesClient {
   list(props: { statuses: readonly ObjectiveStatus[] }): Promise<Objectives>;
   /** Rejects with code `TRACKER_OWNS_FIELD` (409) when the tracker already sets a field, `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   editOverlay(props: { id: string; changes: OverlayChanges }): Promise<Overlay>;
-  /** The latest mission snapshot over an objective, `null` when none has reported. */
-  mission(props: { id: string }): Promise<ObjectiveMissionReport | null>;
+  /** The latest mission snapshot and mission chat over an objective, each `null` when none. */
+  mission(props: { id: string }): Promise<ObjectiveMissionRead>;
   /** What the person's agents published for an objective's tickets and wait on them for. Rejects with code `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   activity(props: { id: string }): Promise<ObjectiveActivity>;
   /** The description and Engineer of an objective. Rejects with code `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
@@ -153,19 +153,18 @@ export class HttpObjectives implements ObjectivesClient {
     return this.endpoint.read({ path, response, schema: overlaySchema });
   }
 
-  async mission(props: { id: string }): Promise<ObjectiveMissionReport | null> {
+  async mission(props: { id: string }): Promise<ObjectiveMissionRead> {
     const path = `objectives/${encodeURIComponent(props.id)}/mission`;
     const response = await this.fetcher(this.endpoint.url(path), {
       credentials: 'include',
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(this.timeoutMs),
     });
-    const { mission } = await this.endpoint.read({
+    return this.endpoint.read({
       path,
       response,
       schema: objectiveMissionResponseSchema,
     });
-    return mission;
   }
 
   async activity(props: { id: string }): Promise<ObjectiveActivity> {

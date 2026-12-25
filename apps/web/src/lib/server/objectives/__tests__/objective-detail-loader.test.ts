@@ -69,6 +69,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
     expect(data).toEqual({
       detail: { status: 'failed' },
       mission: null,
+      missionChat: null,
       activity: { artifacts: [], waiting: [] },
       profile: { description: null, engineer: null },
       notes: {

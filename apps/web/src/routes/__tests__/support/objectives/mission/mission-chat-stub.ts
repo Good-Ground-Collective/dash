@@ -1,0 +1,81 @@
+import { z } from 'zod';
+
+/** The thread and task of the mission chat the stub serves over the passkeys epic. */
+export const missionChatThreadId = 'd0000000-0000-4000-8000-000000000001';
+export const missionChatTaskId = 'd0000000-0000-4000-8000-000000000002';
+
+const scenarioSchema = z.enum([
+  'none',
+  'running',
+  'paused',
+  'stopping',
+  'ended',
+]);
+
+const controlPath = new RegExp(
+  `^/api/tasks/${missionChatTaskId}/(?<control>pause|resume|stop)$`,
+  'u',
+);
+
+/** The paths `ObjectivesStub` serves: the objective routes, and the mission chat's controls. */
+export const objectivePaths =
+  /^\/(?:objectives(?!\/[^/]+\/tasks$)|api\/tasks\/[^/]+\/(?:pause|resume|stop)$)/u;
+
+/**
+ * The `missionChat` of the passkeys epic and the task controls over it.
+ * `POST /objectives/__stub/mission-chat?state=` picks `none`, `running`, `paused`, `stopping` or
+ * `ended`, and `GET /objectives/__stub/mission-controls` lists the controls received.
+ */
+export class MissionChatStub {
+  private scenario: z.infer<typeof scenarioSchema> = 'none';
+  private received: string[] = [];
+
+  reset(): void {
+    this.scenario = 'none';
+    this.received = [];
+  }
+
+  /** The stub's answer to a mission chat hook or a signed-in person's control, else `null`. */
+  answer(props: {
+    url: URL;
+    signedIn: boolean;
+  }): { status: number; body: object } | null {
+    const { pathname, searchParams } = props.url;
+    if (pathname === '/objectives/__stub/mission-chat') {
+      this.scenario = scenarioSchema.parse(searchParams.get('state'));
+      this.received = [];
+      return { status: 200, body: { scenario: this.scenario } };
+    }
+    if (pathname === '/objectives/__stub/mission-controls') {
+      return { status: 200, body: { received: this.received } };
+    }
+    const control = controlPath.exec(pathname)?.groups?.['control'];
+    if (control === undefined || !props.signedIn) return null;
+
+    this.received.push(pathname);
+    if (control === 'stop') this.scenario = 'stopping';
+    else this.scenario = control === 'pause' ? 'paused' : 'running';
+    return { status: 202, body: {} };
+  }
+
+  chat(): object | null {
+    if (this.scenario === 'none') return null;
+    const at = new Date().toISOString();
+    return {
+      threadId: missionChatThreadId,
+      taskId: missionChatTaskId,
+      state: this.scenario === 'ended' ? 'cancelled' : 'running',
+      agentId: 'd0000000-0000-4000-8000-000000000003',
+      agentName: 'Atlas',
+      benchId: 'd0000000-0000-4000-8000-000000000004',
+      benchName: 'Studio Mac',
+      claudeTokenId: null,
+      trustedLogins: [],
+      baseBranch: 'main',
+      ticketsInFlight: 2,
+      pausedAt: this.scenario === 'paused' ? at : null,
+      pauseRequestedAt: null,
+      stopRequestedAt: this.scenario === 'stopping' ? at : null,
+    };
+  }
+}

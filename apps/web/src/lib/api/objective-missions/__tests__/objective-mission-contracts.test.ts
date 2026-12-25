@@ -49,6 +49,7 @@ describe('objectiveMissionResponseSchema', () => {
   it('reads no mission as null', () => {
     expect(objectiveMissionResponseSchema.parse({ mission: null })).toEqual({
       mission: null,
+      missionChat: null,
     });
   });
 
@@ -57,5 +58,37 @@ describe('objectiveMissionResponseSchema', () => {
     wire.mission.status.v = 2;
 
     expect(objectiveMissionResponseSchema.safeParse(wire).success).toBe(false);
+  });
+});
+
+describe('objectiveMissionResponseSchema missionChat', () => {
+  it('reads a mission chat with no snapshot, its control times as dates', () => {
+    const chat = {
+      threadId: 'thread-1',
+      taskId: 'task-1',
+      state: 'running',
+      agentId: null,
+      agentName: null,
+      benchId: null,
+      benchName: 'Studio Mac',
+      claudeTokenId: null,
+      trustedLogins: [],
+      baseBranch: 'main',
+      ticketsInFlight: 1,
+      pausedAt: '2026-12-05T10:00:00Z',
+      pauseRequestedAt: null,
+      stopRequestedAt: null,
+    };
+
+    const { mission, missionChat } = objectiveMissionResponseSchema.parse({
+      mission: null,
+      missionChat: chat,
+    });
+
+    expect(mission).toBeNull();
+    expect(missionChat).toEqual({
+      ...chat,
+      pausedAt: new Date('2026-12-05T10:00:00Z'),
+    });
   });
 });

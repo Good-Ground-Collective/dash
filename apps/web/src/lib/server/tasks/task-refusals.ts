@@ -18,6 +18,8 @@ const refusals = new Map<string, string>([
     'TASK_ALREADY_ENDED',
     'That task has already ended. Reload to see where it is.',
   ],
+  ['TASK_ENDED', 'That mission has already ended.'],
+  ['NOT_A_MISSION', 'That task is not a mission.'],
   [
     'TASK_BENCH_CANNOT_CHAT',
     'That bench doesn’t run chats yet. Pick another, or ask a research question.',
