@@ -128,3 +128,33 @@ func TestMissionStatusRejectsRepositoryAndBasesOverTheirBounds(t *testing.T) {
 		})
 	}
 }
+
+func TestMissionStatusKeepsPlannedWave(t *testing.T) {
+	var message MissionStatusV1
+	if err := json.Unmarshal(readFile(t, "../fixtures/mission.status.v1/valid/planned-wave.json"), &message); err != nil {
+		t.Fatalf("rejected the fixture: %v", err)
+	}
+
+	status := message.Payload.Status
+	if len(status.Done) != 2 || len(status.Blocked) != 1 {
+		t.Fatalf("done, blocked = %d, %d items, want 2, 1", len(status.Done), len(status.Blocked))
+	}
+	for _, test := range []struct {
+		name string
+		got  *int
+		want int
+	}{
+		{name: "done[0]", got: status.Done[0].PlannedWave, want: 0},
+		{name: "done[1]", got: status.Done[1].PlannedWave, want: 1},
+		{name: "blocked[0]", got: status.Blocked[0].PlannedWave, want: 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if test.got == nil {
+				t.Fatalf("plannedWave = nil, want %d", test.want)
+			}
+			if *test.got != test.want {
+				t.Errorf("plannedWave = %d, want %d", *test.got, test.want)
+			}
+		})
+	}
+}

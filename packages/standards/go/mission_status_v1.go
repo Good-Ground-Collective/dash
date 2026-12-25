@@ -182,6 +182,11 @@ type MissionStatusV1PayloadStatusAwaitingHumanElem struct {
 	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
 	ExcludedBy MissionStatusV1PayloadStatusAwaitingHumanElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
+	// The wave the ticket was planned in, counted over all tickets, finished ones
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
+	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
+
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusAwaitingHumanElemPr `json:"pr"`
 
@@ -520,6 +525,12 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElem) UnmarshalJSON(value []by
 	if utf8.RuneCountInString(string(plain.Action)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
 	}
+	if plain.PlannedWave != nil && 1000 < *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be <= %v", "plannedWave", 1000)
+	}
+	if plain.PlannedWave != nil && 0 > *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be >= %v", "plannedWave", 0)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -539,6 +550,11 @@ type MissionStatusV1PayloadStatusBlockedElem struct {
 
 	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
 	ExcludedBy MissionStatusV1PayloadStatusBlockedElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
+
+	// The wave the ticket was planned in, counted over all tickets, finished ones
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
+	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusBlockedElemPr `json:"pr"`
@@ -878,6 +894,12 @@ func (j *MissionStatusV1PayloadStatusBlockedElem) UnmarshalJSON(value []byte) er
 	if utf8.RuneCountInString(string(plain.Action)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
 	}
+	if plain.PlannedWave != nil && 1000 < *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be <= %v", "plannedWave", 1000)
+	}
+	if plain.PlannedWave != nil && 0 > *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be >= %v", "plannedWave", 0)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -1061,6 +1083,11 @@ type MissionStatusV1PayloadStatusDoneElem struct {
 
 	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
 	ExcludedBy MissionStatusV1PayloadStatusDoneElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
+
+	// The wave the ticket was planned in, counted over all tickets, finished ones
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
+	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusDoneElemPr `json:"pr"`
@@ -1400,6 +1427,12 @@ func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error
 	if utf8.RuneCountInString(string(plain.Action)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
 	}
+	if plain.PlannedWave != nil && 1000 < *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be <= %v", "plannedWave", 1000)
+	}
+	if plain.PlannedWave != nil && 0 > *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be >= %v", "plannedWave", 0)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -1422,6 +1455,11 @@ type MissionStatusV1PayloadStatusInFlightElem struct {
 
 	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
 	ExcludedBy MissionStatusV1PayloadStatusInFlightElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
+
+	// The wave the ticket was planned in, counted over all tickets, finished ones
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
+	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusInFlightElemPr `json:"pr"`
@@ -1761,6 +1799,12 @@ func (j *MissionStatusV1PayloadStatusInFlightElem) UnmarshalJSON(value []byte) e
 	if utf8.RuneCountInString(string(plain.Action)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
 	}
+	if plain.PlannedWave != nil && 1000 < *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be <= %v", "plannedWave", 1000)
+	}
+	if plain.PlannedWave != nil && 0 > *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be >= %v", "plannedWave", 0)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -1780,6 +1824,11 @@ type MissionStatusV1PayloadStatusMergeableElem struct {
 
 	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
 	ExcludedBy MissionStatusV1PayloadStatusMergeableElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
+
+	// The wave the ticket was planned in, counted over all tickets, finished ones
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
+	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusMergeableElemPr `json:"pr"`
@@ -2118,6 +2167,12 @@ func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) 
 	}
 	if utf8.RuneCountInString(string(plain.Action)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
+	}
+	if plain.PlannedWave != nil && 1000 < *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be <= %v", "plannedWave", 1000)
+	}
+	if plain.PlannedWave != nil && 0 > *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be >= %v", "plannedWave", 0)
 	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
@@ -2552,6 +2607,11 @@ type MissionStatusV1PayloadStatusStartableElem struct {
 	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
 	ExcludedBy MissionStatusV1PayloadStatusStartableElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
+	// The wave the ticket was planned in, counted over all tickets, finished ones
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
+	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
+
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusStartableElemPr `json:"pr"`
 
@@ -2889,6 +2949,12 @@ func (j *MissionStatusV1PayloadStatusStartableElem) UnmarshalJSON(value []byte) 
 	}
 	if utf8.RuneCountInString(string(plain.Action)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
+	}
+	if plain.PlannedWave != nil && 1000 < *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be <= %v", "plannedWave", 1000)
+	}
+	if plain.PlannedWave != nil && 0 > *plain.PlannedWave {
+		return fmt.Errorf("field %s: must be >= %v", "plannedWave", 0)
 	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)

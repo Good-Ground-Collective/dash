@@ -8,6 +8,7 @@ import type {
 } from '#src/messages/mission/mission-status-writer.js';
 import {
   missionGoAheadSchema,
+  missionItemSchema,
   missionRunViewSchema,
   missionSnapshotSchema,
   missionTicketSchema,
@@ -16,6 +17,7 @@ import { missionStatus } from '#src/messages/mission/mission-status.js';
 import {
   missionBaseLimit,
   missionRepositoryLength,
+  missionWaveLimit,
 } from '#src/messages/mission/mission-vocabulary.js';
 import type {
   missionActions,
@@ -141,6 +143,28 @@ describe('missionStatus reading what the writer schema writes', () => {
 
     expect(missionStatus.schema.parse(raw)).toEqual(raw);
   });
+});
+
+describe('planned wave', () => {
+  const startableItem = () =>
+    missionSnapshotSchema.parse(repositoryBasesStatus).startable[0]!;
+
+  it.each([
+    { plannedWave: undefined, success: true },
+    { plannedWave: 0, success: true },
+    { plannedWave: missionWaveLimit, success: true },
+    { plannedWave: null, success: false },
+    { plannedWave: -1, success: false },
+    { plannedWave: missionWaveLimit + 1, success: false },
+  ])(
+    'takes plannedWave $plannedWave in the writer: $success',
+    ({ plannedWave, success }) => {
+      expect(
+        missionItemSchema.safeParse({ ...startableItem(), plannedWave })
+          .success,
+      ).toBe(success);
+    },
+  );
 });
 
 describe('ticket repository', () => {

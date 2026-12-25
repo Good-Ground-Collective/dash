@@ -21,6 +21,7 @@ import {
   missionIdLimit,
   missionScopeKinds,
   missionTicketStatuses,
+  missionWaveLimit,
 } from '#src/messages/mission/mission-vocabulary.js';
 
 await MessageContract.describe(missionStatus);
@@ -59,6 +60,7 @@ describe('missionStatus snapshots', () => {
     'flight-rules-epic-complete',
     'flight-rules-initiative-settled',
     'flight-rules-qualified',
+    'planned-wave',
   ])('parses the %s fixture unchanged', (name) => {
     const raw = StatusMessages.rawFixture(name);
 
@@ -110,6 +112,22 @@ describe('missionStatus snapshots', () => {
   it('requires a lowercase harness name', () => {
     expect(accepts(withPayload({ harness: 'Claude Code' }))).toBe(false);
   });
+});
+
+describe('missionStatus planned wave', () => {
+  it.each([
+    { plannedWave: undefined, success: true },
+    { plannedWave: 0, success: true },
+    { plannedWave: missionWaveLimit, success: true },
+    { plannedWave: -1, success: false },
+    { plannedWave: 1.5, success: false },
+    { plannedWave: missionWaveLimit + 1, success: false },
+  ])(
+    'accepts plannedWave $plannedWave: $success',
+    ({ plannedWave, success }) => {
+      expect(accepts(withItem({ plannedWave }))).toBe(success);
+    },
+  );
 });
 
 describe('missionStatus flight-rules shapes', () => {
