@@ -8,6 +8,7 @@ import {
   myWorkspacesSchema,
 } from '#src/workspaces/contracts/workspace.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspacePermissionSchema } from '#src/workspaces/definitions/workspace-permissions/workspace-permissions.ts';
 import type { ActiveMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 let served: ServedWorkspaces;
@@ -80,10 +81,26 @@ describe('GET /api/workspaces/mine', () => {
           id: foundingWorkspaceId,
           name: 'Good Ground Collective',
           role: 'owner',
+          permissions: workspacePermissionSchema.options,
         },
-        { id: served.other.id, name: 'Analytical Engines', role: 'owner' },
+        {
+          id: served.other.id,
+          name: 'Analytical Engines',
+          role: 'owner',
+          permissions: workspacePermissionSchema.options,
+        },
       ],
       activeWorkspaceId: foundingWorkspaceId,
+    });
+  });
+
+  it('gives a member no permissions', async () => {
+    const cookie = await served.accounts.signIn({ email: 'alan@example.com' });
+
+    await expect(Caller.browser(cookie).mine()).resolves.toMatchObject({
+      workspaces: [
+        { id: foundingWorkspaceId, role: 'member', permissions: [] },
+      ],
     });
   });
 
