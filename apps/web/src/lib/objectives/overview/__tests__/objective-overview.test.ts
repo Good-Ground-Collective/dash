@@ -29,6 +29,22 @@ class Epics {
     };
   }
 
+  static wontDo(issue: number, total: number): EpicObjective {
+    const tasks = Epics.tasks(total);
+
+    return Epics.of(issue, 0, total, {
+      progress: { source: 'none' },
+      tasks: {
+        ...tasks,
+        items: tasks.items.map((task) => ({
+          ...task,
+          statusName: 'Won’t Do',
+          stage: 'wont_do',
+        })),
+      },
+    });
+  }
+
   static of(
     issue: number,
     done: number,
@@ -138,16 +154,7 @@ describe('ObjectiveOverview epics without tracker progress', () => {
   });
 
   it('marks an all Won’t do epic done while counting none of its tickets', () => {
-    const tasks = Epics.tasks(30);
-    const row = rowOf(
-      Epics.of(10, 0, 30, {
-        progress: { source: 'none' },
-        tasks: {
-          ...tasks,
-          items: tasks.items.map((task) => ({ ...task, stage: 'wont_do' })),
-        },
-      }),
-    );
+    const row = rowOf(Epics.wontDo(10, 30));
 
     expect(row).toMatchObject({ state: 'done', count: '0 of 0' });
     expect(row?.progress?.segments ?? []).toEqual([]);
@@ -156,10 +163,7 @@ describe('ObjectiveOverview epics without tracker progress', () => {
   it('passes over an epic with only Won’t do tickets when choosing Next', () => {
     const overview = new ObjectiveOverview({
       objective: SampleObjectives.initiative({
-        epics: [
-          Epics.of(10, 0, 2, { progress: { source: 'none' } }),
-          Epics.of(11, 0, 2),
-        ],
+        epics: [Epics.wontDo(10, 2), Epics.of(11, 0, 2)],
       }),
     });
 
