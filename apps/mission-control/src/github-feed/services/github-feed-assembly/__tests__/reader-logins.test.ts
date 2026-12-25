@@ -63,7 +63,7 @@ describe('GithubFeedAssembly readers of one shared connection', () => {
   });
 });
 
-const bothPeoples = {
+const adasAndGraces = {
   reviewRequests: ['PR_1', 'PR_2'],
   myPullRequests: ['PR_2', 'PR_7'],
   recentMerges: ['PR_3', 'PR_4'],
@@ -93,7 +93,7 @@ describe('GithubFeedAssembly the reader’s own guest connection', () => {
       asMember,
     );
 
-    expect(PersonalFeed.of(feed)).toEqual(bothPeoples);
+    expect(PersonalFeed.of(feed)).toEqual(adasAndGraces);
   });
 
   it('counts its token login, on it alone, for a reader with no linked account', () => {
