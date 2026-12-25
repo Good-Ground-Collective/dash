@@ -22,7 +22,6 @@ import {
   type GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
 import type { GraphqlCall } from '#src/services/github-graphql/github-graphql.ts';
-import type { TicketFieldReader } from '#src/services/github-task-tracker/personal-github-ticket-fields.ts';
 
 const unreadableTicketErrors = new Set(['NOT_FOUND', 'FORBIDDEN']);
 
@@ -34,6 +33,13 @@ export interface FoundTicket {
   projectId: string;
   /** The login that owns the Project `projectId`, or null when its address names none. */
   ownerLogin: string | null;
+}
+
+/** Reads the mapped field values of tickets, keyed by ticket id. */
+export interface TicketFieldReader {
+  read(
+    found: ReadonlyMap<string, FoundTicket>,
+  ): Promise<Map<string, GithubItemFields>>;
 }
 
 const githubTicketDetailsPropsSchema = z.object({

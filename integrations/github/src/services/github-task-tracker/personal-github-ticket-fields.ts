@@ -10,7 +10,10 @@ import { githubTrackerQueries } from '#src/contracts/github-tracker-queries.ts';
 import { githubProjectTicketFieldsDataSchema } from '#src/contracts/github-ticket-fields/github-project-item-schemas.ts';
 import { missingMappedPriorityField } from '#src/contracts/github-ticket-fields/github-ticket-fields-tolerance.ts';
 import type { GraphqlCall } from '#src/services/github-graphql/github-graphql.ts';
-import type { FoundTicket } from '#src/services/github-task-tracker/github-ticket-details.ts';
+import type {
+  FoundTicket,
+  TicketFieldReader,
+} from '#src/services/github-task-tracker/github-ticket-details.ts';
 
 const itemPageSize = 100;
 const maxItemPages = 10;
@@ -19,13 +22,6 @@ const personalGithubTicketFieldsPropsSchema = z.object({
   token: z.custom<GraphqlCall>((value) => value instanceof Function),
   fieldMapping: z.instanceof(GithubFieldMapping),
 });
-
-/** Reads the mapped field values of tickets, keyed by ticket id. */
-export interface TicketFieldReader {
-  read(
-    found: ReadonlyMap<string, FoundTicket>,
-  ): Promise<Map<string, GithubItemFields>>;
-}
 
 /**
  * The mapped values of a personal account's tickets, which the installation can't see. The
