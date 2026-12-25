@@ -54,6 +54,47 @@ export class ProjectsTokenRejectedError extends Error {
   }
 }
 
+/**
+ * The person's credentials can see nothing of the provider by that name, such as a Jira space key
+ * the site doesn't have.
+ */
+export class TrackerScopeNotFoundError extends Error {
+  override name = 'TrackerScopeNotFoundError';
+  readonly scope: string;
+
+  constructor(props: { provider: string; scope: string; cause?: unknown }) {
+    super(`${props.provider} shows nothing named ${props.scope}`, {
+      cause: props.cause,
+    });
+    this.scope = props.scope;
+  }
+}
+
+/**
+ * The provider refused the person's stored credentials, or what they may read with them, so asking
+ * again can't work until they are replaced.
+ */
+export class TrackerAccessRefusedError extends Error {
+  override name = 'TrackerAccessRefusedError';
+
+  constructor(props: { provider: string; cause?: unknown }) {
+    super(`${props.provider} refused the stored credentials`, {
+      cause: props.cause,
+    });
+  }
+}
+
+/**
+ * A followed Project was deleted, or the credential in use can no longer read it.
+ */
+export class TrackerProjectUnreadableError extends Error {
+  override name = 'TrackerProjectUnreadableError';
+
+  constructor(props: { provider: string; projectId: string }) {
+    super(`${props.provider} shows no Project ${props.projectId} to read`);
+  }
+}
+
 /** No site of the provider answers at that address: it doesn't exist, or whatever answers isn't the provider. */
 export class SiteNotFoundError extends Error {
   override name = 'SiteNotFoundError';

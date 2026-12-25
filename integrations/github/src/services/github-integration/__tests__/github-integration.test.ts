@@ -35,15 +35,15 @@ describe('GithubIntegration', () => {
     expect(() => new GithubIntegration({ id: '' })).toThrow(ZodError);
   });
 
-  it('offers source control and custom fields', () => {
+  it('offers source control', () => {
     expect(integration.capability(sourceControlCapability)).toBeDefined();
-    expect(integration.capability(customFieldsCapability)).toBeDefined();
   });
 
   it.each<Capability<object>>([
     connectFlowCapability,
     activityFeedCapability,
     taskTrackerCapability,
+    customFieldsCapability,
     checkJobLogsCapability,
     pullRequestDetailsCapability,
     pullRequestDiffCapability,

@@ -130,20 +130,35 @@ query DashTicketDetails($ids: [ID!]!) {
   }
 }`;
 
+const projectFieldsDocument = `
+query DashProjectFields($projectId: ID!) {
+  ${githubRateLimitFields}
+  node(id: $projectId) {
+    ... on ProjectV2 {
+      fields(first: 50) {
+        nodes {
+          ... on ProjectV2FieldCommon { id name dataType }
+          ... on ProjectV2SingleSelectField { options { name } }
+        }
+      }
+    }
+  }
+}`;
+
 /**
- * The GraphQL documents the task tracker sends: the Projects followed, by node id
- * (`projectsById`), then each
- * Project's `epic`-labelled issues with their Priority and Target date fields and their
- * sub-issues in order, then the labels, assignees, latest comment, closing pull requests and
- * blocking issues of the sub-issues actually found. GitHub prices a nested connection by how many
- * parents could fill it, so those are asked for once per ticket found, `ticketDetailsBatchSize` at
- * a time (`ticketDetails`), instead of under every possible sub-issue of every epic page. A
- * personal account's Projects are read in two halves: the person's token looks the Projects up
- * and finds which issues sit on them (`projectsById`, `userProjectItems`), and the installation
- * reads those issues and their sub-issues (`projectIssues`), so the token never needs access
- * to repositories. `organizationProjectChoices` and `userProjectChoices` page through the
- * Projects a person may choose to follow, with only what the list shows. Every document selects `rateLimit`. Logins and ids travel as variables,
- * never in the text.
+ * The GraphQL documents the task tracker and the field reader send: the Projects followed, by node
+ * id (`projectsById`), then each Project's `epic`-labelled issues with their Priority and Target
+ * date fields and their sub-issues in order, then the labels, assignees, latest comment, closing
+ * pull requests and blocking issues of the sub-issues actually found. GitHub prices a nested
+ * connection by how many parents could fill it, so those are asked for once per ticket found,
+ * `ticketDetailsBatchSize` at a time (`ticketDetails`), instead of under every possible sub-issue
+ * of every epic page. A personal account's Projects are read in two halves: the person's token
+ * looks the Projects up and finds which issues sit on them (`projectsById`, `userProjectItems`),
+ * and the installation reads those issues and their sub-issues (`projectIssues`), so the token
+ * never needs access to repositories. `organizationProjectChoices` and `userProjectChoices` page
+ * through the Projects a person may choose to follow, with only what the list shows.
+ * `projectFields` reads the fields one Project defines, with the options of its single-select ones.
+ * Every document selects `rateLimit`. Logins and ids travel as variables, never in the text.
  */
 export const githubTrackerQueries = {
   projectsById: projectsByIdDocument,
@@ -153,6 +168,7 @@ export const githubTrackerQueries = {
   ticketDetails: ticketDetailsDocument,
   userProjectItems: userProjectItemsDocument,
   projectIssues: projectIssuesDocument,
+  projectFields: projectFieldsDocument,
 };
 
 /** The most node ids GitHub's `nodes` field answers for in one query. */

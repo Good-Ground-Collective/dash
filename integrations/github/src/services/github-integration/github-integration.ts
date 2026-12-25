@@ -59,12 +59,11 @@ export const githubIntegrationPropsSchema = z.object({
 });
 
 /**
- * One GitHub connection. Offers source control, Project custom fields, and the guest
- * token check, activity feed, mentions, pull request details, pull request diffs and pull request reviews,
- * which need no App; and
- * the App's connect flow, activity feed, webhook mentions, task tracking, the list of
- * Projects to follow, check job logs, pull request details, pull request diffs, posting pull request
- * reviews as the person and the App's permissions in an installation when the App is
+ * One GitHub connection. Offers source control and the guest token check, activity feed, mentions,
+ * pull request details, pull request diffs and pull request reviews, which need no App; and the
+ * App's connect flow, activity feed, webhook mentions, task tracking, the list of Projects to
+ * follow, Project custom fields, check job logs, pull request details, pull request diffs, posting
+ * pull request reviews as the person and the App's permissions in an installation when the App is
  * configured.
  */
 export class GithubIntegration implements Integration {
@@ -88,7 +87,6 @@ export class GithubIntegration implements Integration {
     });
     const capabilities = CapabilitySet.empty()
       .with(sourceControlCapability, new GithubSourceControl())
-      .with(customFieldsCapability, new GithubProjectFields())
       .with(
         guestTokenCapability,
         new GithubGuestTokenInspector({ transport: guestTransport }),
@@ -159,6 +157,7 @@ export class GithubIntegration implements Integration {
         projectsTokenCapability,
         new GithubProjectsTokenInspector({ request: installation.request }),
       )
+      .with(customFieldsCapability, new GithubProjectFields(installation))
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
       .with(pullRequestDetailsCapability, new GithubPullDetails(installation))
       .with(pullRequestDiffCapability, new GithubPullDiff(installation))

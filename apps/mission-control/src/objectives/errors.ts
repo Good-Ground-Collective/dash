@@ -23,6 +23,8 @@ export class ObjectiveProjectsTokenUnreadableError extends Error {
 /** A Jira site's stored token no longer opens, as after the Jira token secret changed. Its owner adds the site again. */
 export class ObjectiveJiraCredentialsUnreadableError extends Error {
   override name = 'ObjectiveJiraCredentialsUnreadableError';
+  readonly statusCode = 422;
+  readonly code = 'JIRA_CREDENTIALS_UNREADABLE';
 
   constructor(props: { connectionId: string }) {
     super(
@@ -122,5 +124,111 @@ export class OverlayNotSavedError extends Error {
 
   constructor() {
     super('Postgres returned no overlay row from the upsert');
+  }
+}
+
+/**
+ * The connection is not one of the signed-in person's that Dash can list fields for, or doesn't
+ * exist: the same answer for both, so ids can't be probed.
+ */
+export class FieldMappingConnectionNotFoundError extends Error {
+  override name = 'FieldMappingConnectionNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'FIELD_MAPPING_CONNECTION_NOT_FOUND';
+
+  constructor(props: { connectionId: string }) {
+    super(`No connection ${props.connectionId} of yours`);
+  }
+}
+
+/**
+ * The GitHub login owns none of the Projects followed on the connection, or the Jira site shows no
+ * space with that key.
+ */
+export class FieldMappingScopeNotFoundError extends Error {
+  override name = 'FieldMappingScopeNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'FIELD_MAPPING_SCOPE_NOT_FOUND';
+
+  constructor(props: { scope: string; cause?: unknown }) {
+    super(
+      `There are no fields of yours to list under ${props.scope}. Check the organization login or space key.`,
+      { cause: props.cause },
+    );
+  }
+}
+
+/** The tracker gave no usable list of fields. */
+export class FieldMappingFieldsUnreadableError extends Error {
+  override name = 'FieldMappingFieldsUnreadableError';
+  readonly statusCode = 502;
+  readonly code = 'FIELD_MAPPING_FIELDS_UNREADABLE';
+
+  constructor(props: { cause: unknown }) {
+    super('The tracker didn’t list its fields. Try again in a moment.', {
+      cause: props.cause,
+    });
+  }
+}
+
+/**
+ * A personal account's Projects need its owner's Projects token, which is missing or no longer
+ * accepted.
+ */
+export class FieldMappingProjectsTokenError extends Error {
+  override name = 'FieldMappingProjectsTokenError';
+  readonly statusCode = 422;
+  readonly code = 'FIELD_MAPPING_PROJECTS_TOKEN';
+
+  constructor(props: { cause: unknown }) {
+    super('Add a Projects token for this account to list its fields.', {
+      cause: props.cause,
+    });
+  }
+}
+
+/** The tracker's hourly budget is spent until `resetAt`. */
+export class FieldMappingRateLimitedError extends Error {
+  override name = 'FieldMappingRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'FIELD_MAPPING_RATE_LIMITED';
+
+  constructor(props: { resetAt: Date; cause: unknown }) {
+    super(
+      `The tracker’s rate limit is used up. Try again after ${props.resetAt.toISOString().slice(11, 16)} UTC.`,
+      { cause: props.cause },
+    );
+  }
+}
+
+/**
+ * The tracker refused the stored credentials, so asking again can't work until they are replaced.
+ */
+export class FieldMappingTrackerRefusedError extends Error {
+  override name = 'FieldMappingTrackerRefusedError';
+  readonly statusCode = 422;
+  readonly code = 'FIELD_MAPPING_TRACKER_REFUSED';
+
+  constructor(props: { cause: unknown }) {
+    super(
+      'The tracker refused the stored credentials. Add them again with access to these fields.',
+      { cause: props.cause },
+    );
+  }
+}
+
+/**
+ * A followed Project was deleted or can no longer be read, so no complete list exists.
+ */
+export class FieldMappingProjectUnreadableError extends Error {
+  override name = 'FieldMappingProjectUnreadableError';
+  readonly statusCode = 422;
+  readonly code = 'FIELD_MAPPING_PROJECT_UNREADABLE';
+
+  constructor(props: { cause: unknown }) {
+    super(
+      'A followed Project can’t be read. Stop following it or restore access to it.',
+      { cause: props.cause },
+    );
   }
 }

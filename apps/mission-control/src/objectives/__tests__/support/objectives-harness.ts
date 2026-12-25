@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-memory-artifact-comments.ts';
 import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
 import { InMemoryArtifactTickets } from '#src/artifacts/__tests__/support/tickets/in-memory-artifact-tickets.ts';
@@ -28,10 +30,18 @@ import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-m
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
+import {
+  type FieldMappingFields,
+  TrackedFieldMappingFields,
+} from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+
+const objectivesHarnessPropsSchema = z.object({
+  fieldMapping: z.custom<FieldMappingFields>().optional(),
+});
 
 /**
  * The objectives module over in-memory rows and overlays and a fake provider tracker, with
@@ -60,7 +70,8 @@ export class ObjectivesHarness {
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
 
-  constructor() {
+  constructor(props: z.input<typeof objectivesHarnessPropsSchema> = {}) {
+    const { fieldMapping } = objectivesHarnessPropsSchema.parse(props);
     const reporter = {
       principalId: agentId,
       ownerUserId: adaId,
@@ -70,6 +81,8 @@ export class ObjectivesHarness {
     this.artifactTickets.knowReporter(reporter);
     this.agentQuestions.knowReporter(reporter);
     this.module = new ObjectivesModule({
+      fieldMapping:
+        fieldMapping ?? new TrackedFieldMappingFields({ sources: [] }),
       artifacts: this.artifactTickets,
       artifactComments: this.artifactComments,
       agentQuestions: this.agentQuestions,
