@@ -1,3 +1,4 @@
+import { everyFoundingSession } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -135,7 +136,7 @@ describe.skipIf(databaseUrl === null)(
         outcome: 'created',
         session: { reportedBy: reporterIds.bench, highestSeq: 2 },
       });
-      expect(await sessions.listUpdatedSince({ since: new Date(0) })).toEqual(
+      expect(await sessions.listUpdatedSince(everyFoundingSession)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             reportedBy: reporterIds.bench,
@@ -179,7 +180,7 @@ describe.skipIf(databaseUrl === null)(
 
       expect(late).toMatchObject({ outcome: 'created', session: null });
       expect(
-        await sessions.listUpdatedSince({ since: new Date(0) }),
+        await sessions.listUpdatedSince(everyFoundingSession),
       ).toMatchObject([
         {
           status: 'question',
@@ -201,7 +202,7 @@ describe.skipIf(databaseUrl === null)(
       );
 
       expect(
-        await sessions.listUpdatedSince({ since: new Date(0) }),
+        await sessions.listUpdatedSince(everyFoundingSession),
       ).toMatchObject([{ highestSeq: 29 }]);
     });
 
@@ -218,7 +219,7 @@ describe.skipIf(databaseUrl === null)(
       );
 
       expect(
-        await sessions.listUpdatedSince({ since: new Date(0) }),
+        await sessions.listUpdatedSince(everyFoundingSession),
       ).toMatchObject([
         { agentId: null, status: 'working', highestSeq: 1 },
         { agentId: 'explore-1', status: 'complete', highestSeq: 2 },
@@ -250,7 +251,7 @@ describe.skipIf(databaseUrl === null)(
       await heartbeats.record(AgentRecordsDatabase.record({ seq: 2 }));
 
       expect(
-        await sessions.listUpdatedSince({ since: new Date(0) }),
+        await sessions.listUpdatedSince(everyFoundingSession),
       ).toMatchObject([{ status: 'working', error: null, ...known }]);
     });
   },
@@ -273,7 +274,7 @@ describe.skipIf(databaseUrl === null)(
 
       expect(deleted).toBe(1);
       expect(
-        await database.sessions.listUpdatedSince({ since: new Date(0) }),
+        await database.sessions.listUpdatedSince(everyFoundingSession),
       ).toMatchObject([{ highestSeq: 2 }]);
     });
   },
@@ -316,7 +317,7 @@ describe.skipIf(databaseUrl === null)(
         AgentRecordsDatabase.record({ seq: 7, status: 'complete' }),
         whenAdvanced,
       );
-      const [state] = await sessions.listUpdatedSince({ since: new Date(0) });
+      const [state] = await sessions.listUpdatedSince(everyFoundingSession);
 
       expect(advanced).toEqual([6, 7]);
       expect(retry.outcome).toBe('created');

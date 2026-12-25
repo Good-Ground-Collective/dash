@@ -1,7 +1,10 @@
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { z } from 'zod';
 
-import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import {
+  AgentHeartbeatFixtures,
+  everyFoundingSession,
+} from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { ClaudeCodeMetricsFixtures } from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryAgentSessionUsage } from '#src/agents/__tests__/support/in-memory-agent-session-usage.ts';
@@ -71,6 +74,21 @@ export class AgentsHarness {
     this.published = parsed.published;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
+  }
+
+  /** Signs in someone who works only in a workspace of their own, and answers their cookie. */
+  async memberOfAnotherWorkspace(): Promise<string> {
+    const email = 'grace@example.com';
+    const cookie = await this.accounts.signIn({ email, inNoWorkspace: true });
+    const workspace = await this.accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: this.accounts.personIdOf({ email }),
+    });
+    await this.accounts.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId: workspace.id,
+    });
+    return cookie;
   }
 
   /** Creates a service account and answers its key's secret and ids. */
@@ -240,9 +258,7 @@ export class AgentsHarness {
 
   /** Opens a `stopped_responding` item for the bench's session, as the watchdog does when it marks the session lost, and answers its id. */
   async loseSession(props: { sessionId: string }): Promise<string> {
-    const [state] = await this.records.listUpdatedSince({
-      since: new Date(0),
-    });
+    const [state] = await this.records.listUpdatedSince(everyFoundingSession);
     const item = await this.needsYouItems.open({
       reportedBy: state?.reportedBy ?? '',
       sessionId: props.sessionId,
@@ -298,6 +314,7 @@ export class AgentsHarness {
         new AgentsModule({
           authentication: accounts.auth.agentAuthentication,
           identity: accounts.auth.identity,
+          workspaces: accounts.workspaces,
           heartbeatRepository: records,
           sessionRepository: records,
           usageRepository: usage,

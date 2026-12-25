@@ -25,6 +25,7 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
 
   async record(props: {
     reportedBy: string;
+    workspaceId: string;
     samples: readonly AgentUsageSample[];
   }): Promise<AgentSessionUsageTotals[]> {
     const changed = new Set<string>();

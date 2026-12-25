@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentHeartbeatFixtures,
   bench,
+  everyFoundingSession,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
 
@@ -69,9 +70,7 @@ describe('POST /api/agents/:reporterName/heartbeats triage failure', () => {
 describe('POST /api/agents/:reporterName/heartbeats stopped item rollback', () => {
   it('keeps an open stopped_responding item open, and stores and publishes nothing, when triage fails', async () => {
     await served.heartbeat({ seq: 1, status: 'working' });
-    const [state] = await served.records.listUpdatedSince({
-      since: new Date(0),
-    });
+    const [state] = await served.records.listUpdatedSince(everyFoundingSession);
     await served.needsYouItems.open({
       reportedBy: state?.reportedBy ?? '',
       sessionId: state?.sessionId ?? '',

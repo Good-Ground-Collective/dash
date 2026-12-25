@@ -22,6 +22,7 @@ export class InMemoryAgentsModule {
     return new AgentsModule({
       authentication: accounts.auth.agentAuthentication,
       identity: accounts.auth.identity,
+      workspaces: accounts.workspaces,
       heartbeatRepository: records,
       sessionRepository: records,
       usageRepository: new InMemoryAgentSessionUsage(),

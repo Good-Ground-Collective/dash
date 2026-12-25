@@ -1,5 +1,6 @@
 import type { AgentHeartbeatMessage } from '#src/agents/contracts/agent-heartbeat.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const sessionId = '3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b';
 
@@ -26,6 +27,12 @@ export const agent: NewServiceAccount = {
   agentName: 'ci-reviewer',
   description: 'Runs in GitHub Actions',
   scopes: ['heartbeat:write'],
+};
+
+/** Lists every session the founding workspace's reporters have ever reported. */
+export const everyFoundingSession = {
+  since: new Date(0),
+  workspaceId: foundingWorkspaceId,
 };
 
 /** `agent.heartbeat` 1.0 messages for tests. */

@@ -6,6 +6,7 @@ import {
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
+import { ClaudeCodeMetricsFixtures } from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
 import { agentSessionsSchema } from '#src/agents/contracts/agent-session.ts';
 
 let served: AgentsHarness;
@@ -88,5 +89,27 @@ describe('GET /api/agents/sessions listing', () => {
         },
       ],
     });
+  });
+});
+
+describe('GET /api/agents/sessions across workspaces', () => {
+  it('shows a member of B none of A’s sessions or their usage', async () => {
+    await served.heartbeat({ seq: 1 });
+    await served.sendUsage({
+      points: [
+        ClaudeCodeMetricsFixtures.tokens({
+          type: 'input',
+          value: 1200,
+          start: 0,
+          end: 10,
+        }),
+      ],
+    });
+    const cookie = await served.memberOfAnotherWorkspace();
+
+    const response = await served.sessions({ headers: { cookie } });
+
+    expect(response).toEqual({ statusCode: 200, body: { sessions: [] } });
+    await expect(served.agentSessions()).resolves.toHaveLength(1);
   });
 });
