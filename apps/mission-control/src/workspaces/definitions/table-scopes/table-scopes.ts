@@ -33,10 +33,11 @@ const benchRecords: TableScope = {
   parent: 'service_profile',
 };
 
-/** Agents become a shared resource that any member can run, not only the person who created them. */
-const agentProfiles: TableScope = {
-  kind: 'pending',
-  owner: 'Agent profiles',
+/** An agent's benches and GitHub App belong to the workspace of the agent. */
+const throughAgentProfile: TableScope = {
+  kind: 'inherits',
+  through: 'agent_profile_id',
+  parent: 'agent_profile',
 };
 
 /** The token stays its owner's, and a run may use only those its starter lent to the agent. */
@@ -175,9 +176,9 @@ export const tableScopes = {
   bench_metric_sample: benchRecords,
   bench_metric_rollup: benchRecords,
 
-  agent_profile: agentProfiles,
-  agent_profile_bench: agentProfiles,
-  agent_github_app: agentProfiles,
+  agent_profile: { kind: 'workspace' },
+  agent_profile_bench: throughAgentProfile,
+  agent_github_app: throughAgentProfile,
 
   claude_token_loan: tokenLoans,
 

@@ -10,7 +10,7 @@ import {
 } from '#src/tasks/errors.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { ada, grace, deskBench, spareBench, graceBench } = taskIds;
+const { ada, deskBench, spareBench, graceBench } = taskIds;
 const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
 const question = 'Which queue suits a long run?';
 
@@ -37,7 +37,6 @@ class AdaWork {
   /** An agent of Ada's that may run on her spare bench alone. */
   static spareAgent(): string {
     return services.agents.add({
-      ownerUserId: ada,
       benchIds: [spareBench],
       defaultBenchId: spareBench,
     });
@@ -56,7 +55,7 @@ describe('AgentTaskRouting for a new task', () => {
 
   it("goes to the owner's default bench when the agent has none", async () => {
     await services.world.settings.put(ada, deskBench);
-    const agentId = services.agents.add({ ownerUserId: ada });
+    const agentId = services.agents.add({});
 
     await expect(AdaWork.create({ agentId })).resolves.toMatchObject({
       benchId: deskBench,
@@ -64,7 +63,7 @@ describe('AgentTaskRouting for a new task', () => {
   });
 
   it('asks for a bench when neither the agent nor the owner has a default', async () => {
-    const agentId = services.agents.add({ ownerUserId: ada });
+    const agentId = services.agents.add({});
 
     await expect(AdaWork.create({ agentId })).rejects.toThrow(TaskNoBenchError);
   });
@@ -72,7 +71,7 @@ describe('AgentTaskRouting for a new task', () => {
 
 describe('AgentTaskRouting over an agent’s assigned benches', () => {
   it('takes any owned bench for an agent with no assigned benches', async () => {
-    const agentId = services.agents.add({ ownerUserId: ada });
+    const agentId = services.agents.add({});
 
     await expect(
       AdaWork.create({ agentId, benchId: spareBench }),
@@ -96,7 +95,6 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
   it("refuses the owner's default for an agent with no default that is not assigned there, and stores nothing", async () => {
     await services.world.settings.put(ada, deskBench);
     const agentId = services.agents.add({
-      ownerUserId: ada,
       benchIds: [spareBench],
     });
 
@@ -110,7 +108,6 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
   it("takes the owner's default for an agent with no default that is assigned there", async () => {
     await services.world.settings.put(ada, deskBench);
     const agentId = services.agents.add({
-      ownerUserId: ada,
       benchIds: [spareBench, deskBench],
     });
 
@@ -125,10 +122,12 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
     ).rejects.toThrow(BenchNotFoundError);
   });
 
-  it('refuses an archived, unknown or other person’s agent', async () => {
+  it('refuses an archived, unknown or other workspace’s agent', async () => {
     const refused = [
-      services.agents.add({ ownerUserId: ada, archived: true }),
-      services.agents.add({ ownerUserId: grace }),
+      services.agents.add({ archived: true }),
+      services.agents.add({
+        workspaceId: '00000000-0000-4000-8000-0000000000b1',
+      }),
       '00000000-0000-4000-8000-0000000000a9',
     ];
 
@@ -180,7 +179,6 @@ describe('AgentTaskRouting for a follow-up', () => {
   it('runs as the agent given in place of the parent’s', async () => {
     const parent = await asked(AdaWork.spareAgent());
     const agentId = services.agents.add({
-      ownerUserId: ada,
       benchIds: [deskBench],
       defaultBenchId: deskBench,
     });
@@ -217,7 +215,7 @@ describe('AgentTaskRouting for a retry', () => {
   };
 
   it('keeps the agent and the bench it ran on', async () => {
-    const agentId = services.agents.add({ ownerUserId: ada });
+    const agentId = services.agents.add({});
     const failed = await cancelled({ agentId, benchId: spareBench });
 
     const task = await services.queue.retry({
@@ -229,7 +227,7 @@ describe('AgentTaskRouting for a retry', () => {
   });
 
   it('goes to the default bench when the agent may no longer run on the previous one', async () => {
-    const agentId = services.agents.add({ ownerUserId: ada });
+    const agentId = services.agents.add({});
     const failed = await cancelled({ agentId, benchId: deskBench });
     services.agents.reassign({
       agentProfileId: agentId,
@@ -246,7 +244,7 @@ describe('AgentTaskRouting for a retry', () => {
   });
 
   it('keeps a previous bench that is still assigned, over the default', async () => {
-    const agentId = services.agents.add({ ownerUserId: ada });
+    const agentId = services.agents.add({});
     const failed = await cancelled({ agentId, benchId: deskBench });
     services.agents.reassign({
       agentProfileId: agentId,
@@ -263,7 +261,7 @@ describe('AgentTaskRouting for a retry', () => {
   });
 
   it('routes a newly named agent by its own benches', async () => {
-    const first = services.agents.add({ ownerUserId: ada });
+    const first = services.agents.add({});
     const failed = await cancelled({ agentId: first, benchId: deskBench });
     const agentId = AdaWork.spareAgent();
 

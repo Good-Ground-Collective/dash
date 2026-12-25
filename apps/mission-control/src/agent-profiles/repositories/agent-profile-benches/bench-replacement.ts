@@ -1,6 +1,6 @@
-/** The whole set of benches one of a person's profiles is to run on. */
+/** The whole set of benches one of a workspace's profiles is to run on. */
 export interface BenchReplacement {
-  ownerUserId: string;
+  workspaceId: string;
   agentProfileId: string;
   benchIds: readonly string[];
   /** One of `benchIds`, or `null` when there are none. */

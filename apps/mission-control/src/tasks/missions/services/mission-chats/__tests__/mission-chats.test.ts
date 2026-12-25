@@ -9,10 +9,13 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { NewMission } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const agentId = '00000000-0000-4000-8000-0000000000a3';
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 const asked = {
   ownerUserId: taskIds.ada,
+  workspaceId: foundingWorkspaceId,
   objectiveId: MissionFixtures.ASKED.objectiveId,
 };
 
@@ -25,8 +28,12 @@ beforeEach(() => {
   chats = new StoredMissionChats({
     missions,
     agents: {
-      namesFor: async ({ agentProfileIds }) =>
-        new Map(agentProfileIds.map((id) => [id, 'Robin'])),
+      namesFor: async ({ workspaceId, agentProfileIds }) =>
+        new Map(
+          workspaceId === foundingWorkspaceId
+            ? agentProfileIds.map((id) => [id, 'Robin'])
+            : [],
+        ),
     },
   });
 });
@@ -67,6 +74,17 @@ describe('StoredMissionChats', () => {
       pausedAt: null,
       pauseRequestedAt: null,
       stopRequestedAt: null,
+    });
+  });
+
+  it('leaves an agent of another workspace unnamed', async () => {
+    await Missions.start({ agentId });
+
+    await expect(
+      chats.forObjective({ ...asked, workspaceId: otherWorkspaceId }),
+    ).resolves.toMatchObject({
+      agentId,
+      agentName: null,
     });
   });
 

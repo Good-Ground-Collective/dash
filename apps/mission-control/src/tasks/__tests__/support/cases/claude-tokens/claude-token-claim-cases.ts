@@ -9,12 +9,13 @@ import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskClaimResult } from '#src/tasks/contracts/task-operations.ts';
 
-const { ada, deskBench } = taskIds;
+const { ada, grace, deskBench, graceBench } = taskIds;
 
 /** The Claude token a claim gives an agent task. */
 export class ClaudeTokenClaimCases {
   static define(world: () => TaskWorld): void {
     ClaudeTokenClaimCases.recordsTheChoice(world);
+    ClaudeTokenClaimCases.spendsOnlyTheStartersToken(world);
     ClaudeTokenClaimCases.waitsForAToken(world);
     ClaudeTokenClaimCases.waitsOutARejectedPin(world);
     ClaudeTokenClaimCases.boundsARejectionWithNoReset(world);
@@ -51,6 +52,46 @@ export class ClaudeTokenClaimCases {
       await expect(
         claudeTokens.tokens.find({ id: pinned }),
       ).resolves.toMatchObject({ lastUsedAt: TaskFixtures.after(5) });
+    });
+  }
+
+  private static spendsOnlyTheStartersToken(world: () => TaskWorld): void {
+    it('leaves a colleague’s agent task queued rather than spend the lender’s token, pinned or not', async () => {
+      const { claudeTokens } = world();
+      const agentId = await claudeTokens.addAgent();
+      const id = await claudeTokens.lend({ agentId, pinned: true });
+      const colleagues = [{}, { claudeTokenPinId: id }];
+
+      for (const pin of colleagues) {
+        const task = await TaskQueueing.queue(world(), {
+          ...pin,
+          agentId,
+          ownerUserId: grace,
+          benchId: graceBench,
+        });
+
+        await expect(
+          world().tasks.claim({
+            benchId: graceBench,
+            taskId: task.id,
+            now: TaskFixtures.after(5),
+          }),
+        ).resolves.toEqual({ kind: 'no_claude_token' });
+        await expect(world().tasks.find(grace, task.id)).resolves.toMatchObject(
+          { state: 'queued', claudeTokenId: null },
+        );
+      }
+      await expect(claudeTokens.tokens.find({ id })).resolves.toMatchObject({
+        lastUsedAt: null,
+      });
+
+      const own = await TaskQueueing.queue(world(), { agentId });
+      await expect(
+        ClaudeTokenClaimCases.claim(world(), own, 6),
+      ).resolves.toMatchObject({
+        kind: 'claimed',
+        task: { claudeTokenId: id },
+      });
     });
   }
 

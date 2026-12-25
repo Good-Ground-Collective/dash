@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import {
   ClaudeTokenFixtures,
   fakeClaudeTokens,
@@ -9,7 +9,7 @@ import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/clau
 import { ClaudeTokensUnavailableError } from '#src/agent-profiles/errors.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 
-const { ada } = agentProfileOwners;
+const { ada } = agentProfilePeople;
 
 describe('SealedClaudeTokenVault', () => {
   let tokens: InMemoryClaudeTokens;

@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loans-table.ts';
@@ -41,19 +41,21 @@ export type LentClaudeToken = Pick<
 > & { agentProfileId: string; pinned: boolean };
 
 export interface LentClaudeTokenRepository {
-  /** The tokens lent to the profile, each held to the end of the transaction, so two claims cannot choose from the same standing. */
+  /** The tokens of `ownerUserId` lent to the profile, each held to the end of the transaction, so two claims cannot choose from the same standing. */
   holdLentTo(props: {
     transaction: Transaction;
     agentProfileId: string;
+    ownerUserId: string;
   }): Promise<LentClaudeToken[]>;
   markUsed(props: {
     transaction: Transaction;
     claudeTokenId: string;
     at: Date;
   }): Promise<void>;
-  /** Takes no row locks, unlike `holdLentTo`. */
+  /** The tokens of `ownerUserId` lent to any of the profiles. Takes no row locks, unlike `holdLentTo`. */
   listLentTo(props: {
     agentProfileIds: readonly string[];
+    ownerUserId: string;
   }): Promise<LentClaudeToken[]>;
 }
 
@@ -70,6 +72,7 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
   async holdLentTo(props: {
     transaction: Transaction;
     agentProfileId: string;
+    ownerUserId: string;
   }): Promise<LentClaudeToken[]> {
     return props.transaction
       .select(lentColumns)
@@ -78,7 +81,12 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
         claudeTokenTable,
         eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
       )
-      .where(eq(claudeTokenLoanTable.agentProfileId, props.agentProfileId))
+      .where(
+        and(
+          eq(claudeTokenLoanTable.agentProfileId, props.agentProfileId),
+          eq(claudeTokenTable.ownerUserId, props.ownerUserId),
+        ),
+      )
       .orderBy(asc(claudeTokenTable.id))
       .for('no key update', { of: claudeTokenTable });
   }
@@ -96,6 +104,7 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
 
   async listLentTo(props: {
     agentProfileIds: readonly string[];
+    ownerUserId: string;
   }): Promise<LentClaudeToken[]> {
     return this.database.orm
       .select(lentColumns)
@@ -105,9 +114,12 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
         eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
       )
       .where(
-        inArray(claudeTokenLoanTable.agentProfileId, [
-          ...props.agentProfileIds,
-        ]),
+        and(
+          inArray(claudeTokenLoanTable.agentProfileId, [
+            ...props.agentProfileIds,
+          ]),
+          eq(claudeTokenTable.ownerUserId, props.ownerUserId),
+        ),
       );
   }
 }

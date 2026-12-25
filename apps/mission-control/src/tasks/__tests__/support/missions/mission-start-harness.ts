@@ -67,7 +67,6 @@ export class MissionStartHarness {
     const deskId = await harness.pairBench({ benchId: 'desk' });
     await harness.reportChat(deskId);
     const agentId = harness.agents.add({
-      ownerUserId: harness.ownerId(),
       benchIds: [deskId],
       defaultBenchId: deskId,
     });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
 import { LentClaudeTokenWorld } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
@@ -39,7 +39,7 @@ describe('StoredClaudeTokenRunReports', () => {
       observedAt: new Date(reading.observedAt),
     });
     expect(claudeTokens.announced).toEqual([
-      { userId: agentProfileOwners.ada, claudeTokenId },
+      { userId: agentProfilePeople.ada, claudeTokenId },
     ]);
   });
 

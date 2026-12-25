@@ -82,7 +82,7 @@ const taskMissionsModulePropsSchema = z.object({
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
   cycles: z.custom<Pick<ObjectiveDependencyCycles, 'findIn'>>(),
-  agents: z.custom<Pick<AgentProfileLookup, 'forOwner'>>(),
+  agents: z.custom<Pick<AgentProfileLookup, 'forWorkspace'>>(),
   grants: z.custom<AgentGithubGrants>(),
   tokens: z.custom<Pick<ClaudeTokenSelection, 'standingFor'>>(),
   benches: z.custom<TaskBenchPicker>(),

@@ -64,6 +64,7 @@ export class ObjectiveMissionRoutes {
         });
         const missionChat = await this.chatOf({
           userId,
+          workspaceId,
           objectiveId,
           coveredBy: mission?.coveredBy ?? null,
         });
@@ -75,16 +76,22 @@ export class ObjectiveMissionRoutes {
   /** The objective's own unended chat wins over that of the initiative covering it. */
   private async chatOf(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
     coveredBy: CoveringInitiative | null;
   }): Promise<ObjectiveMissionResponse['missionChat']> {
-    const { userId: ownerUserId, objectiveId, coveredBy } = props;
-    const own = await this.chats.forObjective({ ownerUserId, objectiveId });
+    const { userId: ownerUserId, workspaceId, objectiveId, coveredBy } = props;
+    const own = await this.chats.forObjective({
+      ownerUserId,
+      workspaceId,
+      objectiveId,
+    });
     if (coveredBy === null || openTaskStates.some((s) => s === own?.state)) {
       return own;
     }
     const covering = await this.chats.forObjective({
       ownerUserId,
+      workspaceId,
       objectiveId: coveredBy.id,
     });
     return covering === null ? own : { ...covering, coveredBy };

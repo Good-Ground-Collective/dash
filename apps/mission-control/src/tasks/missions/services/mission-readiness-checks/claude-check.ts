@@ -16,7 +16,7 @@ const lowHeadroom = 0.2;
 /** Shares are compared in millionths: `1 - 0.8` falls a hair short of 0.2 in floating point. */
 const millionths = 1_000_000;
 
-/** The agent has a Claude token with room left to work on. */
+/** The person starting the mission has lent the agent a Claude token with room left to work on. */
 export class LentClaudeCheck implements MissionReadinessCheck {
   readonly id = 'claude';
   private readonly tokens: Pick<ClaudeTokenSelection, 'standingFor'>;
@@ -28,6 +28,7 @@ export class LentClaudeCheck implements MissionReadinessCheck {
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
     const token = await this.tokens.standingFor({
       agentProfileId: mission.agent.id,
+      starterUserId: mission.ownerUserId,
       claudeTokenId: mission.claudeTokenId,
       now: new Date(),
     });

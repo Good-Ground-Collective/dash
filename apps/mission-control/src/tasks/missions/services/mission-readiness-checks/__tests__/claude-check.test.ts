@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ClaudeTokenStanding } from '#src/agent-profiles/contracts/claude-token-standing.ts';
 import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
@@ -52,6 +52,17 @@ describe('LentClaudeCheck', () => {
       status: 'fail',
       detail: '“Work” is rate limited; resets 2026-12-24T15:00:00.000Z.',
     });
+  });
+
+  it('asks only about the tokens of the person starting the mission', async () => {
+    const mission = ProposedMissionFixtures.mission();
+    const standingFor = vi.fn(async () => null);
+
+    await new LentClaudeCheck({ tokens: { standingFor } }).run(mission);
+
+    expect(standingFor).toHaveBeenCalledWith(
+      expect.objectContaining({ starterUserId: mission.ownerUserId }),
+    );
   });
 
   it('fails when no token can be used', async () => {

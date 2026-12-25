@@ -65,6 +65,21 @@ export class PinnedTokenClaimCases {
       expect(claimed).toMatchObject({ task: { claudeTokenId: own } });
     });
 
+    it('falls back when the pinned token is a colleague’s', async () => {
+      const { agentId, own } = await PinnedTokenClaimCases.lent(world);
+      const colleagues = await world().claudeTokens.lend({
+        agentId,
+        ownerUserId: taskIds.grace,
+      });
+
+      const claimed = await PinnedTokenClaimCases.claimPinned(world(), {
+        agentId,
+        claudeTokenPinId: colleagues,
+      });
+
+      expect(claimed).toMatchObject({ task: { claudeTokenId: own } });
+    });
+
     it('falls back when the pinned token is no longer lent to the agent', async () => {
       const { agentId, own } = await PinnedTokenClaimCases.lent(world);
       const elsewhere = await world().claudeTokens.lend({

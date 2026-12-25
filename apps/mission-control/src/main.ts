@@ -208,7 +208,7 @@ const push = PushModule.on({
   apns: config.apns,
 });
 
-const signedIn = { database, auth, workspaces: workspaces.workspaces };
+const signedIn = { database, auth, ...workspaces.guards() };
 const artifacts = ArtifactsModule.on({
   ...signedIn,
   settings: config.artifactStorage,

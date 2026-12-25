@@ -20,7 +20,7 @@ afterEach(() => {
 /** What Ada's thread has been through. */
 class AdaThread {
   static agent(): string {
-    return services.agents.add({ ownerUserId: ada });
+    return services.agents.add({});
   }
 
   static async started(agentId?: string): Promise<Task> {

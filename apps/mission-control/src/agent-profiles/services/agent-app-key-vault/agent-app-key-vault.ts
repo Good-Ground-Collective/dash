@@ -31,7 +31,7 @@ export interface AgentAppKeyVault {
   describeEach(props: {
     agentProfileIds: readonly string[];
   }): Promise<Map<string, HeldAgentGithubApp>>;
-  /** The key, or null when there is none or it no longer opens, as after the app key secret changed: the owner adds it again. */
+  /** The key, or null when there is none or it no longer opens, as after the app key secret changed: someone who manages connections adds it again. */
   open(props: { agentProfileId: string }): Promise<string | null>;
   /** False when the profile had no App. */
   discard(props: { agentProfileId: string }): Promise<boolean>;

@@ -1,4 +1,4 @@
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import type { ClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 import type { TokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
@@ -19,7 +19,7 @@ export class ClaudeTokenFixtures {
   /** A token of Ada's, held by `vault`. */
   static heldIn(vault: ClaudeTokenVault) {
     return vault.hold({
-      ownerUserId: agentProfileOwners.ada,
+      ownerUserId: agentProfilePeople.ada,
       label: 'Laptop',
       token: fakeClaudeTokens.first,
     });

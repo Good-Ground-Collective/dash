@@ -1,5 +1,5 @@
 {
-  "id": "4e068811-6c34-4655-92ef-d5eb4c89243d",
+  "id": "0cbcdf69-770a-430b-971e-b0fa7b23606d",
   "prevId": "a2326e16-7160-4bba-b697-4ccfd007528c",
   "version": "7",
   "dialect": "postgresql",
@@ -205,6 +205,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -254,11 +260,11 @@
         }
       },
       "indexes": {
-        "agent_profile_owner_name_unique": {
-          "name": "agent_profile_owner_name_unique",
+        "agent_profile_workspace_name_unique": {
+          "name": "agent_profile_workspace_name_unique",
           "columns": [
             {
-              "expression": "owner_user_id",
+              "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -283,6 +289,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_profile_workspace_id_workspace_id_fk": {
+          "name": "agent_profile_workspace_id_workspace_id_fk",
+          "tableFrom": "agent_profile",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -2183,12 +2202,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "session_id": {
           "name": "session_id",
           "type": "text",
@@ -2261,21 +2274,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "artifact_workspace_idx": {
-          "name": "artifact_workspace_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -2288,19 +2286,6 @@
           ],
           "columnsTo": [
             "principal_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "artifact_workspace_id_workspace_id_fk": {
-          "name": "artifact_workspace_id_workspace_id_fk",
-          "tableFrom": "artifact",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"

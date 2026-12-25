@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import {
   AgentProfileFixtures,
-  agentProfileOwners,
+  agentProfilePeople,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import {
   AgentProfileNotFoundError,
@@ -12,7 +12,7 @@ import type { AgentProfileRepository } from '#src/agent-profiles/repositories/ag
 import type { ClaudeTokenLoanRepository } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loan-repository.ts';
 import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 
-const { ada, grace } = agentProfileOwners;
+const { ada, grace } = agentProfilePeople;
 
 export interface ClaudeTokenLoanStores {
   profiles: AgentProfileRepository;

@@ -26,7 +26,7 @@ import {
   MissionControlBenchToolingReader,
 } from '#lib/server/benches/bench-tooling-reader.ts';
 
-const notFound = 'That agent isn’t yours, or it’s gone.';
+const notFound = 'That agent isn’t in this workspace, or it’s gone.';
 
 export const agentProfilesLoaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -44,9 +44,9 @@ export type AgentProfileState =
       status: 'loaded';
       profile: AgentProfile;
       plugins: PluginChoice[];
-      /** `null` when Mission Control couldn't list the owner's Claude tokens. */
+      /** `null` when Mission Control couldn't list the person's Claude tokens. */
       tokens: TokenChoice[] | null;
-      /** `null` when Mission Control couldn't list the owner's benches. */
+      /** `null` when Mission Control couldn't list the workspace's benches. */
       benches: BenchChoice[] | null;
     }
   | { status: 'failed' };
@@ -54,8 +54,8 @@ export type AgentProfileState =
 export type AgentProfilePageEvent = AuthPageLoadEvent &
   Pick<ServerLoadEvent, 'params'>;
 
-interface OwnedBenches {
-  /** The owner's benches, with the id each daemon reports under. */
+interface WorkspaceBenches {
+  /** The workspace's benches, with the id each daemon reports under. */
   list: { id: string; name: string; benchId: string }[];
 }
 
@@ -65,7 +65,7 @@ export interface AgentProfilesLoader {
   readonly list: (
     event: AuthPageLoadEvent,
   ) => Promise<{ agents: AgentProfilesState }>;
-  /** `/settings/agents/[id]`, for a signed-in person. Answers 404 for a profile that isn't theirs. */
+  /** `/settings/agents/[id]`, for a signed-in person. Answers 404 for a profile that isn't in their workspace. */
   readonly profile: (
     event: AgentProfilePageEvent,
   ) => Promise<{ agent: AgentProfileState }>;
@@ -185,7 +185,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
   /** The service accounts that are benches, the same rule Mission Control assigns by. `null` when it could not list them. */
   private async benches(
     event: AuthPageLoadEvent,
-  ): Promise<OwnedBenches | null> {
+  ): Promise<WorkspaceBenches | null> {
     try {
       const accounts = await new HttpMissionControl({
         baseUrl: this.apiBaseUrl,
@@ -204,7 +204,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
 
   private async reportedPlugins(props: {
     event: AuthPageLoadEvent;
-    benches: OwnedBenches | null;
+    benches: WorkspaceBenches | null;
   }): Promise<string[]> {
     const tooling = await this.tooling.read({
       fetch: props.event.fetch,
