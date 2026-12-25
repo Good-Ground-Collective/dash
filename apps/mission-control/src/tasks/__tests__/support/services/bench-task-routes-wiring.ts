@@ -72,6 +72,7 @@ export class BenchTaskRoutesWiring {
     });
     this.agentRuns = new AgentRunCredentialIssuerWorld({
       claudeTokens: world.claudeTokens,
+      workspaces: accounts.workspaces,
     });
     this.credentialRoutes = new BenchTaskCredentialRoutes({
       authentication,

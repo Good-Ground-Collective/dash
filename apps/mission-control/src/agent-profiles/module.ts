@@ -100,7 +100,7 @@ const agentProfilesModulePropsSchema = z.object({
  * any member of the active workspace, though the GitHub App needs `connections:manage`. Every change announces `agent-profiles.updated` to the workspace.
  *
  * It also holds a person's own Claude tokens (`GET` and `POST /api/claude-tokens`, `PATCH` and `DELETE /api/claude-tokens/:id`,
- * `PUT /api/claude-tokens/:id/value`) and which of the agents they created each is lent to
+ * `PUT /api/claude-tokens/:id/value`) and which agents of their workspaces each is lent to
  * (`PUT /api/agent-profiles/:id/claude-tokens`). Those changes announce `claude-tokens.updated`.
  */
 export class AgentProfilesModule implements HttpModule {
@@ -165,6 +165,7 @@ export class AgentProfilesModule implements HttpModule {
       tokens: props.tokens,
       claudeTokens,
       tokenRunReports: this.tokenRunReports,
+      workspaces: props.workspaces,
     });
     const routes = [
       ...AgentProfilesModule.profileRoutes({ ...props, appKeyVault: vault }),
@@ -270,7 +271,11 @@ export class AgentProfilesModule implements HttpModule {
     });
     return [
       new ClaudeTokenRoutes({ identity: props.identity, tokens }),
-      new AgentTokenLoanRoutes({ identity: props.identity, loans }),
+      new AgentTokenLoanRoutes({
+        identity: props.identity,
+        workspaces: props.workspaces,
+        loans,
+      }),
     ];
   }
 }

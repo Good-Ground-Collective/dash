@@ -70,11 +70,6 @@ const refusals = new Map<string, string>([
   [claudeTokensUnavailableCode, 'Claude tokens are unavailable.'],
 ]);
 
-/** Mission Control finds no agent to lend to when another member created it, which the shared wording would get wrong. */
-const lendingRefusals = new Map<string, string>([
-  ['AGENT_PROFILE_NOT_FOUND', 'That agent is gone, or isn’t one you created.'],
-]);
-
 const unsaved = 'Dash can’t save that.';
 const textLimits = `${unsaved} Names take 1 to ${agentProfileNameLimit} characters and personas up to ${agentProfilePersonaLimit.toLocaleString('en-US')}.`;
 
@@ -329,7 +324,6 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
       error: props.error,
       refusals: new Map([
         ...refusals,
-        ...(props.section === 'tokens' ? lendingRefusals : []),
         ['FST_ERR_VALIDATION', invalidChanges[props.section]],
       ]),
       failure: 'did not save the agent profile',

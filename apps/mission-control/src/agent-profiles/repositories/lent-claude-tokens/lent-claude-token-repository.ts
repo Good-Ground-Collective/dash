@@ -1,12 +1,14 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loans-table.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import type {
   Database,
   Transaction,
 } from '#src/platform/services/database/database.ts';
+import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const drizzleLentClaudeTokenRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -26,6 +28,12 @@ const lentColumns = {
   lastUsedAt: claudeTokenTable.lastUsedAt,
 };
 
+/** Joins a loan's lender to their membership of the agent's workspace, without which the loan can't be used. */
+const lenderStillBelongs = and(
+  eq(workspaceMemberTable.workspaceId, agentProfileTable.workspaceId),
+  eq(workspaceMemberTable.userId, claudeTokenLoanTable.lenderUserId),
+);
+
 /** A token as one agent profile has it on loan. */
 export type LentClaudeToken = Pick<
   typeof claudeTokenTable.$inferSelect,
@@ -41,21 +49,21 @@ export type LentClaudeToken = Pick<
 > & { agentProfileId: string; pinned: boolean };
 
 export interface LentClaudeTokenRepository {
-  /** The tokens of `ownerUserId` lent to the profile, each held to the end of the transaction, so two claims cannot choose from the same standing. */
+  /** The tokens `lenderUserId` lent to the profile, none once they have left its workspace, each held to the end of the transaction, so two claims cannot choose from the same standing. */
   holdLentTo(props: {
     transaction: Transaction;
     agentProfileId: string;
-    ownerUserId: string;
+    lenderUserId: string;
   }): Promise<LentClaudeToken[]>;
   markUsed(props: {
     transaction: Transaction;
     claudeTokenId: string;
     at: Date;
   }): Promise<void>;
-  /** The tokens of `ownerUserId` lent to any of the profiles. Takes no row locks, unlike `holdLentTo`. */
+  /** The tokens `lenderUserId` lent to any of the profiles in a workspace they are still in. Takes no row locks, unlike `holdLentTo`. */
   listLentTo(props: {
     agentProfileIds: readonly string[];
-    ownerUserId: string;
+    lenderUserId: string;
   }): Promise<LentClaudeToken[]>;
 }
 
@@ -72,7 +80,7 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
   async holdLentTo(props: {
     transaction: Transaction;
     agentProfileId: string;
-    ownerUserId: string;
+    lenderUserId: string;
   }): Promise<LentClaudeToken[]> {
     return props.transaction
       .select(lentColumns)
@@ -81,10 +89,15 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
         claudeTokenTable,
         eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
       )
+      .innerJoin(
+        agentProfileTable,
+        eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
+      )
+      .innerJoin(workspaceMemberTable, lenderStillBelongs)
       .where(
         and(
           eq(claudeTokenLoanTable.agentProfileId, props.agentProfileId),
-          eq(claudeTokenTable.ownerUserId, props.ownerUserId),
+          eq(claudeTokenLoanTable.lenderUserId, props.lenderUserId),
         ),
       )
       .orderBy(asc(claudeTokenTable.id))
@@ -104,7 +117,7 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
 
   async listLentTo(props: {
     agentProfileIds: readonly string[];
-    ownerUserId: string;
+    lenderUserId: string;
   }): Promise<LentClaudeToken[]> {
     return this.database.orm
       .select(lentColumns)
@@ -113,12 +126,17 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
         claudeTokenTable,
         eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
       )
+      .innerJoin(
+        agentProfileTable,
+        eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
+      )
+      .innerJoin(workspaceMemberTable, lenderStillBelongs)
       .where(
         and(
           inArray(claudeTokenLoanTable.agentProfileId, [
             ...props.agentProfileIds,
           ]),
-          eq(claudeTokenTable.ownerUserId, props.ownerUserId),
+          eq(claudeTokenLoanTable.lenderUserId, props.lenderUserId),
         ),
       );
   }

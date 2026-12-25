@@ -60,8 +60,8 @@ export type ClaudeTokensStubProps = z.input<typeof claudeTokensStubPropsSchema>;
  * `name=readings&agentProfileId=` adds one token per meter state, lent to that agent, and a broken
  * one lent to nobody, pinning the one whose last four characters `&pinned=` names.
  * `POST /api/claude-tokens/__stub/reading?lastFour=&utilization=` gives a token a new reading and
- * announces it on `/events`. `PUT /api/agent-profiles/:id/claude-tokens` replaces the agent's
- * loans.
+ * announces it on `/events`. `PUT /api/agent-profiles/:id/claude-tokens` replaces the loans of the
+ * one person's tokens to the agent.
  */
 export class ClaudeTokensStub {
   private tokens: StubClaudeToken[] = [];
