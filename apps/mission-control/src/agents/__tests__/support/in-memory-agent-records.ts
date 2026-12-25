@@ -131,8 +131,13 @@ export class InMemoryAgentRecords
     return saved;
   }
 
-  async listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]> {
-    const states = [...this.states.values()];
+  async listUpdatedSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<AgentSessionState[]> {
+    const states = [...this.states.values()].filter(
+      (state) => state.workspaceId === props.workspaceId,
+    );
     const updated = new Set(
       states
         .filter((state) => Date.parse(state.updatedAt) >= props.since.getTime())
@@ -250,6 +255,7 @@ export class InMemoryAgentRecords
     this.reporters.set(heartbeat.id, record.reportedBy);
     const session = this.advance({
       reportedBy: record.reportedBy,
+      workspaceId: record.workspaceId,
       hue: record.hue,
       heartbeat,
       plugin: payload.plugin,
@@ -262,11 +268,12 @@ export class InMemoryAgentRecords
 
   private advance(props: {
     reportedBy: string;
+    workspaceId: string;
     hue: AgentSessionState['hue'];
     heartbeat: StoredAgentHeartbeat;
     plugin: AgentSessionPlugin['plugin'] | undefined;
   }): AgentSessionState | null {
-    const { reportedBy, hue, heartbeat } = props;
+    const { reportedBy, workspaceId, hue, heartbeat } = props;
     const key = `${reportedBy}/${heartbeat.sessionId}/${heartbeat.agentId ?? ''}`;
     const current = this.states.get(key);
     if (current !== undefined && current.highestSeq >= heartbeat.seq) {
@@ -275,6 +282,7 @@ export class InMemoryAgentRecords
 
     const state: AgentSessionState = {
       reportedBy,
+      workspaceId,
       sessionId: heartbeat.sessionId,
       agentId: heartbeat.agentId,
       reporterName: heartbeat.reporterName,

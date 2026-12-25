@@ -94,6 +94,7 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
         reporterName: props.reporterName,
         benchId: account.kind === 'bench' ? account.benchId : null,
         reportedBy: props.caller.principalId,
+        workspaceId: props.caller.workspaceId,
         hue: props.caller.hue,
         message: props.message,
       },

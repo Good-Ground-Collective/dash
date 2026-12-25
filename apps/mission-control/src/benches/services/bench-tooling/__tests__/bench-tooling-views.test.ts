@@ -199,6 +199,7 @@ class Sessions {
       reporterName: 'studio-mac',
       benchId: props.benchId ?? 'studio-mac',
       reportedBy: studioMac.id,
+      workspaceId: foundingWorkspaceId,
       hue: 'blue',
       message: AgentHeartbeatFixtures.message({
         sessionId: props.sessionId,

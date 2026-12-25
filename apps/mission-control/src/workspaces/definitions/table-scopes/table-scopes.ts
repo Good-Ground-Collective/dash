@@ -60,12 +60,6 @@ const missions: TableScope = {
   owner: 'Missions and notes',
 };
 
-/** Each report will keep the workspace of the agent that sent it, since the reporter alone cannot be relied on to recover it later. */
-const agentSessions: TableScope = {
-  kind: 'pending',
-  owner: 'Agent sessions',
-};
-
 /** Agent items will show to the workspace they came from, and a person's own items only while that workspace is active. */
 const needsYou: TableScope = {
   kind: 'pending',
@@ -188,9 +182,9 @@ export const tableScopes = {
   mission_note: missions,
   mission_note_mark: missions,
 
-  agent_session: agentSessions,
-  agent_heartbeat: agentSessions,
-  agent_session_usage: agentSessions,
+  agent_session: { kind: 'workspace' },
+  agent_heartbeat: { kind: 'workspace' },
+  agent_session_usage: { kind: 'workspace' },
 
   needs_you_item: needsYou,
 

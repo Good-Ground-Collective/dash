@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
-import { sessionId } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import {
+  sessionId,
+  everyFoundingSessionFilter,
+} from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
   ReporterOwners,
@@ -211,9 +214,9 @@ describe('PublishingAgentSessionWatchdog failures', () => {
 
     await expect(failing.sweepAfter(31)).rejects.toThrow(AggregateError);
 
-    const states = await failing.records.listUpdatedSince({
-      since: new Date(0),
-    });
+    const states = await failing.records.listUpdatedSince(
+      everyFoundingSessionFilter,
+    );
     expect(
       states.map(({ sessionId: id, liveness }) => ({ id, liveness })),
     ).toEqual([
@@ -273,18 +276,12 @@ describe('PublishingAgentSessionWatchdog Needs you kinds', () => {
 describe('PublishingAgentSessionWatchdog liveness change', () => {
   it('sets livenessChangedAt when it marks a row, and leaves it while the row stays live', async () => {
     await scenario.hear({ seq: 1 });
-    const before = (
-      await scenario.records.listUpdatedSince({ since: new Date(0) })
-    )[0]?.livenessChangedAt;
+    const before = await scenario.livenessChangedAt();
     vi.setSystemTime(new Date(heardAt.getTime() + 5 * 60_000));
     await scenario.hear({ seq: 2 });
-    const stillLive = (
-      await scenario.records.listUpdatedSince({ since: new Date(0) })
-    )[0]?.livenessChangedAt;
+    const stillLive = await scenario.livenessChangedAt();
     await scenario.sweepAfter(16);
-    const stale = (
-      await scenario.records.listUpdatedSince({ since: new Date(0) })
-    )[0]?.livenessChangedAt;
+    const stale = await scenario.livenessChangedAt();
 
     expect(stillLive).toBe(before);
     expect(stale).not.toBe(before);

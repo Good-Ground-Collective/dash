@@ -1,9 +1,13 @@
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type {
+  Identity,
+  PrincipalSession,
+} from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { WorkspaceMembership } from '#src/workspaces/contracts/workspace.ts';
+import { ActiveWorkspaceRequiredError } from '#src/workspaces/errors.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const signedInMemberPropsSchema = z.object({
@@ -31,7 +35,29 @@ export class SignedInMember {
   /** The signed-in person in their active workspace, or `null` when signed out, for a service principal, or when they aren't a member of that workspace. */
   async of(request: FastifyRequest): Promise<ActiveMember | null> {
     const session = await this.person.sessionOf(request);
-    if (session === null || session.workspaceId === null) {
+    return session === null ? null : this.memberOf(session);
+  }
+
+  /** As `of`, but tells a person who has no active workspace apart: `null` only when signed out or for a service principal, and rejects with `ActiveWorkspaceRequiredError` when the person isn't a member of their active workspace. */
+  async inActiveWorkspace(
+    request: FastifyRequest,
+  ): Promise<ActiveMember | null> {
+    const session = await this.person.sessionOf(request);
+    if (session === null) {
+      return null;
+    }
+
+    const member = await this.memberOf(session);
+    if (member === null) {
+      throw new ActiveWorkspaceRequiredError();
+    }
+    return member;
+  }
+
+  private async memberOf(
+    session: PrincipalSession,
+  ): Promise<ActiveMember | null> {
+    if (session.workspaceId === null) {
       return null;
     }
 

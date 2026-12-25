@@ -24,6 +24,7 @@ export class AgentSessionRows {
     const { payload } = record.message;
     return {
       reportedBy: record.reportedBy,
+      workspaceId: record.workspaceId,
       sessionId: payload.sessionId,
       agentId: payload.agentId ?? parentAgentId,
       reporterName: record.reporterName,
@@ -66,6 +67,7 @@ export class AgentSessionRows {
   static state(row: AgentSessionRow): AgentSessionState {
     return {
       reportedBy: row.reportedBy,
+      workspaceId: row.workspaceId,
       sessionId: row.sessionId,
       agentId: storedAgentIdSchema.parse(row.agentId),
       reporterName: row.reporterName,
