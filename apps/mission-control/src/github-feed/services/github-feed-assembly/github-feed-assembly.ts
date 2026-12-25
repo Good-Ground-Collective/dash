@@ -6,6 +6,7 @@ import {
   DefaultBranchReads,
 } from '#src/github-feed/services/github-feed-assembly/default-branch-reads.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
+import { ReaderLogins } from '#src/github-feed/services/github-feed-assembly/reader-logins.ts';
 import {
   type ConnectionReach,
   UnreadableRepositories,
@@ -21,13 +22,15 @@ interface Item {
 
 /**
  * The feed's groups, built from stored rows. It reads every connection the same way,
- * whatever its kind and whoever made it. The reader's own GitHub login, compared without
- * regard to case, picks their review requests, pull requests, merges and assigned issues; a
- * reader with no linked login has none. A review is requested of them when the request names
- * them, or when the read by their login found it, which is how a request through a team is
- * known. An item two connections both see appears once, as the reader's own connection saw it
- * when one did, and names every connection that saw it, so filtering by either connection
- * finds it. The policy says which default-branch checks count; with none given, nothing is
+ * whatever its kind and whoever made it. The reader's GitHub logins, compared without
+ * regard to case, pick their review requests, pull requests, merges and assigned issues.
+ * Their linked login counts on every connection. On a guest connection they added
+ * themselves, the login its token was read with counts too, for that connection's records
+ * only, linked account or not. A reader with neither has none. A review is requested of them
+ * when the request names them, or when the read by their login found it, which is how a
+ * request through a team is known. An item two connections both see appears once, as the
+ * reader's own connection saw it when one did, and names every connection that saw it, so
+ * filtering by either connection finds it. The policy says which default-branch checks count; with none given, nothing is
  * watched. Snoozes mark the review requests they cover. Each connection's review bots choose
  * its bot verdicts; a connection with none listed has none.
  */
@@ -163,8 +166,7 @@ export class GithubFeedAssembly {
   }) {
     const { connection } = props;
     const { records } = connection;
-    const me = props.readerLogin?.toLowerCase() ?? null;
-    const isMe = (login: string | null) => login?.toLowerCase() === me;
+    const isMe = ReaderLogins.matcherFor(props);
     const { requested, assigned } = GithubFeedAssembly.subjectsOf({
       records,
       isMe,

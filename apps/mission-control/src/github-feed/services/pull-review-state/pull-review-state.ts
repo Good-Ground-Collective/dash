@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
+import { LinkedLogins } from '#src/connections/services/linked-logins/linked-logins.ts';
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import type {
   PullReviewState,
@@ -115,7 +116,7 @@ export class ReadPullReviewState
     const blocked = await this.blockOf(target, props.userId, posting);
     const ownPullRequest =
       posting.postsAs !== null &&
-      target.author?.toLowerCase() === posting.postsAs.toLowerCase();
+      LinkedLogins.same(target.author, posting.postsAs);
     const own = ownPullRequest
       ? ReadPullReviewState.refused(
           PullReviewBlocks.of(target, 'own-pull-request'),

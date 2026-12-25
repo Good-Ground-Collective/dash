@@ -14,7 +14,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
-/** `GET /integrations/github/feed`: the GitHub work of the signed-in person's active workspace, read from what the last reconcile stored, with what is theirs picked out by their linked GitHub login, their watched checks applied, their snoozed review requests marked and each connection's review bots choosing the bot verdicts. */
+/** `GET /integrations/github/feed`: the GitHub work of the signed-in person's active workspace, read from what the last reconcile stored, with what is theirs picked out by their linked GitHub login and, on a guest connection they added, its token's login too, their watched checks applied, their snoozed review requests marked and each connection's review bots choosing the bot verdicts. */
 export class FeedRoutes {
   private readonly reader: GithubRecordReader;
   private readonly checks: WatchedChecksRepository;

@@ -36,11 +36,7 @@ export class PullReviewBlocks {
     target: ReviewTarget,
     code: keyof typeof PullReviewBlocks.MESSAGES,
   ): ReviewBlock {
-    const owner = PullReviewBlocks.ownerOf(target);
+    const owner = PullReviewPermissionWording.ownerOf(target);
     return { code, message: PullReviewBlocks.MESSAGES[code](owner) };
-  }
-
-  static ownerOf(target: ReviewTarget): string {
-    return target.repository.split('/')[0] ?? target.repository;
   }
 }

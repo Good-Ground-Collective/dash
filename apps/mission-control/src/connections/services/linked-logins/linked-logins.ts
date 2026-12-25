@@ -22,4 +22,9 @@ export class LinkedLogins {
     });
     return linked?.account.login ?? null;
   }
+
+  /** Whether two GitHub logins name the same account, which GitHub compares without regard to case. A missing login names no account. */
+  static same(login: string | null, other: string): boolean {
+    return login?.toLowerCase() === other.toLowerCase();
+  }
 }

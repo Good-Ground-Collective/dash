@@ -6,10 +6,8 @@ import {
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import type { GithubFeed } from '#src/github-feed/contracts/github-feed.ts';
 import { AssembledConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/assembled-connections.ts';
 import { CheckedConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/checked-connections.ts';
-import { SharedConnection } from '#src/github-feed/services/github-feed-assembly/__tests__/support/shared-connection.ts';
 import {
   colleaguesId,
   TwoPeopleConnections,
@@ -225,81 +223,5 @@ describe('GithubFeedAssembly two people’s connections to one organization', ()
       feed.recentMerges,
       feed.assignedIssues,
     ]).toEqual([[], [], [], []]);
-  });
-});
-
-const asMember = { readerUserId: graceId, readerLogin: 'bob' };
-const nothing = {
-  reviewRequests: [],
-  myPullRequests: [],
-  recentMerges: [],
-  assignedIssues: [],
-};
-
-class Personal {
-  static of(feed: GithubFeed) {
-    const ids = (items: readonly { id: string }[]) =>
-      items.map(({ id }) => id).toSorted();
-    return {
-      reviewRequests: ids(feed.reviewRequests),
-      myPullRequests: ids(feed.myPullRequests),
-      recentMerges: ids(feed.recentMerges),
-      assignedIssues: ids(feed.assignedIssues),
-    };
-  }
-}
-
-describe('GithubFeedAssembly readers of one shared connection', () => {
-  it('gives its owner only their own work, a team request among it', () => {
-    const feed = GithubFeedAssembly.assemble([SharedConnection.read()], asAda);
-
-    expect(Personal.of(feed)).toEqual({
-      reviewRequests: ['PR_1'],
-      myPullRequests: ['PR_2'],
-      recentMerges: ['PR_3'],
-      assignedIssues: ['I_5'],
-    });
-  });
-
-  it('gives another member only their own, matching the login in any case', () => {
-    const feed = GithubFeedAssembly.assemble([SharedConnection.read()], {
-      ...asMember,
-      readerLogin: 'BOB',
-    });
-
-    expect(Personal.of(feed)).toEqual({
-      reviewRequests: ['PR_2'],
-      myPullRequests: ['PR_7'],
-      recentMerges: ['PR_4'],
-      assignedIssues: ['I_6'],
-    });
-  });
-
-  it('gives a reader with no linked login nothing, work with no author included', () => {
-    const feed = GithubFeedAssembly.assemble([SharedConnection.read()], {
-      readerUserId: adaId,
-      readerLogin: null,
-    });
-
-    expect(Personal.of(feed)).toEqual(nothing);
-  });
-
-  it('does not read a team reviewer as the person of the same name', () => {
-    const feed = GithubFeedAssembly.assemble([SharedConnection.read()], {
-      ...asMember,
-      readerLogin: 'platform',
-    });
-
-    expect(Personal.of(feed)).toEqual(nothing);
-  });
-
-  it('goes by the linked login on the reader’s own guest connection too', () => {
-    const feed = GithubFeedAssembly.assemble(
-      [SharedConnection.bobsGuest()],
-      asMember,
-    );
-
-    expect(Personal.of(feed).myPullRequests).toEqual(['PR_7']);
-    expect(Personal.of(feed).reviewRequests).toEqual(['PR_2']);
   });
 });

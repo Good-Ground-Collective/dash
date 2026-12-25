@@ -1,3 +1,5 @@
+import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
+
 /** The person who made a connection hasn't linked their GitHub account, so Dash can't tell whose work to read. */
 export class ViewerNotLinkedError extends Error {
   override name = 'ViewerNotLinkedError';
@@ -133,7 +135,7 @@ export class GithubLoginNotLinkedError extends Error {
   readonly code = 'GITHUB_LOGIN_NOT_LINKED';
 
   constructor() {
-    super('No GitHub account linked.');
+    super(PullReviewPermissionWording.loginNotLinked());
   }
 }
 

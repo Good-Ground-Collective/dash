@@ -120,4 +120,23 @@ describe('RecordedGithubWorkCounts for another reader of a shared connection', (
       }),
     ).toEqual({ reviewRequests: 0, failingOwnPullRequests: 0 });
   });
+
+  it('counts the work of the token on a guest connection the person added, with no linked account', async () => {
+    const guests = new RecordedGithubWorkCounts({
+      reader: {
+        recordsFor: async () => [
+          { ...connection, kind: 'guest', connectedBy: graceId },
+        ],
+      },
+      linkedAccounts: LinkedGithubAccounts.of({}),
+    });
+
+    expect(
+      await guests.since({
+        userId: graceId,
+        workspaceId: foundingWorkspaceId,
+        since: new Date('2026-11-19T12:00:00.000Z'),
+      }),
+    ).toEqual({ reviewRequests: 1, failingOwnPullRequests: 1 });
+  });
 });

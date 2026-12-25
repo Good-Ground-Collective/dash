@@ -17,4 +17,13 @@ describe('LinkedLogins', () => {
   it('answers null for a person who linked no GitHub account', async () => {
     await expect(logins.githubLoginOf({ userId: 'grace' })).resolves.toBeNull();
   });
+
+  it('reads logins that differ only in case as the same account', () => {
+    expect(LinkedLogins.same('Ada-Example', 'ada-example')).toBe(true);
+    expect(LinkedLogins.same('Ada-Example', 'grace')).toBe(false);
+  });
+
+  it('reads a missing login as nobody’s account', () => {
+    expect(LinkedLogins.same(null, 'null')).toBe(false);
+  });
 });

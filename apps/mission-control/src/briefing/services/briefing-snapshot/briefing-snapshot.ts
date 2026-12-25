@@ -65,8 +65,9 @@ interface ConnectionRead {
  * objectives, GitHub feed and agent sessions endpoints use, so it holds nothing they don't.
  * Objectives and GitHub work are those of the connections of every workspace the person belongs to:
  * an objective several of them hold appears once, and only the GitHub work of the login they
- * have linked counts as theirs. Agents and benches are those of the service accounts in those
- * workspaces, with the sessions those accounts reported in the last 24 hours.
+ * have linked counts as theirs, with that of a token's login on a guest connection they added.
+ * Agents and benches are those of the service accounts in those workspaces, with the sessions
+ * those accounts reported in the last 24 hours.
  * `counts` report each source before trimming.
  */
 export class SourcedBriefingSnapshot implements BriefingSnapshot {

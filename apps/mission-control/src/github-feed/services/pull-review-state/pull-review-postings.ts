@@ -4,11 +4,7 @@ import type { LinkedAccountRepository } from '#src/connections/repositories/link
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { LinkedLogins } from '#src/connections/services/linked-logins/linked-logins.ts';
 import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
-import { GithubLoginNotLinkedError } from '#src/github-feed/errors.ts';
-import {
-  PullReviewBlocks,
-  type ReviewBlock,
-} from '#src/github-feed/services/pull-review-state/pull-review-blocks.ts';
+import type { ReviewBlock } from '#src/github-feed/services/pull-review-state/pull-review-blocks.ts';
 import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
 
 /** Who a review would post as, and what the person's linked login or guest token say about posting it. */
@@ -55,7 +51,7 @@ export class PullReviewPostings {
     if (linkedLogin === null) {
       return PullReviewPostings.ruledOut({
         code: 'github-login-not-linked',
-        message: new GithubLoginNotLinkedError().message,
+        message: PullReviewPermissionWording.loginNotLinked(),
       });
     }
     if (target.kind === 'owned') {
@@ -84,11 +80,11 @@ export class PullReviewPostings {
     if (access === null || access === undefined) {
       return unreadable;
     }
-    if (access.viewerLogin.toLowerCase() !== linkedLogin.toLowerCase()) {
+    if (!LinkedLogins.same(access.viewerLogin, linkedLogin)) {
       return PullReviewPostings.ruledOut({
         code: 'guest-token-login-mismatch',
         message: PullReviewPermissionWording.tokenLoginMismatch({
-          owner: PullReviewBlocks.ownerOf(target),
+          owner: PullReviewPermissionWording.ownerOf(target),
           tokenLogin: access.viewerLogin,
           linkedLogin,
         }),

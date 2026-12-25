@@ -26,6 +26,7 @@ import {
 } from '#src/github-feed/errors.ts';
 import type { ReviewTargetRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { PullReviewSubmissionRepository } from '#src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts';
+import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
 import {
   ReviewGuestTokenNotYoursError,
   ReviewHeadMovedError,
@@ -120,7 +121,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     const postedAs = await this.postedAsFor(target, input.userId);
     if (
       input.event !== 'COMMENT' &&
-      target.author?.toLowerCase() === postedAs.toLowerCase()
+      LinkedLogins.same(target.author, postedAs)
     ) {
       throw new ReviewOwnPullRequestError();
     }
@@ -273,7 +274,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       return linkedLogin;
     }
 
-    const owner = target.repository.split('/')[0] ?? target.repository;
+    const owner = PullReviewPermissionWording.ownerOf(target);
     if (target.connectedBy !== userId) {
       throw new ReviewGuestTokenNotYoursError({ owner });
     }
@@ -284,7 +285,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     if (known === null || known === undefined) {
       throw new PullRequestGuestTokenUnreadableError();
     }
-    if (known.viewerLogin.toLowerCase() !== linkedLogin.toLowerCase()) {
+    if (!LinkedLogins.same(known.viewerLogin, linkedLogin)) {
       throw new ReviewTokenLoginMismatchError({
         owner,
         tokenLogin: known.viewerLogin,
