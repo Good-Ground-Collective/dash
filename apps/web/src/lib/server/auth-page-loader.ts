@@ -77,7 +77,7 @@ export interface AuthPageLoader {
   readonly recoveryCodes: (event: AuthPageLoadEvent) => Promise<void>;
   /** `/setup/github`, for a signed-in person. The accounts load in the browser, since listing them calls GitHub. */
   readonly connectGithub: (event: AuthPageLoadEvent) => Promise<void>;
-  /** `/setup/second-passkey`, for a signed-in person. Nothing sends anyone here but the codes step during setup. */
+  /** `/setup/second-passkey`, for a signed-in person. Nothing sends anyone here but the codes step, after setup or an invite sign-up. */
   readonly secondPasskey: (
     event: AuthPageLoadEvent,
   ) => Promise<SecondPasskeyPageData>;

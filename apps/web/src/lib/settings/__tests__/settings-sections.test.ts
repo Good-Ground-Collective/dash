@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
 import {
   settingsGroups,
   settingsSection,
@@ -14,6 +15,7 @@ describe('settingsGroups', () => {
       ]),
     ).toEqual([
       ['Account', ['Profile', 'Security']],
+      ['Workspace', ['Invites']],
       [
         'GitHub',
         ['Connections', 'Watched checks', 'Review bots', 'Ticket links'],
@@ -91,5 +93,29 @@ describe('SettingsSections', () => {
         href: '/settings/profile',
       }),
     ).toBe(false);
+  });
+});
+
+describe('SettingsSections.visible', () => {
+  const acting = (permissions: string[], activeWorkspaceId = 'w1') => ({
+    workspaces: [{ id: 'w1', name: 'Engines', role: 'member', permissions }],
+    activeWorkspaceId,
+  });
+  const labels = (workspaces: MyWorkspaces | null) =>
+    SettingsSections.visible(workspaces).map((group) => group.label);
+
+  it('shows Invites when the active workspace grants managing them', () => {
+    expect(labels(acting(['invites:manage']))).toEqual(
+      settingsGroups.map((group) => group.label),
+    );
+  });
+
+  it.each([
+    ['the permission is missing', acting(['settings:edit'])],
+    ['another workspace is active', acting(['invites:manage'], 'w2')],
+    ['the workspaces are unknown', null],
+  ])('leaves the whole group out when %s', (_why, workspaces) => {
+    expect(labels(workspaces)).not.toContain('Workspace');
+    expect(labels(workspaces)).toContain('Account');
   });
 });

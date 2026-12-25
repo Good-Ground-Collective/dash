@@ -43,6 +43,7 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
     '/settings/summaries',
     (section) => section.getByText('One-line summaries are on.'),
   ],
+  ['/settings/workspace/invites', (section) => section.getByText('No invites')],
   [
     '/settings/claude-tokens',
     (section) => section.getByText('Night shift laptop'),
@@ -251,7 +252,7 @@ export class SweptPages {
 
   private static section(href: string): SweptPage {
     const swept: SweptPage = {
-      name: href.slice(1).replace('/', '-'),
+      name: href.slice(1).replaceAll('/', '-'),
       path: href,
       content: (page) => {
         const section = page.locator('.settings > .section');

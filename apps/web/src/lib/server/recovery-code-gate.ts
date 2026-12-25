@@ -2,13 +2,14 @@ import type { RecoveryCodeStatus } from '#lib/api/mission-control.ts';
 
 export const recoveryCodesPath = '/setup/recovery-codes';
 
-/** Pages a person without confirmed codes can still open: the codes step itself, and the pages around signing in and out. */
+/** Pages a person without confirmed codes can still open: the codes step itself, the pages around signing in and out, and an invite link, whose token a redirect would drop. */
 const exemptPaths: ReadonlySet<string> = new Set([
   recoveryCodesPath,
   '/setup',
   '/sign-in',
   '/recover',
   '/recover/passkey',
+  '/invite',
 ]);
 
 /** Decides whether a page sends a signed-in person to the codes step first. */

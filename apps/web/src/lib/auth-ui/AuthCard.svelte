@@ -6,15 +6,18 @@
     lede,
     step,
     wide = false,
+    showKeyMark = true,
     children,
     footer,
   }: {
     title: string;
     lede?: string;
     /** Where this screen sits in a multi-screen flow, such as "Step 1 of 4", shown above the title. */
-    step?: string;
+    step?: string | undefined;
     /** For a screen with a list, such as Connect GitHub. */
     wide?: boolean;
+    /** Whether the key mark sits above the title. */
+    showKeyMark?: boolean;
     children: Snippet;
     footer?: Snippet;
   } = $props();
@@ -29,25 +32,27 @@
 
 <section class="auth" aria-labelledby="auth-title">
   <div class="card" class:wide>
-    <span class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="22" height="22">
-        <circle
-          cx="8.5"
-          cy="12"
-          r="4"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-        />
-        <path
-          d="M12.5 12h8M17.5 12v3M20.5 12v2"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-        />
-      </svg>
-    </span>
+    {#if showKeyMark}
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22">
+          <circle
+            cx="8.5"
+            cy="12"
+            r="4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          />
+          <path
+            d="M12.5 12h8M17.5 12v3M20.5 12v2"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
+    {/if}
     {#if step}
       <p class="step" id="auth-step">{step}</p>
     {/if}

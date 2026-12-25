@@ -3,16 +3,16 @@
   import SettingsSidebar from '#lib/settings-ui/SettingsSidebar.svelte';
   import type { LayoutProps } from './$types';
 
-  let { children }: LayoutProps = $props();
+  let { data, children }: LayoutProps = $props();
 </script>
 
 <div class="settings">
   <div class="sidebar">
-    <SettingsSidebar />
+    <SettingsSidebar workspaces={data.workspaces} />
   </div>
 
   <div class="picker">
-    <SettingsSectionPicker />
+    <SettingsSectionPicker workspaces={data.workspaces} />
   </div>
 
   <div class="section">
