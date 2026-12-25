@@ -81,6 +81,7 @@ export class ReadPullReviewState
     Pick<OwnedConnections, 'userGrant'> | undefined;
   private readonly permissions: InstallationPermissionsReader | null;
   private readonly held = new Map<string, CachedPermissions>();
+  private readonly timesForgotten = new Map<string, number>();
 
   constructor(props: z.input<typeof readPullReviewStatePropsSchema>) {
     const valid = readPullReviewStatePropsSchema.parse(props);
@@ -127,7 +128,12 @@ export class ReadPullReviewState
   }
 
   forgetPermissions(props: { installationId: string }): void {
-    this.held.delete(props.installationId);
+    const { installationId } = props;
+    this.timesForgotten.set(
+      installationId,
+      (this.timesForgotten.get(installationId) ?? 0) + 1,
+    );
+    this.held.delete(installationId);
   }
 
   private async postingFor(
@@ -203,12 +209,15 @@ export class ReadPullReviewState
       return cached.value.pullRequests;
     }
 
+    const forgottenBefore = this.timesForgotten.get(installationId);
     try {
       const value = await this.permissions.read({ installationId });
-      this.held.set(installationId, {
-        value,
-        expiresAt: Date.now() + installationPermissionsLifetimeMs,
-      });
+      if (this.timesForgotten.get(installationId) === forgottenBefore) {
+        this.held.set(installationId, {
+          value,
+          expiresAt: Date.now() + installationPermissionsLifetimeMs,
+        });
+      }
       return value.pullRequests;
     } catch {
       return null;

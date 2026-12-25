@@ -13,6 +13,14 @@ export class FakeInstallationPermissions implements InstallationPermissionsReade
     organizationProjects: 'write',
   };
   failure: Error | null = null;
+  private gate: Promise<void> = Promise.resolve();
+
+  /** Keeps later reads pending, answering with the levels set when asked, until released. */
+  hold(): () => void {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.gate = promise;
+    return resolve;
+  }
 
   grantPullRequests(level: InstallationPermissions['pullRequests']): void {
     this.permissions = { ...this.permissions, pullRequests: level };
@@ -22,10 +30,11 @@ export class FakeInstallationPermissions implements InstallationPermissionsReade
     query: InstallationPermissionsQuery,
   ): Promise<InstallationPermissions> {
     this.queries.push(query);
-    await Promise.resolve();
+    const answer = this.permissions;
+    await this.gate;
     if (this.failure !== null) {
       throw this.failure;
     }
-    return this.permissions;
+    return answer;
   }
 }

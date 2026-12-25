@@ -208,6 +208,24 @@ describe('ReadPullReviewState installation permissions', () => {
     );
   });
 
+  it('holds nothing from a read that was pending when the permissions were forgotten', async () => {
+    const setup = new PullReviewStateSetup();
+    setup.permissions.grantPullRequests('read');
+    const release = setup.permissions.hold();
+    const reader = await setup.reader();
+
+    const pending = reader.read({ userId: adaId, id: 'PR_7' });
+    await vi.waitFor(() => expect(setup.permissions.queries).toHaveLength(1));
+    reader.forgetPermissions({ installationId: '42' });
+    setup.permissions.grantPullRequests('write');
+    release();
+    await pending;
+    const { actions } = await reader.read({ userId: adaId, id: 'PR_7' });
+
+    expect(setup.permissions.queries).toHaveLength(2);
+    expect(actions.comment).toEqual({ allowed: true, reason: null });
+  });
+
   it('keeps the actions allowed and holds nothing when the permissions can’t be read', async () => {
     const setup = new PullReviewStateSetup();
     setup.permissions.failure = new Error('GitHub is down');
