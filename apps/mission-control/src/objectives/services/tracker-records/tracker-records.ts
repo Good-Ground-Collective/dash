@@ -130,6 +130,8 @@ export class TrackerRecords {
       statusName: ticket.statusName,
       stage: ticket.stage,
       priority: ticket.priority,
+      dueDate: ticket.dueDate,
+      priorityRaw: ticket.priorityRaw ?? null,
       lastActivityAt: ticket.lastActivityAt,
     };
   }

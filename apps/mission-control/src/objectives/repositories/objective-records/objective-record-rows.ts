@@ -54,6 +54,8 @@ export class ObjectiveRecordRows {
       epicNodeId: row.epicNodeId,
       position: row.position,
       assignees: row.assignees,
+      dueDate: row.dueDate,
+      priorityRaw: row.priorityRaw,
       title: row.title,
       url: row.url,
       state: row.state,

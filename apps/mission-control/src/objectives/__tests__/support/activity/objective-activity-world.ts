@@ -56,6 +56,8 @@ export class ObjectiveActivityWorld {
       epicNodeId,
       position: 0,
       assignees: [],
+      dueDate: null,
+      priorityRaw: null,
     });
     return {
       initiatives: [

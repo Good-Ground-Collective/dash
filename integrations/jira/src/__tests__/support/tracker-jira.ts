@@ -1,3 +1,4 @@
+import type { FollowedWorkFieldMapping } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { FakeJira } from '#src/__tests__/support/fake-jira.ts';
@@ -51,6 +52,14 @@ export const epicStandalone: FakeJiraIssue = {
   issueType: 'Epic',
   priority: 'Critical',
 };
+
+/** What a ticket with no priority or due date reads as when its space maps nothing. */
+export const undatedUnprioritized = {
+  priority: null,
+  dueDate: null,
+  priorityRaw: null,
+  priorityFieldId: 'priority',
+} as const;
 
 export const roadmap: readonly FakeJiraIssue[] = [
   ideaOnboarding,
@@ -113,13 +122,17 @@ export class TrackerJira {
     this.jira = trackerJiraPropsSchema.parse(props).jira;
   }
 
-  tracker(followedKeys: string[]): JiraTaskTracker {
+  tracker(
+    followedKeys: string[],
+    fieldMapping?: FollowedWorkFieldMapping,
+  ): JiraTaskTracker {
     return new JiraTaskTracker({
       site: jiraTestSite,
       email: 'reader@example.com',
       token: 'synthetic-token',
       followedKeys,
       fetch: this.jira.fetch(),
+      fieldMapping,
     });
   }
 

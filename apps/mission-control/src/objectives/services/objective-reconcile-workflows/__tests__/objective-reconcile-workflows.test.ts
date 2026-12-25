@@ -22,6 +22,7 @@ describe('ObjectiveReconcileWorkflows', () => {
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: new InMemoryStatusStages({ records }),
       }),
+      ticketPriorities: { apply: async (props) => props.records },
     }),
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),

@@ -120,3 +120,33 @@ describe('TrackerRecords details', () => {
     expect(records.details.map(({ nodeId }) => nodeId)).not.toContain('E1');
   });
 });
+
+describe('TrackerRecords ticket due date and priority value', () => {
+  it('stores both as read, with no value when the tracker reports none', () => {
+    const { epic, ticket } = ObjectivesFixtures;
+
+    const { tickets } = TrackerRecords.from({
+      initiatives: [],
+      epics: [epic({ externalId: 'E1', initiativeIds: [] })],
+      tickets: [
+        ticket({
+          externalId: 'T1',
+          epicId: 'E1',
+          position: 0,
+          dueDate: '2026-12-31',
+          priorityRaw: 'Sev 1',
+        }),
+        ticket({ externalId: 'T2', epicId: 'E1', position: 1 }),
+      ],
+      activity: [],
+      truncated: false,
+    });
+
+    expect(
+      tickets.map(({ dueDate, priorityRaw }) => [dueDate, priorityRaw]),
+    ).toEqual([
+      ['2026-12-31', 'Sev 1'],
+      [null, null],
+    ]);
+  });
+});

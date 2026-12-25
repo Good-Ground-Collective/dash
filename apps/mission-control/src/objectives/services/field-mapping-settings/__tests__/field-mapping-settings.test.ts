@@ -84,6 +84,8 @@ class SettingsUnderTest {
             priority: null,
             lastActivityAt: fixedNow.toISOString(),
             assignees: [],
+            dueDate: null,
+            priorityRaw: null,
           },
         ],
       },

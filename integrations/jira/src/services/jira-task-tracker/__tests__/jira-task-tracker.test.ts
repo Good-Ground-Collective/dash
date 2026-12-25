@@ -5,6 +5,7 @@ import {
   epicStandalone,
   roadmap,
   TrackerJira,
+  undatedUnprioritized,
 } from '#src/__tests__/support/tracker-jira.ts';
 import { jiraSearchFields } from '#src/contracts/jira-search-queries.ts';
 import { JiraAccessRefusedError } from '#src/errors.ts';
@@ -71,8 +72,7 @@ describe('JiraTaskTracker followed tickets', () => {
         state: 'closed',
         statusName: 'Done',
         stage: 'done',
-        priority: null,
-        dueDate: null,
+        ...undatedUnprioritized,
         lastActivityAt: '2026-11-20T10:30:00.000Z',
         epicId: '10010',
         position: 0,

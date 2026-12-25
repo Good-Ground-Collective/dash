@@ -106,6 +106,8 @@ export const objectiveTicketTable = pgTable(
     epicNodeId: text('epic_node_id').notNull(),
     position: integer('position').notNull(),
     assignees: text('assignees').array().notNull().default([]),
+    dueDate: date('due_date', { mode: 'string' }),
+    priorityRaw: text('priority_raw'),
   },
   (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
 );
