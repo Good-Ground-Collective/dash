@@ -53,8 +53,11 @@ export const fakeJiraIssueSchema = z.object({
     .describe('Issue links this issue shows, each to the issue with that key.'),
 });
 
-/** A synthetic Jira issue, as the fake serves it. */
+/** A synthetic Jira issue, as a test writes it. */
 export type FakeJiraIssue = z.input<typeof fakeJiraIssueSchema>;
+
+/** A synthetic Jira issue with its defaults filled in, as the fake serves it. */
+export type ServedFakeJiraIssue = z.output<typeof fakeJiraIssueSchema>;
 
 export const fakeJiraReplySchema = z.object({
   status: z.number(),
