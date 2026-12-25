@@ -111,7 +111,7 @@ export class TrackerFieldNodes {
   }
 
   /** Acme's Projects, each holding one epic with the tickets given, in the order given. */
-  static organisation(ticketsByProject: GithubJson[][]): FakeGithubGraphql {
+  static organization(ticketsByProject: GithubJson[][]): FakeGithubGraphql {
     const items = ticketsByProject.map((tickets, index) => [
       TrackerNodes.epicItem({ number: index + 1, tickets }),
     ]);

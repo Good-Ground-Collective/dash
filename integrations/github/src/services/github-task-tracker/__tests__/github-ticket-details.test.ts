@@ -87,7 +87,7 @@ const mappedQuery: TrackerQuery = {
 
 describe('GithubTaskTracker ticket details of a mapped organization', () => {
   it('asks for the mapped fields by name and reports the priority value and due date', async () => {
-    const github = TrackerFieldNodes.organisation([
+    const github = TrackerFieldNodes.organization([
       [
         TrackerFieldNodes.ticket({
           number: 11,
@@ -119,7 +119,7 @@ describe('GithubTaskTracker ticket details of a mapped organization', () => {
 
 describe('GithubTaskTracker ticket details across an organization’s Projects', () => {
   it('applies one mapping to the Projects the organization owns, and keeps the label where a Project lacks the field', async () => {
-    const github = TrackerFieldNodes.organisation([
+    const github = TrackerFieldNodes.organization([
       [
         TrackerFieldNodes.ticket({
           number: 11,
@@ -169,7 +169,7 @@ describe('GithubTaskTracker ticket details across an organization’s Projects',
 
 describe('GithubTaskTracker ticket details by Project placement and mapping', () => {
   it('takes a ticket in two Projects from its item in the Project its epic is first in', async () => {
-    const github = TrackerFieldNodes.organisation([
+    const github = TrackerFieldNodes.organization([
       [
         TrackerFieldNodes.ticket({
           number: 11,
@@ -191,7 +191,7 @@ describe('GithubTaskTracker ticket details by Project placement and mapping', ()
   });
 
   it('keeps the label priority and no due date for an organization with nothing mapped', async () => {
-    const github = TrackerFieldNodes.organisation([
+    const github = TrackerFieldNodes.organization([
       [
         TrackerFieldNodes.ticket({
           number: 11,

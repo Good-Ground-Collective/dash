@@ -109,6 +109,7 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
     const projectUrls = new Map(
       records.initiatives.map(({ nodeId, url }) => [nodeId, url]),
     );
+
     const owners = new Map<string, string | undefined>();
     for (const { epicNodeId, initiativeNodeId } of records.placements) {
       if (!owners.has(epicNodeId)) {
@@ -116,6 +117,7 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
         owners.set(epicNodeId, FieldMappingScopes.ownerLoginOf(url));
       }
     }
+
     return new Map(
       records.tickets.flatMap(({ nodeId, url, epicNodeId }) => {
         const scope =

@@ -104,13 +104,14 @@ export class GithubTrackerRecords {
     itemFields?: GithubItemFields | undefined;
   }): Ticket {
     const { node, detail } = props;
-    const statused = detail.projectItems.filter(
+    const itemsWithStatus = detail.projectItems.filter(
       ({ status }) => status !== null,
     );
     const boardStatus =
       (
-        statused.find(({ projectId }) => projectId === props.projectId) ??
-        statused[0]
+        itemsWithStatus.find(
+          ({ projectId }) => projectId === props.projectId,
+        ) ?? itemsWithStatus[0]
       )?.status ?? null;
     const mapped = props.itemFields?.priority ?? null;
     const displayedStatus =

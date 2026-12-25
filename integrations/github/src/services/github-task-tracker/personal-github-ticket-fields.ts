@@ -20,13 +20,20 @@ const personalGithubTicketFieldsPropsSchema = z.object({
   fieldMapping: z.instanceof(GithubFieldMapping),
 });
 
+/** Reads the mapped field values of tickets, keyed by ticket id. */
+export interface TicketFieldReader {
+  read(
+    found: ReadonlyMap<string, FoundTicket>,
+  ): Promise<Map<string, GithubItemFields>>;
+}
+
 /**
  * The mapped values of a personal account's tickets, which the installation can't see. The
  * person's token pages through each Project's items until every ticket wanted from it is met,
  * for at most `maxItemPages` pages of `itemPageSize`. A ticket past them gets no mapped values,
  * which leaves no list short, so the read is not marked truncated.
  */
-export class PersonalGithubTicketFields {
+export class PersonalGithubTicketFields implements TicketFieldReader {
   private readonly token: GraphqlCall;
   private readonly fieldMapping: GithubFieldMapping;
 

@@ -22,7 +22,7 @@ import {
   type GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
 import type { GraphqlCall } from '#src/services/github-graphql/github-graphql.ts';
-import { PersonalGithubTicketFields } from '#src/services/github-task-tracker/personal-github-ticket-fields.ts';
+import type { TicketFieldReader } from '#src/services/github-task-tracker/personal-github-ticket-fields.ts';
 
 const unreadableTicketErrors = new Set(['NOT_FOUND', 'FORBIDDEN']);
 
@@ -40,7 +40,10 @@ const githubTicketDetailsPropsSchema = z.object({
   graphql: z.custom<GraphqlCall>((value) => value instanceof Function),
   fieldMapping: z.instanceof(GithubFieldMapping),
   personalFields: z
-    .instanceof(PersonalGithubTicketFields)
+    .custom<TicketFieldReader>(
+      (value) =>
+        z.object({ read: z.instanceof(Function) }).safeParse(value).success,
+    )
     .optional()
     .describe(
       'Reads the mapped values of a personal account’s tickets. Absent for an organization, whose values the details query reads.',
@@ -56,7 +59,7 @@ const githubTicketDetailsPropsSchema = z.object({
 export class GithubTicketDetails {
   private readonly graphql: GraphqlCall;
   private readonly fieldMapping: GithubFieldMapping;
-  private readonly personalFields: PersonalGithubTicketFields | undefined;
+  private readonly personalFields: TicketFieldReader | undefined;
 
   constructor(props: z.input<typeof githubTicketDetailsPropsSchema>) {
     const parsed = githubTicketDetailsPropsSchema.parse(props);
