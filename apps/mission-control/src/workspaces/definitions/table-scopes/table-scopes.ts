@@ -6,12 +6,6 @@ const personal: TableScope = { kind: 'personal' };
 /** What the whole deployment shares: workspace bookkeeping, webhook deliveries, shared caches and deployment budgets. */
 const system: TableScope = { kind: 'system' };
 
-/** Every caller will act in one workspace. Agents and benches get theirs from the principal they sign in as. */
-const requestContext: TableScope = {
-  kind: 'pending',
-  owner: 'Request workspace context',
-};
-
 /** A GitHub installation, guest token or Jira site will join one workspace, taking its credentials, follows and everything read through it along. */
 const connections: TableScope = {
   kind: 'pending',
@@ -123,7 +117,7 @@ export const tableScopes = {
   review_pick_spend: system,
   agent_summary_spend: system,
 
-  service_profile: requestContext,
+  service_profile: { kind: 'workspace' },
 
   connection: connections,
   install_request: connections,

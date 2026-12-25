@@ -1,3 +1,5 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -53,16 +55,19 @@ export class MissionNotesDatabase {
         email: 'grace-bench@example.com',
       },
     ]);
+    await SeededFoundingWorkspace.in(this.database);
     await orm.insert(serviceProfileTable).values([
       {
         principalId: noteIds.deskBench,
         ownerUserId: noteIds.ada,
+        workspaceId: foundingWorkspaceId,
         benchId: 'desk-bench',
         description: 'The desk machine',
       },
       {
         principalId: noteIds.graceBench,
         ownerUserId: noteIds.grace,
+        workspaceId: foundingWorkspaceId,
         benchId: 'grace-bench',
         description: 'Grace’s desk',
       },

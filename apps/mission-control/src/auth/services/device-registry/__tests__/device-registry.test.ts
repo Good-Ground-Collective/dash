@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryDeviceTokenRepository } from '#src/auth/__tests__/support/in-memory-device-token-repository.ts';
@@ -21,6 +22,7 @@ describe('StoredDeviceRegistry.issue', () => {
   it('returns a dash_device_ token of 40 alphanumerics once and stores only its hash', async () => {
     const issued = await registry.issue({
       personId: adaId,
+      workspaceId: null,
       name: 'Ada’s phone',
       platform: 'ios',
     });
@@ -36,6 +38,7 @@ describe('StoredDeviceRegistry.verify', () => {
   it('round-trips an issued token', async () => {
     const issued = await registry.issue({
       personId: adaId,
+      workspaceId: foundingWorkspaceId,
       name: 'phone',
       platform: 'ios',
     });
@@ -43,11 +46,17 @@ describe('StoredDeviceRegistry.verify', () => {
     await expect(registry.verify({ token: issued.token })).resolves.toEqual({
       deviceId: issued.id,
       personId: adaId,
+      workspaceId: foundingWorkspaceId,
     });
   });
 
   it('answers null for an unknown or wrongly prefixed token', async () => {
-    await registry.issue({ personId: adaId, name: 'phone', platform: 'ios' });
+    await registry.issue({
+      personId: adaId,
+      workspaceId: null,
+      name: 'phone',
+      platform: 'ios',
+    });
 
     await expect(
       registry.verify({ token: `dash_device_${'x'.repeat(40)}` }),
@@ -61,6 +70,7 @@ describe('StoredDeviceRegistry.verify', () => {
   it('records use at most once a minute', async () => {
     const issued = await registry.issue({
       personId: adaId,
+      workspaceId: null,
       name: 'phone',
       platform: 'ios',
     });
@@ -79,8 +89,18 @@ describe('StoredDeviceRegistry.verify', () => {
 
 describe('StoredDeviceRegistry.listFor and revoke', () => {
   it('lists a person’s devices without any hash', async () => {
-    await registry.issue({ personId: adaId, name: 'one', platform: 'ios' });
-    await registry.issue({ personId: graceId, name: 'two', platform: 'ios' });
+    await registry.issue({
+      personId: adaId,
+      workspaceId: null,
+      name: 'one',
+      platform: 'ios',
+    });
+    await registry.issue({
+      personId: graceId,
+      workspaceId: null,
+      name: 'two',
+      platform: 'ios',
+    });
 
     const listed = await registry.listFor({ personId: adaId });
 
@@ -98,6 +118,7 @@ describe('StoredDeviceRegistry.listFor and revoke', () => {
   it('revokes only the owner’s device, and the token stops verifying', async () => {
     const issued = await registry.issue({
       personId: adaId,
+      workspaceId: null,
       name: 'phone',
       platform: 'ios',
     });
@@ -112,7 +133,12 @@ describe('StoredDeviceRegistry.listFor and revoke', () => {
   });
 
   it('answers false for a device id that is not a uuid without asking the repository', async () => {
-    await registry.issue({ personId: adaId, name: 'phone', platform: 'ios' });
+    await registry.issue({
+      personId: adaId,
+      workspaceId: null,
+      name: 'phone',
+      platform: 'ios',
+    });
     const deleteOwn = vi.spyOn(tokens, 'deleteOwn');
 
     await expect(
@@ -127,10 +153,16 @@ describe('StoredDeviceRegistry.signOut', () => {
   it('deletes the device the token belongs to without writing last_used_at', async () => {
     const issued = await registry.issue({
       personId: adaId,
+      workspaceId: null,
       name: 'phone',
       platform: 'ios',
     });
-    await registry.issue({ personId: adaId, name: 'other', platform: 'ios' });
+    await registry.issue({
+      personId: adaId,
+      workspaceId: null,
+      name: 'other',
+      platform: 'ios',
+    });
     const touch = vi.spyOn(tokens, 'touch');
 
     await expect(registry.signOut({ token: issued.token })).resolves.toBe(true);
@@ -141,7 +173,12 @@ describe('StoredDeviceRegistry.signOut', () => {
   });
 
   it('leaves last_used_at alone and answers false for an unknown or wrongly prefixed token', async () => {
-    await registry.issue({ personId: adaId, name: 'phone', platform: 'ios' });
+    await registry.issue({
+      personId: adaId,
+      workspaceId: null,
+      name: 'phone',
+      platform: 'ios',
+    });
     const touch = vi.spyOn(tokens, 'touch');
 
     await expect(
@@ -153,5 +190,34 @@ describe('StoredDeviceRegistry.signOut', () => {
 
     expect(touch).not.toHaveBeenCalled();
     expect(tokens.rows).toHaveLength(1);
+  });
+});
+
+describe('StoredDeviceRegistry.switchWorkspace', () => {
+  it('moves only the named device to the workspace', async () => {
+    const [first, second] = await Promise.all(
+      ['one', 'two'].map((name) =>
+        registry.issue({
+          personId: adaId,
+          workspaceId: null,
+          name,
+          platform: 'ios',
+        }),
+      ),
+    );
+
+    await expect(
+      registry.switchWorkspace({
+        deviceId: first?.id ?? '',
+        workspaceId: foundingWorkspaceId,
+      }),
+    ).resolves.toBe(true);
+
+    await expect(
+      registry.verify({ token: first?.token ?? '' }),
+    ).resolves.toMatchObject({ workspaceId: foundingWorkspaceId });
+    await expect(
+      registry.verify({ token: second?.token ?? '' }),
+    ).resolves.toMatchObject({ workspaceId: null });
   });
 });

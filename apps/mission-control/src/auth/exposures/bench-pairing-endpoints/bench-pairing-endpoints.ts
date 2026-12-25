@@ -12,6 +12,7 @@ import {
   benchDecisionSchema,
   keyRequestSchema,
 } from '#src/auth/contracts/bench-pairing.ts';
+import { NoActiveWorkspaceError } from '#src/auth/services/session-owner/session-owner-errors.ts';
 import { DeviceEndpointClosedError } from '#src/auth/services/bench-pairing/bench-pairing-errors.ts';
 import type { BenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
 import { DaemonBenchPairingGrant } from '#src/auth/services/bench-pairing/bench-pairing-grant.ts';
@@ -124,12 +125,22 @@ export class BenchPairingEndpoints {
         '/bench-pairing/approve',
         { method: 'POST', body: benchApprovalSchema, use },
         async (context) => {
+          const personId = this.sessionOwner.freshPerson({
+            session: context.context.session,
+            action: approving,
+          });
+          const workspaceId = await this.sessionOwner.workspaceOf({
+            context: context.context,
+            session: context.context.session,
+            action: approving,
+          });
+          if (workspaceId === null) {
+            throw new NoActiveWorkspaceError();
+          }
           await this.pairing.approve({
             context: context.context,
-            personId: this.sessionOwner.freshPerson({
-              session: context.context.session,
-              action: approving,
-            }),
+            personId,
+            workspaceId,
             input: context.body,
           });
           return context.json({ success: true });

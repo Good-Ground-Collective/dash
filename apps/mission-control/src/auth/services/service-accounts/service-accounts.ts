@@ -39,10 +39,11 @@ export interface ServiceAccounts {
     context: AuthContext;
     ownerUserId: string;
   }): Promise<ServiceAccountList>;
-  /** Creates an account and issues its first key, or neither. */
+  /** Creates an account in the workspace and issues its first key, or neither. */
   create(props: {
     context: AuthContext;
     ownerUserId: string;
+    workspaceId: string;
     input: NewServiceAccount;
   }): Promise<CreatedServiceAccount>;
   /** Changes the account's name, description, colour and scopes, and turns a bench into a service when `kind` says so. Its keys follow the new scopes at once. Any other kind change rejects with `ServiceAccountKindChangeError`. */
@@ -111,6 +112,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
 
     return {
       principalId: principal.id,
+      workspaceId: principal.workspaceId,
       keyId: key.id,
       scopes: principal.scopes,
       hue: principal.hue,
@@ -139,6 +141,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
   async create(props: {
     context: AuthContext;
     ownerUserId: string;
+    workspaceId: string;
     input: NewServiceAccount;
   }): Promise<CreatedServiceAccount> {
     const input = newServiceAccountSchema.parse(props.input);
@@ -147,6 +150,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
       principal: {
         name: input.name,
         ownerUserId: props.ownerUserId,
+        workspaceId: props.workspaceId,
         description: input.description,
         hue: input.hue,
         scopes: input.scopes,

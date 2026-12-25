@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
@@ -20,6 +21,7 @@ import {
 
 const caller: AgentCaller = {
   principalId: noteIds.deskBench,
+  workspaceId: foundingWorkspaceId,
   keyId: 'desk-key',
   scopes: [],
   hue: 'blue',
@@ -30,6 +32,7 @@ const deskBench: ServicePrincipal = {
   email: `svc-${noteIds.deskBench}@service.invalid`,
   name: 'Desk bench',
   ownerUserId: noteIds.ada,
+  workspaceId: foundingWorkspaceId,
   benchId: 'desk-bench',
   agentName: null,
   description: 'The desk machine',

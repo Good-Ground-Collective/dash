@@ -21,6 +21,7 @@ export interface ServicePrincipalRecord {
   email: string;
   name: string;
   ownerUserId: string;
+  workspaceId: string;
   benchId: string | null;
   agentName: string | null;
   description: string;
@@ -198,6 +199,7 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
       email: row.principal.email,
       name: row.principal.name,
       ownerUserId: row.profile.ownerUserId,
+      workspaceId: row.profile.workspaceId,
       benchId: row.profile.benchId,
       agentName: row.profile.agentName,
       description: row.profile.description,
@@ -226,6 +228,7 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
         .values({
           principalId: record.id,
           ownerUserId: record.ownerUserId,
+          workspaceId: record.workspaceId,
           benchId: record.benchId,
           agentName: record.agentName,
           description: record.description,

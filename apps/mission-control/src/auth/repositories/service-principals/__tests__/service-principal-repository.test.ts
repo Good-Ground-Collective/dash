@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   afterAll,
   beforeAll,
@@ -104,6 +105,7 @@ describe.skipIf(databaseUrl === null)(
         email: 'svc-origin@service.invalid',
         name: 'Artifact origin',
         ownerUserId: benchIds.owner,
+        workspaceId: foundingWorkspaceId,
         description: 'Serves artifacts',
         hue: 'rose' as const,
         scopes: ['artifact:serve' as const],

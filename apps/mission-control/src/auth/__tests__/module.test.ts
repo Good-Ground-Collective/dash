@@ -23,6 +23,8 @@ class ServedAuth {
         passkey: [],
         setupToken: [],
         recoveryCode: [],
+        workspace: [],
+        workspaceMember: [],
         apikey: [],
       }),
     },

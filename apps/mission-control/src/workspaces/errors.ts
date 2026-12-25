@@ -17,3 +17,25 @@ export class WorkspaceStoreWriteError extends Error {
     super('Storing the workspace returned no row.');
   }
 }
+
+/** No signed-in person is behind the request. */
+export class WorkspaceSignInRequiredError extends Error {
+  override name = 'WorkspaceSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'WORKSPACE_SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to use workspaces.');
+  }
+}
+
+/** The person has no workspace with that id. One that exists and isn't theirs answers the same. */
+export class WorkspaceNotFoundError extends Error {
+  override name = 'WorkspaceNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'WORKSPACE_NOT_FOUND';
+
+  constructor() {
+    super('You have no workspace with that id.');
+  }
+}

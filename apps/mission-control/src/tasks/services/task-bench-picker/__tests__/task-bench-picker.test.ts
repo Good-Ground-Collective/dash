@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
@@ -12,6 +13,7 @@ const principal: ServicePrincipal = {
   email: 'svc-1@service.invalid',
   name: 'Desk',
   ownerUserId,
+  workspaceId: foundingWorkspaceId,
   benchId: 'desk',
   agentName: null,
   description: '',

@@ -19,10 +19,11 @@ export interface PairedBenches {
     ownerUserId: string;
     benchId: string;
   }): Promise<void>;
-  /** Pairs a bench for a person. A new bench gets an account. A bench that is already paired has its keys revoked and its scopes reset to what this pairing grants. Either way it ends up with one new key. Rejects with `ServiceAccountTakenError` when another person's account holds the bench id. */
+  /** Pairs a bench for a person. A new bench gets an account in `workspaceId`; one already paired stays in its own. A bench that is already paired has its keys revoked and its scopes reset to what this pairing grants. Either way it ends up with one new key. Rejects with `ServiceAccountTakenError` when another person's account holds the bench id. */
   pair(props: {
     context: AuthContext;
     ownerUserId: string;
+    workspaceId: string;
     benchId: string;
     harnessUpdate: boolean;
     tasks: boolean;
@@ -54,6 +55,7 @@ export class ServiceAccountPairedBenches implements PairedBenches {
   async pair(props: {
     context: AuthContext;
     ownerUserId: string;
+    workspaceId: string;
     benchId: string;
     harnessUpdate: boolean;
     tasks: boolean;
@@ -67,6 +69,7 @@ export class ServiceAccountPairedBenches implements PairedBenches {
         principal: {
           name: props.benchId,
           ownerUserId: props.ownerUserId,
+          workspaceId: props.workspaceId,
           benchId: props.benchId,
           description: 'Paired with a device code',
           scopes,

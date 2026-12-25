@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { InMemoryArtifactCardItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-artifact-card-items.ts';
 import { PublishingNeedsYouArtifactAttention } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
 import { ArtifactRecordFixtures } from '#src/artifacts/__tests__/support/records/artifact-record-fixtures.ts';
@@ -48,6 +49,7 @@ class OwnedBenchPrincipals implements Pick<ServicePrincipalRepository, 'find'> {
           email: `svc-${benchPrincipalId}@service.invalid`,
           name: 'Studio Mac',
           ownerUserId: ownerId,
+          workspaceId: foundingWorkspaceId,
           benchId: 'studio-mac',
           agentName: null,
           description: 'A synthetic bench',

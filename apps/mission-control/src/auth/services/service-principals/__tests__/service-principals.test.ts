@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
@@ -16,6 +17,7 @@ describe('StoredServicePrincipals', () => {
     const principal = await servicePrincipals.create({
       name: 'Studio bench',
       ownerUserId,
+      workspaceId: foundingWorkspaceId,
       benchId: 'studio',
       description: 'The desk machine',
     });
@@ -23,6 +25,7 @@ describe('StoredServicePrincipals', () => {
     expect(principal.email).toBe(`svc-${principal.id}@service.invalid`);
     expect(principal).toMatchObject({
       ownerUserId,
+      workspaceId: foundingWorkspaceId,
       benchId: 'studio',
       agentName: null,
     });
@@ -42,6 +45,7 @@ describe('StoredServicePrincipals', () => {
       servicePrincipals.create({
         name: 'Runner',
         ownerUserId,
+        workspaceId: foundingWorkspaceId,
         agentName: 'ci',
         description: 'CI runner',
       }),
@@ -58,6 +62,7 @@ describe('StoredServicePrincipals', () => {
       servicePrincipals.create({
         name: 'Bench',
         ownerUserId,
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         description: ' ',
       }),
@@ -76,6 +81,7 @@ describe('StoredServicePrincipals hues', () => {
     const principal = await servicePrincipals.create({
       name: 'Studio bench',
       ownerUserId,
+      workspaceId: foundingWorkspaceId,
       benchId: 'studio',
       description: 'The desk machine',
       hue: 'teal',
@@ -92,6 +98,7 @@ describe('StoredServicePrincipals hues', () => {
     const principal = await servicePrincipals.create({
       name: 'Reviewer',
       ownerUserId,
+      workspaceId: foundingWorkspaceId,
       agentName: 'rook',
       description: 'Reviews pull requests',
     });

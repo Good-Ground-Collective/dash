@@ -21,6 +21,7 @@ export interface DeviceTokenRecord {
   platform: DevicePlatform;
   createdAt: Date;
   lastUsedAt: Date | null;
+  activeWorkspaceId: string | null;
 }
 
 export interface DeviceTokenRepository {
@@ -31,7 +32,13 @@ export interface DeviceTokenRepository {
     tokenStart: string;
     name: string;
     platform: DevicePlatform;
+    activeWorkspaceId: string | null;
   }): Promise<DeviceTokenRecord>;
+  /** Changes the workspace the phone acts in. Returns whether a row was changed. */
+  setActiveWorkspace(props: {
+    id: string;
+    workspaceId: string;
+  }): Promise<boolean>;
   /** The row whose token has this hash and whose owner is a person, or `null`. */
   findByHash(props: { tokenHash: string }): Promise<DeviceTokenRecord | null>;
   /** Sets `lastUsedAt` to `at` when it is null or older than `olderThan`. Returns whether it did. */
@@ -57,6 +64,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
     tokenStart: string;
     name: string;
     platform: DevicePlatform;
+    activeWorkspaceId: string | null;
   }): Promise<DeviceTokenRecord> {
     const [row] = await this.database.orm
       .insert(deviceTokenTable)
@@ -66,6 +74,18 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
       throw new DeviceTokenNotStoredError();
     }
     return row;
+  }
+
+  async setActiveWorkspace(props: {
+    id: string;
+    workspaceId: string;
+  }): Promise<boolean> {
+    const updated = await this.database.orm
+      .update(deviceTokenTable)
+      .set({ activeWorkspaceId: props.workspaceId })
+      .where(eq(deviceTokenTable.id, props.id))
+      .returning({ id: deviceTokenTable.id });
+    return updated.length > 0;
   }
 
   async findByHash(props: {

@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { vi } from 'vitest';
 
 import type { MailboxResult } from '#src/questions/contracts/mailbox-batch.ts';
@@ -54,6 +55,7 @@ export class ArtifactGateRetry {
     return ingest.ingest({
       caller: {
         principalId: this.world.principalId,
+        workspaceId: foundingWorkspaceId,
         keyId: 'retry-key',
         scopes: [],
         hue: 'blue',

@@ -1,5 +1,5 @@
 {
-  "id": "9f01aaff-de67-49ba-9d85-9e1ddca6c788",
+  "id": "6e544723-0326-46f0-99c9-5f951acbc210",
   "prevId": "15b459b7-2182-411d-9a23-a0c9c6577934",
   "version": "7",
   "dialect": "postgresql",
@@ -2595,6 +2595,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2656,6 +2662,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "device_code_workspace_id_workspace_id_fk": {
+          "name": "device_code_workspace_id_workspace_id_fk",
+          "tableFrom": "device_code",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -2967,6 +2986,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "active_workspace_id": {
+          "name": "active_workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2998,6 +3023,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "session_active_workspace_id_workspace_id_fk": {
+          "name": "session_active_workspace_id_workspace_id_fk",
+          "tableFrom": "session",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "active_workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -3298,6 +3336,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "active_workspace_id": {
+          "name": "active_workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -3344,6 +3388,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "device_token_active_workspace_id_workspace_id_fk": {
+          "name": "device_token_active_workspace_id_workspace_id_fk",
+          "tableFrom": "device_token",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "active_workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -3412,6 +3469,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -3481,6 +3544,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "service_profile_workspace_id_workspace_id_fk": {
+          "name": "service_profile_workspace_id_workspace_id_fk",
+          "tableFrom": "service_profile",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -8423,145 +8499,6 @@
           "value": "\"mission_stop\".\"scope_kind\" in ('epic', 'initiative')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.tracker_field_choice": {
-      "name": "tracker_field_choice",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_node_id": {
-          "name": "scope_node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_name": {
-          "name": "field_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tracker_field_choice_connection_id_connection_id_fk": {
-          "name": "tracker_field_choice_connection_id_connection_id_fk",
-          "tableFrom": "tracker_field_choice",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "tracker_field_choice_connection_id_scope_node_id_kind_pk": {
-          "name": "tracker_field_choice_connection_id_scope_node_id_kind_pk",
-          "columns": [
-            "connection_id",
-            "scope_node_id",
-            "kind"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.tracker_priority_value": {
-      "name": "tracker_priority_value",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_node_id": {
-          "name": "scope_node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "raw_value": {
-          "name": "raw_value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "default_priority": {
-          "name": "default_priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "override_priority": {
-          "name": "override_priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tracker_priority_value_connection_id_connection_id_fk": {
-          "name": "tracker_priority_value_connection_id_connection_id_fk",
-          "tableFrom": "tracker_priority_value",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "tracker_priority_value_connection_id_scope_node_id_field_id_raw_value_pk": {
-          "name": "tracker_priority_value_connection_id_scope_node_id_field_id_raw_value_pk",
-          "columns": [
-            "connection_id",
-            "scope_node_id",
-            "field_id",
-            "raw_value"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.objective_ticket_dependency": {

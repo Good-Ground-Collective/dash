@@ -8,6 +8,7 @@ import {
   serviceAccountChangesSchema,
   serviceAccountRefSchema,
 } from '#src/auth/contracts/service-account.ts';
+import { NoActiveWorkspaceError } from '#src/auth/services/session-owner/session-owner-errors.ts';
 import type { ServiceAccounts } from '#src/auth/services/service-accounts/service-accounts.ts';
 import type { SessionOwner } from '#src/auth/services/session-owner/session-owner.ts';
 
@@ -16,7 +17,8 @@ const managing = 'manage service accounts';
 /**
  * The owner-facing API under `/api/auth/service-accounts`, as Better Auth endpoints so the origin
  * check and session cookie apply. People only. Listing needs any session; creating, editing, issuing and
- * revoking need a passkey sign-in from the fresh window, as passkey changes do.
+ * revoking need a passkey sign-in from the fresh window, as passkey changes do. A new account
+ * belongs to the workspace the person is acting in.
  */
 export class ServiceAccountEndpoints {
   readonly plugin: BetterAuthPlugin;
@@ -66,6 +68,7 @@ export class ServiceAccountEndpoints {
             await this.serviceAccounts.create({
               context: context.context,
               ownerUserId: this.freshOwner(context.context.session),
+              workspaceId: await this.activeWorkspace(context.context),
               input: context.body,
             }),
           ),
@@ -125,6 +128,20 @@ export class ServiceAccountEndpoints {
         },
       ),
     };
+  }
+
+  private async activeWorkspace(
+    context: AuthContext & { session: AuthContext['session'] },
+  ): Promise<string> {
+    const workspaceId = await this.sessionOwner.workspaceOf({
+      context,
+      session: context.session,
+      action: managing,
+    });
+    if (workspaceId === null) {
+      throw new NoActiveWorkspaceError();
+    }
+    return workspaceId;
   }
 
   private owner(session: AuthContext['session']): string {

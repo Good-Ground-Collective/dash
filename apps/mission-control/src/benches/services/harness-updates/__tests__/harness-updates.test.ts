@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
@@ -12,6 +13,7 @@ const studioMac: ServicePrincipal = {
   email: 'svc-00000000-0000-4000-8000-0000000000b1@service.invalid',
   name: 'Studio Mac',
   ownerUserId,
+  workspaceId: foundingWorkspaceId,
   benchId: 'studio-mac',
   agentName: null,
   description: '',

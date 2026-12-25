@@ -30,6 +30,11 @@ export type IssuedDevice = z.infer<typeof issuedDeviceSchema>;
 export const verifiedDeviceSchema = z.object({
   deviceId: z.string().uuid(),
   personId: z.string().uuid(),
+  workspaceId: z
+    .string()
+    .uuid()
+    .nullable()
+    .describe('The workspace the phone is acting in.'),
 });
 
 export type VerifiedDevice = z.infer<typeof verifiedDeviceSchema>;

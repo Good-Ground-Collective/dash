@@ -11,6 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { IanaTimeZones } from '#src/auth/definitions/time-zones/time-zones.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** Better Auth's `user` model, which is Dash's principal: a person or a service. */
 export const userTable = pgTable(
@@ -64,6 +65,10 @@ export const sessionTable = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
+    activeWorkspaceId: uuid('active_workspace_id').references(
+      () => workspaceTable.id,
+      { onDelete: 'set null' },
+    ),
   },
   (table) => [index('session_user_id_idx').on(table.userId)],
 );
@@ -239,7 +244,7 @@ export const apikeyTable = pgTable(
 
 /**
  * A bench's request to pair, as the device-authorization plugin stores it. Approving fills in
- * the bench id and whether Dash may run harness updates there; the key itself is issued when the
+ * the bench id, the approver's workspace and whether Dash may run harness updates there; the key itself is issued when the
  * bench collects it, so no key is ever stored here. `user_id` is the person who claimed the code.
  */
 export const deviceCodeTable = pgTable(
@@ -262,6 +267,9 @@ export const deviceCodeTable = pgTable(
     benchId: text('bench_id'),
     harnessUpdate: boolean('harness_update').notNull().default(false),
     tasks: boolean('tasks').notNull().default(false),
+    workspaceId: uuid('workspace_id').references(() => workspaceTable.id, {
+      onDelete: 'set null',
+    }),
   },
   (table) => [
     uniqueIndex('device_code_device_code_idx').on(table.deviceCode),

@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { FastifyRequest, LightMyRequestResponse } from 'fastify';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
@@ -39,6 +40,7 @@ class KnownKeys {
       secret: props.secret,
       ownerUserId: props.ownerUserId,
       caller: {
+        workspaceId: foundingWorkspaceId,
         principalId: props.principalId,
         keyId: props.secret,
         scopes: ['heartbeat:write'],
@@ -115,6 +117,7 @@ class KnownKeyOwners {
       email: `svc-${props.id}@service.invalid`,
       name: known.secret,
       ownerUserId: known.ownerUserId,
+      workspaceId: foundingWorkspaceId,
       benchId: null,
       agentName: null,
       description: 'A test key',
@@ -155,7 +158,12 @@ export class PresenceHarness {
               )?.groups?.['id'];
               return userId === undefined
                 ? null
-                : { principalId: userId, kind: 'user', expiresAt: fixedNow };
+                : {
+                    principalId: userId,
+                    kind: 'user',
+                    expiresAt: fixedNow,
+                    workspaceId: null,
+                  };
             },
           },
         }),

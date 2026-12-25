@@ -57,6 +57,8 @@ export interface WorkspaceRepository {
     userId: string;
     role: WorkspaceRole;
   }): Promise<WorkspaceMembership>;
+  /** Records that the person used the workspace now. `false`, recording nothing, when they aren't in it. */
+  markUsed(props: { userId: string; workspaceId: string }): Promise<boolean>;
 }
 
 export class DrizzleWorkspaceRepository implements WorkspaceRepository {
@@ -145,5 +147,22 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
       }
       throw cause;
     }
+  }
+
+  async markUsed(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<boolean> {
+    const marked = await this.database.orm
+      .update(workspaceMemberTable)
+      .set({ lastUsedAt: new Date() })
+      .where(
+        and(
+          eq(workspaceMemberTable.workspaceId, props.workspaceId),
+          eq(workspaceMemberTable.userId, props.userId),
+        ),
+      )
+      .returning({ userId: workspaceMemberTable.userId });
+    return marked.length > 0;
   }
 }

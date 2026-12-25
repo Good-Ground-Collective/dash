@@ -34,10 +34,13 @@ const pushHarnessPropsSchema = z.object({
 export const harnessPublicKey = 'B'.repeat(87);
 
 const harnessDevices: ReadonlyMap<string, VerifiedDevice> = new Map([
-  [`dash_device_${adaPhoneId}`, { deviceId: adaPhoneId, personId: adaId }],
+  [
+    `dash_device_${adaPhoneId}`,
+    { deviceId: adaPhoneId, personId: adaId, workspaceId: null },
+  ],
   [
     `dash_device_${gracePhoneId}`,
-    { deviceId: gracePhoneId, personId: graceId },
+    { deviceId: gracePhoneId, personId: graceId, workspaceId: null },
   ],
 ]);
 
@@ -66,7 +69,12 @@ export class PushHarness {
           )?.groups?.['id'];
           return userId === undefined
             ? null
-            : { principalId: userId, kind: 'user', expiresAt: fixedNow };
+            : {
+                principalId: userId,
+                kind: 'user',
+                expiresAt: fixedNow,
+                workspaceId: null,
+              };
         },
       },
       devices: new RegistryDeviceAuthentication({

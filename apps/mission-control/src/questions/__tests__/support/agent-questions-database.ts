@@ -1,3 +1,5 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -66,16 +68,19 @@ export class AgentQuestionsDatabase {
         email: 'other-mac@example.com',
       },
     ]);
+    await SeededFoundingWorkspace.in(this.database);
     await orm.insert(serviceProfileTable).values([
       {
         principalId: questionIds.studioMac,
         ownerUserId: questionIds.ada,
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         description: 'The desk machine',
       },
       {
         principalId: questionIds.otherMac,
         ownerUserId: questionIds.ada,
+        workspaceId: foundingWorkspaceId,
         benchId: 'other-mac',
         description: 'Another desk',
       },

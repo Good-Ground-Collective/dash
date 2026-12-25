@@ -24,6 +24,7 @@ export const newServicePrincipalSchema = z
   .object({
     name: z.string().trim().min(1),
     ownerUserId: z.uuid().describe('The human principal accountable for it.'),
+    workspaceId: z.uuid().describe('The workspace it belongs to.'),
     benchId: z
       .string()
       .trim()
@@ -69,6 +70,7 @@ export const servicePrincipalSchema = z.object({
     .describe('Synthetic and non-routable: `svc-<id>@service.invalid`.'),
   name: z.string(),
   ownerUserId: z.uuid(),
+  workspaceId: z.uuid(),
   benchId: z.string().nullable(),
   agentName: z.string().nullable(),
   description: z.string(),
