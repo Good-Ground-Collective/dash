@@ -10,8 +10,8 @@ const detailPages = [
 
 /**
  * Where switching workspace lands. A detail page shows one workspace's item, so it gives way to its
- * section's list, or to Home for a question, which has none. Every other page is the same address in
- * any workspace.
+ * section's list, or to Home for a question, which has none. Every other page keeps its path and
+ * loses its query string, because query parameters can name another workspace's items.
  */
 export class SwitchTarget {
   static of(pathname: string): string {

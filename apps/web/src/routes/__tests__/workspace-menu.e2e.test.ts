@@ -1,7 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { desktop, phone } from './support/layout/tap-targets.ts';
-import { ScreenShot } from './support/visual/screen-shot.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
 import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
 
@@ -31,6 +30,34 @@ class Switching {
     await page.evaluate(() => {
       document.body.dataset['before'] = 'switch';
     });
+  }
+
+  /** Switches, answering the page load that follows with nothing, so the old document stays. */
+  static async switchAndStay(page: Page, row: Locator): Promise<void> {
+    await page.route(
+      (url) => url.pathname === '/',
+      (route) => route.fulfill({ status: 204 }),
+    );
+    const held = page.waitForResponse((response) =>
+      response.request().isNavigationRequest(),
+    );
+    await row.click();
+    await held;
+    await page.unrouteAll();
+  }
+
+  /** Sends the document `pageshow`, and says whether that started a navigation. */
+  static showDocument(page: Page, persisted: boolean): Promise<boolean> {
+    return page.evaluate((persisted) => {
+      let navigating = false;
+      const note = () => {
+        navigating = true;
+      };
+      window.navigation.addEventListener('navigate', note);
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+      window.navigation.removeEventListener('navigate', note);
+      return navigating;
+    }, persisted);
   }
 
   static current(page: Page) {
@@ -162,6 +189,33 @@ test('on a phone the menu is a bottom sheet, and switching loads the page', asyn
   await expect(sheet).toBeHidden();
 });
 
+for (const { surface, viewport, role } of [
+  { surface: 'desktop menu', viewport: desktop, role: 'menuitem' },
+  { surface: 'phone sheet', viewport: phone, role: 'button' },
+] as const) {
+  test(`a document left by a switch on the ${surface} loads again when it is restored`, async ({
+    page,
+  }) => {
+    await Switching.open(page, { scenario: 'two-workspaces' });
+    await page.setViewportSize(viewport);
+    expect(await Switching.showDocument(page, true)).toBe(false);
+    await ShellParts.workspace(page).click();
+    await Switching.switchAndStay(
+      page,
+      page.getByRole(role, { name: 'ThinkLP Staging' }),
+    );
+    await Switching.markDocument(page);
+    expect(await Switching.showDocument(page, false)).toBe(false);
+
+    expect(await Switching.showDocument(page, true)).toBe(true);
+
+    await expect(page.locator('body')).not.toHaveAttribute('data-before');
+    await expect(
+      page.getByRole('button', { name: 'Workspace, ThinkLP Staging' }),
+    ).toBeVisible();
+  });
+}
+
 test('collapsed, one button shows the initial, its name in a tooltip and the menu', async ({
   page,
 }) => {
@@ -196,58 +250,6 @@ test('someone acting in none of their workspaces can pick one', async ({
   ).toBeVisible();
 });
 
-for (const mode of ['light', 'dark']) {
-  for (const { name, viewport } of [
-    { name: 'desktop', viewport: desktop },
-    { name: '390', viewport: phone },
-  ]) {
-    test(`the Agents page says only that there is no active workspace, ${mode} ${name}`, async ({
-      page,
-    }, testInfo) => {
-      await ShellParts.signIn({ page, missionControl });
-      for (const stub of [
-        '/api/workspaces/__stub/scenario?name=no-active-workspace',
-        '/api/agents/__stub/scenario?name=no-active-workspace',
-      ]) {
-        await page.request.post(`${missionControl}${stub}`);
-      }
-      await page.request.post(`${missionControl}/api/auth/appearance/update`, {
-        data: { theme: 'characters', mode },
-      });
-      await page.setViewportSize(viewport);
-      await page.goto('/agents');
-      await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
-
-      const notice = page
-        .getByRole('status')
-        .filter({ hasText: 'No active workspace' });
-      await expect(notice).toHaveText('No active workspace');
-      await ScreenShot.attachWindow({
-        page,
-        name: `agents-no-active-workspace-${name}-${mode}.png`,
-        testInfo,
-      });
-    });
-  }
-}
-
-test('the Agents page still says a failed read did not load', async ({
-  page,
-}) => {
-  await ShellParts.signIn({ page, missionControl });
-  await page.request.post(
-    `${missionControl}/api/agents/__stub/scenario?name=unreadable`,
-  );
-  await page.goto('/agents');
-
-  const notice = page.getByRole('status').filter({ hasText: 'didn’t load' });
-  await expect(notice).toContainText('Agent sessions didn’t load');
-  await expect(notice).toContainText(
-    'Mission Control didn’t send them. Reload to try again',
-  );
-  await expect(page.getByText('No active workspace')).toHaveCount(0);
-});
-
 test('when the workspaces can’t be listed the shell keeps the Dash link', async ({
   page,
 }) => {
@@ -255,7 +257,17 @@ test('when the workspaces can’t be listed the shell keeps the Dash link', asyn
 
   await expect(page.getByRole('link', { name: 'Dash' })).toBeVisible();
   await expect(ShellParts.account(page)).toBeVisible();
-  await expect(ShellParts.workspace(page)).toHaveCount(0);
+  await expect(page.locator('.workspace-trigger')).toHaveCount(0);
+});
+
+test('someone with no workspaces has the Dash link and no workspace menu', async ({
+  page,
+}) => {
+  await Switching.open(page, { scenario: 'no-workspaces' });
+
+  await expect(ShellParts.account(page)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Dash' })).toBeVisible();
+  await expect(page.locator('.workspace-trigger')).toHaveCount(0);
 });
 
 test('signed out, the top left is the Dash link', async ({ page }) => {

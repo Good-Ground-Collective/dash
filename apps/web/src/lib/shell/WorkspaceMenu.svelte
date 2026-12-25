@@ -61,7 +61,14 @@
       failed = true;
     }
   };
+
+  /** The back/forward cache restores a document left by a switch as it was, on the old workspace. */
+  const reloadIfRestored = ({ persisted }: PageTransitionEvent): void => {
+    if (persisted && switching) window.location.reload();
+  };
 </script>
+
+<svelte:window onpageshow={reloadIfRestored} />
 
 {#snippet icon(path: string, part: string)}
   <svg class={part} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

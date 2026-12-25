@@ -12,6 +12,7 @@ const second = {
 };
 
 const scenarioSchema = z.enum([
+  'no-workspaces',
   'one-workspace',
   'two-workspaces',
   'no-active-workspace',
@@ -28,9 +29,9 @@ interface WorkspacesAnswer {
 
 /**
  * Stands in for `/api/workspaces/mine` and `/api/workspaces/active`. The person is in one workspace
- * until `POST /api/workspaces/__stub/scenario?name=` says otherwise: `two-workspaces`,
- * `no-active-workspace` (two, acting in neither), `unavailable` (the list fails) or
- * `switch-refused` (two, and every switch answers 404).
+ * until `POST /api/workspaces/__stub/scenario?name=` says otherwise: `no-workspaces`,
+ * `two-workspaces`, `no-active-workspace` (two, acting in neither), `unavailable` (the list fails)
+ * or `switch-refused` (two, and every switch answers 404).
  */
 export class WorkspacesStub {
   private scenario: z.infer<typeof scenarioSchema> = 'one-workspace';
@@ -71,10 +72,13 @@ export class WorkspacesStub {
 
   private choose(scenario: z.infer<typeof scenarioSchema>): void {
     this.scenario = scenario;
-    this.activeId = scenario === 'no-active-workspace' ? null : first.id;
+    const actingInNone =
+      scenario === 'no-workspaces' || scenario === 'no-active-workspace';
+    this.activeId = actingInNone ? null : first.id;
   }
 
   private joinedWorkspaces(): (typeof first)[] {
+    if (this.scenario === 'no-workspaces') return [];
     return this.scenario === 'one-workspace' ? [first] : [first, second];
   }
 

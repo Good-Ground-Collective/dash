@@ -12,10 +12,15 @@ export const workspaceSchema = z.object({
     ),
 });
 
-/** The person's workspaces and the one their session is acting in, which is `null` when it is none of them. */
+/** The person's workspaces and the one their session is acting in. */
 export const myWorkspacesSchema = z.object({
   workspaces: z.array(workspaceSchema),
-  activeWorkspaceId: z.string().nullable(),
+  activeWorkspaceId: z
+    .string()
+    .nullable()
+    .describe(
+      'The workspace the session is acting in, or null when that is none of the person’s workspaces.',
+    ),
 });
 
 export type Workspace = z.infer<typeof workspaceSchema>;
