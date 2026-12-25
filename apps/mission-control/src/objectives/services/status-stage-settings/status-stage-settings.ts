@@ -18,12 +18,15 @@ const trackedStatusStageSettingsPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** Where a person’s Jira sites and GitHub Projects put each of their tracker’s statuses. */
+/** Where a workspace’s Jira sites and GitHub Projects put each of their tracker’s statuses. */
 export interface StatusStageSettings {
-  list(props: { userId: string }): Promise<StatusStageLists>;
-  /** Chooses the stage for the status, or clears the choice when `stage` is null, and re-stages what is stored. Throws `StatusStageNotFoundError` for a status that is not the person’s. */
+  list(props: { workspaceId: string }): Promise<StatusStageLists>;
+  /** Chooses the stage for the status, or clears the choice when `stage` is null, and re-stages what is stored. Throws `StatusStageNotFoundError` for a status that is not the workspace’s. */
   change(
-    props: StatusStageTarget & { userId: string; stage: WorkItemStage | null },
+    props: StatusStageTarget & {
+      workspaceId: string;
+      stage: WorkItemStage | null;
+    },
   ): Promise<StatusStageLists>;
 }
 
@@ -42,12 +45,15 @@ export class TrackedStatusStageSettings implements StatusStageSettings {
     this.liveEvents = parsed.liveEvents;
   }
 
-  async list(props: { userId: string }): Promise<StatusStageLists> {
+  async list(props: { workspaceId: string }): Promise<StatusStageLists> {
     return { lists: await this.statusStages.listFor(props) };
   }
 
   async change(
-    props: StatusStageTarget & { userId: string; stage: WorkItemStage | null },
+    props: StatusStageTarget & {
+      workspaceId: string;
+      stage: WorkItemStage | null;
+    },
   ): Promise<StatusStageLists> {
     const found = await this.statusStages.setOverride(props);
     if (!found) {
@@ -55,11 +61,11 @@ export class TrackedStatusStageSettings implements StatusStageSettings {
     }
     this.liveEvents.publish({
       type: objectivesSyncedEventType,
-      audience: { kind: 'workspace' },
+      audience: { kind: 'workspace', workspaceId: props.workspaceId },
       data: objectivesSyncedEventSchema.parse({
         connectionId: props.connectionId,
       }),
     });
-    return this.list({ userId: props.userId });
+    return this.list({ workspaceId: props.workspaceId });
   }
 }

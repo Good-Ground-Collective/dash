@@ -12,8 +12,18 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { LiveObjectiveSyncAnnouncer } from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const later = new Date('2026-11-26T12:30:00.000Z');
+const synced = {
+  status: 'synced',
+  workspaceId: foundingWorkspaceId,
+} as const;
+const failed = {
+  status: 'failed',
+  error: 'secret request details',
+  workspaceId: foundingWorkspaceId,
+} as const;
 
 const announcingPropsSchema = z.object({
   connectedBy: z.string().nullable().default(adaId),
@@ -62,13 +72,13 @@ describe('LiveObjectiveSyncAnnouncer', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      ending: 'synced',
+      ending: synced,
     });
 
     expect(announcing.published).toEqual([
       {
         type: 'objectives.synced',
-        audience: { kind: 'workspace' },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { connectionId: ownedId },
       },
       {
@@ -84,22 +94,26 @@ describe('LiveObjectiveSyncAnnouncer', () => {
     ]);
   });
 
-  it.each(['skipped', 'stale', 'failed'] as const)(
-    'tells only the owner about a %s read, with the stored error',
-    async (status) => {
+  it.each([
+    { status: 'skipped' },
+    { status: 'stale', workspaceId: foundingWorkspaceId },
+    failed,
+  ] as const)(
+    'tells only the owner about a $status read, with the stored error',
+    async (ending) => {
       const announcing = new Announcing();
       await announcing.failedRead();
 
       await announcing.announcer.announce({
         connectionId: ownedId,
-        ending: status,
+        ending,
       });
 
       expect(announcing.published).toEqual([
         expect.objectContaining({
           audience: { kind: 'person', userId: adaId },
           data: expect.objectContaining({
-            status,
+            status: ending.status,
             message: 'Reading the tracker failed.',
           }),
         }),
@@ -115,7 +129,7 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      ending: 'skipped',
+      ending: { status: 'skipped' },
     });
 
     expect(announcing.published[0]?.data).toMatchObject({
@@ -129,7 +143,7 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      ending: 'failed',
+      ending: failed,
     });
 
     expect(announcing.published).toEqual([]);
@@ -140,7 +154,7 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      ending: 'synced',
+      ending: synced,
     });
 
     expect(announcing.published.map(({ type }) => type)).toEqual([
@@ -153,7 +167,7 @@ describe('LiveObjectiveSyncAnnouncer pauses and owners', () => {
 
     await announcing.announcer.announce({
       connectionId: '10000000-0000-4000-8000-000000000999',
-      ending: 'synced',
+      ending: synced,
     });
 
     expect(announcing.published.map(({ type }) => type)).toEqual([
@@ -168,7 +182,7 @@ describe('LiveObjectiveSyncAnnouncer failures', () => {
 
     await announcing.announcer.announce({
       connectionId: ownedId,
-      ending: 'failed',
+      ending: failed,
     });
 
     expect(announcing.published[0]?.data).toMatchObject({
@@ -195,7 +209,7 @@ describe('LiveObjectiveSyncAnnouncer failures', () => {
 
       await announcing.announcer.announce({
         connectionId: ownedId,
-        ending: 'abandoned',
+        ending: { status: 'abandoned' },
       });
 
       expect(announcing.published[0]?.data).toMatchObject({
@@ -210,12 +224,12 @@ describe('LiveObjectiveSyncAnnouncer failures', () => {
     vi.spyOn(announcing.records, 'stateOf').mockRejectedValueOnce(
       new Error('database down'),
     );
-    const synced = { connectionId: ownedId, ending: 'synced' } as const;
+    const read = { connectionId: ownedId, ending: synced };
 
-    await expect(announcing.announcer.announce(synced)).rejects.toThrow(
+    await expect(announcing.announcer.announce(read)).rejects.toThrow(
       'database down',
     );
-    await announcing.announcer.announce(synced);
+    await announcing.announcer.announce(read);
 
     expect(
       announcing.published.filter(({ type }) => type === 'objectives.synced'),

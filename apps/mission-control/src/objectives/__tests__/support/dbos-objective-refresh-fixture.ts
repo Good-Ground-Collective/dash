@@ -95,7 +95,7 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
     } finally {
       this.running -= 1;
     }
-    return { status: 'synced' };
+    return { status: 'synced', workspaceId: foundingWorkspaceId };
   }
 }
 

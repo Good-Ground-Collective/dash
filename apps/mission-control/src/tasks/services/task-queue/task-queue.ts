@@ -130,7 +130,7 @@ export class OwnedTaskQueue implements TaskQueue {
       props.objectiveId === undefined
         ? null
         : await this.objectives.resolve({
-            ownerUserId: props.ownerUserId,
+            workspaceId: props.workspaceId,
             objectiveId: props.objectiveId,
           });
     const { bench, agentId } = await this.routing.route({

@@ -36,6 +36,7 @@ export class MissionsModuleWiring {
     return new MissionsModule({
       authentication: accounts.auth.agentAuthentication,
       identity: accounts.auth.identity,
+      workspaces: accounts.workspaces,
       statuses,
       resumes: new MarkedMissionResumes({ marks }),
       stops,

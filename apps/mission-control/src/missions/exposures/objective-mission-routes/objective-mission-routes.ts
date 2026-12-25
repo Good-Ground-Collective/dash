@@ -2,7 +2,6 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import {
   type CoveringInitiative,
@@ -14,28 +13,34 @@ import type { ObjectiveMissions } from '#src/missions/services/objective-mission
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const objectiveMissionRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   missions: z.custom<ObjectiveMissions>(),
   chats: z.custom<MissionChats>(),
 });
 
 /**
- * `GET /objectives/:id/mission`, for a signed-in person: the latest mission snapshot of one of
- * their objectives with the latest stop asked for over its session, `mission` being null when
- * none has reported, and beside it `missionChat`, the chat of the mission they started on it. An
- * epic with no mission of its own is answered its initiative's, `coveredBy` naming it. It
- * answers 401 without a session and 404 for an objective the person cannot see.
+ * `GET /objectives/:id/mission`, for a signed-in person: their latest mission snapshot of one of
+ * their active workspace's objectives with the latest stop asked for over its session, `mission`
+ * being null when none has reported, and beside it `missionChat`, the chat of the mission they
+ * started on it. An epic with no mission of its own is answered its initiative's, `coveredBy`
+ * naming it. It answers 401 without a session and 404 for an objective the workspace has not got.
  */
 export class ObjectiveMissionRoutes {
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
   private readonly missions: ObjectiveMissions;
   private readonly chats: MissionChats;
 
   constructor(props: z.input<typeof objectiveMissionRoutesPropsSchema>) {
     const parsed = objectiveMissionRoutesPropsSchema.parse(props);
-    this.person = new SignedInPerson({ identity: parsed.identity });
+    this.members = new SignedInMember(parsed);
     this.missions = parsed.missions;
     this.chats = parsed.chats;
   }
@@ -50,9 +55,13 @@ export class ObjectiveMissionRoutes {
         },
       },
       async (request) => {
-        const userId = await this.signedIn(request);
+        const { userId, workspaceId } = await this.member(request);
         const objectiveId = request.params.id;
-        const mission = await this.missions.latest({ userId, objectiveId });
+        const mission = await this.missions.latest({
+          userId,
+          workspaceId,
+          objectiveId,
+        });
         const missionChat = await this.chatOf({
           userId,
           objectiveId,
@@ -81,11 +90,11 @@ export class ObjectiveMissionRoutes {
     return covering === null ? own : { ...covering, coveredBy };
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async member(request: FastifyRequest): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new ObjectivesSignInRequiredError();
     }
-    return userId;
+    return member;
   }
 }

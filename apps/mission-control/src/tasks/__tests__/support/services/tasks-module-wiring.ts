@@ -23,6 +23,7 @@ import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/b
 import { OwnedTaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The tasks module over the in-memory task world, with the owner's accounts, the bench records and the questions agents asked. */
 export class TasksModuleWiring {
@@ -164,7 +165,7 @@ export class TasksModuleWiring {
       announcements: props.announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new InMemoryObjectiveLinks({
-          visibleTo: () => accounts.personIdOf({ email: 'ada@example.com' }),
+          visibleTo: () => foundingWorkspaceId,
         }),
       }),
       capabilities: props.capabilities,

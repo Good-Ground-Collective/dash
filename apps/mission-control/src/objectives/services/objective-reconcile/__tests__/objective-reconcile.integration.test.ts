@@ -12,6 +12,7 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { Reconciling } from '#src/objectives/__tests__/support/reconciling.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
@@ -33,7 +34,10 @@ describe('Objective reads of followed GitHub Projects', () => {
       project: launchProject,
     });
 
-    expect(await reconciling.sync()).toEqual({ status: 'synced' });
+    expect(await reconciling.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
     expect(reconciling.tracker.queries).toEqual([
       {
         installationId: '42',
@@ -46,7 +50,10 @@ describe('Objective reads of followed GitHub Projects', () => {
   it('reads nothing when the connection follows none, without minting a token or calling GitHub', async () => {
     const reconciling = new Reconciling({ follows: [] });
 
-    expect(await reconciling.sync()).toEqual({ status: 'synced' });
+    expect(await reconciling.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
 
     expect(reconciling.tracker.queries).toEqual([]);
     expect(reconciling.tokens.opened).toEqual([]);
@@ -87,7 +94,10 @@ describe('Objectives reconcile of a Jira site', () => {
   it('reads the followed keys with the site’s credentials and stores the followed work, including an epic in no idea', async () => {
     const jira = new JiraReconciling();
 
-    expect(await jira.sync()).toEqual({ status: 'synced' });
+    expect(await jira.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
     expect(jira.tracker.reads).toEqual([
       {
         site: 'acme.atlassian.net',
@@ -177,6 +187,9 @@ describe('Objectives reconcile of a Jira site and its rate limit', () => {
 
     vi.setSystemTime(new Date(resetAt.getTime() + 1));
 
-    expect(await jira.sync()).toEqual({ status: 'synced' });
+    expect(await jira.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
   });
 });

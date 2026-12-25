@@ -8,10 +8,15 @@ import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
 import { ObjectiveSyncCooldownError } from '#src/objectives/errors.ts';
 import { WindowObjectiveSyncCooldown } from '#src/objectives/services/objective-sync-now/objective-sync-cooldown.ts';
 import { CooledObjectiveSyncNow } from '#src/objectives/services/objective-sync-now/objective-sync-now.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 Served.install();
 
-const request = { userId: adaId, objectiveId: 'PVT_launch' };
+const request = {
+  userId: adaId,
+  workspaceId: foundingWorkspaceId,
+  objectiveId: 'PVT_launch',
+};
 
 describe('CooledObjectiveSyncNow', () => {
   it('lets only one of two concurrent requests start a read', async () => {
@@ -19,6 +24,7 @@ describe('CooledObjectiveSyncNow', () => {
     const started: string[] = [];
     const syncNow = new CooledObjectiveSyncNow({
       reader: records,
+      syncStates: records,
       cooldown: new WindowObjectiveSyncCooldown(),
       workflows: {
         syncConnection: async ({ connectionId }) => {
@@ -48,6 +54,7 @@ describe('CooledObjectiveSyncNow', () => {
     const failure = new Error('queue down');
     const syncNow = new CooledObjectiveSyncNow({
       reader: records,
+      syncStates: records,
       cooldown: new WindowObjectiveSyncCooldown(),
       workflows: { syncConnection: () => Promise.reject(failure) },
     });

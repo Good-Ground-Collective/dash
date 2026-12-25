@@ -1,3 +1,4 @@
+import { DistinctObjectives } from '#src/objectives/definitions/distinct-objectives/distinct-objectives.ts';
 import type {
   DependencyRecord,
   DetailRecord,
@@ -46,9 +47,14 @@ export class InMemoryObjectiveRecords
 {
   readonly targets: ObjectiveSyncTarget[] = [];
   readonly syncs = new Map<string, StoredSync>();
+  /** The Jira site of each connection that reads one. */
+  private readonly sites = new Map<string, string>();
 
-  add(target: ObjectiveSyncTarget): this {
+  add(target: ObjectiveSyncTarget, props: { site?: string } = {}): this {
     this.targets.push(target);
+    if (props.site !== undefined) {
+      this.sites.set(target.connectionId, props.site);
+    }
     return this;
   }
 
@@ -56,7 +62,7 @@ export class InMemoryObjectiveRecords
     providers: readonly string[];
     connectionId?: string;
     installationId?: string;
-    connectedBy?: string;
+    workspaceId?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]> {
     const attempted = (target: ObjectiveSyncTarget) =>
@@ -69,8 +75,8 @@ export class InMemoryObjectiveRecords
             target.connectionId === props.connectionId) &&
           (props.installationId === undefined ||
             target.installationId === props.installationId) &&
-          (props.connectedBy === undefined ||
-            target.connectedBy === props.connectedBy),
+          (props.workspaceId === undefined ||
+            target.workspaceId === props.workspaceId),
       )
       .toSorted((left, right) => attempted(left) - attempted(right))
       .slice(0, props.limit)
@@ -103,40 +109,40 @@ export class InMemoryObjectiveRecords
   }
 
   async recordsFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<ConnectionObjectives[]> {
-    return this.targets.flatMap((target) => {
-      const sync = this.syncs.get(target.connectionId);
-      return target.connectedBy !== props.connectedBy || sync === undefined
-        ? []
-        : [
-            {
-              connectionId: target.connectionId,
-              provider: target.provider,
-              accountLogin: target.account.login,
-              site: null,
-              lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
-              lastAttemptedAt: sync.lastAttemptedAt.toISOString(),
-              lastError: sync.lastError,
-              truncated: sync.truncated,
-              droppedKeys: sync.droppedKeys,
-              records: InMemoryObjectiveRecords.asRead(sync.records),
-            },
-          ];
-    });
+    return DistinctObjectives.of(
+      this.read(props.workspaceId).map(({ target, sync }) => ({
+        connectionId: target.connectionId,
+        provider: target.provider,
+        accountLogin: target.account.login,
+        site: this.sites.get(target.connectionId) ?? null,
+        lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
+        lastAttemptedAt: sync.lastAttemptedAt.toISOString(),
+        lastError: sync.lastError,
+        truncated: sync.truncated,
+        droppedKeys: sync.droppedKeys,
+        records: InMemoryObjectiveRecords.asRead(sync.records),
+      })),
+    );
   }
 
   async placementsFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<ConnectionPlacements[]> {
-    return (await this.recordsFor(props)).map(({ connectionId, records }) => ({
-      connectionId,
-      records: {
-        initiatives: records.initiatives,
-        epics: records.epics,
-        placements: records.placements,
-      },
-    }));
+    return (await this.recordsFor(props)).map(
+      ({ connectionId, provider, site, lastError, records }) => ({
+        connectionId,
+        provider,
+        site,
+        lastError,
+        records: {
+          initiatives: records.initiatives,
+          epics: records.epics,
+          placements: records.placements,
+        },
+      }),
+    );
   }
 
   async edgesFor(props: { connectionId: string }): Promise<DependencyRecord[]> {
@@ -144,16 +150,13 @@ export class InMemoryObjectiveRecords
   }
 
   async detailFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     nodeId: string;
   }): Promise<DetailRecord | null> {
-    for (const target of this.targets) {
-      const found =
-        target.connectedBy === props.connectedBy
-          ? this.syncs
-              .get(target.connectionId)
-              ?.records.details.find(({ nodeId }) => nodeId === props.nodeId)
-          : undefined;
+    for (const { sync } of this.read(props.workspaceId)) {
+      const found = sync.records.details.find(
+        ({ nodeId }) => nodeId === props.nodeId,
+      );
       if (found !== undefined) {
         return found;
       }
@@ -206,6 +209,23 @@ export class InMemoryObjectiveRecords
       rateLimitedUntil: props.rateLimitedUntil ?? null,
       records: stored?.records ?? InMemoryObjectiveRecords.empty(),
     });
+  }
+
+  /** The workspace's read connections in the order their copies win: those whose last read worked, then by account. */
+  private read(workspaceId: string) {
+    return this.targets
+      .flatMap((target) => {
+        const sync = this.syncs.get(target.connectionId);
+        return target.workspaceId !== workspaceId || sync === undefined
+          ? []
+          : [{ target, sync }];
+      })
+      .toSorted(
+        (left, right) =>
+          Number(left.sync.lastError !== null) -
+            Number(right.sync.lastError !== null) ||
+          left.target.account.login.localeCompare(right.target.account.login),
+      );
   }
 
   /** The records as `recordsFor` hands them back. */

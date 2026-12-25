@@ -23,18 +23,21 @@ export interface KeptObjectiveMission {
 
 export interface ObjectiveMissions {
   /**
-   * The latest mission snapshot of the objective with tracker node id `objectiveId` among
-   * `userId`'s connections, with the latest stop asked for over its session. An epic with no
-   * snapshot of its own gets the newest one of the initiatives it is in. `null` when no mission has
-   * reported over either. Throws `ObjectiveNotFoundError` when the person has no such objective.
+   * The latest mission snapshot of the objective with tracker node id `objectiveId` among the
+   * workspace's connections, as `userId`'s sessions reported it, with the latest stop asked for
+   * over its session. An epic with no snapshot of its own gets the newest one of the initiatives it
+   * is in. `null` when no mission has reported over either. Throws `ObjectiveNotFoundError` when
+   * the workspace has no such objective.
    */
   latest(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveMission | null>;
   /** The kept snapshot `latest` reads, as stored. Throws as `latest` does. */
   latestKept(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<KeptObjectiveMission | null>;
 }
@@ -60,6 +63,7 @@ export class StoredObjectiveMissions implements ObjectiveMissions {
 
   async latest(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveMission | null> {
     const kept = await this.latestKept(props);
@@ -92,10 +96,11 @@ export class StoredObjectiveMissions implements ObjectiveMissions {
 
   async latestKept(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<KeptObjectiveMission | null> {
     const connections = await this.objectives.recordsFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
     });
     const scope = StoredObjectiveMissions.scopeOf({
       connections,

@@ -41,8 +41,8 @@ const missionMemoryQuerySchema = z.object({
 
 /**
  * `GET /api/agents/:reporterName/missions/memory?repository=&kind=&id=`, for a key with
- * `heartbeat:write`: the recall set of one epic or initiative of the key owner, as a
- * `mission-memory`. The answer carries an `ETag`, and one sent back in `If-None-Match` answers 304
+ * `heartbeat:write`: the recall set of one epic or initiative of the key owner, placed by the objectives of
+ * the key's workspace, as a `mission-memory`. The answer carries an `ETag`, and one sent back in `If-None-Match` answers 304
  * while no note, replacement, edit or open or closed state changed. It answers 400 when `kind` or
  * `id` is missing or names nothing, and 403 for an agent key asking as another name.
  */
@@ -88,6 +88,7 @@ export class MissionMemoryRoutes {
 
         const memory = await this.recall.recall({
           ownerUserId: principal.ownerUserId,
+          workspaceId: principal.workspaceId,
           scope,
         });
         const tag = EntityTag.of(z.json().parse(memory));

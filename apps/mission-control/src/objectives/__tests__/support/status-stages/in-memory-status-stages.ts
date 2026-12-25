@@ -53,13 +53,13 @@ export class InMemoryStatusStages implements StatusStageRepository {
     );
   }
 
-  async listFor(props: { userId: string }): Promise<StatusStageList[]> {
+  async listFor(props: { workspaceId: string }): Promise<StatusStageList[]> {
     const lists = new Map<string, StatusStageList>();
     for (const status of this.held) {
       const target = this.records.targets.find(
         ({ connectionId }) => connectionId === status.connectionId,
       );
-      if (target?.connectedBy !== props.userId) {
+      if (target?.workspaceId !== props.workspaceId) {
         continue;
       }
       const project = this.records.syncs
@@ -93,7 +93,7 @@ export class InMemoryStatusStages implements StatusStageRepository {
 
   async setOverride(
     props: StatusStageTarget & {
-      userId: string;
+      workspaceId: string;
       stage: WorkItemStage | null;
     },
   ): Promise<boolean> {
@@ -101,7 +101,7 @@ export class InMemoryStatusStages implements StatusStageRepository {
     const target = this.records.targets.find(
       ({ connectionId }) => connectionId === props.connectionId,
     );
-    if (status === undefined || target?.connectedBy !== props.userId) {
+    if (status === undefined || target?.workspaceId !== props.workspaceId) {
       return false;
     }
     status.overrideStage = props.stage;

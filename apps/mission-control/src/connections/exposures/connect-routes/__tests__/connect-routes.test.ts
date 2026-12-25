@@ -229,10 +229,12 @@ describe('ConnectionsModule callback logs', () => {
 });
 
 class RecordingListener implements ConnectListener {
-  readonly told: { provider: string; userId: string }[] = [];
+  readonly told: Parameters<ConnectListener['connected']>[0][] = [];
   failure: Error | null = null;
 
-  async connected(props: { provider: string; userId: string }): Promise<void> {
+  async connected(
+    props: Parameters<ConnectListener['connected']>[0],
+  ): Promise<void> {
     this.told.push(props);
     if (this.failure !== null) {
       throw this.failure;
@@ -259,8 +261,8 @@ describe('ConnectionsModule connect listener', () => {
     });
 
     expect(listener.told).toEqual([
-      { provider: 'github', userId: adaId },
-      { provider: 'github', userId: adaId },
+      { provider: 'github', userId: adaId, workspaceId: foundingWorkspaceId },
+      { provider: 'github', userId: adaId, workspaceId: foundingWorkspaceId },
     ]);
   });
 });

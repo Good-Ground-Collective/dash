@@ -29,7 +29,7 @@ import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker
 
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
 const maxConnectionsPerRun = 50;
-const maxConnectionsPerPerson = 20;
+const maxConnectionsPerWorkspace = 20;
 
 const statusSchema = z.object({ status: z.int() });
 
@@ -40,12 +40,13 @@ export interface ProviderTracker {
 }
 
 export type ObjectiveSyncOutcome =
-  | { status: 'synced' | 'skipped' | 'stale' }
-  | { status: 'failed'; error: string };
+  | { status: 'skipped' }
+  | { status: 'synced' | 'stale'; workspaceId: string }
+  | { status: 'failed'; error: string; workspaceId: string };
 
 export interface ObjectiveReconcile {
   dueConnectionIds(): Promise<string[]>;
-  connectionIdsOf(props: { userId: string }): Promise<string[]>;
+  connectionIdsOf(props: { workspaceId: string }): Promise<string[]>;
   /** The owned connection of the provider's installation, or null when Dash reads no tracker for it. */
   connectionIdOf(props: {
     provider: string;
@@ -80,7 +81,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     writer: ObjectiveRecordWriter;
     /** The pause a rate limit puts on a connection, shared with the other reads made with its credential. */
     pauses: RateLimitPauseRepository;
-    /** Moves the statuses their owner mapped to the stage they chose before a read is stored. */
+    /** Moves the statuses with a chosen stage to that stage before a read is stored. */
     statusStageOverrides: StatusStageOverrides;
     /** Gives each ticket the priority its owner's mapping makes of the tracker's value. */
     ticketPriorities: TicketPriorityMapping;
@@ -101,11 +102,11 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     return targets.map(({ connectionId }) => connectionId);
   }
 
-  async connectionIdsOf(props: { userId: string }): Promise<string[]> {
+  async connectionIdsOf(props: { workspaceId: string }): Promise<string[]> {
     const targets = await this.reader.syncTargets({
       providers: this.providers(),
-      connectedBy: props.userId,
-      limit: maxConnectionsPerPerson,
+      workspaceId: props.workspaceId,
+      limit: maxConnectionsPerWorkspace,
     });
     return targets.map(({ connectionId }) => connectionId);
   }
@@ -169,10 +170,14 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         snapshot,
         attemptedAt,
       });
-      return { status: applied ? 'synced' : 'stale' };
+      return {
+        status: applied ? 'synced' : 'stale',
+        workspaceId: target.workspaceId,
+      };
     } catch (thrown) {
       return this.recordFailed({
         connectionId: target.connectionId,
+        workspaceId: target.workspaceId,
         provider: target.provider,
         error:
           thrown instanceof Error
@@ -183,7 +188,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
   }
 
-  /** Puts the owner's status stages and ticket priorities over what the read found. */
+  /** Puts the chosen status stages and the priorities the connection's owner mapped over what the read found. */
   private restaging(props: {
     target: ObjectiveSyncTarget;
     snapshot: TrackerSnapshot;
@@ -222,6 +227,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   /** Notes why a read failed, with the reset time when the provider's budget is spent. */
   private async recordFailed(props: {
     connectionId: string;
+    workspaceId: string;
     provider: string;
     error: Error;
     attemptedAt: Date;
@@ -243,7 +249,11 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         ? { ...failure, rateLimitedUntil: error.resetAt }
         : failure,
     );
-    return { status: 'failed', error: `${error.name}: ${error.message}` };
+    return {
+      status: 'failed',
+      error: `${error.name}: ${error.message}`,
+      workspaceId: props.workspaceId,
+    };
   }
 
   /**

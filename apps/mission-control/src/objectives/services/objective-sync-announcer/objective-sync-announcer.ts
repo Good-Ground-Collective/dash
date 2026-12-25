@@ -20,7 +20,8 @@ import type { ObjectiveSyncOutcome } from '#src/objectives/services/objective-re
  * How a read ended: with its outcome, or `abandoned` when it gave up after its retries without
  * one.
  */
-export type ObjectiveSyncEnding = ObjectiveSyncOutcome['status'] | 'abandoned';
+export type ObjectiveSyncEnding =
+  ObjectiveSyncOutcome | { status: 'abandoned' };
 
 export interface ObjectiveSyncAnnouncer {
   /**
@@ -57,19 +58,20 @@ export class LiveObjectiveSyncAnnouncer implements ObjectiveSyncAnnouncer {
     ending: ObjectiveSyncEnding;
   }): Promise<void> {
     const { connectionId, ending } = props;
+    const { status } = ending;
     const state = await this.syncStates.stateOf({ connectionId });
     const owner =
       state === null || state.ownerUserId === null
         ? null
         : {
             userId: state.ownerUserId,
-            message: await this.message({ connectionId, ending, state }),
+            message: await this.message({ connectionId, status, state }),
           };
 
-    if (ending === 'synced') {
+    if (ending.status === 'synced') {
       this.liveEvents.publish({
         type: objectivesSyncedEventType,
-        audience: { kind: 'workspace' },
+        audience: { kind: 'workspace', workspaceId: ending.workspaceId },
         data: objectivesSyncedEventSchema.parse({ connectionId }),
       });
     }
@@ -81,7 +83,7 @@ export class LiveObjectiveSyncAnnouncer implements ObjectiveSyncAnnouncer {
       audience: { kind: 'person', userId: owner.userId },
       data: objectivesSyncFinishedEventSchema.parse({
         connectionId,
-        status: ending === 'abandoned' ? 'failed' : ending,
+        status: status === 'abandoned' ? 'failed' : status,
         message: owner.message,
         finishedAt: new Date().toISOString(),
       }),
@@ -95,17 +97,17 @@ export class LiveObjectiveSyncAnnouncer implements ObjectiveSyncAnnouncer {
    */
   private async message(props: {
     connectionId: string;
-    ending: ObjectiveSyncEnding;
+    status: ObjectiveSyncEnding['status'];
     state: ObjectiveSyncState;
   }): Promise<string | null> {
-    const { ending, state } = props;
-    if (ending === 'abandoned') {
+    const { status, state } = props;
+    if (status === 'abandoned') {
       return ReadFailureMessage.of(state);
     }
-    if (ending === 'failed') {
+    if (status === 'failed') {
       return state.lastError ?? ReadFailureMessage.of(state);
     }
-    if (ending !== 'skipped') {
+    if (status !== 'skipped') {
       return state.lastError;
     }
     const shared = await this.pauses.pausedUntil({

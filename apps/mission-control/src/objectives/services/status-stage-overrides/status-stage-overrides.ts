@@ -10,9 +10,9 @@ const trackedStatusStageOverridesPropsSchema = z.object({
     z.custom<Pick<StatusStageRepository, 'overridesOf' | 'recordSeen'>>(),
 });
 
-/** Puts the stages a connection’s owner chose over the stages the default rules gave a read. */
+/** Puts the stages chosen for a connection’s statuses over the stages the default rules gave a read. */
 export interface StatusStageOverrides {
-  /** Remembers the statuses the read found and returns it with every status the owner mapped moved to their stage. */
+  /** Remembers the statuses the read found and returns it with every status with a chosen stage moved to it. */
   apply(props: {
     connectionId: string;
     provider: string;

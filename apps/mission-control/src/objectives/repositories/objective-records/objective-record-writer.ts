@@ -37,8 +37,8 @@ export interface ObjectiveReplacement {
 }
 
 /**
- * Applies the stages and priorities their owner chose to the records of a read, inside the
- * transaction that stores them.
+ * Applies the stages chosen for a connection's statuses, and the priorities its owner mapped, to
+ * the records of a read, inside the transaction that stores them.
  */
 export type ObjectiveRestage = (props: {
   records: ObjectiveRecords;

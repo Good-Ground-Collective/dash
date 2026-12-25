@@ -8,7 +8,7 @@ const stageEnum = {
 
 /**
  * Every status name a connection's tracker has reported, with the stage Dash's default rules
- * give it and the stage its owner chose instead, if any. A Jira site keeps one list for the
+ * give it and the stage chosen instead, if any. A Jira site keeps one list for the
  * whole site, with an empty `scopeNodeId`; a GitHub Project has its own Status field, so each
  * Project keeps a list under its node id.
  */

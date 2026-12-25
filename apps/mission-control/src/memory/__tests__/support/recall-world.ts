@@ -11,6 +11,7 @@ import {
 } from '#src/memory/__tests__/support/recall-tracker.ts';
 import { StoredMissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The scopes the recall tests file notes under. */
 export const recallScopes = {
@@ -63,6 +64,7 @@ export class RecallWorld {
   async recalled(scope: MissionScopeKeyValue): Promise<string[]> {
     const memory = await this.recall.recall({
       ownerUserId: noteIds.ada,
+      workspaceId: foundingWorkspaceId,
       scope,
     });
     return memory.notes.map((note) => note.noteId);

@@ -5,6 +5,8 @@ import {
   adaId,
   fixedNow,
   graceId,
+  linusId,
+  otherWorkspaceId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
@@ -14,8 +16,26 @@ import { WindowObjectiveSyncCooldown } from '#src/objectives/services/objective-
 import { CooledObjectiveSyncNow } from '#src/objectives/services/objective-sync-now/objective-sync-now.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 Served.install();
+
+const homeWorkspaces = new Map([
+  [adaId, foundingWorkspaceId],
+  [linusId, foundingWorkspaceId],
+  [graceId, otherWorkspaceId],
+]);
+
+const workspaces = new InMemoryWorkspaces({
+  members: [...homeWorkspaces].map(([userId, workspaceId]) => ({
+    workspaceId,
+    userId,
+    role: 'member' as const,
+    lastUsedAt: null,
+    createdAt: fixedNow,
+  })),
+});
 
 /** The route over a synced harness's rows, recording each read it starts. */
 class Syncing {
@@ -36,12 +56,14 @@ class Syncing {
                 principalId: userId,
                 kind: 'user',
                 expiresAt: fixedNow,
-                workspaceId: null,
+                workspaceId: homeWorkspaces.get(userId) ?? null,
               };
         },
       },
+      workspaces,
       syncNow: new CooledObjectiveSyncNow({
         reader: records,
+        syncStates: records,
         cooldown: new WindowObjectiveSyncCooldown(),
         workflows: {
           syncConnection: async ({ connectionId }) => {
@@ -92,7 +114,8 @@ describe('POST /objectives/:id/sync', () => {
 
   it.each([
     ['an objective that doesn’t exist', 'PVT_missing', adaId],
-    ['another person’s objective', 'PVT_launch', graceId],
+    ['another workspace’s objective', 'PVT_launch', graceId],
+    ['a colleague’s objective', 'PVT_launch', linusId],
   ])('answers 404 for %s and reads nothing', async (_label, id, userId) => {
     const { records } = await Served.synced();
     const { sync, started } = await Syncing.serve(records);

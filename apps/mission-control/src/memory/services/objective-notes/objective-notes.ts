@@ -23,14 +23,16 @@ import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
 export interface ObjectiveNotes {
-  /** Every note filed under the scope key of the objective with tracker node id `objectiveId` among `userId`'s connections, replaced ones and fixed problems included, newest first, for an open or a closed objective. Throws `ObjectiveNotFoundError` when the person has no such objective. */
+  /** Every note filed under the scope key of the objective with tracker node id `objectiveId` among the workspace's connections, replaced ones and fixed problems included, newest first, for an open or a closed objective. Throws `ObjectiveNotFoundError` when the workspace has no such objective. */
   list(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveNotesResponse>;
   /** Lays `changes` over the note's fields, keeping the author, and answers the changed note. Throws `ObjectiveNotFoundError` as `list` does, `MissionNoteNotFoundError` when the objective holds no such note of the person's, and `MissionNoteEditInvalidError` for changes its kind refuses. */
   edit(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
     noteId: string;
     changes: MissionNoteFields;
@@ -38,12 +40,14 @@ export interface ObjectiveNotes {
   /** Deletes the note; a note it had replaced becomes current again. Throws as `edit` does, except for invalid changes. */
   delete(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
     noteId: string;
   }): Promise<void>;
   /** Records that the owner has seen the notes Mission Control held at `readAt`, the time `list` answered, so none of those is new until the mission resumes again; a note received after `readAt` stays new. A `readAt` later than now counts as now. An earlier sighting is never moved back. Throws `ObjectiveNotFoundError` as `list` does. */
   markSeen(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
     readAt: Date;
   }): Promise<void>;
@@ -85,6 +89,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
 
   async list(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveNotesResponse> {
     const key = await this.keyOf(props);
@@ -98,6 +103,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
 
   async edit(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
     noteId: string;
     changes: MissionNoteFields;
@@ -129,6 +135,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
 
   async delete(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
     noteId: string;
   }): Promise<void> {
@@ -144,6 +151,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
 
   async markSeen(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
     readAt: Date;
   }): Promise<void> {
@@ -183,10 +191,11 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
 
   private async keyOf(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<MissionNoteKey> {
     const connections = await this.objectives.recordsFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
     });
 
     for (const { records } of connections) {

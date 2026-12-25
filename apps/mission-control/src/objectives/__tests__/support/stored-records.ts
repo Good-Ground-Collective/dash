@@ -6,6 +6,7 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
 import { objectiveOverlayOrphanTable } from '#src/objectives/repositories/objective-overlays/objective-overlays-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Writes reads into a test database through the writer and reads back what it stored. */
 export class StoredRecords {
@@ -31,7 +32,7 @@ export class StoredRecords {
 
   async owned() {
     const [owned] = await this.database.reader.recordsFor({
-      connectedBy: adaId,
+      workspaceId: foundingWorkspaceId,
     });
     return owned;
   }

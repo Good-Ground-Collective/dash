@@ -72,7 +72,7 @@ export class GithubGuestRoutes {
           userId,
           workspaceId,
         });
-        await this.notify({ request, userId });
+        await this.notify({ request, userId, workspaceId });
         return reply.code(201).send(guest);
       },
     );
@@ -101,10 +101,15 @@ export class GithubGuestRoutes {
   private async notify(props: {
     request: FastifyRequest;
     userId: string;
+    workspaceId: string;
   }): Promise<void> {
     for (const listener of this.listeners) {
       try {
-        await listener.connected({ provider: 'github', userId: props.userId });
+        await listener.connected({
+          provider: 'github',
+          userId: props.userId,
+          workspaceId: props.workspaceId,
+        });
       } catch (error) {
         props.request.log.error(
           {

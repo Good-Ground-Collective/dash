@@ -1,108 +1,64 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 
-import { launchProject } from '#src/connections/__tests__/support/github-project-follow-support.ts';
-import type { LiveEvent } from '#src/live/contracts/live-event.ts';
-import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
-import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
-import { ObjectivesFixtures } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import { Reconciling } from '#src/objectives/__tests__/support/reconciling.ts';
-import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
-import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
-import { LiveObjectiveSyncAnnouncer } from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
-import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import {
+  connectedSources,
+  DbosConnectFixture,
+} from '#src/objectives/__tests__/support/connect/dbos-connect-fixture.ts';
+import { DbosReadEndingFixture } from '#src/objectives/__tests__/support/read-endings/dbos-read-ending-fixture.ts';
+import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const settle = { timeout: 15_000, interval: 100 };
 
-/** The read workflows on DBOS over the real reconcile, with its rows and tracker in memory. */
-class Reading {
-  readonly reconciling = new Reconciling();
-  readonly published: LiveEvent[] = [];
-  readonly liveEvents = new InProcessLiveEvents();
-  readonly workflows = new ObjectiveReconcileWorkflows({
-    reconcile: this.reconciling.reconcile,
-    orphans: new TrackedObjectiveOrphans({
-      orphans: new InMemoryObjectiveOrphans(),
-    }),
-    announcer: new LiveObjectiveSyncAnnouncer({
-      liveEvents: this.liveEvents,
-      syncStates: this.reconciling.records,
-      pauses: this.reconciling.pauses,
-    }),
-  });
-  private runtime: DbosWorkflowRuntime | undefined;
-  private connections = 0;
+describe.skipIf(databaseUrl === null)('A connect on DBOS', () => {
+  const fixture = new DbosConnectFixture();
 
-  async launch(serverUrl: string): Promise<void> {
-    const name = 'dash_test_objective_sync_finish';
-    const url = new URL(serverUrl);
-    const server = new pg.Client({ connectionString: url.toString() });
-    await server.connect();
-    try {
-      await server.query(`drop database if exists ${name} with (force)`);
-    } finally {
-      await server.end();
+  beforeAll(async () => {
+    if (databaseUrl !== null) {
+      await fixture.launch({ databaseUrl, database: 'dash_test_connect' });
     }
-    url.pathname = `/${name}`;
+  });
 
-    this.liveEvents.subscribe((event) => this.published.push(event));
-    this.workflows.registerWorkflows();
-    this.runtime = new DbosWorkflowRuntime({
-      databaseUrl: url.toString(),
-      logLevel: 'error',
-    });
-    await this.runtime.launch();
-    await this.workflows.activate();
-  }
+  afterAll(async () => {
+    await fixture.stop();
+    await DBOS.shutdown({ deregister: true });
+  });
 
-  async stop(): Promise<void> {
-    await this.runtime?.shutdown();
-  }
+  it('reads the workspace’s never-read connections, whoever added them, leaves one read moments ago to the throttled refresh and reads none of another workspace’s', async () => {
+    const { adas, colleagues, justRead } = connectedSources;
 
-  /** A connection of its own for one test, so no test attaches to another's read. */
-  connection(): string {
-    this.connections += 1;
-    const connectionId = `10000000-0000-4000-8000-0000000001${String(this.connections).padStart(2, '0')}`;
-    this.reconciling.records.add(ObjectivesFixtures.target({ connectionId }));
-    this.reconciling.follows.rows.set(connectionId, [launchProject]);
-    return connectionId;
-  }
+    await fixture.connect({ userId: adaId, workspaceId: foundingWorkspaceId });
 
-  async finished(connectionId: string) {
     await vi.waitFor(async () => {
       expect(
-        await DBOS.listWorkflows({ status: ['ENQUEUED', 'PENDING'] }),
-      ).toEqual([]);
+        await fixture.workflowsOf('objectiveReconcilePerson'),
+      ).toMatchObject([{ status: 'SUCCESS' }]);
+      expect(fixture.read.toSorted()).toEqual([adas, colleagues]);
     }, settle);
-    return this.published.filter(
-      ({ type, data }) =>
-        type === 'objectives.sync.finished' &&
-        JSON.stringify(data).includes(connectionId),
-    );
-  }
-
-  async read(connectionId: string) {
-    await this.workflows.syncConnection({ connectionId });
-    return this.finished(connectionId);
-  }
-}
-
-const reading = new Reading();
-
-beforeAll(async () => {
-  if (databaseUrl !== null) {
-    await reading.launch(databaseUrl);
-  }
+    const started = await fixture.workflowsOf('objectiveReconcileConnection');
+    expect(started.map(({ connectionId }) => connectionId).toSorted()).toEqual([
+      adas,
+      colleagues,
+    ]);
+    expect(await fixture.workflowsOf('objectiveRefreshConnection')).toEqual([
+      { connectionId: justRead, status: 'DELAYED' },
+    ]);
+  }, 30_000);
 });
 
+const reading = new DbosReadEndingFixture();
 afterAll(async () => {
   await reading.stop();
 });
 
 describe.skipIf(databaseUrl === null)('Objective read endings on DBOS', () => {
+  beforeAll(async () => {
+    await reading.launchOnce(databaseUrl);
+  });
+
   it('announces a synced read, and reads again at once when asked', async () => {
     const connectionId = reading.connection();
 
@@ -149,6 +105,10 @@ describe.skipIf(databaseUrl === null)('Objective read endings on DBOS', () => {
 });
 
 describe.skipIf(databaseUrl === null)('Objective read failures on DBOS', () => {
+  beforeAll(async () => {
+    await reading.launchOnce(databaseUrl);
+  });
+
   it('announces a failed read with the shown text, never the raw error', async () => {
     const connectionId = reading.connection();
     reading.reconciling.tracker.failure = new Error('secret request details');
@@ -194,6 +154,10 @@ describe.skipIf(databaseUrl === null)('Objective read failures on DBOS', () => {
 });
 
 describe.skipIf(databaseUrl === null)('Objective read give-up on DBOS', () => {
+  beforeAll(async () => {
+    await reading.launchOnce(databaseUrl);
+  });
+
   it('fails with the read’s error when announcing it fails too', async () => {
     const connectionId = reading.connection();
     const brokenRead = vi
@@ -228,6 +192,10 @@ describe.skipIf(databaseUrl === null)('Objective read give-up on DBOS', () => {
 });
 
 describe.skipIf(databaseUrl === null)('Objective read attach on DBOS', () => {
+  beforeAll(async () => {
+    await reading.launchOnce(databaseUrl);
+  });
+
   it('attaches a second request to the running read', async () => {
     const connectionId = reading.connection();
     let release = () => {};

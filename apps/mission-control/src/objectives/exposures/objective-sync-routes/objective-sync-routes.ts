@@ -2,7 +2,6 @@ import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
   objectiveSyncCooldownSchema,
   objectiveSyncStartedSchema,
@@ -19,9 +18,12 @@ import {
 } from '#src/objectives/services/objective-sync-now/objective-sync-now.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const objectiveSyncRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   syncNow: z.custom<ObjectiveSyncNow>(),
 });
 
@@ -30,12 +32,12 @@ const objectiveSyncRoutesPropsSchema = z.object({
  * the read ends.
  */
 export class ObjectiveSyncRoutes {
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
   private readonly syncNow: ObjectiveSyncNow;
 
   constructor(props: z.input<typeof objectiveSyncRoutesPropsSchema>) {
     const parsed = objectiveSyncRoutesPropsSchema.parse(props);
-    this.person = new SignedInPerson({ identity: parsed.identity });
+    this.members = new SignedInMember(parsed);
     this.syncNow = parsed.syncNow;
   }
 
@@ -55,12 +57,13 @@ export class ObjectiveSyncRoutes {
           ObjectiveSyncRoutes.refusal({ error, reply }),
       },
       async (request, reply) => {
-        const userId = await this.person.of(request);
-        if (userId === null) {
+        const member = await this.members.inActiveWorkspace(request);
+        if (member === null) {
           throw new ObjectivesSignInRequiredError();
         }
         const started = await this.syncNow.start({
-          userId,
+          userId: member.userId,
+          workspaceId: member.workspaceId,
           objectiveId: request.params.id,
         });
         return await reply.code(202).send(started);
@@ -70,13 +73,18 @@ export class ObjectiveSyncRoutes {
 
   /** The route over the stored objectives, starting reads on `workflows` with a fresh cooldown. */
   static on(
-    props: Pick<z.input<typeof objectiveSyncRoutesPropsSchema>, 'identity'> &
+    props: Pick<
+      z.input<typeof objectiveSyncRoutesPropsSchema>,
+      'identity' | 'workspaces'
+    > &
       Omit<ConstructorParameters<typeof CooledObjectiveSyncNow>[0], 'cooldown'>,
   ): ObjectiveSyncRoutes {
     return new ObjectiveSyncRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       syncNow: new CooledObjectiveSyncNow({
         reader: props.reader,
+        syncStates: props.syncStates,
         cooldown: new WindowObjectiveSyncCooldown(),
         workflows: props.workflows,
       }),

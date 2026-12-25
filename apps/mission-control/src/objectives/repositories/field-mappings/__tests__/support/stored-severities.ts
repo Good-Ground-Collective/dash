@@ -6,12 +6,12 @@ import {
   nbnd,
 } from '#src/objectives/__tests__/support/field-mappings/jira-severity.ts';
 import {
-  adaId,
   fixedNow,
   ObjectivesFixtures,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { StoredFieldMappings } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const storedSeveritiesPropsSchema = z.object({
   stored: z.custom<StoredFieldMappings>(),
@@ -101,7 +101,9 @@ export class StoredSeverities {
   /** Each stored ticket of the site with its priority, raw value and due date. */
   async tickets() {
     const site = (
-      await this.stored.database.reader.recordsFor({ connectedBy: adaId })
+      await this.stored.database.reader.recordsFor({
+        workspaceId: foundingWorkspaceId,
+      })
     ).find(({ connectionId }) => connectionId === jiraSiteId);
     return (site?.records.tickets ?? [])
       .toSorted((left, right) => left.position - right.position)
