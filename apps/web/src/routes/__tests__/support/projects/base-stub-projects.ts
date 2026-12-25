@@ -101,5 +101,5 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'agent-settings', port: 4540 },
   { name: 'agent-claude-tokens', port: 4541 },
   { name: 'agent-identity', port: 4545 },
-  { name: 'workspace-menu', port: 4550 },
+  { name: 'workspace-menu', port: 4551 },
 ];

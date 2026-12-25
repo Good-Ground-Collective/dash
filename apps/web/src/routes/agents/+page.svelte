@@ -79,7 +79,6 @@
     <div class="notice" role="status">
       {#if data.agents.status === 'no-active-workspace'}
         <p class="title">No active workspace</p>
-        <p class="body">Switch to one of your workspaces.</p>
       {:else}
         <p class="title">Agent sessions didn’t load</p>
         <p class="body">

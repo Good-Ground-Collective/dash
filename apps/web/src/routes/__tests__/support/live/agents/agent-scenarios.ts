@@ -16,6 +16,7 @@ export class AgentScenarios {
     'ended',
     'finished',
     'unreadable',
+    'no-active-workspace',
     'on-benches',
   ] as const;
 
