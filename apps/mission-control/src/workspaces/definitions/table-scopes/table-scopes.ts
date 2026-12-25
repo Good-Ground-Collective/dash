@@ -113,6 +113,8 @@ export const tableScopes = {
   review_pick_spend: system,
   agent_summary_spend: system,
 
+  workspace_invite: { kind: 'workspace' },
+
   service_profile: { kind: 'workspace' },
 
   connection: { kind: 'workspace' },

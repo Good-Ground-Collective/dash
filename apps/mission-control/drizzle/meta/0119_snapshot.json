@@ -1,5 +1,5 @@
 {
-  "id": "326a00c0-b867-47dc-92d5-6685c89b2310",
+  "id": "8eca5bac-c536-4e85-bf69-10c009f4fb14",
   "prevId": "d379b5ef-fb04-4ed3-9e57-eb6e2f653e11",
   "version": "7",
   "dialect": "postgresql",
@@ -4727,12 +4727,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "connected_by": {
           "name": "connected_by",
           "type": "uuid",
@@ -4804,11 +4798,11 @@
         }
       },
       "indexes": {
-        "connection_github_guest_credential_workspace_org_idx": {
-          "name": "connection_github_guest_credential_workspace_org_idx",
+        "connection_github_guest_credential_person_org_idx": {
+          "name": "connection_github_guest_credential_person_org_idx",
           "columns": [
             {
-              "expression": "workspace_id",
+              "expression": "connected_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4833,19 +4827,6 @@
           "tableTo": "connection",
           "columnsFrom": [
             "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connection_github_guest_credential_workspace_id_workspace_id_fk": {
-          "name": "connection_github_guest_credential_workspace_id_workspace_id_fk",
-          "tableFrom": "connection_github_guest_credential",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -5107,12 +5088,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "connected_by": {
           "name": "connected_by",
           "type": "uuid",
@@ -5166,11 +5141,11 @@
         }
       },
       "indexes": {
-        "connection_jira_credential_workspace_site_email_idx": {
-          "name": "connection_jira_credential_workspace_site_email_idx",
+        "connection_jira_credential_person_site_email_idx": {
+          "name": "connection_jira_credential_person_site_email_idx",
           "columns": [
             {
-              "expression": "workspace_id",
+              "expression": "connected_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5201,19 +5176,6 @@
           "tableTo": "connection",
           "columnsFrom": [
             "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connection_jira_credential_workspace_id_workspace_id_fk": {
-          "name": "connection_jira_credential_workspace_id_workspace_id_fk",
-          "tableFrom": "connection_jira_credential",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -11958,6 +11920,154 @@
         "task_slot_weight_check": {
           "name": "task_slot_weight_check",
           "value": "\"task\".\"slot_weight\" between 1 and 21"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.workspace_invite": {
+      "name": "workspace_invite",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "used_by": {
+          "name": "used_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "workspace_invite_workspace_id_idx": {
+          "name": "workspace_invite_workspace_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "workspace_invite_workspace_id_workspace_id_fk": {
+          "name": "workspace_invite_workspace_id_workspace_id_fk",
+          "tableFrom": "workspace_invite",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workspace_invite_created_by_user_id_fk": {
+          "name": "workspace_invite_created_by_user_id_fk",
+          "tableFrom": "workspace_invite",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workspace_invite_used_by_user_id_fk": {
+          "name": "workspace_invite_used_by_user_id_fk",
+          "tableFrom": "workspace_invite",
+          "tableTo": "user",
+          "columnsFrom": [
+            "used_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "workspace_invite_token_hash_unique": {
+          "name": "workspace_invite_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "workspace_invite_role_check": {
+          "name": "workspace_invite_role_check",
+          "value": "\"workspace_invite\".\"role\" in ('owner', 'member')"
+        },
+        "workspace_invite_used_or_revoked_check": {
+          "name": "workspace_invite_used_or_revoked_check",
+          "value": "\"workspace_invite\".\"used_at\" is null or \"workspace_invite\".\"revoked_at\" is null"
         }
       },
       "isRLSEnabled": false
