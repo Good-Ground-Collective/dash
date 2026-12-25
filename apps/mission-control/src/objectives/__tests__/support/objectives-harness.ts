@@ -11,6 +11,7 @@ import {
   agentId,
   FakeTaskTracker,
   fixedNow,
+  graceId,
   ObjectivesFixtures,
   ownedId,
   thumbnailOrigin,
@@ -39,6 +40,17 @@ import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/o
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+
+/** The workspace each person's session is in. */
+const homeWorkspaces = new Map([
+  [adaId, foundingWorkspaceId],
+  [graceId, '00000000-0000-4000-8000-0000000000b0'],
+]);
 
 const objectivesHarnessPropsSchema = z.object({
   fieldMapping: z.custom<FieldMappingFields>().optional(),
@@ -46,7 +58,8 @@ const objectivesHarnessPropsSchema = z.object({
 
 /**
  * The objectives module over in-memory rows and overlays and a fake provider tracker, with
- * Ada's owned acme connection added. A `session=<user id>` cookie signs that person in.
+ * Ada's owned acme connection added. A `session=<user id>` cookie signs that person in,
+ * acting in the founding workspace, which Ada owns. Grace owns another one.
  */
 export class ObjectivesHarness {
   readonly tracker = new FakeTaskTracker();
@@ -74,6 +87,15 @@ export class ObjectivesHarness {
   readonly agentQuestions = new InMemoryAgentQuestions();
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
+  private readonly members: MemoryMemberRow[] = [...homeWorkspaces].map(
+    ([userId, workspaceId]) => ({
+      workspaceId,
+      userId,
+      role: 'owner',
+      lastUsedAt: null,
+      createdAt: fixedNow,
+    }),
+  );
 
   constructor(props: z.input<typeof objectivesHarnessPropsSchema> = {}) {
     const { fieldMapping } = objectivesHarnessPropsSchema.parse(props);
@@ -105,6 +127,7 @@ export class ObjectivesHarness {
         ],
         pauses: new InMemoryRateLimitPauses(),
       }),
+      workspaces: new InMemoryWorkspaces({ members: this.members }),
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {
           const userId = /session=(?<id>[\w-]+)/u.exec(
@@ -116,7 +139,7 @@ export class ObjectivesHarness {
                 principalId: userId,
                 kind: 'user',
                 expiresAt: fixedNow,
-                workspaceId: null,
+                workspaceId: homeWorkspaces.get(userId) ?? null,
               };
         },
       },
@@ -130,6 +153,14 @@ export class ObjectivesHarness {
       fieldMappingRepository: this.fieldMappings,
       liveEvents: this.liveEvents,
     });
+  }
+
+  /** Takes the person out of their workspace, leaving their session in it. */
+  leave(props: { userId: string }): void {
+    const at = this.members.findIndex(({ userId }) => userId === props.userId);
+    if (at >= 0) {
+      this.members.splice(at, 1);
+    }
   }
 
   async sync(): Promise<this> {

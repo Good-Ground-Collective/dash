@@ -174,3 +174,17 @@ describe('GithubAccountRows.repositories', () => {
     );
   });
 });
+
+describe('GithubAccountRows.view for another workspace’s installation', () => {
+  it('says where it is connected and offers nothing', () => {
+    const row = GithubAccountRows.view(
+      Sample.entry({ state: 'elsewhere' }, null),
+    );
+
+    expect(row).toMatchObject({
+      badge: { kind: 'elsewhere', label: 'In another workspace' },
+      detail: null,
+      action: null,
+    });
+  });
+});

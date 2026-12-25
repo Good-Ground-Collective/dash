@@ -20,10 +20,10 @@ import type { GithubProjectFollowRepository } from '#src/connections/repositorie
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 
 /**
- * The GitHub Projects a person follows on each of their connections, and the list of Projects
- * they can choose from. Dash reads only what is followed; a connection that follows nothing
- * reads nothing. Every call names a connection the person made;
- * anyone else's is not found.
+ * The GitHub Projects followed on each of a workspace's connections, and the list of Projects
+ * to choose from. Dash reads only what is followed; a connection that follows nothing
+ * reads nothing. Every call names a connection and its workspace; another
+ * workspace's is not found.
  */
 export interface GithubProjectFollows {
   /**
@@ -32,23 +32,23 @@ export interface GithubProjectFollows {
    * provider accepts, and `GithubProjectsRateLimitedError` when the provider's budget is spent.
    */
   available(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     after?: string | undefined;
   }): Promise<FollowableProjectPage>;
   list(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<GithubProjectFollowList>;
   /** Follows the Project and answers everything followed on the connection. Throws `GithubProjectFollowLimitError` past `maxFollowedProjects`. */
   follow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     project: FollowableProject;
   }): Promise<GithubProjectFollowList>;
   /** Stops following the Project and answers everything still followed. Not following it already is fine. */
   unfollow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     projectId: string;
   }): Promise<GithubProjectFollowList>;
@@ -74,7 +74,7 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
   }
 
   async available(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     after?: string | undefined;
   }): Promise<FollowableProjectPage> {
@@ -107,7 +107,7 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
   }
 
   async list(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<GithubProjectFollowList> {
     await this.owned(props);
@@ -115,7 +115,7 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
   }
 
   async follow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     project: FollowableProject;
   }): Promise<GithubProjectFollowList> {
@@ -138,7 +138,7 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
   }
 
   async unfollow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     projectId: string;
   }): Promise<GithubProjectFollowList> {
@@ -157,7 +157,7 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
   }
 
   private async owned(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<OwnedConnection> {
     const connection = await this.connections.findOwnedBy(props);

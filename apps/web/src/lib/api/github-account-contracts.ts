@@ -68,6 +68,12 @@ const requestedStateSchema = z.object({
   ),
 });
 
+const elsewhereStateSchema = z.object({
+  state: z
+    .literal('elsewhere')
+    .describe('Another workspace holds the installation.'),
+});
+
 export const connectableAccountSchema = z.object({
   account: githubAccountSchema,
   install: z.discriminatedUnion('state', [
@@ -75,6 +81,7 @@ export const connectableAccountSchema = z.object({
     installableStateSchema,
     requestableStateSchema,
     requestedStateSchema,
+    elsewhereStateSchema,
   ]),
 });
 

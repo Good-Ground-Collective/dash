@@ -7,6 +7,7 @@ import { connectionJiraCredentialTable } from '#src/connections/repositories/jir
 import { DrizzleRateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 export const jiraPeople = {
   ada: '00000000-0000-4000-8000-0000000000a1',
@@ -56,7 +57,7 @@ export class RateLimitPauseDatabase {
   /** Stores a Jira site of `connectedBy` as the connections module does: a `guest` connection with its credential. */
   async addSite(props: { id: string; connectedBy: string }): Promise<void> {
     const site = 'example.atlassian.net';
-    await this.database.orm.insert(connectionTable).values({
+    await SeededConnection.in(this.database, {
       id: props.id,
       provider: 'jira',
       kind: 'guest',

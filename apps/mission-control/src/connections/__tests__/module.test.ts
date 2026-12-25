@@ -5,11 +5,15 @@ import {
   baseUrl,
   ConnectionsHarness,
   graceId,
+  graceWorkspaceId,
   webOrigin,
 } from '#src/connections/__tests__/support/connections-harness.ts';
+import { TwoWorkspaces } from '#src/connections/__tests__/support/workspaces/two-workspaces.ts';
 import { octocatAccount } from '#src/connections/__tests__/support/fake-connect-flow.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ConnectionsHarness[] = [];
+const workspaces = new TwoWorkspaces();
 
 class Served {
   static async harness(
@@ -36,6 +40,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await Promise.all(running.splice(0).map(async (harness) => harness.stop()));
+  await workspaces.stopAll();
   vi.useRealTimers();
 });
 
@@ -46,7 +51,9 @@ describe('ConnectionsModule connect', () => {
     const response = await app.inject({ url: '/integrations/github/connect' });
 
     expect(response.statusCode).toBe(401);
-    expect(response.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
+    expect(response.json()).toMatchObject({
+      code: 'SIGN_IN_REQUIRED',
+    });
   });
 
   it('hands out install and authorize URLs before anything is linked', async () => {
@@ -179,5 +186,146 @@ describe('ConnectionsModule token storage', () => {
     expect(stored?.sealedAccessToken).toMatch(/^v1\./u);
     expect(JSON.stringify(stored)).not.toContain('access-1');
     expect(JSON.stringify(stored)).not.toContain('refresh-1');
+  });
+});
+
+describe('the connect state’s workspace', () => {
+  it('records in the workspace the person started from, even after they switch', async () => {
+    const { harness, app, state } = await workspaces.linkedToBoth();
+
+    const response = await TwoWorkspaces.install({
+      app,
+      state,
+      workspaceId: graceWorkspaceId,
+    });
+
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({
+      connect: 'installed',
+    });
+    await expect(
+      harness.connections.listOwned({
+        provider: 'github',
+        workspaceId: foundingWorkspaceId,
+      }),
+    ).resolves.toMatchObject([{ installationId: '42' }]);
+  });
+
+  it.each(['member', null] as const)(
+    'refuses once their role there is %s, though the session’s workspace would allow it',
+    async (role) => {
+      const { harness, app, state } = await workspaces.linkedToBoth();
+      const there = { userId: adaId, workspaceId: foundingWorkspaceId };
+      if (role === null) {
+        harness.leave(there);
+      } else {
+        harness.join({ ...there, role });
+      }
+
+      const responses = await Promise.all([
+        TwoWorkspaces.install({ app, state, workspaceId: graceWorkspaceId }),
+        app.inject({
+          url: `/integrations/github/setup?setup_action=request&state=${state}`,
+          headers: ConnectionsHarness.cookie(adaId, graceWorkspaceId),
+        }),
+      ]);
+
+      for (const response of responses) {
+        expect(
+          TwoWorkspaces.redirectQuery(response.headers.location),
+        ).toMatchObject({
+          connect: 'error',
+          reason: 'not-allowed',
+        });
+      }
+      expect(harness.connections.owned.size).toBe(0);
+      expect(harness.installRequests.requests.size).toBe(0);
+    },
+  );
+});
+
+describe('the install callbacks without permission', () => {
+  it('refuses a session in a workspace the person has left, with no state', async () => {
+    const harness = await workspaces.linked();
+
+    const response = await TwoWorkspaces.install({
+      app: await harness.start(),
+      workspaceId: graceWorkspaceId,
+    });
+
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({
+      connect: 'error',
+      reason: 'not-allowed',
+    });
+    expect(harness.connections.owned.size).toBe(0);
+  });
+
+  it('records nothing for a state that has expired', async () => {
+    const { harness, app, state } = await workspaces.linkedToBoth();
+    vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+
+    const response = await TwoWorkspaces.install({ app, state });
+
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({
+      connect: 'error',
+      reason: 'state',
+    });
+    expect(harness.connections.owned.size).toBe(0);
+  });
+});
+
+describe('a member’s authorize callback', () => {
+  it('links their own account from the authorize URL /accounts offers them', async () => {
+    const { harness, app, state } = await workspaces.authorizingMember();
+
+    const response = await TwoWorkspaces.authorize({ app, state });
+
+    expect(
+      TwoWorkspaces.redirectQuery(response.headers.location),
+    ).toMatchObject({ connect: 'linked' });
+    expect(harness.linkedAccounts.rows.size).toBe(1);
+    expect(harness.connections.owned.size).toBe(0);
+  });
+
+  it('is refused with an installation in the query, storing nothing', async () => {
+    const { harness, app, state } = await workspaces.authorizingMember();
+
+    const response = await TwoWorkspaces.authorize({
+      app,
+      state,
+      installationId: '42',
+    });
+
+    TwoWorkspaces.expectNothingStored({ harness, response });
+  });
+
+  it('is refused with an installation waiting in the state, storing nothing', async () => {
+    const harness = await workspaces.harness();
+    const app = await harness.start();
+    const there = { userId: graceId, workspaceId: foundingWorkspaceId };
+    harness.join({ ...there, role: 'owner' });
+    const install = await TwoWorkspaces.install({ app, ...there });
+    harness.join({ ...there, role: 'member' });
+
+    const response = await TwoWorkspaces.authorize({
+      app,
+      state: ConnectionsHarness.stateOf(install.headers.location),
+    });
+
+    TwoWorkspaces.expectNothingStored({ harness, response });
+  });
+
+  it('is refused once they have left the state’s workspace', async () => {
+    const { harness, app, state } = await workspaces.authorizingMember();
+    harness.leave({ userId: graceId, workspaceId: foundingWorkspaceId });
+
+    const response = await TwoWorkspaces.authorize({ app, state });
+
+    TwoWorkspaces.expectNothingStored({ harness, response });
   });
 });

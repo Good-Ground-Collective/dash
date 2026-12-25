@@ -6,7 +6,6 @@ import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/age
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
 import { MissionControlModules } from '#src/mission-control-modules.ts';
-import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import { DrizzleBenchRepositories } from '#src/benches/repositories/bench-repositories/drizzle-bench-repositories.ts';
 import { BriefingModule } from '#src/briefing/module.ts';
@@ -63,6 +62,7 @@ export class MissionControlHttpModules {
   });
   private readonly objectives = new ObjectivesModule({
     identity: this.sources.auth.identity,
+    workspaces: this.sources.workspaces.workspaces,
     reader: this.sources.objectiveRecords,
     writer: new DrizzleObjectiveRecordWriter({
       database: this.sources.database,
@@ -79,6 +79,8 @@ export class MissionControlHttpModules {
   private readonly connections = new ConnectionsModule({
     registry: this.sources.integrations.registry,
     identity: this.sources.auth.identity,
+    workspaces: this.sources.workspaces.workspaces,
+    authorization: this.sources.workspaces.authorization,
     connections: this.sources.connectionRepository,
     linkedAccounts: this.sources.linkedAccounts,
     installRequests: new DrizzleInstallRequestRepository({
@@ -108,14 +110,10 @@ export class MissionControlHttpModules {
     principals: this.sources.servicePrincipals,
     liveEvents: this.sources.liveEvents,
   });
-  private readonly workspaces = WorkspacesModule.on({
-    database: this.sources.database,
-    auth: this.sources.auth,
-  });
   private readonly agents = new AgentsModule({
     authentication: this.sources.auth.agentAuthentication,
     identity: this.sources.auth.identity,
-    workspaces: this.workspaces.workspaces,
+    workspaces: this.sources.workspaces.workspaces,
     heartbeatRepository: new DrizzleAgentHeartbeatRepository({
       database: this.sources.database,
     }),
@@ -134,7 +132,7 @@ export class MissionControlHttpModules {
   private readonly benches = new BenchesModule({
     authentication: this.sources.auth.agentAuthentication,
     identity: this.sources.auth.identity,
-    workspaces: this.workspaces.workspaces,
+    workspaces: this.sources.workspaces.workspaces,
     liveEvents: this.sources.liveEvents,
     ...DrizzleBenchRepositories.on(this.sources.database),
     principals: this.sources.servicePrincipals,
@@ -158,7 +156,7 @@ export class MissionControlHttpModules {
         github: this.sources.githubRecords,
         sessions: this.sources.agentSessions,
         principals: this.sources.servicePrincipals,
-        workspaces: this.workspaces.workspaces,
+        workspaces: this.sources.workspaces.workspaces,
       }),
       liveEvents: this.sources.liveEvents,
       generation: null,
@@ -200,7 +198,7 @@ export class MissionControlHttpModules {
   private readonly agentProfiles = AgentProfilesModule.on({
     database: this.sources.database,
     auth: this.sources.auth,
-    workspaces: this.workspaces.workspaces,
+    workspaces: this.sources.workspaces.workspaces,
     liveEvents: this.sources.liveEvents,
     servicePrincipals: this.sources.servicePrincipals,
     ciphers: new AgentSecretCiphers({ secrets: this.sources.config }),
@@ -227,7 +225,7 @@ export class MissionControlHttpModules {
       servicePrincipals: this.sources.servicePrincipals,
       connectionRepository: this.sources.connectionRepository,
       auth: this.sources.auth,
-      workspaces: this.workspaces,
+      workspaces: this.sources.workspaces,
       agents: this.agents,
       agentProfiles: this.agentProfiles,
       benches: this.benches,
@@ -250,7 +248,7 @@ export class MissionControlHttpModules {
       tasks: TasksModule.on({
         database: this.sources.database,
         auth: this.sources.auth,
-        workspaces: this.workspaces.workspaces,
+        workspaces: this.sources.workspaces.workspaces,
         liveEvents: this.sources.liveEvents,
         sessionQuestions: this.sources.sessionQuestions,
         store: this.artifacts.store,

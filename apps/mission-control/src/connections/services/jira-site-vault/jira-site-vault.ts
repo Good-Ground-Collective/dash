@@ -24,9 +24,10 @@ export interface OpenedJiraSite {
 
 /** Keeps each Jira site's API token sealed at rest, and opens it only to read Jira. */
 export interface JiraSiteVault {
-  /** Seals and stores the token as a new connection of `userId`. Null when that site is already stored with that email. */
+  /** Seals and stores the token as a new connection of `userId` in `workspaceId`. Null when that site is already stored with that email. */
   hold(props: {
     userId: string;
+    workspaceId: string;
     site: string;
     email: string;
     token: string;
@@ -52,6 +53,7 @@ export class SealedJiraSiteVault implements JiraSiteVault {
 
   async hold(props: {
     userId: string;
+    workspaceId: string;
     site: string;
     email: string;
     token: string;
@@ -62,6 +64,7 @@ export class SealedJiraSiteVault implements JiraSiteVault {
     const stored = await this.sites.save({
       connectionId,
       connectedBy: props.userId,
+      workspaceId: props.workspaceId,
       site: props.site,
       email: props.email,
       accountId: props.accountId,

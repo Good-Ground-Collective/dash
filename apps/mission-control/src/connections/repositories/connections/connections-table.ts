@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  index,
   pgTable,
   primaryKey,
   text,
@@ -11,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * A provider account Dash reads. `owned` connections are installations of the provider's app,
@@ -20,6 +22,9 @@ export const connectionTable = pgTable(
   'connection',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     provider: text('provider').notNull(),
     kind: text('kind', { enum: ['owned', 'guest'] }).notNull(),
     installationId: text('installation_id'),
@@ -50,6 +55,7 @@ export const connectionTable = pgTable(
       table.provider,
       table.installationId,
     ),
+    index('connection_workspace_id_idx').on(table.workspaceId),
     check('connection_kind_check', sql`${table.kind} in ('owned', 'guest')`),
     check(
       'connection_owned_installation_check',

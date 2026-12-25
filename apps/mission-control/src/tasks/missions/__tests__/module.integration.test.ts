@@ -14,6 +14,7 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
@@ -32,23 +33,20 @@ class MissionServer {
       userId: ada,
       role: 'member',
     });
-    const [connection] = await database.orm
-      .insert(connectionTable)
-      .values({
-        provider: 'github',
-        kind: 'owned',
-        installationId: '1',
-        accountExternalId: '1',
-        accountLogin: 'acme',
-        accountKind: 'organization',
-        accountUrl: 'https://github.com/acme',
-        settingsUrl: 'https://github.com/organizations/acme/settings',
-        repositorySelection: 'all',
-        connectedBy: ada,
-      })
-      .returning();
+    const connectionId = await SeededConnection.in(database, {
+      provider: 'github',
+      kind: 'owned',
+      installationId: '1',
+      accountExternalId: '1',
+      accountLogin: 'acme',
+      accountKind: 'organization',
+      accountUrl: 'https://github.com/acme',
+      settingsUrl: 'https://github.com/organizations/acme/settings',
+      repositorySelection: 'all',
+      connectedBy: ada,
+    });
     await database.orm.insert(objectiveEpicTable).values({
-      connectionId: connection?.id ?? '',
+      connectionId,
       nodeId: 'I_epic',
       title: 'Missions',
       url: 'https://github.com/acme/app/issues/12',

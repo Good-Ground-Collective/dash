@@ -36,6 +36,8 @@ interface RowOwner {
 /** Guest connections in memory, with the same rules as the database: one row for each person and organization, and a person removes only their own. */
 export class InMemoryGithubGuestRepository implements GithubGuestRepository {
   readonly rows = new Map<string, StoredGithubGuest & RowOwner>();
+  /** The workspace each saved connection was stored in. */
+  readonly workspaces = new Map<string, string>();
 
   async save(props: NewGithubGuest): Promise<StoredGithubGuest | null> {
     const duplicate = [...this.rows.values()].some(
@@ -46,6 +48,7 @@ export class InMemoryGithubGuestRepository implements GithubGuestRepository {
     if (duplicate) {
       return null;
     }
+    this.workspaces.set(props.connectionId, props.workspaceId);
     const now = new Date().toISOString();
     const stored: StoredGithubGuest = {
       connectionId: props.connectionId,

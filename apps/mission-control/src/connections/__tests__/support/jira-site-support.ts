@@ -34,10 +34,13 @@ interface RowOwner {
 /** Sites in memory, with the same rules as the database: one row for each person, site and email, and a person removes only their own. */
 export class InMemoryJiraSiteRepository implements JiraSiteRepository {
   readonly rows = new Map<string, StoredJiraSite & RowOwner>();
+  /** The workspace each saved connection was stored in. */
+  readonly workspaces = new Map<string, string>();
 
   async save(props: {
     connectionId: string;
     connectedBy: string;
+    workspaceId: string;
     site: string;
     email: string;
     accountId: string;
@@ -54,6 +57,7 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
     if (duplicate) {
       return null;
     }
+    this.workspaces.set(props.connectionId, props.workspaceId);
     const now = new Date().toISOString();
     const stored: StoredJiraSite = {
       connectionId: props.connectionId,

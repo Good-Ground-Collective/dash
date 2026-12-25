@@ -106,7 +106,7 @@ const githubFeed = new GithubFeedModule({
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });
 const objectives = new ObjectivesModule({
-  identity: auth.identity,
+  ...workspaces.guards(),
   reader: objectiveRecords,
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
@@ -119,7 +119,7 @@ for (const handler of objectives.webhookHandlers) {
 }
 const connections = new ConnectionsModule({
   registry: integrations.registry,
-  identity: auth.identity,
+  ...workspaces.guards(),
   connections: connectionRepository,
   linkedAccounts,
   installRequests: new DrizzleInstallRequestRepository({ database }),

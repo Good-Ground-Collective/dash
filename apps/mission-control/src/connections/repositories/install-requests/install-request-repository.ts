@@ -13,14 +13,20 @@ export interface InstallRequest {
 export interface InstallRequestRepository {
   /** Records the request, or moves `requestedAt` to now when the person asks again. */
   record(props: {
+    workspaceId: string;
     userId: string;
     provider: string;
     accountExternalId: string;
   }): Promise<void>;
-  /** The person's open requests, oldest first. */
-  list(props: { userId: string; provider: string }): Promise<InstallRequest[]>;
+  /** The person's open requests made in the workspace, oldest first. */
+  list(props: {
+    workspaceId: string;
+    userId: string;
+    provider: string;
+  }): Promise<InstallRequest[]>;
   /** Forgets requests for accounts the app is now installed on. */
   clear(props: {
+    workspaceId: string;
     userId: string;
     provider: string;
     accountExternalIds: readonly string[];
@@ -42,6 +48,7 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
   }
 
   async record(props: {
+    workspaceId: string;
     userId: string;
     provider: string;
     accountExternalId: string;
@@ -52,6 +59,7 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
       .values({ ...props, requestedAt })
       .onConflictDoUpdate({
         target: [
+          installRequestTable.workspaceId,
           installRequestTable.userId,
           installRequestTable.provider,
           installRequestTable.accountExternalId,
@@ -61,6 +69,7 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
   }
 
   async list(props: {
+    workspaceId: string;
     userId: string;
     provider: string;
   }): Promise<InstallRequest[]> {
@@ -72,6 +81,7 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
       .from(installRequestTable)
       .where(
         and(
+          eq(installRequestTable.workspaceId, props.workspaceId),
           eq(installRequestTable.userId, props.userId),
           eq(installRequestTable.provider, props.provider),
         ),
@@ -84,6 +94,7 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
   }
 
   async clear(props: {
+    workspaceId: string;
     userId: string;
     provider: string;
     accountExternalIds: readonly string[];
@@ -95,6 +106,7 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
       .delete(installRequestTable)
       .where(
         and(
+          eq(installRequestTable.workspaceId, props.workspaceId),
           eq(installRequestTable.userId, props.userId),
           eq(installRequestTable.provider, props.provider),
           inArray(installRequestTable.accountExternalId, [

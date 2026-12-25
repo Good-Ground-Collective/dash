@@ -155,6 +155,22 @@ describe('GET /objectives/field-mapping/fields refusals', () => {
   );
 });
 
+describe('GET /objectives/field-mapping/fields without a workspace', () => {
+  it('answers 409 to a person who has left their active workspace', async () => {
+    const harness = await served.served();
+    harness.leave({ userId: adaId });
+
+    const response = await served.get({
+      userId: adaId,
+      query: { connectionId: served.connectionId, scopeNodeId: 'acme' },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+    expect(served.projectQueries).toEqual([]);
+  });
+});
+
 describe('GET /objectives/field-mapping/fields Jira refusals', () => {
   it.each([
     [

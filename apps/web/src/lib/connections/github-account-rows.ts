@@ -7,7 +7,8 @@ export type InstallBadge =
   | { kind: 'incomplete'; label: 'Installed · details missing' }
   | { kind: 'suspended'; label: 'Suspended' }
   | { kind: 'requested'; label: 'Install requested · pending' }
-  | { kind: 'installable'; label: null };
+  | { kind: 'installable'; label: null }
+  | { kind: 'elsewhere'; label: 'In another workspace' };
 
 /** The link at the end of a row. A requested account's link asks its owners again, for a request that was declined or doesn't reach the person. */
 export interface RowAction {
@@ -84,6 +85,13 @@ export class GithubAccountRows {
   static awaiting(
     install: Exclude<ConnectableAccount['install'], { state: 'installed' }>,
   ): Pick<GithubAccountRowView, 'badge' | 'detail' | 'action'> {
+    if (install.state === 'elsewhere') {
+      return {
+        badge: { kind: 'elsewhere', label: 'In another workspace' },
+        detail: null,
+        action: null,
+      };
+    }
     if (install.state === 'requested') {
       return {
         badge: { kind: 'requested', label: 'Install requested · pending' },

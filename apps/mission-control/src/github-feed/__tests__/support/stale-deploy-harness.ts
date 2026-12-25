@@ -202,7 +202,7 @@ export class StaleDeployHarness {
     >[0] = {
       reconcile,
       syncRequests: new RecordedGithubSyncRequests({
-        connections: { connectionIdsFor: async () => new Map() },
+        connections: { connectionsForInstallations: async () => new Map() },
         requests,
       }),
       announcement: new LiveGithubFeedAnnouncement({

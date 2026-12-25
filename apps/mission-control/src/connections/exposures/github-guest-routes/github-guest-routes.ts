@@ -6,6 +6,7 @@ import type { FastifyRequest } from 'fastify';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import {
   githubGuestBodySchema,
@@ -29,21 +30,25 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
  * - `POST /api/github/guests`: checks the token with GitHub and keeps it, then has the listeners read the new connection. Refuses with 422 a token GitHub rejects, a fine-grained one, one missing a scope, one not authorized for the organization's single sign-on and one that reaches none of the organization's private repositories. Answers a `warning` for a token with scopes beyond the two.
  * - `DELETE /api/github/guests/:id`: removes the guest connection with its token.
  *
+ * Adding needs `connections:manage`, and the connection belongs to the active workspace. Listing and removing are by person.
  * Another person's guest connection gets 404. The token is never returned and never logged.
  * Adding and removing are rate-limited for each person.
  */
 export class GithubGuestRoutes {
   private readonly guests: GithubGuests;
   private readonly person: SignedInPerson;
+  private readonly access: ConnectionAccess;
   private readonly listeners: readonly ConnectListener[];
 
   constructor(props: {
     guests: GithubGuests;
     identity: Pick<Identity, 'session'>;
+    access: ConnectionAccess;
     listeners: readonly ConnectListener[];
   }) {
     this.guests = props.guests;
     this.person = new SignedInPerson({ identity: props.identity });
+    this.access = props.access;
     this.listeners = props.listeners;
   }
 
@@ -65,8 +70,12 @@ export class GithubGuestRoutes {
         },
       },
       async (request, reply) => {
-        const userId = await this.signedIn(request);
-        const guest = await this.guests.add({ userId, ...request.body });
+        const { userId, workspaceId } = await this.access.manager(request);
+        const guest = await this.guests.add({
+          ...request.body,
+          userId,
+          workspaceId,
+        });
         await this.notify({ request, userId });
         return reply.code(201).send(guest);
       },
@@ -126,6 +135,7 @@ export class GithubGuestRoutes {
     vault: GithubGuestVault | null;
     throttle: GithubGuestThrottle;
     identity: Pick<Identity, 'session'>;
+    access: ConnectionAccess;
     listeners: readonly ConnectListener[];
   }): GithubGuestRoutes | null {
     const inspector = props.registry
@@ -143,6 +153,7 @@ export class GithubGuestRoutes {
         throttle: props.throttle,
       }),
       identity: props.identity,
+      access: props.access,
       listeners: props.listeners,
     });
   }
