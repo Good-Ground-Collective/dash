@@ -14,6 +14,8 @@ import { StoredObjectiveNotes } from '#src/memory/services/objective-notes/objec
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 const key: MissionNoteKey = {
   ownerUserId: noteIds.ada,
@@ -46,10 +48,14 @@ beforeEach(async () => {
   });
 });
 
+const listing = {
+  userId: noteIds.ada,
+  workspaceId: foundingWorkspaceId,
+  objectiveId: 'epicNode',
+};
+
 const ada = {
-  notes: async () =>
-    (await service.list({ userId: noteIds.ada, objectiveId: 'epicNode' }))
-      .notes,
+  notes: async () => (await service.list(listing)).notes,
 };
 
 describe('StoredObjectiveNotes marking notes new', () => {
@@ -118,8 +124,7 @@ describe('StoredObjectiveNotes marking notes new at the edges', () => {
     vi.setSystemTime(new Date('2026-12-05T10:45:00Z'));
 
     await service.markSeen({
-      userId: noteIds.ada,
-      objectiveId: 'epicNode',
+      ...listing,
       readAt: new Date('2026-12-05T10:45:00Z'),
     });
 
@@ -169,17 +174,13 @@ describe('StoredObjectiveNotes marking notes seen by read time', () => {
     vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
     await notes.store(MissionNoteFixtures.draft('decision'));
     vi.setSystemTime(new Date('2026-12-05T10:40:00Z'));
-    const { readAt } = await service.list({
-      userId: noteIds.ada,
-      objectiveId: 'epicNode',
-    });
+    const { readAt } = await service.list(listing);
     vi.setSystemTime(new Date('2026-12-05T10:41:00Z'));
     await notes.store(MissionNoteFixtures.draft('observation'));
     vi.setSystemTime(new Date('2026-12-05T10:50:00Z'));
 
     await service.markSeen({
-      userId: noteIds.ada,
-      objectiveId: 'epicNode',
+      ...listing,
       readAt: new Date(readAt),
     });
 
@@ -195,14 +196,12 @@ describe('StoredObjectiveNotes marking notes seen by read time', () => {
     await notes.store(MissionNoteFixtures.draft('decision'));
     vi.setSystemTime(new Date('2026-12-05T10:45:00Z'));
     await service.markSeen({
-      userId: noteIds.ada,
-      objectiveId: 'epicNode',
+      ...listing,
       readAt: new Date('2026-12-05T10:45:00Z'),
     });
 
     await service.markSeen({
-      userId: noteIds.ada,
-      objectiveId: 'epicNode',
+      ...listing,
       readAt: new Date('2026-12-05T10:20:00Z'),
     });
 
@@ -213,8 +212,7 @@ describe('StoredObjectiveNotes marking notes seen by read time', () => {
     await marks.recordResume({ key, at: resumedAt });
     vi.setSystemTime(new Date('2026-12-05T10:50:00Z'));
     await service.markSeen({
-      userId: noteIds.ada,
-      objectiveId: 'epicNode',
+      ...listing,
       readAt: new Date('2026-12-06T10:50:00Z'),
     });
     vi.setSystemTime(new Date('2026-12-05T10:55:00Z'));
@@ -264,6 +262,7 @@ describe('StoredObjectiveNotes listing notes', () => {
 
     const listed = await service.list({
       userId: noteIds.ada,
+      workspaceId: foundingWorkspaceId,
       objectiveId: 'closedNode',
     });
 
@@ -295,9 +294,13 @@ describe('StoredObjectiveNotes listing notes', () => {
     ]);
   });
 
-  it('an objective of another person is not found', async () => {
+  it('an objective of another workspace is not found', async () => {
     await expect(
-      service.list({ userId: noteIds.grace, objectiveId: 'epicNode' }),
+      service.list({
+        userId: noteIds.grace,
+        workspaceId: otherWorkspaceId,
+        objectiveId: 'epicNode',
+      }),
     ).rejects.toBeInstanceOf(ObjectiveNotFoundError);
   });
 
@@ -307,8 +310,7 @@ describe('StoredObjectiveNotes listing notes', () => {
 
     await expect(
       service.delete({
-        userId: noteIds.ada,
-        objectiveId: 'epicNode',
+        ...listing,
         noteId: elsewhere.id,
       }),
     ).rejects.toBeInstanceOf(MissionNoteNotFoundError);

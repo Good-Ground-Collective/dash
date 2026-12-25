@@ -6,10 +6,11 @@ import type {
   ObjectiveLinkReader,
 } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
-const ada = '00000000-0000-4000-8000-0000000000e0';
+const workspaceId = otherWorkspaceId;
 
-/** Links the person's connections stored, by node id. */
+/** Links the workspace's connections stored, by node id. */
 class StoredLinks implements ObjectiveLinkReader {
   private readonly props: { stored: Record<string, ObjectiveLink> };
 
@@ -18,7 +19,7 @@ class StoredLinks implements ObjectiveLinkReader {
   }
 
   async linkFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     nodeId: string;
   }): Promise<ObjectiveLink | null> {
     return this.props.stored[props.nodeId] ?? null;
@@ -49,27 +50,27 @@ describe('StoredObjectiveLinks', () => {
   });
 
   it('links a GitHub epic by its URL and names the repository of its issue', async () => {
-    expect(
-      await links.resolve({ ownerUserId: ada, objectiveId: 'github' }),
-    ).toEqual({
-      scopeKind: 'epic',
-      scopeId: 'github',
-      links: { epic: 'https://github.com/acme/app/issues/12' },
-      repository: 'acme/app',
-      provider: 'github',
-    });
+    expect(await links.resolve({ workspaceId, objectiveId: 'github' })).toEqual(
+      {
+        scopeKind: 'epic',
+        scopeId: 'github',
+        links: { epic: 'https://github.com/acme/app/issues/12' },
+        repository: 'acme/app',
+        provider: 'github',
+      },
+    );
   });
 
   it('names no repository for a Jira epic or an initiative', async () => {
     expect(
-      await links.resolve({ ownerUserId: ada, objectiveId: 'jira' }),
+      await links.resolve({ workspaceId, objectiveId: 'jira' }),
     ).toMatchObject({
       links: { epic: 'https://acme.atlassian.net/browse/APP-7' },
       repository: null,
       provider: 'jira',
     });
     expect(
-      await links.resolve({ ownerUserId: ada, objectiveId: 'project' }),
+      await links.resolve({ workspaceId, objectiveId: 'project' }),
     ).toMatchObject({
       scopeKind: 'initiative',
       links: { initiative: 'https://github.com/orgs/acme/projects/2' },
@@ -77,9 +78,9 @@ describe('StoredObjectiveLinks', () => {
     });
   });
 
-  it('rejects an objective the person’s connections do not hold', async () => {
+  it('rejects an objective the workspace’s connections do not hold', async () => {
     await expect(
-      links.resolve({ ownerUserId: ada, objectiveId: 'gone' }),
+      links.resolve({ workspaceId, objectiveId: 'gone' }),
     ).rejects.toThrow(ObjectiveNotFoundError);
   });
 });

@@ -30,6 +30,7 @@ import {
 } from '#src/missions/__tests__/support/missions-module-wiring.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
 
@@ -118,6 +119,7 @@ export class MissionsHarness {
     epics?: { nodeId: string; url: string }[];
     placements?: { initiativeNodeId: string; epicNodeId: string }[];
     connectedBy?: string;
+    workspaceId?: string;
   }): Promise<void> {
     const connectionId = randomUUID();
     this.records.add(
@@ -125,6 +127,7 @@ export class MissionsHarness {
         connectionId,
         provider: props.provider,
         connectedBy: props.connectedBy ?? this.ownerId(),
+        workspaceId: props.workspaceId ?? foundingWorkspaceId,
       }),
     );
     const record = (nodeId: string, url: string) => ({

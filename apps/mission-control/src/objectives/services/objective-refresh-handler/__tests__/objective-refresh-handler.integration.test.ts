@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 
 import { DbosObjectiveRefreshFixture } from '#src/objectives/__tests__/support/dbos-objective-refresh-fixture.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const settle = { timeout: 15_000, interval: 100 };
@@ -49,7 +50,11 @@ describe.skipIf(databaseUrl === null)('Objective refresh on DBOS', () => {
     await Pause.pastTheDelay();
 
     expect(fixture.readsOf(connectionId)).toHaveLength(1);
-    expect(fixture.announcedFor(connectionId)).toHaveLength(1);
+    expect(fixture.announcedFor(connectionId)).toEqual([
+      expect.objectContaining({
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
+      }),
+    ]);
   }, 30_000);
 });
 

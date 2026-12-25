@@ -16,6 +16,7 @@ import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcement
 import type { TaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
 import { AgentTaskRouting } from '#src/tasks/services/task-routing/task-routing.ts';
 import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /**
  * The mission start and control routes over the in-memory task world, seeing the same owner,
@@ -53,7 +54,7 @@ export class MissionModuleWiring {
       missions: new StoredMissionStart({
         objectives: new StoredObjectiveLinks({
           objectives: new InMemoryObjectiveLinks({
-            visibleTo: () => accounts.personIdOf({ email: 'ada@example.com' }),
+            visibleTo: () => foundingWorkspaceId,
           }),
         }),
         routing: new AgentTaskRouting({ benches, agents }),

@@ -35,10 +35,12 @@ import {
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const missionsModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   statuses:
     z.custom<Pick<MissionStatusRepository, 'upsert' | 'find' | 'latestFor'>>(),
   resumes: z.custom<MemoryModule['resumes']>(),
@@ -55,10 +57,10 @@ const missionsModulePropsSchema = z.object({
  * snapshot a forwarder carries from an orchestrating session, keeps the newest one per owner,
  * repository and scope, and announces `mission.updated` to the owner when it changes. A report from
  * another session than the kept one's also records a resume of its scope.
- * `GET /objectives/:id/mission` reads the latest snapshot over one of the signed-in person's
- * objectives, an epic with none getting its initiative's, beside the chat of the mission task they
- * started on it, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session,
- * which the forwarder of the key that reported the mission collects from `GET
+ * `GET /objectives/:id/mission` reads the person's latest snapshot over one of their active
+ * workspace's objectives, an epic with none getting its initiative's, beside the chat of the
+ * mission task they started on it, and `POST /objectives/:id/mission/stop` queues an `agent.stop`
+ * for its session, which the forwarder of the key that reported the mission collects from `GET
  * /api/agents/:reporterName/mailbox/stops` and acknowledges. When the person has an open mission
  * task for the objective, that route stops the task instead.
  */
@@ -84,11 +86,13 @@ export class MissionsModule implements HttpModule {
     });
     const objectiveRoutes = new ObjectiveMissionRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       missions,
       chats: props.missionChats,
     });
     const stopRequestRoutes = new ObjectiveMissionStopRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       stops: new StoredMissionStopRequests({
         missions,
         stops: props.stops,
@@ -116,6 +120,7 @@ export class MissionsModule implements HttpModule {
     database: Database;
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     memory: Pick<MemoryModule, 'resumes'>;
     missionTasks: MissionTaskStops;
     missionChats: MissionChats;
@@ -124,6 +129,7 @@ export class MissionsModule implements HttpModule {
     return new MissionsModule({
       authentication: props.auth.agentAuthentication,
       identity: props.auth.identity,
+      workspaces: props.workspaces,
       statuses: new DrizzleMissionStatusRepository({ database }),
       resumes: props.memory.resumes,
       stops: new DrizzleMissionStopRepository({ database }),

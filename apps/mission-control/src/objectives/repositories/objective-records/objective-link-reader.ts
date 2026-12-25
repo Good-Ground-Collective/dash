@@ -1,10 +1,12 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionPrecedence } from '#src/objectives/repositories/objective-records/connection-precedence.ts';
 import {
   objectiveEpicTable,
   objectiveInitiativeTable,
+  objectiveSyncTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { readableConnection } from '#src/objectives/repositories/objective-records/readable-connection.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -24,10 +26,11 @@ export interface ObjectiveLink {
 export interface ObjectiveLinkReader {
   /**
    * The level, tracker URL and provider of the initiative or epic `nodeId`, if a readable
-   * connection `connectedBy` made has it. Null otherwise.
+   * connection of the workspace has it, from the first in `connectionPrecedence` order. Null
+   * otherwise.
    */
   linkFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     nodeId: string;
   }): Promise<ObjectiveLink | null>;
 }
@@ -40,7 +43,7 @@ export class DrizzleObjectiveLinkReader implements ObjectiveLinkReader {
   }
 
   async linkFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     nodeId: string;
   }): Promise<ObjectiveLink | null> {
     const epic = await this.storedIn(objectiveEpicTable, props);
@@ -53,20 +56,24 @@ export class DrizzleObjectiveLinkReader implements ObjectiveLinkReader {
 
   private async storedIn(
     table: typeof objectiveEpicTable | typeof objectiveInitiativeTable,
-    props: { connectedBy: string; nodeId: string },
+    props: { workspaceId: string; nodeId: string },
   ): Promise<Pick<ObjectiveLink, 'url' | 'provider'> | null> {
     const [row] = await this.database.orm
       .select({ url: table.url, provider: connectionTable.provider })
       .from(table)
       .innerJoin(connectionTable, eq(connectionTable.id, table.connectionId))
+      .leftJoin(
+        objectiveSyncTable,
+        eq(objectiveSyncTable.connectionId, connectionTable.id),
+      )
       .where(
         and(
-          eq(connectionTable.connectedBy, props.connectedBy),
+          eq(connectionTable.workspaceId, props.workspaceId),
           readableConnection,
           eq(table.nodeId, props.nodeId),
         ),
       )
-      .orderBy(asc(connectionTable.accountLogin))
+      .orderBy(...connectionPrecedence)
       .limit(1);
     return row ?? null;
   }

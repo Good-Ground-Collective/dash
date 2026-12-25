@@ -1,3 +1,4 @@
+import { WorkspaceSwitch } from '#src/auth/__tests__/support/workspaces/workspace-switch.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
@@ -83,6 +84,11 @@ describe('POST /api/tasks with an objective that cannot be used', () => {
     });
     const graceBench = await harness.pairBench({
       benchId: 'grace-desk',
+      cookie: harness.otherCookie,
+    });
+    await WorkspaceSwitch.toNew({
+      accounts: harness.accounts,
+      userId: harness.otherId(),
       cookie: harness.otherCookie,
     });
     const foreign = await harness.createTask({

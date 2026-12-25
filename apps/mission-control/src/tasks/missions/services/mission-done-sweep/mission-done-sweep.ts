@@ -18,7 +18,9 @@ const storedMissionDoneSweepPropsSchema = z.object({
 export interface MissionDoneSweep {
   /**
    * Stops every open mission whose objective was closed or done in its tracker, and answers how
-   * many it newly asked to stop. A mission whose objective is no longer synced is left alone.
+   * many it newly asked to stop. A mission is judged by the objectives of its bench's workspace.
+   * One whose objective is no longer synced there is left alone, as is one whose bench was
+   * removed, which the task sweep ends.
    */
   run(): Promise<number>;
 }
@@ -36,28 +38,31 @@ export class StoredMissionDoneSweep implements MissionDoneSweep {
   }
 
   async run(): Promise<number> {
-    const byOwner = Map.groupBy(
+    const byWorkspace = Map.groupBy(
       await this.missions.allOpen(),
-      (mission) => mission.ownerUserId,
+      ({ workspaceId }) => workspaceId,
     );
 
     let stopped = 0;
-    for (const [ownerUserId, missions] of byOwner) {
-      stopped += await this.stopFinished(ownerUserId, missions);
+    for (const [workspaceId, missions] of byWorkspace) {
+      if (workspaceId !== null) {
+        stopped += await this.stopFinished(
+          workspaceId,
+          missions.map(({ task }) => task),
+        );
+      }
     }
     return stopped;
   }
 
   private async stopFinished(
-    ownerUserId: string,
+    workspaceId: string,
     missions: readonly Task[],
   ): Promise<number> {
-    const connections = await this.objectives.placementsFor({
-      connectedBy: ownerUserId,
-    });
+    const connections = await this.objectives.placementsFor({ workspaceId });
 
     let stopped = 0;
-    for (const { mission, stopRequestedAt } of missions) {
+    for (const { ownerUserId, mission, stopRequestedAt } of missions) {
       if (
         mission === null ||
         !StoredMissionDoneSweep.isFinished(connections, mission.objectiveId)

@@ -1,7 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
   objectiveActivityParamsSchema,
   objectiveActivitySchema,
@@ -36,10 +35,15 @@ import type { ObjectiveOverlays } from '#src/objectives/services/objective-overl
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 /**
- * `GET /objectives`, the signed-in person's initiatives and epics read from what the last
- * reconcile stored, `GET /objectives/:id`, which reads one of them,
+ * `GET /objectives`, the initiatives and epics of the signed-in person's active workspace read
+ * from what the last reconcile stored, `GET /objectives/:id`, which reads one of them,
  * `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside the tracker,
  * `GET /objectives/:id/activity`, which reads what the person's agents published and ask for
  * on its tickets, `GET /objectives/:id/detail`, which reads its description and Engineer,
@@ -56,7 +60,7 @@ export class ObjectivesRoutes {
   private readonly activity: ObjectiveActivity;
   private readonly detail: ObjectiveDetail;
   private readonly lookup: ObjectiveLookup;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(props: {
     reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
@@ -67,6 +71,7 @@ export class ObjectivesRoutes {
     detail: ObjectiveDetail;
     lookup: ObjectiveLookup;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }) {
     this.reader = props.reader;
     this.overlayRepository = props.overlayRepository;
@@ -75,7 +80,7 @@ export class ObjectivesRoutes {
     this.activity = props.activity;
     this.detail = props.detail;
     this.lookup = props.lookup;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -88,9 +93,9 @@ export class ObjectivesRoutes {
         },
       },
       async (request) => {
-        const userId = await this.signedIn(request);
+        const { userId, workspaceId } = await this.member(request);
         const [connections, overlays] = await Promise.all([
-          this.reader.recordsFor({ connectedBy: userId }),
+          this.reader.recordsFor({ workspaceId }),
           this.overlayRepository.listFor({ userId }),
         ]);
         return ObjectivesAssembly.assemble({
@@ -114,7 +119,7 @@ export class ObjectivesRoutes {
       },
       async (request) =>
         this.overlays.edit({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           id: request.params.id,
           changes: request.body,
         }),
@@ -135,7 +140,7 @@ export class ObjectivesRoutes {
       },
       async (request) =>
         this.lookup.read({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           id: request.params.id,
         }),
     );
@@ -150,7 +155,7 @@ export class ObjectivesRoutes {
       },
       async (request) =>
         this.activity.read({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           id: request.params.id,
         }),
     );
@@ -165,7 +170,7 @@ export class ObjectivesRoutes {
       },
       async (request) =>
         this.detail.read({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           id: request.params.id,
         }),
     );
@@ -177,7 +182,7 @@ export class ObjectivesRoutes {
       { schema: { response: { 200: orphanedObjectivesSchema } } },
       async (request) => ({
         orphans: await this.orphans.list({
-          userId: await this.signedIn(request),
+          userId: (await this.member(request)).userId,
         }),
       }),
     );
@@ -194,18 +199,18 @@ export class ObjectivesRoutes {
       },
       async (request) =>
         this.orphans.resolve({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           nodeId: request.params.nodeId,
           resolution: request.body,
         }),
     );
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async member(request: FastifyRequest): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new ObjectivesSignInRequiredError();
     }
-    return userId;
+    return member;
   }
 }

@@ -5,6 +5,7 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A mission claimed at 1 second, whose lease has lapsed by 200 seconds. */
 class LapsedMissions {
@@ -176,7 +177,9 @@ export class MissionLapseCases {
         await TaskQueueing.queue(world(), { kind: 'chat' });
 
         const open = await world().missionRunControls.allOpen();
-        expect(open.map(({ id }) => id)).toEqual([task.id]);
+        expect(
+          open.map((mission) => [mission.task.id, mission.workspaceId]),
+        ).toEqual([[task.id, foundingWorkspaceId]]);
 
         await world().missionRunControls.requestStop({
           taskId: task.id,

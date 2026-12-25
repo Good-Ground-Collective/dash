@@ -9,10 +9,14 @@ import type {
 } from '@dash/integrations-core';
 
 import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const adaId = '00000000-0000-4000-8000-00000000000a';
 export const graceId = '00000000-0000-4000-8000-00000000000b';
+/** A member of Ada's workspace who has connected nothing. */
 export const linusId = '00000000-0000-4000-8000-00000000000c';
+/** A workspace other than the founding one: Grace's, in the objective tests. */
+export const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 export const agentId = '00000000-0000-4000-8000-0000000000c1';
 export const thumbnailOrigin = 'https://artifacts.example.test';
 export const ownedId = '10000000-0000-4000-8000-000000000001';
@@ -48,6 +52,7 @@ export class ObjectivesFixtures {
   ): ObjectiveSyncTarget {
     return {
       connectionId: ownedId,
+      workspaceId: foundingWorkspaceId,
       provider: 'github',
       installationId: '42',
       account: { login: 'acme', kind: 'organization' },

@@ -26,16 +26,16 @@ export interface ObjectiveScope {
 
 export interface ObjectiveLinks {
   /**
-   * The scope, links, repository and provider for research about the person's initiative or epic
-   * `objectiveId`. Rejects with `ObjectiveNotFoundError` when it is not one the person can see.
+   * The scope, links, repository and provider for research about the workspace's initiative or epic
+   * `objectiveId`. Rejects with `ObjectiveNotFoundError` when the workspace has no such objective.
    */
   resolve(props: {
-    ownerUserId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveScope>;
 }
 
-/** Resolves an objective from what the person's connections stored. Only a GitHub epic, whose URL is an issue, names a repository; an initiative or a Jira epic runs in a scratch folder. */
+/** Resolves an objective from what the workspace's connections stored. Only a GitHub epic, whose URL is an issue, names a repository; an initiative or a Jira epic runs in a scratch folder. */
 export class StoredObjectiveLinks implements ObjectiveLinks {
   private readonly objectives: ObjectiveLinkReader;
 
@@ -44,11 +44,11 @@ export class StoredObjectiveLinks implements ObjectiveLinks {
   }
 
   async resolve(props: {
-    ownerUserId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveScope> {
     const found = await this.objectives.linkFor({
-      connectedBy: props.ownerUserId,
+      workspaceId: props.workspaceId,
       nodeId: props.objectiveId,
     });
     if (found === null) {

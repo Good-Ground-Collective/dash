@@ -10,8 +10,12 @@ import type { ObjectiveRecordReader } from '#src/objectives/repositories/objecti
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
 
 export interface ObjectiveLookup {
-  /** The initiative or epic with its connection. Rejects with `ObjectiveNotFoundError` when `id` is neither of the person's. */
-  read(props: { userId: string; id: string }): Promise<ObjectiveResponse>;
+  /** The initiative or epic with its connection. Rejects with `ObjectiveNotFoundError` when `id` is neither of the workspace's. */
+  read(props: {
+    userId: string;
+    workspaceId: string;
+    id: string;
+  }): Promise<ObjectiveResponse>;
 }
 
 const storedObjectiveLookupPropsSchema = z.object({
@@ -20,7 +24,7 @@ const storedObjectiveLookupPropsSchema = z.object({
 });
 
 /**
- * One objective from the person's whole tree. Every status is assembled, because filtering
+ * One objective from the workspace's whole tree, with `userId`'s overlays. Every status is assembled, because filtering
  * by status hides the active epics of a parked initiative. An initiative wins over an epic,
  * and an epic listed under several initiatives is taken from the first in list order.
  */
@@ -40,10 +44,11 @@ export class StoredObjectiveLookup implements ObjectiveLookup {
 
   async read(props: {
     userId: string;
+    workspaceId: string;
     id: string;
   }): Promise<ObjectiveResponse> {
     const [records, overlays] = await Promise.all([
-      this.reader.recordsFor({ connectedBy: props.userId }),
+      this.reader.recordsFor({ workspaceId: props.workspaceId }),
       this.overlayRepository.listFor({ userId: props.userId }),
     ]);
     const { initiatives, connections } = ObjectivesAssembly.assemble({

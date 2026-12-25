@@ -14,7 +14,7 @@ const statusNameSchema = z
   .max(255)
   .describe('The tracker’s own name for the status, such as “In Review”.');
 
-/** One status a tracker has reported, with where Dash puts it by default and where its owner put it instead. */
+/** One status a tracker has reported, with where Dash puts it by default and where a member of the workspace put it instead. */
 export const statusStageSchema = z.object({
   statusName: statusNameSchema,
   defaultStage: workItemStageSchema.describe(
@@ -22,7 +22,9 @@ export const statusStageSchema = z.object({
   ),
   overrideStage: workItemStageSchema
     .nullable()
-    .describe('The stage the owner chose instead. Null when they chose none.'),
+    .describe(
+      'The stage chosen for the workspace instead. Null when none was chosen.',
+    ),
 });
 
 /** The statuses of one Jira site or one GitHub Project. */
@@ -66,7 +68,7 @@ export interface SeenStatus {
   defaultStage: StatusStage['defaultStage'];
 }
 
-/** The stage an owner chose for one status of a Jira site or GitHub Project. */
+/** The stage chosen in the workspace for one status of a Jira site or GitHub Project. */
 export interface StatusStageOverride {
   scopeNodeId: string;
   statusName: string;

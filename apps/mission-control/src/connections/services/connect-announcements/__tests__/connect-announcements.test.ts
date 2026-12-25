@@ -3,14 +3,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { ListenerConnectAnnouncements } from '#src/connections/services/connect-announcements/connect-announcements.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 const userId = '00000000-0000-4000-8000-00000000000a';
+const workspaceId = otherWorkspaceId;
 
 class RecordingListener implements ConnectListener {
-  readonly told: { provider: string; userId: string }[] = [];
+  readonly told: Parameters<ConnectListener['connected']>[0][] = [];
   failure: Error | null = null;
 
-  async connected(props: { provider: string; userId: string }): Promise<void> {
+  async connected(
+    props: Parameters<ConnectListener['connected']>[0],
+  ): Promise<void> {
     this.told.push(props);
     if (this.failure !== null) {
       throw this.failure;
@@ -34,9 +38,9 @@ describe('ListenerConnectAnnouncements', () => {
       listeners: [listener, other],
     });
 
-    await announcements.announce({ log, userId });
+    await announcements.announce({ log, userId, workspaceId });
 
-    expect(other.told).toEqual([{ provider: 'github', userId }]);
+    expect(other.told).toEqual([{ provider: 'github', userId, workspaceId }]);
     expect(error).toHaveBeenCalledWith(
       { provider: 'github', error: 'Error: queue unavailable' },
       'Starting a read after connecting failed',

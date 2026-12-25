@@ -4,6 +4,7 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import {
   adaId,
   graceId,
+  linusId,
   ObjectivesFixtures,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
@@ -11,6 +12,8 @@ import {
   launchRefinement,
   ServedStatusStages,
 } from '#src/objectives/exposures/status-stage-routes/__tests__/support/served-status-stages.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { WorkspacePermissionDeniedError } from '#src/workspaces/errors.ts';
 
 const served = new ServedStatusStages();
 
@@ -121,7 +124,7 @@ describe('PUT /objectives/status-stages', () => {
     expect(events).toEqual([
       {
         type: 'objectives.synced',
-        audience: { kind: 'workspace' },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { connectionId: ownedId },
       },
     ]);
@@ -196,7 +199,7 @@ describe('authorization on /objectives/status-stages', () => {
     expect(ServedStatusStages.storedStages(harness)).toEqual(['todo', 'todo']);
   });
 
-  it('shows another person none of Ada’s statuses and refuses their change or reset with 404', async () => {
+  it('shows a member of another workspace none of its statuses and refuses their change or reset with 404', async () => {
     const harness = await served.harness();
 
     const read = await ServedStatusStages.request({
@@ -221,6 +224,71 @@ describe('authorization on /objectives/status-stages', () => {
     expect([change.statusCode, reset.statusCode]).toEqual([404, 404]);
     expect(change.json()).toMatchObject({ code: 'STATUS_NOT_FOUND' });
     expect(ServedStatusStages.storedStages(harness)).toEqual(['todo', 'todo']);
+  });
+});
+
+describe('changing /objectives/status-stages without connections:manage', () => {
+  const denied = new WorkspacePermissionDeniedError().code;
+
+  it('refuses a plain member’s change with 403, storing and announcing nothing, where an owner’s is saved', async () => {
+    const harness = await served.harness();
+    const events: LiveEvent[] = [];
+    harness.liveEvents.subscribe((event) => events.push(event));
+    const change = async (userId: string) =>
+      ServedStatusStages.request({
+        harness,
+        method: 'PUT',
+        userId,
+        body: { ...launchRefinement, stage: 'review' },
+      });
+
+    const refused = await change(linusId);
+
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ code: denied });
+    expect(ServedStatusStages.storedStages(harness)).toEqual(['todo', 'todo']);
+    expect(events).toEqual([]);
+    expect((await change(adaId)).statusCode).toBe(200);
+  });
+
+  it('refuses a plain member’s reset with 403, keeping the chosen stage, where an owner’s is applied', async () => {
+    const harness = await served.harness();
+    await ServedStatusStages.request({
+      harness,
+      method: 'PUT',
+      userId: adaId,
+      body: { ...launchRefinement, stage: 'done' },
+    });
+    const events: LiveEvent[] = [];
+    harness.liveEvents.subscribe((event) => events.push(event));
+    const reset = async (userId: string) =>
+      ServedStatusStages.request({
+        harness,
+        method: 'DELETE',
+        userId,
+        query: launchRefinement,
+      });
+
+    const refused = await reset(linusId);
+
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ code: denied });
+    expect(ServedStatusStages.storedStages(harness)).toEqual(['done', 'done']);
+    expect(events).toEqual([]);
+    expect((await reset(adaId)).statusCode).toBe(200);
+  });
+
+  it('lets a plain member read the statuses', async () => {
+    const harness = await served.harness();
+
+    const response = await ServedStatusStages.request({
+      harness,
+      method: 'GET',
+      userId: linusId,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<Lists>().lists).toHaveLength(1);
   });
 });
 

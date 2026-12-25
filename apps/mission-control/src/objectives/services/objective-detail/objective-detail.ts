@@ -3,11 +3,14 @@ import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
 export interface ObjectiveDetail {
-  /** The description and Engineer of the objective. Rejects with `ObjectiveNotFoundError` when `id` is no initiative or epic of the person's. */
-  read(props: { userId: string; id: string }): Promise<ObjectiveDetailReport>;
+  /** The description and Engineer of the objective. Rejects with `ObjectiveNotFoundError` when `id` is no initiative or epic of the workspace's. */
+  read(props: {
+    workspaceId: string;
+    id: string;
+  }): Promise<ObjectiveDetailReport>;
 }
 
-/** An objective's description and Engineer, read from the connections the person made. */
+/** An objective's description and Engineer, read from the workspace's connections. */
 export class StoredObjectiveDetail implements ObjectiveDetail {
   private readonly reader: Pick<ObjectiveRecordReader, 'detailFor'>;
 
@@ -16,11 +19,11 @@ export class StoredObjectiveDetail implements ObjectiveDetail {
   }
 
   async read(props: {
-    userId: string;
+    workspaceId: string;
     id: string;
   }): Promise<ObjectiveDetailReport> {
     const detail = await this.reader.detailFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
       nodeId: props.id,
     });
     if (detail === null) {
