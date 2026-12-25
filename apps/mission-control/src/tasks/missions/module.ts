@@ -1,7 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import type { WorkspacesModule } from '#src/workspaces/module.ts';
 import type { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
@@ -75,6 +74,7 @@ import {
 import { AgentTaskRouting } from '#src/tasks/services/task-routing/task-routing.ts';
 import { DrizzleBenchSlotsModule } from '#src/tasks/slots/module.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
+import type { WorkspacesModule } from '#src/workspaces/module.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const taskMissionsModulePropsSchema = z.object({

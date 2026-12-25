@@ -6,12 +6,12 @@ import {
 import { z } from 'zod';
 
 import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { ReadyBench } from '#src/tasks/missions/__tests__/support/ready-bench.ts';
 import { StoredTickets } from '#src/tasks/missions/__tests__/support/stored-tickets.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const servedReadinessPropsSchema = z.object({

@@ -32,7 +32,7 @@ import {
 } from '#src/auth/services/keyed-service-principals/keyed-service-principals.ts';
 import type { ServicePrincipals } from '#src/auth/services/service-principals/service-principals.ts';
 
-/** A workspace's service accounts and their keys, which any of its members may manage. Another workspace's account or key is reported as not found. */
+/** A workspace's service accounts and their keys, which any of its members may manage. Another workspace's account or key is reported as not found. A key carries its account's scopes and bench task routes authorize by the caller's principal, so a member who issues a key on a colleague's bench with `bench:tasks` can claim that colleague's tasks queued to it and fetch their run credentials: the agent's Claude token and a GitHub installation token. That holds until tasks are workspace-shared, when this access will be narrowed. */
 export interface ServiceAccounts {
   /** The workspace's accounts with their keys, oldest first. */
   list(props: {
