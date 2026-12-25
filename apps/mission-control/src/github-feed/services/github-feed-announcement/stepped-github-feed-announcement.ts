@@ -1,8 +1,9 @@
-import { DBOS, Error as DbosErrors } from '@dbos-inc/dbos-sdk';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import type { GithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
 import type { SyncOutcome } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { WorkflowCancellation } from '#src/platform/services/workflows/workflow-cancellation.ts';
 
 const steppedGithubFeedAnnouncementPropsSchema = z.object({
   announcement: z.custom<GithubFeedAnnouncement>(),
@@ -30,10 +31,7 @@ export class SteppedGithubFeedAnnouncement implements GithubFeedAnnouncement {
         name: 'githubFeedAnnouncement',
       });
     } catch (error) {
-      if (
-        error instanceof DbosErrors.DBOSWorkflowCancelledError ||
-        error instanceof DbosErrors.DBOSAwaitedWorkflowCancelledError
-      ) {
+      if (WorkflowCancellation.is(error)) {
         throw error;
       }
       DBOS.logger.warn(

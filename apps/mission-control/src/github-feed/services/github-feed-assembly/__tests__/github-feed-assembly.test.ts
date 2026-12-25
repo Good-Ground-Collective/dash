@@ -6,14 +6,14 @@ import {
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { AssembledConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/assembled-connections.ts';
 import {
   CheckedConnections,
-  Connections,
   failingSince,
-} from '#src/github-feed/services/github-feed-assembly/__tests__/support/assembled-connections.ts';
+} from '#src/github-feed/services/github-feed-assembly/__tests__/support/checked-connections.ts';
 import {
   colleaguesId,
-  TwoPeople,
+  TwoPeopleConnections,
 } from '#src/github-feed/services/github-feed-assembly/__tests__/support/two-people-connections.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 
@@ -22,7 +22,7 @@ const asAda = { readerUserId: adaId };
 describe('GithubFeedAssembly', () => {
   it('matches the viewer’s login without regard to case', () => {
     const feed = GithubFeedAssembly.assemble(
-      [Connections.read({ viewerLogin: 'ADA' })],
+      [AssembledConnections.read({ viewerLogin: 'ADA' })],
       asAda,
     );
 
@@ -33,7 +33,7 @@ describe('GithubFeedAssembly', () => {
 
   it('shows no personal groups for a connection never read for anyone', () => {
     const feed = GithubFeedAssembly.assemble(
-      [Connections.read({ viewerLogin: null })],
+      [AssembledConnections.read({ viewerLogin: null })],
       asAda,
     );
 
@@ -47,8 +47,8 @@ describe('GithubFeedAssembly one item seen by several connections', () => {
   it('lists an item two connections both see once, newest first, naming both', () => {
     const feed = GithubFeedAssembly.assemble(
       [
-        Connections.read(),
-        Connections.read({ connectionId: guestId, kind: 'guest' }),
+        AssembledConnections.read(),
+        AssembledConnections.read({ connectionId: guestId, kind: 'guest' }),
       ],
       asAda,
     );
@@ -69,8 +69,8 @@ describe('GithubFeedAssembly one item seen by several connections', () => {
   it('names every connection that saw an item, in every group', () => {
     const feed = GithubFeedAssembly.assemble(
       [
-        Connections.read(),
-        Connections.read({ connectionId: guestId, kind: 'guest' }),
+        AssembledConnections.read(),
+        AssembledConnections.read({ connectionId: guestId, kind: 'guest' }),
       ],
       asAda,
     );
@@ -84,9 +84,9 @@ describe('GithubFeedAssembly one item seen by several connections', () => {
 
 describe('GithubFeedAssembly check rollups', () => {
   it('leaves out a check rollup stored for an older head', () => {
-    const read = Connections.read();
+    const read = AssembledConnections.read();
     const [rollup] = read.records.checkRollups;
-    const stale = Connections.read({
+    const stale = AssembledConnections.read({
       records: {
         ...read.records,
         checkRollups:
@@ -145,7 +145,9 @@ describe('GithubFeedAssembly default branches', () => {
           kind: 'guest',
           lastSyncedAt: '2026-11-26T12:00:00.000Z',
         }),
-        CheckedConnections.read({ lastSyncedAt: '2026-11-26T11:00:00.000Z' }),
+        CheckedConnections.read({
+          lastSyncedAt: '2026-11-26T11:00:00.000Z',
+        }),
       ],
       asAda,
     );
@@ -254,7 +256,7 @@ describe('GithubFeedAssembly pull request checks', () => {
 
 describe('GithubFeedAssembly for a reader who did not make the connection', () => {
   it('shows what the connection read with none of it as theirs', () => {
-    const feed = GithubFeedAssembly.assemble([Connections.read()], {
+    const feed = GithubFeedAssembly.assemble([AssembledConnections.read()], {
       readerUserId: graceId,
     });
 
@@ -272,8 +274,14 @@ describe('GithubFeedAssembly for a reader who did not make the connection', () =
 
 describe('GithubFeedAssembly two people’s connections to one organization', () => {
   it.each([
-    ['their own first', [TwoPeople.readers(), TwoPeople.colleagues()]],
-    ['their own last', [TwoPeople.colleagues(), TwoPeople.readers()]],
+    [
+      'their own first',
+      [TwoPeopleConnections.readers(), TwoPeopleConnections.colleagues()],
+    ],
+    [
+      'their own last',
+      [TwoPeopleConnections.colleagues(), TwoPeopleConnections.readers()],
+    ],
   ])(
     'lists each item once, as the reader’s own connection saw it, with %s',
     (_order, connections) => {
@@ -302,7 +310,7 @@ describe('GithubFeedAssembly two people’s connections to one organization', ()
 
   it('lists each item once for a member with no connection, none of them theirs', () => {
     const feed = GithubFeedAssembly.assemble(
-      [TwoPeople.readers(), TwoPeople.colleagues()],
+      [TwoPeopleConnections.readers(), TwoPeopleConnections.colleagues()],
       { readerUserId: '00000000-0000-4000-8000-0000000000ff' },
     );
 

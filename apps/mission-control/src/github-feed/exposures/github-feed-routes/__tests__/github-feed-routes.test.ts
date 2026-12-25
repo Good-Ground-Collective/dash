@@ -11,6 +11,7 @@ import {
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { TwoGuestTokens } from '#src/github-feed/__tests__/support/guest-feed/two-guest-tokens.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
+import { ColleagueOfGuestToken } from '#src/github-feed/exposures/github-feed-routes/__tests__/support/colleague-of-guest-token.ts';
 import {
   connectionReads,
   connectionWrites,
@@ -19,10 +20,7 @@ import {
   connectionPath,
   unreachable,
 } from '#src/github-feed/exposures/github-feed-routes/__tests__/support/workspace-route-calls.ts';
-import {
-  ColleagueOfGuestToken,
-  WorkspaceRouteRequests,
-} from '#src/github-feed/exposures/github-feed-routes/__tests__/support/workspace-route-requests.ts';
+import { WorkspaceRouteRequests } from '#src/github-feed/exposures/github-feed-routes/__tests__/support/workspace-route-requests.ts';
 import {
   headSha,
   reviewKey,

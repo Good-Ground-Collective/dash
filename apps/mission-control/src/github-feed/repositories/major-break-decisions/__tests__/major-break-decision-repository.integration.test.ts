@@ -21,7 +21,7 @@ import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github
 import {
   asAda,
   raised,
-  Repositories,
+  MajorBreakDecisionFixtures,
   turnedAway,
 } from '#src/github-feed/repositories/major-break-decisions/__tests__/support/major-break-decision-fixtures.ts';
 import { majorBreakDecisionTable } from '#src/github-feed/repositories/major-break-decisions/major-break-decisions-table.ts';
@@ -58,13 +58,13 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMajorBreakDecisionRepository reading',
   () => {
     it('keeps what a read decided and gives it back newest first, with the rule that matched', async () => {
-      const decisions = Repositories.current(store);
-      await Repositories.adaRecord(
+      const decisions = MajorBreakDecisionFixtures.current(store);
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [raised],
         new Date(now.getTime() - 60_000),
       );
-      await Repositories.adaRecord(store, [turnedAway], now);
+      await MajorBreakDecisionFixtures.adaRecord(store, [turnedAway], now);
 
       const listed = await decisions.since({
         ...asAda,
@@ -90,14 +90,14 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMajorBreakDecisionRepository re-deciding',
   () => {
     it('keeps a decision reached again as one row, moving when it was last decided forward and keeping when it was first and the rule it first matched', async () => {
-      const decisions = Repositories.current(store);
-      await Repositories.adaRecord(
+      const decisions = MajorBreakDecisionFixtures.current(store);
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [raised],
         new Date(now.getTime() - 60_000),
       );
 
-      await Repositories.adaRecord(
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [{ ...raised, rule: { repository: '*', pattern: 'ci' } }],
         now,
@@ -116,13 +116,13 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('keeps a run decided differently as another row', async () => {
-      const decisions = Repositories.current(store);
-      await Repositories.adaRecord(
+      const decisions = MajorBreakDecisionFixtures.current(store);
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [{ ...raised, outcome: 'not_raised', reason: 'too_old', rule: null }],
         now,
       );
-      await Repositories.adaRecord(store, [raised], now);
+      await MajorBreakDecisionFixtures.adaRecord(store, [raised], now);
 
       expect(
         await decisions.since({
@@ -138,8 +138,8 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMajorBreakDecisionRepository pruning',
   () => {
     it('deletes the person’s decisions last reached more than 7 days before a write, and no one else’s', async () => {
-      const decisions = Repositories.current(store);
-      await Repositories.adaRecord(
+      const decisions = MajorBreakDecisionFixtures.current(store);
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [raised],
         new Date(now.getTime() - 8 * day),
@@ -151,7 +151,7 @@ describe.skipIf(databaseUrl === null)(
         decidedAt: new Date(now.getTime() - 8 * day),
       });
 
-      await Repositories.adaRecord(store, [turnedAway], now);
+      await MajorBreakDecisionFixtures.adaRecord(store, [turnedAway], now);
 
       const orm = GithubRecordsDatabase.required(store).database.orm;
       const rows = await orm.select().from(majorBreakDecisionTable);
@@ -166,13 +166,13 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMajorBreakDecisionRepository windows',
   () => {
     it('answers only the person’s decisions inside the window, and when the oldest kept one was first reached', async () => {
-      const decisions = Repositories.current(store);
-      await Repositories.adaRecord(
+      const decisions = MajorBreakDecisionFixtures.current(store);
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [raised],
         new Date(now.getTime() - 3 * day),
       );
-      await Repositories.adaRecord(store, [turnedAway], now);
+      await MajorBreakDecisionFixtures.adaRecord(store, [turnedAway], now);
 
       expect(
         await decisions.since({
@@ -199,11 +199,11 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('still deletes decisions last reached more than 7 days before it, so none is reported from before the window', async () => {
-      const decisions = Repositories.current(store);
-      await Repositories.adaRecord(store, [raised], now);
+      const decisions = MajorBreakDecisionFixtures.current(store);
+      await MajorBreakDecisionFixtures.adaRecord(store, [raised], now);
       const later = new Date(now.getTime() + 8 * day);
 
-      await Repositories.adaRecord(store, [], later);
+      await MajorBreakDecisionFixtures.adaRecord(store, [], later);
 
       expect(
         await decisions.since({
@@ -220,18 +220,18 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMajorBreakDecisionRepository windowing on when a decision was first reached',
   () => {
     it('leaves out a decision first reached before the window even though every read since refreshed it, and returns the rest newest first', async () => {
-      const decisions = Repositories.current(store);
-      await Repositories.adaRecord(
+      const decisions = MajorBreakDecisionFixtures.current(store);
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [raised],
         new Date(now.getTime() - 6 * day),
       );
-      await Repositories.adaRecord(
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [turnedAway],
         new Date(now.getTime() - 2 * day),
       );
-      await Repositories.adaRecord(
+      await MajorBreakDecisionFixtures.adaRecord(
         store,
         [
           raised,
@@ -258,7 +258,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMajorBreakDecisionRepository deleting with a connection',
   () => {
     it('goes with the connection', async () => {
-      const decisions = Repositories.current(store);
+      const decisions = MajorBreakDecisionFixtures.current(store);
       await decisions.record({
         userId: adaId,
         connectionId: guestId,
@@ -276,7 +276,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('refuses a decision whose reason contradicts its outcome', async () => {
-      const decisions = Repositories.current(store);
+      const decisions = MajorBreakDecisionFixtures.current(store);
 
       await expect(
         decisions.record({
@@ -297,7 +297,7 @@ describe.skipIf(databaseUrl === null)(
       const database = GithubRecordsDatabase.required(store);
       const colleagues = await database.addGracesConnection();
       const elsewhere = await database.addGracesConnection({ elsewhere: true });
-      const decisions = Repositories.current(store);
+      const decisions = MajorBreakDecisionFixtures.current(store);
       await decisions.record({
         userId: adaId,
         connectionId: elsewhere,

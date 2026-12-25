@@ -52,7 +52,10 @@ describe('ReviewBotEntries.failure', () => {
   it.each([
     [400, /does not allow that as a login/u],
     [403, /Only a workspace owner can change review bots/u],
-    [404, /no longer yours/u],
+    [
+      404,
+      /^This connection is no longer in this workspace\. Reload the page\.$/u,
+    ],
     [500, /could not be saved/u],
     [null, /could not be saved/u],
   ])('words a refusal with status %s', (status, wording) => {

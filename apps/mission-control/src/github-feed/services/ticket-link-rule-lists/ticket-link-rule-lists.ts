@@ -4,7 +4,7 @@ import type {
   TicketLinkRuleDraft,
   TicketLinkRules,
 } from '#src/github-feed/contracts/ticket-link-rule/ticket-link-rule.ts';
-import type { GithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import type { GithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
 import {
   TicketLinkConnectionUnknownError,
@@ -14,7 +14,7 @@ import {
 
 const listsPropsSchema = z.object({
   rules: z.custom<TicketLinkRuleRepository>(),
-  owners: z.custom<GithubConnectionOwnership>(),
+  connections: z.custom<GithubConnectionWorkspaces>(),
 });
 
 /** The ticket link rules of a workspace's GitHub connections. Any other connection is unknown. Every answer is the connection's whole list afterwards. */
@@ -37,12 +37,12 @@ export interface TicketLinkRuleLists {
 
 export class WorkspaceTicketLinkRuleLists implements TicketLinkRuleLists {
   private readonly rules: TicketLinkRuleRepository;
-  private readonly owners: GithubConnectionOwnership;
+  private readonly connections: GithubConnectionWorkspaces;
 
   constructor(props: z.input<typeof listsPropsSchema>) {
     const parsed = listsPropsSchema.parse(props);
     this.rules = parsed.rules;
-    this.owners = parsed.owners;
+    this.connections = parsed.connections;
   }
 
   async read(props: {
@@ -94,7 +94,7 @@ export class WorkspaceTicketLinkRuleLists implements TicketLinkRuleLists {
     workspaceId: string;
     connectionId: string;
   }): Promise<void> {
-    if (!(await this.owners.inWorkspace(props))) {
+    if (!(await this.connections.inWorkspace(props))) {
       throw new TicketLinkConnectionUnknownError({
         connectionId: props.connectionId,
       });

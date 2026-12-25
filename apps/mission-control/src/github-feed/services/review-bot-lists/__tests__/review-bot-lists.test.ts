@@ -6,7 +6,7 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
-import { InMemoryGithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/__tests__/support/in-memory-github-connection-ownership.ts';
+import { InMemoryGithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/__tests__/support/in-memory-github-connection-workspaces.ts';
 import { InMemoryReviewBots } from '#src/github-feed/repositories/review-bots/__tests__/support/in-memory-review-bots.ts';
 import { SeededReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -18,7 +18,7 @@ class Lists {
     );
     return new SeededReviewBotLists({
       bots: new InMemoryReviewBots(),
-      owners: new InMemoryGithubConnectionOwnership({ records }),
+      connections: new InMemoryGithubConnectionWorkspaces({ records }),
       seedLogin: 'seed-review-bot',
     });
   }

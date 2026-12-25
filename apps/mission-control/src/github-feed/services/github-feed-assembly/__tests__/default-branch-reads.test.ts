@@ -7,7 +7,7 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
-import { CheckedConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/assembled-connections.ts';
+import { CheckedConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/checked-connections.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 
 const asAda = { readerUserId: adaId };

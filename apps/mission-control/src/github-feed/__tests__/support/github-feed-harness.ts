@@ -43,9 +43,10 @@ import {
   graceWorkspaceId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { FakeGuestActivityFeed } from '#src/github-feed/__tests__/support/guest-github-support.ts';
+import { MembershipUnknownError } from '#src/github-feed/__tests__/support/memberships/membership-errors.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
 import { InMemoryMajorBreakDecisions } from '#src/github-feed/repositories/major-break-decisions/__tests__/support/in-memory-major-break-decisions.ts';
-import { InMemoryGithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/__tests__/support/in-memory-github-connection-ownership.ts';
+import { InMemoryGithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/__tests__/support/in-memory-github-connection-workspaces.ts';
 import { InMemoryReviewBots } from '#src/github-feed/repositories/review-bots/__tests__/support/in-memory-review-bots.ts';
 import { InMemoryTicketLinkRules } from '#src/github-feed/repositories/ticket-link-rules/__tests__/support/in-memory-ticket-link-rules.ts';
 import { InMemoryReviewSnoozes } from '#src/github-feed/repositories/review-snoozes/__tests__/support/in-memory-review-snoozes.ts';
@@ -138,7 +139,7 @@ export class GithubFeedHarness {
   readonly watchedChecks = new InMemoryWatchedChecks();
   readonly majorBreakDecisions = new InMemoryMajorBreakDecisions();
   readonly reviewSnoozes = new InMemoryReviewSnoozes();
-  readonly connectionOwnership = new InMemoryGithubConnectionOwnership({
+  readonly connectionWorkspaces = new InMemoryGithubConnectionWorkspaces({
     records: this.records,
   });
   readonly reviewBots = new InMemoryReviewBots();
@@ -191,7 +192,7 @@ export class GithubFeedHarness {
       majorBreakDecisions: this.majorBreakDecisions,
       reviewSnoozes: this.reviewSnoozes,
       pullReviewSubmissions: this.reviewSubmissions,
-      connectionOwnership: this.connectionOwnership,
+      connectionWorkspaces: this.connectionWorkspaces,
       reviewBots: this.reviewBots,
       ticketLinkRules: this.ticketLinkRules,
       webhookEvents: this.webhookEvents,
@@ -222,6 +223,10 @@ export class GithubFeedHarness {
         member.userId === props.userId &&
         member.workspaceId === props.workspaceId,
     );
+    if (index === -1) {
+      throw new MembershipUnknownError(props);
+    }
+
     this.members.splice(index, 1);
   }
 

@@ -22,9 +22,9 @@ import {
   DrizzleCheckJobRepository,
 } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import {
-  DrizzleGithubConnectionOwnership,
-  type GithubConnectionOwnership,
-} from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+  DrizzleGithubConnectionWorkspaces,
+  type GithubConnectionWorkspaces,
+} from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import {
   DrizzleMajorBreakDecisionRepository,
@@ -109,7 +109,7 @@ const githubFeedModulePropsSchema = z.object({
   majorBreakDecisions: z.custom<MajorBreakDecisionRepository>(),
   reviewSnoozes: z.custom<ReviewSnoozeRepository>(),
   pullReviewSubmissions: z.custom<PullReviewSubmissionRepository>(),
-  connectionOwnership: z.custom<GithubConnectionOwnership>(),
+  connectionWorkspaces: z.custom<GithubConnectionWorkspaces>(),
   reviewBots: z.custom<ReviewBotRepository>(),
   ticketLinkRules: z.custom<TicketLinkRuleRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
@@ -271,7 +271,7 @@ export class GithubFeedModule
       majorBreakDecisions: new DrizzleMajorBreakDecisionRepository(props),
       reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
       pullReviewSubmissions: new DrizzlePullReviewSubmissionRepository(props),
-      connectionOwnership: new DrizzleGithubConnectionOwnership(props),
+      connectionWorkspaces: new DrizzleGithubConnectionWorkspaces(props),
       reviewBots: new DrizzleReviewBotRepository(props),
       ticketLinkRules: new DrizzleTicketLinkRuleRepository(props),
     };

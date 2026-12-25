@@ -8,8 +8,8 @@ export class SwitchableMembers implements Pick<
   failure: Error | null = null;
   private readonly userIds: readonly string[];
 
-  constructor(userIds: readonly string[]) {
-    this.userIds = userIds;
+  constructor(props: { userIds: readonly string[] }) {
+    this.userIds = props.userIds;
   }
 
   async memberIds(): Promise<string[]> {

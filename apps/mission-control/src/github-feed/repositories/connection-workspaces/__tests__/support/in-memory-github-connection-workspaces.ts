@@ -1,8 +1,8 @@
 import type { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
-import type { GithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import type { GithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 
 /** The workspace of each connection in memory. The connections are the ones `records` holds. */
-export class InMemoryGithubConnectionOwnership implements GithubConnectionOwnership {
+export class InMemoryGithubConnectionWorkspaces implements GithubConnectionWorkspaces {
   private readonly records: InMemoryGithubRecords;
 
   constructor(props: { records: InMemoryGithubRecords }) {

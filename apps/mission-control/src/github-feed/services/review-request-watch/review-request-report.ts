@@ -1,4 +1,4 @@
-import { DBOS, Error as DbosErrors } from '@dbos-inc/dbos-sdk';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import type { GithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
@@ -6,6 +6,7 @@ import {
   IgnoringReviewRequestWatch,
   type ReviewRequestWatch,
 } from '#src/github-feed/services/review-request-watch/review-request-watch.ts';
+import { WorkflowCancellation } from '#src/platform/services/workflows/workflow-cancellation.ts';
 
 const reviewRequestReportPropsSchema = z.object({
   reconcile: z.custom<Pick<GithubReconcile, 'reviewRequestedPullRequestIds'>>(),
@@ -54,10 +55,7 @@ export class SteppedReviewRequestReport implements ReviewRequestReport {
       );
       await this.watch.seen({ ...props, pullRequestNodeIds });
     } catch (error) {
-      if (
-        error instanceof DbosErrors.DBOSWorkflowCancelledError ||
-        error instanceof DbosErrors.DBOSAwaitedWorkflowCancelledError
-      ) {
+      if (WorkflowCancellation.is(error)) {
         throw error;
       }
       DBOS.logger.warn(

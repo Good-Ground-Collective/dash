@@ -165,20 +165,20 @@ export class PullRequestRateLimitedError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. GitHub refused the token the person gave, so they have to replace it. */
+/** Fastify answers with `statusCode` and `code`. GitHub refused the repository's guest token, so it has to be replaced. */
 export class PullRequestGuestTokenRejectedError extends Error {
   override name = 'PullRequestGuestTokenRejectedError';
   readonly statusCode = 403;
   readonly code = 'GUEST_TOKEN_REJECTED';
 
   constructor(props: { cause: unknown }) {
-    super('GitHub no longer accepts the token you gave Dash for this repo', {
+    super('GitHub no longer accepts the guest token for this repo', {
       cause: props.cause,
     });
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. Dash can't open the stored token, so the person has to add it again. */
+/** Fastify answers with `statusCode` and `code`. Dash can't open the stored guest token, so it has to be added again. */
 export class PullRequestGuestTokenUnreadableError extends Error {
   override name = 'PullRequestGuestTokenUnreadableError';
   readonly statusCode = 503;
@@ -186,7 +186,7 @@ export class PullRequestGuestTokenUnreadableError extends Error {
 
   constructor() {
     super(
-      'Dash can no longer read the token you gave for this repo; add it again',
+      'Dash can no longer read the guest token for this repo; it has to be added again',
     );
   }
 }

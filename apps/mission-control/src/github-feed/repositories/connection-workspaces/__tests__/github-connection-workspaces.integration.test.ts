@@ -14,15 +14,15 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
-import { DrizzleGithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import { DrizzleGithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
 
 class Repositories {
-  static current(): DrizzleGithubConnectionOwnership {
-    return new DrizzleGithubConnectionOwnership({
+  static current(): DrizzleGithubConnectionWorkspaces {
+    return new DrizzleGithubConnectionWorkspaces({
       database: GithubRecordsDatabase.required(store).database,
     });
   }
@@ -32,7 +32,7 @@ beforeAll(async () => {
   if (databaseUrl !== null) {
     store = await GithubRecordsDatabase.open({
       serverUrl: databaseUrl,
-      name: 'dash_test_connection_ownership',
+      name: 'dash_test_connection_workspaces',
     });
   }
 });
@@ -47,16 +47,16 @@ afterAll(async () => {
 });
 
 describe.skipIf(databaseUrl === null)(
-  'DrizzleGithubConnectionOwnership',
+  'DrizzleGithubConnectionWorkspaces',
   () => {
     it('says a connection of the workspace is in it, owned or guest, whoever made it', async () => {
       const graces =
         await GithubRecordsDatabase.required(store).addGracesConnection();
-      const ownership = Repositories.current();
+      const connectionWorkspaces = Repositories.current();
 
       for (const connectionId of [ownedId, guestId, graces]) {
         expect(
-          await ownership.inWorkspace({
+          await connectionWorkspaces.inWorkspace({
             connectionId,
             workspaceId: foundingWorkspaceId,
           }),
@@ -68,16 +68,16 @@ describe.skipIf(databaseUrl === null)(
       const elsewhere = await GithubRecordsDatabase.required(
         store,
       ).addGracesConnection({ elsewhere: true });
-      const ownership = Repositories.current();
+      const connectionWorkspaces = Repositories.current();
 
       expect(
-        await ownership.inWorkspace({
+        await connectionWorkspaces.inWorkspace({
           connectionId: ownedId,
           workspaceId: graceWorkspaceId,
         }),
       ).toBe(false);
       expect(
-        await ownership.inWorkspace({
+        await connectionWorkspaces.inWorkspace({
           connectionId: elsewhere,
           workspaceId: foundingWorkspaceId,
         }),

@@ -29,14 +29,14 @@ export const turnedAway: MajorBreakDecision = {
 
 export const asAda = { workspaceId: foundingWorkspaceId, userId: adaId };
 
-export class Repositories {
+export class MajorBreakDecisionFixtures {
   /** Ada's read of her owned connection, deciding `decisions` at `decidedAt`. */
   static adaRecord(
     store: GithubRecordsDatabase | undefined,
     decisions: readonly MajorBreakDecision[],
     decidedAt: Date,
   ): Promise<void> {
-    return Repositories.current(store).record({
+    return MajorBreakDecisionFixtures.current(store).record({
       userId: adaId,
       connectionId: ownedId,
       decisions,

@@ -27,7 +27,7 @@ export class GithubFeedRoutes {
   static for(props: GithubFeedRoutesProps): RouteSet[] {
     const reviewBots = new SeededReviewBotLists({
       bots: props.reviewBots,
-      owners: props.connectionOwnership,
+      connections: props.connectionWorkspaces,
       seedLogin: props.reviewBotLogin,
     });
     return [
@@ -54,7 +54,7 @@ export class GithubFeedRoutes {
       new TicketLinkRuleRoutes({
         lists: new WorkspaceTicketLinkRuleLists({
           rules: props.ticketLinkRules,
-          owners: props.connectionOwnership,
+          connections: props.connectionWorkspaces,
         }),
         access,
       }),

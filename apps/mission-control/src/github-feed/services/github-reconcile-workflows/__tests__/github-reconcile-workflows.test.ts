@@ -75,7 +75,7 @@ const syncRequests = new RecordedGithubSyncRequests({
 });
 const liveEvents = new InProcessLiveEvents();
 const announced: LiveEvent[] = [];
-const members = new SwitchableMembers([adaId, graceId]);
+const members = new SwitchableMembers({ userIds: [adaId, graceId] });
 liveEvents.subscribe((event) => announced.push(event));
 const workflows = new GithubReconcileWorkflows({
   reconcile,

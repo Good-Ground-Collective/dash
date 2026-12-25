@@ -193,7 +193,7 @@ describe('CachedPullDetailsReader forgetting during a read', () => {
     });
 
     const inFlight = reader.read({
-      workspaceId: 'ada',
+      workspaceId: 'adasWorkspace',
       userId: 'ada',
       id: 'PR_1',
     });
@@ -203,7 +203,11 @@ describe('CachedPullDetailsReader forgetting during a read', () => {
     cache.forget({ id: 'PR_1' });
     owned.gate.resolve();
     await inFlight;
-    await reader.read({ workspaceId: 'ada', userId: 'ada', id: 'PR_1' });
+    await reader.read({
+      workspaceId: 'adasWorkspace',
+      userId: 'ada',
+      id: 'PR_1',
+    });
 
     expect(owned.queries).toHaveLength(2);
   });

@@ -47,7 +47,7 @@ export interface ReviewPickWorkflows {
     workspaceId: string;
     nodeIds: readonly string[];
   }): Promise<void>;
-  /** Starts a new run for the pull request at `headSha`, unless one of the same workspace for that head is already waiting in the queue, and then the person is told when that run ends too. */
+  /** Starts a new run for the pull request at `headSha`, unless one of the same workspace for that head is already waiting in the queue, and then the person is told when that run ends too. Runs are shared only within a workspace, because a run reads the diff through its workspace's connections and tells every requester its outcome, including failure, which need not hold for another workspace. */
   rerun(props: {
     userId: string;
     workspaceId: string;

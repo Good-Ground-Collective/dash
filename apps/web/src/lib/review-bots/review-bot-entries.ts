@@ -44,7 +44,7 @@ export class ReviewBotEntries {
       return 'Only a workspace owner can change review bots.';
     }
     if (status === 404) {
-      return 'This connection is no longer yours to change. Reload the page.';
+      return 'This connection is no longer in this workspace. Reload the page.';
     }
     return 'Review bots could not be saved. Try again in a moment.';
   }

@@ -5,27 +5,27 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
-import { Connections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/assembled-connections.ts';
+import { AssembledConnections } from '#src/github-feed/services/github-feed-assembly/__tests__/support/assembled-connections.ts';
 
 /** Sorts before the reader's own connection id. */
 export const colleaguesId = '00000000-0000-4000-8000-000000000001';
 
 /** Two guest connections to one organization: Ada's, and a colleague's whose copy of every item is told apart by its wording. */
-export class TwoPeople {
+export class TwoPeopleConnections {
   static readers(): ConnectionRecords {
-    return Connections.read({
+    return AssembledConnections.read({
       connectionId: guestId,
       kind: 'guest',
       lastSyncedAt: '2026-11-26T11:00:00.000Z',
-      records: TwoPeople.records(),
+      records: TwoPeopleConnections.records(),
     });
   }
 
   /** Synced later than Ada's. */
   static colleagues(): ConnectionRecords {
-    const records = TwoPeople.records();
+    const records = TwoPeopleConnections.records();
     const theirs = (text: string) => `${text} theirs`;
-    return Connections.read({
+    return AssembledConnections.read({
       connectionId: colleaguesId,
       kind: 'guest',
       connectedBy: graceId,
