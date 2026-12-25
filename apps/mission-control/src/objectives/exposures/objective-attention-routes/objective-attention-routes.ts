@@ -24,7 +24,9 @@ const objectiveAttentionRoutesPropsSchema = z.object({
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
-/** `GET /objectives/:id/attention`, what is stuck in an objective of the person's active workspace. */
+/**
+ * `GET /objectives/:id/attention`, what is stuck in an objective of the person's active workspace.
+ */
 export class ObjectiveAttentionRoutes {
   private readonly attention: ObjectiveAttention;
   private readonly members: SignedInMember;

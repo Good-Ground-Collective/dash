@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import type { EpicIssueProps } from '#src/__tests__/support/epic-nodes/epic-issue-props.ts';
-import { TrackerStatusNodes } from '#src/__tests__/support/tracker-status-nodes.ts';
+import {
+  type ProjectItemStatus,
+  TrackerStatusNodes,
+} from '#src/__tests__/support/tracker-status-nodes.ts';
 import type {
   GithubBody,
   GithubJson,
@@ -65,7 +68,7 @@ export class TrackerNodes {
     number: number;
     state?: 'OPEN' | 'CLOSED';
     stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
-    projectStatus?: { projectNumber: number; name: string };
+    projectStatus?: ProjectItemStatus;
     labels?: string[];
     updatedAt?: string;
     comment?: string;

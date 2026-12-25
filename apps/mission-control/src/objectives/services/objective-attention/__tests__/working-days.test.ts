@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { WorkingDays } from '#src/objectives/services/objective-attention/working-days.ts';
 
-/** 2026-11-20 is a Friday. */
 class Span {
   static workingDays(from: string, to: string, timeZone = 'UTC'): number {
     return WorkingDays.between({

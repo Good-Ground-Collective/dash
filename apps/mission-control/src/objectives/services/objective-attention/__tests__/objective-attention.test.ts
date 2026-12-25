@@ -34,7 +34,11 @@ class StoredAttention {
     });
   }
 
-  static async of(tickets: Ticket[], truncated = false) {
+  static async of(
+    tickets: Ticket[],
+    truncated = false,
+    timeZones = new InMemoryViewerTimeZones(),
+  ) {
     const records = new InMemoryObjectiveRecords().add(
       ObjectivesFixtures.target(),
     );
@@ -52,7 +56,7 @@ class StoredAttention {
       reader: records,
       overlayRepository: new InMemoryObjectiveOverlays(),
       dependencies: records,
-      timeZones: new InMemoryViewerTimeZones(),
+      timeZones,
     });
     return (id: string, workspaceId = foundingWorkspaceId) =>
       attention.read({ userId: adaId, workspaceId, id, now: fixedNow });
@@ -99,6 +103,21 @@ describe('StoredObjectiveAttention', () => {
     ]);
     expect((await read('E1')).incomplete).toEqual([
       { epicId: 'E1', epicTitle: 'Epic E1', read: 1, total: null },
+    ]);
+  });
+
+  it('judges a due date by the day where the reading person is', async () => {
+    const dueToday = [
+      StoredAttention.ticket('T1', 'E1', { dueDate: '2026-11-26' }),
+    ];
+    const zones = new InMemoryViewerTimeZones();
+    zones.zones.set(adaId, 'Pacific/Kiritimati');
+    const unplaced = await StoredAttention.of(dueToday);
+    const ahead = await StoredAttention.of(dueToday, false, zones);
+
+    expect((await unplaced('E1')).items).toEqual([]);
+    expect((await ahead('E1')).items.map(({ reasons }) => reasons)).toEqual([
+      [{ kind: 'overdue', dueDate: '2026-11-26', days: 1 }],
     ]);
   });
 

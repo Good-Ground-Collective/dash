@@ -132,9 +132,10 @@ const objectivesModulePropsSchema = z.object({
  * Jira site through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay
  * beside them, a read after each webhook that reports a changed ticket, and `GET /objectives` and
  * `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`,
- * `GET /objectives/:id/detail`, `GET /objectives/:id/attention`, the resolve route for orphaned overlays, and `GET`/`PUT
- * /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE
- * /objectives/status-stages` for the stages a workspace gives its trackers' statuses, `GET`/`PUT`/
+ * `GET /objectives/:id/detail`, `GET /objectives/:id/attention`, the resolve route for orphaned
+ * overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and
+ * `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a workspace gives its trackers'
+ * statuses, `GET`/`PUT`/
  * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
  * and Jira space, and `GET /objectives/field-mapping/fields` for the fields a tracker offers to
  * map.
@@ -264,10 +265,10 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * each person's time zone, the orphaned overlays, each person's chosen filter, the stages chosen for statuses and the
-   * priority and due date mapping. It reads the artifacts, comments and questions of the person's
-   * agents from the same database, with thumbnails served from `config`'s artifact origin when
-   * there is one.
+   * each person's time zone, the orphaned overlays, each person's chosen filter, the stages chosen
+   * for statuses and the priority and due date mapping. It reads the artifacts, comments and
+   * questions of the person's agents from the same database, with thumbnails served from `config`'s
+   * artifact origin when there is one.
    */
   static storedIn(props: {
     database: Database;
