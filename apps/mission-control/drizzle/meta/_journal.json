@@ -813,6 +813,13 @@
       "when": 1798222112326,
       "tag": "0118_connection_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798223406123,
+      "tag": "0119_workspace_invite",
+      "breakpoints": true
     }
   ]
 }

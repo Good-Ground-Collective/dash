@@ -4,6 +4,7 @@ import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { InviteManagementCases } from '#src/workspaces/__tests__/support/invites/invite-management-cases.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -17,6 +18,7 @@ class GuardedRoute {
   async start(): Promise<void> {
     const { authorization } = new WorkspacesModule({
       workspaces: this.accounts.workspaces,
+      invites: this.accounts.invites,
       identity: this.accounts.auth.identity,
     });
     this.app = await new HttpServer({
@@ -79,4 +81,8 @@ describe('a route guarded by a workspace permission', () => {
       body: { code: 'WORKSPACE_PERMISSION_DENIED' },
     });
   });
+});
+
+describe('a workspace’s invite links', () => {
+  InviteManagementCases.define();
 });
