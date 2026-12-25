@@ -7,6 +7,7 @@
  */
 export interface MentionTarget {
   connectionId: string;
+  workspaceId: string;
   provider: 'github' | 'jira';
   connectedBy: string;
   handle: string;

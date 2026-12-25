@@ -21,18 +21,23 @@ const checkingMentionVerdictReviewPropsSchema = z.object({
 });
 
 export interface MentionVerdictReview {
-  /** What the classifier judged of the person's mentions, newest first, shown or not, so they can check the filter. */
-  filtered(props: { userId: string }): Promise<FilteredMention[]>;
-  /** Records the person's decision on one of their mentions and brings Needs you in line with it at once. It is kept when the mention is judged again after an edit. Throws `MentionNotFoundError` when they hold no such judged mention. */
+  /** What the classifier judged of the person's mentions in the workspace, newest first, shown or not, so they can check the filter. */
+  filtered(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<FilteredMention[]>;
+  /** Records the person's decision on one of their mentions in the workspace and brings Needs you in line with it at once. It is kept when the mention is judged again after an edit. Throws `MentionNotFoundError` when they hold no such judged mention there. */
   choose(props: {
     userId: string;
+    workspaceId: string;
     mentionId: string;
     decision: MentionVerdictOverride;
     now: Date;
   }): Promise<FilteredMention>;
-  /** What the Dismiss on a Needs you mention does: applies the same Hide as `choose` to the person's mention the item was raised for, so the item is closed and stays closed when the mention is judged again. Throws `MentionNotFoundError` when they hold no such judged mention. */
+  /** What the Dismiss on a Needs you mention does: applies the same Hide as `choose` to the person's mention in the workspace that the item was raised for, so the item is closed and stays closed when the mention is judged again. Throws `MentionNotFoundError` when they hold no such judged mention there. */
   dismiss(props: {
     userId: string;
+    workspaceId: string;
     provider: StoredMention['provider'];
     externalId: string;
     now: Date;
@@ -55,9 +60,13 @@ export class CheckingMentionVerdictReview implements MentionVerdictReview {
     this.mentions = parsed.mentions;
   }
 
-  async filtered(props: { userId: string }): Promise<FilteredMention[]> {
+  async filtered(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<FilteredMention[]> {
     const judged = await this.verdicts.recent({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       limit: mentionClassificationLimits.filteredListSize,
     });
     return judged.map((entry) => CheckingMentionVerdictReview.shownAs(entry));
@@ -65,12 +74,14 @@ export class CheckingMentionVerdictReview implements MentionVerdictReview {
 
   async choose(props: {
     userId: string;
+    workspaceId: string;
     mentionId: string;
     decision: MentionVerdictOverride;
     now: Date;
   }): Promise<FilteredMention> {
     const judged = await this.verdicts.override({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       mentionId: props.mentionId,
       override: props.decision,
       at: props.now,
@@ -84,12 +95,14 @@ export class CheckingMentionVerdictReview implements MentionVerdictReview {
 
   async dismiss(props: {
     userId: string;
+    workspaceId: string;
     provider: StoredMention['provider'];
     externalId: string;
     now: Date;
   }): Promise<FilteredMention> {
     const mention = await this.mentions.heldBy({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       provider: props.provider,
       externalId: props.externalId,
     });
@@ -98,6 +111,7 @@ export class CheckingMentionVerdictReview implements MentionVerdictReview {
     }
     return this.choose({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       mentionId: mention.id,
       decision: 'hide',
       now: props.now,

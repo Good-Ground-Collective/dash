@@ -238,7 +238,7 @@ const mentions = MentionsModule.on({
   connections: connectionRepository,
   webhookEvents,
   attention: NeedsYouMentionAttention.on({ database, liveEvents }),
-  identity: auth.identity,
+  ...workspaces.guards(),
   settings: config.mentions,
 });
 

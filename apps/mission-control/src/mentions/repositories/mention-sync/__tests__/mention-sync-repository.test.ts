@@ -13,6 +13,7 @@ import {
   mentionConnections,
   mentionPeople,
 } from '#src/mentions/__tests__/support/mentions-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: MentionsDatabase | undefined;
@@ -66,6 +67,7 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
     expect(listed).toEqual([
       {
         connectionId: mentionConnections.jiraSite,
+        workspaceId: foundingWorkspaceId,
         provider: 'jira',
         connectedBy: mentionPeople.ada,
         handle: 'acct-ada',
@@ -75,6 +77,7 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
       },
       {
         connectionId: mentionConnections.githubGuest,
+        workspaceId: foundingWorkspaceId,
         provider: 'github',
         connectedBy: mentionPeople.ada,
         handle: 'ada-example',
@@ -228,6 +231,61 @@ describe.skipIf(databaseUrl === null)(
         lastSyncedAt: null,
         windowStartedAt: null,
       });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionSyncRepository workspaces',
+  () => {
+    it('names each target the workspace of its connection', async () => {
+      const database = MentionsDatabase.required(store);
+      const workspaceId = await database.addWorkspace({
+        memberOf: mentionPeople.grace,
+      });
+      await database.addJiraSite({
+        id: mentionConnections.graceJiraSite,
+        workspaceId,
+        connectedBy: mentionPeople.grace,
+        accountId: 'acct-grace',
+      });
+
+      expect(
+        await database.targets.targets({
+          connectionId: mentionConnections.graceJiraSite,
+          providers: ['jira'],
+          limit: 1,
+        }),
+      ).toMatchObject([{ workspaceId }]);
+    });
+
+    it('passes over a connection whose connector has left its workspace, before the cap is applied', async () => {
+      const database = MentionsDatabase.required(store);
+      await database.addJiraSite({
+        id: mentionConnections.graceJiraSite,
+        connectedBy: mentionPeople.grace,
+        accountId: 'acct-grace',
+      });
+      await database.targets.recordSkip({
+        connectionId: mentionConnections.graceJiraSite,
+        attemptedAt: later,
+      });
+
+      await database.addWorkspace({ memberOf: mentionPeople.ada, only: true });
+
+      expect(
+        await database.targets.targets({
+          providers: ['github', 'jira'],
+          limit: 1,
+        }),
+      ).toMatchObject([{ connectionId: mentionConnections.graceJiraSite }]);
+      expect(
+        await database.targets.targets({
+          connectionId: mentionConnections.githubGuest,
+          providers: ['github', 'jira'],
+          limit: 1,
+        }),
+      ).toEqual([]);
     });
   },
 );

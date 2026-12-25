@@ -12,36 +12,44 @@ const drizzleMentionRepositoryPropsSchema = z.object({
 });
 
 export interface MentionRepository {
-  /** Keeps each mention for the person once per provider and id. One already held is overwritten with the new text and moment when its text changed, as an edit does, and is no longer marked classified. The row is deleted instead (see `forget`) when a later version no longer names the person. Answers how many were new. */
+  /** Keeps each mention for the person once per workspace, provider and id. One already held is overwritten with the new text and moment when its text changed, as an edit does, and is no longer marked classified. The row is deleted instead (see `forget`) when a later version no longer names the person. Answers how many were new. */
   store(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string | null;
     mentions: readonly Mention[];
   }): Promise<number>;
-  /** Deletes what the person holds under those ids, because a later version of each no longer names them. Answers the ids that were held and are gone. Whatever was built from those mentions can be closed too. */
+  /** Deletes what the person holds in the workspace under those ids, because a later version of each no longer names them. Answers the ids that were held and are gone. Whatever was built from those mentions can be closed too. */
   forget(props: {
     userId: string;
+    workspaceId: string;
     provider: Mention['provider'];
     externalIds: readonly string[];
   }): Promise<string[]>;
-  /** Who holds a stored mention under any of these provider ids, and under which id. */
+  /** Who holds a mention stored in the workspace under any of these provider ids, and under which id. */
   holders(props: {
+    workspaceId: string;
     provider: Mention['provider'];
     externalIds: readonly string[];
   }): Promise<{ userId: string; externalId: string }[]>;
-  /** What the person holds, newest first. */
-  forUser(props: { userId: string }): Promise<StoredMention[]>;
+  /** What the person holds in the workspace, newest first. */
+  forUser(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<StoredMention[]>;
   /** The mention with this id, or `null` when there is none. */
   find(props: { id: string }): Promise<StoredMention | null>;
-  /** The mention the person holds under the provider's id, or `null` when they hold none. */
+  /** The mention the person holds in the workspace under the provider's id, or `null` when they hold none. */
   heldBy(props: {
     userId: string;
+    workspaceId: string;
     provider: Mention['provider'];
     externalId: string;
   }): Promise<StoredMention | null>;
-  /** The text of the latest earlier mention the person holds on the same issue, pull request or ticket. It is not necessarily the previous comment in the thread, since comments that did not name the person are not stored, but it is the closest context there is. `null` when they hold none. */
+  /** The text of the latest earlier mention the person holds in the workspace on the same issue, pull request or ticket. It is not necessarily the previous comment in the thread, since comments that did not name the person are not stored, but it is the closest context there is. `null` when they hold none. */
   earlierOnSubject(props: {
     userId: string;
+    workspaceId: string;
     subject: string;
     before: Date;
     excluding: string;
@@ -59,6 +67,7 @@ export class DrizzleMentionRepository implements MentionRepository {
 
   async store(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string | null;
     mentions: readonly Mention[];
   }): Promise<number> {
@@ -76,6 +85,7 @@ export class DrizzleMentionRepository implements MentionRepository {
       .values(
         [...latest.values()].map((mention) => ({
           userId: props.userId,
+          workspaceId: props.workspaceId,
           connectionId: props.connectionId,
           provider: mention.provider,
           externalId: mention.externalId,
@@ -91,6 +101,7 @@ export class DrizzleMentionRepository implements MentionRepository {
       )
       .onConflictDoUpdate({
         target: [
+          mentionTable.workspaceId,
           mentionTable.userId,
           mentionTable.provider,
           mentionTable.externalId,
@@ -112,6 +123,7 @@ export class DrizzleMentionRepository implements MentionRepository {
 
   async forget(props: {
     userId: string;
+    workspaceId: string;
     provider: Mention['provider'];
     externalIds: readonly string[];
   }): Promise<string[]> {
@@ -122,6 +134,7 @@ export class DrizzleMentionRepository implements MentionRepository {
       .delete(mentionTable)
       .where(
         and(
+          eq(mentionTable.workspaceId, props.workspaceId),
           eq(mentionTable.userId, props.userId),
           eq(mentionTable.provider, props.provider),
           inArray(mentionTable.externalId, [...props.externalIds]),
@@ -132,6 +145,7 @@ export class DrizzleMentionRepository implements MentionRepository {
   }
 
   async holders(props: {
+    workspaceId: string;
     provider: Mention['provider'];
     externalIds: readonly string[];
   }): Promise<{ userId: string; externalId: string }[]> {
@@ -146,6 +160,7 @@ export class DrizzleMentionRepository implements MentionRepository {
       .from(mentionTable)
       .where(
         and(
+          eq(mentionTable.workspaceId, props.workspaceId),
           eq(mentionTable.provider, props.provider),
           inArray(mentionTable.externalId, [...props.externalIds]),
         ),
@@ -162,6 +177,7 @@ export class DrizzleMentionRepository implements MentionRepository {
 
   async heldBy(props: {
     userId: string;
+    workspaceId: string;
     provider: Mention['provider'];
     externalId: string;
   }): Promise<StoredMention | null> {
@@ -170,6 +186,7 @@ export class DrizzleMentionRepository implements MentionRepository {
       .from(mentionTable)
       .where(
         and(
+          eq(mentionTable.workspaceId, props.workspaceId),
           eq(mentionTable.userId, props.userId),
           eq(mentionTable.provider, props.provider),
           eq(mentionTable.externalId, props.externalId),
@@ -180,6 +197,7 @@ export class DrizzleMentionRepository implements MentionRepository {
 
   async earlierOnSubject(props: {
     userId: string;
+    workspaceId: string;
     subject: string;
     before: Date;
     excluding: string;
@@ -189,6 +207,7 @@ export class DrizzleMentionRepository implements MentionRepository {
       .from(mentionTable)
       .where(
         and(
+          eq(mentionTable.workspaceId, props.workspaceId),
           eq(mentionTable.userId, props.userId),
           eq(mentionTable.subject, props.subject),
           lt(mentionTable.mentionedAt, props.before),
@@ -213,11 +232,19 @@ export class DrizzleMentionRepository implements MentionRepository {
       );
   }
 
-  async forUser(props: { userId: string }): Promise<StoredMention[]> {
+  async forUser(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<StoredMention[]> {
     const rows = await this.database.orm
       .select()
       .from(mentionTable)
-      .where(eq(mentionTable.userId, props.userId))
+      .where(
+        and(
+          eq(mentionTable.workspaceId, props.workspaceId),
+          eq(mentionTable.userId, props.userId),
+        ),
+      )
       .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id));
     return rows.map((row) => MentionRows.stored(row));
   }

@@ -4,7 +4,10 @@ import {
   ClassificationRig,
   classifiedAt,
 } from '#src/mentions/__tests__/support/classification/classification-rig.ts';
-import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+import {
+  ada,
+  SyntheticMentions,
+} from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 
 class Times {
   /** A moment after the rig's judging time. */
@@ -134,5 +137,26 @@ describe('ClassifierMentionJudge when a call fails', () => {
 
     expect(rig.attention.open).toHaveLength(1);
     expect(await rig.pending()).toEqual([]);
+  });
+});
+
+describe('ClassifierMentionJudge across workspaces', () => {
+  it('sends no earlier text of another workspace as context', async () => {
+    const rig = new ClassificationRig();
+    rig.classifier.answer({ actionable: 0.1, urgency: 1 });
+    await rig.collect(
+      SyntheticMentions.github({
+        externalId: 'earlier',
+        text: '@ada-example the secret plan',
+        createdAt: '2026-12-01T09:00:00.000Z',
+      }),
+      '00000000-0000-4000-8000-0000000000b0',
+    );
+    const mention = await rig.collect();
+
+    await rig.classify(mention.id);
+
+    expect(rig.classifier.inputs).toHaveLength(1);
+    expect(rig.classifier.inputs[0]).not.toContain('secret plan');
   });
 });
