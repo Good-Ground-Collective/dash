@@ -1,4 +1,4 @@
-import type { Ticket } from '@dash/integrations-core';
+import type { Priority, Ticket } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { SeenPriorityValue } from '#src/objectives/contracts/field-mapping.ts';
@@ -7,8 +7,12 @@ import type {
   TicketRecord,
 } from '#src/objectives/contracts/objective-records.ts';
 import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
+import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
 import type { FieldMappingRepository } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
-import type { FieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
+import type {
+  FieldMappingResolver,
+  ScopeFields,
+} from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import type { Transaction } from '#src/platform/services/database/database.ts';
 
 const storedTicketPriorityMappingPropsSchema = z.object({
@@ -54,24 +58,43 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
       values: StoredTicketPriorityMapping.seen(props.tickets),
       transaction,
     });
+
     const fieldsOf = await this.resolver.for(props);
-    const rawRead = new Set(
-      props.tickets
-        .filter(({ priorityFieldId }) => priorityFieldId !== undefined)
-        .map(({ externalId }) => externalId),
+    const readFrom = new Map(
+      props.tickets.map((ticket) => [
+        ticket.externalId,
+        ticket.priorityFieldId,
+      ]),
     );
+
     const mapped = (ticket: TicketRecord): TicketRecord => {
       const scope = FieldMappingScopes.spaceKeyOf(ticket.url);
-      if (!rawRead.has(ticket.nodeId) || scope === undefined) {
+      const fieldId = readFrom.get(ticket.nodeId);
+      if (fieldId === undefined || scope === undefined) {
         return ticket;
       }
-      const priority =
-        ticket.priorityRaw === null
-          ? null
-          : fieldsOf(scope).priorityOf(ticket.priorityRaw);
+      const priority = StoredTicketPriorityMapping.priorityOf({
+        raw: ticket.priorityRaw,
+        fieldId,
+        fields: fieldsOf(scope),
+      });
       return { ...ticket, priority };
     };
     return { ...records, tickets: records.tickets.map(mapped) };
+  }
+
+  /** A value of a field the space no longer reads takes the default rule, never its overrides. */
+  private static priorityOf(props: {
+    raw: string | null;
+    fieldId: string;
+    fields: ScopeFields;
+  }): Priority | null {
+    if (props.raw === null) {
+      return null;
+    }
+    return props.fieldId === props.fields.priorityField?.id
+      ? props.fields.priorityOf(props.raw)
+      : PriorityDefaults.of(props.raw);
   }
 
   private static seen(tickets: readonly Ticket[]): SeenPriorityValue[] {

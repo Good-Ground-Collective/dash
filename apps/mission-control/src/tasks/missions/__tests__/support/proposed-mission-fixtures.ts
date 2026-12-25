@@ -30,6 +30,7 @@ export class ProposedMissionFixtures {
       assignees: [],
       dueDate: null,
       priorityRaw: null,
+      priorityFieldId: null,
       ...changes,
     };
   }

@@ -135,6 +135,7 @@ describe('TrackerRecords ticket due date and priority value', () => {
           position: 0,
           dueDate: '2026-12-31',
           priorityRaw: 'Sev 1',
+          priorityFieldId: 'customfield_1',
         }),
         ticket({ externalId: 'T2', epicId: 'E1', position: 1 }),
       ],
@@ -143,10 +144,14 @@ describe('TrackerRecords ticket due date and priority value', () => {
     });
 
     expect(
-      tickets.map(({ dueDate, priorityRaw }) => [dueDate, priorityRaw]),
+      tickets.map(({ dueDate, priorityRaw, priorityFieldId }) => [
+        dueDate,
+        priorityRaw,
+        priorityFieldId,
+      ]),
     ).toEqual([
-      ['2026-12-31', 'Sev 1'],
-      [null, null],
+      ['2026-12-31', 'Sev 1', 'customfield_1'],
+      [null, null, null],
     ]);
   });
 });

@@ -1,21 +1,30 @@
+import { z } from 'zod';
+
 import { jiraSiteId } from '#src/objectives/__tests__/support/jira-reconciling.ts';
+import {
+  jiraSeverity,
+  nbnd,
+} from '#src/objectives/__tests__/support/field-mappings/jira-severity.ts';
 import {
   adaId,
   fixedNow,
   ObjectivesFixtures,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import {
-  nbnd,
-  type StoredFieldMappings,
-} from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
+import type { StoredFieldMappings } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
-const severity = { id: 'customfield_1', name: 'Severity' };
+const storedSeveritiesPropsSchema = z.object({
+  stored: z.custom<StoredFieldMappings>(),
+});
+
+const readPropsSchema = z.object({
+  held: z.object({ fieldId: z.string(), rawValue: z.string() }).optional(),
+});
 
 export const sevOne = {
   ...nbnd,
   setting: 'value' as const,
-  fieldId: severity.id,
+  fieldId: jiraSeverity.id,
   rawValue: 'Sev 1',
 };
 
@@ -23,18 +32,24 @@ export const sevOne = {
 export class StoredSeverities {
   private readonly stored: StoredFieldMappings;
 
-  constructor(props: { stored: StoredFieldMappings }) {
-    this.stored = props.stored;
+  constructor(props: z.input<typeof storedSeveritiesPropsSchema>) {
+    this.stored = storedSeveritiesPropsSchema.parse(props).stored;
   }
 
-  /** A read of NBND and FRT tickets holding Severity values, and NBND's values recorded. */
-  async read(): Promise<void> {
+  /**
+   * A read of NBND and FRT tickets holding Severity values, and NBND's values recorded. With
+   * `held`, every ticket holds that one value of that field instead.
+   */
+  async read(props: z.input<typeof readPropsSchema> = {}): Promise<void> {
+    const { held } = readPropsSchema.parse(props);
     const { epic, ticket } = ObjectivesFixtures;
+    const fieldId = held?.fieldId ?? jiraSeverity.id;
     const values = [
       ['NBND-1', 'Sev 1'],
       ['NBND-2', 'Sev 2'],
       ['FRT-7', 'Sev 1'],
-    ];
+      ['NBND-3', 'Urgent'],
+    ].map(([key = '', rawValue = '']) => [key, held?.rawValue ?? rawValue]);
     await this.stored.database.writer.replace({
       connectionId: jiraSiteId,
       records: TrackerRecords.from({
@@ -48,6 +63,7 @@ export class StoredSeverities {
             url: `https://acme.atlassian.net/browse/${key}`,
             dueDate: '2026-12-31',
             priorityRaw,
+            priorityFieldId: fieldId,
           }),
         ),
         activity: [],
@@ -59,21 +75,25 @@ export class StoredSeverities {
     });
     await this.stored.repository().recordSeen({
       connectionId: jiraSiteId,
-      values: ['Sev 1', 'Sev 2'].map((rawValue) => ({
-        scopeNodeId: 'NBND',
-        fieldId: severity.id,
-        rawValue,
-      })),
+      values: [...new Set(values.map(([, rawValue = '']) => rawValue))].map(
+        (rawValue) => ({ scopeNodeId: nbnd.scopeNodeId, fieldId, rawValue }),
+      ),
     });
   }
 
-  async choose(): Promise<void> {
+  /** Ada maps NBND's priority to `field`, the Severity field unless another is given. */
+  async choose(field = jiraSeverity): Promise<void> {
     await this.stored.repository().setChoice({
       ...nbnd,
       setting: 'field',
       kind: 'priority',
-      field: severity,
+      field,
     });
+  }
+
+  /** The priority of each stored ticket of the site, in the order of `tickets`. */
+  async priorities() {
+    return (await this.tickets()).map(([, priority]) => priority);
   }
 
   /** Each stored ticket of the site with its priority, raw value and due date. */

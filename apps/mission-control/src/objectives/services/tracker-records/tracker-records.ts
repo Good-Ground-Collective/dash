@@ -132,6 +132,7 @@ export class TrackerRecords {
       priority: ticket.priority,
       dueDate: ticket.dueDate,
       priorityRaw: ticket.priorityRaw ?? null,
+      priorityFieldId: ticket.priorityFieldId ?? null,
       lastActivityAt: ticket.lastActivityAt,
     };
   }

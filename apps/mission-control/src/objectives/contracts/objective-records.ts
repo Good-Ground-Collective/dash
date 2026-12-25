@@ -53,6 +53,13 @@ export const ticketRecordSchema = trackedRecordSchema.extend({
     .describe(
       'The tracker’s own name for the priority value, which `priority` is mapped from. Null when the tracker reports none.',
     ),
+  priorityFieldId: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe(
+      'The tracker’s field `priorityRaw` was read from. Null when the tracker reports no raw value.',
+    ),
 });
 
 /** One stored ticket blocked by another stored ticket of the same connection. */

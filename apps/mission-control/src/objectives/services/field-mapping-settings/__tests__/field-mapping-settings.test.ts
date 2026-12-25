@@ -86,6 +86,7 @@ class SettingsUnderTest {
             assignees: [],
             dueDate: null,
             priorityRaw: null,
+            priorityFieldId: null,
           },
         ],
       },

@@ -33,7 +33,9 @@ export class PriorityDefaults {
     return ranked.get(rank ?? '') ?? named.get(name) ?? null;
   }
 
-  /** What the owner chose for a value, or what the default rule gives it when they chose nothing. */
+  /**
+   * What the owner chose for a value, or what the default rule gives it when they chose nothing.
+   */
   static chosenOr(props: {
     rawValue: string;
     choice: PriorityChoice | null | undefined;

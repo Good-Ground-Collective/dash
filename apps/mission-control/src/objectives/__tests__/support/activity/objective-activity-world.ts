@@ -58,6 +58,7 @@ export class ObjectiveActivityWorld {
       assignees: [],
       dueDate: null,
       priorityRaw: null,
+      priorityFieldId: null,
     });
     return {
       initiatives: [

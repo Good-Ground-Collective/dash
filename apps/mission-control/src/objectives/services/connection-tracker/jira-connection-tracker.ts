@@ -18,7 +18,11 @@ const jiraConnectionTrackerPropsSchema = z.object({
   fieldMappings: z.custom<Pick<FieldMappingResolver, 'jiraFieldsOf'>>(),
 });
 
-/** Reads the ideas and epics a person follows on one Jira site, with the email and API token they stored for it and the fields they mapped for each space. A site that follows nothing reads as empty. */
+/**
+ * Reads the ideas and epics a person follows on one Jira site, with the email and API token they
+ * stored for it and the fields they mapped for each space. A site that follows nothing reads as
+ * empty.
+ */
 export class JiraConnectionTracker implements ConnectionTracker {
   private readonly tracker: FollowedWorkTracker;
   private readonly vault: Pick<JiraSiteVault, 'open'>;

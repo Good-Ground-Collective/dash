@@ -1,5 +1,5 @@
 {
-  "id": "2e72167e-1f6b-456d-b569-5dee8550ba1b",
+  "id": "6328784b-e879-41cd-a9bf-851bda7abd9a",
   "prevId": "8eca5bac-c536-4e85-bf69-10c009f4fb14",
   "version": "7",
   "dialect": "postgresql",
@@ -9677,6 +9677,12 @@
         },
         "priority_raw": {
           "name": "priority_raw",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priority_field_id": {
+          "name": "priority_field_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
