@@ -24,8 +24,16 @@ export interface MissionKeeper {
   observe(message: SDKMessage): void;
   /** Holds every continuation until `resume`. */
   pause(): void;
-  /** Lifts a pause and sends the mission back to work at once, its back-off at the shortest. */
-  resume(): void;
+  /**
+   * Lifts a pause and sends the mission back to work at once, its back-off at the shortest. Does
+   * nothing to a mission that was not paused, unless `releasedHold` says its run was held.
+   */
+  resume(releasedHold?: boolean): void;
+  /**
+   * A stop is under way: no continuation follows, and a run that is gone does not end the mission
+   * until `stop` has sent it to its exit step.
+   */
+  stopRequested(): void;
   /** Sends the mission to orchestrate's exit step. No continuation follows. */
   stop(): void;
   /** Settles when a stopped mission's session is to close outside a turn end; else never. */

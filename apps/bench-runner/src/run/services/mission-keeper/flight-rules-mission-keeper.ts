@@ -57,6 +57,7 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
   /** Grows with every turn and owner message, so a status read they overtook schedules nothing. */
   private revision = 0;
   private stopping = false;
+  private stopSent = false;
   private stopDeadline: NodeJS.Timeout | null = null;
   private readonly stopEnd = Promise.withResolvers<MissionStopEnd>();
   private paused = false;
@@ -132,9 +133,10 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
     this.cancel();
   }
 
-  resume(): void {
+  resume(releasedHold = false): void {
+    const held = this.paused || releasedHold;
     this.paused = false;
-    if (this.stopping || this.closed) {
+    if (!held || this.stopping || this.closed) {
       return;
     }
     this.backoff.reset();
@@ -142,12 +144,20 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
     this.sendContinuation();
   }
 
-  stop(): void {
-    if (this.stopping || this.closed) {
+  stopRequested(): void {
+    if (this.stopping) {
       return;
     }
     this.stopping = true;
     this.turnStarted();
+  }
+
+  stop(): void {
+    if (this.stopSent || this.closed) {
+      return;
+    }
+    this.stopRequested();
+    this.stopSent = true;
     this.stopDeadline = setTimeout(() => {
       this.stopEnd.resolve('overdue');
     }, this.props.stopLimitMs);
@@ -203,8 +213,8 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
 
   /**
    * A stopped mission ends once its run is gone, nothing runs in the background and the stop
-   * message has been read. Until then the status is looked at again, since a background task can
-   * leave without starting a turn.
+   * message has been sent and read, since the run can be gone before it is sent. Until then the
+   * status is looked at again, since a background task can leave without starting a turn.
    */
   private afterStop(
     status: MissionStatus | null,
@@ -214,7 +224,8 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
       return 'wait';
     }
     const gone = status !== null && (status.complete || status.run === null);
-    if (gone && this.backgroundTasks === 0 && !this.props.queue.hasUnread()) {
+    const told = this.stopSent && !this.props.queue.hasUnread();
+    if (gone && told && this.backgroundTasks === 0) {
       return 'end';
     }
     this.timer = setTimeout(() => {

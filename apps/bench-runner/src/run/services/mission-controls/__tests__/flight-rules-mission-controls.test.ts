@@ -5,9 +5,15 @@ import { FlightRulesMissionControls } from '#src/run/services/mission-controls/f
 import { RecordingMissionCommands } from '#src/run/services/mission-controls/__tests__/support/recording-mission-commands.ts';
 
 class Controls {
-  of(props: { failing?: ('hold' | 'unhold' | 'stop')[]; sessionId?: string }) {
+  of(props: {
+    failing?: ('hold' | 'unhold' | 'stop')[];
+    sessionId?: string;
+    held?: boolean;
+    pauseThrows?: boolean;
+  }) {
     const commands = new RecordingMissionCommands({
       failing: props.failing ?? [],
+      held: props.held ?? false,
     });
     const asked: string[] = [];
     const diagnostics: string[] = [];
@@ -16,8 +22,15 @@ class Controls {
       cwd: '/work/task-1',
       commands,
       keeper: {
-        pause: () => asked.push('pause'),
-        resume: () => asked.push('resume'),
+        pause: () => {
+          if (props.pauseThrows === true) {
+            throw new Error('keeper gone');
+          }
+          asked.push('pause');
+        },
+        resume: (releasedHold) =>
+          asked.push(`resume, released ${String(releasedHold)}`),
+        stopRequested: () => asked.push('stopRequested'),
         stop: () => asked.push('stop'),
       },
       writer: { diagnostic: (text) => diagnostics.push(text) },
@@ -47,7 +60,12 @@ describe('FlightRulesMissionControls commands', () => {
         ['mission', 'stop', 'epic', '1197', '--session', 'session-1'],
       ].map((args) => ({ args, cwd: '/work/task-1' })),
     );
-    expect(asked).toEqual(['pause', 'resume', 'stop']);
+    expect(asked).toEqual([
+      'pause',
+      'resume, released true',
+      'stopRequested',
+      'stop',
+    ]);
   });
 
   it('stops without a session flag before any session is known', async () => {
@@ -84,9 +102,27 @@ describe('FlightRulesMissionControls failures', () => {
 
     await controls.stop();
 
-    expect(asked).toEqual(['stop']);
+    expect(asked).toEqual(['stopRequested', 'stop']);
     expect(diagnostics).toEqual([
       'Mission stop failed: Error: flight-rules stop refused',
     ]);
+  });
+
+  it('reports a control that throws, and still carries out the next', async () => {
+    const { commands, controls, asked, diagnostics } = missions.of({
+      pauseThrows: true,
+    });
+
+    await controls.pause();
+    await controls.stop();
+
+    expect(commands.controls.at(-1)).toEqual([
+      'mission',
+      'stop',
+      'epic',
+      '1197',
+    ]);
+    expect(asked).toEqual(['stopRequested', 'stop']);
+    expect(diagnostics).toEqual(['Mission control failed: Error: keeper gone']);
   });
 });

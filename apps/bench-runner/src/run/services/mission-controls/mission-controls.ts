@@ -5,7 +5,10 @@
 export interface MissionControls {
   /** Holds the mission's run and stops continuations; a failed hold leaves it unpaused. */
   pause(): Promise<void>;
-  /** Releases the hold and sends the mission back to work at once. */
+  /**
+   * Releases the hold and sends the mission back to work at once, when it was paused or its run
+   * was held.
+   */
   resume(): Promise<void>;
   /** Stops the mission's run and sends it to its exit step, even when the command fails. */
   stop(): Promise<void>;

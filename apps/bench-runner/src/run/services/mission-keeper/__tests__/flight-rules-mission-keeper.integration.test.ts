@@ -4,8 +4,8 @@ import {
   fixedNow,
   sampleMission,
 } from '#src/protocol/__tests__/support/start-lines.ts';
-import { KeeperHarness } from '#src/run/services/mission-keeper/__tests__/support/keeper-harness.ts';
 import { ChatLines } from '#src/run/services/chat-session/__tests__/support/chat-lines.ts';
+import { KeeperHarness } from '#src/run/services/mission-keeper/__tests__/support/keeper-harness.ts';
 import { ScriptedMissionStatus } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
 import type { StatusReading } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';

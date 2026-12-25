@@ -173,6 +173,18 @@ describe('FlightRulesMissionKeeper non-zero exit', () => {
   });
 });
 
+describe('FlightRulesMissionKeeper resume without a pause', () => {
+  it('leaves the continuation due as it was', async () => {
+    const harness = new KeeperHarness({ readings: [{}] });
+    await harness.turn();
+
+    harness.keeper.resume();
+
+    expect(await harness.read()).toBeNull();
+    expect(await harness.continuesAfter(1)).toBe(true);
+  });
+});
+
 describe('FlightRulesMissionKeeper holds', () => {
   it('sends nothing while paused, and continues at once when resumed', async () => {
     const harness = new KeeperHarness({ readings: [{}] });

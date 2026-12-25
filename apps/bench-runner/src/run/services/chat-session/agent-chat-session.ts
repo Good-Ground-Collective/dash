@@ -226,7 +226,7 @@ export class AgentChatSession implements ChatSession {
       this.missionOver = true;
       this.props.queue.close();
       if (end === 'overdue') {
-        abort.controller.abort();
+        abort.endSession();
       }
     });
   }

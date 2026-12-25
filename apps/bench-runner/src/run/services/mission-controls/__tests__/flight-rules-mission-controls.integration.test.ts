@@ -6,6 +6,8 @@ import {
 } from '#src/protocol/__tests__/support/start-lines.ts';
 import { ChatLines } from '#src/run/services/chat-session/__tests__/support/chat-lines.ts';
 import { RecordingMissionCommands } from '#src/run/services/mission-controls/__tests__/support/recording-mission-commands.ts';
+import { FlightRulesMissionControls } from '#src/run/services/mission-controls/flight-rules-mission-controls.ts';
+import { KeeperHarness } from '#src/run/services/mission-keeper/__tests__/support/keeper-harness.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
 import { ScriptedQuery } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
 import type { ScriptStep } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
@@ -24,6 +26,28 @@ class MissionRun {
 }
 
 const missions = new MissionRun();
+
+/** Controls on a real keeper that has seen the mission's run in one turn. */
+class ControlledKeeper {
+  async of(commands: RecordingMissionCommands) {
+    const harness = new KeeperHarness({
+      readings: [{ run: { runId: 'run-1' } }, {}],
+    });
+    await harness.turn();
+    const controls = new FlightRulesMissionControls({
+      mission: sampleMission,
+      cwd: '/work/task-1',
+      commands,
+      keeper: harness.keeper,
+      writer: { diagnostic: (text) => harness.diagnostics.push(text) },
+      sessionId: () => 'session-1',
+      commandTimeoutMs: 30_000,
+    });
+    return { harness, controls };
+  }
+}
+
+const keepers = new ControlledKeeper();
 
 const oneTurnThenInput: ScriptStep[] = [
   { awaitMessage: true },
@@ -120,4 +144,61 @@ describe('a control line outside a mission chat', () => {
       await done;
     },
   );
+});
+
+describe('a turn that ends while the stop command runs', () => {
+  it.each([
+    { command: 'succeeds', failing: [] },
+    { command: 'fails', failing: ['stop' as const] },
+  ])(
+    'ends only after the stop message is read, when the command $command',
+    async ({ failing }) => {
+      const stopReturns = Promise.withResolvers<void>();
+      const { harness, controls } = await keepers.of(
+        new RecordingMissionCommands({
+          failing,
+          stopReturns: stopReturns.promise,
+        }),
+      );
+      const stopping = controls.stop();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(await harness.turn()).toBe('wait');
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(await harness.stopEnd()).toBeNull();
+      expect(harness.queue.hasUnread()).toBe(false);
+      stopReturns.resolve();
+      await stopping;
+      expect(await harness.turn()).toBe('wait');
+
+      expect(await harness.read()).toMatchObject({ priority: 'next' });
+      expect(await harness.turn()).toBe('end');
+      expect(await harness.unread()).toBe(0);
+    },
+  );
+});
+
+describe('a resume with no pause seen', () => {
+  it('leaves the continuation due as it was when no run was held', async () => {
+    const { harness, controls } = await keepers.of(
+      new RecordingMissionCommands(),
+    );
+
+    await controls.resume();
+
+    expect(await harness.read()).toBeNull();
+    expect(await harness.continuesAfter(1)).toBe(true);
+  });
+
+  it('continues at once when a held run was released', async () => {
+    const { harness, controls } = await keepers.of(
+      new RecordingMissionCommands({ held: true }),
+    );
+
+    await controls.resume();
+
+    expect(await harness.read()).toMatchObject({
+      origin: { kind: 'auto-continuation' },
+    });
+  });
 });
