@@ -10,7 +10,7 @@
 
 <details data-epic={epic.id}>
   <summary>
-    <span class="chevron"><SolidIcon name="chevron" /></span>
+    <span class="chevron"><SolidIcon name="disclosure" /></span>
     <span class="title">{epic.title}</span>
     <span class="state">
       <AgentTonePill label={epic.stateLabel} tone={epic.tone} />
