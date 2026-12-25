@@ -1,0 +1,124 @@
+import type { TrackerOwnerFields } from '@dash/integrations-core';
+import { z } from 'zod';
+
+import { GithubFieldMapping } from '#src/contracts/github-ticket-fields/github-field-mapping.ts';
+import {
+  GithubItemFieldReading,
+  type GithubItemFields,
+} from '#src/contracts/github-ticket-fields/github-item-field-reading.ts';
+import { githubTrackerQueries } from '#src/contracts/github-tracker-queries.ts';
+import { githubProjectTicketFieldsDataSchema } from '#src/contracts/github-ticket-fields/github-project-item-schemas.ts';
+import { missingMappedPriorityField } from '#src/contracts/github-ticket-fields/github-ticket-fields-tolerance.ts';
+import type { GraphqlCall } from '#src/services/github-graphql/github-graphql.ts';
+import type { FoundTicket } from '#src/services/github-task-tracker/github-ticket-details.ts';
+
+const itemPageSize = 100;
+const maxItemPages = 10;
+
+const personalGithubTicketFieldsPropsSchema = z.object({
+  token: z.custom<GraphqlCall>((value) => value instanceof Function),
+  fieldMapping: z.instanceof(GithubFieldMapping),
+});
+
+export interface PersonalTicketFieldsRead {
+  fields: Map<string, GithubItemFields>;
+  truncated: boolean;
+}
+
+/**
+ * The mapped values of a personal account's tickets, which the installation can't see. The
+ * person's token pages through each Project's items until every ticket wanted from it is met,
+ * for at most `maxItemPages` pages of `itemPageSize`.
+ */
+export class PersonalGithubTicketFields {
+  private readonly token: GraphqlCall;
+  private readonly fieldMapping: GithubFieldMapping;
+
+  constructor(props: z.input<typeof personalGithubTicketFieldsPropsSchema>) {
+    const parsed = personalGithubTicketFieldsPropsSchema.parse(props);
+    this.token = parsed.token;
+    this.fieldMapping = parsed.fieldMapping;
+  }
+
+  async read(
+    found: ReadonlyMap<string, FoundTicket>,
+  ): Promise<PersonalTicketFieldsRead> {
+    const read: PersonalTicketFieldsRead = {
+      fields: new Map(),
+      truncated: false,
+    };
+    const projects = new Map<
+      string,
+      { mapped: TrackerOwnerFields; wanted: Set<string> }
+    >();
+    for (const [ticketId, { projectId, ownerLogin }] of found) {
+      const mapped = this.fieldMapping.of(ownerLogin);
+      if (mapped !== undefined) {
+        const project = projects.get(projectId) ?? {
+          mapped,
+          wanted: new Set(),
+        };
+        projects.set(projectId, project);
+        project.wanted.add(ticketId);
+      }
+    }
+
+    for (const [projectId, project] of projects) {
+      await this.readProject({ projectId, ...project, read });
+    }
+    return read;
+  }
+
+  private async readProject(props: {
+    projectId: string;
+    mapped: TrackerOwnerFields;
+    wanted: Set<string>;
+    read: PersonalTicketFieldsRead;
+  }): Promise<void> {
+    const { mapped, wanted, read } = props;
+    let after: string | null = null;
+
+    for (let page = 0; page < maxItemPages; page += 1) {
+      const data = githubProjectTicketFieldsDataSchema.parse(
+        await this.token({
+          query: githubTrackerQueries.projectTicketFields,
+          variables: {
+            projectId: props.projectId,
+            first: itemPageSize,
+            after,
+            ...GithubFieldMapping.variablesOf(mapped),
+          },
+          tolerateNested: missingMappedPriorityField,
+        }),
+      );
+      const project = data.node;
+      if (project === null) {
+        return;
+      }
+      for (const { content, priorityValue, dueValue } of project.items.nodes) {
+        const ticketId = content?.id;
+        if (ticketId !== undefined && wanted.delete(ticketId)) {
+          read.fields.set(
+            ticketId,
+            GithubItemFieldReading.of({
+              mapped,
+              hasPriorityField: project.mappedPriority?.name !== undefined,
+              priorityRaw: priorityValue,
+              dueDate: dueValue,
+            }),
+          );
+        }
+      }
+
+      after = project.items.pageInfo.endCursor;
+      if (
+        wanted.size === 0 ||
+        !project.items.pageInfo.hasNextPage ||
+        after === null
+      ) {
+        return;
+      }
+    }
+    read.truncated = true;
+  }
+}

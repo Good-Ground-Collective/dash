@@ -12,6 +12,13 @@ export class FieldMappingScopes {
     return /\/browse\/(?<key>[A-Za-z0-9_]+)-\d+/u.exec(url)?.groups?.['key'];
   }
 
+  /** The login in a GitHub Project's address, or undefined for any other address. */
+  static ownerLoginOf(url: string): string | undefined {
+    return /\/(?:orgs|users)\/(?<login>[^/]+)\/projects\//u.exec(url)?.groups?.[
+      'login'
+    ];
+  }
+
   static isJiraSpace(provider: string): boolean {
     return provider === 'jira';
   }

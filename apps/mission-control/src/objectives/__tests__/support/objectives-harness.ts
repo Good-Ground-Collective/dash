@@ -123,6 +123,7 @@ export class ObjectivesHarness {
               tracker: this.tracker,
               projectsTokens: null,
               projectFollows: this.follows,
+              fieldMappings: { githubFieldsOf: async () => ({}) },
             }),
           },
         ],

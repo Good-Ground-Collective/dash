@@ -8,12 +8,22 @@ import {
   it,
 } from 'vitest';
 
+import { GithubSeverityReads } from '#src/objectives/__tests__/support/field-mappings/github-severity-reads.ts';
 import { jiraSiteId } from '#src/objectives/__tests__/support/jira-reconciling.ts';
-import { StoredFieldMappings } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
+import {
+  adaId,
+  fixedNow,
+  ownedId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import {
+  acme,
+  StoredFieldMappings,
+} from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import {
   sevOne,
   StoredSeverities,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-severities.ts';
+import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredFieldMappings();
@@ -96,3 +106,42 @@ describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
     expect(await severities.priorities()).toEqual([null, null, null, null]);
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'FieldMappingRestaging of GitHub tickets',
+  () => {
+    it('moves the tickets whose epic is first in one of the organization’s Projects', async () => {
+      await stored.database.writer.replace({
+        connectionId: ownedId,
+        records: TrackerRecords.from(
+          GithubSeverityReads.of({ T1: ['acme'], T2: ['globex', 'acme'] }),
+        ),
+        truncated: false,
+        droppedKeys: [],
+        syncedAt: fixedNow,
+      });
+      await stored.chooseSeverity();
+      await stored.see('High');
+
+      await stored.repository().setValue({
+        ...acme,
+        setting: 'value',
+        fieldId: 'Severity',
+        rawValue: 'High',
+        priority: 'P2',
+      });
+
+      const connection = (
+        await stored.database.reader.recordsFor({ connectedBy: adaId })
+      ).find(({ connectionId }) => connectionId === ownedId);
+      expect(
+        connection?.records.tickets
+          .map(({ nodeId, priority }) => [nodeId, priority])
+          .toSorted(),
+      ).toEqual([
+        ['T1', 'P2'],
+        ['T2', null],
+      ]);
+    });
+  },
+);

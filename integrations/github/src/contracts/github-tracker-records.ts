@@ -8,6 +8,7 @@ import {
   type WorkItemStage,
 } from '@dash/integrations-core';
 
+import type { GithubItemFields } from '#src/contracts/github-ticket-fields/github-item-field-reading.ts';
 import { GithubLifecycleStatus } from '#src/contracts/github-ticket-fields/github-lifecycle-status.ts';
 import type {
   GithubEpicIssue,
@@ -90,20 +91,28 @@ export class GithubTrackerRecords {
     };
   }
 
+  /**
+   * `itemFields` is what the ticket's item in the epic's first Project says under the mapped
+   * fields. Without a mapped priority field there, the `P1`–`P3` label stands.
+   */
   static ticket(props: {
     node: GithubTicketNode;
     detail: GithubTicketDetailFields;
     epicId: string;
     position: number;
     projectId: string;
+    itemFields?: GithubItemFields | undefined;
   }): Ticket {
     const { node, detail } = props;
-    const projectItems = detail.projectItems;
+    const statused = detail.projectItems.filter(
+      ({ status }) => status !== null,
+    );
     const boardStatus =
       (
-        projectItems.find(({ projectId }) => projectId === props.projectId) ??
-        projectItems[0]
-      )?.name ?? null;
+        statused.find(({ projectId }) => projectId === props.projectId) ??
+        statused[0]
+      )?.status ?? null;
+    const mapped = props.itemFields?.priority ?? null;
     const displayedStatus =
       node.state === 'open'
         ? GithubLifecycleStatus.furthest({
@@ -123,8 +132,12 @@ export class GithubTrackerRecords {
         stateReason: node.stateReason,
         projectStatus: displayedStatus,
       }),
-      priority: detail.labels.priority,
-      dueDate: null,
+      priority: mapped === null ? detail.labels.priority : null,
+      ...(mapped !== null && {
+        priorityRaw: mapped.raw,
+        priorityFieldId: mapped.field,
+      }),
+      dueDate: props.itemFields?.dueDate ?? null,
       lastActivityAt: node.updatedAt,
       epicId: props.epicId,
       position: props.position,

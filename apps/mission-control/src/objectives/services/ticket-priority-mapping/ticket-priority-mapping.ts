@@ -53,9 +53,13 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
     transaction?: Transaction | undefined;
   }): Promise<ObjectiveRecords> {
     const { connectionId, records, transaction } = props;
+    const scopes = StoredTicketPriorityMapping.scopesOf(records);
     await this.fieldMappings.recordSeen({
       connectionId,
-      values: StoredTicketPriorityMapping.seen(props.tickets),
+      values: StoredTicketPriorityMapping.seen({
+        tickets: props.tickets,
+        scopes,
+      }),
       transaction,
     });
 
@@ -68,7 +72,7 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
     );
 
     const mapped = (ticket: TicketRecord): TicketRecord => {
-      const scope = FieldMappingScopes.spaceKeyOf(ticket.url);
+      const scope = scopes.get(ticket.nodeId);
       const fieldId = readFrom.get(ticket.nodeId);
       if (fieldId === undefined || scope === undefined) {
         return ticket;
@@ -97,15 +101,44 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
       : PriorityDefaults.of(props.raw);
   }
 
-  private static seen(tickets: readonly Ticket[]): SeenPriorityValue[] {
-    return tickets.flatMap(({ url, priorityFieldId, priorityRaw }) => {
-      const scopeNodeId = FieldMappingScopes.spaceKeyOf(url);
-      return scopeNodeId === undefined ||
-        priorityFieldId === undefined ||
-        priorityRaw === undefined ||
-        priorityRaw === null
-        ? []
-        : [{ scopeNodeId, fieldId: priorityFieldId, rawValue: priorityRaw }];
-    });
+  /**
+   * Each ticket's scope: a Jira ticket's space key, and for a GitHub ticket the login that owns
+   * the first Project its epic is placed in.
+   */
+  private static scopesOf(records: ObjectiveRecords): Map<string, string> {
+    const projectUrls = new Map(
+      records.initiatives.map(({ nodeId, url }) => [nodeId, url]),
+    );
+    const owners = new Map<string, string | undefined>();
+    for (const { epicNodeId, initiativeNodeId } of records.placements) {
+      if (!owners.has(epicNodeId)) {
+        const url = projectUrls.get(initiativeNodeId) ?? '';
+        owners.set(epicNodeId, FieldMappingScopes.ownerLoginOf(url));
+      }
+    }
+    return new Map(
+      records.tickets.flatMap(({ nodeId, url, epicNodeId }) => {
+        const scope =
+          FieldMappingScopes.spaceKeyOf(url) ?? owners.get(epicNodeId);
+        return scope === undefined ? [] : [[nodeId, scope] as const];
+      }),
+    );
+  }
+
+  private static seen(props: {
+    tickets: readonly Ticket[];
+    scopes: ReadonlyMap<string, string>;
+  }): SeenPriorityValue[] {
+    return props.tickets.flatMap(
+      ({ externalId, priorityFieldId, priorityRaw }) => {
+        const scopeNodeId = props.scopes.get(externalId);
+        return scopeNodeId === undefined ||
+          priorityFieldId === undefined ||
+          priorityRaw === undefined ||
+          priorityRaw === null
+          ? []
+          : [{ scopeNodeId, fieldId: priorityFieldId, rawValue: priorityRaw }];
+      },
+    );
   }
 }

@@ -8,6 +8,19 @@ import {
   ticketSchema,
 } from '#src/contracts/work-item.ts';
 
+export const trackerOwnerFieldsSchema = z.object({
+  priorityField: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('The name of the field a ticket’s priority is read from.'),
+  dueDateField: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('The name of the field a ticket’s due date is read from.'),
+});
+
 export const trackerQuerySchema = z.object({
   installationId: z.string().min(1),
   account: z.object({
@@ -30,6 +43,12 @@ export const trackerQuerySchema = z.object({
     .optional()
     .describe(
       'The provider’s node ids of the Projects to read, and no others. A provider that reads only what is followed reads nothing for an empty list.',
+    ),
+  fieldMapping: z
+    .record(z.string().min(1), trackerOwnerFieldsSchema)
+    .optional()
+    .describe(
+      'The fields tickets take priority and due date from, by the login that owns the Project, ignoring case. A login that isn’t listed has none mapped.',
     ),
 });
 
@@ -70,6 +89,7 @@ export const trackerSnapshotSchema = z.object({
   ...readBudgetFields,
 });
 
+export type TrackerOwnerFields = z.infer<typeof trackerOwnerFieldsSchema>;
 export type TrackerQuery = z.infer<typeof trackerQuerySchema>;
 export type TicketActivityKind = z.infer<typeof ticketActivityKindSchema>;
 export type TicketActivity = z.infer<typeof ticketActivitySchema>;

@@ -57,6 +57,9 @@ export class Reconciling {
     } = {},
   ) {
     this.tokens = new HeldProjectsTokens(props.tokens ?? new Map());
+    const resolver = new StoredFieldMappingResolver({
+      fieldMappings: this.fieldMappings,
+    });
     this.reconcile = new TrackedObjectiveReconcile({
       trackers: [
         {
@@ -65,6 +68,7 @@ export class Reconciling {
             tracker: this.tracker,
             projectsTokens: this.tokens,
             projectFollows: this.follows,
+            fieldMappings: resolver,
           }),
         },
       ],
@@ -76,9 +80,7 @@ export class Reconciling {
       }),
       ticketPriorities: new StoredTicketPriorityMapping({
         fieldMappings: this.fieldMappings,
-        resolver: new StoredFieldMappingResolver({
-          fieldMappings: this.fieldMappings,
-        }),
+        resolver,
       }),
     });
     const target = props.target ?? ObjectivesFixtures.target();
