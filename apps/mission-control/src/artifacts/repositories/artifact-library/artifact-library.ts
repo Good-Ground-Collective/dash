@@ -14,7 +14,6 @@ import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifac
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -22,9 +21,9 @@ const drizzleArtifactLibraryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** What narrows the library: the owner always, and any of the rest that is present. */
+/** What narrows the library: the workspace always, and any of the rest that is present. */
 interface LibraryFilter {
-  ownerUserId: string;
+  workspaceId: string;
   artifactId?: string;
   before?: ArtifactLibraryPosition | undefined;
   kind?: ArtifactKind | undefined;
@@ -32,14 +31,15 @@ interface LibraryFilter {
   taskId?: string | undefined;
 }
 
-/** Everything the accounts of one person published, read for that person alone. */
+/** Everything published in a workspace, read by its members. */
 export interface ArtifactLibrary {
-  /** The artifacts of accounts `ownerUserId` owns that have an accepted version, newest accepted version first and then by artifact id, starting after `before` when given. At most `limit` come back, with where the next page starts. `kind` and `query` are matched against the newest accepted version: its kind, and a title that contains `query` in any case. */
+  /** The workspace's artifacts that have an accepted version, newest accepted version first and then by artifact id, starting after `before` when given. At most `limit` come back, with where the next page starts. `kind` and `query` are matched against the newest accepted version: its kind, and a title that contains `query` in any case. */
   list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage>;
 
-  /** The artifact with every version recorded for it, and the newest open question it is attached to, or null when `ownerUserId` does not own it, it does not exist or it has no accepted version. */
+  /** The artifact with every version recorded for it, or null when it is not the workspace's, does not exist or has no accepted version. `openQuestionId` is the newest open question it is attached to that `readerUserId` may read, which is only one asked by an account they own. */
   find(props: {
-    ownerUserId: string;
+    workspaceId: string;
+    readerUserId: string;
     artifactId: string;
   }): Promise<ArtifactLibraryDetail | null>;
 }
@@ -68,10 +68,15 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
   }
 
   async find(props: {
-    ownerUserId: string;
+    workspaceId: string;
+    readerUserId: string;
     artifactId: string;
   }): Promise<ArtifactLibraryDetail | null> {
-    const rows = await this.shownRows({ filter: props, limit: 1 });
+    const { workspaceId, readerUserId, artifactId } = props;
+    const rows = await this.shownRows({
+      filter: { workspaceId, artifactId },
+      limit: 1,
+    });
     const [entry] = await this.entriesOf(rows);
     if (entry === undefined) {
       return null;
@@ -79,7 +84,8 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
 
     const openQuestionId = await ArtifactQuestionLinks.openQuestionOf({
       executor: this.database.orm,
-      artifactId: props.artifactId,
+      artifactId,
+      readerUserId,
     });
     return { ...entry, openQuestionId };
   }
@@ -113,20 +119,16 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
       .limit(props.limit);
   }
 
-  /** The newest accepted version of each artifact the person owns, which is how the library shows it. */
-  private newestAccepted(props: Pick<LibraryFilter, 'ownerUserId' | 'taskId'>) {
-    const { ownerUserId, taskId } = props;
+  /** The newest accepted version of each artifact of the workspace, which is how the library shows it. */
+  private newestAccepted(props: Pick<LibraryFilter, 'workspaceId' | 'taskId'>) {
+    const { workspaceId, taskId } = props;
     const orm = this.database.orm;
-    const owned = orm
+    const inWorkspace = orm
       .select({ id: artifactTable.id })
       .from(artifactTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
-      )
       .where(
         and(
-          eq(serviceProfileTable.ownerUserId, ownerUserId),
+          eq(artifactTable.workspaceId, workspaceId),
           taskId === undefined
             ? undefined
             : inArray(
@@ -137,7 +139,6 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
                   .where(
                     and(
                       eq(taskTable.id, taskId),
-                      eq(taskTable.ownerUserId, ownerUserId),
                       isNotNull(taskTable.sessionId),
                     ),
                   ),
@@ -156,7 +157,7 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
       .where(
         and(
           eq(artifactVersionTable.status, 'accepted'),
-          inArray(artifactVersionTable.artifactId, owned),
+          inArray(artifactVersionTable.artifactId, inWorkspace),
         ),
       )
       .orderBy(

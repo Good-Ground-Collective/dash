@@ -7,6 +7,7 @@ import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-qu
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactScenario } from '#src/questions/__tests__/support/artifacts/artifact-scenario.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { ArtifactWorkspaceCases } from '#src/questions/services/agent-question-ingest/__tests__/support/artifact-workspace-cases.ts';
 
 let served: QuestionsHarness;
 let scenario: ArtifactScenario;
@@ -88,6 +89,11 @@ describe('an agent.question 1.1 whose artifacts are accepted', () => {
     expect(await served.openNeedsYou()).toHaveLength(1);
     expect(served.openedEvents()).toHaveLength(1);
   });
+});
+
+ArtifactWorkspaceCases.define({
+  served: () => served,
+  scenario: () => scenario,
 });
 
 describe('an agent.question 1.1 whose artifacts have not arrived', () => {

@@ -116,13 +116,17 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     item: MailboxItem;
   }): Promise<MailboxResult> {
     const { item } = props;
-    const { principalId } = props.caller;
+    const { principalId, workspaceId } = props.caller;
     if (!item.valid) {
       return { outcome: 'invalid', reason: item.reason, issues: item.issues };
     }
     if (item.kind === 'artifact') {
       return PublishingAgentQuestionIngest.artifactResult(
-        await this.artifactIntake.take({ principalId, message: item.message }),
+        await this.artifactIntake.take({
+          principalId,
+          workspaceId,
+          message: item.message,
+        }),
         item.message,
       );
     }

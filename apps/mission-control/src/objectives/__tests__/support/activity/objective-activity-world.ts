@@ -12,6 +12,7 @@ import {
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
 import { objectiveActivitySchema } from '#src/objectives/contracts/objective-activity.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const record = {
   state: 'open',
@@ -110,6 +111,7 @@ export class ObjectiveActivityWorld {
       version?: number;
       questionId?: string | null;
       principalId?: string;
+      workspaceId?: string;
       agentId?: string | null;
       rendered?: boolean;
       accepted?: boolean;
@@ -121,6 +123,7 @@ export class ObjectiveActivityWorld {
     const sha256 = randomUUID().replaceAll('-', '').padEnd(64, '0');
     const recorded = await harness.artifacts.recordVersion({
       principalId: props.principalId ?? juniperId,
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
       versionId,
       artifactId,
       sessionId: 'session-1',

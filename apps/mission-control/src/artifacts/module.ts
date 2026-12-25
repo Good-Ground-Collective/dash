@@ -45,6 +45,7 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { ArtifactStorageSettings } from '#src/platform/definitions/artifact-storage/artifact-storage-environment.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const artifactsModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -54,6 +55,7 @@ const artifactsModulePropsSchema = z.object({
   comments: z.custom<ArtifactComments>(),
   commenting: z.custom<ArtifactCommenting>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   originVersions: z.custom<ArtifactOriginVersions>(),
   library: z.custom<ArtifactLibrary>(),
   store: z
@@ -71,7 +73,7 @@ const artifactsModulePropsSchema = z.object({
 });
 
 /**
- * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts and lists and reads those artifacts for them, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
+ * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It lists and reads a workspace's artifacts for its members and serves the comments they make on them, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
  */
 export class ArtifactsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -104,11 +106,13 @@ export class ArtifactsModule implements HttpModule {
     const commentRoutes = new ArtifactCommentsRoutes({
       commenting: props.commenting,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     const libraryRoutes = new ArtifactLibraryRoutes({
       library: props.library,
       comments: props.comments,
       identity: props.identity,
+      workspaces: props.workspaces,
       thumbnailOrigin: props.origin,
     });
     const originRoutes = new ArtifactOriginRoutes({
@@ -123,14 +127,15 @@ export class ArtifactsModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds, storing content in the bucket when `settings` is set. Comments are announced to their owner on `liveEvents`. */
+  /** Wires the module from what the composition root already holds, storing content in the bucket when `settings` is set. Comments are announced to each member of the artifact's workspace on `liveEvents`. */
   static on(props: {
     database: Database;
     settings: ArtifactStorageSettings | null;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
+    workspaces: Pick<WorkspaceRepository, 'membership' | 'memberIds'>;
   }): ArtifactsModule {
-    const { database, settings, liveEvents } = props;
+    const { database, settings, liveEvents, workspaces } = props;
     const comments = new DrizzleArtifactComments({ database });
     return new ArtifactsModule({
       originVersions: new DrizzleArtifactOriginVersions({ database }),
@@ -144,8 +149,13 @@ export class ArtifactsModule implements HttpModule {
       }),
       renders: new DrizzleArtifactRenders({ database }),
       comments,
-      commenting: new PublishingArtifactCommenting({ comments, liveEvents }),
+      commenting: new PublishingArtifactCommenting({
+        comments,
+        liveEvents,
+        workspaces,
+      }),
       identity: props.auth.identity,
+      workspaces,
       store: settings === null ? null : new S3ObjectStore(settings),
       origin: settings?.origin ?? null,
     });

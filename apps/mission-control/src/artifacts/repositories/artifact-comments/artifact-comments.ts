@@ -13,7 +13,6 @@ import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-ques
 import { CommentedVersions } from '#src/artifacts/repositories/artifact-comments/commented-versions.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 import type {
   Database,
@@ -27,7 +26,8 @@ const drizzleArtifactCommentsPropsSchema = z.object({
 /** A comment as its author wrote it, with the `id` that will be its envelope id. */
 export interface ArtifactCommentInput {
   id: string;
-  ownerUserId: string;
+  workspaceId: string;
+  authorUserId: string;
   artifactId: string;
   version: number;
   variantKey: string | null;
@@ -36,13 +36,13 @@ export interface ArtifactCommentInput {
   textAnchor: ArtifactCommentTextAnchor | null;
 }
 
-/** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. `textAnchorNotAllowed` means the comment carries a text anchor but the version it was made on is not a `document`; nothing is stored. */
+/** How posting ended. `notFound` means the artifact does not exist or belongs to another workspace. `textAnchorNotAllowed` means the comment carries a text anchor but the version it was made on is not a `document`; nothing is stored. */
 export type PostCommentResult =
   | { outcome: 'posted'; comment: ArtifactCommentRecord }
   | { outcome: 'notFound' }
   | { outcome: 'textAnchorNotAllowed' };
 
-/** How resolving ended. `alreadyResolved` carries the comment as it stands. `notFound` covers a comment that is not on that artifact and an artifact that is not the owner's. */
+/** How resolving ended. `alreadyResolved` carries the comment as it stands. `notFound` covers a comment that is not on that artifact and an artifact that is not the workspace's. */
 export type ResolveCommentResult =
   | {
       outcome: 'resolved' | 'alreadyResolved';
@@ -53,14 +53,14 @@ export type ResolveCommentResult =
 export interface ArtifactComments {
   /** Stores a comment as the artifact's next numbered one, `open` and not yet delivered; refuses a text anchor on a version that is not a `document`. Numbers count from 1 per artifact and are never reused. */
   post(props: ArtifactCommentInput): Promise<PostCommentResult>;
-  /** Every comment on the artifact, oldest first, or null when the artifact is not one of `ownerUserId`'s. */
-  listForOwner(props: {
-    ownerUserId: string;
+  /** Every comment on the artifact, oldest first, or null when the artifact is not one of the workspace's. */
+  listInWorkspace(props: {
+    workspaceId: string;
     artifactId: string;
   }): Promise<ArtifactCommentRecord[] | null>;
   /** Closes a comment whatever its status, keeping the version that addressed it. */
   resolve(props: {
-    ownerUserId: string;
+    workspaceId: string;
     artifactId: string;
     commentId: string;
   }): Promise<ResolveCommentResult>;
@@ -87,7 +87,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
 
   async post(props: ArtifactCommentInput): Promise<PostCommentResult> {
     return this.database.orm.transaction(async (transaction) => {
-      const [artifact] = await DrizzleArtifactComments.ownedArtifact(
+      const [artifact] = await DrizzleArtifactComments.workspaceArtifact(
         transaction,
         props,
       ).for('update', { of: artifactTable });
@@ -109,7 +109,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
         artifactId: props.artifactId,
         version: props.version,
         variantKey: props.variantKey,
-        authorUserId: props.ownerUserId,
+        authorUserId: props.authorUserId,
         body: props.body,
         anchor: props.anchor,
         textAnchor: props.textAnchor,
@@ -129,11 +129,11 @@ export class DrizzleArtifactComments implements ArtifactComments {
     });
   }
 
-  async listForOwner(props: {
-    ownerUserId: string;
+  async listInWorkspace(props: {
+    workspaceId: string;
     artifactId: string;
   }): Promise<ArtifactCommentRecord[] | null> {
-    const [artifact] = await DrizzleArtifactComments.ownedArtifact(
+    const [artifact] = await DrizzleArtifactComments.workspaceArtifact(
       this.database.orm,
       props,
     );
@@ -147,12 +147,12 @@ export class DrizzleArtifactComments implements ArtifactComments {
   }
 
   async resolve(props: {
-    ownerUserId: string;
+    workspaceId: string;
     artifactId: string;
     commentId: string;
   }): Promise<ResolveCommentResult> {
     return this.database.orm.transaction(async (transaction) => {
-      const [artifact] = await DrizzleArtifactComments.ownedArtifact(
+      const [artifact] = await DrizzleArtifactComments.workspaceArtifact(
         transaction,
         props,
       );
@@ -296,21 +296,17 @@ export class DrizzleArtifactComments implements ArtifactComments {
     return counts;
   }
 
-  private static ownedArtifact(
+  private static workspaceArtifact(
     executor: DatabaseExecutor,
-    props: { ownerUserId: string; artifactId: string },
+    props: { workspaceId: string; artifactId: string },
   ) {
     return executor
       .select({ id: artifactTable.id })
       .from(artifactTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
-      )
       .where(
         and(
           eq(artifactTable.id, props.artifactId),
-          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          eq(artifactTable.workspaceId, props.workspaceId),
         ),
       );
   }

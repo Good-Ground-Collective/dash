@@ -13,7 +13,6 @@ import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-row
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
@@ -73,10 +72,10 @@ export class ArtifactHistories {
     });
   }
 
-  /** The newest artifacts, at most `limit`, that accounts `ownerUserId` owns reported for one of `refs`, newest first, each with its versions and renders. An artifact is as its newest accepted version shows it: that version's `links.ticket`, or when it names none the ticket of the newest question it is attached to that names one, and the time that version was recorded. An artifact with no accepted version is left out. */
+  /** The newest artifacts, at most `limit`, of the workspace that were reported for one of `refs`, newest first, each with its versions and renders. An artifact is as its newest accepted version shows it: that version's `links.ticket`, or when it names none the ticket of the newest question it is attached to that names one, and the time that version was recorded. An artifact with no accepted version is left out. */
   static async forTicketRefs(props: {
     executor: DatabaseExecutor;
-    ownerUserId: string;
+    workspaceId: string;
     refs: ReadonlySet<string>;
     limit: number;
   }): Promise<ArtifactTicketMatch[]> {
@@ -84,11 +83,11 @@ export class ArtifactHistories {
       return [];
     }
 
-    const owned = await ArtifactHistories.ownedBy({
+    const linked = await ArtifactHistories.linkedToTickets({
       ...props,
       patterns: TicketRef.likePatterns(props.refs),
     });
-    const artifactIds = owned.map(({ artifact }) => artifact.id);
+    const artifactIds = linked.map(({ artifact }) => artifact.id);
     const accepted = await ArtifactHistories.acceptedVersionsOf({
       executor: props.executor,
       artifactIds,
@@ -98,7 +97,7 @@ export class ArtifactHistories {
       artifactIds,
     });
 
-    const candidates = owned.flatMap((row) => {
+    const candidates = linked.flatMap((row) => {
       const source = ArtifactTicketSources.of({
         versions: accepted.filter(
           ({ artifactId }) => artifactId === row.artifact.id,
@@ -140,10 +139,10 @@ export class ArtifactHistories {
     });
   }
 
-  /** The artifacts of the accounts `ownerUserId` owns that have an accepted version, or are attached to a question, whose ticket matches any of the `ILIKE` `patterns`, each with its reporter's name. */
-  private static async ownedBy(props: {
+  /** The artifacts of the workspace that have an accepted version, or are attached to a question, whose ticket matches any of the `ILIKE` `patterns`, each with its reporter's name. */
+  private static async linkedToTickets(props: {
     executor: DatabaseExecutor;
-    ownerUserId: string;
+    workspaceId: string;
     patterns: string[];
   }) {
     const anyPattern = sql`any(${sql.param(props.patterns)}::text[])`;
@@ -154,14 +153,10 @@ export class ArtifactHistories {
         reporterName: userTable.name,
       })
       .from(artifactTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
-      )
-      .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
+      .innerJoin(userTable, eq(userTable.id, artifactTable.serviceProfileId))
       .where(
         and(
-          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          eq(artifactTable.workspaceId, props.workspaceId),
           or(
             sql`exists (select 1 from ${artifactQuestionTable} inner join ${agentQuestionTable} on ${agentQuestionTable.id} = ${artifactQuestionTable.questionId} where ${artifactQuestionTable.artifactId} = ${artifactTable.id} and regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike ${anyPattern})`,
             sql`exists (select 1 from ${artifactVersionTable} where ${artifactVersionTable.artifactId} = ${artifactTable.id} and ${artifactVersionTable.status} = 'accepted' and regexp_replace(${artifactVersionTable.links}->>'ticket', ${trailingWhitespace}, '') ilike ${anyPattern})`,

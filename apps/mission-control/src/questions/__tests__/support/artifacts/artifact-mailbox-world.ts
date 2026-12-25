@@ -6,6 +6,7 @@ import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { PublishingArtifactCommenting } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 /** The artifact records and object store the mailbox tests run over, held in memory. */
 export class ArtifactMailboxWorld {
@@ -25,6 +26,7 @@ export class ArtifactMailboxWorld {
   module(props: {
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
+    workspaces: Pick<WorkspaceRepository, 'membership' | 'memberIds'>;
   }): ArtifactsModule {
     return new ArtifactsModule({
       authentication: props.auth.agentAuthentication,
@@ -35,8 +37,10 @@ export class ArtifactMailboxWorld {
       commenting: new PublishingArtifactCommenting({
         comments: this.world.comments,
         liveEvents: props.liveEvents,
+        workspaces: props.workspaces,
       }),
       identity: props.auth.identity,
+      workspaces: props.workspaces,
       originVersions: new InMemoryArtifactOriginVersions(),
       library: this.world.library,
       store: this.store,

@@ -33,7 +33,7 @@ const trackedObjectiveActivityPropsSchema = z.object({
 });
 
 export interface ObjectiveActivity {
-  /** What `userId`'s agents published for the objective's tickets and what they wait on them for. Rejects with `ObjectiveNotFoundError` when `id` is no initiative or epic of the workspace's. */
+  /** What the workspace's agents published for the objective's tickets, and what the agents `userId` owns wait on them for. Rejects with `ObjectiveNotFoundError` when `id` is no initiative or epic of the workspace's. */
   read(props: {
     userId: string;
     workspaceId: string;
@@ -41,7 +41,7 @@ export interface ObjectiveActivity {
   }): Promise<ObjectiveActivityReport>;
 }
 
-/** The work of the person's own agents on an objective, found by the tickets their artifacts and questions link to. */
+/** The work on an objective, found by the tickets artifacts and questions link to: the artifacts of the whole workspace, and the open questions of the person's own agents. */
 export class TrackedObjectiveActivity implements ObjectiveActivity {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
   private readonly artifacts: ArtifactTickets;
@@ -75,7 +75,7 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
     const refs = new Set(tickets.keys());
     const [matches, waiting] = await Promise.all([
       this.artifacts.forTicketRefs({
-        ownerUserId: props.userId,
+        workspaceId: props.workspaceId,
         refs,
         limit: objectiveActivityArtifactLimit,
       }),

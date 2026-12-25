@@ -10,6 +10,7 @@ const drizzleArtifactOriginVersionsPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
+/** A system reader for the artifact origin, which reads across workspaces because the origin serves content by unguessable version id. */
 export interface ArtifactOriginVersions {
   /** The version with this id when it is accepted, with the principal that owns its artifact and the kind that version was reported with, which an older version keeps when a newer one changes the artifact's kind, or null. A pending or rejected version is not served. */
   findAccepted(props: {

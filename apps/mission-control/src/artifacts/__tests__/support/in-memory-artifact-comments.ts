@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  artifactColleagueName,
   artifactOwnerName,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
@@ -19,37 +20,34 @@ import type {
 const inMemoryArtifactCommentsPropsSchema = z.object({
   artifacts:
     z.custom<
-      Pick<InMemoryArtifacts, 'find' | 'versions' | 'afterRecorded' | 'links'>
+      Pick<
+        InMemoryArtifacts,
+        'find' | 'versions' | 'afterRecorded' | 'links' | 'workspaces'
+      >
     >(),
-  owners: z
-    .record(z.string(), z.object({ userId: z.string(), name: z.string() }))
+  authors: z
+    .record(z.string(), z.string())
     .default({
-      [artifactPrincipals.first]: {
-        userId: artifactPrincipals.owner,
-        name: artifactOwnerName,
-      },
-      [artifactPrincipals.second]: {
-        userId: artifactPrincipals.owner,
-        name: artifactOwnerName,
-      },
+      [artifactPrincipals.owner]: artifactOwnerName,
+      [artifactPrincipals.colleague]: artifactColleagueName,
     })
-    .describe('The person who owns each reporting principal, by principal id.'),
+    .describe('The name of each person who may write a comment, by user id.'),
 });
 
 /** Comments held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifactComments implements ArtifactComments {
   private readonly artifacts: Pick<
     InMemoryArtifacts,
-    'find' | 'versions' | 'links'
+    'find' | 'versions' | 'links' | 'workspaces'
   >;
-  private readonly owners: Record<string, { userId: string; name: string }>;
+  private readonly authors: Record<string, string>;
   private stored: ArtifactCommentRecord[] = [];
 
   constructor(props: z.input<typeof inMemoryArtifactCommentsPropsSchema>) {
-    const { artifacts, owners } =
+    const { artifacts, authors } =
       inMemoryArtifactCommentsPropsSchema.parse(props);
     this.artifacts = artifacts;
-    this.owners = owners;
+    this.authors = authors;
     artifacts.afterRecorded((version) => {
       this.stored = this.stored.map((comment) =>
         comment.artifactId === version.artifactId &&
@@ -66,22 +64,18 @@ export class InMemoryArtifactComments implements ArtifactComments {
     });
   }
 
-  /** Makes `userId` the owner of the artifacts `principalId` reported, so they may comment on them. */
-  knowOwner(props: {
-    principalId: string;
-    userId: string;
-    name: string;
-  }): void {
-    this.owners[props.principalId] = {
-      userId: props.userId,
-      name: props.name,
-    };
+  /** Makes `userId` known as `name`, as a `user` row does, so they may write comments. */
+  knowAuthor(props: { userId: string; name: string }): void {
+    this.authors[props.userId] = props.name;
   }
 
   async post(props: ArtifactCommentInput): Promise<PostCommentResult> {
-    const owner = await this.ownerOf(props);
-    if (owner?.userId !== props.ownerUserId) {
+    if (!this.inWorkspace(props)) {
       return { outcome: 'notFound' };
+    }
+    const authorName = this.authors[props.authorUserId];
+    if (authorName === undefined) {
+      throw new TypeError('A comment is written by a known user');
     }
 
     if (props.textAnchor !== null) {
@@ -102,8 +96,8 @@ export class InMemoryArtifactComments implements ArtifactComments {
       artifactId: props.artifactId,
       version: props.version,
       variantKey: props.variantKey,
-      authorUserId: props.ownerUserId,
-      authorName: owner.name,
+      authorUserId: props.authorUserId,
+      authorName,
       body: props.body,
       anchor: props.anchor,
       textAnchor: props.textAnchor,
@@ -124,11 +118,11 @@ export class InMemoryArtifactComments implements ArtifactComments {
     return { outcome: 'posted', comment };
   }
 
-  async listForOwner(props: {
-    ownerUserId: string;
+  async listInWorkspace(props: {
+    workspaceId: string;
     artifactId: string;
   }): Promise<ArtifactCommentRecord[] | null> {
-    if (!(await this.owns(props))) {
+    if (!this.inWorkspace(props)) {
       return null;
     }
     return this.stored
@@ -137,7 +131,7 @@ export class InMemoryArtifactComments implements ArtifactComments {
   }
 
   async resolve(props: {
-    ownerUserId: string;
+    workspaceId: string;
     artifactId: string;
     commentId: string;
   }): Promise<ResolveCommentResult> {
@@ -147,7 +141,7 @@ export class InMemoryArtifactComments implements ArtifactComments {
         comment.artifactId === props.artifactId,
     );
     const existing = this.stored[index];
-    if (existing === undefined || !(await this.owns(props))) {
+    if (existing === undefined || !this.inWorkspace(props)) {
       return { outcome: 'notFound' };
     }
     if (existing.status === 'resolved') {
@@ -225,19 +219,10 @@ export class InMemoryArtifactComments implements ArtifactComments {
     );
   }
 
-  private async owns(props: {
-    ownerUserId: string;
+  private inWorkspace(props: {
+    workspaceId: string;
     artifactId: string;
-  }): Promise<boolean> {
-    return (await this.ownerOf(props))?.userId === props.ownerUserId;
-  }
-
-  private async ownerOf(props: {
-    artifactId: string;
-  }): Promise<{ userId: string; name: string } | undefined> {
-    const artifact = await this.artifacts.find({
-      artifactId: props.artifactId,
-    });
-    return artifact === null ? undefined : this.owners[artifact.principalId];
+  }): boolean {
+    return this.artifacts.workspaces.of(props.artifactId) === props.workspaceId;
   }
 }

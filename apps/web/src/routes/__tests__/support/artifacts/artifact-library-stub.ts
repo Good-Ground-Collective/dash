@@ -13,7 +13,13 @@ interface StubJson {
   body: object;
 }
 
-const scenarioSchema = z.enum(['few', 'many', 'none', 'down']);
+const scenarioSchema = z.enum([
+  'few',
+  'many',
+  'none',
+  'down',
+  'no-active-workspace',
+]);
 const detailPath = /^\/api\/artifacts\/([0-9a-f-]{36})$/u;
 const scenarioPath = '/api/artifacts/__stub/library';
 
@@ -48,7 +54,7 @@ class LibraryNames {
 /**
  * Mission Control's `GET /api/artifacts` and `GET /api/artifacts/:artifactId` for `MissionControlStub`. `POST /api/artifacts/__stub/library?name=`
  * picks `few` (the default: a page with a Settings page of two versions and two variants, release notes shown by an open question, and a sketch),
- * `many` (45 reports, so the list needs a second page), `none` (nothing published) or `down` (every read answers 503).
+ * `many` (45 reports, so the list needs a second page), `none` (nothing published), `down` (every read answers 503) or `no-active-workspace` (every read answers 409).
  * The list takes `limit`, `cursor`, `kind`, `query` and `taskId` as Mission Control does. A library is nobody's chat until `…/library?name=few&task=<id>` names the task whose agent published it, and a `taskId` that is not that one lists nothing; with a task named, the library also holds the mockups a question shows. `…&asked=0` has no question show any artifact, and `…&mockupsAt=<time>` has the mockups published then.
  */
 export class ArtifactLibraryStub {
@@ -89,6 +95,9 @@ export class ArtifactLibraryStub {
     }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
+    }
+    if (this.scenario === 'no-active-workspace') {
+      return { status: 409, body: { code: 'NO_ACTIVE_WORKSPACE' } };
     }
     if (this.scenario === 'down') {
       return { status: 503, body: { code: 'UNAVAILABLE' } };

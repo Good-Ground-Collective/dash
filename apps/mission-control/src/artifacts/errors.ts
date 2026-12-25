@@ -30,7 +30,7 @@ export class ArtifactCommentNotFoundError extends Error {
   readonly code = 'ARTIFACT_COMMENT_NOT_FOUND';
 
   constructor() {
-    super('No artifact or comment of yours matches that.');
+    super('No artifact or comment in this workspace matches that.');
   }
 }
 
@@ -41,7 +41,7 @@ export class ArtifactNotFoundError extends Error {
   readonly code = 'ARTIFACT_NOT_FOUND';
 
   constructor() {
-    super('No accepted artifact of yours matches that.');
+    super('No accepted artifact in this workspace matches that.');
   }
 }
 
@@ -52,7 +52,7 @@ export class ArtifactLibrarySignInRequiredError extends Error {
   readonly code = 'SIGN_IN_REQUIRED';
 
   constructor() {
-    super('Sign in to Dash as a person to read your artifacts.');
+    super('Sign in to Dash as a person to read artifacts.');
   }
 }
 

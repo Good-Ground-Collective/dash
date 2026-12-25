@@ -109,9 +109,10 @@ export const baseStubProjects: {
   { name: 'agent-identity', port: 4545 },
   { name: 'workspace-menu', port: 4551 },
   { name: 'agents-notice', port: 4552 },
+  { name: 'artifacts-notice', port: 4553 },
   {
     name: 'invite',
-    port: 4553,
+    port: 4555,
     testMatch: '**/invite{,-session}.e2e.test.ts',
   },
   { name: 'workspace-invites', port: 4554 },
