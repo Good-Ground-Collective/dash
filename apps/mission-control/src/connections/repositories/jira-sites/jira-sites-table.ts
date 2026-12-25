@@ -1,4 +1,5 @@
 import {
+  foreignKey,
   pgTable,
   text,
   timestamp,
@@ -8,20 +9,24 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * The email and API token a person gave for one Atlassian site. One per `guest` connection of
  * the `jira` provider, sealed with the Jira token secret, and deleted with the connection.
-
- * A person stores a site and email once; `connectedBy` repeats the connection's owner so the database can enforce that. `lastFour` is what the web may show of the token; the
- * token itself never leaves Mission Control.
+ *
+ * A person stores a site and email once in each workspace; `workspaceId` repeats the
+ * connection's workspace so the database can enforce that. `connectedBy` is who added the
+ * token. `lastFour` is what the web may show of the token; the token itself never leaves
+ * Mission Control.
  */
 export const connectionJiraCredentialTable = pgTable(
   'connection_jira_credential',
   {
-    connectionId: uuid('connection_id')
-      .primaryKey()
-      .references(() => connectionTable.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id').primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     connectedBy: uuid('connected_by')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
@@ -41,10 +46,13 @@ export const connectionJiraCredentialTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    uniqueIndex('connection_jira_credential_person_site_email_idx').on(
-      table.connectedBy,
-      table.site,
-      table.email,
-    ),
+    foreignKey({
+      name: 'connection_jira_credential_connection_workspace_fk',
+      columns: [table.connectionId, table.workspaceId],
+      foreignColumns: [connectionTable.id, connectionTable.workspaceId],
+    }).onDelete('cascade'),
+    uniqueIndex(
+      'connection_jira_credential_workspace_person_site_email_idx',
+    ).on(table.workspaceId, table.connectedBy, table.site, table.email),
   ],
 );

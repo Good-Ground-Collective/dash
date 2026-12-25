@@ -18,34 +18,34 @@ import type { JiraFollowRepository } from '#src/connections/repositories/jira-fo
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 
 /**
- * The ideas and epics a person follows on each of their Jira sites, and the search that
+ * The ideas and epics followed on each of a workspace's Jira sites, and the search that
  * finds them. Dash reads only what is followed, with the children of each epic. Every call
- * names a site the person added; another person's site is not found.
+ * names a site and its workspace; another workspace's site is not found.
  */
 export interface JiraSiteFollows {
   list(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<JiraFollowList>;
   /**
-   * Searches the site's ideas and epics by key or words of the summary, with the person's
-   * own token. Throws `JiraSiteRefusedError` when Atlassian refuses the token or Dash can no
+   * Searches the site's ideas and epics by key or words of the summary, with the site's
+   * stored token. Throws `JiraSiteRefusedError` when Atlassian refuses the token or Dash can no
    * longer open it, and `JiraSiteUnavailableError` when Atlassian gives no usable answer.
    */
   search(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     text: string;
   }): Promise<JiraFollowMatches>;
   /** Follows the work and answers everything followed on the site. */
   follow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     work: FollowableWork;
   }): Promise<JiraFollowList>;
   /** Stops following the key and answers everything still followed on the site. Not following it already is fine. */
   unfollow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     key: string;
   }): Promise<JiraFollowList>;
@@ -67,7 +67,7 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
   }
 
   async list(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<JiraFollowList> {
     await this.owned(props);
@@ -75,7 +75,7 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
   }
 
   async search(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     text: string;
   }): Promise<JiraFollowMatches> {
@@ -107,7 +107,7 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
   }
 
   async follow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     work: FollowableWork;
   }): Promise<JiraFollowList> {
@@ -120,7 +120,7 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
   }
 
   async unfollow(props: {
-    userId: string;
+    workspaceId: string;
     connectionId: string;
     key: string;
   }): Promise<JiraFollowList> {
@@ -136,8 +136,8 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
     return { follows: await this.follows.list({ connectionId }) };
   }
 
-  private async owned(props: { userId: string; connectionId: string }) {
-    const sites = await this.vault.list({ userId: props.userId });
+  private async owned(props: { workspaceId: string; connectionId: string }) {
+    const sites = await this.vault.list({ workspaceId: props.workspaceId });
     const site = sites.find(
       ({ connectionId }) => connectionId === props.connectionId,
     );

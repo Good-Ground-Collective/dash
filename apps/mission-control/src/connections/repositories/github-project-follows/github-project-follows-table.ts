@@ -10,9 +10,9 @@ import {
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
 /**
- * A GitHub Project a person follows on one of their connections: Dash reads it as an
+ * A GitHub Project followed on one of a workspace's connections: Dash reads it as an
  * initiative. Deleted with the connection. `projectId` is GitHub's node id, which survives a
- * rename; `number`, `title` and `owner` are what the person saw when they chose it, so the
+ * rename; `number`, `title` and `owner` are what was shown when it was chosen, so the
  * list shows without asking GitHub. A connection with no rows reads nothing.
  */
 export const connectionGithubProjectFollowTable = pgTable(
