@@ -173,7 +173,9 @@ export class FieldMappingScenarios {
     await this.page.goto('/settings/status-mapping');
 
     const panel = this.statusMapping.panel();
-    await expect(panel.getByRole('alert')).not.toHaveText(['']);
+    await expect(panel.getByRole('alert')).toContainText(
+      'couldn’t list your statuses',
+    );
     for (const scope of ['acme-labs', 'FRT', 'NBND']) {
       await expect(this.statusMapping.tracker(scope)).toContainText(
         'Priority and due date',
