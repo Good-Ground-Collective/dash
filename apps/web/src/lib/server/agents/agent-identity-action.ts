@@ -42,6 +42,10 @@ const refusals = new Map<string, string>([
   ['GITHUB_UNREACHABLE', 'GitHub couldn’t check the App. Try again.'],
   ['FST_ERR_VALIDATION', 'Check the App id, slug, installation id and key.'],
   ['GITHUB_APP_REJECTED', IdentityWording.refusal('unrecognised')],
+  [
+    'WORKSPACE_PERMISSION_DENIED',
+    'You don’t have permission to manage connections.',
+  ],
 ]);
 
 const incomplete = 'Fill in every field.';

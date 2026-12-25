@@ -118,7 +118,7 @@ test('a name already taken is refused', async () => {
 
   await AgentSettings.create('night shift');
 
-  await expect(page.getByRole('alert')).toContainText('already have an agent');
+  await expect(page.getByRole('alert')).toContainText('already has an agent');
   await expect(page).toHaveURL(/\/settings\/agents(\?.*)?$/u);
 });
 
@@ -252,7 +252,9 @@ test('an unknown id is a 404 page', async () => {
     const response = await page.goto(`/settings/agents/${id}`);
 
     expect(response?.status()).toBe(404);
-    await expect(page.getByText('That agent isn’t yours')).toBeVisible();
+    await expect(
+      page.getByText('That agent isn’t in this workspace'),
+    ).toBeVisible();
   }
 });
 

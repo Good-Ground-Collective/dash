@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { LentClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
 import { LentClaudeTokenWorld } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
+
+const { ada: starterUserId, grace: colleagueUserId } = agentProfilePeople;
 
 describe('LentClaudeTokenSelection', () => {
   it('finds no usable token for an agent whose tokens no longer open', async () => {
@@ -18,7 +21,11 @@ describe('LentClaudeTokenSelection', () => {
         cipher: null,
       }),
     });
-    const asked = { agentProfileIds: [agentId], now: new Date() };
+    const asked = {
+      agentProfileIds: [agentId],
+      starterUserId,
+      now: new Date(),
+    };
 
     await expect(
       claudeTokens.selection.agentsWithUsableToken(asked),
@@ -35,7 +42,7 @@ describe('LentClaudeTokenSelection.standingFor', () => {
     const claudeTokens = new LentClaudeTokenWorld({ store });
     const agentId = await claudeTokens.addAgent();
     const id = await claudeTokens.lend({ agentId });
-    const asked = { agentProfileId: agentId, now: new Date() };
+    const asked = { agentProfileId: agentId, starterUserId, now: new Date() };
 
     await expect(claudeTokens.selection.standingFor(asked)).resolves.toEqual({
       label: 'Laptop',
@@ -55,6 +62,7 @@ describe('LentClaudeTokenSelection.standingFor', () => {
     const id = await claudeTokens.lend({ agentId, pinned: true });
     const now = new Date('2026-12-24T12:00:00Z');
     const resetsAt = new Date('2026-12-24T15:00:00Z');
+    const asked = { agentProfileId: agentId, starterUserId, now };
     await store.tokens.recordReading({
       id,
       reading: {
@@ -65,9 +73,7 @@ describe('LentClaudeTokenSelection.standingFor', () => {
       },
     });
 
-    await expect(
-      claudeTokens.selection.standingFor({ agentProfileId: agentId, now }),
-    ).resolves.toEqual({
+    await expect(claudeTokens.selection.standingFor(asked)).resolves.toEqual({
       label: 'Laptop',
       rejected: true,
       headroom: 0,
@@ -85,9 +91,45 @@ describe('LentClaudeTokenSelection.standingFor', () => {
     await expect(
       claudeTokens.selection.standingFor({
         agentProfileId: agentId,
+        starterUserId,
         claudeTokenId: crypto.randomUUID(),
         now: new Date(),
       }),
     ).resolves.toBeNull();
+  });
+});
+
+describe('LentClaudeTokenSelection for another person’s run', () => {
+  it('neither counts, names nor chooses a token the starter did not lend', async () => {
+    const claudeTokens = new LentClaudeTokenWorld({
+      store: new InMemoryLentClaudeTokenStore(),
+    });
+    const agentId = await claudeTokens.addAgent();
+    const claudeTokenId = await claudeTokens.lend({ agentId });
+    const asked = { agentProfileId: agentId, now: new Date() };
+    const colleague = { ...asked, starterUserId: colleagueUserId };
+    const lender = { ...asked, starterUserId };
+    const { selection } = claudeTokens;
+
+    await expect(
+      selection.isLent({ ...colleague, claudeTokenId }),
+    ).resolves.toBe(false);
+    await expect(selection.standingFor(colleague)).resolves.toBeNull();
+    await expect(
+      selection.standingFor({ ...colleague, claudeTokenId }),
+    ).resolves.toBeNull();
+    await expect(
+      selection.agentsWithUsableToken({
+        agentProfileIds: [agentId],
+        starterUserId: colleagueUserId,
+        now: asked.now,
+      }),
+    ).resolves.toEqual(new Set());
+    await expect(selection.isLent({ ...lender, claudeTokenId })).resolves.toBe(
+      true,
+    );
+    await expect(selection.standingFor(lender)).resolves.toMatchObject({
+      label: 'Laptop',
+    });
   });
 });

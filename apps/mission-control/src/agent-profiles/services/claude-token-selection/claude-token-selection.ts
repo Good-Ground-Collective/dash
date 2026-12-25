@@ -14,32 +14,36 @@ const lentClaudeTokenSelectionPropsSchema = z.object({
   vault: z.custom<Pick<ClaudeTokenVault, 'canOpen'>>(),
 });
 
-/** The Claude token an agent's run draws on. A token is usable while it is lent to the agent, is not broken and still opens, except that a pinned one is not while it is rejected. */
+/** The Claude token an agent's run draws on. A run may use only tokens of the person who started it, `starterUserId`, so nobody's run spends a colleague's. Such a token is usable while it is lent to the agent, is not broken and still opens, except that a pinned one is not while it is rejected. */
 export interface ClaudeTokenSelection {
   /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. `preferredTokenId` wins while it is usable; a rejected one is not. */
   choose(props: {
     transaction: Transaction;
     agentProfileId: string;
+    starterUserId: string;
     preferredTokenId?: string | null;
     now: Date;
   }): Promise<string | null>;
-  /** Whether the token is on loan to the agent, usable or not. */
+  /** Whether the token is the starter's and on loan to the agent, usable or not. */
   isLent(props: {
     agentProfileId: string;
+    starterUserId: string;
     claudeTokenId: string;
   }): Promise<boolean>;
   agentsWithUsableToken(props: {
     agentProfileIds: readonly string[];
+    starterUserId: string;
     now: Date;
   }): Promise<ReadonlySet<string>>;
   /**
    * How `claudeTokenId`, or else the token `choose` would pick, stands at `now`, noting no use.
    * When the only usable tokens are pinned and rejected, `choose` picks none and this answers one
    * of them, so its reset can be named. Null when the token asked for, or every token, is not
-   * lent to the agent, is broken or no longer opens.
+   * the starter's, is not lent to the agent, is broken or no longer opens.
    */
   standingFor(props: {
     agentProfileId: string;
+    starterUserId: string;
     claudeTokenId?: string | undefined;
     now: Date;
   }): Promise<ClaudeTokenStanding | null>;
@@ -58,10 +62,15 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
   async choose(props: {
     transaction: Transaction;
     agentProfileId: string;
+    starterUserId: string;
     preferredTokenId?: string | null;
     now: Date;
   }): Promise<string | null> {
-    const lent = await this.lent.holdLentTo(props);
+    const lent = await this.lent.holdLentTo({
+      transaction: props.transaction,
+      agentProfileId: props.agentProfileId,
+      ownerUserId: props.starterUserId,
+    });
     const preferred = lent
       .filter((token) => token.id === props.preferredTokenId)
       .map((token) => ({ ...token, pinned: true }));
@@ -80,19 +89,25 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
 
   async isLent(props: {
     agentProfileId: string;
+    starterUserId: string;
     claudeTokenId: string;
   }): Promise<boolean> {
     const lent = await this.lent.listLentTo({
       agentProfileIds: [props.agentProfileId],
+      ownerUserId: props.starterUserId,
     });
     return lent.some((token) => token.id === props.claudeTokenId);
   }
 
   async agentsWithUsableToken(props: {
     agentProfileIds: readonly string[];
+    starterUserId: string;
     now: Date;
   }): Promise<ReadonlySet<string>> {
-    const lent = await this.lent.listLentTo(props);
+    const lent = await this.lent.listLentTo({
+      agentProfileIds: props.agentProfileIds,
+      ownerUserId: props.starterUserId,
+    });
     return new Set(
       props.agentProfileIds.filter(
         (agentProfileId) =>
@@ -106,11 +121,13 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
 
   async standingFor(props: {
     agentProfileId: string;
+    starterUserId: string;
     claudeTokenId?: string | undefined;
     now: Date;
   }): Promise<ClaudeTokenStanding | null> {
     const lent = await this.lent.listLentTo({
       agentProfileIds: [props.agentProfileId],
+      ownerUserId: props.starterUserId,
     });
 
     const usable = lent.filter(

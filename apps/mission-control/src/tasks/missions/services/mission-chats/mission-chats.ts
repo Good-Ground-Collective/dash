@@ -24,6 +24,7 @@ export class StoredMissionChats implements MissionChats {
 
   async forObjective(props: {
     ownerUserId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<MissionChat | null> {
     const task = await this.missions.latestForObjective(props);
@@ -33,7 +34,7 @@ export class StoredMissionChats implements MissionChats {
 
     const { agentId } = task;
     const names = await this.agents.namesFor({
-      ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       agentProfileIds: agentId === null ? [] : [agentId],
     });
 

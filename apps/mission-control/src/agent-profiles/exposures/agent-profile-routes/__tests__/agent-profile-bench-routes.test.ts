@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AgentProfilesHarness } from '#src/agent-profiles/__tests__/support/agent-profiles-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const path = '/api/agent-profiles';
 
@@ -16,7 +17,7 @@ afterEach(async () => {
 });
 
 describe('PUT /api/agent-profiles/:id/benches', () => {
-  it('assigns benches that both profile reads then name, and tells the owner', async () => {
+  it('assigns benches that both profile reads then name, and tells the workspace', async () => {
     const forge = await harness.benchId('Forge');
     const anvil = await harness.benchId('Anvil');
     const benches = [
@@ -36,10 +37,21 @@ describe('PUT /api/agent-profiles/:id/benches', () => {
     expect(harness.published).toEqual([
       {
         type: 'agent-profiles.updated',
-        audience: { kind: 'person', userId: harness.ownerId() },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { id },
       },
     ]);
+  });
+
+  it('takes a bench a colleague paired in the workspace', async () => {
+    const loom = await harness.benchId('Loom', 'grace@example.com');
+
+    const assigned = await harness.assign({ id, benchIds: [loom] });
+
+    expect(assigned).toMatchObject({
+      statusCode: 200,
+      body: { benches: [{ benchId: loom, isDefault: true }] },
+    });
   });
 
   it('replaces the whole assignment, and an empty list removes it', async () => {
@@ -62,18 +74,17 @@ describe('PUT /api/agent-profiles/:id/benches', () => {
 });
 
 describe('the benches an assignment is refused for', () => {
-  it('answers 404 BENCH_NOT_FOUND for the owner’s own bench in another workspace', async () => {
-    const away = await harness.benchId(
-      'Kiln',
-      'ada@example.com',
-      '00000000-0000-4000-8000-00000000000c',
-    );
-
-    const answer = await harness.assign({ id, benchIds: [away] });
+  it('answers 404 AGENT_PROFILE_NOT_FOUND to a member of another workspace', async () => {
+    const answer = await harness.request({
+      method: 'PUT',
+      url: `${path}/${id}/benches`,
+      payload: { benches: [] },
+      cookie: await harness.outsiderCookie(),
+    });
 
     expect(answer).toMatchObject({
       statusCode: 404,
-      body: { code: 'BENCH_NOT_FOUND' },
+      body: { code: 'AGENT_PROFILE_NOT_FOUND' },
     });
     expect(harness.published).toEqual([]);
   });
@@ -100,16 +111,20 @@ describe('the benches an assignment is refused for', () => {
     expect(harness.published).toEqual([]);
   });
 
-  it('answers 404 BENCH_NOT_FOUND for another person’s bench and for none, and writes nothing', async () => {
+  it('answers 404 BENCH_NOT_FOUND for another workspace’s bench and for none, and writes nothing', async () => {
     const forge = await harness.benchId('Forge');
     const anvil = await harness.benchId('Anvil');
-    const graces = await harness.benchId('Loom', 'grace@example.com');
+    const away = await harness.benchId(
+      'Kiln',
+      'ada@example.com',
+      '00000000-0000-4000-8000-00000000000c',
+    );
     await harness.assign({ id, benchIds: [forge] });
     harness.published.length = 0;
 
-    for (const unowned of [graces, crypto.randomUUID()]) {
+    for (const missing of [away, crypto.randomUUID()]) {
       expect(
-        await harness.assign({ id, benchIds: [anvil, unowned] }),
+        await harness.assign({ id, benchIds: [anvil, missing] }),
       ).toMatchObject({ statusCode: 404, body: { code: 'BENCH_NOT_FOUND' } });
     }
     expect(

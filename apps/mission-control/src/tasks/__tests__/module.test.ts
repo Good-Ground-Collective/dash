@@ -62,7 +62,10 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       liveEvents: new InProcessLiveEvents(),
       sessionQuestions,
       store: null,
-      agents: { forOwner: async () => null, namesFor: async () => new Map() },
+      agents: {
+        forWorkspace: async () => null,
+        namesFor: async () => new Map(),
+      },
       tokenSelection: store.claudeTokens.selection,
       tokenRunReports: store.claudeTokens.runReports,
       runCredentialIssuer: new AgentRunCredentialIssuerWorld().issuer,

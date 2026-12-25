@@ -9,6 +9,7 @@ import { DrizzleClaudeTokenRepository } from '#src/agent-profiles/repositories/c
 import { DrizzleLentClaudeTokenRepository } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseTaskClaudeTokensPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -34,6 +35,7 @@ export class DatabaseTaskClaudeTokens implements LentClaudeTokenStore {
       database: this.database,
     });
     const { id } = await profiles.create({
+      workspaceId: foundingWorkspaceId,
       ownerUserId: taskIds.ada,
       name: `Agent ${randomUUID()}`,
       persona: '',

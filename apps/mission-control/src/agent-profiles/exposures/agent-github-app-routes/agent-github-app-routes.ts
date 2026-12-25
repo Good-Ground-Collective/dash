@@ -9,35 +9,45 @@ import {
   agentProfileViewSchema,
 } from '#src/agent-profiles/contracts/agent-profiles.ts';
 import { GithubAppRejectedError } from '#src/agent-profiles/errors.ts';
-import { AgentProfileOwner } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-owner.ts';
+import { AgentProfileMember } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-member.ts';
 import { AgentProfileViews } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-views.ts';
-import type { OwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
+import type { WorkspaceAgentProfiles } from '#src/agent-profiles/services/workspace-agent-profiles/workspace-agent-profiles.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { ActiveMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const githubAppPath = '/api/agent-profiles/:id/github-app';
 
 const agentGithubAppRoutesPropsSchema = z.object({
   profiles:
     z.custom<
-      Pick<OwnedAgentProfiles, 'connectGithubApp' | 'disconnectGithubApp'>
+      Pick<WorkspaceAgentProfiles, 'connectGithubApp' | 'disconnectGithubApp'>
     >(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  authorization: z.custom<Pick<WorkspaceAuthorization, 'require'>>(),
 });
 
-/** Connect, replace and disconnect the GitHub App of one of the signed-in person's agent profiles. The request body holds a private key, so it is never logged or answered back. */
+/** Connect, replace and disconnect the GitHub App of one of the active workspace's agent profiles, which needs `connections:manage` there. The request body holds a private key, so it is never logged or answered back. */
 export class AgentGithubAppRoutes {
   private readonly profiles: Pick<
-    OwnedAgentProfiles,
+    WorkspaceAgentProfiles,
     'connectGithubApp' | 'disconnectGithubApp'
   >;
-  private readonly owner: AgentProfileOwner;
+  private readonly members: AgentProfileMember;
+  private readonly authorization: Pick<WorkspaceAuthorization, 'require'>;
 
   constructor(props: z.input<typeof agentGithubAppRoutesPropsSchema>) {
     const parsed = agentGithubAppRoutesPropsSchema.parse(props);
     this.profiles = parsed.profiles;
-    this.owner = new AgentProfileOwner({ identity: parsed.identity });
+    this.members = new AgentProfileMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
+    this.authorization = parsed.authorization;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -72,14 +82,16 @@ export class AgentGithubAppRoutes {
           },
         },
       },
-      async (request) =>
-        AgentProfileViews.of(
+      async (request) => {
+        const { workspaceId } = await this.manager(request);
+        return AgentProfileViews.of(
           await this.profiles.connectGithubApp({
-            ownerUserId: await this.owner.of(request),
+            workspaceId,
             id: request.params.id,
             app: request.body,
           }),
-        ),
+        );
+      },
     );
   }
 
@@ -93,13 +105,26 @@ export class AgentGithubAppRoutes {
           response: { 200: agentProfileViewSchema },
         },
       },
-      async (request) =>
-        AgentProfileViews.of(
+      async (request) => {
+        const { workspaceId } = await this.manager(request);
+        return AgentProfileViews.of(
           await this.profiles.disconnectGithubApp({
-            ownerUserId: await this.owner.of(request),
+            workspaceId,
             id: request.params.id,
           }),
-        ),
+        );
+      },
     );
+  }
+
+  /** The member of the request, once their role holds `connections:manage`. Asking for the member first keeps 409 apart from 401 for a person with no active workspace. */
+  private async manager(
+    request: Parameters<AgentProfileMember['of']>[0],
+  ): Promise<Pick<ActiveMember, 'workspaceId'>> {
+    await this.members.of(request);
+    return this.authorization.require({
+      request,
+      permission: 'connections:manage',
+    });
   }
 }

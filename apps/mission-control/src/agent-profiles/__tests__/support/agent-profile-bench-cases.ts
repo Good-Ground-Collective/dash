@@ -2,15 +2,17 @@ import { expect, it } from 'vitest';
 
 import {
   AgentProfileFixtures,
-  agentProfileOwners,
+  agentProfilePeople,
+  otherAgentWorkspaceId,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
 import type { AgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
+import { foundingWorkspaceId as workspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { ada, grace } = agentProfileOwners;
+const { ada, grace } = agentProfilePeople;
 
 export interface AgentProfileBenchStores {
   profiles: AgentProfileRepository;
@@ -18,23 +20,32 @@ export interface AgentProfileBenchStores {
   principals: ServicePrincipalRepository;
 }
 
-/** How a profile's benches are stored: what replacing them keeps, whose they may be, and what removing a bench leaves. */
+/** How a profile's benches are stored: what replacing them keeps, which workspace they may be in, and what removing a bench leaves. */
 export class AgentProfileBenchCases {
   static define(stores: () => AgentProfileBenchStores): void {
     AgentProfileBenchCases.replaces(stores);
-    AgentProfileBenchCases.refusesWhatIsNotTheOwners(stores);
+    AgentProfileBenchCases.takesAColleaguesBench(stores);
+    AgentProfileBenchCases.refusesAnotherWorkspaces(stores);
     AgentProfileBenchCases.refusesAPlainService(stores);
     AgentProfileBenchCases.followsARemovedBench(stores);
     AgentProfileBenchCases.hidesABenchTurnedService(stores);
   }
 
-  /** A profile of Ada's, two benches of hers and one of Grace's. */
+  /** A profile Ada created, two benches of hers, one of Grace's and one in another workspace. */
   static async arrange({ profiles, principals }: AgentProfileBenchStores) {
     const profile = await profiles.create(AgentProfileFixtures.adas('Scout'));
-    const bench = async (ownerUserId: string, name: string) =>
+    const bench = async (
+      ownerUserId: string,
+      name: string,
+      inWorkspace: string = workspaceId,
+    ) =>
       (
         await principals.create(
-          AgentProfileFixtures.bench({ ownerUserId, name }),
+          AgentProfileFixtures.bench({
+            ownerUserId,
+            name,
+            workspaceId: inWorkspace,
+          }),
         )
       ).id;
     return {
@@ -42,6 +53,7 @@ export class AgentProfileBenchCases {
       forge: await bench(ada, 'Forge'),
       anvil: await bench(ada, 'Anvil'),
       graces: await bench(grace, 'Loom'),
+      foreign: await bench(ada, 'Kiln', otherAgentWorkspaceId),
     };
   }
 
@@ -50,7 +62,7 @@ export class AgentProfileBenchCases {
       const { assignments } = stores();
       const { agentProfileId, forge, anvil } =
         await AgentProfileBenchCases.arrange(stores());
-      const replacement = { ownerUserId: ada, agentProfileId };
+      const replacement = { workspaceId, agentProfileId };
 
       await assignments.replace({
         ...replacement,
@@ -76,15 +88,37 @@ export class AgentProfileBenchCases {
     });
   }
 
-  private static refusesWhatIsNotTheOwners(
+  private static takesAColleaguesBench(
     stores: () => AgentProfileBenchStores,
   ): void {
-    it('keeps the benches as they were for another person’s bench or profile', async () => {
+    it('takes a bench a colleague paired in the profile’s workspace', async () => {
       const { assignments } = stores();
-      const { agentProfileId, forge, graces } =
+      const { agentProfileId, graces } =
+        await AgentProfileBenchCases.arrange(stores());
+
+      await assignments.replace({
+        workspaceId,
+        agentProfileId,
+        benchIds: [graces],
+        defaultBenchId: graces,
+      });
+
+      const listed = await assignments.listFor({
+        agentProfileIds: [agentProfileId],
+      });
+      expect(listed.get(agentProfileId)).toMatchObject([{ benchId: graces }]);
+    });
+  }
+
+  private static refusesAnotherWorkspaces(
+    stores: () => AgentProfileBenchStores,
+  ): void {
+    it('keeps the benches as they were for another workspace’s bench or profile', async () => {
+      const { assignments } = stores();
+      const { agentProfileId, forge, foreign } =
         await AgentProfileBenchCases.arrange(stores());
       const replacement = {
-        ownerUserId: ada,
+        workspaceId,
         agentProfileId,
         benchIds: [forge],
         defaultBenchId: forge,
@@ -92,14 +126,14 @@ export class AgentProfileBenchCases {
       await assignments.replace(replacement);
 
       await expect(
-        assignments.replace({ ...replacement, benchIds: [forge, graces] }),
+        assignments.replace({ ...replacement, benchIds: [forge, foreign] }),
       ).rejects.toThrow(BenchNotFoundError);
       await expect(
         assignments.replace({
           ...replacement,
-          ownerUserId: grace,
-          benchIds: [graces],
-          defaultBenchId: graces,
+          workspaceId: otherAgentWorkspaceId,
+          benchIds: [foreign],
+          defaultBenchId: foreign,
         }),
       ).rejects.toThrow(AgentProfileNotFoundError);
 
@@ -118,7 +152,7 @@ export class AgentProfileBenchCases {
       const { agentProfileId, forge } =
         await AgentProfileBenchCases.arrange(stores());
       const replacement = {
-        ownerUserId: ada,
+        workspaceId,
         agentProfileId,
         benchIds: [forge],
         defaultBenchId: forge,
@@ -153,7 +187,7 @@ export class AgentProfileBenchCases {
       const { agentProfileId, forge, anvil } =
         await AgentProfileBenchCases.arrange(stores());
       await assignments.replace({
-        ownerUserId: ada,
+        workspaceId,
         agentProfileId,
         benchIds: [forge, anvil],
         defaultBenchId: forge,
@@ -178,7 +212,7 @@ export class AgentProfileBenchCases {
       const { agentProfileId, forge, anvil } =
         await AgentProfileBenchCases.arrange(stores());
       await assignments.replace({
-        ownerUserId: ada,
+        workspaceId,
         agentProfileId,
         benchIds: [forge, anvil],
         defaultBenchId: forge,

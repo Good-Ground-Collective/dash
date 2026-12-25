@@ -16,37 +16,37 @@ const drizzleAgentProfileRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** Postgres's unique_violation on the one-name-per-owner index, as node-postgres reports it under Drizzle's query error. */
+/** Postgres's unique_violation on the one-name-per-workspace index, as node-postgres reports it under Drizzle's query error. */
 const nameTakenSchema = z.object({
   cause: z.object({
     code: z.literal('23505'),
-    constraint: z.literal('agent_profile_owner_name_unique'),
+    constraint: z.literal('agent_profile_workspace_name_unique'),
   }),
 });
 
 export type AgentProfile = typeof agentProfileTable.$inferSelect;
 
-/** Names one of a person's profiles. Another person's profile is never matched. */
+/** Names one of a workspace's profiles. Another workspace's profile is never matched. */
 export interface AgentProfileKey {
-  ownerUserId: string;
+  workspaceId: string;
   id: string;
 }
 
 export interface AgentProfileRepository {
-  /** The owner's profiles, oldest first, with the archived ones only when `includeArchived` is true. */
+  /** The workspace's profiles, oldest first, with the archived ones only when `includeArchived` is true. */
   list(props: {
-    ownerUserId: string;
+    workspaceId: string;
     includeArchived: boolean;
   }): Promise<AgentProfile[]>;
   get(key: AgentProfileKey): Promise<AgentProfile | null>;
-  /** The names of those of `ids` that are the owner's, archived ones included, in one read. */
+  /** The names of those of `ids` that are the workspace's, archived ones included, in one read. */
   listNames(props: {
-    ownerUserId: string;
+    workspaceId: string;
     ids: readonly string[];
   }): Promise<Pick<AgentProfile, 'id' | 'name'>[]>;
-  /** Throws `AgentProfileNameTakenError` when the owner already has the name, whatever its letter case. */
+  /** Stores a profile that `ownerUserId` created. Throws `AgentProfileNameTakenError` when the workspace already has the name, whatever its letter case. */
   create(
-    props: NewAgentProfile & { ownerUserId: string },
+    props: NewAgentProfile & { workspaceId: string; ownerUserId: string },
   ): Promise<AgentProfile>;
   /** Replaces what `changes` names, or answers `null` for no such profile. Throws `AgentProfileNameTakenError` as `create` does. */
   update(
@@ -67,7 +67,7 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
   }
 
   async list(props: {
-    ownerUserId: string;
+    workspaceId: string;
     includeArchived: boolean;
   }): Promise<AgentProfile[]> {
     return this.database.orm
@@ -75,7 +75,7 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
       .from(agentProfileTable)
       .where(
         and(
-          eq(agentProfileTable.ownerUserId, props.ownerUserId),
+          eq(agentProfileTable.workspaceId, props.workspaceId),
           props.includeArchived
             ? undefined
             : isNull(agentProfileTable.archivedAt),
@@ -93,7 +93,7 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
   }
 
   async listNames(props: {
-    ownerUserId: string;
+    workspaceId: string;
     ids: readonly string[];
   }): Promise<Pick<AgentProfile, 'id' | 'name'>[]> {
     return this.database.orm
@@ -101,14 +101,14 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
       .from(agentProfileTable)
       .where(
         and(
-          eq(agentProfileTable.ownerUserId, props.ownerUserId),
+          eq(agentProfileTable.workspaceId, props.workspaceId),
           inArray(agentProfileTable.id, [...props.ids]),
         ),
       );
   }
 
   async create(
-    props: NewAgentProfile & { ownerUserId: string },
+    props: NewAgentProfile & { workspaceId: string; ownerUserId: string },
   ): Promise<AgentProfile> {
     try {
       const [row] = await this.database.orm
@@ -167,7 +167,7 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
   private matching(key: AgentProfileKey) {
     return and(
       eq(agentProfileTable.id, key.id),
-      eq(agentProfileTable.ownerUserId, key.ownerUserId),
+      eq(agentProfileTable.workspaceId, key.workspaceId),
     );
   }
 }

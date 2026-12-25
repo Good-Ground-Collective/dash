@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub-github-app-minting.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const identityBroken = { statusCode: 409, code: 'AGENT_IDENTITY_BROKEN' };
 const tokenUnavailable = { statusCode: 409, code: 'CLAUDE_TOKEN_UNAVAILABLE' };
@@ -59,6 +61,35 @@ describe('StoredAgentRunCredentialIssuer refusals', () => {
     await expect(issuer.issue(props)).rejects.toMatchObject({
       statusCode: 503,
       code: 'AGENT_IDENTITY_UNAVAILABLE',
+    });
+  });
+
+  it('issues for an agent someone else in the workspace created', async () => {
+    const agentProfileId = await world.agent({
+      ownerUserId: agentProfilePeople.grace,
+    });
+    const claudeTokenId = await world.claudeTokens.lend({
+      agentId: agentProfileId,
+    });
+
+    await expect(
+      world.issuer.issue({
+        workspaceId: foundingWorkspaceId,
+        agentProfileId,
+        claudeTokenId,
+        claimedAt: new Date(),
+      }),
+    ).resolves.toMatchObject({ claude: { tokenId: claudeTokenId } });
+  });
+
+  it('answers 404 for another workspace’s agent profile', async () => {
+    const props = await world.claimedRun({});
+
+    await expect(
+      world.issuer.issue({ ...props, workspaceId: crypto.randomUUID() }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'AGENT_PROFILE_NOT_FOUND',
     });
   });
 
