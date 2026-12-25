@@ -11,6 +11,7 @@ import {
 const known: VerifiedDevice = {
   deviceId: '00000000-0000-4000-8000-0000000000a1',
   personId: '00000000-0000-4000-8000-00000000000a',
+  workspaceId: null,
 };
 
 class Requests {

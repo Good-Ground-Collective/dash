@@ -38,14 +38,20 @@ const registryPropsSchema = z.object({
 });
 
 export interface DeviceRegistry {
-  /** Mints a token for the person's phone and stores its hash. The plaintext token is in the result and is never readable again. */
+  /** Mints a token for the person's phone, starting in `workspaceId`, and stores its hash. The plaintext token is in the result and is never readable again. */
   issue(props: {
     personId: string;
+    workspaceId: string | null;
     name: string;
     platform: DevicePlatform;
   }): Promise<IssuedDevice>;
   /** The device and person a presented token belongs to, or `null` for an unknown or malformed token. Records the use at most once a minute. */
   verify(props: { token: string }): Promise<VerifiedDevice | null>;
+  /** Changes the workspace the device acts in. Returns whether there was such a device. */
+  switchWorkspace(props: {
+    deviceId: string;
+    workspaceId: string;
+  }): Promise<boolean>;
   /** The person's devices, oldest first, without any hash. */
   listFor(props: { personId: string }): Promise<DeviceSummary[]>;
   /** Deletes the device when the person owns it. Returns whether a device was deleted. */
@@ -71,6 +77,7 @@ export class StoredDeviceRegistry implements DeviceRegistry {
 
   async issue(props: {
     personId: string;
+    workspaceId: string | null;
     name: string;
     platform: DevicePlatform;
   }): Promise<IssuedDevice> {
@@ -81,6 +88,7 @@ export class StoredDeviceRegistry implements DeviceRegistry {
       tokenStart: token.slice(0, tokenPrefix.length + identifyingCharacters),
       name: props.name,
       platform: props.platform,
+      activeWorkspaceId: props.workspaceId,
     });
     return issuedDeviceSchema.parse({ ...this.summarise(record), token });
   }
@@ -107,6 +115,17 @@ export class StoredDeviceRegistry implements DeviceRegistry {
     return verifiedDeviceSchema.parse({
       deviceId: record.id,
       personId: record.userId,
+      workspaceId: record.activeWorkspaceId,
+    });
+  }
+
+  async switchWorkspace(props: {
+    deviceId: string;
+    workspaceId: string;
+  }): Promise<boolean> {
+    return this.tokens.setActiveWorkspace({
+      id: props.deviceId,
+      workspaceId: props.workspaceId,
     });
   }
 

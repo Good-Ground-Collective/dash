@@ -14,7 +14,7 @@ import {
 /**
  * How the device-authorization plugin serves benches: only the Dash daemon may ask for a code, and
  * never for one already bound to a person. The code records which bench and permissions a person
- * approved, and it is never exchanged for a web session the way the plugin's own token endpoint
+ * approved and for which workspace, and it is never exchanged for a web session the way the plugin's own token endpoint
  * would.
  */
 export class DaemonBenchPairingGrant implements DeviceAuthorizationGrant {
@@ -23,6 +23,7 @@ export class DaemonBenchPairingGrant implements DeviceAuthorizationGrant {
     benchId: { type: 'string', required: false },
     harnessUpdate: { type: 'boolean', required: false },
     tasks: { type: 'boolean', required: false },
+    workspaceId: { type: 'string', required: false },
   } satisfies Record<string, DBFieldAttribute>;
 
   authorizeRequest(

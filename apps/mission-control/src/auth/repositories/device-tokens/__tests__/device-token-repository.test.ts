@@ -23,6 +23,7 @@ const phone = {
   tokenStart: 'dash_device_abcdef',
   name: 'Ada’s phone',
   platform: 'ios',
+  activeWorkspaceId: null,
 } as const;
 
 beforeAll(async () => {

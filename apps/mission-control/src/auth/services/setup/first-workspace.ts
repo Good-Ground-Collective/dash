@@ -34,6 +34,7 @@ export class AdapterFirstWorkspace implements FirstWorkspace {
         workspaceId: { type: 'string', required: true },
         userId: { type: 'string', required: true },
         role: { type: 'string', required: true },
+        lastUsedAt: { type: 'date', required: false },
         createdAt: { type: 'date', required: true },
       },
     },

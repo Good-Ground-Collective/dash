@@ -1,3 +1,4 @@
+import type { VerifiedDevice } from '#src/auth/contracts/device-token.ts';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { makeSignature } from 'better-auth/crypto';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
@@ -14,14 +15,18 @@ const daySeconds = 60 * 60 * 24;
 
 const devicePersonId = '5f0c2b8e-6d1a-4c53-9a77-0b1f4e2d8a31';
 
+type KnownDevices = Pick<DeviceRegistry, 'verify' | 'switchWorkspace'>;
+
 /** Knows one device token, which belongs to `devicePersonId`. */
-class KnownDeviceRegistry implements Pick<DeviceRegistry, 'verify'> {
-  async verify(props: {
-    token: string;
-  }): Promise<{ deviceId: string; personId: string } | null> {
+class KnownDeviceRegistry implements KnownDevices {
+  async verify(props: { token: string }): Promise<VerifiedDevice | null> {
     return props.token === 'dash_device_good'
-      ? { deviceId: 'd1', personId: devicePersonId }
+      ? { deviceId: 'd1', personId: devicePersonId, workspaceId: null }
       : null;
+  }
+
+  async switchWorkspace(): Promise<boolean> {
+    return false;
   }
 }
 
@@ -46,7 +51,7 @@ class IdentityFixture {
 
   constructor(props: {
     settings: IdentitySettings;
-    deviceRegistry?: Pick<DeviceRegistry, 'verify'>;
+    deviceRegistry?: KnownDevices;
   }) {
     this.identity = new BetterAuthIdentity({
       ...props.settings,
@@ -59,6 +64,8 @@ class IdentityFixture {
         passkey: [],
         setupToken: [],
         recoveryCode: [],
+        workspace: [],
+        workspaceMember: [],
       }),
     });
   }
@@ -249,6 +256,7 @@ describe('BetterAuthIdentity device bearers', () => {
     expect(session).toMatchObject({
       principalId: devicePersonId,
       kind: 'user',
+      workspaceId: null,
     });
     expect(session?.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });

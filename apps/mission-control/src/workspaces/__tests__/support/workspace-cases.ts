@@ -11,6 +11,7 @@ export class WorkspaceCases {
   static define(repository: () => WorkspaceRepository): void {
     WorkspaceCases.defineCreating(repository);
     WorkspaceCases.defineJoining(repository);
+    WorkspaceCases.defineUsing(repository);
   }
 
   private static defineCreating(repository: () => WorkspaceRepository): void {
@@ -111,6 +112,32 @@ export class WorkspaceCases {
       expect(
         await repository().membership({ userId: ada, workspaceId: id }),
       ).toMatchObject({ role: 'owner' });
+    });
+  }
+
+  private static defineUsing(repository: () => WorkspaceRepository): void {
+    it('records when a member used the workspace, and only theirs', async () => {
+      const first = await repository().create({
+        name: 'Analytical Engines',
+        ownerUserId: ada,
+      });
+      const second = await repository().create({
+        name: 'Compilers',
+        ownerUserId: ada,
+      });
+
+      expect(
+        await repository().markUsed({ userId: ada, workspaceId: second.id }),
+      ).toBe(true);
+      expect(
+        await repository().markUsed({ userId: grace, workspaceId: first.id }),
+      ).toBe(false);
+
+      expect(await repository().listForPerson({ userId: ada })).toEqual([
+        first,
+        { ...second, lastUsedAt: expect.any(Date) },
+      ]);
+      expect(await repository().listForPerson({ userId: grace })).toEqual([]);
     });
   }
 }

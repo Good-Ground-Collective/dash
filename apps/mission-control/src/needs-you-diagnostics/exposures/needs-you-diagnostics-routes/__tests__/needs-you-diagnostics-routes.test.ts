@@ -28,6 +28,7 @@ class Served {
                 principalId: match.groups['id'] ?? '',
                 kind: match.groups['kind'] === 'session' ? 'user' : 'service',
                 expiresAt: now,
+                workspaceId: null,
               };
         },
       },

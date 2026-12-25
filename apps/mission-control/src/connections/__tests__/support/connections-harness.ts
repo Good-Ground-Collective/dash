@@ -91,6 +91,13 @@ class FakeIntegration implements Integration {
   }
 }
 
+/** What every signed-in person's session holds besides who they are. */
+const sessionDetails = {
+  kind: 'user',
+  expiresAt: fixedNow,
+  workspaceId: null,
+} as const;
+
 /**
  * The connections module over in-memory storage and a fake provider. A `session=<user id>`
  * cookie signs that person in. Tests freeze the clock at `fixedNow` with `freezeClock`.
@@ -165,7 +172,7 @@ export class ConnectionsHarness {
           )?.groups?.['id'];
           return userId === undefined
             ? null
-            : { principalId: userId, kind: 'user', expiresAt: fixedNow };
+            : { principalId: userId, ...sessionDetails };
         },
       },
       connections: this.connections,

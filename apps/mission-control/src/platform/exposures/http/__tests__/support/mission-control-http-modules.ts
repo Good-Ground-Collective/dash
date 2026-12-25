@@ -220,7 +220,10 @@ export class MissionControlHttpModules {
       servicePrincipals: this.sources.servicePrincipals,
       connectionRepository: this.sources.connectionRepository,
       auth: this.sources.auth,
-      workspaces: WorkspacesModule.on({ database: this.sources.database }),
+      workspaces: WorkspacesModule.on({
+        database: this.sources.database,
+        auth: this.sources.auth,
+      }),
       agents: this.agents,
       agentProfiles: this.agentProfiles,
       benches: this.benches,

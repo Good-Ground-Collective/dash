@@ -129,7 +129,12 @@ export class ServedReviewPicks {
           )?.groups?.['id'];
           return userId === undefined
             ? null
-            : { principalId: userId, kind: 'user', expiresAt: now };
+            : {
+                principalId: userId,
+                kind: 'user',
+                expiresAt: now,
+                workspaceId: null,
+              };
         },
       },
     });

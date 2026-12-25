@@ -1,3 +1,5 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   afterAll,
   beforeAll,
@@ -47,9 +49,13 @@ beforeEach(async () => {
   await store?.database.orm
     .insert(userTable)
     .values({ id: reportedBy, name: 'Agent', email: 'agent@example.com' });
+  if (store !== undefined) {
+    await SeededFoundingWorkspace.in(store.database);
+  }
   await store?.database.orm.insert(serviceProfileTable).values({
     principalId: reportedBy,
     ownerUserId: adaId,
+    workspaceId: foundingWorkspaceId,
     agentName: 'agent-f1',
     description: 'The agent',
   });

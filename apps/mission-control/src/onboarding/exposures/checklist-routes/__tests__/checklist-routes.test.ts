@@ -32,6 +32,7 @@ class ChecklistServer {
             principalId: found['id'],
             kind: found['kind'] === 'service' ? 'service' : 'user',
             expiresAt: new Date(Date.now() + 60_000),
+            workspaceId: null,
           };
         },
       },

@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
@@ -50,6 +51,7 @@ export class ReadyBench {
       email: `svc-${missionFixtureIds.desk}@service.invalid`,
       name: 'Desk',
       ownerUserId: missionFixtureIds.ada,
+      workspaceId: foundingWorkspaceId,
       benchId: 'desk',
       agentName: null,
       description: 'Desk bench',

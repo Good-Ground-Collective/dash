@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -59,6 +60,19 @@ describe.skipIf(databaseUrl === null)('Signing a phone in natively', () => {
     expect(phone.holdsSessionCookie()).toBe(false);
     expect((await phone.mint({ name: 'Again' })).status).toBe(401);
     expect((await phone.saveTimeZone({ token })).status).toBe(200);
+  });
+
+  it('starts the phone in the workspace setup created', async () => {
+    const world = DeviceSignInWorld.required(started);
+    const phone = DeviceSignInPerson.required(signedIn).phone();
+    await phone.signIn();
+
+    await phone.mint({ name: 'Seth’s iPhone' });
+    const stored = await world.database.orm.execute(
+      sql`select d.active_workspace_id = m.workspace_id as same from device_token d join workspace_member m on m.user_id = d.user_id`,
+    );
+
+    expect(stored.rows).toEqual([{ same: true }]);
   });
 });
 

@@ -16,6 +16,7 @@ export class InMemoryDeviceTokenRepository implements DeviceTokenRepository {
     tokenStart: string;
     name: string;
     platform: DevicePlatform;
+    activeWorkspaceId: string | null;
   }): Promise<DeviceTokenRecord> {
     if (this.rows.some((row) => row.tokenHash === props.tokenHash)) {
       throw new TypeError('The token hash is already stored');
@@ -28,6 +29,18 @@ export class InMemoryDeviceTokenRepository implements DeviceTokenRepository {
     };
     this.rows.push(row);
     return row;
+  }
+
+  async setActiveWorkspace(props: {
+    id: string;
+    workspaceId: string;
+  }): Promise<boolean> {
+    const row = this.rows.find((candidate) => candidate.id === props.id);
+    if (row === undefined) {
+      return false;
+    }
+    row.activeWorkspaceId = props.workspaceId;
+    return true;
   }
 
   async findByHash(props: {

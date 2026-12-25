@@ -1,3 +1,5 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { inArray } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -77,16 +79,19 @@ export class BenchRecordsDatabase {
         email: 'other-mac@example.com',
       },
     ]);
+    await SeededFoundingWorkspace.in(this.database);
     await orm.insert(serviceProfileTable).values([
       {
         principalId: benchIds.studioMac,
         ownerUserId: benchIds.owner,
+        workspaceId: foundingWorkspaceId,
         benchId: 'studio-mac',
         description: 'The desk machine',
       },
       {
         principalId: benchIds.otherMac,
         ownerUserId: benchIds.owner,
+        workspaceId: foundingWorkspaceId,
         benchId: 'other-mac',
         description: 'Another desk',
       },

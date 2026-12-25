@@ -27,6 +27,10 @@ import {
   publicBaseUrlSchema,
   webOriginSchema,
 } from '#src/platform/definitions/config/app-config.ts';
+import { LastUsedSessionWorkspace } from '#src/workspaces/services/session-workspace/session-workspace.ts';
+
+/** What `Identity` needs of the device registry. */
+type IdentityDevices = Pick<DeviceRegistry, 'verify' | 'switchWorkspace'>;
 
 /** An `Authorization` header carrying a device token, whose capture group is the token. The one definition: the HTTP server's Origin-check exemption uses it too. */
 export const deviceBearerPattern = /^Bearer\s+(dash_device_\S+)\s*$/iu;
@@ -73,6 +77,12 @@ export const principalSessionSchema = z.object({
   principalId: z.uuid(),
   kind: principalKindSchema,
   expiresAt: z.date(),
+  workspaceId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'The workspace this session or phone is acting in. It says nothing about membership, which `SignedInMember` checks.',
+    ),
 });
 
 export type PrincipalSession = z.infer<typeof principalSessionSchema>;
@@ -80,7 +90,11 @@ export type PrincipalSession = z.infer<typeof principalSessionSchema>;
 /** The part of Better Auth's session payload Dash reads. Better Auth's own types don't carry plugin fields. */
 export const betterAuthSessionSchema = z.object({
   user: z.object({ id: z.uuid(), kind: principalKindSchema }),
-  session: z.object({ expiresAt: z.date() }),
+  session: z.object({
+    token: z.string(),
+    expiresAt: z.date(),
+    activeWorkspaceId: z.uuid().nullish(),
+  }),
 });
 
 export interface Identity {
@@ -101,6 +115,11 @@ export interface Identity {
   handle(request: Request): Promise<Response>;
   /** The principal behind the request: a `Bearer dash_device_…` header is read first and fails closed, so an unknown, revoked or unverifiable device token gives `null` without the cookie being read. Otherwise the session cookie's principal, or `null` without a valid session. Read-only: sessions slide through `/api/auth/get-session`, which can set the renewed cookie. */
   session(props: { headers: Headers }): Promise<PrincipalSession | null>;
+  /** Makes `workspaceId` the active workspace of the caller `session` would find: the device token's for a device bearer, else the cookie session's. It doesn't check membership. `false` without such a caller. */
+  useWorkspace(props: {
+    headers: Headers;
+    workspaceId: string;
+  }): Promise<boolean>;
 }
 
 /** Endpoints limited by their own throttle rather than Better Auth's per-address one: a process-wide one for setup and recovery, and the device flow's `slow_down` for a bench's key poll. */
@@ -135,7 +154,7 @@ export class BetterAuthIdentity implements Identity {
   readonly guard: PrincipalGuard = new KindPrincipalGuard();
   readonly setup: Setup = new TokenSetup();
   readonly recovery: Recovery;
-  private readonly deviceRegistry: Pick<DeviceRegistry, 'verify'> | undefined;
+  private readonly deviceRegistry: IdentityDevices | undefined;
 
   constructor(
     props: {
@@ -143,7 +162,7 @@ export class BetterAuthIdentity implements Identity {
       /** Further plugins, such as API keys and the service-account endpoints. */
       plugins?: readonly BetterAuthPlugin[];
       /** Resolves device bearer tokens. Without it, a device bearer never resolves to a person. */
-      deviceRegistry?: Pick<DeviceRegistry, 'verify'> | undefined;
+      deviceRegistry?: IdentityDevices | undefined;
     } & IdentitySettings,
   ) {
     const settings = identitySettingsSchema.parse(props);
@@ -173,6 +192,7 @@ export class BetterAuthIdentity implements Identity {
         this.setup.plugin,
         this.recovery.plugin,
         ...passkeys.plugins,
+        new LastUsedSessionWorkspace().plugin,
         ...(props.plugins ?? []),
       ],
       session: {
@@ -205,9 +225,7 @@ export class BetterAuthIdentity implements Identity {
   }
 
   async session(props: { headers: Headers }): Promise<PrincipalSession | null> {
-    const token = deviceBearerPattern.exec(
-      props.headers.get('authorization') ?? '',
-    )?.[1];
+    const token = this.deviceBearer(props);
     if (token !== undefined) {
       const device = (await this.deviceRegistry?.verify({ token })) ?? null;
       if (device === null) {
@@ -217,23 +235,67 @@ export class BetterAuthIdentity implements Identity {
         principalId: device.personId,
         kind: 'user',
         expiresAt: new Date(Date.now() + sessionLifetimeSeconds * 1000),
+        workspaceId: device.workspaceId,
       });
     }
 
-    const found = await this.auth.api.getSession({
-      headers: props.headers,
-      query: { disableRefresh: true },
-    });
+    const found = await this.cookieSession(props);
     if (found === null) {
       return null;
     }
 
-    const { user, session } = betterAuthSessionSchema.parse(found);
     return principalSessionSchema.parse({
-      principalId: user.id,
-      kind: user.kind,
-      expiresAt: session.expiresAt,
+      principalId: found.user.id,
+      kind: found.user.kind,
+      expiresAt: found.session.expiresAt,
+      workspaceId: found.session.activeWorkspaceId ?? null,
     });
+  }
+
+  async useWorkspace(props: {
+    headers: Headers;
+    workspaceId: string;
+  }): Promise<boolean> {
+    const token = this.deviceBearer(props);
+    if (token !== undefined) {
+      const device = (await this.deviceRegistry?.verify({ token })) ?? null;
+      if (device === null) {
+        return false;
+      }
+      return (
+        (await this.deviceRegistry?.switchWorkspace({
+          deviceId: device.deviceId,
+          workspaceId: props.workspaceId,
+        })) ?? false
+      );
+    }
+
+    const found = await this.cookieSession(props);
+    if (found === null) {
+      return false;
+    }
+
+    const context = await this.auth.$context;
+    await context.internalAdapter.updateSession(found.session.token, {
+      activeWorkspaceId: props.workspaceId,
+    });
+    return true;
+  }
+
+  private deviceBearer(props: { headers: Headers }): string | undefined {
+    return deviceBearerPattern.exec(
+      props.headers.get('authorization') ?? '',
+    )?.[1];
+  }
+
+  private async cookieSession(props: {
+    headers: Headers;
+  }): Promise<z.infer<typeof betterAuthSessionSchema> | null> {
+    const found = await this.auth.api.getSession({
+      headers: props.headers,
+      query: { disableRefresh: true },
+    });
+    return found === null ? null : betterAuthSessionSchema.parse(found);
   }
 
   private rateLimit(max: number): BetterAuthOptions['rateLimit'] {

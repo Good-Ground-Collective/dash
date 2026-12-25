@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** A phone signed in to Dash, holding a bearer token whose hash this row keeps. */
 export const deviceTokenTable = pgTable(
@@ -27,6 +28,10 @@ export const deviceTokenTable = pgTable(
       .notNull()
       .defaultNow(),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    activeWorkspaceId: uuid('active_workspace_id').references(
+      () => workspaceTable.id,
+      { onDelete: 'set null' },
+    ),
   },
   (table) => [
     uniqueIndex('device_token_token_hash_idx').on(table.tokenHash),

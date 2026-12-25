@@ -66,6 +66,7 @@ export class ServedReadiness {
                 kind: 'user',
                 principalId,
                 expiresAt: new Date('2030-01-01T00:00:00Z'),
+                workspaceId: null,
               };
         },
       },

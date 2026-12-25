@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
@@ -71,6 +72,7 @@ export class AskingSessionWorld {
     await this.heartbeats.report({
       caller: {
         principalId: questionIds.studioMac,
+        workspaceId: foundingWorkspaceId,
         keyId: 'key',
         scopes: ['heartbeat:write'],
         hue: 'blue',

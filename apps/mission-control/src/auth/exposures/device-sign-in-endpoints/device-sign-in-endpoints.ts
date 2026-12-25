@@ -23,13 +23,13 @@ type Endpoints = NonNullable<BetterAuthPlugin['endpoints']>;
 /** The part of the device registry these endpoints use. */
 export type DeviceSignInRegistry = Pick<
   DeviceRegistry,
-  'issue' | 'verify' | 'listFor' | 'revoke' | 'signOut'
+  'issue' | 'verify' | 'switchWorkspace' | 'listFor' | 'revoke' | 'signOut'
 >;
 
 /**
  * A phone's device tokens under `/api/auth/device-tokens`. `mint` swaps a person's passkey
  * sign-in from the last few minutes for a device token, and ends that cookie session, so a browser
- * that mints loses its own sign-in. `list` and `revoke` serve the web Devices panel by cookie, and
+ * that mints loses its own sign-in. The phone starts in the workspace that sign-in was in. `list` and `revoke` serve the web Devices panel by cookie, and
  * `revoke` needs the usual fresh sign-in. `sign-out` is how a phone leaves with only its bearer: no
  * cookie, so no `Origin`. Endpoint keys are named for what they do because every plugin shares
  * one `auth.api` namespace, where `deviceToken` already belongs to the bench device flow.
@@ -77,6 +77,11 @@ export class DeviceSignInEndpoints {
             session: context.context.session,
             action: 'add a device',
           });
+          const workspaceId = await this.mintOwner.workspaceOf({
+            context: context.context,
+            session: context.context.session,
+            action: 'add a device',
+          });
           const claimed = await context.context.adapter.deleteMany({
             model: 'session',
             where: [
@@ -93,6 +98,7 @@ export class DeviceSignInEndpoints {
 
           const issued = await this.deviceRegistry.issue({
             personId,
+            workspaceId,
             name: context.body.name,
             platform: context.body.platform,
           });

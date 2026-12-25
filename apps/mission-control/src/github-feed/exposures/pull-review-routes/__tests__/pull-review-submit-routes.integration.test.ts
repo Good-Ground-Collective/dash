@@ -97,6 +97,7 @@ describe('POST /integrations/github/pulls/:id/reviews 429 without a reset time',
                     principalId: adaId,
                     kind: 'user',
                     expiresAt: fixedNow,
+                    workspaceId: null,
                   };
                 },
               },

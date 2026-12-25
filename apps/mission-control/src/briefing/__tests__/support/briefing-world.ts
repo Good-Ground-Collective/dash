@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { Activity, TrackerSnapshot } from '@dash/integrations-core';
 
 import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
@@ -84,6 +85,7 @@ export class BriefingWorld {
       email: `svc-${props.id}@service.invalid`,
       name: props.benchId,
       ownerUserId: props.ownerUserId ?? briefedPersonId,
+      workspaceId: foundingWorkspaceId,
       benchId: props.benchId,
       agentName: null,
       description: `The ${props.benchId} desk`,
@@ -101,6 +103,7 @@ export class BriefingWorld {
       email: `svc-${props.id}@service.invalid`,
       name: props.agentName,
       ownerUserId: briefedPersonId,
+      workspaceId: foundingWorkspaceId,
       benchId: null,
       agentName: props.agentName,
       description: 'Runs in CI',

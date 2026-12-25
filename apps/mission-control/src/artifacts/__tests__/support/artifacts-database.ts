@@ -1,3 +1,5 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
@@ -129,22 +131,26 @@ export class ArtifactsDatabase implements ArtifactWorld {
         email: 'agent-unnamed@example.com',
       },
     ]);
+    await SeededFoundingWorkspace.in(this.database);
     await orm.insert(serviceProfileTable).values([
       {
         principalId: artifactPrincipals.first,
         ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         agentName: 'agent-one',
         description: 'The first agent',
       },
       {
         principalId: artifactPrincipals.second,
         ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         agentName: 'agent-two',
         description: 'The second agent',
       },
       {
         principalId: artifactPrincipals.unnamed,
         ownerUserId: artifactPrincipals.owner,
+        workspaceId: foundingWorkspaceId,
         agentName: 'agent-unnamed',
         description: 'An agent with no name',
       },

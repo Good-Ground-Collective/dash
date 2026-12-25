@@ -156,7 +156,12 @@ export class GithubFeedHarness {
           )?.groups?.['id'];
           return userId === undefined
             ? null
-            : { principalId: userId, kind: 'user', expiresAt: fixedNow };
+            : {
+                principalId: userId,
+                kind: 'user',
+                expiresAt: fixedNow,
+                workspaceId: null,
+              };
         },
       },
       linkedAccounts: this.linkedAccounts,

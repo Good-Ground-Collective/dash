@@ -1,4 +1,4 @@
-import type { AuthContext } from 'better-auth';
+import { type AuthContext, getCurrentAdapter } from 'better-auth';
 import { z } from 'zod';
 
 import { principalKindSchema } from '#src/auth/contracts/principal.ts';
@@ -8,7 +8,10 @@ import type { FreshSession } from '#src/auth/services/fresh-session/fresh-sessio
 /** The part of Better Auth's session Dash reads to authorise an owner. */
 const ownerSessionSchema = z.object({
   user: z.object({ id: z.uuid(), kind: principalKindSchema }),
-  session: z.object({ createdAt: z.coerce.date() }),
+  session: z.object({
+    createdAt: z.coerce.date(),
+    activeWorkspaceId: z.uuid().nullish(),
+  }),
 });
 
 /** The person behind a Better Auth session, for endpoints only a person may call. */
@@ -20,6 +23,12 @@ export interface SessionOwner {
     session: AuthContext['session'];
     action: string;
   }): string;
+  /** The workspace the signed-in person's session is acting in, or `null` when it names none or they aren't a member of it. Refuses a service principal as `person` does. */
+  workspaceOf(props: {
+    context: AuthContext;
+    session: AuthContext['session'];
+    action: string;
+  }): Promise<string | null>;
 }
 
 export class FreshSessionOwner implements SessionOwner {
@@ -40,6 +49,28 @@ export class FreshSessionOwner implements SessionOwner {
     const owner = this.owner(props);
     this.freshSession.assert(owner.session);
     return owner.user.id;
+  }
+
+  async workspaceOf(props: {
+    context: AuthContext;
+    session: AuthContext['session'];
+    action: string;
+  }): Promise<string | null> {
+    const { user, session } = this.owner(props);
+    const workspaceId = session.activeWorkspaceId ?? null;
+    if (workspaceId === null) {
+      return null;
+    }
+
+    const adapter = await getCurrentAdapter(props.context.adapter);
+    const memberships = await adapter.count({
+      model: 'workspaceMember',
+      where: [
+        { field: 'userId', value: user.id },
+        { field: 'workspaceId', value: workspaceId },
+      ],
+    });
+    return memberships > 0 ? workspaceId : null;
   }
 
   private owner(props: {
