@@ -67,7 +67,10 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
     }
 
     const [state, latest, sessions] = await Promise.all([
-      this.states.find({ benchId: props.benchId }),
+      this.states.find({
+        workspaceId: props.workspaceId,
+        benchId: props.benchId,
+      }),
       this.versions.latest(),
       this.sessions.listPluginsOnBench({
         workspaceId: props.workspaceId,

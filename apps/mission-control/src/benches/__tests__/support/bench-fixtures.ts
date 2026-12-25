@@ -1,3 +1,7 @@
+import {
+  otherWorkspaceId,
+  reporterIds,
+} from '#src/agents/__tests__/support/agent-records-database.ts';
 import type {
   BenchHarnessesMessage,
   BenchInfoMessage,
@@ -63,6 +67,20 @@ export class BenchFixtures {
       diskUsedBytes: { average: 1, maximum: 2 },
       networkBytesIn: { average: 1, maximum: 2 },
       networkBytesOut: { average: 1, maximum: 2 },
+    };
+  }
+
+  /** A bench in a second workspace that is also called `studio-mac`, reporting dash-heartbeats 1.21.0. */
+  static neighbourStudioMac() {
+    return {
+      principalId: reporterIds.other,
+      workspaceId: otherWorkspaceId,
+      benchId: 'studio-mac',
+      name: 'Neighbour Studio Mac',
+      info: {
+        ...BenchFixtures.info().payload,
+        plugins: [{ id: 'dash-heartbeats@dash', version: '1.21.0' }],
+      },
     };
   }
 

@@ -3,7 +3,10 @@ import { z } from 'zod';
 export const liveEventAudienceSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('person'), userId: z.uuid() }),
-    z.object({ kind: z.literal('workspace') }),
+    z.object({
+      kind: z.literal('workspace'),
+      workspaceId: z.uuid().optional(),
+    }),
   ])
   .describe(
     'Who may receive the event: one person, or every member of the workspace. Used to filter the stream and never sent to the browser',

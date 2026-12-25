@@ -67,9 +67,9 @@ const benchesModulePropsSchema = z.object({
 /**
  * Benches: the machines agents run on. A bench's own key reports `bench.info`, `bench.metrics`,
  * `bench.processes` and `bench.harnesses` to `/api/benches/:benchId/...`. Each bench keeps its latest
- * state, served with `GET /api/benches` to signed-in people, who also read its measurements at
- * `GET /api/benches/:benchId/metrics`. Samples are kept at full detail for 48 hours and as 5-minute
- * rollups for 90 days.
+ * state, served with `GET /api/benches` to the members of its workspace, who also read its
+ * measurements at `GET /api/benches/:benchId/metrics`. Bench ids are unique within a workspace.
+ * Samples are kept at full detail for 48 hours and as 5-minute rollups for 90 days.
  *
  * Dash also holds what each bench watches: a default watch list per operating system and, per bench,
  * only what it changes from them, so a change to the defaults reaches every bench that hasn't
@@ -113,6 +113,7 @@ export class BenchesModule implements HttpModule, WorkflowModule {
         rollups: props.rollupRepository,
       }),
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     const configRoutes = new BenchConfigRoutes({
       authentication: props.authentication,

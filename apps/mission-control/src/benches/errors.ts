@@ -33,7 +33,7 @@ export class BenchesSignInRequiredError extends Error {
   }
 }
 
-/** The bench is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+/** The workspace has no bench with this id. Fastify answers with `statusCode` and `code`. */
 export class BenchNotFoundError extends Error {
   override name = 'BenchNotFoundError';
   readonly statusCode = 404;

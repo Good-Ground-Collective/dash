@@ -62,6 +62,7 @@ beforeEach(() => {
   records = new InMemoryBenchRecords();
   records.addBench({
     principalId: studioMac.id,
+    workspaceId: studioMac.workspaceId,
     benchId: 'studio-mac',
     name: studioMac.name,
   });
@@ -259,6 +260,7 @@ describe('OwnedBenchToolingViews of sessions on an older plugin', () => {
   });
 
   it('lists only the asked workspace sessions for a bench id two workspaces hold', async () => {
+    await records.addReportingBench(BenchFixtures.neighbourStudioMac());
     await Sessions.report({ sessionId: 'in-a', version: '1.20.0' });
     await Sessions.report({
       sessionId: 'in-b',
@@ -314,6 +316,7 @@ describe('OwnedBenchToolingViews of sessions that cannot be compared', () => {
     records = new InMemoryBenchRecords();
     records.addBench({
       principalId: studioMac.id,
+      workspaceId: studioMac.workspaceId,
       benchId: 'studio-mac',
       name: studioMac.name,
     });

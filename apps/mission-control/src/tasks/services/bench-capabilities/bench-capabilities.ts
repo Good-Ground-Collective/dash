@@ -30,7 +30,10 @@ export class ReportedBenchCapabilities implements BenchCapabilities {
     const state =
       principal?.benchId == null
         ? null
-        : await this.states.find({ benchId: principal.benchId });
+        : await this.states.find({
+            workspaceId: principal.workspaceId,
+            benchId: principal.benchId,
+          });
     const reported = state?.info?.tasks;
     return { chat: reported?.chat === true, agents: reported?.agents === true };
   }

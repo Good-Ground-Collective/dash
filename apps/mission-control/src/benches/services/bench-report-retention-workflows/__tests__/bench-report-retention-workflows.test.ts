@@ -4,6 +4,7 @@ import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts'
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { BenchReportRetentionNotRegisteredError } from '#src/benches/errors.ts';
 import { BenchReportRetentionWorkflows } from '#src/benches/services/bench-report-retention-workflows/bench-report-retention-workflows.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const principalId = '00000000-0000-4000-8000-0000000000b1';
 
@@ -12,7 +13,12 @@ let workflows: BenchReportRetentionWorkflows;
 
 beforeEach(() => {
   records = new InMemoryBenchRecords();
-  records.addBench({ principalId, benchId: 'studio-mac', name: 'Studio Mac' });
+  records.addBench({
+    principalId,
+    workspaceId: foundingWorkspaceId,
+    benchId: 'studio-mac',
+    name: 'Studio Mac',
+  });
   workflows = new BenchReportRetentionWorkflows({
     samples: records,
     rollups: records,

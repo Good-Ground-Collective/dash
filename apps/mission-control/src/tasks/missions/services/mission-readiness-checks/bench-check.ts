@@ -108,7 +108,10 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     const state =
       principal?.benchId == null
         ? null
-        : await this.states.find({ benchId: principal.benchId });
+        : await this.states.find({
+            workspaceId: principal.workspaceId,
+            benchId: principal.benchId,
+          });
     return (
       state?.info?.plugins?.some(({ id }) => id === flightRulesPlugin) ?? false
     );

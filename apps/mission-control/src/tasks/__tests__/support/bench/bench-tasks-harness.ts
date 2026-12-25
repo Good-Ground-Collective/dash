@@ -101,6 +101,7 @@ export class BenchTasksHarness {
     });
     this.records.addBench({
       principalId,
+      workspaceId: foundingWorkspaceId,
       benchId: props.name,
       name: props.name,
     });
