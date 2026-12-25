@@ -15,6 +15,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'objective-detail', port: 4403 },
   { name: 'objective-mission', port: 4404 },
   { name: 'objective-mission-unlisted', port: 4520 },
+  { name: 'objective-mission-waves', port: 4560 },
   { name: 'objective-mission-initiative', port: 4521 },
   { name: 'objective-mission-start', port: 4374 },
   { name: 'objective-mission-chat', port: 4537 },

@@ -12,6 +12,7 @@ export interface StubMissionItem {
     epicId: string;
   };
   wave: number;
+  plannedWave?: number;
   action: string;
   pr: {
     number: number;

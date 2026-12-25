@@ -6,8 +6,9 @@ import type {
 } from '#lib/objectives/mission/mission-rows.ts';
 import { MissionEpicMatch } from '#lib/objectives/mission/mission-epic-match.ts';
 import { MissionEpicReference } from '#lib/objectives/mission/mission-epic-reference.ts';
-import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import { MissionWording } from '#lib/objectives/mission/mission-wording.ts';
+import { MissionWaveWording } from '#lib/objectives/mission/waves/mission-wave-wording.ts';
+import { PlannedWaveRows } from '#lib/objectives/mission/waves/planned-wave-rows.ts';
 
 interface EpicGroup {
   id: string;
@@ -55,6 +56,13 @@ export class MissionEpicOrder {
             : epic.id === nextKey
               ? 'next'
               : 'later';
+      const waves =
+        state === 'now'
+          ? PlannedWaveRows.of({
+              items: epic.members,
+              repository: props.repository,
+            })
+          : [];
       return {
         id: epic.id,
         key: epic.key,
@@ -62,7 +70,10 @@ export class MissionEpicOrder {
         title: epic.title,
         href: epic.href,
         state,
-        label: MissionWording.epicStateLabel(state),
+        label:
+          state === 'now'
+            ? MissionWaveWording.currentEpic(waves)
+            : MissionWording.epicStateLabel(state),
         tone: MissionWording.epicStateTone(state),
         done: epic.done,
         total,
@@ -70,13 +81,7 @@ export class MissionEpicOrder {
           total === 0
             ? 'No tickets in the mission'
             : `${String(epic.done)} of ${String(total)} done`,
-        waves:
-          state === 'now'
-            ? MissionWaveRows.of({
-                items: epic.members,
-                repository: props.repository,
-              })
-            : [],
+        waves,
       };
     });
   }

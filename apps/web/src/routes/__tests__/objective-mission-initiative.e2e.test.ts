@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { desktop, phone } from './support/layout/tap-targets.ts';
 import { MissionPageDriver } from './support/objectives/mission/mission-page-driver.ts';
@@ -54,54 +54,51 @@ test('Waiting on you is the first section and says why each ticket waits', async
   expect(above?.y ?? 0).toBeLessThan(buckets?.y ?? 0);
 });
 
-test('a finished epic is one collapsed line that opens, and the current epic is marked and open', async () => {
+test('epic order is numbered, with finished epics dimmed and the current one raised with its wave', async () => {
   await mission.setMission('initiative');
   await page.goto(initiativePath);
 
   const order = mission.region().getByRole('list', { name: 'Epic order' });
   const rows = order.locator('> li');
   await expect(rows).toHaveCount(7);
+  await expect(rows.locator('> [aria-hidden]')).toHaveText([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+  ]);
 
   const finished = order.locator('> li[data-state="done"]');
   await expect(finished).toHaveCount(2);
-  await expect(finished.locator('details[open]')).toHaveCount(0);
-
   const done = finished.filter({ hasText: '1 of 1 done' });
-  const detail = done.getByText('1 of 1 done');
   await expect(done).toHaveCount(1);
-  await expect(detail).toBeHidden();
-
-  const marker = done.locator('summary');
-  const chevron = (): Promise<{ content: string; transform: string }> =>
-    marker.evaluate((element) => {
-      const style = getComputedStyle(element, '::before');
-      return { content: style.content, transform: style.transform };
-    });
-  const closed = await chevron();
-  expect(closed.content).not.toBe('none');
-  expect(closed.transform).not.toBe('none');
-
-  await done.locator('summary').click();
-  const opened = await chevron();
-  expect(opened.content).not.toBe('none');
-  expect(opened.transform).not.toBe(closed.transform);
-  await expect(done.locator('details')).toHaveJSProperty('open', true);
-  await expect(detail).toBeVisible();
+  await expect(done.getByRole('link')).toBeVisible();
 
   const now = order.locator('> li[data-state="now"]');
   await expect(now).toHaveCount(1);
   await expect(now).toHaveAttribute('aria-current', 'step');
-  await expect(now).toContainText('Now');
-  await expect(now.locator('details')).toHaveCount(0);
-  await expect(now.getByRole('list', { name: 'Waves' })).toBeVisible();
+  await expect(now).toContainText('Now · Wave 1 of 2');
+  const colorOf = (row: Locator): Promise<string> =>
+    row.evaluate((element) => getComputedStyle(element).color);
+  expect(await colorOf(finished.first())).not.toBe(await colorOf(now));
 });
 
-test('the current wave lists its tickets with their state', async () => {
+test('beside epic order, the current epic’s waves list every ticket under a Done group and the open waves', async () => {
   await mission.setMission('initiative');
   await page.goto(initiativePath);
 
-  const tickets = mission
-    .region()
+  const region = mission.region();
+  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
+  await expect(waves).toHaveCount(3);
+  await expect(waves.nth(0)).toContainText('1 ticket');
+  await expect(waves.nth(1)).toContainText('Now · 0 of 4');
+  await expect(waves.nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect(waves.nth(2)).toContainText('Blocked · 0 of 1');
+
+  const tickets = region
     .getByRole('list', { name: 'Wave 1 tickets' })
     .getByRole('listitem');
   await expect(tickets).toHaveCount(4);
@@ -114,9 +111,21 @@ test('the current wave lists its tickets with their state', async () => {
   for (const [reference, label] of states) {
     await expect(tickets.filter({ hasText: reference })).toContainText(label);
   }
-  await expect(
-    mission.region().getByRole('list', { name: 'Wave 2 tickets' }),
-  ).toHaveCount(0);
+});
+
+test('planned waves keep finished tickets in their wave, numbered from 1 within the epic', async () => {
+  await mission.setMission('initiative-planned');
+  await page.goto(initiativePath);
+
+  const region = mission.region();
+  await expect(region.getByRole('list', { name: 'Epic order' })).toContainText(
+    'Now · Wave 2 of 3',
+  );
+  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
+  await expect(waves).toHaveCount(3);
+  await expect(waves.nth(0)).toContainText('Done · 1 of 1');
+  await expect(waves.nth(0)).toContainText('#100');
+  await expect(waves.nth(1)).toHaveAttribute('aria-current', 'step');
 });
 
 for (const viewport of [desktop, phone]) {
@@ -127,5 +136,20 @@ for (const viewport of [desktop, phone]) {
 
     await expect(mission.region()).toBeVisible();
     expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+
+    const order = await mission
+      .region()
+      .getByRole('list', { name: 'Epic order' })
+      .boundingBox();
+    const waves = await mission
+      .region()
+      .getByRole('list', { name: 'Waves' })
+      .boundingBox();
+    const stacked = (waves?.y ?? 0) >= (order?.y ?? 0) + (order?.height ?? 0);
+    const beside = (waves?.x ?? 0) >= (order?.x ?? 0) + (order?.width ?? 0);
+    expect({ stacked, beside }).toEqual({
+      stacked: viewport === phone,
+      beside: viewport === desktop,
+    });
   });
 }
