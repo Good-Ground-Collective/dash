@@ -89,10 +89,14 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const githubFeedModulePropsSchema = z.object({
   registry: z.custom<IntegrationRegistry>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<WorkspaceRepository>(),
+  authorization: z.custom<WorkspaceAuthorization>(),
   linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
   reader: z.custom<GithubRecordReader>(),
   checkJobs: z.custom<CheckJobRepository>(),
@@ -188,9 +192,7 @@ export class GithubFeedModule
       reconcile: this.reconcile,
       syncRequests,
       reviewRequests: this.reviewRequests,
-      announcement: new LiveGithubFeedAnnouncement({
-        liveEvents: props.liveEvents,
-      }),
+      announcement: new LiveGithubFeedAnnouncement(props),
     });
     this.guestWorkflows = new GithubGuestReconcileWorkflows({
       reconcile: this.reconcile,
@@ -258,7 +260,7 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks, what was decided about each failing default-branch workflow, the review snoozes, who made each connection, the review bots and the ticket link rules. */
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks, what was decided about each failing default-branch workflow, the review snoozes, which workspace each connection belongs to, the review bots and the ticket link rules. */
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),

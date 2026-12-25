@@ -29,8 +29,12 @@ class PullRequestCredential {
 }
 
 export interface PullDetailsReader {
-  /** Rejects with `PullRequestUnknownError` for a pull request outside the person's connections or one GitHub no longer has, `PullRequestForbiddenError` when the connection may not read it, `PullRequestRateLimitedError` when GitHub is limiting it, `PullRequestUnavailableError` when GitHub can't be reached for a guest token, and the guest token errors when a guest connection's token can't be used. */
-  read(props: { userId: string; id: string }): Promise<PullDetails>;
+  /** Rejects with `PullRequestUnknownError` for a pull request outside the workspace's connections or one GitHub no longer has, `PullRequestForbiddenError` when the connection may not read it, `PullRequestRateLimitedError` when GitHub is limiting it, `PullRequestUnavailableError` when GitHub can't be reached for a guest token, and the guest token errors when a guest connection's token can't be used. */
+  read(props: {
+    workspaceId: string;
+    userId: string;
+    id: string;
+  }): Promise<PullDetails>;
 }
 
 const cachedPullDetailsReaderPropsSchema = z.object({
@@ -56,9 +60,9 @@ const cachedPullDetailsReaderPropsSchema = z.object({
 
 /**
  * A pull request's conversation, reviewers and closing issues, read from GitHub when someone
- * opens it. Only pull requests one of the person's own unsuspended connections reaches are
- * read, through an owned connection when one reaches it, and every request is checked that
- * way even when the details are already held. Closing issues depend on what the credential can
+ * opens it. Only pull requests one of the workspace's unsuspended connections reaches are
+ * read, through the reader's own connection when one reaches it and otherwise an owned one
+ * first, and every request is checked that way even when the details are already held. Closing issues depend on what the credential can
  * see, so details are held for one minute per installation or guest connection and node id.
  * The tickets the pull request mentions are found on every read from the connection's own
  * ticket link rules, so what is held never depends on them.
@@ -86,9 +90,14 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     this.cache = valid.cache;
   }
 
-  async read(props: { userId: string; id: string }): Promise<PullDetails> {
+  async read(props: {
+    workspaceId: string;
+    userId: string;
+    id: string;
+  }): Promise<PullDetails> {
     const target = await this.targets.pullRequestFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
+      userId: props.userId,
       nodeId: props.id,
     });
     if (target === null) {

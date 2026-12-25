@@ -9,6 +9,8 @@ import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-d
 import { pullDetailsLifetimeMs } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
 import { CachedPullDetailsReader } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
 
+const adaOpens = { userId: 'ada', id: 'PR_1' };
+
 class FixedTarget implements PullDetailsRepository {
   private readonly target: PullRequestTarget;
 
@@ -22,7 +24,7 @@ class FixedTarget implements PullDetailsRepository {
   }
 }
 
-class TargetsByUser implements PullDetailsRepository {
+class TargetsByWorkspace implements PullDetailsRepository {
   private readonly targets: Record<string, PullRequestTarget | null>;
 
   constructor(targets: Record<string, PullRequestTarget | null>) {
@@ -30,10 +32,10 @@ class TargetsByUser implements PullDetailsRepository {
   }
 
   async pullRequestFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<PullRequestTarget | null> {
     await Promise.resolve();
-    return this.targets[props.connectedBy] ?? null;
+    return this.targets[props.workspaceId] ?? null;
   }
 }
 
@@ -60,7 +62,7 @@ class Reading {
     const owned = new FakePullDetails();
     const guest = new FakeGuestPullDetails();
     const reader = new CachedPullDetailsReader({
-      targets: new TargetsByUser(targets),
+      targets: new TargetsByWorkspace(targets),
       ticketLinkRules,
       owned,
       guest,
@@ -109,9 +111,9 @@ describe('CachedPullDetailsReader without a reader for the connection', () => {
       guestTokens: { open: () => Promise.resolve(null) },
     });
 
-    await expect(reader.read({ userId: 'ada', id: 'PR_1' })).rejects.toThrow(
-      PullRequestUnknownError,
-    );
+    await expect(
+      reader.read({ workspaceId: 'ada', ...adaOpens }),
+    ).rejects.toThrow(PullRequestUnknownError);
     expect(guest.queries).toEqual([]);
   });
 
@@ -125,9 +127,9 @@ describe('CachedPullDetailsReader without a reader for the connection', () => {
       guestTokens: { open: () => Promise.resolve(null) },
     });
 
-    await expect(reader.read({ userId: 'ada', id: 'PR_1' })).rejects.toThrow(
-      PullRequestUnknownError,
-    );
+    await expect(
+      reader.read({ workspaceId: 'ada', ...adaOpens }),
+    ).rejects.toThrow(PullRequestUnknownError);
     expect(owned.queries).toEqual([]);
   });
 
@@ -142,9 +144,9 @@ describe('CachedPullDetailsReader without a reader for the connection', () => {
       guestTokens: null,
     });
 
-    await expect(reader.read({ userId: 'ada', id: 'PR_1' })).rejects.toThrow(
-      PullRequestUnknownError,
-    );
+    await expect(
+      reader.read({ workspaceId: 'ada', ...adaOpens }),
+    ).rejects.toThrow(PullRequestUnknownError);
     expect(owned.queries).toEqual([]);
     expect(guest.queries).toEqual([]);
   });
@@ -165,8 +167,8 @@ describe('CachedPullDetailsReader holding details per credential', () => {
       grace: Reading.otherInstallation(),
     });
 
-    await reader.read({ userId: 'ada', id: 'PR_1' });
-    await reader.read({ userId: 'grace', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', ...adaOpens });
+    await reader.read({ workspaceId: 'grace', ...adaOpens });
 
     expect(owned.queries.map((query) => query.installationId)).toEqual([
       '42',
@@ -180,8 +182,8 @@ describe('CachedPullDetailsReader holding details per credential', () => {
       grace: Reading.guestTarget(),
     });
 
-    await reader.read({ userId: 'ada', id: 'PR_1' });
-    await reader.read({ userId: 'grace', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', ...adaOpens });
+    await reader.read({ workspaceId: 'grace', ...adaOpens });
 
     expect(owned.queries).toHaveLength(1);
     expect(guest.queries.map((query) => query.connectionId)).toEqual([
@@ -195,8 +197,8 @@ describe('CachedPullDetailsReader holding details per credential', () => {
       grace: Reading.otherGuest(),
     });
 
-    await reader.read({ userId: 'ada', id: 'PR_1' });
-    await reader.read({ userId: 'grace', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', ...adaOpens });
+    await reader.read({ workspaceId: 'grace', ...adaOpens });
 
     expect(guest.queries.map((query) => query.connectionId)).toEqual([
       'guest-connection',
@@ -211,9 +213,9 @@ describe('CachedPullDetailsReader holding details per credential', () => {
     });
     owned.details = FakePullDetails.details();
 
-    const first = await reader.read({ userId: 'ada', id: 'PR_1' });
+    const first = await reader.read({ workspaceId: 'ada', ...adaOpens });
     owned.details = { ...owned.details, closingIssues: [] };
-    const second = await reader.read({ userId: 'grace', id: 'PR_1' });
+    const second = await reader.read({ workspaceId: 'grace', ...adaOpens });
 
     expect(second.closingIssues).toEqual([]);
     expect(first.closingIssues).not.toEqual([]);
@@ -233,13 +235,13 @@ describe('CachedPullDetailsReader serving held details', () => {
     const { reader, owned } = Reading.readerFor({ ada: Reading.ownedTarget() });
     const start = Date.now();
 
-    await reader.read({ userId: 'ada', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', ...adaOpens });
     vi.setSystemTime(start + pullDetailsLifetimeMs - 1);
-    await reader.read({ userId: 'ada', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', ...adaOpens });
     expect(owned.queries).toHaveLength(1);
 
     vi.setSystemTime(start + pullDetailsLifetimeMs);
-    await reader.read({ userId: 'ada', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', ...adaOpens });
     expect(owned.queries).toHaveLength(2);
   });
 
@@ -247,10 +249,10 @@ describe('CachedPullDetailsReader serving held details', () => {
     const { reader, owned, guest } = Reading.readerFor({
       ada: Reading.ownedTarget(),
     });
-    await reader.read({ userId: 'ada', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', ...adaOpens });
 
     await expect(
-      reader.read({ userId: 'mallory', id: 'PR_1' }),
+      reader.read({ workspaceId: 'mallory', ...adaOpens }),
     ).rejects.toThrow(PullRequestUnknownError);
     expect(owned.queries).toHaveLength(1);
     expect(guest.queries).toEqual([]);
@@ -277,7 +279,7 @@ describe('CachedPullDetailsReader linking tickets', () => {
       rules,
     );
 
-    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+    const details = await reader.read({ workspaceId: 'ada', ...adaOpens });
 
     expect(details.ticketLinks).toEqual({
       links: [abcLink],
@@ -297,7 +299,7 @@ describe('CachedPullDetailsReader linking tickets', () => {
       description: { body: 'Closes ABC-7', bodyHtml: '<p>Closes ABC-7</p>' },
     };
 
-    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+    const details = await reader.read({ workspaceId: 'ada', ...adaOpens });
 
     expect(details.ticketLinks.links).toEqual([abcLink]);
   });
@@ -308,10 +310,10 @@ describe('CachedPullDetailsReader linking tickets', () => {
       { ada: { ...Reading.ownedTarget(), title: 'ABC-7' } },
       rules,
     );
-    const before = await reader.read({ userId: 'ada', id: 'PR_1' });
+    const before = await reader.read({ workspaceId: 'ada', ...adaOpens });
 
     await rules.add({ connectionId: 'owned-connection', ...abcRule });
-    const after = await reader.read({ userId: 'ada', id: 'PR_1' });
+    const after = await reader.read({ workspaceId: 'ada', ...adaOpens });
 
     expect(before.ticketLinks).toEqual({ links: [], hasRules: false });
     expect(after.ticketLinks).toEqual({ links: [abcLink], hasRules: true });
@@ -331,7 +333,7 @@ describe('CachedPullDetailsReader keeping ticket rules to their connection', () 
       rules,
     );
 
-    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+    const details = await reader.read({ workspaceId: 'ada', ...adaOpens });
 
     expect(details.ticketLinks).toEqual({ links: [], hasRules: false });
   });
@@ -347,7 +349,7 @@ describe('CachedPullDetailsReader keeping ticket rules to their connection', () 
       rules,
     );
 
-    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+    const details = await reader.read({ workspaceId: 'ada', ...adaOpens });
 
     expect(details.ticketLinks).toEqual({ links: [], hasRules: false });
   });

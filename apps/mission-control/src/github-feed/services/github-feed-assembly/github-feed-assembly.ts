@@ -1,9 +1,10 @@
-import type {
-  GithubFeed,
-  GithubFeedDefaultBranch,
-} from '#src/github-feed/contracts/github-feed.ts';
+import type { GithubFeed } from '#src/github-feed/contracts/github-feed.ts';
 import type { ReviewSnooze } from '#src/github-feed/contracts/review-snooze.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
+import {
+  type DefaultBranchRead,
+  DefaultBranchReads,
+} from '#src/github-feed/services/github-feed-assembly/default-branch-reads.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
 import {
   type ConnectionReach,
@@ -20,71 +21,118 @@ interface Item {
 
 /**
  * The feed's groups, built from stored rows. It reads every connection the same way,
- * whatever its kind, and filters by the login each connection was read for. An item two
- * connections both see appears once and names every connection that saw it, so filtering by
- * either connection finds it. The policy says which default-branch checks count; with
+ * whatever its kind, and filters by the login each connection was read for. That login stands
+ * for the reader only on a connection the reader made, so another person's connection puts
+ * nothing among their review requests, pull requests, merges or assigned issues. An item two
+ * connections both see appears once, as the reader's own connection saw it when one did, and
+ * names every connection that saw it, so filtering by either connection finds it. The policy says which default-branch checks count; with
  * none given, nothing is watched. Snoozes mark the review requests they cover. Each connection's review bots choose its bot verdicts; a connection with none listed has none.
  */
 export class GithubFeedAssembly {
   static assemble(
     connections: readonly ConnectionRecords[],
     options: {
+      readerUserId: string;
       policy?: WatchedCheckPolicy;
       snoozes?: readonly ReviewSnooze[];
       reviewBots?: ReadonlyMap<string, readonly string[]>;
-    } = {},
+    },
   ): GithubFeed {
-    const {
-      policy = new WatchedCheckPolicy(),
-      snoozes = [],
-      reviewBots = new Map(),
-    } = options;
-    const groups = connections.map((connection) =>
-      GithubFeedAssembly.groupsOf({ connection, policy, reviewBots }),
-    );
+    const snoozes = options.snoozes ?? [];
+    const ownIds = GithubFeedAssembly.idsMadeBy(connections, options);
+    const groups = GithubFeedAssembly.groupsFor(connections, options);
     return {
       connections: connections.map((connection) =>
         GithubFeedAssembly.summary(connection),
       ),
       reviewRequests: SnoozedReviewRequests.of({
         requests: GithubFeedAssembly.newest({
+          ownIds,
           items: groups.flatMap((group) => group.reviewRequests),
           timeOf: ({ updatedAt }) => updatedAt,
         }),
         snoozes,
       }),
       myPullRequests: GithubFeedAssembly.newest({
+        ownIds,
         items: groups.flatMap((group) => group.myPullRequests),
         timeOf: ({ updatedAt }) => updatedAt,
       }),
       recentMerges: GithubFeedAssembly.newest({
+        ownIds,
         items: groups.flatMap((group) => group.recentMerges),
         timeOf: ({ mergedAt }) => mergedAt ?? '',
       }),
       releases: GithubFeedAssembly.newest({
+        ownIds,
         items: groups.flatMap((group) => group.releases),
         timeOf: ({ publishedAt }) => publishedAt,
       }),
       failedRuns: GithubFeedAssembly.newest({
+        ownIds,
         items: groups.flatMap((group) => group.failedRuns),
         timeOf: ({ updatedAt }) => updatedAt,
       }),
-      defaultBranches: GithubFeedAssembly.byRepository(
-        groups.flatMap((group) =>
-          group.defaultBranches.map((branch) => ({
-            branch,
-            syncedAt: group.lastSyncedAt,
-          })),
-        ),
+      defaultBranches: DefaultBranchReads.merge(
+        GithubFeedAssembly.branchReadsOf(groups),
       ),
       unreadableRepositories: UnreadableRepositories.merge(
         groups.map((group) => group.reach),
       ),
       assignedIssues: GithubFeedAssembly.newest({
+        ownIds,
         items: groups.flatMap((group) => group.assignedIssues),
         timeOf: ({ updatedAt }) => updatedAt,
       }),
     };
+  }
+
+  private static idsMadeBy(
+    connections: readonly ConnectionRecords[],
+    { readerUserId }: { readerUserId: string },
+  ): ReadonlySet<string> {
+    return new Set(
+      connections
+        .filter((connection) => connection.connectedBy === readerUserId)
+        .map(({ connectionId }) => connectionId),
+    );
+  }
+
+  private static branchReadsOf(
+    groups: ReturnType<typeof GithubFeedAssembly.groupsFor>,
+  ): DefaultBranchRead[] {
+    return groups.flatMap((group) =>
+      group.defaultBranches.map((branch) => ({
+        branch,
+        syncedAt: group.lastSyncedAt,
+        own: group.own,
+        inFull: group.reach.readInFull.has(branch.repository.fullName),
+      })),
+    );
+  }
+
+  private static groupsFor(
+    connections: readonly ConnectionRecords[],
+    options: Parameters<typeof GithubFeedAssembly.assemble>[1],
+  ) {
+    const {
+      readerUserId,
+      policy = new WatchedCheckPolicy(),
+      reviewBots = new Map(),
+    } = options;
+    const ownFirst = connections.toSorted(
+      (left, right) =>
+        Number(right.connectedBy === readerUserId) -
+        Number(left.connectedBy === readerUserId),
+    );
+    return ownFirst.map((connection) =>
+      GithubFeedAssembly.groupsOf({
+        connection,
+        readerUserId,
+        policy,
+        reviewBots,
+      }),
+    );
   }
 
   private static summary(connection: ConnectionRecords) {
@@ -102,12 +150,16 @@ export class GithubFeedAssembly {
 
   private static groupsOf(props: {
     connection: ConnectionRecords;
+    readerUserId: string;
     policy: WatchedCheckPolicy;
     reviewBots: ReadonlyMap<string, readonly string[]>;
   }) {
     const { connection } = props;
     const { records, viewerLogin } = connection;
-    const me = viewerLogin?.toLowerCase() ?? null;
+    const me =
+      connection.connectedBy === props.readerUserId
+        ? (viewerLogin?.toLowerCase() ?? null)
+        : null;
     const assigned = (role: 'review_requested' | 'assignee') =>
       new Set(
         records.assignments
@@ -130,6 +182,7 @@ export class GithubFeedAssembly {
     );
 
     return {
+      own: connection.connectedBy === props.readerUserId,
       lastSyncedAt: connection.lastSyncedAt,
       reviewRequests: open
         .filter((pullRequest) => requested.has(pullRequest.nodeId))
@@ -171,50 +224,9 @@ export class GithubFeedAssembly {
     };
   }
 
-  /** A repository two connections both read appears once, with the checks of the connection that synced most recently, whatever the order they come in, and the ids of every connection that read it. A connection never synced counts as oldest. */
-  private static byRepository(
-    reads: readonly {
-      branch: GithubFeedDefaultBranch;
-      syncedAt: string | null;
-    }[],
-  ): GithubFeedDefaultBranch[] {
-    const unique = new Map<
-      string,
-      {
-        branch: GithubFeedDefaultBranch;
-        syncedAt: string;
-        connectionIds: Set<string>;
-      }
-    >();
-    for (const { branch, syncedAt } of reads) {
-      const stamp = syncedAt ?? '';
-      const kept = unique.get(branch.repository.fullName);
-      const connectionIds = new Set([
-        ...(kept?.connectionIds ?? []),
-        ...branch.connectionIds,
-      ]);
-      if (kept === undefined || stamp > kept.syncedAt) {
-        unique.set(branch.repository.fullName, {
-          branch,
-          syncedAt: stamp,
-          connectionIds,
-        });
-      } else {
-        kept.connectionIds = connectionIds;
-      }
-    }
-    return [...unique.values()]
-      .map(({ branch, connectionIds }) => ({
-        ...branch,
-        connectionIds: [...connectionIds].toSorted(),
-      }))
-      .toSorted((left, right) =>
-        left.repository.fullName.localeCompare(right.repository.fullName),
-      );
-  }
-
-  /** One copy of each item, from the first connection that saw it, naming every connection that did. Newest first. */
+  /** One copy of each item, from the first connection that saw it, naming every connection that did, and one of the reader's own as `connectionId` when one saw it. Newest first. */
   private static newest<T extends Item>(props: {
+    ownIds: ReadonlySet<string>;
     items: readonly T[];
     timeOf: (item: T) => string;
   }): T[] {
@@ -230,7 +242,10 @@ export class GithubFeedAssembly {
       ].toSorted();
       unique.set(item.id, {
         ...kept,
-        connectionId: connectionIds[0] ?? kept.connectionId,
+        connectionId:
+          connectionIds.find((id) => props.ownIds.has(id)) ??
+          connectionIds[0] ??
+          kept.connectionId,
         connectionIds,
       });
     }

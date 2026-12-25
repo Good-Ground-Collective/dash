@@ -6,6 +6,7 @@ import {
 
 export const adaId = '00000000-0000-4000-8000-00000000000a';
 export const graceId = '00000000-0000-4000-8000-00000000000b';
+export const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 export const now = new Date('2026-11-26T12:00:00.000Z');
 export const resetsAt = new Date('2026-12-01T00:00:00.000Z');
 export const nodeId = 'PR_kwDOcart1';

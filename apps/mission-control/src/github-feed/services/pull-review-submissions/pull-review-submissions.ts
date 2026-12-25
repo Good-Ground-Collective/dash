@@ -26,6 +26,7 @@ import {
 import type { ReviewTargetRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { PullReviewSubmissionRepository } from '#src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts';
 import {
+  ReviewGuestTokenNotYoursError,
   ReviewHeadMovedError,
   ReviewNotOpenError,
   ReviewOwnPullRequestError,
@@ -43,21 +44,22 @@ import { SubmissionAnswers } from '#src/github-feed/services/pull-review-submiss
 import type { PullReviewThrottle } from '#src/github-feed/services/pull-review-throttle/pull-review-throttle.ts';
 
 export interface PullReviewSubmissions {
-  /** Posts the review and records it, answering with the connection that posted it and whether the key had been used before. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, `ReviewInProgressError` while the review is being posted, or `ReviewOutcomeUnknownError` once a record has stayed pending for more than five minutes, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Input failing `pullReviewInputSchema` rejects with a validation error before any lookup. Otherwise rejects with `PullRequestUnknownError` for a pull request outside the person's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call. Once GitHub is called, a failure is recorded on a best-effort basis (a failed write is logged and dropped) and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
+  /** Posts the review and records it, answering with the connection that posted it and whether the key had been used before. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, `ReviewInProgressError` while the review is being posted, or `ReviewOutcomeUnknownError` once a record has stayed pending for more than five minutes, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Input failing `pullReviewInputSchema` rejects with a validation error before any lookup. Otherwise rejects with `PullRequestUnknownError` for a pull request outside the workspace's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewGuestTokenNotYoursError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call. Once GitHub is called, a failure is recorded on a best-effort basis (a failed write is logged and dropped) and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
   submit(input: PullReviewInput): Promise<PostedPullReview>;
 }
 
 type ValidInput = z.output<typeof pullReviewInputSchema>;
 
 /**
- * Posts a person's pull request review to GitHub and keeps the record of it. A pull request
- * an owned connection reaches is reviewed as the person through the App, and only one no owned
- * connection reaches is reviewed with a guest token. The review carries the commit the person
- * saw, and is refused before any call when the pull request moved on, is closed, is the
- * person's own, or the person has posted too many reviews. A pending record is written before
- * GitHub is called and finished after, so a key used twice never posts twice. A review is never
- * retried: when GitHub's answer is unknown, the person is told to check the pull request's
- * reviews first.
+ * Posts a person's pull request review to GitHub and keeps the record of it. A connection the
+ * person made comes before anyone else's, so their own guest token is used ahead of a
+ * colleague's installation; after that an owned connection comes before a guest one. Through an
+ * owned connection the review is posted as the person through the App. A guest token is only
+ * used by the person who added it. The review carries the commit the person saw, and is refused
+ * before any call when the pull request moved on, is closed, is the person's own, or the person
+ * has posted too many reviews. A pending record is written before GitHub is called and finished
+ * after, so a key used twice never posts twice. A review is never retried: when GitHub's answer
+ * is unknown, the person is told to check the pull request's reviews first.
  */
 export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
   private readonly targets: ReviewTargetRepository;
@@ -89,7 +91,8 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
   async submit(props: PullReviewInput): Promise<PostedPullReview> {
     const input = pullReviewInputSchema.parse(props);
     const target = await this.targets.reviewTargetFor({
-      connectedBy: input.userId,
+      workspaceId: input.workspaceId,
+      userId: input.userId,
       nodeId: input.id,
     });
     if (target === null) {
@@ -268,6 +271,12 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
         throw new GithubAuthorizeAgainError();
       }
       return linked.account.login;
+    }
+
+    if (target.connectedBy !== userId) {
+      throw new ReviewGuestTokenNotYoursError({
+        owner: target.repository.split('/')[0] ?? target.repository,
+      });
     }
 
     const known = await this.guestTokens?.reviewAccess({

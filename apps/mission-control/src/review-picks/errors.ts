@@ -59,7 +59,7 @@ export class ReviewPicksSignInRequiredError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the signed-in person's connections reads, or GitHub no longer has it. */
+/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the workspace's connections reads, or GitHub no longer has it. */
 export class ReviewPicksPullRequestUnknownError extends Error {
   override name = 'ReviewPicksPullRequestUnknownError';
   readonly statusCode = 404;

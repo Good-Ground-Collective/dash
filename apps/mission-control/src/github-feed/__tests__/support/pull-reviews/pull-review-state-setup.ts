@@ -60,6 +60,7 @@ export class PullReviewStateSetup {
       number: 7,
       title: 'Change 7',
       nodeId: 'PR_7',
+      connectedBy: adaId,
       headSha: reviewHeadSha,
       author: 'grace-example',
       state: 'open',

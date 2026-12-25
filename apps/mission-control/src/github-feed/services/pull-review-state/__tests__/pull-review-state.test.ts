@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
-import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import {
+  adaId,
+  graceId,
+} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import {
   connectionId,
   reviewHeadSha,
@@ -12,6 +15,7 @@ import {
   installationPermissionsLifetimeMs,
   ReadPullReviewState,
 } from '#src/github-feed/services/pull-review-state/pull-review-state.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -21,11 +25,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const adaAsks = {
+  workspaceId: foundingWorkspaceId,
+  userId: adaId,
+  id: 'PR_7',
+};
+
 describe('ReadPullReviewState', () => {
   it('allows every action on an open pull request through an installation that may write', async () => {
     const reader = await new PullReviewStateSetup().reader();
 
-    await expect(reader.read({ userId: adaId, id: 'PR_7' })).resolves.toEqual({
+    await expect(reader.read(adaAsks)).resolves.toEqual({
       pullRequestId: 'PR_7',
       connectionKind: 'owned',
       postsAs: 'ada-example',
@@ -42,9 +52,9 @@ describe('ReadPullReviewState', () => {
     const setup = new PullReviewStateSetup();
     setup.target = null;
 
-    await expect(
-      (await setup.reader()).read({ userId: adaId, id: 'PR_7' }),
-    ).rejects.toBeInstanceOf(PullRequestUnknownError);
+    await expect((await setup.reader()).read(adaAsks)).rejects.toBeInstanceOf(
+      PullRequestUnknownError,
+    );
   });
 });
 
@@ -55,12 +65,7 @@ describe('ReadPullReviewState reasons', () => {
     setup.grants.grant = null;
     setup.permissions.permissions = { pullRequests: 'read' };
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({
-      userId: adaId,
-      id: 'PR_7',
-    });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     for (const action of [
       actions.approve,
@@ -76,12 +81,7 @@ describe('ReadPullReviewState reasons', () => {
     setup.grants.grant = null;
     setup.permissions.permissions = { pullRequests: 'read' };
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({
-      userId: adaId,
-      id: 'PR_7',
-    });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.comment).toEqual({
       allowed: false,
@@ -96,12 +96,7 @@ describe('ReadPullReviewState reasons', () => {
       const setup = new PullReviewStateSetup();
       setup.permissions.permissions = { pullRequests };
 
-      const { actions } = await (
-        await setup.reader()
-      ).read({
-        userId: adaId,
-        id: 'PR_7',
-      });
+      const { actions } = await (await setup.reader()).read(adaAsks);
 
       expect(actions.approve.reason?.code).toBe(
         'installation-missing-permission',
@@ -116,9 +111,7 @@ describe('ReadPullReviewState when the grant can’t be read', () => {
     const setup = new PullReviewStateSetup();
     setup.grants.failure = new Error('store is down');
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({ userId: adaId, id: 'PR_7' });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.approve).toEqual({ allowed: true, reason: null });
     expect(actions.comment).toEqual({ allowed: true, reason: null });
@@ -129,9 +122,7 @@ describe('ReadPullReviewState when the grant can’t be read', () => {
     setup.grants.failure = new Error('store is down');
     setup.permissions.permissions = { pullRequests: 'read' };
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({ userId: adaId, id: 'PR_7' });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.comment.reason?.code).toBe(
       'installation-missing-permission',
@@ -148,7 +139,7 @@ describe('ReadPullReviewState when the grant can’t be read', () => {
       permissions: setup.permissions,
     });
 
-    const { actions } = await reader.read({ userId: adaId, id: 'PR_7' });
+    const { actions } = await reader.read(adaAsks);
 
     expect(actions.comment).toEqual({ allowed: true, reason: null });
   });
@@ -159,12 +150,7 @@ describe('ReadPullReviewState on the person’s own pull request', () => {
     const setup = new PullReviewStateSetup();
     setup.target = PullReviewStateSetup.owned({ author: 'Ada-Example' });
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({
-      userId: adaId,
-      id: 'PR_7',
-    });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.approve.reason?.code).toBe('own-pull-request');
     expect(actions.requestChanges.reason?.code).toBe('own-pull-request');
@@ -176,12 +162,7 @@ describe('ReadPullReviewState on the person’s own pull request', () => {
     setup.target = PullReviewStateSetup.owned({ author: 'ada-example' });
     setup.permissions.permissions = { pullRequests: 'read' };
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({
-      userId: adaId,
-      id: 'PR_7',
-    });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.approve.reason?.code).toBe(
       'installation-missing-permission',
@@ -194,13 +175,13 @@ describe('ReadPullReviewState installation permissions', () => {
     const setup = new PullReviewStateSetup();
     const reader = await setup.reader();
 
-    await reader.read({ userId: adaId, id: 'PR_7' });
-    await reader.read({ userId: adaId, id: 'PR_7' });
+    await reader.read(adaAsks);
+    await reader.read(adaAsks);
     expect(setup.permissions.queries).toEqual([{ installationId: '42' }]);
 
     vi.advanceTimersByTime(installationPermissionsLifetimeMs + 1);
     setup.permissions.permissions = { pullRequests: 'read' };
-    const { actions } = await reader.read({ userId: adaId, id: 'PR_7' });
+    const { actions } = await reader.read(adaAsks);
 
     expect(setup.permissions.queries).toHaveLength(2);
     expect(actions.comment.reason?.code).toBe(
@@ -213,8 +194,8 @@ describe('ReadPullReviewState installation permissions', () => {
     setup.permissions.failure = new Error('GitHub is down');
     const reader = await setup.reader();
 
-    const { actions } = await reader.read({ userId: adaId, id: 'PR_7' });
-    await reader.read({ userId: adaId, id: 'PR_7' });
+    const { actions } = await reader.read(adaAsks);
+    await reader.read(adaAsks);
 
     expect(actions.approve).toEqual({ allowed: true, reason: null });
     expect(setup.permissions.queries).toHaveLength(2);
@@ -223,7 +204,7 @@ describe('ReadPullReviewState installation permissions', () => {
   it('keeps the actions allowed when GitHub offers no installation permissions', async () => {
     const { actions } = await (
       await new PullReviewStateSetup().reader({ permissions: false })
-    ).read({ userId: adaId, id: 'PR_7' });
+    ).read(adaAsks);
 
     expect(actions.comment).toEqual({ allowed: true, reason: null });
   });
@@ -235,9 +216,7 @@ describe('ReadPullReviewState for guest connections', () => {
     setup.target = PullReviewStateSetup.guest();
     setup.addGuestToken();
 
-    await expect(
-      (await setup.reader()).read({ userId: adaId, id: 'PR_7' }),
-    ).resolves.toMatchObject({
+    await expect((await setup.reader()).read(adaAsks)).resolves.toMatchObject({
       connectionKind: 'guest',
       postsAs: 'ada-example',
       actions: { approve: { allowed: true, reason: null } },
@@ -251,12 +230,7 @@ describe('ReadPullReviewState for guest connections', () => {
     setup.addGuestToken();
     setup.guestTokens.reviewAccesses.set(connectionId, 'missing');
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({
-      userId: adaId,
-      id: 'PR_7',
-    });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.comment.reason?.code).toBe('guest-token-missing-permission');
     expect(actions.comment.reason?.message).toBe(
@@ -268,12 +242,7 @@ describe('ReadPullReviewState for guest connections', () => {
     const setup = new PullReviewStateSetup();
     setup.target = PullReviewStateSetup.guest();
 
-    const state = await (
-      await setup.reader()
-    ).read({
-      userId: adaId,
-      id: 'PR_7',
-    });
+    const state = await (await setup.reader()).read(adaAsks);
 
     expect(state.postsAs).toBeNull();
     for (const action of Object.values(state.actions)) {
@@ -289,9 +258,7 @@ describe('ReadPullReviewState for guest tokens that can’t be used', () => {
     setup.guestTokens.unopenable.add(connectionId);
     setup.guestTokens.reviewAccesses.set(connectionId, 'granted');
 
-    const state = await (
-      await setup.reader()
-    ).read({ userId: adaId, id: 'PR_7' });
+    const state = await (await setup.reader()).read(adaAsks);
 
     expect(state.postsAs).toBeNull();
     for (const action of Object.values(state.actions)) {
@@ -305,9 +272,7 @@ describe('ReadPullReviewState for guest tokens that can’t be used', () => {
     setup.addGuestToken();
     setup.guestTokens.reviewAccesses.set(connectionId, 'unknown');
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({ userId: adaId, id: 'PR_7' });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.approve).toEqual({ allowed: true, reason: null });
   });
@@ -317,14 +282,36 @@ describe('ReadPullReviewState for guest tokens that can’t be used', () => {
     setup.target = PullReviewStateSetup.guest({ author: 'ada-example' });
     setup.addGuestToken();
 
-    const { actions } = await (
-      await setup.reader()
-    ).read({
-      userId: adaId,
-      id: 'PR_7',
-    });
+    const { actions } = await (await setup.reader()).read(adaAsks);
 
     expect(actions.approve.reason?.code).toBe('own-pull-request');
     expect(actions.comment.allowed).toBe(true);
   });
+});
+
+describe('ReadPullReviewState for another person’s guest token', () => {
+  it.each([
+    ['an open', 'open', 'guest-token-not-yours'],
+    ['a closed', 'closed', 'not-open'],
+  ] as const)(
+    'blocks every action on %s pull request without opening the token',
+    async (_name, state, code) => {
+      const setup = new PullReviewStateSetup();
+      setup.target = PullReviewStateSetup.guest({
+        connectedBy: graceId,
+        state,
+      });
+      setup.addGuestToken();
+      const open = vi.spyOn(setup.guestTokens, 'open');
+      const reader = await setup.reader();
+
+      const answer = await reader.read(adaAsks);
+
+      expect(answer.postsAs).toBeNull();
+      expect(
+        Object.values(answer.actions).map(({ reason }) => reason?.code),
+      ).toEqual([code, code, code]);
+      expect(open).not.toHaveBeenCalled();
+    },
+  );
 });

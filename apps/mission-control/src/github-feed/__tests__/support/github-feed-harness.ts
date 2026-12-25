@@ -36,8 +36,11 @@ import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details
 import { InMemoryPullDetails } from '#src/github-feed/__tests__/support/pull-details/in-memory-pull-details.ts';
 import { FakeCheckJobLogs } from '#src/github-feed/__tests__/support/fake-check-job-logs.ts';
 import {
+  adaId,
   FakeActivityFeed,
   fixedNow,
+  graceId,
+  graceWorkspaceId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { FakeGuestActivityFeed } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
@@ -55,6 +58,13 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import type { WorkspaceRole } from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
+import { RoleBasedWorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /** Offers the fake activity feeds, check job logs, pull request details and pull request diffs as the `github` provider. */
 class FakeIntegration implements Integration {
@@ -92,12 +102,21 @@ class FakeIntegration implements Integration {
   }
 }
 
+/** The workspace each person's session is in unless its cookie names one. */
+const homeWorkspaces = new Map([
+  [adaId, foundingWorkspaceId],
+  [graceId, graceWorkspaceId],
+]);
+
 /**
  * The GitHub feed module over in-memory rows and a fake provider feed. A `session=<user id>`
- * cookie signs that person in. With `guests`, guest connections are read with the tokens in
+ * cookie signs that person in, acting in the workspace a `workspace=<id>` cookie names, else
+ * their own: Ada owns the founding workspace and Grace another one. `join` and `leave` change
+ * who is in each. With `guests`, guest connections are read with the tokens in
  * `guestTokens`.
  */
 export class GithubFeedHarness {
+  readonly workspaces: InMemoryWorkspaces;
   readonly feed = new FakeActivityFeed();
   readonly jobs = new FakeCheckJobLogs();
   readonly guestFeed = new FakeGuestActivityFeed();
@@ -128,10 +147,16 @@ export class GithubFeedHarness {
   readonly liveEvents = new InProcessLiveEvents();
   readonly published: LiveEvent[] = [];
   readonly module: GithubFeedModule;
+  private readonly members: MemoryMemberRow[] = [];
   private app: ZodFastifyInstance | undefined;
 
   constructor(props: { guests?: boolean } = {}) {
+    this.workspaces = new InMemoryWorkspaces({ members: this.members });
     this.liveEvents.subscribe((event) => this.published.push(event));
+    for (const [userId, workspaceId] of homeWorkspaces) {
+      this.join({ userId, workspaceId, role: 'owner' });
+    }
+    const identity = GithubFeedHarness.identity();
     this.module = new GithubFeedModule({
       registry: new InMemoryIntegrationRegistry({
         integrations: [
@@ -149,21 +174,12 @@ export class GithubFeedHarness {
           }),
         ],
       }),
-      identity: {
-        session: async ({ headers }): Promise<PrincipalSession | null> => {
-          const userId = /session=(?<id>[\w-]+)/u.exec(
-            headers.get('cookie') ?? '',
-          )?.groups?.['id'];
-          return userId === undefined
-            ? null
-            : {
-                principalId: userId,
-                kind: 'user',
-                expiresAt: fixedNow,
-                workspaceId: null,
-              };
-        },
-      },
+      identity,
+      workspaces: this.workspaces,
+      authorization: new RoleBasedWorkspaceAuthorization({
+        identity,
+        workspaces: this.workspaces,
+      }),
       linkedAccounts: this.linkedAccounts,
       reader: this.records,
       checkJobs: this.records,
@@ -188,6 +204,25 @@ export class GithubFeedHarness {
       ownedGithub: () => this.ownedGrants,
       reviewBotLogin: 'ggc-flight-rules-review',
     });
+  }
+
+  join(props: {
+    userId: string;
+    workspaceId: string;
+    role: WorkspaceRole;
+  }): this {
+    this.members.push({ ...props, lastUsedAt: null, createdAt: fixedNow });
+    return this;
+  }
+
+  /** Takes the person out of the workspace, leaving any session they have in it. */
+  leave(props: { userId: string; workspaceId: string }): void {
+    const index = this.members.findIndex(
+      (member) =>
+        member.userId === props.userId &&
+        member.workspaceId === props.workspaceId,
+    );
+    this.members.splice(index, 1);
   }
 
   /** A source that reads the fake provider feed for the linked person, outside the module. */
@@ -235,7 +270,33 @@ export class GithubFeedHarness {
     this.app = undefined;
   }
 
-  static cookie(userId: string) {
-    return { cookie: `session=${userId}` };
+  static cookie(userId: string, workspaceId?: string) {
+    const workspace =
+      workspaceId === undefined ? '' : `; workspace=${workspaceId}`;
+    return { cookie: `session=${userId}${workspace}` };
+  }
+
+  private static identity() {
+    return {
+      session: async ({
+        headers,
+      }: {
+        headers: Headers;
+      }): Promise<PrincipalSession | null> => {
+        const cookie = headers.get('cookie') ?? '';
+        const userId = /session=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'];
+        return userId === undefined
+          ? null
+          : {
+              principalId: userId,
+              kind: 'user',
+              expiresAt: fixedNow,
+              workspaceId:
+                /workspace=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'] ??
+                homeWorkspaces.get(userId) ??
+                null,
+            };
+      },
+    };
   }
 }

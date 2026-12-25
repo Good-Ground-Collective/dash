@@ -95,6 +95,12 @@ describe('TicketLinkEntries.failure', () => {
     expect(message).not.toContain('could not be saved');
   });
 
+  it('says only an owner can change the list on a 403', () => {
+    expect(TicketLinkEntries.failure({ status: 403, code: null })).toBe(
+      'Only a workspace owner can change ticket links.',
+    );
+  });
+
   it.each([
     ['500', 500],
     ['no answer', null],

@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -9,15 +8,14 @@ import {
   it,
 } from 'vitest';
 
-import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import {
-  adaId,
-  graceId,
+  graceWorkspaceId,
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { DrizzleGithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -40,15 +38,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  if (store === undefined) {
-    return;
-  }
-  await store.reset();
-  const orm = store.database.orm;
-  await orm.delete(userTable).where(eq(userTable.id, graceId));
-  await orm
-    .insert(userTable)
-    .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
+  await store?.reset();
+  await store?.addGrace();
 });
 
 afterAll(async () => {
@@ -58,25 +49,38 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)(
   'DrizzleGithubConnectionOwnership',
   () => {
-    it('says a connection was made by the person who made it, owned or guest', async () => {
+    it('says a connection of the workspace is in it, owned or guest, whoever made it', async () => {
+      const graces =
+        await GithubRecordsDatabase.required(store).addGracesConnection();
       const ownership = Repositories.current();
 
-      expect(
-        await ownership.madeBy({ connectionId: ownedId, userId: adaId }),
-      ).toBe(true);
-      expect(
-        await ownership.madeBy({ connectionId: guestId, userId: adaId }),
-      ).toBe(true);
+      for (const connectionId of [ownedId, guestId, graces]) {
+        expect(
+          await ownership.inWorkspace({
+            connectionId,
+            workspaceId: foundingWorkspaceId,
+          }),
+        ).toBe(true);
+      }
     });
 
-    it('says a connection was not made by another person', async () => {
+    it('says a connection is not in another workspace', async () => {
+      const elsewhere = await GithubRecordsDatabase.required(
+        store,
+      ).addGracesConnection({ elsewhere: true });
       const ownership = Repositories.current();
 
       expect(
-        await ownership.madeBy({ connectionId: ownedId, userId: graceId }),
+        await ownership.inWorkspace({
+          connectionId: ownedId,
+          workspaceId: graceWorkspaceId,
+        }),
       ).toBe(false);
       expect(
-        await ownership.madeBy({ connectionId: guestId, userId: graceId }),
+        await ownership.inWorkspace({
+          connectionId: elsewhere,
+          workspaceId: foundingWorkspaceId,
+        }),
       ).toBe(false);
     });
   },

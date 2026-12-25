@@ -19,6 +19,8 @@ import {
   ReviewRequests,
 } from '#src/github-feed/exposures/pull-review-routes/__tests__/support/review-requests.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -68,6 +70,22 @@ describe('POST /integrations/github/pulls/:id/reviews asking for a read', () => 
   });
 });
 
+class AdaWorkspace {
+  static held(): InMemoryWorkspaces {
+    return new InMemoryWorkspaces({
+      members: [
+        {
+          workspaceId: foundingWorkspaceId,
+          userId: adaId,
+          role: 'owner',
+          lastUsedAt: null,
+          createdAt: fixedNow,
+        },
+      ],
+    });
+  }
+}
+
 describe('POST /integrations/github/pulls/:id/reviews 429 without a reset time', () => {
   it('sets retry-after to a minute', async () => {
     const app = await new HttpServer({
@@ -97,10 +115,11 @@ describe('POST /integrations/github/pulls/:id/reviews 429 without a reset time',
                     principalId: adaId,
                     kind: 'user',
                     expiresAt: fixedNow,
-                    workspaceId: null,
+                    workspaceId: foundingWorkspaceId,
                   };
                 },
               },
+              workspaces: AdaWorkspace.held(),
             }).register(instance);
           },
         },

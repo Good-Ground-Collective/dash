@@ -8,10 +8,13 @@ const ownershipPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** Who may edit the per-connection lists of a GitHub connection, such as its review bots and its ticket links. */
+/** Which workspace a GitHub connection belongs to, which gates its per-connection lists, such as its review bots and its ticket links. */
 export interface GithubConnectionOwnership {
-  /** Whether `userId` made the GitHub connection, whether it is an installation or a guest token. */
-  madeBy(props: { connectionId: string; userId: string }): Promise<boolean>;
+  /** Whether the GitHub connection is one of the workspace's, whether it is an installation or a guest token. */
+  inWorkspace(props: {
+    connectionId: string;
+    workspaceId: string;
+  }): Promise<boolean>;
 }
 
 export class DrizzleGithubConnectionOwnership implements GithubConnectionOwnership {
@@ -21,9 +24,9 @@ export class DrizzleGithubConnectionOwnership implements GithubConnectionOwnersh
     this.database = ownershipPropsSchema.parse(props).database;
   }
 
-  async madeBy(props: {
+  async inWorkspace(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<boolean> {
     const rows = await this.database.orm
       .select({ id: connectionTable.id })
@@ -32,7 +35,7 @@ export class DrizzleGithubConnectionOwnership implements GithubConnectionOwnersh
         and(
           eq(connectionTable.id, props.connectionId),
           eq(connectionTable.provider, 'github'),
-          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       );
     return rows.length > 0;

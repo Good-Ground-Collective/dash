@@ -51,6 +51,7 @@ describe('ReviewBotEntries', () => {
 describe('ReviewBotEntries.failure', () => {
   it.each([
     [400, /does not allow that as a login/u],
+    [403, /Only a workspace owner can change review bots/u],
     [404, /no longer yours/u],
     [500, /could not be saved/u],
     [null, /could not be saved/u],

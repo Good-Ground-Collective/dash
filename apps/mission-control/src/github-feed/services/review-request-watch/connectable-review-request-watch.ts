@@ -18,6 +18,7 @@ export class ConnectableReviewRequestWatch implements ReviewRequestWatch {
   async seen(props: {
     userId: string;
     connectionId: string;
+    workspaceId: string;
     pullRequestNodeIds: readonly string[];
   }): Promise<void> {
     await this.target.seen(props);

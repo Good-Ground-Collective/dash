@@ -33,7 +33,7 @@ const staleAfterMs = 3 * 15 * 60_000;
 const statusSchema = z.object({ status: z.int() });
 
 export type SyncOutcome =
-  | { status: 'synced'; connectedBy: string | null }
+  | { status: 'synced'; connectedBy: string | null; workspaceId: string }
   | { status: 'skipped' | 'stale' }
   | { status: 'failed'; error: string };
 
@@ -166,7 +166,11 @@ export class SourcedGithubReconcile implements GithubReconcile {
       });
       await this.afterStoredRead({ target, snapshot, attemptedAt, applied });
       return applied
-        ? { status: 'synced', connectedBy: target.connectedBy }
+        ? {
+            status: 'synced',
+            connectedBy: target.connectedBy,
+            workspaceId: target.workspaceId,
+          }
         : { status: 'stale' };
     } catch (thrown) {
       const error =

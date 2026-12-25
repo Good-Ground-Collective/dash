@@ -23,13 +23,18 @@ import { PullReviewPermissionWording } from '#src/github-feed/services/pull-revi
 export const installationPermissionsLifetimeMs = 5 * 60 * 1000;
 
 export interface PullReviewStateReader {
-  /** Rejects with `PullRequestUnknownError` for a pull request outside the person's connections. */
-  read(props: { userId: string; id: string }): Promise<PullReviewState>;
+  /** Rejects with `PullRequestUnknownError` for a pull request outside the workspace's connections. */
+  read(props: {
+    workspaceId: string;
+    userId: string;
+    id: string;
+  }): Promise<PullReviewState>;
 }
 
 interface Posting {
   postsAs: string | null;
-  guestAccess: 'unreadable' | 'unknown' | 'granted' | 'missing' | null;
+  guestAccess:
+    'not-yours' | 'unreadable' | 'unknown' | 'granted' | 'missing' | null;
 }
 
 interface CachedPermissions {
@@ -58,7 +63,8 @@ const readPullReviewStatePropsSchema = z.object({
  * Whether the person can review a pull request from Dash and the login the review would post
  * as. Only open pull requests can be reviewed. An owned connection posts with the person's
  * App user token, so it needs a grant and an installation that may write pull requests; a
- * guest connection needs a token that is not known to lack the permission. What is not known,
+ * guest connection posts as whoever added its token, so only that person may use it, and it
+ * needs a token that is not known to lack the permission. What is not known,
  * as when the installation's permissions can't be read, leaves the actions allowed, because
  * the post itself has the final word. Installation permissions are held for five minutes.
  */
@@ -83,9 +89,14 @@ export class ReadPullReviewState implements PullReviewStateReader {
     this.permissions = valid.permissions;
   }
 
-  async read(props: { userId: string; id: string }): Promise<PullReviewState> {
+  async read(props: {
+    workspaceId: string;
+    userId: string;
+    id: string;
+  }): Promise<PullReviewState> {
     const target = await this.targets.reviewTargetFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
+      userId: props.userId,
       nodeId: props.id,
     });
     if (target === null) {
@@ -130,6 +141,10 @@ export class ReadPullReviewState implements PullReviewStateReader {
       return { postsAs: linked?.account.login ?? null, guestAccess: null };
     }
 
+    if (target.connectedBy !== userId) {
+      return { postsAs: null, guestAccess: 'not-yours' };
+    }
+
     const props = { connectionId: target.connectionId };
     const opened = await this.guestTokens?.open(props);
     if (opened === null || opened === undefined) {
@@ -149,6 +164,9 @@ export class ReadPullReviewState implements PullReviewStateReader {
   ): Promise<ReviewBlockCode | null> {
     if (target.state !== 'open') {
       return 'not-open';
+    }
+    if (posting.guestAccess === 'not-yours') {
+      return 'guest-token-not-yours';
     }
     if (posting.guestAccess === 'unreadable') {
       return 'guest-token-unreadable';
@@ -213,6 +231,8 @@ export class ReadPullReviewState implements PullReviewStateReader {
       PullReviewPermissionWording.guestToken(owner),
     'guest-token-unreadable': (owner) =>
       `Dash can no longer read the token you gave for ${owner}. Add it again in Settings.`,
+    'guest-token-not-yours': (owner) =>
+      PullReviewPermissionWording.guestTokenNotYours(owner),
     'own-pull-request': () =>
       "You can't approve or request changes on your own pull request. You can still comment.",
   } satisfies Record<ReviewBlockCode, (owner: string) => string>;

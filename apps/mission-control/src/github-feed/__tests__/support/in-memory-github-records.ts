@@ -106,10 +106,10 @@ export class InMemoryGithubRecords
   }
 
   async recordsFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<ConnectionRecords[]> {
     return this.targets
-      .filter((target) => target.connectedBy === props.connectedBy)
+      .filter((target) => target.workspaceId === props.workspaceId)
       .map((target) => {
         const sync = this.syncs.get(target.connectionId);
         return {
@@ -117,6 +117,7 @@ export class InMemoryGithubRecords
           kind: target.kind,
           accountLogin: target.account.login,
           accountKind: target.account.kind,
+          connectedBy: target.connectedBy,
           viewerLogin: sync?.viewerLogin ?? null,
           lastSyncedAt: sync?.lastSyncedAt?.toISOString() ?? null,
           lastError: sync?.lastError ?? null,
@@ -128,7 +129,7 @@ export class InMemoryGithubRecords
   }
 
   async checkJobFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     jobId: number;
   }): Promise<CheckJobTarget | null> {
     for (const target of this.targets) {
@@ -137,7 +138,7 @@ export class InMemoryGithubRecords
       if (
         records === null ||
         check === undefined ||
-        target.connectedBy !== props.connectedBy ||
+        target.workspaceId !== props.workspaceId ||
         target.kind !== 'owned' ||
         target.suspended ||
         target.installationId === null

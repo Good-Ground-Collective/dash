@@ -1,3 +1,7 @@
+import {
+  type ConnectionAccess,
+  WorkspaceConnectionAccess,
+} from '#src/connections/services/connection-access/connection-access.ts';
 import type { GithubFeedRoutesProps } from '#src/github-feed/exposures/github-feed-routes/github-feed-routes-props.ts';
 import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
@@ -13,7 +17,7 @@ import { ReadPullReviewState } from '#src/github-feed/services/pull-review-state
 import { RefreshingPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/refreshing-pull-review-submissions.ts';
 import { RecordedPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import { SeededReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
-import { OwnedTicketLinkRuleLists } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-lists.ts';
+import { WorkspaceTicketLinkRuleLists } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-lists.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 type RouteSet = { register(app: ZodFastifyInstance): void };
@@ -36,6 +40,7 @@ export class GithubFeedRoutes {
     props: GithubFeedRoutesProps,
     reviewBots: SeededReviewBotLists,
   ): RouteSet[] {
+    const access: ConnectionAccess = new WorkspaceConnectionAccess(props);
     return [
       new FeedRoutes({
         reader: props.reader,
@@ -43,14 +48,15 @@ export class GithubFeedRoutes {
         snoozes: props.reviewSnoozes,
         reviewBots,
         identity: props.identity,
+        workspaces: props.workspaces,
       }),
-      new ReviewBotRoutes({ lists: reviewBots, identity: props.identity }),
+      new ReviewBotRoutes({ lists: reviewBots, access }),
       new TicketLinkRuleRoutes({
-        lists: new OwnedTicketLinkRuleLists({
+        lists: new WorkspaceTicketLinkRuleLists({
           rules: props.ticketLinkRules,
           owners: props.connectionOwnership,
         }),
-        identity: props.identity,
+        access,
       }),
       new WatchedCheckRoutes({
         checks: props.watchedChecks,
@@ -65,6 +71,7 @@ export class GithubFeedRoutes {
         registry: props.registry,
         checkJobs: props.checkJobs,
         identity: props.identity,
+        workspaces: props.workspaces,
       }),
     ];
   }
@@ -82,6 +89,7 @@ export class GithubFeedRoutes {
           ownedGithub: props.ownedGithub,
         }),
         identity: props.identity,
+        workspaces: props.workspaces,
       }),
       new PullReviewSubmitRoutes({
         submissions: new RefreshingPullReviewSubmissions({
@@ -103,6 +111,7 @@ export class GithubFeedRoutes {
           liveEvents: props.liveEvents,
         }),
         identity: props.identity,
+        workspaces: props.workspaces,
       }),
     ];
   }

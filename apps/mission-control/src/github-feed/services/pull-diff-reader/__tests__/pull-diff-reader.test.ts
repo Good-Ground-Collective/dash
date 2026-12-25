@@ -39,7 +39,7 @@ const guestTarget: PullRequestTarget = {
   installationId: null,
 };
 
-class TargetsByUser implements PullDetailsRepository {
+class TargetsByWorkspace implements PullDetailsRepository {
   private readonly targets: Record<string, PullRequestTarget>;
 
   constructor(targets: Record<string, PullRequestTarget>) {
@@ -47,16 +47,21 @@ class TargetsByUser implements PullDetailsRepository {
   }
 
   async pullRequestFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<PullRequestTarget | null> {
     await Promise.resolve();
-    return this.targets[props.connectedBy] ?? null;
+    return this.targets[props.workspaceId] ?? null;
   }
 }
 
 class Reading {
-  static read(reader: RegistryPullDiffReader, userId: string) {
-    return reader.read({ userId, nodeId: 'PR_7', maxBytes: 5000 });
+  static read(reader: RegistryPullDiffReader, workspaceId: string) {
+    return reader.read({
+      workspaceId,
+      userId: 'ada',
+      nodeId: 'PR_7',
+      maxBytes: 5000,
+    });
   }
 
   static readerFor(props: { openedToken?: string | null } = {}) {
@@ -64,7 +69,7 @@ class Reading {
     const guest = new FakeGuestPullDiff();
     const token = props.openedToken === undefined ? 'token' : props.openedToken;
     const reader = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ ada: ownedTarget, grace: guestTarget }),
+      targets: new TargetsByWorkspace({ ada: ownedTarget, grace: guestTarget }),
       owned,
       guest,
       guestTokens: {
@@ -141,7 +146,7 @@ describe('RegistryPullDiffReader without a reader for the connection', () => {
   it('does not read an owned pull request when the GitHub App is not configured', async () => {
     const guest = new FakeGuestPullDiff();
     const reader = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ ada: ownedTarget }),
+      targets: new TargetsByWorkspace({ ada: ownedTarget }),
       owned: null,
       guest,
       guestTokens: { open: () => Promise.resolve(null) },
@@ -155,13 +160,13 @@ describe('RegistryPullDiffReader without a reader for the connection', () => {
 
   it('does not read a guest pull request without a guest reader or token vault', async () => {
     const withoutReader = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ grace: guestTarget }),
+      targets: new TargetsByWorkspace({ grace: guestTarget }),
       owned: new FakePullDiff(),
       guest: null,
       guestTokens: { open: () => Promise.resolve(null) },
     });
     const withoutVault = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ grace: guestTarget }),
+      targets: new TargetsByWorkspace({ grace: guestTarget }),
       owned: new FakePullDiff(),
       guest: new FakeGuestPullDiff(),
       guestTokens: null,

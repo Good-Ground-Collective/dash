@@ -40,6 +40,9 @@ export class ReviewBotEntries {
     if (status === 400) {
       return 'GitHub does not allow that as a login. Use letters, digits and single hyphens, up to 39 characters.';
     }
+    if (status === 403) {
+      return 'Only a workspace owner can change review bots.';
+    }
     if (status === 404) {
       return 'This connection is no longer yours to change. Reload the page.';
     }

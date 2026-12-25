@@ -126,7 +126,7 @@ export class PullRequestSignInRequiredError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the signed-in person's connections reads, or GitHub no longer has it. */
+/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the workspace's connections reads, or GitHub no longer has it. */
 export class PullRequestUnknownError extends Error {
   override name = 'PullRequestUnknownError';
   readonly statusCode = 404;
@@ -254,24 +254,13 @@ export class ReviewSnoozeInPastError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. */
-export class ReviewBotSignInRequiredError extends Error {
-  override name = 'ReviewBotSignInRequiredError';
-  readonly statusCode = 401;
-  readonly code = 'SIGN_IN_REQUIRED';
-
-  constructor() {
-    super('Sign in to Dash as a person to choose your review bots.');
-  }
-}
-
-/** Fastify answers with `statusCode` and `code`. The connection does not exist or someone else made it, and the answer is the same either way. */
+/** Fastify answers with `statusCode` and `code`. The connection does not exist or belongs to another workspace, and the answer is the same either way. */
 export class ReviewBotConnectionUnknownError extends Error {
   override name = 'ReviewBotConnectionUnknownError';
   readonly statusCode = 404;
   readonly code = 'CONNECTION_NOT_FOUND';
 
   constructor(props: { connectionId: string }) {
-    super(`You have no GitHub connection ${props.connectionId}`);
+    super(`This workspace has no GitHub connection ${props.connectionId}`);
   }
 }

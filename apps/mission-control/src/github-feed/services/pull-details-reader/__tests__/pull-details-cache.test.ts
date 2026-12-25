@@ -192,14 +192,18 @@ describe('CachedPullDetailsReader forgetting during a read', () => {
       cache,
     });
 
-    const inFlight = reader.read({ userId: 'ada', id: 'PR_1' });
+    const inFlight = reader.read({
+      workspaceId: 'ada',
+      userId: 'ada',
+      id: 'PR_1',
+    });
     await vi.waitFor(() => {
       expect(owned.queries).toHaveLength(1);
     });
     cache.forget({ id: 'PR_1' });
     owned.gate.resolve();
     await inFlight;
-    await reader.read({ userId: 'ada', id: 'PR_1' });
+    await reader.read({ workspaceId: 'ada', userId: 'ada', id: 'PR_1' });
 
     expect(owned.queries).toHaveLength(2);
   });

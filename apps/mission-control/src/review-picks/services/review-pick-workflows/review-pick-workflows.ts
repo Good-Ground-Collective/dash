@@ -32,15 +32,25 @@ const reviewPickWorkflowsPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-type RunWorkflow = (userId: string, nodeId: string) => Promise<void>;
+/** A run queued before runs carried a workspace has none. */
+type RunWorkflow = (
+  userId: string,
+  nodeId: string,
+  workspaceId?: string,
+) => Promise<void>;
 
 /** Starts runs of picking the lines of pull requests. */
 export interface ReviewPickWorkflows {
-  /** Starts the first run for each pull request, once for each person and pull request however often it is asked. */
-  first(props: { userId: string; nodeIds: readonly string[] }): Promise<void>;
-  /** Starts a new run for the pull request at `headSha`, unless one for that head is already waiting in the queue, and then the person is told when that run ends too. */
+  /** Starts the first run for each pull request, once for each person and pull request however often it is asked. The diff is read through the connections of `workspaceId`. */
+  first(props: {
+    userId: string;
+    workspaceId: string;
+    nodeIds: readonly string[];
+  }): Promise<void>;
+  /** Starts a new run for the pull request at `headSha`, unless one of the same workspace for that head is already waiting in the queue, and then the person is told when that run ends too. */
   rerun(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     headSha: string;
   }): Promise<void>;
@@ -50,7 +60,9 @@ export interface ReviewPickWorkflows {
  * Durable runs of picking the lines of a pull request, one at a time on a queue so two runs
  * can never spend the same remaining budget, in the order they were asked. A run judges in one
  * step that is never retried, so a replay never calls the model twice, then settles in the
- * next, both with the moment the run began. It ends by telling the person how it went.
+ * next, both with the moment the run began. It ends by telling the person how it went. A run
+ * that names no workspace can't tell which connections may read the pull request, so it fails
+ * without judging or storing anything.
  */
 export class DbosReviewPickWorkflows
   implements ReviewPickWorkflows, WorkflowModule
@@ -77,11 +89,11 @@ export class DbosReviewPickWorkflows
 
   registerWorkflows(): void {
     this.run = DBOS.registerWorkflow(
-      async (userId: string, nodeId: string) => {
+      async (userId: string, nodeId: string, workspaceId?: string) => {
         const now = new Date(await DBOS.now());
         let outcome: ReviewPicksOutcome = 'failed';
         try {
-          outcome = await this.pick({ userId, nodeId, now });
+          outcome = await this.pick({ userId, nodeId, workspaceId, now });
         } finally {
           const requesters = await this.requesters(userId);
           for (const requester of requesters) {
@@ -102,6 +114,7 @@ export class DbosReviewPickWorkflows
 
   async first(props: {
     userId: string;
+    workspaceId: string;
     nodeIds: readonly string[];
   }): Promise<void> {
     const run = this.registeredRun();
@@ -110,12 +123,13 @@ export class DbosReviewPickWorkflows
         workflowID: `review-picks-first-${props.userId}-${nodeId}`,
         queueName,
         timeoutMS: null,
-      })(props.userId, nodeId);
+      })(props.userId, nodeId, props.workspaceId);
     }
   }
 
   async rerun(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     headSha: string;
   }): Promise<void> {
@@ -124,10 +138,10 @@ export class DbosReviewPickWorkflows
       workflowID: `review-picks-${props.nodeId}-${await DBOS.now()}`,
       queueName,
       enqueueOptions: {
-        deduplicationID: `review-picks-${props.nodeId}-${props.headSha}`,
+        deduplicationID: `review-picks-${props.workspaceId}-${props.nodeId}-${props.headSha}`,
       },
       duplicationPolicy: 'return-existing',
-    })(props.userId, props.nodeId);
+    })(props.userId, props.nodeId, props.workspaceId);
     await DBOS.send(handle.workflowID, props.userId, requesterTopic);
   }
 
@@ -151,21 +165,29 @@ export class DbosReviewPickWorkflows
   private async pick(props: {
     userId: string;
     nodeId: string;
+    workspaceId: string | undefined;
     now: Date;
   }): Promise<ReviewPicksOutcome> {
     const { picking } = this;
     if (picking === null) {
       return 'not_configured';
     }
+    const { userId, nodeId, workspaceId, now } = props;
+    if (workspaceId === undefined) {
+      return 'failed';
+    }
 
-    const judgment = await DBOS.runStep(() => picking.judge(props), {
-      name: 'reviewPicksJudge',
-      retriesAllowed: false,
-    });
-    await DBOS.runStep(() => picking.settle({ ...props, judgment }), {
-      ...settleStepRetries,
-      name: 'reviewPicksSettle',
-    });
+    const judgment = await DBOS.runStep(
+      () => picking.judge({ userId, workspaceId, nodeId, now }),
+      { name: 'reviewPicksJudge', retriesAllowed: false },
+    );
+    await DBOS.runStep(
+      () => picking.settle({ userId, nodeId, judgment, now }),
+      {
+        ...settleStepRetries,
+        name: 'reviewPicksSettle',
+      },
+    );
     return judgment.status;
   }
 
