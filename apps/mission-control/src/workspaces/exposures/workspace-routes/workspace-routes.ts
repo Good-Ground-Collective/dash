@@ -30,9 +30,9 @@ const workspaceRoutesPropsSchema = z.object({
 
 /**
  * `GET /api/workspaces/mine` returns the signed-in person's workspaces and the one they are acting in,
- * which is `null` when they aren't in it. Each workspace carries the person's permissions there. `POST /api/workspaces/active` switches their web session, or
- * their phone's device token, to another of their workspaces and, once switched, records it as the
- * last one used.
+ * which is `null` when they aren't in it. Each workspace carries the person's permissions there.
+ * `POST /api/workspaces/active` switches their web session, or their phone's device token, to another
+ * of their workspaces and, once switched, records it as the last one used.
  * Both answer 401 without a signed-in person, and a switch to a workspace they aren't in answers
  * 404, whether or not it exists.
  */
