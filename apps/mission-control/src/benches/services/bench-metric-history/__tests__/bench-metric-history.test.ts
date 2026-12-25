@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { RollupBoundaryBenchMetricHistory } from '#src/benches/services/bench-metric-history/bench-metric-history.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const principalId = '00000000-0000-4000-8000-0000000000b1';
 
@@ -13,7 +14,12 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-30T12:02:00.000Z'));
   records = new InMemoryBenchRecords();
-  records.addBench({ principalId, benchId: 'studio-mac', name: 'Studio Mac' });
+  records.addBench({
+    principalId,
+    workspaceId: foundingWorkspaceId,
+    benchId: 'studio-mac',
+    name: 'Studio Mac',
+  });
   history = new RollupBoundaryBenchMetricHistory({
     states: records,
     samples: records,
@@ -47,6 +53,7 @@ class HistoryAnswers {
   /** The sample times and rollup starts the history serves for studio-mac from `from` to `to`. */
   static async between(from: string, to: string) {
     const series = await history.between({
+      workspaceId: foundingWorkspaceId,
       benchId: 'studio-mac',
       from: new Date(from),
       to: new Date(to),

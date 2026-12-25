@@ -23,6 +23,7 @@ import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/i
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The status code and JSON body of an answer from Mission Control; `body` is `null` when it had none. */
 export interface TasksHttpAnswer {
@@ -113,6 +114,7 @@ export class TasksHarness {
     });
     this.records.addBench({
       principalId: id,
+      workspaceId: foundingWorkspaceId,
       benchId: props.benchId,
       name: props.benchId,
     });

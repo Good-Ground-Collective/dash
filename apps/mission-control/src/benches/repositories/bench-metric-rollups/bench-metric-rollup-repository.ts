@@ -16,8 +16,9 @@ const drizzleBenchMetricRollupRepositoryPropsSchema = z.object({
 export interface BenchMetricRollupRepository {
   /** Writes the rollup of every 5-minute window that ended by `before` and holds a sample not yet rolled up, from all the window's samples, so a late sample lands in a window already written and rewrites it. Marks those samples rolled up at `rolledUpAt`, and answers how many windows it wrote. Safe to run again: with nothing new it writes nothing. */
   rollUpFinished(props: { before: Date; rolledUpAt: Date }): Promise<number>;
-  /** The rollups of the bench with this id whose windows start from `from` up to but not including `before`, oldest first. */
+  /** The rollups of the workspace's bench with this id whose windows start from `from` up to but not including `before`, oldest first. */
   listStartingBetween(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     before: Date;
@@ -95,6 +96,7 @@ export class DrizzleBenchMetricRollupRepository implements BenchMetricRollupRepo
   }
 
   async listStartingBetween(props: {
+    workspaceId: string;
     benchId: string;
     from: Date;
     before: Date;
@@ -111,6 +113,7 @@ export class DrizzleBenchMetricRollupRepository implements BenchMetricRollupRepo
       )
       .where(
         and(
+          eq(serviceProfileTable.workspaceId, props.workspaceId),
           eq(serviceProfileTable.benchId, props.benchId),
           gte(benchMetricRollupTable.bucketStart, props.from),
           lt(benchMetricRollupTable.bucketStart, props.before),

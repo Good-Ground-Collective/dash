@@ -25,6 +25,12 @@ export default [
     },
   },
   {
+    files: ['src/tasks/__tests__/bench-state-workspaces.integration.test.ts'],
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
     files: iosFixtureGenerators,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],

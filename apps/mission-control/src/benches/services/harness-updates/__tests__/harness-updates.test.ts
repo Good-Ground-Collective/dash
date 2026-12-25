@@ -33,6 +33,7 @@ beforeEach(async () => {
   const records = new InMemoryBenchRecords();
   records.addBench({
     principalId: studioMac.id,
+    workspaceId: studioMac.workspaceId,
     benchId: 'studio-mac',
     name: studioMac.name,
   });

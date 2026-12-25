@@ -66,7 +66,10 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
 
     return Promise.all(
       benches.map(async (bench) => {
-        const state = await this.states.find({ benchId: bench.benchId ?? '' });
+        const state = await this.states.find({
+          workspaceId: bench.workspaceId,
+          benchId: bench.benchId ?? '',
+        });
         const overrides = configs.find(
           (config) => config.principalId === bench.id,
         )?.overrides;
