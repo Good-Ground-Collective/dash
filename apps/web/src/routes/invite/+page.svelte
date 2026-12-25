@@ -1,0 +1,300 @@
+<script lang="ts">
+  import '#lib/auth-ui/auth-form.css';
+  import { onMount, tick } from 'svelte';
+  import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+  import { API_BASE_URL } from '$app/env/public';
+  import { HttpWorkspaceInvites } from '#lib/api/workspaces/workspace-invites.ts';
+  import { HttpWorkspaces } from '#lib/api/workspaces/workspaces.ts';
+  import {
+    type InviteFlow,
+    type InviteStep,
+    LinkInviteFlow,
+    type NewPersonStep,
+  } from '#lib/auth/invite/invite-flow.ts';
+  import { invitedRecoveryCodesPath } from '#lib/auth/onboarding-route.ts';
+  import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
+  import { passkeyWording } from '#lib/auth/passkey-wording.ts';
+  import AuthCard from '#lib/auth-ui/AuthCard.svelte';
+  import Chip from '#lib/objectives-ui/Chip.svelte';
+  import PageTitle from '#lib/shell/PageTitle.svelte';
+  import { inviteWording } from '#lib/workspaces/invite-wording.ts';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  const flow: InviteFlow = new LinkInviteFlow({
+    auth: HttpPasskeyAuth.inBrowser({ baseUrl: API_BASE_URL }),
+    invites: HttpWorkspaceInvites.inBrowser({ baseUrl: API_BASE_URL }),
+    workspaces: HttpWorkspaces.inBrowser({ baseUrl: API_BASE_URL }),
+    wording: passkeyWording,
+  });
+
+  const refusalTitles = {
+    unknown: 'This invite link doesn’t work',
+    expired: 'This invite has expired',
+    used: 'This invite has been used',
+    revoked: 'This invite was revoked',
+  } as const;
+
+  let current = $state<InviteStep>(LinkInviteFlow.start());
+  let name = $state('');
+  let email = $state('');
+  let waiting = $state<'register' | 'sign-in' | 'other' | null>(null);
+  let arrived: string | null = null;
+  let card = $state<AuthCard>();
+
+  const busy = $derived(waiting !== null);
+  const viewer = $derived(data.viewer?.email ?? null);
+
+  /**
+   * Runs one step and focuses a new screen's title, so it is announced. A link that arrived while
+   * the step ran is opened next. Leaving steps load the next page in full, and the page stays busy
+   * until it does.
+   */
+  const advance = async (
+    next: () => Promise<InviteStep>,
+    action: 'register' | 'sign-in' | 'other' = 'other',
+  ): Promise<void> => {
+    if (waiting !== null) return;
+    const before = current.step;
+    waiting = action;
+    try {
+      current = await next();
+    } catch (cause) {
+      waiting = null;
+      throw cause;
+    }
+
+    if (current.step === 'enrolled') {
+      window.location.assign(invitedRecoveryCodesPath);
+      return;
+    }
+    if (current.step === 'entered') {
+      window.location.assign('/');
+      return;
+    }
+
+    waiting = null;
+    const later = arrived;
+    arrived = null;
+    if (later !== null) {
+      await open(later);
+      return;
+    }
+    await tick();
+    if (current.step !== before) card?.focusTitle();
+  };
+
+  const open = async (hash: string): Promise<void> => {
+    await advance(async () => flow.open({ hash, viewer }));
+  };
+
+  /** Takes the token from the fragment, which browsers never send, and drops it from the address bar and history. */
+  const takeFragment = (): string => {
+    const { hash, pathname, search } = window.location;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${pathname}${search}`,
+    );
+    return hash;
+  };
+
+  /** SvelteKit keeps its own copy of the address it arrived at, which only a navigation of its own replaces. */
+  const forgetFragment = async (): Promise<void> => {
+    const { pathname, search } = window.location;
+    await goto(`${pathname}${search}`, { replace: true, reset: false });
+  };
+
+  const openLaterLink = (): void => {
+    if (window.location.hash === '') return;
+    const hash = takeFragment();
+    void forgetFragment();
+    if (waiting === null) void open(hash);
+    else arrived = hash;
+  };
+
+  const register = async (
+    event: SubmitEvent,
+    offered: NewPersonStep,
+  ): Promise<void> => {
+    event.preventDefault();
+    await advance(
+      async () => flow.register(offered, { name, email }),
+      'register',
+    );
+  };
+
+  const signIn = async (offered: NewPersonStep): Promise<void> => {
+    await advance(
+      async () =>
+        flow.signIn(offered, {
+          viewer: async () => {
+            await invalidateAll();
+            return viewer;
+          },
+        }),
+      'sign-in',
+    );
+  };
+
+  let cameWithFragment = false;
+
+  onMount(() => {
+    cameWithFragment = window.location.hash !== '';
+    void open(takeFragment());
+  });
+
+  afterNavigate(() => {
+    if (!cameWithFragment) return;
+    cameWithFragment = false;
+    void forgetFragment();
+  });
+</script>
+
+<svelte:window onhashchange={openLaterLink} />
+
+<PageTitle title="Invite" />
+
+{#snippet leave()}
+  {#if viewer === null}
+    <a class="auth-button quiet" href="/sign-in">Sign in</a>
+  {:else}
+    <a class="auth-button quiet" href="/">Home</a>
+  {/if}
+{/snippet}
+
+{#if current.step === 'new-person'}
+  {@const offered = current}
+  <AuthCard
+    bind:this={card}
+    title="Join {offered.workspaceName}"
+    marked={false}
+  >
+    <p class="role">
+      <Chip tone="neutral">{inviteWording.role(offered.role)}</Chip>
+    </p>
+    <form class="auth-form" onsubmit={(event) => void register(event, offered)}>
+      <div class="auth-field">
+        <label for="invite-name">Display name</label>
+        <input
+          id="invite-name"
+          bind:value={name}
+          required
+          autocomplete="name"
+        />
+      </div>
+      <div class="auth-field">
+        <label for="invite-email">Email</label>
+        <input
+          id="invite-email"
+          type="email"
+          bind:value={email}
+          required
+          autocomplete="email"
+          aria-invalid={offered.emailTaken}
+          aria-describedby={offered.emailTaken ? 'invite-error' : undefined}
+        />
+      </div>
+      {#if offered.error}
+        <p class="auth-error" id="invite-error" role="alert">{offered.error}</p>
+      {/if}
+      <button class="auth-button" type="submit" disabled={busy}>
+        {waiting === 'register'
+          ? 'Waiting for your passkey…'
+          : 'Register passkey'}
+      </button>
+      <button
+        class="auth-button quiet"
+        type="button"
+        disabled={busy}
+        onclick={() => void signIn(offered)}
+      >
+        {waiting === 'sign-in' ? 'Waiting for your passkey…' : 'Sign in'}
+      </button>
+    </form>
+  </AuthCard>
+{:else if current.step === 'signed-in'}
+  {@const offered = current}
+  <AuthCard bind:this={card} title={offered.workspaceName} marked={false}>
+    <p class="role">
+      <Chip tone="neutral">{inviteWording.role(offered.role)}</Chip>
+    </p>
+    <p class="muted">Signed in as {offered.account}</p>
+    {#if offered.error}
+      <p class="auth-error" role="alert">{offered.error}</p>
+    {/if}
+    <button
+      class="auth-button"
+      type="button"
+      disabled={busy}
+      onclick={() => void advance(async () => flow.join(offered))}
+    >
+      Join
+    </button>
+    <button
+      class="auth-button quiet"
+      type="button"
+      disabled={busy}
+      onclick={() =>
+        void advance(async () => {
+          const next = await flow.signOut(offered);
+          await invalidateAll();
+          return next;
+        })}
+    >
+      Sign out
+    </button>
+  </AuthCard>
+{:else if current.step === 'joined'}
+  {@const joined = current}
+  <AuthCard
+    bind:this={card}
+    title="You joined {joined.workspaceName}"
+    marked={false}
+  >
+    {#if joined.error}
+      <p class="auth-error" role="alert">{joined.error}</p>
+    {/if}
+    <button
+      class="auth-button"
+      type="button"
+      disabled={busy}
+      onclick={() => void advance(async () => flow.enter(joined))}
+    >
+      Open workspace
+    </button>
+  </AuthCard>
+{:else if current.step === 'unavailable'}
+  {@const unchecked = current}
+  <AuthCard bind:this={card} title="Can’t check this invite" marked={false}>
+    <button
+      class="auth-button"
+      type="button"
+      disabled={busy}
+      onclick={() =>
+        void advance(async () => flow.retry(unchecked, { viewer }))}
+    >
+      Try again
+    </button>
+  </AuthCard>
+{:else if current.step === 'unknown' || current.step === 'expired' || current.step === 'used' || current.step === 'revoked'}
+  <AuthCard bind:this={card} title={refusalTitles[current.step]} marked={false}>
+    {@render leave()}
+  </AuthCard>
+{:else}
+  <AuthCard bind:this={card} title="Checking your invite" marked={false}>
+    <p class="muted" role="status">One moment…</p>
+  </AuthCard>
+{/if}
+
+<style>
+  .muted {
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  a.auth-button {
+    text-decoration: none;
+  }
+</style>

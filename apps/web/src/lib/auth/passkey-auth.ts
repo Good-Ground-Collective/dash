@@ -18,6 +18,8 @@ export const setupEnrolmentSchema = z.object({ enrolment: z.string() });
 
 export const setupCheckedSchema = z.object({ valid: z.literal(true) });
 
+export const inviteEnrolmentSchema = z.object({ enrolment: z.string() });
+
 export const recoveryEnrolmentSchema = z.object({ enrolment: z.string() });
 
 /** The account an enrolment's registration options are for. Without a name, the page can't show whose passkey it is, so it doesn't continue. */
@@ -58,6 +60,12 @@ export interface PasskeyAuth {
     email: string;
     workspaceName: string;
   }): Promise<void>;
+  /** Trades an invite link's token, a name and an email for an enrolment, which `prepareEnrolment` and `enrol` turn into an account. */
+  acceptInvite(props: {
+    token: string;
+    name: string;
+    email: string;
+  }): Promise<string>;
   /** Signs in with a passkey. With `autofill`, waits for the browser's passkey autofill instead of prompting. */
   signIn(props: { autofill: boolean }): Promise<void>;
   /** Trades an email and an unused recovery code for an enrolment. Rejects with `RECOVERY_REJECTED` or `RECOVERY_RATE_LIMITED`, neither of which says whether the email exists. */
@@ -109,6 +117,19 @@ export class HttpPasskeyAuth implements PasskeyAuth {
       schema: setupEnrolmentSchema,
     });
     await this.register({ context: enrolment, createSession: true });
+  }
+
+  async acceptInvite(props: {
+    token: string;
+    name: string;
+    email: string;
+  }): Promise<string> {
+    const { enrolment } = await this.post({
+      path: 'invites/begin',
+      body: JSON.stringify(props),
+      schema: inviteEnrolmentSchema,
+    });
+    return enrolment;
   }
 
   async signIn(props: { autofill: boolean }): Promise<void> {
