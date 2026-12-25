@@ -183,7 +183,8 @@ type MissionStatusV1PayloadStatusAwaitingHumanElem struct {
 	ExcludedBy MissionStatusV1PayloadStatusAwaitingHumanElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// The wave the ticket was planned in, counted over all tickets, finished ones
-	// included. Absent from a flight-rules that predates it.
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
 	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
@@ -551,7 +552,8 @@ type MissionStatusV1PayloadStatusBlockedElem struct {
 	ExcludedBy MissionStatusV1PayloadStatusBlockedElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// The wave the ticket was planned in, counted over all tickets, finished ones
-	// included. Absent from a flight-rules that predates it.
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
 	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
@@ -1083,7 +1085,8 @@ type MissionStatusV1PayloadStatusDoneElem struct {
 	ExcludedBy MissionStatusV1PayloadStatusDoneElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// The wave the ticket was planned in, counted over all tickets, finished ones
-	// included. Absent from a flight-rules that predates it.
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
 	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
@@ -1454,7 +1457,8 @@ type MissionStatusV1PayloadStatusInFlightElem struct {
 	ExcludedBy MissionStatusV1PayloadStatusInFlightElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// The wave the ticket was planned in, counted over all tickets, finished ones
-	// included. Absent from a flight-rules that predates it.
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
 	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
@@ -1822,7 +1826,8 @@ type MissionStatusV1PayloadStatusMergeableElem struct {
 	ExcludedBy MissionStatusV1PayloadStatusMergeableElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// The wave the ticket was planned in, counted over all tickets, finished ones
-	// included. Absent from a flight-rules that predates it.
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
 	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
@@ -2603,7 +2608,8 @@ type MissionStatusV1PayloadStatusStartableElem struct {
 	ExcludedBy MissionStatusV1PayloadStatusStartableElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// The wave the ticket was planned in, counted over all tickets, finished ones
-	// included. Absent from a flight-rules that predates it.
+	// included; a ticket in or behind a dependency cycle is one past the last planned
+	// wave. Absent from a flight-rules that predates it.
 	PlannedWave *int `json:"plannedWave,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.

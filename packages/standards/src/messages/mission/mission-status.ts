@@ -97,7 +97,7 @@ const wireItem = missionItemSchema.omit({ clonePath: true }).extend({
   plannedWave: missionPlannedWaveSchema
     .optional()
     .describe(
-      'The wave the ticket was planned in, counted over all tickets, finished ones included. Absent from a flight-rules that predates it.',
+      `${missionPlannedWaveSchema.description} Absent from a flight-rules that predates it.`,
     ),
   repository: wireRepository,
   action: missionAction,
@@ -189,7 +189,7 @@ const wireStatus = missionSnapshotSchema
 /** One snapshot of a mission, as `flight-rules mission status` printed it, plus the session it was taken for. */
 export const missionStatus = new MessageDefinition({
   kind: 'mission.status',
-  version: '1.4',
+  version: '1.5',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that ran `flight-rules mission status`. The v1 JSON carries no session id.',

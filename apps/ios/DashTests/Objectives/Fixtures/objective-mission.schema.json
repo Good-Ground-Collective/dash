@@ -57,6 +57,12 @@
                         ],
                         "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                       },
+                      "plannedWave": {
+                        "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
                       "pr": {
                         "anyOf": [
                           {
@@ -204,6 +210,12 @@
                           { "type": "null" }
                         ],
                         "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
+                      },
+                      "plannedWave": {
+                        "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "integer"
                       },
                       "pr": {
                         "anyOf": [
@@ -463,6 +475,12 @@
                         ],
                         "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                       },
+                      "plannedWave": {
+                        "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
                       "pr": {
                         "anyOf": [
                           {
@@ -618,6 +636,12 @@
                         ],
                         "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                       },
+                      "plannedWave": {
+                        "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
                       "pr": {
                         "anyOf": [
                           {
@@ -765,6 +789,12 @@
                           { "type": "null" }
                         ],
                         "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
+                      },
+                      "plannedWave": {
+                        "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "integer"
                       },
                       "pr": {
                         "anyOf": [
@@ -1154,6 +1184,12 @@
                           { "type": "null" }
                         ],
                         "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
+                      },
+                      "plannedWave": {
+                        "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "integer"
                       },
                       "pr": {
                         "anyOf": [

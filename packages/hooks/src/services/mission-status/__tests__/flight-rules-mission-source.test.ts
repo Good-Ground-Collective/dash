@@ -130,8 +130,16 @@ describe('FlightRulesMissionSource reading planned waves', () => {
     const [open, finished] = status.inFlight;
     await fake.prints({
       ...status,
+      counts: { ...status.counts, inFlight: 1, done: 1 },
       inFlight: [{ ...open!, plannedWave: 2 }],
-      done: [{ ...finished!, wave: 0, plannedWave: 0 }],
+      done: [
+        {
+          ...finished!,
+          ticket: { ...finished!.ticket, status: 'done' },
+          wave: 0,
+          plannedWave: 0,
+        },
+      ],
     });
 
     const snapshot = await new FlightRulesMissionSource().read(request);

@@ -9,5 +9,5 @@ export const missionPlannedWaveSchema = z
   .min(0)
   .max(missionWaveLimit)
   .describe(
-    'The wave the ticket was planned in, counted over all tickets, finished ones included.',
+    'The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave.',
   );
