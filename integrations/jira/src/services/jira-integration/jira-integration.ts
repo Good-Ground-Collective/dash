@@ -6,6 +6,7 @@ import {
   followedWorkTrackerCapability,
   type Integration,
   siteCredentialCapability,
+  siteFieldsCapability,
   siteMentionsCapability,
 } from '@dash/integrations-core';
 import { z } from 'zod';
@@ -14,12 +15,17 @@ import { JiraFollowableWorkSearch } from '#src/services/jira-followable-work/jir
 import { JiraFollowedWorkTracker } from '#src/services/jira-followed-work/jira-followed-work-tracker.ts';
 import { HttpJiraMentionReader } from '#src/services/jira-mention-reader/jira-mention-reader.ts';
 import { JiraSiteCredentialInspector } from '#src/services/jira-site-credential/jira-site-credential-inspector.ts';
+import { JiraSiteFieldReader } from '#src/services/jira-site-fields/jira-site-field-reader.ts';
 
 export const jiraIntegrationPropsSchema = z.object({
   id: z.string().min(1),
 });
 
-/** Jira Cloud, read with a person's own email and API token. It offers the check Dash makes before it keeps a site's credentials, the search for ideas and epics to follow, the followed ideas, epics and tickets, and the comments that mention that person. */
+/**
+ * Jira Cloud, read with a person's own email and API token. It offers the check Dash makes before
+ * it keeps a site's credentials, the search for ideas and epics to follow, the followed ideas,
+ * epics and tickets, the comments that mention that person, and a site's mappable fields.
+ */
 export class JiraIntegration implements Integration {
   readonly id: string;
   readonly provider = 'jira';
@@ -31,7 +37,8 @@ export class JiraIntegration implements Integration {
       .with(siteCredentialCapability, new JiraSiteCredentialInspector())
       .with(siteMentionsCapability, new HttpJiraMentionReader())
       .with(followableWorkCapability, new JiraFollowableWorkSearch())
-      .with(followedWorkTrackerCapability, new JiraFollowedWorkTracker());
+      .with(followedWorkTrackerCapability, new JiraFollowedWorkTracker())
+      .with(siteFieldsCapability, new JiraSiteFieldReader());
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {

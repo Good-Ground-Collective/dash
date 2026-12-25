@@ -25,6 +25,7 @@ import {
   type ObjectiveDependencyCycles,
   StoredObjectiveDependencyCycles,
 } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
+import { FieldMappingRoutes } from '#src/objectives/exposures/field-mapping-routes/field-mapping-routes.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
@@ -39,7 +40,11 @@ import {
 import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
-import type { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
+import {
+  type FieldMappingFields,
+  TrackedFieldMappingFields,
+} from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
+import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { TrackedObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
@@ -81,6 +86,9 @@ const objectivesModulePropsSchema = z.object({
       'How each provider’s connections are read, and the pause a rate limit puts on one.',
     ),
   liveEvents: z.custom<LiveEvents>(),
+  fieldMapping: z
+    .custom<FieldMappingFields>()
+    .describe('What a tracker offers to map priority and due date to.'),
   artifacts: z
     .custom<ArtifactTickets>()
     .describe('The artifacts the person’s agents published for tickets.'),
@@ -95,9 +103,14 @@ const objectivesModulePropsSchema = z.object({
 });
 
 /**
- * Objectives: initiatives, epics and tickets read from each GitHub installation and each followed Jira site
- * through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay beside
- * them, a read after each webhook that reports a changed ticket, and `GET /objectives` and `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`, `GET /objectives/:id/detail`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a person gives their trackers' statuses.
+ * Objectives: initiatives, epics and tickets read from each GitHub installation and each followed
+ * Jira site through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay
+ * beside them, a read after each webhook that reports a changed ticket, and `GET /objectives` and
+ * `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`,
+ * `GET /objectives/:id/detail`, the resolve route for orphaned overlays, and `GET`/`PUT
+ * /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE
+ * /objectives/status-stages` for the stages a person gives their trackers' statuses, and `GET
+ * /objectives/field-mapping/fields` for the fields a tracker offers to map.
  */
 export class ObjectivesModule
   implements
@@ -159,10 +172,15 @@ export class ObjectivesModule
       }),
       identity: props.identity,
     });
+    const fieldMappingRoutes = new FieldMappingRoutes({
+      fields: props.fieldMapping,
+      identity: props.identity,
+    });
     this.plugin = async (app) => {
       routes.register(app);
       settingsRoutes.register(app);
       statusStageRoutes.register(app);
+      fieldMappingRoutes.register(app);
     };
   }
 
@@ -195,6 +213,20 @@ export class ObjectivesModule
 
   registerWorkflows(): void {
     this.workflows.registerWorkflows();
+  }
+
+  /**
+   * How the module reads each provider's tracker: for objectives, and for the fields a tracker
+   * offers to map.
+   */
+  static trackedBy(
+    props: Parameters<typeof ObjectiveTracking.on>[0] &
+      Parameters<typeof TrackedFieldMappingFields.on>[0],
+  ) {
+    return {
+      tracking: ObjectiveTracking.on(props),
+      fieldMapping: TrackedFieldMappingFields.on(props),
+    };
   }
 
   /**

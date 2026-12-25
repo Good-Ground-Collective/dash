@@ -69,6 +69,15 @@ describe('githubTrackerQueries cost', () => {
     );
   });
 
+  it('prices one Project’s fields at 1 point', () => {
+    expect(
+      GithubQueryCost.of({
+        document: githubTrackerQueries.projectFields,
+        variables: {},
+      }),
+    ).toBe(1);
+  });
+
   it('asks for the rate limit with every query', () => {
     for (const document of Object.values(githubTrackerQueries)) {
       expect(document).toContain('rateLimit { cost remaining resetAt }');

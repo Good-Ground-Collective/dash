@@ -64,6 +64,12 @@
                     ],
                     "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
+                  "plannedWave": {
+                    "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
                   "pr": {
                     "anyOf": [
                       {
@@ -198,6 +204,12 @@
                       { "type": "null" }
                     ],
                     "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
+                  },
+                  "plannedWave": {
+                    "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "pr": {
                     "anyOf": [
@@ -430,6 +442,12 @@
                     ],
                     "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
+                  "plannedWave": {
+                    "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
                   "pr": {
                     "anyOf": [
                       {
@@ -572,6 +590,12 @@
                     ],
                     "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
+                  "plannedWave": {
+                    "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
                   "pr": {
                     "anyOf": [
                       {
@@ -706,6 +730,12 @@
                       { "type": "null" }
                     ],
                     "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
+                  },
+                  "plannedWave": {
+                    "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "pr": {
                     "anyOf": [
@@ -1061,6 +1091,12 @@
                     ],
                     "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
+                  "plannedWave": {
+                    "description": "The wave the ticket was planned in, counted over all tickets, finished ones included; a ticket in or behind a dependency cycle is one past the last planned wave. Absent from a flight-rules that predates it.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
                   "pr": {
                     "anyOf": [
                       {
@@ -1212,7 +1248,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.4"],
+      "examples": ["1.5"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

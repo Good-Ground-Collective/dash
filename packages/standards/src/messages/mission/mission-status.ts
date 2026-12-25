@@ -5,6 +5,7 @@ import {
   harnessName,
   identifier,
 } from '#src/messages/agent/agent-identifiers.js';
+import { missionPlannedWaveSchema } from '#src/messages/mission/mission-planned-wave.js';
 import {
   missionBasesSchema,
   missionDetailSchema,
@@ -93,6 +94,11 @@ const wireRepositoryEntry = missionRepositorySchema
 
 const wireItem = missionItemSchema.omit({ clonePath: true }).extend({
   ticket: wireTicket,
+  plannedWave: missionPlannedWaveSchema
+    .optional()
+    .describe(
+      `${missionPlannedWaveSchema.description} Absent from a flight-rules that predates it.`,
+    ),
   repository: wireRepository,
   action: missionAction,
   pr: missionPullSchema
@@ -183,7 +189,7 @@ const wireStatus = missionSnapshotSchema
 /** One snapshot of a mission, as `flight-rules mission status` printed it, plus the session it was taken for. */
 export const missionStatus = new MessageDefinition({
   kind: 'mission.status',
-  version: '1.4',
+  version: '1.5',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that ran `flight-rules mission status`. The v1 JSON carries no session id.',
