@@ -18,6 +18,7 @@ export const installationPermissionsSchema = z.object({
   ),
 });
 
+export type PermissionLevel = z.infer<typeof permissionLevelSchema>;
 export type InstallationPermissionsQuery = z.infer<
   typeof installationPermissionsQuerySchema
 >;

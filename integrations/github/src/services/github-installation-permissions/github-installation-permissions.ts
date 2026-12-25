@@ -3,6 +3,7 @@ import {
   type InstallationPermissionsQuery,
   installationPermissionsQuerySchema,
   type InstallationPermissionsReader,
+  type PermissionLevel,
   TrackerRateLimitedError,
 } from '@dash/integrations-core';
 
@@ -55,7 +56,7 @@ export class GithubInstallationPermissions implements InstallationPermissionsRea
 
   private static level(
     granted: 'read' | 'write' | 'admin' | undefined,
-  ): InstallationPermissions['issues'] {
+  ): PermissionLevel {
     if (granted === undefined) {
       return 'none';
     }

@@ -67,7 +67,11 @@ describe('GithubInstallationPermissions read', () => {
 
     await expect(
       github.permissionsReader().read({ installationId: '42' }),
-    ).resolves.toMatchObject({ pullRequests: 'write' });
+    ).resolves.toEqual({
+      pullRequests: 'write',
+      issues: 'none',
+      organizationProjects: 'none',
+    });
   });
 
   it('says none when the installation has no pull request permission', async () => {
