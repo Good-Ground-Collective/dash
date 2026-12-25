@@ -45,11 +45,12 @@ describe('GET /objectives/:id/mission access', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it('answers 404 for an objective another person’s connection read', async () => {
+  it('answers 404 for an objective another workspace’s connection read', async () => {
     await served.trackObjectives({
       provider: 'github',
       epics: [widgetsEpic],
       connectedBy: missionIds.grace,
+      workspaceId: '00000000-0000-4000-8000-0000000000b0',
     });
 
     const response = await served.objectiveMission({ id: 'epicNode' });

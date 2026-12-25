@@ -12,6 +12,7 @@ import {
   FakeTaskTracker,
   fixedNow,
   graceId,
+  linusId,
   ObjectivesFixtures,
   ownedId,
   thumbnailOrigin,
@@ -49,6 +50,7 @@ import {
 /** The workspace each person's session is in. */
 const homeWorkspaces = new Map([
   [adaId, foundingWorkspaceId],
+  [linusId, foundingWorkspaceId],
   [graceId, '00000000-0000-4000-8000-0000000000b0'],
 ]);
 
@@ -59,7 +61,8 @@ const objectivesHarnessPropsSchema = z.object({
 /**
  * The objectives module over in-memory rows and overlays and a fake provider tracker, with
  * Ada's owned acme connection added. A `session=<user id>` cookie signs that person in,
- * acting in the founding workspace, which Ada owns. Grace owns another one.
+ * acting in their own workspace: Ada and Linus, who connected nothing, share the founding one,
+ * and Grace is in another.
  */
 export class ObjectivesHarness {
   readonly tracker = new FakeTaskTracker();

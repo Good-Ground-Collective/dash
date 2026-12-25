@@ -27,6 +27,7 @@ export interface ObjectiveOrphanResolution {
   /** Carries out the person's choice for one orphan. */
   resolve(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     resolution: OrphanResolution;
   }): Promise<OrphanResolved>;
@@ -56,10 +57,11 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
 
   async resolve(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     resolution: OrphanResolution;
   }): Promise<OrphanResolved> {
-    const { userId, nodeId, resolution } = props;
+    const { userId, workspaceId, nodeId, resolution } = props;
     const orphan = (await this.orphans.listFor({ userId })).find(
       ({ id }) => id === nodeId,
     );
@@ -79,6 +81,7 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
     } else {
       resolved = await this.reparent({
         userId,
+        workspaceId,
         orphan,
         targetNodeId: resolution.targetNodeId,
       });
@@ -89,11 +92,14 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
 
   private async reparent(props: {
     userId: string;
+    workspaceId: string;
     orphan: OrphanedObjective;
     targetNodeId: string;
   }): Promise<OrphanResolved> {
     const { userId, orphan, targetNodeId } = props;
-    const connections = await this.reader.recordsFor({ connectedBy: userId });
+    const connections = await this.reader.recordsFor({
+      workspaceId: props.workspaceId,
+    });
     const target = TrackedObjectiveOverlays.find({
       connections,
       id: targetNodeId,

@@ -15,6 +15,7 @@ import {
   fakeGuestOrganization,
   fakeGuestToken,
 } from '#src/connections/__tests__/support/github-guest/github-guest-support.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ConnectionsHarness[] = [];
 const guestsUrl = '/api/github/guests';
@@ -118,7 +119,7 @@ describe('github guest routes between people', () => {
   });
 
   it('tell the listeners the person has a new GitHub connection to read', async () => {
-    const connected: { provider: string; userId: string }[] = [];
+    const connected: object[] = [];
     const harness = new ConnectionsHarness({
       listeners: [
         {
@@ -136,7 +137,9 @@ describe('github guest routes between people', () => {
 
     await Guests.add({ app: await harness.start() });
 
-    expect(connected).toEqual([{ provider: 'github', userId: adaId }]);
+    expect(connected).toEqual([
+      { provider: 'github', userId: adaId, workspaceId: foundingWorkspaceId },
+    ]);
   });
 });
 

@@ -35,16 +35,16 @@ export interface StatusStageRepository {
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<StatusStageOverride[]>;
-  /** Every status of the person’s Jira sites and GitHub Projects, grouped by site or Project. */
-  listFor(props: { userId: string }): Promise<StatusStageList[]>;
+  /** Every status of the workspace’s Jira sites and GitHub Projects, grouped by site or Project. */
+  listFor(props: { workspaceId: string }): Promise<StatusStageList[]>;
   /**
    * Chooses `stage` for the status, or clears the choice when `stage` is null, and re-stages
    * the stored objectives that carry it, once any read of the connection that is storing has
-   * finished. False when the status is not one of the person’s.
+   * finished. False when the status is not one of the workspace’s.
    */
   setOverride(
     props: StatusStageTarget & {
-      userId: string;
+      workspaceId: string;
       stage: WorkItemStage | null;
     },
   ): Promise<boolean>;
@@ -105,7 +105,7 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
     );
   }
 
-  async listFor(props: { userId: string }): Promise<StatusStageList[]> {
+  async listFor(props: { workspaceId: string }): Promise<StatusStageList[]> {
     const lists = new Map<string, StatusStageList>();
 
     for (const row of await this.statusRows(props)) {
@@ -139,7 +139,7 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
 
   async setOverride(
     props: StatusStageTarget & {
-      userId: string;
+      workspaceId: string;
       stage: WorkItemStage | null;
     },
   ): Promise<boolean> {
@@ -189,11 +189,11 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
     });
   }
 
-  /** Locks the connection's stored read, so a read in flight finishes storing first. False when the connection is not the person’s or has no stored read yet. */
+  /** Locks the connection's stored read, so a read in flight finishes storing first. False when the connection is not the workspace’s or has no stored read yet. */
   private async lockOwned(props: {
     transaction: Transaction;
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<boolean> {
     const { transaction, connectionId } = props;
     const [owned] = await transaction
@@ -202,7 +202,7 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
       .where(
         and(
           eq(connectionTable.id, connectionId),
-          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       );
     if (owned === undefined) {
@@ -217,8 +217,8 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
     return locked.length > 0;
   }
 
-  /** The person’s statuses with the connection and Project each belongs to, in the order Settings lists them. */
-  private async statusRows(props: { userId: string }) {
+  /** The workspace’s statuses with the connection and Project each belongs to, in the order Settings lists them. */
+  private async statusRows(props: { workspaceId: string }) {
     return this.database.orm
       .select({
         connectionId: connectionTable.id,
@@ -253,7 +253,7 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
           ),
         ),
       )
-      .where(eq(connectionTable.connectedBy, props.userId))
+      .where(eq(connectionTable.workspaceId, props.workspaceId))
       .orderBy(
         asc(connectionTable.provider),
         asc(connectionTable.accountLogin),

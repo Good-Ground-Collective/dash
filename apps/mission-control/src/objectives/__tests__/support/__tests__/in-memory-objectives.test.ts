@@ -6,6 +6,7 @@ import {
   adaId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('InMemoryObjectiveRecords placements', () => {
   let records = new InMemoryObjectiveRecords();
@@ -15,6 +16,7 @@ describe('InMemoryObjectiveRecords placements', () => {
     async reset() {
       records = new InMemoryObjectiveRecords().add({
         connectionId: ownedId,
+        workspaceId: foundingWorkspaceId,
         provider: 'github',
         installationId: '42',
         account: { login: 'acme', kind: 'organization' },

@@ -87,6 +87,7 @@ export const objectiveRecordsSchema = z.object({
 /** An owned connection as the reconcile reads it, through its provider's task tracker. */
 export interface ObjectiveSyncTarget {
   connectionId: string;
+  workspaceId: string;
   provider: string;
   installationId: string | null;
   account: { login: string; kind: 'organization' | 'user' };

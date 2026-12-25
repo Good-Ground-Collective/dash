@@ -11,6 +11,7 @@ import {
   launchRefinement,
   ServedStatusStages,
 } from '#src/objectives/exposures/status-stage-routes/__tests__/support/served-status-stages.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const served = new ServedStatusStages();
 
@@ -121,7 +122,7 @@ describe('PUT /objectives/status-stages', () => {
     expect(events).toEqual([
       {
         type: 'objectives.synced',
-        audience: { kind: 'workspace' },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { connectionId: ownedId },
       },
     ]);
@@ -196,7 +197,7 @@ describe('authorization on /objectives/status-stages', () => {
     expect(ServedStatusStages.storedStages(harness)).toEqual(['todo', 'todo']);
   });
 
-  it('shows another person none of Ada’s statuses and refuses their change or reset with 404', async () => {
+  it('shows a member of another workspace none of its statuses and refuses their change or reset with 404', async () => {
     const harness = await served.harness();
 
     const read = await ServedStatusStages.request({

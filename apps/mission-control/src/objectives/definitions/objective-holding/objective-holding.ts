@@ -5,9 +5,10 @@ import type {
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
 /**
- * Which connection an objective is taken from when a person has several. An initiative wins over
- * an epic, and an objective several connections hold is taken from the first by account, which is
- * the order `ObjectiveRecordReader.recordsFor` gives them in.
+ * Which connection an objective is taken from when a workspace has several. An initiative wins
+ * over an epic, and an objective several connections hold is taken from the first in the order
+ * `ObjectiveRecordReader.recordsFor` gives them in: those whose last read worked, then by
+ * account.
  */
 export class ObjectiveHolding {
   /** The initiative or epic with tracker node id `id`, or null when no connection holds it. */

@@ -5,6 +5,11 @@ import {
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { MemoryHarness } from '#src/memory/__tests__/support/memory-harness.ts';
+import {
+  RecallTracker,
+  recallUrls,
+} from '#src/memory/__tests__/support/recall-tracker.ts';
+import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 
 const query = 'repository=example%2Fwidgets&kind=epic&id=979';
 const reporterName = 'desk-bench';
@@ -139,5 +144,48 @@ describe('GET /api/agents/:reporterName/missions/memory owners', () => {
     } finally {
       await orphaned.stop();
     }
+  });
+});
+
+describe('GET /api/agents/:reporterName/missions/memory across workspaces', () => {
+  it('places the mission by the objectives of the key’s workspace', async () => {
+    const elsewhere = await served.keyElsewhereFor({
+      kind: 'bench',
+      name: 'Other desk',
+      description: 'A desk in another workspace',
+      benchId: 'other-desk',
+      scopes: ['heartbeat:write'],
+    });
+    const epic = { nodeId: 'e979', url: recallUrls.epic };
+    const initiative = { nodeId: 'i5', url: recallUrls.initiative };
+    const connectedBy = served.ownerId();
+    await new RecallTracker({ records: served.records, connectedBy }).read({
+      initiatives: [initiative],
+      epics: [epic],
+      placements: [{ initiativeNodeId: 'i5', epicNodeId: 'e979' }],
+    });
+    await new RecallTracker({
+      records: served.records,
+      connectedBy,
+      workspaceId: elsewhere.workspaceId,
+    }).read({ epics: [epic] });
+    await served.notes.store(
+      MissionNoteFixtures.draft('decision', {
+        ownerUserId: connectedBy,
+        repository: 'example',
+        scopeKind: 'initiative',
+        scopeId: '5',
+      }),
+    );
+
+    const here = await served.recall({ reporterName, authorization, query });
+    const there = await served.recall({
+      reporterName: 'other-desk',
+      authorization: elsewhere.authorization,
+      query,
+    });
+
+    expect(here.body).toMatchObject({ notes: [{ kind: 'decision' }] });
+    expect(there.body).toMatchObject({ notes: [] });
   });
 });

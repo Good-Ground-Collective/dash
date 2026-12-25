@@ -5,7 +5,7 @@ import {
 
 import type { ConnectionPlacements } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
-/** What the owner's tracker says about one mission: whether it is closed, and the other scopes it is placed with. */
+/** What the workspace's tracker says about one mission: whether it is closed, and the other scopes it is placed with. */
 export interface MissionPlacement {
   closed: boolean;
   related: MissionScopeKeyValue[];

@@ -6,6 +6,7 @@ import {
   fixedNow,
   ObjectivesFixtures,
   ownedId,
+  personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
@@ -16,6 +17,8 @@ import { StoredMissionDoneSweep } from '#src/tasks/missions/services/mission-don
 import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 let world: InMemoryTaskWorld;
 let records: InMemoryObjectiveRecords;
@@ -54,9 +57,44 @@ class SyncedObjectives {
     });
   }
 
-  static mission(objectiveId: string, scopeKind: 'epic' | 'initiative') {
+  /** A connection in another workspace holding the same objectives, the ones named closed. */
+  static async elsewhere(closed: readonly string[]): Promise<void> {
+    records.add(
+      ObjectivesFixtures.target({
+        connectionId: personalId,
+        workspaceId: otherWorkspaceId,
+        connectedBy: taskIds.ada,
+      }),
+    );
+    const read = TrackerRecords.from(ObjectivesFixtures.snapshot());
+    await records.replace({
+      connectionId: personalId,
+      records: {
+        ...read,
+        epics: read.epics.map((epic) =>
+          closed.includes(epic.nodeId)
+            ? { ...epic, state: 'closed' as const }
+            : epic,
+        ),
+      },
+      truncated: false,
+      droppedKeys: [],
+      syncedAt: fixedNow,
+    });
+    world.moveBench({
+      benchId: taskIds.spareBench,
+      workspaceId: otherWorkspaceId,
+    });
+  }
+
+  static mission(
+    objectiveId: string,
+    scopeKind: 'epic' | 'initiative',
+    benchId: string = taskIds.deskBench,
+  ) {
     return TaskQueueing.queue(world, {
       kind: 'chat',
+      benchId,
       mission: {
         objectiveId,
         scopeKind,
@@ -128,6 +166,40 @@ describe.each([
 
     expect(await SyncedObjectives.stored(task.id)).toMatchObject({
       state: 'queued',
+      stopRequestedAt: null,
+    });
+  });
+});
+
+describe('StoredMissionDoneSweep over two workspaces', () => {
+  it('judges each mission by the objectives of its bench’s workspace', async () => {
+    await SyncedObjectives.elsewhere(['E1', 'E2']);
+    const there = await SyncedObjectives.mission(
+      'E1',
+      'epic',
+      taskIds.spareBench,
+    );
+    const here = await SyncedObjectives.mission('E2', 'epic');
+
+    expect(await sweep.run()).toBe(1);
+
+    expect(await SyncedObjectives.stored(there.id)).toMatchObject({
+      state: 'cancelled',
+    });
+    expect(await SyncedObjectives.stored(here.id)).toMatchObject({
+      state: 'queued',
+      stopRequestedAt: null,
+    });
+  });
+
+  it('leaves a mission whose bench was removed to the task sweep', async () => {
+    const task = await SyncedObjectives.mission('E1', 'epic');
+    await SyncedObjectives.synced('E1', { state: 'closed' });
+    await world.removeBench(taskIds.deskBench);
+
+    expect(await sweep.run()).toBe(0);
+
+    expect(await SyncedObjectives.stored(task.id)).toMatchObject({
       stopRequestedAt: null,
     });
   });

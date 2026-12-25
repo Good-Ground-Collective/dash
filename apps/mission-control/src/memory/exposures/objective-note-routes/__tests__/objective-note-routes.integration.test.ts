@@ -63,11 +63,12 @@ describe('GET /objectives/:id/notes', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it('answers 404 for the objective of another person', async () => {
+  it('answers 404 for the objective of another workspace', async () => {
     await served.accounts.signIn({ email: 'grace@example.com' });
     await served.trackEpic({
       nodeId: 'graceNode',
       connectedBy: served.accounts.personIdOf({ email: 'grace@example.com' }),
+      workspaceId: '00000000-0000-4000-8000-0000000000b0',
     });
 
     const response = await served.request({

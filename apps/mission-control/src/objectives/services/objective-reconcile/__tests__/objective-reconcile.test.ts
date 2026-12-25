@@ -6,12 +6,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  adaId,
   fixedNow,
   ObjectivesFixtures,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { Reconciling } from '#src/objectives/__tests__/support/reconciling.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
@@ -25,7 +25,10 @@ describe('TrackedObjectiveReconcile', () => {
   it('reads the connection’s installation and account and stores what it found', async () => {
     const reconciling = new Reconciling();
 
-    expect(await reconciling.sync()).toEqual({ status: 'synced' });
+    expect(await reconciling.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
     expect(reconciling.tracker.queries).toEqual([
       {
         installationId: '42',
@@ -69,7 +72,10 @@ describe('TrackedObjectiveReconcile Projects tokens', () => {
   it('reads a personal account with its owner’s Projects token and never opens one for an organisation', async () => {
     const reconciling = Reconciling.personal('ghp_fake_projects_token');
 
-    expect(await reconciling.sync()).toEqual({ status: 'synced' });
+    expect(await reconciling.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
     expect(reconciling.tracker.queries).toEqual([
       {
         installationId: '42',
@@ -132,7 +138,9 @@ describe('TrackedObjectiveReconcile unreadable connections', () => {
 
     expect(await reconciling.sync()).toEqual({ status: 'skipped' });
     expect(
-      await reconciling.reconcile.connectionIdsOf({ userId: adaId }),
+      await reconciling.reconcile.connectionIdsOf({
+        workspaceId: foundingWorkspaceId,
+      }),
     ).toEqual([]);
   });
 });
@@ -187,7 +195,10 @@ describe('TrackedObjectiveReconcile rate limit', () => {
 
     vi.setSystemTime(new Date(budgetBack.getTime() + 1));
 
-    expect(await reconciling.sync()).toEqual({ status: 'synced' });
+    expect(await reconciling.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
     expect(reconciling.tracker.queries).toHaveLength(2);
     expect(reconciling.stored()).toMatchObject({
       lastError: null,
@@ -205,7 +216,10 @@ describe('TrackedObjectiveReconcile spent budget', () => {
       readAgainAfter: budgetBack.toISOString(),
     };
 
-    expect(await reconciling.sync()).toEqual({ status: 'synced' });
+    expect(await reconciling.sync()).toEqual({
+      status: 'synced',
+      workspaceId: foundingWorkspaceId,
+    });
     expect(reconciling.stored()).toMatchObject({
       lastError: message,
       rateLimitedUntil: budgetBack,

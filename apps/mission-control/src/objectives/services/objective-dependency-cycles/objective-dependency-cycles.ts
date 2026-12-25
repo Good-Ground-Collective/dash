@@ -13,9 +13,9 @@ export interface ObjectiveDependencyCycles {
    * initiative or epic `id`, each as the tickets' node ids. A ticket that blocks itself is a
    * group of one. A group may run through tickets outside the objective, such as another
    * epic's, since the objective's ticket is stuck all the same. Rejects with
-   * `ObjectiveNotFoundError` when `id` is no initiative or epic of the person's.
+   * `ObjectiveNotFoundError` when `id` is no initiative or epic of the workspace's.
    */
-  find(props: { userId: string; id: string }): Promise<string[][]>;
+  find(props: { workspaceId: string; id: string }): Promise<string[][]>;
 
   /** The same groups for an objective already read, without reading the records again. */
   findIn(objective: HeldObjective): Promise<string[][]>;
@@ -43,9 +43,9 @@ export class StoredObjectiveDependencyCycles implements ObjectiveDependencyCycle
     this.dependencies = dependencies;
   }
 
-  async find(props: { userId: string; id: string }): Promise<string[][]> {
+  async find(props: { workspaceId: string; id: string }): Promise<string[][]> {
     const connections = await this.reader.recordsFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
     });
     const objective = ObjectiveHolding.of(connections, props.id);
     if (objective === null) {

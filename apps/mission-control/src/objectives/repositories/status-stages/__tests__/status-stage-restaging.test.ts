@@ -8,11 +8,9 @@ import {
   it,
 } from 'vitest';
 
-import {
-  adaId,
-  ownedId,
-} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { ownedId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredStatusStages } from '#src/objectives/repositories/status-stages/__tests__/support/stored-status-stages.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredStatusStages();
@@ -49,7 +47,9 @@ describe.skipIf(databaseUrl === null)('an epic in several Projects', () => {
   it('lists its status under the first Project only', async () => {
     await stored.read(read);
 
-    const lists = await stored.repository().listFor({ userId: adaId });
+    const lists = await stored
+      .repository()
+      .listFor({ workspaceId: foundingWorkspaceId });
 
     expect(lists.map(({ scopeNodeId }) => scopeNodeId)).toEqual(['PVT_north']);
   });
@@ -57,9 +57,11 @@ describe.skipIf(databaseUrl === null)('an epic in several Projects', () => {
   it('moves the epic and its ticket for a choice on the first Project, and keeps them there through a read', async () => {
     await stored.read(read);
 
-    await stored
-      .repository()
-      .setOverride({ ...north, userId: adaId, stage: 'review' });
+    await stored.repository().setOverride({
+      ...north,
+      workspaceId: foundingWorkspaceId,
+      stage: 'review',
+    });
     const moved = await stored.stages();
     await stored.read(read);
 
@@ -73,9 +75,11 @@ describe.skipIf(databaseUrl === null)('an epic in several Projects', () => {
   it('refuses a choice on the other Project and changes nothing now or after a read', async () => {
     await stored.read(read);
 
-    const changed = await stored
-      .repository()
-      .setOverride({ ...south, userId: adaId, stage: 'review' });
+    const changed = await stored.repository().setOverride({
+      ...south,
+      workspaceId: foundingWorkspaceId,
+      stage: 'review',
+    });
     const before = await stored.stages();
     await stored.read(read);
 
@@ -120,7 +124,7 @@ describe.skipIf(databaseUrl === null)('choosing a stage during a read', () => {
     await reachedStore;
     const chosen = repository.setOverride({
       ...north,
-      userId: adaId,
+      workspaceId: foundingWorkspaceId,
       stage: 'review',
     });
     await new Promise((resolve) => setTimeout(resolve, 100));

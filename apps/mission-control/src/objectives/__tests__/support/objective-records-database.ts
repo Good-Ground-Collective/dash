@@ -89,6 +89,28 @@ export class ObjectiveRecordsDatabase {
     });
   }
 
+  /** Installs the app on the `beta` organisation for Grace, in `workspaceId`. */
+  async addGracesConnection(props: {
+    id: string;
+    workspaceId: string;
+  }): Promise<void> {
+    await SeededConnection.in(this.database, {
+      id: props.id,
+      workspaceId: props.workspaceId,
+      provider: 'github',
+      kind: 'owned',
+      installationId: '44',
+      accountExternalId: '9921',
+      accountLogin: 'beta',
+      accountKind: 'organization',
+      accountUrl: 'https://github.com/beta',
+      settingsUrl:
+        'https://github.com/organizations/beta/settings/installations/44',
+      repositorySelection: 'all',
+      connectedBy: graceId,
+    });
+  }
+
   /** Stores Ada's Jira site as the connections module does: a `guest` connection with its credential, unless `withCredential` is false. */
   async addJiraSite(props: { id: string; withCredential?: boolean }) {
     await SeededConnection.in(this.database, {

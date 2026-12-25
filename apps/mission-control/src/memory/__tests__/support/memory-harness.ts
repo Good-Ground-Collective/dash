@@ -1,3 +1,4 @@
+import { WorkspaceSwitch } from '#src/auth/__tests__/support/workspaces/workspace-switch.ts';
 import { z } from 'zod';
 
 import {
@@ -27,17 +28,20 @@ export interface MemoryResponse {
 export class MemoryHarness {
   readonly accounts: ServiceAccountHarness;
   readonly notes: InMemoryMissionNotes;
+  readonly records: InMemoryObjectiveRecords;
   private readonly app: ZodFastifyInstance;
   private readonly cookie: string;
 
   private constructor(props: {
     accounts: ServiceAccountHarness;
     notes: InMemoryMissionNotes;
+    records: InMemoryObjectiveRecords;
     app: ZodFastifyInstance;
     cookie: string;
   }) {
     this.accounts = props.accounts;
     this.notes = props.notes;
+    this.records = props.records;
     this.app = props.app;
     this.cookie = props.cookie;
   }
@@ -49,6 +53,21 @@ export class MemoryHarness {
       account,
     });
     return `Bearer ${created.apiKey.secret}`;
+  }
+
+  /** Moves the owner to a new workspace and creates a service account there, answering the workspace and the `authorization` header of the account's key. */
+  async keyElsewhereFor(
+    account: NewServiceAccount,
+  ): Promise<{ workspaceId: string; authorization: string }> {
+    const workspaceId = await WorkspaceSwitch.toNew({
+      accounts: this.accounts,
+      userId: this.ownerId(),
+      cookie: this.cookie,
+    });
+    return {
+      workspaceId,
+      authorization: await this.keyFor(account),
+    };
   }
 
   /** The signed-in person who owns the keys `keyFor` creates. */
@@ -113,11 +132,12 @@ export class MemoryHarness {
           objectives: records,
           principals: props.principals ?? accounts.repository,
           identity: accounts.auth.identity,
+          workspaces: accounts.workspaces,
           liveEvents: new InProcessLiveEvents(),
         }),
       ],
     }).build();
     const cookie = await accounts.signIn();
-    return new MemoryHarness({ accounts, notes, app, cookie });
+    return new MemoryHarness({ accounts, notes, records, app, cookie });
   }
 }

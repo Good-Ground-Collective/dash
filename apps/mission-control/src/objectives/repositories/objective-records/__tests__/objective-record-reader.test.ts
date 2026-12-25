@@ -7,17 +7,18 @@ import {
   inject,
   it,
 } from 'vitest';
-
 import { PlacementCases } from '#src/objectives/__tests__/support/cases/placement-cases.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
   adaId,
   fixedNow,
-  graceId,
   ownedId,
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 const databaseUrl = inject('databaseUrl');
 let store: ObjectiveRecordsDatabase | undefined;
@@ -48,6 +49,7 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordReader', () => {
     ).toEqual([
       {
         connectionId: ownedId,
+        workspaceId: foundingWorkspaceId,
         provider: 'github',
         installationId: '42',
         account: { login: 'acme', kind: 'organization' },
@@ -63,7 +65,7 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordReader', () => {
     expect(
       await reader.syncTargets({
         providers: ['github'],
-        connectedBy: graceId,
+        workspaceId: otherWorkspaceId,
         limit: 10,
       }),
     ).toEqual([]);
@@ -125,7 +127,9 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('lists a connection’s objectives only once it has been read', async () => {
       const { reader, writer } = ObjectiveRecordsDatabase.required(store);
-      expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([]);
+      expect(
+        await reader.recordsFor({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([]);
 
       await writer.recordFailure({
         connectionId: ownedId,
@@ -133,7 +137,9 @@ describe.skipIf(databaseUrl === null)(
         attemptedAt: fixedNow,
       });
 
-      expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([
+      expect(
+        await reader.recordsFor({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([
         expect.objectContaining({
           connectionId: ownedId,
           lastSyncedAt: null,
@@ -159,7 +165,9 @@ describe('DrizzleObjectiveRecordReader placements', () => {
     'postgres: lists a read connection with no stored records as empty groups',
     async () => {
       const { reader, writer } = ObjectiveRecordsDatabase.required(store);
-      expect(await reader.placementsFor({ connectedBy: adaId })).toEqual([]);
+      expect(
+        await reader.placementsFor({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([]);
 
       await writer.recordFailure({
         connectionId: ownedId,
@@ -167,9 +175,13 @@ describe('DrizzleObjectiveRecordReader placements', () => {
         attemptedAt: fixedNow,
       });
 
-      expect(await reader.placementsFor({ connectedBy: adaId })).toEqual([
+      expect(
+        await reader.placementsFor({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([
         {
           connectionId: ownedId,
+          provider: 'github',
+          site: null,
           records: { initiatives: [], epics: [], placements: [] },
         },
       ]);
@@ -213,7 +225,9 @@ describe.skipIf(databaseUrl === null)(
         attemptedAt: fixedNow,
       });
 
-      expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([]);
+      expect(
+        await reader.recordsFor({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([]);
     });
 
     it('lists a personal account’s objectives, and why its last read failed, once it holds a token', async () => {
@@ -228,7 +242,9 @@ describe.skipIf(databaseUrl === null)(
         attemptedAt: fixedNow,
       });
 
-      expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([
+      expect(
+        await reader.recordsFor({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([
         expect.objectContaining({
           connectionId: personalId,
           provider: 'github',
@@ -260,6 +276,7 @@ describe.skipIf(databaseUrl === null)(
       expect(targets).toEqual([
         {
           connectionId: siteId,
+          workspaceId: foundingWorkspaceId,
           provider: 'jira',
           installationId: null,
           account: { login: 'Ada Example', kind: 'user' },
@@ -269,68 +286,6 @@ describe.skipIf(databaseUrl === null)(
           rateLimitedUntil: null,
         },
       ]);
-    });
-  },
-);
-
-describe.skipIf(databaseUrl === null)(
-  'DrizzleObjectiveRecordReader Jira site records',
-  () => {
-    const siteId = '10000000-0000-4000-8000-0000000000a1';
-
-    it('lists a Jira site’s objectives with the followed keys Jira could not find', async () => {
-      const database = ObjectiveRecordsDatabase.required(store);
-      await database.addJiraSite({ id: siteId });
-      await database.writer.replace({
-        connectionId: siteId,
-        records: InMemoryObjectiveRecords.empty(),
-        truncated: false,
-        droppedKeys: ['DL-99'],
-        syncedAt: fixedNow,
-      });
-
-      expect(await database.reader.recordsFor({ connectedBy: adaId })).toEqual([
-        expect.objectContaining({
-          connectionId: siteId,
-          provider: 'jira',
-          accountLogin: 'Ada Example',
-          site: 'acme.atlassian.net',
-          droppedKeys: ['DL-99'],
-        }),
-      ]);
-    });
-
-    it('keeps the dropped keys through a failed read and replaces them with the next good one', async () => {
-      const database = ObjectiveRecordsDatabase.required(store);
-      await database.addJiraSite({ id: siteId });
-      const read = async () =>
-        (await database.reader.recordsFor({ connectedBy: adaId }))[0];
-      await database.writer.replace({
-        connectionId: siteId,
-        records: InMemoryObjectiveRecords.empty(),
-        truncated: false,
-        droppedKeys: ['DL-99'],
-        syncedAt: fixedNow,
-      });
-
-      await database.writer.recordFailure({
-        connectionId: siteId,
-        error: 'Jira answered 503. Dash tries again at the next sync.',
-        attemptedAt: new Date(fixedNow.getTime() + 1000),
-      });
-      expect(await read()).toMatchObject({
-        droppedKeys: ['DL-99'],
-        lastError: 'Jira answered 503. Dash tries again at the next sync.',
-      });
-
-      await database.writer.replace({
-        connectionId: siteId,
-        records: InMemoryObjectiveRecords.empty(),
-        truncated: false,
-        droppedKeys: [],
-        syncedAt: new Date(fixedNow.getTime() + 2000),
-      });
-      expect(await read()).toMatchObject({ droppedKeys: [], lastError: null });
     });
   },
 );

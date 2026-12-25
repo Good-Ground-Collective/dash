@@ -186,6 +186,7 @@ export class MissionControlHttpModules {
     database: this.sources.database,
     auth: this.sources.auth,
     liveEvents: this.sources.liveEvents,
+    workspaces: this.sources.workspaces.workspaces,
   });
   private readonly questions = QuestionsModule.on({
     database: this.sources.database,

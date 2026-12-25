@@ -215,7 +215,8 @@ const artifacts = ArtifactsModule.on({
   liveEvents,
 });
 
-const memory = MemoryModule.on({ database, auth, liveEvents });
+const signedIn = { database, auth, workspaces: workspaces.workspaces };
+const memory = MemoryModule.on({ ...signedIn, liveEvents });
 
 const questions = QuestionsModule.on({
   database,
@@ -250,7 +251,6 @@ const reviewPicks = ReviewPicksModule.on({
   identity: auth.identity,
 });
 
-const signedIn = { database, auth, workspaces: workspaces.workspaces };
 const agentProfiles = AgentProfilesModule.on({
   ...signedIn,
   liveEvents,

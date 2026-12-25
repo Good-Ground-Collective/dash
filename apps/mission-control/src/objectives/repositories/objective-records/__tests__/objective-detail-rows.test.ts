@@ -10,13 +10,14 @@ import {
 
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
-  adaId,
   fixedNow,
-  graceId,
   ObjectivesFixtures,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredRecords } from '#src/objectives/__tests__/support/stored-records.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+
+const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 const databaseUrl = inject('databaseUrl');
 const later = new Date(fixedNow.getTime() + 15 * 60_000);
@@ -50,7 +51,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
-  const launch = { connectedBy: adaId, nodeId: 'PVT_launch' };
+  const launch = { workspaceId: foundingWorkspaceId, nodeId: 'PVT_launch' };
 
   it('stores an objective’s description and engineer and reads one back by its node id', async () => {
     await stored.records.replace(records, fixedNow);
@@ -63,7 +64,7 @@ describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
     });
     expect(
       await stored.database.reader.detailFor({
-        connectedBy: adaId,
+        workspaceId: foundingWorkspaceId,
         nodeId: 'E1',
       }),
     ).toMatchObject({
@@ -97,7 +98,7 @@ describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
     });
     expect(
       await stored.database.reader.detailFor({
-        connectedBy: adaId,
+        workspaceId: foundingWorkspaceId,
         nodeId: 'E1',
       }),
     ).toBeNull();
@@ -108,7 +109,7 @@ describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
 
     expect(
       await stored.database.reader.detailFor({
-        connectedBy: graceId,
+        workspaceId: graceWorkspaceId,
         nodeId: 'PVT_launch',
       }),
     ).toBeNull();

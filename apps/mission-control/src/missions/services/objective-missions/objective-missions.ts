@@ -9,14 +9,16 @@ import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
 export interface ObjectiveMissions {
-  /** The latest mission snapshot of the objective with tracker node id `objectiveId` among `userId`'s connections, with the latest stop asked for over its session, or `null` when no mission has reported over it. Throws `ObjectiveNotFoundError` when the person has no such objective. */
+  /** The latest mission snapshot of the objective with tracker node id `objectiveId` among the workspace's connections, as `userId`'s sessions reported it, with the latest stop asked for over its session, or `null` when no mission has reported over it. Throws `ObjectiveNotFoundError` when the workspace has no such objective. */
   latest(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveMission | null>;
   /** The kept snapshot `latest` reads, as stored. Throws as `latest` does. */
   latestRecord(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<MissionStatusRecord | null>;
 }
@@ -42,6 +44,7 @@ export class StoredObjectiveMissions implements ObjectiveMissions {
 
   async latest(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveMission | null> {
     const stored = await this.latestRecord(props);
@@ -72,10 +75,11 @@ export class StoredObjectiveMissions implements ObjectiveMissions {
 
   async latestRecord(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<MissionStatusRecord | null> {
     const connections = await this.objectives.recordsFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
     });
     const scope = StoredObjectiveMissions.scopeOf({
       connections,

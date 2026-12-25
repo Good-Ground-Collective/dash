@@ -5,12 +5,15 @@ import type { ConnectListener } from '#src/connections/contracts/connect-listene
 import { ListenerConnectAnnouncements } from '#src/connections/services/connect-announcements/connect-announcements.ts';
 
 const userId = '00000000-0000-4000-8000-00000000000a';
+const workspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 class RecordingListener implements ConnectListener {
-  readonly told: { provider: string; userId: string }[] = [];
+  readonly told: Parameters<ConnectListener['connected']>[0][] = [];
   failure: Error | null = null;
 
-  async connected(props: { provider: string; userId: string }): Promise<void> {
+  async connected(
+    props: Parameters<ConnectListener['connected']>[0],
+  ): Promise<void> {
     this.told.push(props);
     if (this.failure !== null) {
       throw this.failure;
@@ -34,9 +37,9 @@ describe('ListenerConnectAnnouncements', () => {
       listeners: [listener, other],
     });
 
-    await announcements.announce({ log, userId });
+    await announcements.announce({ log, userId, workspaceId });
 
-    expect(other.told).toEqual([{ provider: 'github', userId }]);
+    expect(other.told).toEqual([{ provider: 'github', userId, workspaceId }]);
     expect(error).toHaveBeenCalledWith(
       { provider: 'github', error: 'Error: queue unavailable' },
       'Starting a read after connecting failed',

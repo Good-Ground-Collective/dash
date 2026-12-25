@@ -21,7 +21,7 @@ const servedReadinessPropsSchema = z.object({
 /**
  * The module over HTTP, over one epic whose ticket is in a cycle through another epic, for an agent
  * with no GitHub identity and an otherwise ready bench and token. The session cookie names the
- * signed-in person.
+ * signed-in person, and the laptop's session is in another workspace.
  */
 export class ServedReadiness {
   private readonly app: FastifyInstance;
@@ -78,7 +78,10 @@ export class ServedReadiness {
                 kind: 'user',
                 principalId,
                 expiresAt: new Date('2030-01-01T00:00:00Z'),
-                workspaceId: foundingWorkspaceId,
+                workspaceId:
+                  principalId === missionFixtureIds.laptop
+                    ? '00000000-0000-4000-8000-0000000000b0'
+                    : foundingWorkspaceId,
               };
         },
       },

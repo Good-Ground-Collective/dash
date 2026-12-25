@@ -29,13 +29,14 @@ export interface MissionStopRequests {
   /**
    * Stops the person's open mission task for the objective when there is one, and answers with that
    * task's id. Otherwise queues an `agent.stop` for the session of the latest mission over
-   * `userId`'s objective `objectiveId`, addressed to the key that reported it, and answers it;
+   * the workspace's objective `objectiveId`, addressed to the key that reported it, and answers it;
    * while one is pending for that key and session, answers that one and queues nothing. Throws
-   * `ObjectiveNotFoundError` for an objective the person has not got, `MissionNotFoundError` when
+   * `ObjectiveNotFoundError` for an objective the workspace has not got, `MissionNotFoundError` when
    * no mission has reported over it, and `MissionCompleteError` when the mission is complete.
    */
   request(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<MissionStopRequestResponse>;
 }
@@ -57,9 +58,13 @@ export class StoredMissionStopRequests implements MissionStopRequests {
 
   async request(props: {
     userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<MissionStopRequestResponse> {
-    const stopped = await this.missionTasks.stopForObjective(props);
+    const stopped = await this.missionTasks.stopForObjective({
+      userId: props.userId,
+      objectiveId: props.objectiveId,
+    });
     if (stopped !== null) {
       return {
         stop: {
