@@ -10,4 +10,6 @@ export interface TaskPrompt {
   chatInstructions(): string;
   /** The prompt that sends a mission back to work when a turn ends with the mission still open. */
   continueMission(mission: StartMission): string;
+  /** The message that sends a stopped mission to orchestrate's exit step. */
+  stopMission(): string;
 }

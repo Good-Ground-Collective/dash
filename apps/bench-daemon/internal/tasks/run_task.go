@@ -170,7 +170,16 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	run.token = token
 	defer run.token.release()
 
-	runner, err := startChild(ctx, prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID, prepared.agent), run.secrets)
+	mission, err := newMissionRun(run.assigned, environment)
+	if err != nil {
+		run.token.release()
+		run.fail(ctx, codeRunnerError, err.Error())
+		return
+	}
+	defer s.releaseMission(run.assigned.TaskID, mission)
+
+	env := s.runnerEnvironment(environment, run.assigned.TaskID, prepared.agent, mission)
+	runner, err := startChild(ctx, prepared.node, prepared.script, dir, env, run.secrets)
 	if err != nil {
 		run.token.release()
 		run.fail(ctx, codeRunnerError, err.Error())

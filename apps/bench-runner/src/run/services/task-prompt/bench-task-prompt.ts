@@ -56,6 +56,10 @@ export class BenchTaskPrompt implements TaskPrompt {
     return `Continue the mission: read \`flight-rules mission status ${target}\`, run \`flight-rules mission start ${target} --resume\` if the lease lapsed, and carry on with the orchestrate skill.`;
   }
 
+  stopMission(): string {
+    return 'The owner stopped this mission from Dash. Follow the orchestrate exit step.';
+  }
+
   private escape(text: string): string {
     return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
   }

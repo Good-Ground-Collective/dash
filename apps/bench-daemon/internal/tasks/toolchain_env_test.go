@@ -127,3 +127,44 @@ func TestToolchainEnvAnswersTheStateFoldersWhenItCannotRunATask(t *testing.T) {
 		t.Errorf("Environment() with no node on the PATH differs (-want +got):\n%s", diff)
 	}
 }
+
+func TestToolchainEnvAnswersWhereFlightRulesIs(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "bin")
+	found := map[string]string{
+		"node":   program(t, bin, "node"),
+		"claude": program(t, bin, "claude"),
+	}
+	cases := []struct {
+		name  string
+		found map[string]string
+		want  string
+	}{
+		{name: "found", found: map[string]string{"flight-rules": "/rules/flight-rules"}, want: "/rules/flight-rules"},
+		{name: "not installed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var searched []string
+			env := tasks.ToolchainEnv{
+				Store:  toolchain.NewStore(t.TempDir()),
+				Locate: locateIn(found),
+				LocateFlightRules: func(toolDirs []string) (string, error) {
+					searched = toolDirs
+					return locateIn(tc.found)("flight-rules")
+				},
+			}
+
+			got, err := env.Environment(t.Context())
+			if err != nil {
+				t.Fatalf("Environment() failed: %v", err)
+			}
+
+			if got.FlightRulesPath != tc.want {
+				t.Errorf("FlightRulesPath = %q, want %q", got.FlightRulesPath, tc.want)
+			}
+			if diff := cmp.Diff([]string{bin}, searched); diff != "" {
+				t.Errorf("searched tool folders differ (-want +got):\n%s", diff)
+			}
+		})
+	}
+}

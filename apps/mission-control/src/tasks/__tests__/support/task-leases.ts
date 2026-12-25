@@ -110,7 +110,10 @@ export class TaskLeases {
 
   static applyUpdate(task: Task, update: TaskUpdateProps): void {
     const released = update.state === 'resumable';
-    const stopped = released && task.stopRequestedAt !== null;
+    const cancelledMission =
+      task.mission !== null && task.cancelRequestedAt !== null;
+    const stopped =
+      released && (task.stopRequestedAt !== null || cancelledMission);
     task.state = stopped ? 'cancelled' : update.state;
     task.endedAt = stopped ? update.now : task.endedAt;
     task.sessionId = update.sessionId ?? task.sessionId;
@@ -120,6 +123,17 @@ export class TaskLeases {
     task.lastSeq = update.seq ?? task.lastSeq;
     task.lastProgressAt = update.now;
     task.leaseExpiresAt = TaskLeases.leaseEnd(update.now);
+    if (released) {
+      TaskLeases.settlePauseOnRelease(task, update.now);
+    }
+  }
+
+  /** A pause the releasing bench never heard takes effect as the mission leaves it. */
+  static settlePauseOnRelease(task: Task, now: Date): void {
+    if (task.pauseRequestedAt !== null) {
+      task.pausedAt ??= now;
+      task.pauseRequestedAt = null;
+    }
   }
 
   static end(task: Task, finish: TaskFinishProps): void {

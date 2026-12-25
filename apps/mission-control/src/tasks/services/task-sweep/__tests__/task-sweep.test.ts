@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MissionSweepCases } from '#src/tasks/__tests__/support/cases/mission-run-control/mission-sweep-cases.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import {
   TaskFixtures,
@@ -70,6 +71,8 @@ describe('EndingTaskSweep lapsed leases', () => {
     expect(await services.stored(task.id)).toMatchObject({ state: 'running' });
   });
 });
+
+MissionSweepCases.run(() => services);
 
 describe('EndingTaskSweep time limit', () => {
   it('fails a task that ran past the time limit as time_limit', async () => {

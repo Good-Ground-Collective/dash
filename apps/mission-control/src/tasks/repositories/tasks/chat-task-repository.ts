@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, lt } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -8,6 +8,7 @@ import {
   heldTaskStates,
   openTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
+import { MissionPauses } from '#src/tasks/repositories/tasks/mission-pauses.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -25,9 +26,26 @@ export interface ChatTaskRepository {
   takeInterrupt(props: { taskId: string; claimId: string }): Promise<boolean>;
   /** Queues the owner's `resumable` chat again, with no claim, and returns it, or returns `null` when it is not the owner's or not resumable. */
   resume(props: { ownerUserId: string; taskId: string }): Promise<Task | null>;
-  /** The `resumable` chats that became so before `cutoff`, oldest first. */
+  /**
+   * Takes a held mission off the bench whose lease ended before `leaseExpiredBefore`, keeping its
+   * session: it becomes `resumable`, or `cancelled` when a stop or cancel waits. A pause the bench
+   * had not heard takes effect. Returns `null` and changes nothing for a task that is not such a
+   * mission.
+   */
+  releaseLapsedMission(props: {
+    taskId: string;
+    leaseExpiredBefore: Date;
+    now: Date;
+  }): Promise<Task | null>;
+  /** The `resumable` missions, longest resumable (oldest `resumableAt`) first. */
+  resumableMissions(): Promise<Task[]>;
+  /** The `resumable` chats other than missions that became so before `cutoff`, oldest first. */
   resumableBefore(cutoff: Date): Promise<Task[]>;
-  /** Ends a `resumable` chat as `done`, only while it is still resumable and became so before `cutoff`. Returns `null` and changes nothing otherwise, so a message that arrived meanwhile keeps the chat. */
+  /**
+   * Ends a `resumable` chat that is no mission as `done`, only while it is still resumable and
+   * became so before `cutoff`. Returns `null` and changes nothing otherwise, so a message that
+   * arrived meanwhile keeps the chat.
+   */
   closeIdle(props: {
     taskId: string;
     resumableBefore: Date;
@@ -109,6 +127,51 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
+  async releaseLapsedMission(props: {
+    taskId: string;
+    leaseExpiredBefore: Date;
+    now: Date;
+  }): Promise<Task | null> {
+    const ending = sql`(${taskTable.stopRequestedAt} is not null or ${taskTable.cancelRequestedAt} is not null)`;
+    const now = sql`${props.now.toISOString()}::timestamptz`;
+    const [row] = await this.database.orm
+      .update(taskTable)
+      .set({
+        state: sql`case when ${ending} then 'cancelled' else 'resumable' end`,
+        endedAt: sql`case when ${ending} then ${now} end`,
+        resumableAt: sql`case when not ${ending} then ${now} end`,
+        claimId: null,
+        leaseExpiresAt: null,
+        questionId: null,
+        interruptRequestedAt: null,
+        ...MissionPauses.settledOnRelease(props.now),
+      })
+      .where(
+        and(
+          eq(taskTable.id, props.taskId),
+          isNotNull(taskTable.missionObjectiveId),
+          inArray(taskTable.state, heldTaskStates),
+          lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),
+        ),
+      )
+      .returning();
+    return row === undefined ? null : TaskRows.task(row);
+  }
+
+  async resumableMissions(): Promise<Task[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.state, 'resumable'),
+          isNotNull(taskTable.missionObjectiveId),
+        ),
+      )
+      .orderBy(asc(taskTable.resumableAt));
+    return rows.map((row) => TaskRows.task(row));
+  }
+
   async resumableBefore(cutoff: Date): Promise<Task[]> {
     const rows = await this.database.orm
       .select()
@@ -116,6 +179,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
       .where(
         and(
           eq(taskTable.state, 'resumable'),
+          isNull(taskTable.missionObjectiveId),
           lt(taskTable.resumableAt, cutoff),
         ),
       )
@@ -141,6 +205,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
         and(
           eq(taskTable.id, props.taskId),
           eq(taskTable.state, 'resumable'),
+          isNull(taskTable.missionObjectiveId),
           lt(taskTable.resumableAt, props.resumableBefore),
         ),
       )

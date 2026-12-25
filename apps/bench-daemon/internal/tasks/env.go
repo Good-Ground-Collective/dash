@@ -12,6 +12,10 @@ type Environment struct {
 	// the runner's PATH.
 	ToolDirs []string
 
+	// FlightRulesPath is the absolute path of the flight-rules program, which
+	// only a mission needs. Empty means the bench has none.
+	FlightRulesPath string
+
 	// AgenticStateDir is the session mailbox root.
 	AgenticStateDir string
 

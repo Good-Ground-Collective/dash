@@ -5,9 +5,13 @@ import type {
 
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 
-/** What a message pushed to the session holds; `sendNow` is left out for one read in turn. */
+/**
+ * What a message pushed to the session holds. `sendNow` is left out for one read in turn, and
+ * `priority` for one the SDK may order as it likes; `sendNow` wins over `priority`.
+ */
 export type ChatInput = Pick<MessageLine, 'text' | 'images'> &
-  Partial<Pick<MessageLine, 'sendNow'>>;
+  Partial<Pick<MessageLine, 'sendNow'>> &
+  Partial<Pick<SDKUserMessage, 'priority'>>;
 
 export interface ChatInputQueue {
   /**

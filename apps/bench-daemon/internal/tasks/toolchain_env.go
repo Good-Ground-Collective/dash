@@ -23,6 +23,10 @@ type ToolchainEnv struct {
 	// Locate finds a program on the PATH. Nil means exec.LookPath.
 	Locate func(program string) (string, error)
 
+	// LocateFlightRules finds flight-rules, searching toolDirs before anywhere
+	// else. Nil means the bench has none.
+	LocateFlightRules func(toolDirs []string) (string, error)
+
 	// AgenticStateDir is the session mailbox root, handed to each runner.
 	AgenticStateDir string
 
@@ -33,7 +37,7 @@ type ToolchainEnv struct {
 // Environment answers the environment for a runner. It fails when node or
 // claude is missing, or when the record says the bench runs no tasks. A git
 // that is missing is left out, since a task with no repository does not need
-// it.
+// it, and so is a missing flight-rules, which only a mission needs.
 func (e ToolchainEnv) Environment(context.Context) (Environment, error) {
 	state := Environment{AgenticStateDir: e.AgenticStateDir, DashStateDir: e.DashStateDir}
 	record, err := e.record()
@@ -63,6 +67,11 @@ func (e ToolchainEnv) Environment(context.Context) (Environment, error) {
 		}
 	}
 	state.ClaudePath, state.ToolDirs = claude, dirs
+	if e.LocateFlightRules != nil {
+		if found, err := e.LocateFlightRules(dirs); err == nil {
+			state.FlightRulesPath = found
+		}
+	}
 	return state, nil
 }
 

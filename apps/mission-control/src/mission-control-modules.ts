@@ -76,13 +76,16 @@ export class MissionControlModules {
 
   constructor(input: z.input<typeof missionControlModulesPropsSchema>) {
     const props = missionControlModulesPropsSchema.parse(input);
-    this.httpModules = this.httpModulesOf(props);
-    this.workflowModules = this.workflowModulesOf(props);
+    const taskMissions = TaskMissionsModule.on(props);
+    this.httpModules = this.httpModulesOf(props, taskMissions);
+    this.workflowModules = this.workflowModulesOf(props, taskMissions);
   }
 
-  private httpModulesOf(props: MissionControlModulesProps): HttpModule[] {
+  private httpModulesOf(
+    props: MissionControlModulesProps,
+    taskMissions: TaskMissionsModule,
+  ): HttpModule[] {
     const { config, database, liveEvents, auth, memory } = props;
-    const taskMissions = TaskMissionsModule.on(props);
     return [
       new HealthModule({
         probes: [database, props.workflows],
@@ -139,6 +142,7 @@ export class MissionControlModules {
 
   private workflowModulesOf(
     props: MissionControlModulesProps,
+    taskMissions: TaskMissionsModule,
   ): WorkflowModule[] {
     return [
       props.agents,
@@ -154,6 +158,7 @@ export class MissionControlModules {
       props.reviewPicks,
       props.renderer,
       props.tasks,
+      taskMissions,
     ];
   }
 }

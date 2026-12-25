@@ -1,3 +1,4 @@
+import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk/core';
 import { vi } from 'vitest';
 import { z } from 'zod';
 
@@ -6,6 +7,7 @@ import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-ch
 import { FlightRulesMissionKeeper } from '#src/run/services/mission-keeper/flight-rules-mission-keeper.ts';
 import { ScriptedMissionStatus } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
 import type { StatusReading } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
+import type { MissionStopEnd } from '#src/run/services/mission-keeper/mission-keeper.ts';
 import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
 
 const keeperHarnessPropsSchema = z.object({
@@ -40,6 +42,7 @@ export class KeeperHarness {
       statusMaxBytes: 4 * 1024 * 1024,
       minDelayMs: 60_000,
       maxDelayMs: 15 * 60_000,
+      stopLimitMs: 30 * 60_000,
     });
   }
 
@@ -66,11 +69,16 @@ export class KeeperHarness {
       return false;
     }
     await vi.advanceTimersByTimeAsync(1);
+    return (await this.read()) !== null;
+  }
+
+  /** Reads the message that waits, or null when none does. */
+  async read(): Promise<SDKUserMessage | null> {
     if (!this.queue.hasUnread()) {
-      return false;
+      return null;
     }
-    await this.sent.next();
-    return true;
+    const next = await this.sent.next();
+    return next.done === true ? null : next.value;
   }
 
   /** Ends the input and reads how many messages were still waiting. */
@@ -81,6 +89,11 @@ export class KeeperHarness {
       count += 1;
     }
     return count;
+  }
+
+  /** Which way a stopped mission's session was told to close, or null while it was not. */
+  async stopEnd(): Promise<MissionStopEnd | null> {
+    return Promise.race([this.keeper.stopped, Promise.resolve(null)]);
   }
 
   /** Plays one turn: it starts, ends, and the keeper decides. */

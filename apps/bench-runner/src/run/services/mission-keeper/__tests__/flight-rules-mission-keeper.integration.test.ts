@@ -5,6 +5,7 @@ import {
   sampleMission,
 } from '#src/protocol/__tests__/support/start-lines.ts';
 import { ChatLines } from '#src/run/services/chat-session/__tests__/support/chat-lines.ts';
+import { KeeperHarness } from '#src/run/services/mission-keeper/__tests__/support/keeper-harness.ts';
 import { ScriptedMissionStatus } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
 import type { StatusReading } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
@@ -26,6 +27,18 @@ class MissionRun {
 }
 
 const missions = new MissionRun();
+
+/** A keeper whose mission was just stopped, with the stop message read. */
+class StoppedMission {
+  async of(readings: StatusReading[]): Promise<KeeperHarness> {
+    const harness = new KeeperHarness({ readings });
+    harness.keeper.stop();
+    await harness.read();
+    return harness;
+  }
+}
+
+const stopped = new StoppedMission();
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -132,5 +145,74 @@ describe('a mission chat on resume, beside a plain chat', () => {
     expect(await done).toBe(0);
     expect(commands.calls).toEqual([]);
     expect(harness.lineTypes).toEqual(chat.idledAfterOneTurn);
+  });
+});
+
+describe('a stopped mission', () => {
+  it('pushes the stop message with priority next, once', async () => {
+    const harness = new KeeperHarness({ readings: [{}] });
+
+    harness.keeper.stop();
+    harness.keeper.stop();
+
+    expect(await harness.read()).toMatchObject({
+      priority: 'next',
+      message: {
+        content: [
+          {
+            type: 'text',
+            text: 'The owner stopped this mission from Dash. Follow the orchestrate exit step.',
+          },
+        ],
+      },
+    });
+    expect(await harness.unread()).toBe(0);
+  });
+
+  it('ends at the turn end that shows no run, even one never seen', async () => {
+    const harness = await stopped.of([{}]);
+
+    expect(await harness.turn()).toBe('end');
+  });
+
+  it('sends no continuation, and takes no pause or resume', async () => {
+    const harness = await stopped.of([{ run }]);
+    await harness.turn();
+
+    harness.keeper.pause();
+    harness.keeper.resume();
+
+    expect(await harness.continuesAfter(15)).toBe(false);
+  });
+
+  it('waits for background tasks, and closes once a later look finds none', async () => {
+    const harness = await stopped.of([{}]);
+    harness.backgroundTasks([{}]);
+
+    expect(await harness.turn()).toBe('wait');
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(await harness.stopEnd()).toBeNull();
+    harness.backgroundTasks([]);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(await harness.stopEnd()).toBe('exited');
+  });
+
+  it('does not end while the stop message is still unread', async () => {
+    const harness = new KeeperHarness({ readings: [{}] });
+    harness.keeper.stop();
+
+    expect(await harness.keeper.turnEnded()).toBe('wait');
+  });
+
+  it('is overdue after 30 minutes with the run still there', async () => {
+    const harness = await stopped.of([{ run }]);
+    await harness.turn();
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000 - 1);
+    expect(await harness.stopEnd()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await harness.stopEnd()).toBe('overdue');
   });
 });

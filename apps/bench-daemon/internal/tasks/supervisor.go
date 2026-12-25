@@ -25,7 +25,6 @@ const NotPermittedReason = "Paired without the task permission"
 const (
 	researchKind = "research"
 	chatKind     = "chat"
-	maxRunning   = 2
 
 	defaultPollEvery      = 10 * time.Second
 	defaultRefusedPoll    = 10 * time.Minute
@@ -42,9 +41,9 @@ const (
 )
 
 // Supervisor asks Dash for research tasks and chats while the bench has a free
-// slot, claims them and runs each in a runner process of its own, at most two
-// at a time. A chat that goes idle gives its slot back and keeps its folder, and
-// a runner starts again when Dash offers the chat again.
+// slot, claims them and runs each in a runner process of its own, holding no
+// more slots than Dash says the bench has. A chat that goes idle gives its slots
+// back and keeps its folder, and a runner starts again when Dash offers the chat again.
 type Supervisor struct {
 	Link       Link
 	Runner     RunnerSource
@@ -111,7 +110,7 @@ type Supervisor struct {
 	// runner lives. Zero means 2 seconds.
 	MessagePoll time.Duration
 
-	// Busy counts the running tasks. Nil means the Supervisor counts its own.
+	// Busy counts the slots the running tasks hold. Nil means the Supervisor counts its own.
 	Busy *Busy
 
 	mu         sync.Mutex
@@ -120,7 +119,9 @@ type Supervisor struct {
 	own        Busy
 	swept      bool
 	prunedAt   time.Time
-	running    map[string]struct{}
+	// capacity is the latest Dash offered, read and written by Run's loop alone.
+	capacity *int
+	running  map[string]struct{}
 }
 
 // Clone answers a new Supervisor with the same connections and settings and
@@ -291,6 +292,7 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	if err != nil {
 		return err
 	}
+	s.capacity = offers.Capacity
 	if !s.swept {
 		s.sweep(ctx, offers.Held)
 		s.swept = true
@@ -316,20 +318,15 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 		}
 
 		finished := s.markRunning(assigned.Payload.TaskID)
+		release := s.holdSlots(assigned.Payload)
 		tasks.Go(func() {
-			defer s.releaseSlot()
+			defer release()
 			defer finished()
 			s.runTask(ctx, assigned)
 		})
 	}
 	return nil
 }
-
-func (s *Supervisor) hasFreeSlot() bool { return s.slots().HasRoom(maxRunning) }
-
-func (s *Supervisor) reserveSlot() bool { return s.slots().Enter(maxRunning) }
-
-func (s *Supervisor) releaseSlot() { s.slots().Leave() }
 
 func (s *Supervisor) setReason(reason string) {
 	s.mu.Lock()

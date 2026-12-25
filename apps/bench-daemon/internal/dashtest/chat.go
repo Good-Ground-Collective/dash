@@ -12,8 +12,8 @@ import (
 
 // chatRecord is what the fake Dash holds of one chat's conversation.
 type chatRecord struct {
-	messages   []*fakeMessage
-	interrupt  bool
+	messages []*fakeMessage
+	ownerAsks
 	stored     []StoredLine
 	deltas     []string
 	images     map[string]fakeImage
@@ -173,8 +173,8 @@ func (s *Server) handleChatMessages(w http.ResponseWriter, r *http.Request) {
 	if task == nil {
 		return
 	}
-	answer := dash.ChatMessages{Messages: []dash.ChatMessage{}, Interrupt: task.chat.interrupt}
-	task.chat.interrupt = false
+	answer := dash.ChatMessages{Messages: []dash.ChatMessage{}, Interrupt: task.chat.interrupt, Control: task.chat.control}
+	task.chat.ownerAsks = ownerAsks{}
 	urgentOnly := s.tasks.urgentOnly(r.URL.Query())
 	for _, message := range task.chat.messages {
 		if !message.acked && (message.sendNow || !urgentOnly) {

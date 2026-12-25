@@ -180,7 +180,6 @@ export class TasksModule implements HttpModule, WorkflowModule {
       tasks,
       announcements,
     });
-
     const benches = new PrincipalOwnedTaskBenches({ principals, settings });
 
     return new TasksModule({
@@ -287,6 +286,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       sweep: new EndingTaskSweep({
         tasks,
         chatTasks: chat.chatTasks,
+        messages: chat.messages,
         principals: props.principals,
         announcements,
       }),
