@@ -79,7 +79,7 @@ describe('SealedGithubGuestVault', () => {
     expect(JSON.stringify(row)).not.toContain(fakeGuestToken);
   });
 
-  it('holds an organization once for each workspace and says so when it is held already', async () => {
+  it('holds an organization once for each person in a workspace and says so when it is held already', async () => {
     const vault = Held.vault();
     await Held.hold(vault);
 

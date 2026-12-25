@@ -12,6 +12,7 @@ import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-re
 
 export const adaId = '00000000-0000-4000-8000-00000000000a';
 export const graceId = '00000000-0000-4000-8000-00000000000b';
+export const linusId = '00000000-0000-4000-8000-00000000000c';
 export const agentId = '00000000-0000-4000-8000-0000000000c1';
 export const thumbnailOrigin = 'https://artifacts.example.test';
 export const ownedId = '10000000-0000-4000-8000-000000000001';

@@ -9,12 +9,12 @@ const provider = 'github';
 
 const reviewAccessSchema = z.enum(['granted', 'missing']).nullable();
 
-/** Postgres's unique_violation on the one-organization-per-workspace index, as node-postgres reports it under Drizzle's query error. */
+/** Postgres's unique_violation on the index of one organization per person in a workspace, as node-postgres reports it under Drizzle's query error. */
 const duplicateGuestViolationSchema = z.object({
   cause: z.object({
     code: z.literal('23505'),
     constraint: z.literal(
-      'connection_github_guest_credential_workspace_org_idx',
+      'connection_github_guest_credential_workspace_person_org_idx',
     ),
   }),
 });
@@ -49,7 +49,7 @@ export interface NewGithubGuest {
 }
 
 export interface GithubGuestRepository {
-  /** Stores the organization as a new `guest` connection of the `github` provider with its credential. Null when the workspace already holds that organization, including when two saves race. */
+  /** Stores the organization as a new `guest` connection of the `github` provider with its credential. Null when the person already holds that organization in the workspace, including when two saves race. */
   save(props: NewGithubGuest): Promise<StoredGithubGuest | null>;
   /** The organizations the workspace reads as a guest, by name. */
   list(props: { workspaceId: string }): Promise<StoredGithubGuest[]>;
@@ -162,6 +162,10 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
               eq(
                 connectionGithubGuestCredentialTable.workspaceId,
                 props.workspaceId,
+              ),
+              eq(
+                connectionGithubGuestCredentialTable.connectedBy,
+                props.connectedBy,
               ),
               eq(
                 connectionGithubGuestCredentialTable.organization,

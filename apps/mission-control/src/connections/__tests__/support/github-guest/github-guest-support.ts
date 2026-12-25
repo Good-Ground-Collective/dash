@@ -29,18 +29,20 @@ export const fakeGuestInspection: InspectedGuestToken = {
   expiresAt: '2026-12-31T00:00:00.000Z',
 };
 
-interface RowWorkspace {
+interface RowHolder {
   workspaceId: string;
+  connectedBy: string;
 }
 
-/** Guest connections in memory, with the same rules as the database: one row for each workspace and organization, and a workspace removes only its own. */
+/** Guest connections in memory, with the same rules as the database: one row for each workspace, person and organization, and a workspace removes only its own. */
 export class InMemoryGithubGuestRepository implements GithubGuestRepository {
-  readonly rows = new Map<string, StoredGithubGuest & RowWorkspace>();
+  readonly rows = new Map<string, StoredGithubGuest & RowHolder>();
 
   async save(props: NewGithubGuest): Promise<StoredGithubGuest | null> {
     const duplicate = [...this.rows.values()].some(
       (row) =>
         row.workspaceId === props.workspaceId &&
+        row.connectedBy === props.connectedBy &&
         row.organization === props.organization,
     );
     if (duplicate) {
@@ -61,6 +63,7 @@ export class InMemoryGithubGuestRepository implements GithubGuestRepository {
     this.rows.set(props.connectionId, {
       ...stored,
       workspaceId: props.workspaceId,
+      connectedBy: props.connectedBy,
     });
     return stored;
   }

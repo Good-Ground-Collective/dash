@@ -1,5 +1,5 @@
 {
-  "id": "6542bf0a-9959-49b9-9d4f-5e4187a4a297",
+  "id": "9643c5a8-6eb1-41c1-b5c3-9f37020ee9ff",
   "prevId": "8eca5bac-c536-4e85-bf69-10c009f4fb14",
   "version": "7",
   "dialect": "postgresql",
@@ -4703,7 +4703,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "connection_id_workspace_id_unique": {
+          "name": "connection_id_workspace_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "workspace_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "connection_kind_check": {
@@ -4804,11 +4813,17 @@
         }
       },
       "indexes": {
-        "connection_github_guest_credential_workspace_org_idx": {
-          "name": "connection_github_guest_credential_workspace_org_idx",
+        "connection_github_guest_credential_workspace_person_org_idx": {
+          "name": "connection_github_guest_credential_workspace_person_org_idx",
           "columns": [
             {
               "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connected_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4827,19 +4842,6 @@
         }
       },
       "foreignKeys": {
-        "connection_github_guest_credential_connection_id_connection_id_fk": {
-          "name": "connection_github_guest_credential_connection_id_connection_id_fk",
-          "tableFrom": "connection_github_guest_credential",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "connection_github_guest_credential_workspace_id_workspace_id_fk": {
           "name": "connection_github_guest_credential_workspace_id_workspace_id_fk",
           "tableFrom": "connection_github_guest_credential",
@@ -4862,6 +4864,21 @@
           ],
           "columnsTo": [
             "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "connection_github_guest_credential_connection_workspace_fk": {
+          "name": "connection_github_guest_credential_connection_workspace_fk",
+          "tableFrom": "connection_github_guest_credential",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -5166,11 +5183,17 @@
         }
       },
       "indexes": {
-        "connection_jira_credential_workspace_site_email_idx": {
-          "name": "connection_jira_credential_workspace_site_email_idx",
+        "connection_jira_credential_workspace_person_site_email_idx": {
+          "name": "connection_jira_credential_workspace_person_site_email_idx",
           "columns": [
             {
               "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connected_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5195,19 +5218,6 @@
         }
       },
       "foreignKeys": {
-        "connection_jira_credential_connection_id_connection_id_fk": {
-          "name": "connection_jira_credential_connection_id_connection_id_fk",
-          "tableFrom": "connection_jira_credential",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "connection_jira_credential_workspace_id_workspace_id_fk": {
           "name": "connection_jira_credential_workspace_id_workspace_id_fk",
           "tableFrom": "connection_jira_credential",
@@ -5230,6 +5240,21 @@
           ],
           "columnsTo": [
             "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "connection_jira_credential_connection_workspace_fk": {
+          "name": "connection_jira_credential_connection_workspace_fk",
+          "tableFrom": "connection_jira_credential",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"

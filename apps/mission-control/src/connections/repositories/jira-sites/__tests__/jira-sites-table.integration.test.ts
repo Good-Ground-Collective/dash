@@ -7,20 +7,20 @@ import {
 
 const databaseUrl = inject('databaseUrl');
 const { first, second } = credentialWorkspaces;
-const earlier = '2026-01-01T00:00:00Z';
-const later = '2026-02-01T00:00:00Z';
+const added = '2026-01-01T00:00:00Z';
 const acme = 'acme.atlassian.net';
+const unusedId = DeploymentBeforeCredentialWorkspaces.connectionId('901');
 
 const sites = [
-  ['101', first, acme, 'dev@example.com', later],
-  ['102', first, acme, 'dev@example.com', earlier],
-  ['202', first, acme, 'ops@example.com', earlier],
-  ['201', first, acme, 'ops@example.com', earlier],
-  ['301', first, 'other.atlassian.net', 'dev@example.com', later],
-  ['401', second, acme, 'dev@example.com', later],
+  ['101', first, acme, 'dev@example.com'],
+  ['102', first, acme, 'dev@example.com'],
+  ['201', second, acme, 'dev@example.com'],
 ] as const;
 
-const kept = ['102', '201', '301', '401'];
+const upgraded = sites.map(([label, workspaceId]) => ({
+  connectionId: DeploymentBeforeCredentialWorkspaces.connectionId(label),
+  workspaceId,
+}));
 
 describe.skipIf(databaseUrl === null)('giving Jira sites a workspace', () => {
   let deployment: DeploymentBeforeCredentialWorkspaces | undefined;
@@ -31,15 +31,21 @@ describe.skipIf(databaseUrl === null)('giving Jira sites a workspace', () => {
       name: 'dash_test_jira_site_workspaces',
       workspaces: [first, second],
     });
-    for (const [label, workspaceId, site, email, createdAt] of sites) {
+    for (const [label, workspaceId, site, email] of sites) {
       await deployment.addJiraSite({
         id: DeploymentBeforeCredentialWorkspaces.connectionId(label),
         workspaceId,
         site,
         email,
-        createdAt,
+        createdAt: added,
       });
     }
+    await deployment.addConnection({
+      id: unusedId,
+      workspaceId: first,
+      provider: 'jira',
+      createdAt: added,
+    });
     await deployment.upgrade();
   }, 60_000);
 
@@ -47,31 +53,38 @@ describe.skipIf(databaseUrl === null)('giving Jira sites a workspace', () => {
     await deployment?.database.close();
   });
 
-  it('keeps one of each site and email in each workspace, the oldest and then the lowest id', async () => {
+  it('keeps the sites two people of a workspace hold with one email, each in the workspace of its connection', async () => {
     await expect(
       deployment?.rows(
         'select connection_id as "connectionId", workspace_id as "workspaceId" from connection_jira_credential order by connection_id',
       ),
-    ).resolves.toEqual(
-      kept.map((label) => ({
-        connectionId: DeploymentBeforeCredentialWorkspaces.connectionId(label),
-        workspaceId: label === '401' ? second : first,
-      })),
-    );
+    ).resolves.toEqual(upgraded);
   });
 
-  it('deletes the connections of the sites it drops, with what they followed', async () => {
-    const rows = kept.map((label) => ({
-      id: DeploymentBeforeCredentialWorkspaces.connectionId(label),
-    }));
+  it('keeps every connection, with what each site followed', async () => {
+    const followed = upgraded.map(({ connectionId }) => ({ id: connectionId }));
 
     await expect(
       deployment?.rows('select id from connection order by id'),
-    ).resolves.toEqual(rows);
+    ).resolves.toEqual([...followed, { id: unusedId }]);
     await expect(
       deployment?.rows(
         'select connection_id as "id" from connection_jira_follow order by 1',
       ),
-    ).resolves.toEqual(rows);
+    ).resolves.toEqual(followed);
+  });
+
+  it('refuses a credential naming another workspace than its connection', async () => {
+    await expect(
+      deployment?.insertJiraCredential({
+        connectionId: unusedId,
+        workspaceId: second,
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        code: '23503',
+        constraint: 'connection_jira_credential_connection_workspace_fk',
+      },
+    });
   });
 });

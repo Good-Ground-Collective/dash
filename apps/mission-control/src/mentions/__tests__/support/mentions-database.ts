@@ -117,10 +117,7 @@ export class MentionsDatabase {
       workspaceId: foundingWorkspaceId,
       connectedBy: props.connectedBy,
       site: 'example.atlassian.net',
-      email:
-        props.connectedBy === mentionPeople.grace
-          ? 'grace@example.com'
-          : 'ada@example.com',
+      email: 'ada@example.com',
       sealedToken: 'v1.sealed.for.test',
       lastFour: '6789',
     });

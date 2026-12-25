@@ -120,9 +120,9 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubGuestRepository', () => {
 });
 
 describe.skipIf(databaseUrl === null)(
-  'DrizzleGithubGuestRepository one per workspace',
+  'DrizzleGithubGuestRepository one per person in a workspace',
   () => {
-    it('stores an organization once for a workspace, and another organization beside it', async () => {
+    it('stores an organization once for a person in a workspace, and another organization beside it', async () => {
       await Stored.save();
 
       expect(await Stored.save({ connectionId: secondId })).toBeNull();
@@ -161,19 +161,38 @@ describe.skipIf(databaseUrl === null)(
       ).toEqual([secondId]);
     });
 
-    it('refuses a second person of the workspace the organization it already holds', async () => {
+    it('stores the same organization for each of two people in a workspace', async () => {
       await Stored.save();
 
       expect(
         await Stored.save({ connectionId: secondId, connectedBy: graceId }),
-      ).toBeNull();
-      expect(await Stored.guests().find({ connectionId: secondId })).toBeNull();
+      ).not.toBeNull();
+      expect(
+        await Stored.guests().list({ workspaceId: foundingWorkspaceId }),
+      ).toHaveLength(2);
     });
+  },
+);
 
-    it('answers a duplicate to one of two people of a workspace saving an organization at once, without throwing', async () => {
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubGuestRepository saving at once',
+  () => {
+    it('stores an organization for each of two people saving it at once', async () => {
       const results = await Promise.all([
         Stored.save({ connectionId: firstId }),
         Stored.save({ connectionId: secondId, connectedBy: graceId }),
+      ]);
+
+      expect(results.filter((saved) => saved !== null)).toHaveLength(2);
+      expect(
+        await Stored.guests().list({ workspaceId: foundingWorkspaceId }),
+      ).toHaveLength(2);
+    });
+
+    it('answers a duplicate to one of two saves of an organization by one person at once, without throwing', async () => {
+      const results = await Promise.all([
+        Stored.save({ connectionId: firstId }),
+        Stored.save({ connectionId: secondId }),
       ]);
 
       expect(results.filter((saved) => saved !== null)).toHaveLength(1);

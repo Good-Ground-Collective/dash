@@ -76,7 +76,7 @@ describe('SealedJiraSiteVault', () => {
 });
 
 describe('SealedJiraSiteVault holding sites', () => {
-  it('holds a site once for each email and says so when it is held already', async () => {
+  it('holds a site once for each email a person gives in a workspace and says so when it is held already', async () => {
     const vault = Held.vault();
     await Held.hold(vault);
 

@@ -27,9 +27,11 @@ import type {
 } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 
 /**
- * The GitHub organizations a workspace reads as a guest, each with a classic token that has the `repo` and `read:org` scopes. A token is checked with GitHub before it is kept, and the web only ever learns
- * the organization, the account the token acts as, the last four characters and when it
- * expires. Adding and removing count against the rate limit of the person doing it.
+ * The GitHub organizations a workspace reads as a guest, each with a classic token that has
+ * the `repo` and `read:org` scopes. A token is checked with GitHub before it is kept, and the
+ * web only ever learns the organization, the account the token acts as, the last four
+ * characters and when it expires. Adding and removing count against the rate limit of the
+ * person doing it.
  */
 export interface GithubGuests {
   list(props: { workspaceId: string }): Promise<GithubGuestList>;

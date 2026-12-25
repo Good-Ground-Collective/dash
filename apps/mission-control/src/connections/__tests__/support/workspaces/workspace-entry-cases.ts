@@ -75,12 +75,11 @@ class WorkspaceEntries {
   }
 
   static reads(siteId: string): string[] {
-    return [
-      guestsUrl,
-      sitesUrl,
-      `${sitesUrl}/${siteId}/follows`,
-      `${sitesUrl}/${siteId}/follow-search?q=onboarding`,
-    ];
+    return [guestsUrl, sitesUrl, `${sitesUrl}/${siteId}/follows`];
+  }
+
+  static search(siteId: string): string {
+    return `${sitesUrl}/${siteId}/follow-search?q=onboarding`;
   }
 
   /** Every write that names a stored entry. */
@@ -115,13 +114,14 @@ class WorkspaceEntries {
 export class WorkspaceEntryCases {
   static define(workspaces: TwoWorkspaces): void {
     WorkspaceEntryCases.member(workspaces);
+    WorkspaceEntryCases.memberSearching(workspaces);
     WorkspaceEntryCases.owner(workspaces);
     WorkspaceEntryCases.otherWorkspace(workspaces);
   }
 
   private static member(workspaces: TwoWorkspaces): void {
     describe('the workspace’s guest tokens, Jira sites and follows for a member', () => {
-      it('lists and searches what an owner added', async () => {
+      it('lists what an owner added', async () => {
         const harness = await workspaces.harness();
         const app = await harness.start();
         const { guestId, siteId } = await WorkspaceEntries.added(
@@ -145,7 +145,6 @@ export class WorkspaceEntryCases {
           { guests: [expect.objectContaining({ id: guestId })] },
           { sites: [expect.objectContaining({ id: siteId })] },
           { follows: [novaIdea] },
-          { matches: [novaIdea] },
         ]);
         WorkspaceEntries.expectNoToken(responses);
       });
@@ -178,6 +177,32 @@ export class WorkspaceEntryCases {
     });
   }
 
+  private static memberSearching(workspaces: TwoWorkspaces): void {
+    describe('searching one of the workspace’s Jira sites as a member', () => {
+      it('refuses to search a site an owner added, without asking Atlassian', async () => {
+        const harness = await workspaces.harness();
+        const app = await harness.start();
+        const { siteId } = await WorkspaceEntries.added(
+          app,
+          ConnectionsHarness.cookie(adaId),
+        );
+        harness.join({
+          userId: graceId,
+          workspaceId: foundingWorkspaceId,
+          role: 'member',
+        });
+
+        const response = await app.inject({
+          url: WorkspaceEntries.search(siteId),
+          headers: ConnectionsHarness.cookie(graceId, foundingWorkspaceId),
+        });
+
+        expect(response.statusCode).toBe(403);
+        expect(harness.followableWorkSearch.searched).toEqual([]);
+      });
+    });
+  }
+
   private static owner(workspaces: TwoWorkspaces): void {
     describe('the workspace’s guest tokens, Jira sites and follows for another owner', () => {
       it('lets an owner change and remove what a colleague added', async () => {
@@ -194,6 +219,10 @@ export class WorkspaceEntryCases {
         );
         const headers = ConnectionsHarness.cookie(adaId);
 
+        const search = await app.inject({
+          url: WorkspaceEntries.search(ids.siteId),
+          headers,
+        });
         const [guest, site, follow, unfollow] = WorkspaceEntries.writes(ids);
         const responses = [
           await app.inject({ ...follow, headers }),
@@ -202,6 +231,7 @@ export class WorkspaceEntryCases {
           await app.inject({ ...site, headers }),
         ];
 
+        expect(search.json()).toEqual({ matches: [novaIdea] });
         expect(responses.map(({ statusCode }) => statusCode)).toEqual([
           201, 200, 200, 200,
         ]);
@@ -241,9 +271,10 @@ export class WorkspaceEntryCases {
           const responses = await Promise.all(
             [
               ...WorkspaceEntries.writes(named),
-              ...WorkspaceEntries.reads(named.siteId)
-                .slice(2)
-                .map((url) => ({ method: 'GET', url }) as const),
+              ...[
+                ...WorkspaceEntries.reads(named.siteId).slice(2),
+                WorkspaceEntries.search(named.siteId),
+              ].map((url) => ({ method: 'GET', url }) as const),
             ].map((request) => app.inject({ ...request, headers })),
           );
           return responses.map((response) =>

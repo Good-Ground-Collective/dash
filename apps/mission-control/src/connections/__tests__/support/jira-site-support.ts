@@ -27,13 +27,14 @@ export const fakeJiraAccount: InspectedSiteAccount = {
   accountName: 'Dev Example',
 };
 
-interface RowWorkspace {
+interface RowHolder {
   workspaceId: string;
+  connectedBy: string;
 }
 
-/** Sites in memory, with the same rules as the database: one row for each workspace, site and email, and a workspace removes only its own. */
+/** Sites in memory, with the same rules as the database: one row for each workspace, person, site and email, and a workspace removes only its own. */
 export class InMemoryJiraSiteRepository implements JiraSiteRepository {
-  readonly rows = new Map<string, StoredJiraSite & RowWorkspace>();
+  readonly rows = new Map<string, StoredJiraSite & RowHolder>();
 
   async save(props: {
     connectionId: string;
@@ -49,6 +50,7 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
     const duplicate = [...this.rows.values()].some(
       (row) =>
         row.workspaceId === props.workspaceId &&
+        row.connectedBy === props.connectedBy &&
         row.site === props.site &&
         row.email === props.email,
     );
@@ -69,6 +71,7 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
     this.rows.set(props.connectionId, {
       ...stored,
       workspaceId: props.workspaceId,
+      connectedBy: props.connectedBy,
     });
     return stored;
   }

@@ -30,23 +30,54 @@ export class DeploymentBeforeCredentialWorkspaces {
       expiresAt: string | null;
     },
   ): Promise<void> {
-    await this.addConnection({ ...props, provider: 'github' });
+    const connectedBy = await this.newPerson();
+    await this.addConnection({ ...props, provider: 'github', connectedBy });
     const expiresAt =
       props.expiresAt === null ? 'null' : `'${props.expiresAt}'`;
     await this.run(
-      `insert into connection_github_guest_credential (connection_id, connected_by, organization, viewer_login, sealed_token, last_four, expires_at) values ('${props.id}', '${await this.newPerson()}', '${props.organization}', 'ada', 'v1.sealed', 'abcd', ${expiresAt})`,
+      `insert into connection_github_guest_credential (connection_id, connected_by, organization, viewer_login, sealed_token, last_four, expires_at) values ('${props.id}', '${connectedBy}', '${props.organization}', 'ada', 'v1.sealed', 'abcd', ${expiresAt})`,
     );
   }
 
   async addJiraSite(
     props: OldGuestConnection & { site: string; email: string },
   ): Promise<void> {
-    await this.addConnection({ ...props, provider: 'jira' });
+    const connectedBy = await this.newPerson();
+    await this.addConnection({ ...props, provider: 'jira', connectedBy });
     await this.run(
-      `insert into connection_jira_credential (connection_id, connected_by, site, email, sealed_token, last_four) values ('${props.id}', '${await this.newPerson()}', '${props.site}', '${props.email}', 'v1.sealed', 'abcd')`,
+      `insert into connection_jira_credential (connection_id, connected_by, site, email, sealed_token, last_four) values ('${props.id}', '${connectedBy}', '${props.site}', '${props.email}', 'v1.sealed', 'abcd')`,
     );
     await this.run(
       `insert into connection_jira_follow (connection_id, issue_key, summary, kind) values ('${props.id}', 'ACME-1', 'Guided setup', 'epic')`,
+    );
+  }
+
+  /** A `guest` connection with no credential yet. */
+  async addConnection(
+    props: OldGuestConnection & { provider: string; connectedBy?: string },
+  ): Promise<void> {
+    await this.run(
+      `insert into connection (id, workspace_id, provider, kind, account_external_id, account_login, account_kind, account_url, connected_by, created_at) values ('${props.id}', '${props.workspaceId}', '${props.provider}', 'guest', '1', 'acme', 'organization', 'https://example.com', '${props.connectedBy ?? person}', '${props.createdAt}')`,
+    );
+  }
+
+  /** Gives the upgraded `connectionId` a guest token that names `workspaceId`. */
+  async insertGuestToken(props: {
+    connectionId: string;
+    workspaceId: string;
+  }): Promise<void> {
+    await this.run(
+      `insert into connection_github_guest_credential (connection_id, workspace_id, connected_by, organization, viewer_login, sealed_token, last_four) values ('${props.connectionId}', '${props.workspaceId}', '${person}', 'acme-gadgets', 'ada', 'v1.sealed', 'abcd')`,
+    );
+  }
+
+  /** Gives the upgraded `connectionId` a Jira credential that names `workspaceId`. */
+  async insertJiraCredential(props: {
+    connectionId: string;
+    workspaceId: string;
+  }): Promise<void> {
+    await this.run(
+      `insert into connection_jira_credential (connection_id, workspace_id, connected_by, site, email, sealed_token, last_four) values ('${props.connectionId}', '${props.workspaceId}', '${person}', 'other.atlassian.net', 'dev@example.com', 'v1.sealed', 'abcd')`,
     );
   }
 
@@ -61,14 +92,6 @@ export class DeploymentBeforeCredentialWorkspaces {
 
   private async run(statement: string): Promise<void> {
     await this.database.orm.execute(statement);
-  }
-
-  private async addConnection(
-    props: OldGuestConnection & { provider: string },
-  ): Promise<void> {
-    await this.run(
-      `insert into connection (id, workspace_id, provider, kind, account_external_id, account_login, account_kind, account_url, connected_by, created_at) values ('${props.id}', '${props.workspaceId}', '${props.provider}', 'guest', '1', 'acme', 'organization', 'https://example.com', '${person}', '${props.createdAt}')`,
-    );
   }
 
   /** Someone else for each credential, since one person held an organization or site only once. */

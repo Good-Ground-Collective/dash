@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   adaId,
   graceId,
+  linusId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   dueDate,
@@ -85,6 +86,21 @@ describe('GET /objectives/field-mapping/fields', () => {
       expect(served.siteQueries).toEqual([]);
     },
   );
+});
+
+describe('GET /objectives/field-mapping/fields for a workspace member', () => {
+  it('lists a Jira space’s fields for a member who did not connect the site', async () => {
+    const harness = await served.served();
+    harness.join({ userId: linusId });
+
+    const response = await served.get({
+      userId: linusId,
+      query: { connectionId: jiraSiteId, scopeNodeId: 'NBND' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ fields: [dueDate] });
+  });
 });
 
 describe('GET /objectives/field-mapping/fields refusals', () => {

@@ -7,12 +7,12 @@ import type { Database } from '#src/platform/services/database/database.ts';
 
 const provider = 'jira';
 
-/** Postgres's unique_violation on the one-site-per-workspace index, as node-postgres reports it under Drizzle's query error. */
+/** Postgres's unique_violation on the index of one site and email per person in a workspace, as node-postgres reports it under Drizzle's query error. */
 const duplicateSiteViolationSchema = z.object({
   cause: z.object({
     code: z.literal('23505'),
     constraint: z.literal(
-      'connection_jira_credential_workspace_site_email_idx',
+      'connection_jira_credential_workspace_person_site_email_idx',
     ),
   }),
 });
@@ -30,7 +30,7 @@ export interface StoredJiraSite {
 }
 
 export interface JiraSiteRepository {
-  /** Stores the site as a new `guest` connection of the `jira` provider with its credential. Null when the workspace already holds the site with that email, including when two saves race. */
+  /** Stores the site as a new `guest` connection of the `jira` provider with its credential. Null when the person already holds the site with that email in the workspace, including when two saves race. */
   save(props: {
     connectionId: string;
     connectedBy: string;
@@ -141,6 +141,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
           .where(
             and(
               eq(connectionJiraCredentialTable.workspaceId, props.workspaceId),
+              eq(connectionJiraCredentialTable.connectedBy, props.connectedBy),
               eq(connectionJiraCredentialTable.site, props.site),
               eq(connectionJiraCredentialTable.email, props.email),
             ),

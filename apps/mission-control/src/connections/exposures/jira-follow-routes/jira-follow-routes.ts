@@ -32,8 +32,9 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
  * - `DELETE /api/jira/sites/:id/follows/:key`: stops following one.
  *
  * Following and unfollowing answer what is followed afterwards, and tell the listeners, so the
- * site is read again soon. Every member reads and searches; following and unfollowing need
- * `connections:manage`. Another workspace's site gets 404.
+ * site is read again soon. Every member reads what is followed; searching, following and
+ * unfollowing need `connections:manage`, since a search reads the site with the token of
+ * whoever added it. Another workspace's site gets 404.
  */
 export class JiraFollowRoutes {
   private readonly follows: JiraSiteFollows;
@@ -83,7 +84,7 @@ export class JiraFollowRoutes {
         },
       },
       async (request) => {
-        const { workspaceId } = await this.access.reader(request);
+        const { workspaceId } = await this.access.manager(request);
         return this.follows.search({
           workspaceId,
           connectionId: request.params.id,

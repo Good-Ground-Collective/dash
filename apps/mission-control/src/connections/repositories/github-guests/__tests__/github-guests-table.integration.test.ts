@@ -7,26 +7,19 @@ import {
 
 const databaseUrl = inject('databaseUrl');
 const { first, second } = credentialWorkspaces;
-const past = '2020-01-01T00:00:00Z';
-const future = '2999-01-01T00:00:00Z';
-const earlier = '2026-01-01T00:00:00Z';
-const later = '2026-02-01T00:00:00Z';
+const added = '2026-01-01T00:00:00Z';
+const unusedId = DeploymentBeforeCredentialWorkspaces.connectionId('901');
 
 const tokens = [
-  ['101', first, 'unexpired-wins', past, earlier],
-  ['102', first, 'unexpired-wins', future, later],
-  ['201', first, 'never-expiring-wins', past, earlier],
-  ['202', first, 'never-expiring-wins', null, later],
-  ['302', first, 'oldest-wins', future, later],
-  ['303', first, 'oldest-wins', null, earlier],
-  ['402', first, 'same-age', null, earlier],
-  ['401', first, 'same-age', null, earlier],
-  ['501', first, 'all-expired', past, later],
-  ['502', first, 'all-expired', past, earlier],
-  ['601', second, 'unexpired-wins', past, earlier],
+  ['101', first, 'acme-widgets'],
+  ['102', first, 'acme-widgets'],
+  ['201', second, 'acme-widgets'],
 ] as const;
 
-const kept = ['102', '202', '303', '401', '502', '601'];
+const upgraded = tokens.map(([label, workspaceId]) => ({
+  connectionId: DeploymentBeforeCredentialWorkspaces.connectionId(label),
+  workspaceId,
+}));
 
 describe.skipIf(databaseUrl === null)('giving guest tokens a workspace', () => {
   let deployment: DeploymentBeforeCredentialWorkspaces | undefined;
@@ -37,21 +30,21 @@ describe.skipIf(databaseUrl === null)('giving guest tokens a workspace', () => {
       name: 'dash_test_guest_token_workspaces',
       workspaces: [first, second],
     });
-    for (const [
-      label,
-      workspaceId,
-      organization,
-      expiresAt,
-      createdAt,
-    ] of tokens) {
+    for (const [label, workspaceId, organization] of tokens) {
       await deployment.addGuestToken({
         id: DeploymentBeforeCredentialWorkspaces.connectionId(label),
         workspaceId,
         organization,
-        expiresAt,
-        createdAt,
+        expiresAt: null,
+        createdAt: added,
       });
     }
+    await deployment.addConnection({
+      id: unusedId,
+      workspaceId: first,
+      provider: 'github',
+      createdAt: added,
+    });
     await deployment.upgrade();
   }, 60_000);
 
@@ -59,27 +52,37 @@ describe.skipIf(databaseUrl === null)('giving guest tokens a workspace', () => {
     await deployment?.database.close();
   });
 
-  it('keeps one token of each organization in each workspace, preferring an unexpired one, then the oldest, then the lowest id', async () => {
+  it('keeps the tokens two people of a workspace hold for one organization, each in the workspace of its connection', async () => {
     await expect(
       deployment?.rows(
         'select connection_id as "connectionId", workspace_id as "workspaceId" from connection_github_guest_credential order by connection_id',
       ),
-    ).resolves.toEqual(
-      kept.map((label) => ({
-        connectionId: DeploymentBeforeCredentialWorkspaces.connectionId(label),
-        workspaceId: label === '601' ? second : first,
-      })),
-    );
+    ).resolves.toEqual(upgraded);
   });
 
-  it('deletes the connections of the tokens it drops', async () => {
+  it('keeps every connection', async () => {
     await expect(
       deployment?.rows('select id from connection order by id'),
     ).resolves.toEqual(
-      kept.map((label) => ({
-        id: DeploymentBeforeCredentialWorkspaces.connectionId(label),
-      })),
+      [...upgraded.map(({ connectionId }) => connectionId), unusedId].map(
+        (id) => ({ id }),
+      ),
     );
+  });
+
+  it('refuses a credential naming another workspace than its connection', async () => {
+    await expect(
+      deployment?.insertGuestToken({
+        connectionId: unusedId,
+        workspaceId: second,
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        code: '23503',
+        constraint:
+          'connection_github_guest_credential_connection_workspace_fk',
+      },
+    });
   });
 });
 

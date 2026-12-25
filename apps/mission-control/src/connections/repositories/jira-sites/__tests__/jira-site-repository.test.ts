@@ -111,7 +111,7 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
     });
   });
 
-  it('stores a site once for each email for a workspace, and another site or email beside it', async () => {
+  it('stores a site once for each email for a person in a workspace, and another site or email beside it', async () => {
     await Stored.save();
 
     expect(await Stored.save({ connectionId: secondId })).toBeNull();
@@ -130,7 +130,7 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
 });
 
 describe.skipIf(databaseUrl === null)(
-  'DrizzleJiraSiteRepository one per workspace',
+  'DrizzleJiraSiteRepository one per person in a workspace',
   () => {
     it('stores the same site and email in two workspaces, each listing only its own', async () => {
       await Stored.save();
@@ -154,19 +154,33 @@ describe.skipIf(databaseUrl === null)(
       ).toEqual([secondId]);
     });
 
-    it('refuses a second person of the workspace the site and email it already holds', async () => {
+    it('stores the same site and email for each of two people in a workspace', async () => {
       await Stored.save();
 
       expect(
         await Stored.save({ connectionId: secondId, connectedBy: graceId }),
-      ).toBeNull();
-      expect(await Stored.sites().find({ connectionId: secondId })).toBeNull();
+      ).not.toBeNull();
+      expect(
+        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
+      ).toHaveLength(2);
     });
 
-    it('answers a duplicate to one of two people of a workspace saving a site at once, without throwing', async () => {
+    it('stores a site for each of two people saving it at once', async () => {
       const results = await Promise.all([
         Stored.save({ connectionId: firstId }),
         Stored.save({ connectionId: secondId, connectedBy: graceId }),
+      ]);
+
+      expect(results.filter((saved) => saved !== null)).toHaveLength(2);
+      expect(
+        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
+      ).toHaveLength(2);
+    });
+
+    it('answers a duplicate to one of two saves of a site by one person at once, without throwing', async () => {
+      const results = await Promise.all([
+        Stored.save({ connectionId: firstId }),
+        Stored.save({ connectionId: secondId }),
       ]);
 
       expect(results.filter((saved) => saved !== null)).toHaveLength(1);
