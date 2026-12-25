@@ -11,10 +11,10 @@ const storedMissionObjectivesPropsSchema = z.object({
 
 export interface MissionObjectives {
   /**
-   * The person's initiative or epic with tracker node id `id`. Rejects with
-   * `ObjectiveNotFoundError` when they have none.
+   * The workspace's initiative or epic with tracker node id `id`. Rejects with
+   * `ObjectiveNotFoundError` when it has none.
    */
-  find(props: { userId: string; id: string }): Promise<MissionObjective>;
+  find(props: { workspaceId: string; id: string }): Promise<MissionObjective>;
 }
 
 /** Read from the stored records, from the connection `ObjectiveHolding` takes it from. */
@@ -25,9 +25,12 @@ export class StoredMissionObjectives implements MissionObjectives {
     this.reader = storedMissionObjectivesPropsSchema.parse(props).reader;
   }
 
-  async find(props: { userId: string; id: string }): Promise<MissionObjective> {
+  async find(props: {
+    workspaceId: string;
+    id: string;
+  }): Promise<MissionObjective> {
     const connections = await this.reader.recordsFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
     });
     const found = ObjectiveHolding.of(connections, props.id);
     if (found === null) {

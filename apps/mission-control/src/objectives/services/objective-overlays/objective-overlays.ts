@@ -20,9 +20,10 @@ interface Found {
 }
 
 export interface ObjectiveOverlays {
-  /** Applies `changes` to the person's overlay for one of their initiatives or epics. */
+  /** Applies `changes` to the person's overlay for one of the workspace's initiatives or epics. */
   edit(props: {
     userId: string;
+    workspaceId: string;
     id: string;
     changes: OverlayChanges;
   }): Promise<Overlay>;
@@ -47,11 +48,12 @@ export class TrackedObjectiveOverlays implements ObjectiveOverlays {
 
   async edit(props: {
     userId: string;
+    workspaceId: string;
     id: string;
     changes: OverlayChanges;
   }): Promise<Overlay> {
     const connections = await this.reader.recordsFor({
-      connectedBy: props.userId,
+      workspaceId: props.workspaceId,
     });
     const found = TrackedObjectiveOverlays.find({ connections, id: props.id });
     if (found === null) {
@@ -70,7 +72,7 @@ export class TrackedObjectiveOverlays implements ObjectiveOverlays {
     if (owned !== undefined) {
       throw new TrackerOwnsFieldError({ field: owned });
     }
-    return this.overlays.save(props);
+    return this.overlays.save({ userId: props.userId, id: props.id, changes });
   }
 
   /**

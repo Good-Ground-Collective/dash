@@ -23,8 +23,12 @@ import type {
   GithubRecordReader,
 } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
+import { DistinctObjectives } from '#src/objectives/definitions/distinct-objectives/distinct-objectives.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
-import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type {
+  ConnectionObjectives,
+  ObjectiveRecordReader,
+} from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
@@ -56,9 +60,10 @@ interface ConnectionRead {
 /**
  * The snapshot the briefing writer reads, built from the same readers and assemblies the
  * objectives, GitHub feed and agent sessions endpoints use, so it holds nothing they don't.
- * GitHub work is that of the connections of every workspace the person belongs to, with only what
- * they connected themselves counted as theirs. Agents and benches are those of the service
- * accounts in those workspaces, with the sessions those accounts reported in the last 24 hours.
+ * Objectives and GitHub work are those of the connections of every workspace the person belongs to:
+ * an objective several of them hold appears once, and only the GitHub connections they made
+ * themselves count as theirs. Agents and benches are those of the service accounts in those
+ * workspaces, with the sessions those accounts reported in the last 24 hours.
  * `counts` report each source before trimming.
  */
 export class SourcedBriefingSnapshot implements BriefingSnapshot {
@@ -92,7 +97,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     const workspaceIds = workspaces.map(({ id }) => id);
     const [objectiveRecords, overlays, githubRecords, principals] =
       await Promise.all([
-        this.objectives.recordsFor({ connectedBy: userId }),
+        this.objectivesOf(workspaceIds),
         this.overlays.listFor({ userId }),
         this.githubRecordsOf(workspaceIds),
         this.principalsOf(workspaceIds),
@@ -136,6 +141,25 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
 
     return briefingSnapshotSchema.parse(
       BriefingFit.digest({ draft, takenAt: now.toISOString(), counts }),
+    );
+  }
+
+  /** Connections whose last read worked go first, so another workspace's stale copy of an epic never hides a fresh one. */
+  private async objectivesOf(
+    workspaceIds: readonly string[],
+  ): Promise<ConnectionObjectives[]> {
+    const read = await Promise.all(
+      workspaceIds.map((workspaceId) =>
+        this.objectives.recordsFor({ workspaceId }),
+      ),
+    );
+    return DistinctObjectives.of(
+      read
+        .flat()
+        .toSorted(
+          (left, right) =>
+            Number(left.lastError !== null) - Number(right.lastError !== null),
+        ),
     );
   }
 

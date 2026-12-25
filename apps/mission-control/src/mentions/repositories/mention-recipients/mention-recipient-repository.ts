@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { linkedAccountTable } from '#src/connections/repositories/linked-accounts/linked-accounts-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const drizzleMentionRecipientRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -15,11 +16,15 @@ export interface GithubPerson {
 }
 
 export interface MentionRecipientRepository {
-  /** The Dash people whose linked GitHub account has one of these logins, compared without regard to case. */
-  githubPeople(props: { logins: readonly string[] }): Promise<GithubPerson[]>;
-  /** The linked GitHub account of each of these Dash people that has one. */
+  /** The workspace's members whose linked GitHub account has one of these logins, compared without regard to case. */
+  githubPeople(props: {
+    logins: readonly string[];
+    workspaceId: string;
+  }): Promise<GithubPerson[]>;
+  /** The linked GitHub account of each of these Dash people that has one and is a member of the workspace. */
   githubPeopleOf(props: {
     userIds: readonly string[];
+    workspaceId: string;
   }): Promise<GithubPerson[]>;
 }
 
@@ -35,43 +40,49 @@ export class DrizzleMentionRecipientRepository implements MentionRecipientReposi
 
   async githubPeople(props: {
     logins: readonly string[];
+    workspaceId: string;
   }): Promise<GithubPerson[]> {
     if (props.logins.length === 0) {
       return [];
     }
-    return this.database.orm
-      .select({
-        userId: linkedAccountTable.userId,
-        login: linkedAccountTable.login,
-      })
-      .from(linkedAccountTable)
-      .where(
-        and(
-          eq(linkedAccountTable.provider, 'github'),
-          inArray(
-            sql`lower(${linkedAccountTable.login})`,
-            props.logins.map((login) => login.toLowerCase()),
-          ),
+    return this.membersIn(props.workspaceId).where(
+      and(
+        eq(linkedAccountTable.provider, 'github'),
+        inArray(
+          sql`lower(${linkedAccountTable.login})`,
+          props.logins.map((login) => login.toLowerCase()),
         ),
-      );
+      ),
+    );
   }
 
   async githubPeopleOf(props: {
     userIds: readonly string[];
+    workspaceId: string;
   }): Promise<GithubPerson[]> {
     if (props.userIds.length === 0) {
       return [];
     }
+    return this.membersIn(props.workspaceId).where(
+      and(
+        eq(linkedAccountTable.provider, 'github'),
+        inArray(linkedAccountTable.userId, [...props.userIds]),
+      ),
+    );
+  }
+
+  private membersIn(workspaceId: string) {
     return this.database.orm
       .select({
         userId: linkedAccountTable.userId,
         login: linkedAccountTable.login,
       })
       .from(linkedAccountTable)
-      .where(
+      .innerJoin(
+        workspaceMemberTable,
         and(
-          eq(linkedAccountTable.provider, 'github'),
-          inArray(linkedAccountTable.userId, [...props.userIds]),
+          eq(workspaceMemberTable.userId, linkedAccountTable.userId),
+          eq(workspaceMemberTable.workspaceId, workspaceId),
         ),
       );
   }

@@ -75,9 +75,13 @@ import {
   DrizzleAgentQuestionTickets,
 } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const objectivesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
+  authorization: z
+    .custom<WorkspaceAuthorization>()
+    .describe('Who may change the stages chosen for statuses.'),
   workspaces: z
     .custom<Pick<WorkspaceRepository, 'membership'>>()
     .describe('Who belongs to each workspace.'),
@@ -90,7 +94,7 @@ const objectivesModulePropsSchema = z.object({
   statusStages: z
     .custom<StatusStageRepository>()
     .describe(
-      'The statuses each tracker has reported and the stages their owners chose for them.',
+      'The statuses each tracker has reported and the stages the workspace chose for them.',
     ),
   fieldMappingRepository: z
     .custom<FieldMappingRepository>()
@@ -126,7 +130,7 @@ const objectivesModulePropsSchema = z.object({
  * `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`,
  * `GET /objectives/:id/detail`, the resolve route for orphaned overlays, and `GET`/`PUT
  * /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE
- * /objectives/status-stages` for the stages a person gives their trackers' statuses, `GET`/`PUT`/
+ * /objectives/status-stages` for the stages a workspace gives its trackers' statuses, `GET`/`PUT`/
  * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
  * and Jira space, and `GET /objectives/field-mapping/fields` for the fields a tracker offers to
  * map.
@@ -191,6 +195,8 @@ export class ObjectivesModule
         liveEvents: props.liveEvents,
       }),
       identity: props.identity,
+      workspaces: props.workspaces,
+      authorization: props.authorization,
     });
     const fieldMappingRoutes = ObjectivesModule.fieldMappingRoutes(props);
     this.plugin = async (app) => {
@@ -201,8 +207,12 @@ export class ObjectivesModule
     };
   }
 
-  async connected(props: { provider: string; userId: string }): Promise<void> {
-    await this.workflows.syncPerson({ userId: props.userId });
+  /** Reads the workspace's connections after a connect: one never read straight away, the others through the throttled refresh. */
+  async connected(props: {
+    provider: string;
+    workspaceId: string;
+  }): Promise<void> {
+    await this.workflows.syncWorkspace({ workspaceId: props.workspaceId });
   }
 
   /** Asks for a fresh read of the site or connection after its follows changed, through the same throttled refresh a changed ticket causes on GitHub: at most one read every five minutes. */
@@ -325,6 +335,7 @@ export class ObjectivesModule
         overlayRepository: props.overlays,
       }),
       identity: props.identity,
+      workspaces: props.workspaces,
     });
   }
 }

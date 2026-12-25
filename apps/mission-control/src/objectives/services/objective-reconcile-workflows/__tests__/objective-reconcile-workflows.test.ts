@@ -36,9 +36,9 @@ describe('ObjectiveReconcileWorkflows', () => {
     );
   });
 
-  it('refuses to start a person’s read before its workflows are registered', async () => {
-    await expect(workflows.syncPerson({ userId: 'someone' })).rejects.toThrow(
-      ObjectiveReconcileNotRegisteredError,
-    );
+  it('refuses to start a workspace’s read before its workflows are registered', async () => {
+    await expect(
+      workflows.syncWorkspace({ workspaceId: 'some-workspace' }),
+    ).rejects.toThrow(ObjectiveReconcileNotRegisteredError);
   });
 });

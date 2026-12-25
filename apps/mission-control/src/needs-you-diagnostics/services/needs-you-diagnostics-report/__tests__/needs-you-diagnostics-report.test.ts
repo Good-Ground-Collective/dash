@@ -239,3 +239,24 @@ describe('SourcedNeedsYouDiagnosticsReport retired kinds', () => {
     expect(report.retired.every(({ reason }) => reason.length > 0)).toBe(true);
   });
 });
+
+describe('SourcedNeedsYouDiagnosticsReport mentions of one workspace', () => {
+  it('leaves out the mentions read in another workspace', async () => {
+    const rig = new DiagnosticsRig();
+    await rig.judge({
+      externalId: 'IC_here',
+      verdict: DiagnosticsRig.classified({
+        probability: 0.9,
+        decidedAt: Times.ago({ hours: 1 }),
+      }),
+    });
+
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: '00000000-0000-4000-8000-0000000000b0',
+      now,
+    });
+
+    expect(report.candidates).toEqual([]);
+  });
+});

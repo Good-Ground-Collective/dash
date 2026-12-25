@@ -63,6 +63,7 @@ export class MissionControlHttpModules {
   private readonly objectives = new ObjectivesModule({
     identity: this.sources.auth.identity,
     workspaces: this.sources.workspaces.workspaces,
+    authorization: this.sources.workspaces.authorization,
     reader: this.sources.objectiveRecords,
     writer: new DrizzleObjectiveRecordWriter({
       database: this.sources.database,
@@ -187,6 +188,7 @@ export class MissionControlHttpModules {
     database: this.sources.database,
     auth: this.sources.auth,
     liveEvents: this.sources.liveEvents,
+    workspaces: this.sources.workspaces.workspaces,
   });
   private readonly questions = QuestionsModule.on({
     database: this.sources.database,

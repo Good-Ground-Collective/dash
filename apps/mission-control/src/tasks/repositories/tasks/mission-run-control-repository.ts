@@ -11,6 +11,7 @@ import {
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { MissionRunControl } from '#src/tasks/contracts/task-mission.ts';
@@ -31,6 +32,12 @@ export interface ServedMissionRunControl {
   task: Task;
 }
 
+/** An unended mission and the workspace of the bench it runs on, null when the bench was removed. */
+export interface OpenMission {
+  task: Task;
+  workspaceId: string | null;
+}
+
 /**
  * The owner's pause, resume and stop on the mission's task row. Each write is one statement, so a
  * bench taking or releasing the mission meanwhile cannot leave it half applied. Every write leaves
@@ -43,7 +50,7 @@ export interface MissionRunControlRepository {
     objectiveId: string;
   }): Promise<Task | null>;
   /** Everyone's unended missions, oldest first. */
-  allOpen(): Promise<Task[]>;
+  allOpen(): Promise<OpenMission[]>;
   /**
    * Pauses a mission no bench holds, and asks the bench of a held one to pause. Drops a resume not
    * yet told. Returns `null` for a mission asked to stop.
@@ -98,10 +105,15 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async allOpen(): Promise<Task[]> {
+  /** A task has no workspace of its own yet, so this is its bench's, which never changes and is the one the mission was asked for in. */
+  async allOpen(): Promise<OpenMission[]> {
     const rows = await this.database.orm
-      .select()
+      .select({ task: taskTable, workspaceId: serviceProfileTable.workspaceId })
       .from(taskTable)
+      .leftJoin(
+        serviceProfileTable,
+        eq(serviceProfileTable.principalId, taskTable.serviceProfileId),
+      )
       .where(
         and(
           isNotNull(taskTable.missionObjectiveId),
@@ -109,7 +121,10 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         ),
       )
       .orderBy(asc(taskTable.queuedAt));
-    return rows.map((row) => TaskRows.task(row));
+    return rows.map(({ task, workspaceId }) => ({
+      task: TaskRows.task(task),
+      workspaceId,
+    }));
   }
 
   pause(props: { taskId: string; now: Date }): Promise<Task | null> {

@@ -1,4 +1,5 @@
 import type { NewResearchThread, NewTask } from '#src/tasks/contracts/task.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 /** The people and benches in the task tests: Ada owns two benches, and Grace owns one. */
 export const taskIds = {
@@ -7,6 +8,7 @@ export const taskIds = {
   deskBench: '00000000-0000-4000-8000-0000000000f1',
   spareBench: '00000000-0000-4000-8000-0000000000f2',
   graceBench: '00000000-0000-4000-8000-0000000000f3',
+  graceWorkspace: otherWorkspaceId,
 } as const;
 
 /** Whose each bench is, as the bench's service account records. */

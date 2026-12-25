@@ -1,4 +1,5 @@
 import {
+  foreignKey,
   index,
   pgTable,
   text,
@@ -9,12 +10,15 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * Text on GitHub or Jira that names a person and got past the noise rules, kept as written
- * until something decides whether it asks them a question. A mention is stored once per
- * person and provider id, so reading the same comment from a webhook and from a search keeps
- * one row. `connection_id` is the connection it was read through, and the row goes with it.
+ * until something decides whether it asks them a question. `workspace_id` is the workspace of
+ * the connection that read it. A mention is stored once per workspace, person and provider id,
+ * so reading the same comment from a webhook and from a search keeps one row, and reading it
+ * in two workspaces keeps one in each. `connection_id` is the connection it was first read
+ * through, which is in the same workspace, and the row goes with it.
  * An edit overwrites the text and clears `classified_at`, which the classifier sets once it
  * has judged the text, so the new words are judged again.
  */
@@ -22,12 +26,13 @@ export const mentionTable = pgTable(
   'mention',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     userId: uuid('user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
-    connectionId: uuid('connection_id').references(() => connectionTable.id, {
-      onDelete: 'cascade',
-    }),
+    connectionId: uuid('connection_id'),
     provider: text('provider').notNull(),
     externalId: text('external_id').notNull(),
     url: text('url').notNull(),
@@ -46,7 +51,13 @@ export const mentionTable = pgTable(
     classifiedAt: timestamp('classified_at', { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex('mention_user_provider_external_id_idx').on(
+    foreignKey({
+      name: 'mention_connection_workspace_fk',
+      columns: [table.connectionId, table.workspaceId],
+      foreignColumns: [connectionTable.id, connectionTable.workspaceId],
+    }).onDelete('cascade'),
+    uniqueIndex('mention_workspace_user_provider_external_id_idx').on(
+      table.workspaceId,
       table.userId,
       table.provider,
       table.externalId,

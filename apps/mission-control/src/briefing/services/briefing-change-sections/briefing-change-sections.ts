@@ -76,10 +76,7 @@ export class BriefingChangeSections {
     };
   }
 
-  private static key(connectionId: string, nodeId: string): string {
-    return `${connectionId}:${nodeId}`;
-  }
-
+  /** An epic's pace and changes are kept by its URL, so one that two connections hold counts once. */
   private static paceByEpic(props: {
     connections: readonly ConnectionObjectives[];
     since: Date;
@@ -92,19 +89,21 @@ export class BriefingChangeSections {
       ticketNodeId: string,
     ) => tickets.set(key, (tickets.get(key) ?? new Set()).add(ticketNodeId));
 
-    for (const { connectionId, records } of props.connections) {
+    for (const { records } of props.connections) {
+      const epicUrls = new Map(
+        records.epics.map((epic) => [epic.nodeId, epic.url]),
+      );
       const epicOfTicket = new Map(
-        records.tickets.map((ticket) => [ticket.nodeId, ticket.epicNodeId]),
+        records.tickets.map((ticket) => [
+          ticket.nodeId,
+          epicUrls.get(ticket.epicNodeId),
+        ]),
       );
       for (const activity of records.activity) {
-        const epicNodeId = epicOfTicket.get(activity.ticketNodeId);
-        if (
-          epicNodeId === undefined ||
-          new Date(activity.occurredAt) < props.since
-        ) {
+        const key = epicOfTicket.get(activity.ticketNodeId);
+        if (key === undefined || new Date(activity.occurredAt) < props.since) {
           continue;
         }
-        const key = BriefingChangeSections.key(connectionId, epicNodeId);
         if (activity.kind === 'ticket_closed') {
           add(closed, key, activity.ticketNodeId);
         } else if (activity.kind === 'pull_request_merged') {
@@ -146,11 +145,10 @@ export class BriefingChangeSections {
       }
 
       for (const epic of initiative.epics) {
-        const key = BriefingChangeSections.key(epic.connectionId, epic.id);
-        if (seenEpics.has(key)) continue;
-        seenEpics.add(key);
+        if (seenEpics.has(epic.url)) continue;
+        seenEpics.add(epic.url);
 
-        const epicPace = props.pace.get(key) ?? noPace;
+        const epicPace = props.pace.get(epic.url) ?? noPace;
         const moved = BriefingChangeSections.epicMove({
           epic,
           since: props.since,

@@ -23,7 +23,7 @@ export const httpStatusStagesPropsSchema = z.object({
 
 export type HttpStatusStagesProps = z.input<typeof httpStatusStagesPropsSchema>;
 
-/** The stages a person gives their trackers’ statuses. Every call rejects with a `MissionControlError` carrying Mission Control’s code when it refuses, `STATUS_NOT_FOUND` (404) for a status outside the person’s connections. */
+/** The stages a workspace gives its trackers’ statuses. Every call rejects with a `MissionControlError` carrying Mission Control’s code when it refuses, `STATUS_NOT_FOUND` (404) for a status outside the active workspace’s connections. */
 export interface StatusStageChanges {
   list(): Promise<StatusStages>;
   /** Answers the lists as they are afterwards. */

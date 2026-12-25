@@ -5,7 +5,10 @@ import {
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import {
+  adaId,
+  otherWorkspaceId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { ReadyBench } from '#src/tasks/missions/__tests__/support/ready-bench.ts';
@@ -21,7 +24,7 @@ const servedReadinessPropsSchema = z.object({
 /**
  * The module over HTTP, over one epic whose ticket is in a cycle through another epic, for an agent
  * with no GitHub identity and an otherwise ready bench and token. The session cookie names the
- * signed-in person.
+ * signed-in person, and the laptop's session is in another workspace.
  */
 export class ServedReadiness {
   private readonly app: FastifyInstance;
@@ -78,7 +81,10 @@ export class ServedReadiness {
                 kind: 'user',
                 principalId,
                 expiresAt: new Date('2030-01-01T00:00:00Z'),
-                workspaceId: foundingWorkspaceId,
+                workspaceId:
+                  principalId === missionFixtureIds.laptop
+                    ? otherWorkspaceId
+                    : foundingWorkspaceId,
               };
         },
       },

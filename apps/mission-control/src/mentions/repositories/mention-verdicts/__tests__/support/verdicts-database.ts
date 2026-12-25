@@ -10,6 +10,7 @@ import {
   DrizzleMentionVerdictRepository,
   type NewMentionVerdict,
 } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const decidedAt = new Date('2026-12-02T10:00:00.000Z');
 
@@ -70,6 +71,7 @@ export class VerdictsDatabase {
     const externalId = props.externalId ?? firstExternalId;
     const base = SyntheticMentions.jira({ externalId });
     await this.store.mentions.store({
+      workspaceId: foundingWorkspaceId,
       userId: mentionPeople.ada,
       connectionId: mentionConnections.jiraSite,
       mentions: [
@@ -81,7 +83,10 @@ export class VerdictsDatabase {
       ],
     });
     const held = (
-      await this.store.mentions.forUser({ userId: mentionPeople.ada })
+      await this.store.mentions.forUser({
+        workspaceId: foundingWorkspaceId,
+        userId: mentionPeople.ada,
+      })
     ).find((mention) => mention.externalId === externalId);
     if (held === undefined) throw new TypeError('The mention was not stored');
     return held;
@@ -100,6 +105,7 @@ export class VerdictsDatabase {
     });
     if (props.overriddenAt !== undefined) {
       await this.verdicts.override({
+        workspaceId: foundingWorkspaceId,
         userId: mentionPeople.ada,
         mentionId: held.id,
         override: 'show',

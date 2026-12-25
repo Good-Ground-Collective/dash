@@ -6,6 +6,7 @@ import { InMemoryMentionVerdicts } from '#src/mentions/__tests__/support/classif
 import { InMemoryMentions } from '#src/mentions/__tests__/support/in-memory-mentions.ts';
 import { RecordingMentionAttention } from '#src/mentions/__tests__/support/classification/recording-mention-attention.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 const webhookEvents = new InMemoryWebhookEventRegistry();
 const mentions = new InMemoryMentions();
@@ -36,6 +37,7 @@ new MentionsModule({
   budget: null,
   ownerTimeZone: { zone: async () => 'UTC' },
   identity: { session: async () => null },
+  workspaces: new InMemoryWorkspaces(),
 });
 
 class Events {

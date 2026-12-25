@@ -61,6 +61,7 @@ export class InMemoryTaskWorld implements TaskWorld {
     StoredTaskBenchSettings
   >();
   private readonly benchOwners: Map<string, string>;
+  private readonly benchWorkspaces = new Map<string, string>();
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
     this.benchOwners = inMemoryTaskWorldPropsSchema.parse(props).benchOwners;
@@ -89,6 +90,7 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.chatTasks = new InMemoryChatTasks({ stored: this.taskRows });
     this.missionRunControls = new InMemoryMissionRunControls({
       stored: this.taskRows,
+      benchWorkspaces: this.benchWorkspaces,
     });
     this.settings = new InMemoryTaskSettings({
       stored: this.settingRows,
@@ -108,6 +110,11 @@ export class InMemoryTaskWorld implements TaskWorld {
   /** Records a bench account the owner holds, as the database does for the account a pairing creates. */
   addBench(props: { benchId: string; ownerUserId: string }): void {
     this.benchOwners.set(props.benchId, props.ownerUserId);
+  }
+
+  /** Puts a bench in a workspace other than the founding one. */
+  moveBench(props: { benchId: string; workspaceId: string }): void {
+    this.benchWorkspaces.set(props.benchId, props.workspaceId);
   }
 
   async markSendNow(messageId: string): Promise<void> {

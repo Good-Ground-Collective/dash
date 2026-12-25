@@ -26,14 +26,15 @@ const kindOrder: readonly MissionNoteKind[] = [
 ];
 
 export interface MissionRecall {
-  /** The notes `ownerUserId`'s agents see for one mission, as a `mission-memory`. An epic recalls its own notes of every kind and those of every open initiative it is placed in. An initiative recalls its own notes of every kind and the decisions and problems of every open epic placed in it. Replaced notes and fixed problems are left out, and a closed mission holds none. A mission Dash has no record of is open. Notes are ordered handoff, decision, problem, observation; within a kind the mission's own come first, newest first. */
+  /** The notes `ownerUserId`'s agents see for one mission in the workspace, as a `mission-memory`. An epic recalls its own notes of every kind and those of every open initiative it is placed in. An initiative recalls its own notes of every kind and the decisions and problems of every open epic placed in it. Replaced notes and fixed problems are left out, and a closed mission holds none. A mission Dash has no record of is open. Notes are ordered handoff, decision, problem, observation; within a kind the mission's own come first, newest first. */
   recall(props: {
     ownerUserId: string;
+    workspaceId: string;
     scope: MissionScopeKeyValue;
   }): Promise<MissionMemory>;
 }
 
-/** Works out a mission's recall set from the notes and the owner's objective records, which it reads on every call and never keeps. */
+/** Works out a mission's recall set from the notes and the workspace's objective records, which it reads on every call and never keeps. */
 export class StoredMissionRecall implements MissionRecall {
   private readonly notes: Pick<MissionNoteRepository, 'currentFor'>;
   private readonly objectives: Pick<ObjectiveRecordReader, 'placementsFor'>;
@@ -46,12 +47,13 @@ export class StoredMissionRecall implements MissionRecall {
 
   async recall(props: {
     ownerUserId: string;
+    workspaceId: string;
     scope: MissionScopeKeyValue;
   }): Promise<MissionMemory> {
     const { ownerUserId, scope } = props;
     const placement = MissionPlacements.of({
       connections: await this.objectives.placementsFor({
-        connectedBy: ownerUserId,
+        workspaceId: props.workspaceId,
       }),
       scope,
     });

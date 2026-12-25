@@ -2,6 +2,7 @@ import type { MentionTarget } from '#src/mentions/contracts/mention-target.ts';
 
 export interface MentionTargetRow {
   connectionId: string;
+  workspaceId: string;
   provider: string;
   connectedBy: string | null;
   accountId: string;
@@ -21,6 +22,7 @@ export class MentionTargetRows {
     }
     const read = {
       connectionId: row.connectionId,
+      workspaceId: row.workspaceId,
       connectedBy,
       lastAttemptedAt: row.lastAttemptedAt,
       lastSyncedAt: row.lastSyncedAt,

@@ -5,11 +5,16 @@ import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.t
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type {
   MissionRunControlRepository,
+  OpenMission,
   ServedMissionRunControl,
 } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const inMemoryMissionRunControlsPropsSchema = z.object({
   stored: z.custom<Map<string, Task>>((value) => value instanceof Map),
+  benchWorkspaces: z
+    .custom<Map<string, string>>((value) => value instanceof Map)
+    .describe('The benches outside the founding workspace.'),
 });
 
 /**
@@ -18,9 +23,12 @@ const inMemoryMissionRunControlsPropsSchema = z.object({
  */
 export class InMemoryMissionRunControls implements MissionRunControlRepository {
   private readonly stored: Map<string, Task>;
+  private readonly benchWorkspaces: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryMissionRunControlsPropsSchema>) {
-    this.stored = inMemoryMissionRunControlsPropsSchema.parse(props).stored;
+    const parsed = inMemoryMissionRunControlsPropsSchema.parse(props);
+    this.stored = parsed.stored;
+    this.benchWorkspaces = parsed.benchWorkspaces;
   }
 
   async openForObjective(props: {
@@ -36,14 +44,20 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
     return found === undefined ? null : structuredClone(found);
   }
 
-  async allOpen(): Promise<Task[]> {
+  async allOpen(): Promise<OpenMission[]> {
     return [...this.stored.values()]
       .filter(
         (task) =>
           task.mission !== null && InMemoryMissionRunControls.isOpen(task),
       )
       .sort((left, right) => left.queuedAt.getTime() - right.queuedAt.getTime())
-      .map((task) => structuredClone(task));
+      .map((task) => ({
+        task: structuredClone(task),
+        workspaceId:
+          task.benchId === null
+            ? null
+            : (this.benchWorkspaces.get(task.benchId) ?? foundingWorkspaceId),
+      }));
   }
 
   async pause(props: { taskId: string; now: Date }): Promise<Task | null> {

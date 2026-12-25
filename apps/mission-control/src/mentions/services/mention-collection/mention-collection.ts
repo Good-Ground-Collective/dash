@@ -38,7 +38,7 @@ export interface MentionCollection {
   }): Promise<CollectedMentions>;
 }
 
-/** Keeps each mention that survives the noise rules once per person, however many times it is read, and takes back from Needs you any mention whose later version no longer names the person. */
+/** Keeps each mention that survives the noise rules once per person in the recipient's workspace, however many times it is read, and takes back from Needs you any mention whose later version no longer names the person. */
 export class StoringMentionCollection implements MentionCollection {
   private readonly filter: MentionNoiseFilter;
   private readonly mentions: MentionRepository;
@@ -63,10 +63,11 @@ export class StoringMentionCollection implements MentionCollection {
     });
     const stored = await this.mentions.store({
       userId: props.recipient.userId,
+      workspaceId: props.recipient.workspaceId,
       connectionId: props.recipient.connectionId,
       mentions: kept,
     });
-    const forgotten = await this.forget(props.recipient.userId, dropped);
+    const forgotten = await this.forget(props.recipient, dropped);
     for (const { provider, externalId } of forgotten) {
       await this.attention.close({
         userId: props.recipient.userId,
@@ -78,7 +79,7 @@ export class StoringMentionCollection implements MentionCollection {
   }
 
   private async forget(
-    userId: string,
+    recipient: MentionRecipient,
     dropped: readonly DroppedMention[],
   ): Promise<ForgottenMention[]> {
     const retracted = dropped.filter(({ ruleId }) =>
@@ -88,7 +89,8 @@ export class StoringMentionCollection implements MentionCollection {
     const forgotten: ForgottenMention[] = [];
     for (const provider of providers) {
       const removed = await this.mentions.forget({
-        userId,
+        userId: recipient.userId,
+        workspaceId: recipient.workspaceId,
         provider,
         externalIds: retracted
           .filter(({ mention }) => mention.provider === provider)

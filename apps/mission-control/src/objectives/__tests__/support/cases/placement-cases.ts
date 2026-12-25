@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
 
 import {
-  adaId,
   fixedNow,
-  graceId,
   ObjectivesFixtures,
+  otherWorkspaceId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** One objective store under test, and how to start each test from an empty one holding the owned connection. */
 export interface PlacementSubject {
@@ -38,7 +38,7 @@ export class PlacementCases {
 
         const [placements] = await subject
           .reader()
-          .placementsFor({ connectedBy: adaId });
+          .placementsFor({ workspaceId: foundingWorkspaceId });
 
         expect(read.initiatives).not.toEqual([]);
         expect(read.epics).not.toEqual([]);
@@ -65,7 +65,7 @@ export class PlacementCases {
     );
 
     it.skipIf(subject.skip)(
-      `${subject.label}: lists nothing for a person who owns no connection`,
+      `${subject.label}: lists nothing for a workspace with no connection`,
       async () => {
         await subject.reset();
         await subject.writer().replace({
@@ -77,7 +77,9 @@ export class PlacementCases {
         });
 
         expect(
-          await subject.reader().placementsFor({ connectedBy: graceId }),
+          await subject
+            .reader()
+            .placementsFor({ workspaceId: otherWorkspaceId }),
         ).toEqual([]);
       },
     );

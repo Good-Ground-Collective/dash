@@ -1,94 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
-import { ClassificationRig } from '#src/mentions/__tests__/support/classification/classification-rig.ts';
 import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 import { filteredMentionsSchema } from '#src/mentions/contracts/filtered-mentions.ts';
-import { MentionRoutes } from '#src/mentions/exposures/mention-routes/mention-routes.ts';
-import { SpendMentionBudget } from '#src/mentions/services/mention-budget/mention-budget.ts';
+import {
+  graceId,
+  ServedMentionRoutes,
+} from '#src/mentions/__tests__/support/workspaces/served-mention-routes.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
-const graceId = '00000000-0000-4000-8000-0000000000a2';
-
-class Served {
-  readonly rig = new ClassificationRig();
-  spentMicroUsd = 0;
-  private app: ZodFastifyInstance | undefined;
-
-  private readonly props: { configured: boolean };
-
-  constructor(props: { configured: boolean }) {
-    this.props = props;
-  }
-
-  async start(): Promise<ZodFastifyInstance> {
-    const ownerTimeZone = new FixedOwnerTimeZone({ timeZone: 'UTC' });
-    const routes = new MentionRoutes({
-      review: this.rig.review,
-      budget: this.props.configured
-        ? new SpendMentionBudget({
-            spend: { spentSince: async () => this.spentMicroUsd },
-            ownerTimeZone,
-            settings: { monthlyBudgetUsd: 0.001 },
-            worstCaseMicroUsd: 100,
-          })
-        : null,
-      ownerTimeZone,
-      identity: {
-        session: async ({ headers }): Promise<PrincipalSession | null> => {
-          const userId = /session=(?<id>[\w-]+)/u.exec(
-            headers.get('cookie') ?? '',
-          )?.groups?.['id'];
-          return userId === undefined
-            ? null
-            : {
-                principalId: userId,
-                kind: 'user',
-                expiresAt: fixedNow,
-                workspaceId: null,
-              };
-        },
-      },
-    });
-    this.app ??= await new HttpServer({
-      config: {
-        corsOrigins: [BrowserOrigin.DASH_ORIGIN],
-        environment: 'test',
-        logLevel: 'silent',
-      },
-      modules: [
-        BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN),
-        {
-          plugin: async (app) => {
-            routes.register(app);
-          },
-        },
-      ],
-    }).build();
-    return this.app;
-  }
-
-  async get(url: string, userId: string = ada.userId) {
-    return (await this.start()).inject({
-      url,
-      headers: { cookie: `session=${userId}` },
-    });
-  }
-
-  async stop(): Promise<void> {
-    await this.app?.close();
-  }
-}
-
-const running: Served[] = [];
+const running: ServedMentionRoutes[] = [];
 
 class Setups {
-  static served(props: { configured: boolean } = { configured: true }): Served {
-    const served = new Served(props);
+  static served(
+    props: { configured: boolean } = { configured: true },
+  ): ServedMentionRoutes {
+    const served = new ServedMentionRoutes(props);
     running.push(served);
     return served;
   }
@@ -303,5 +229,65 @@ describe('mention classification report', () => {
       budget: { capUsd: 0, reached: false },
       stoppedBecause: 'not_configured',
     });
+  });
+});
+
+describe('mention routes across workspaces', () => {
+  it('neither lists, overrides nor dismisses a mention of a workspace that is not active', async () => {
+    const served = Setups.served();
+    served.rig.classifier.answer({ actionable: 0.9, urgency: 4 });
+    const mention = await served.rig.collect();
+    await served.rig.classify(mention.id);
+    served.switchAdaToAnotherWorkspace();
+    const app = await served.start();
+    const headers = { cookie: `session=${ada.userId}` };
+
+    const listed = await served.get('/mentions/filtered');
+    const override = await app.inject({
+      method: 'PUT',
+      url: `/mentions/${mention.id}/override`,
+      headers,
+      payload: { decision: 'hide' },
+    });
+    const dismissal = await app.inject({
+      method: 'POST',
+      url: '/mentions/dismiss',
+      headers,
+      payload: { provider: mention.provider, externalId: mention.externalId },
+    });
+
+    expect(listed.json()).toMatchObject({ mentions: [] });
+    expect([override.statusCode, dismissal.statusCode]).toEqual([404, 404]);
+    expect(served.rig.verdicts.kept.get(mention.id)?.override).toBeNull();
+    expect(served.rig.attention.open).toHaveLength(1);
+  });
+
+  it('answers 409 on every route to a session in a workspace the person has left', async () => {
+    const served = Setups.served();
+    served.removeEveryone();
+    const app = await served.start();
+    const headers = { cookie: `session=${ada.userId}` };
+
+    const responses = await Promise.all([
+      app.inject({ url: '/mentions/filtered', headers }),
+      app.inject({ url: '/mentions/classification', headers }),
+      app.inject({
+        method: 'PUT',
+        url: '/mentions/00000000-0000-4000-8000-000000000001/override',
+        headers,
+        payload: { decision: 'show' },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/mentions/dismiss',
+        headers,
+        payload: { provider: 'github', externalId: 'IC_default' },
+      }),
+    ]);
+
+    for (const response of responses) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+    }
   });
 });

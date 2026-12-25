@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectivesFixtures } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The epic the note tests track as `epicNode`; its notes are filed under `example/widgets` epic 979. */
 export const trackedEpicUrl = 'https://github.com/example/widgets/issues/979';
@@ -12,6 +13,7 @@ export class TrackedEpics {
   static async add(props: {
     records: InMemoryObjectiveRecords;
     connectedBy: string;
+    workspaceId?: string;
     nodeId?: string;
     url?: string;
     state?: 'open' | 'closed';
@@ -22,6 +24,7 @@ export class TrackedEpics {
         connectionId,
         provider: 'github',
         connectedBy: props.connectedBy,
+        workspaceId: props.workspaceId ?? foundingWorkspaceId,
       }),
     );
     await props.records.replace({

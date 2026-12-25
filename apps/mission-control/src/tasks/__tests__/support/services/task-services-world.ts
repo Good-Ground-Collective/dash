@@ -106,7 +106,7 @@ export class TaskServicesWorld {
       announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new InMemoryObjectiveLinks({
-          visibleTo: () => taskIds.ada,
+          visibleTo: () => foundingWorkspaceId,
         }),
       }),
       capabilities: this.capableBenches,

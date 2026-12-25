@@ -5,6 +5,7 @@ import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
 import { StubMissionChats } from '#src/missions/__tests__/support/stub-mission-chats.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 let served: MissionsHarness;
 
@@ -104,7 +105,9 @@ describe('GET /objectives/:id/mission for an epic with no snapshot of its own', 
       mission: { status: { scope: { kind: 'epic' } }, coveredBy: null },
     });
   });
+});
 
+describe('GET /objectives/:id/mission initiative cover access', () => {
   it('never answers another person’s initiative snapshot', async () => {
     await CoveredEpic.start();
     await CoveredEpic.report({
@@ -118,7 +121,7 @@ describe('GET /objectives/:id/mission for an epic with no snapshot of its own', 
     expect(response.body).toEqual({ mission: null, missionChat: null });
   });
 
-  it('answers 404, not the initiative’s mission, for an epic the person can’t read', async () => {
+  it('answers 404, not the initiative’s mission, for an epic of another workspace', async () => {
     served = await MissionsHarness.start();
     await served.trackObjectives({
       provider: 'github',
@@ -128,6 +131,7 @@ describe('GET /objectives/:id/mission for an epic with no snapshot of its own', 
         { initiativeNodeId: 'platform', epicNodeId: widgetsEpic.nodeId },
       ],
       connectedBy: missionIds.grace,
+      workspaceId: otherWorkspaceId,
     });
     await CoveredEpic.report({
       project: '5',
@@ -230,5 +234,17 @@ describe('GET /objectives/:id/mission mission chat', () => {
     });
 
     expect(response.statusCode).toBe(401);
+  });
+});
+
+describe('a person whose session names a workspace they have left', () => {
+  it('answers 409 to reading the mission', async () => {
+    await ChatServer.start();
+    served.accounts.tables.workspaceMember.splice(0);
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
   });
 });
