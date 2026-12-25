@@ -4,25 +4,10 @@ import {
   InviteHarness,
   newPersonStep,
   offered,
+  refusals,
   signedInStep,
+  Viewer,
 } from './support/invite-harness.ts';
-
-const refusals = [
-  [404, 'INVITE_UNKNOWN', 'unknown'],
-  [410, 'INVITE_EXPIRED', 'expired'],
-  [409, 'INVITE_USED', 'used'],
-  [410, 'INVITE_REVOKED', 'revoked'],
-] as const;
-
-class Viewer {
-  static async nobody(): Promise<string | null> {
-    return null;
-  }
-
-  static async ada(): Promise<string | null> {
-    return 'ada@example.com';
-  }
-}
 
 describe('LinkInviteFlow opening a link', () => {
   it('starts by checking', () => {
@@ -32,7 +17,10 @@ describe('LinkInviteFlow opening a link', () => {
   it('offers a new person the invite in the fragment', async () => {
     const { flow, invites } = new InviteHarness();
 
-    const next = await flow.open({ hash: `#${offered.token}`, viewer: null });
+    const next = await flow.open({
+      hash: `#${offered.token}`,
+      viewer: Viewer.nobody,
+    });
 
     expect(invites.previewed).toEqual([offered.token]);
     expect(next).toEqual(newPersonStep);
@@ -42,7 +30,7 @@ describe('LinkInviteFlow opening a link', () => {
     const { flow } = new InviteHarness();
 
     await expect(
-      flow.open({ hash: `#${offered.token}`, viewer: 'ada@example.com' }),
+      flow.open({ hash: `#${offered.token}`, viewer: Viewer.ada }),
     ).resolves.toEqual(signedInStep);
   });
 
@@ -51,9 +39,11 @@ describe('LinkInviteFlow opening a link', () => {
     async (hash) => {
       const { flow, invites } = new InviteHarness();
 
-      await expect(flow.open({ hash, viewer: null })).resolves.toEqual({
-        step: 'unknown',
-      });
+      await expect(flow.open({ hash, viewer: Viewer.nobody })).resolves.toEqual(
+        {
+          step: 'unknown',
+        },
+      );
       expect(invites.previewed).toEqual([]);
     },
   );
@@ -65,7 +55,7 @@ describe('LinkInviteFlow refusing a link', () => {
     invites.previewFails = InviteHarness.refused(status, code);
 
     await expect(
-      flow.open({ hash: '#made-up-token', viewer: null }),
+      flow.open({ hash: '#made-up-token', viewer: Viewer.unreadable }),
     ).resolves.toEqual({ step });
   });
 
@@ -77,18 +67,50 @@ describe('LinkInviteFlow refusing a link', () => {
       const unavailable = { step: 'unavailable', token: offered.token };
 
       await expect(
-        flow.open({ hash: `#${offered.token}`, viewer: null }),
+        flow.open({ hash: `#${offered.token}`, viewer: Viewer.nobody }),
       ).resolves.toEqual(unavailable);
 
       invites.previewFails = null;
       await expect(
         flow.retry(
           { step: 'unavailable', token: offered.token },
-          { viewer: null },
+          { viewer: Viewer.nobody },
         ),
       ).resolves.toEqual(newPersonStep);
     },
   );
+});
+
+describe('LinkInviteFlow unable to read who is signed in', () => {
+  const unread = 'Couldn’t check who is signed in';
+  const viewer = Viewer.unreadable;
+
+  it('offers nobody the invite on opening, and does once it can', async () => {
+    const { flow } = new InviteHarness();
+    const unavailable = { step: 'unavailable', token: offered.token } as const;
+
+    await expect(
+      flow.open({ hash: `#${offered.token}`, viewer }),
+    ).resolves.toEqual(unavailable);
+    await expect(flow.retry(unavailable, { viewer })).resolves.toEqual(
+      unavailable,
+    );
+    await expect(
+      flow.retry(unavailable, { viewer: Viewer.ada }),
+    ).resolves.toEqual(signedInStep);
+  });
+
+  it('says so instead of registering, and after signing in', async () => {
+    const { flow, auth } = new InviteHarness();
+    const details = { name: 'Grace', email: 'grace@example.com', viewer };
+    const said = { ...newPersonStep, error: unread };
+
+    await expect(flow.register(newPersonStep, details)).resolves.toEqual(said);
+    expect(auth.calls).toEqual([]);
+
+    await expect(flow.signIn(newPersonStep, { viewer })).resolves.toEqual(said);
+    expect(auth.calls).toEqual([{ at: 'signIn', autofill: false }]);
+  });
 });
 
 describe('LinkInviteFlow as a new person', () => {

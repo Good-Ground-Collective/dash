@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import { afterNavigate, goto, invalidateAll } from '$app/navigation';
   import { API_BASE_URL } from '$app/env/public';
+  import { HttpMissionControl } from '#lib/api/mission-control.ts';
   import { HttpWorkspaceInvites } from '#lib/api/workspaces/workspace-invites.ts';
   import { HttpWorkspaces } from '#lib/api/workspaces/workspaces.ts';
   import {
@@ -27,6 +28,11 @@
     auth: HttpPasskeyAuth.inBrowser({ baseUrl: API_BASE_URL }),
     invites: HttpWorkspaceInvites.inBrowser({ baseUrl: API_BASE_URL }),
     workspaces: HttpWorkspaces.inBrowser({ baseUrl: API_BASE_URL }),
+  });
+
+  const missionControl = new HttpMissionControl({
+    baseUrl: API_BASE_URL,
+    fetch: globalThis.fetch.bind(globalThis),
   });
 
   const refusalTitles = {
@@ -59,6 +65,24 @@
     if (persisted && waiting === 'leaving') window.location.replace('/');
   };
 
+  /** Asked of Mission Control itself: the layout reads a failed request as nobody signed in, and loading it again can lose the page. */
+  const readViewer = async (): Promise<string | null> =>
+    (await missionControl.getViewer())?.email ?? null;
+
+  /** The account menu follows a step that says who is signed in. */
+  const refreshLayout = async (shown: InviteStep): Promise<void> => {
+    if (shown.step !== 'signed-in' && shown.step !== 'new-person') return;
+    const account = shown.step === 'signed-in' ? shown.account : null;
+    if (account === viewer) return;
+    try {
+      await invalidateAll();
+    } catch (error) {
+      console.warn(
+        `The page did not refresh who is signed in: ${String(error)}`,
+      );
+    }
+  };
+
   /**
    * Runs one step and focuses a new screen's title, so it is announced. A link that arrived while
    * the step ran is opened next. Leaving steps load the next page in full.
@@ -70,14 +94,7 @@
     if (waiting !== null) return;
     const before = current.step;
     waiting = action;
-    let next: InviteStep;
-    try {
-      next = await run();
-    } catch (cause) {
-      waiting = null;
-      throw cause;
-    }
-
+    const next = await run();
     if (next.step === 'enrolled') {
       leaveFor(invitedRecoveryCodesPath);
       return;
@@ -89,6 +106,7 @@
 
     current = next;
     waiting = null;
+    void refreshLayout(next);
     const later = arrived;
     arrived = null;
     if (later !== null) {
@@ -100,7 +118,7 @@
   };
 
   const open = async (hash: string): Promise<void> => {
-    await advance(async () => flow.open({ hash, viewer }));
+    await advance(async () => flow.open({ hash, viewer: readViewer }));
   };
 
   /** Takes the token from the fragment, which browsers never send, and drops it from the address bar and history. */
@@ -126,12 +144,6 @@
     void forgetFragment();
     if (waiting === null) void open(hash);
     else arrived = hash;
-  };
-
-  /** Who is signed in now, which the layout only learns by loading again. */
-  const readViewer = async (): Promise<string | null> => {
-    await invalidateAll();
-    return viewer;
   };
 
   const register = async (
@@ -250,12 +262,7 @@
       class="auth-button quiet"
       type="button"
       disabled={busy}
-      onclick={() =>
-        void advance(async () => {
-          const next = await flow.signOut(offered);
-          await invalidateAll();
-          return next;
-        })}
+      onclick={() => void advance(async () => flow.signOut(offered))}
     >
       Sign out
     </button>
@@ -291,7 +298,7 @@
       type="button"
       disabled={busy}
       onclick={() =>
-        void advance(async () => flow.retry(unchecked, { viewer }))}
+        void advance(async () => flow.retry(unchecked, { viewer: readViewer }))}
     >
       Try again
     </button>

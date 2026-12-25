@@ -149,7 +149,7 @@ export default defineConfig({
         '**/agent-identity.e2e.test.ts',
         '**/workspace-menu.e2e.test.ts',
         '**/agents-notice.e2e.test.ts',
-        '**/invite.e2e.test.ts',
+        '**/invite{,-session}.e2e.test.ts',
         '**/workspace-invites.e2e.test.ts',
       ],
       use: {
@@ -190,7 +190,11 @@ export default defineConfig({
         baseURL: `http://localhost:${secondPasskeyPort}`,
       },
     },
-    ...stubProjects.map(({ name, port }) => StubProjects.of(name, port)),
+    ...stubProjects.map(({ name, port, testMatch }) =>
+      testMatch === undefined
+        ? StubProjects.of(name, port)
+        : { ...StubProjects.of(name, port), testMatch },
+    ),
   ],
   webServer: [
     {

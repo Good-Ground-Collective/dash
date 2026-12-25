@@ -3,6 +3,7 @@ import type { InvitePreview } from '#lib/api/workspaces/workspace-invite-contrac
 import {
   type LinkInviteFlowProps,
   linkInviteFlowPropsSchema,
+  type ViewerReader,
 } from '#lib/auth/invite/invite-flow-props.ts';
 import type {
   InviteRefusal,
@@ -19,13 +20,15 @@ import { passkeyWording } from '#lib/auth/passkey-wording.ts';
 /** The longest token Mission Control accepts. */
 const longestToken = 200;
 
-/** What someone holding an invite link does with it. */
+const viewerUnread = 'Couldn’t check who is signed in';
+
+/** What someone holding an invite link does with it. A `viewer` that rejects is never taken to mean nobody is signed in. */
 export interface InviteFlow {
-  /** Checks the token in `hash` and offers it to `viewer`, the signed-in person's email, or to a new person when there is none. */
-  open(props: { hash: string; viewer: string | null }): Promise<InviteStep>;
+  /** Checks the token in `hash` and offers it to the signed-in person `viewer` reads, or to a new person when there is none. */
+  open(props: { hash: string; viewer: ViewerReader }): Promise<InviteStep>;
   retry(
     current: UncheckedStep,
-    props: { viewer: string | null },
+    props: { viewer: ViewerReader },
   ): Promise<InviteStep>;
   /**
    * Creates the new person's account with a passkey. Each try begins afresh, so a closed prompt can
@@ -34,16 +37,12 @@ export interface InviteFlow {
    */
   register(
     current: NewPersonStep,
-    props: {
-      name: string;
-      email: string;
-      viewer: () => Promise<string | null>;
-    },
+    props: { name: string; email: string; viewer: ViewerReader },
   ): Promise<InviteStep>;
   /** Signs in someone who already has an account without leaving the page, which would lose the token. `viewer` reads who is signed in afterwards. */
   signIn(
     current: NewPersonStep,
-    props: { viewer: () => Promise<string | null> },
+    props: { viewer: ViewerReader },
   ): Promise<InviteStep>;
   /** Signs out someone the link wasn't meant for, keeping the invite on offer. */
   signOut(current: SignedInInviteStep): Promise<InviteStep>;
@@ -73,7 +72,7 @@ export class LinkInviteFlow implements InviteFlow {
 
   async open(props: {
     hash: string;
-    viewer: string | null;
+    viewer: ViewerReader;
   }): Promise<InviteStep> {
     const token = props.hash.replace(/^#/u, '').trim();
     if (token === '' || token.length > longestToken) return { step: 'unknown' };
@@ -82,20 +81,19 @@ export class LinkInviteFlow implements InviteFlow {
 
   async retry(
     current: UncheckedStep,
-    props: { viewer: string | null },
+    props: { viewer: ViewerReader },
   ): Promise<InviteStep> {
     return this.check({ token: current.token, viewer: props.viewer });
   }
 
   async register(
     current: NewPersonStep,
-    props: {
-      name: string;
-      email: string;
-      viewer: () => Promise<string | null>;
-    },
+    props: { name: string; email: string; viewer: ViewerReader },
   ): Promise<InviteStep> {
-    const account = await props.viewer();
+    const account = await props.viewer().catch(() => undefined);
+    if (account === undefined) {
+      return { ...current, error: viewerUnread, emailTaken: false };
+    }
     if (account !== null) return LinkInviteFlow.signedIn(current, account);
 
     try {
@@ -114,7 +112,7 @@ export class LinkInviteFlow implements InviteFlow {
 
   async signIn(
     current: NewPersonStep,
-    props: { viewer: () => Promise<string | null> },
+    props: { viewer: ViewerReader },
   ): Promise<InviteStep> {
     const retried = { ...current, error: null, emailTaken: false };
     try {
@@ -124,7 +122,8 @@ export class LinkInviteFlow implements InviteFlow {
       return { ...retried, error: passkeyWording.explain(cause) };
     }
 
-    const account = await props.viewer();
+    const account = await props.viewer().catch(() => undefined);
+    if (account === undefined) return { ...retried, error: viewerUnread };
     if (account === null) return { ...retried, error: 'Couldn’t sign in' };
     return LinkInviteFlow.signedIn(current, account);
   }
@@ -169,7 +168,7 @@ export class LinkInviteFlow implements InviteFlow {
 
   private async check(props: {
     token: string;
-    viewer: string | null;
+    viewer: ViewerReader;
   }): Promise<InviteStep> {
     let preview: InvitePreview;
     try {
@@ -180,10 +179,14 @@ export class LinkInviteFlow implements InviteFlow {
       return { step: 'unavailable', token: props.token };
     }
 
+    const account = await props.viewer().catch(() => undefined);
+    if (account === undefined) {
+      return { step: 'unavailable', token: props.token };
+    }
     const offered = { token: props.token, ...preview };
-    return props.viewer === null
+    return account === null
       ? LinkInviteFlow.newPerson(offered)
-      : LinkInviteFlow.signedIn(offered, props.viewer);
+      : LinkInviteFlow.signedIn(offered, account);
   }
 
   /** Mission Control's messages for a taken email and a lapsed sign-up say to open the link again, which this page doesn't need. */

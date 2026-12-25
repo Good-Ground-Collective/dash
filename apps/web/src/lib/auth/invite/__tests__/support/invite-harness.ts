@@ -36,6 +36,29 @@ export const signedInStep: SignedInInviteStep = {
 
 type InviteAuthAsk = 'begin' | 'prepare' | 'enrol' | 'signIn' | 'signOut';
 
+/** Mission Control's refusals of a link, with the step each leads to. */
+export const refusals = [
+  [404, 'INVITE_UNKNOWN', 'unknown'],
+  [410, 'INVITE_EXPIRED', 'expired'],
+  [409, 'INVITE_USED', 'used'],
+  [410, 'INVITE_REVOKED', 'revoked'],
+] as const;
+
+/** Who the page reads as signed in. */
+export class Viewer {
+  static async nobody(): Promise<string | null> {
+    return null;
+  }
+
+  static async ada(): Promise<string | null> {
+    return 'ada@example.com';
+  }
+
+  static unreadable(): Promise<string | null> {
+    return Promise.reject(new TypeError('offline'));
+  }
+}
+
 /** Records what the flow asked of passkeys, and fails the step named in `failing`. */
 class FakeInviteAuth implements Pick<
   LinkInviteFlowProps['auth'],
