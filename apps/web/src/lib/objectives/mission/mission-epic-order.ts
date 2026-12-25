@@ -8,7 +8,7 @@ import { MissionEpicMatch } from '#lib/objectives/mission/mission-epic-match.ts'
 import { MissionEpicReference } from '#lib/objectives/mission/mission-epic-reference.ts';
 import { MissionWording } from '#lib/objectives/mission/mission-wording.ts';
 import { MissionWaveWording } from '#lib/objectives/mission/waves/mission-wave-wording.ts';
-import { PlannedWaveRows } from '#lib/objectives/mission/waves/planned-wave-rows.ts';
+import { MissionWaveRows } from '#lib/objectives/mission/waves/mission-wave-rows.ts';
 
 interface EpicGroup {
   id: string;
@@ -58,7 +58,7 @@ export class MissionEpicOrder {
               : 'later';
       const waves =
         state === 'now'
-          ? PlannedWaveRows.of({
+          ? MissionWaveRows.of({
               items: epic.members,
               repository: props.repository,
             })

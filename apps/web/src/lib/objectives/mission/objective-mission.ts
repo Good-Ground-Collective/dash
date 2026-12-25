@@ -25,7 +25,7 @@ import {
   type MissionState,
   MissionWording,
 } from '#lib/objectives/mission/mission-wording.ts';
-import { PlannedWaveRows } from '#lib/objectives/mission/waves/planned-wave-rows.ts';
+import { MissionWaveRows } from '#lib/objectives/mission/waves/mission-wave-rows.ts';
 
 const agentActions = new Set<string>(missionAgentActions);
 
@@ -103,7 +103,7 @@ export class ObjectiveMission {
     this.waves =
       this.epicOrder.length > 0
         ? (this.epicOrder.find(({ state }) => state === 'now')?.waves ?? [])
-        : PlannedWaveRows.of({ items, repository });
+        : MissionWaveRows.of({ items, repository });
     this.buckets = missionBuckets.map((key) => ({
       key,
       label: MissionWording.bucketLabel(key),

@@ -5,7 +5,6 @@ import type { MissionWave } from '#lib/objectives/mission/mission-rows.ts';
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 
 class Waves {
-  /** Planned wave numbers with gaps and a start above 1, as an initiative's global plan gives. */
   static planned(plannedWaves: Record<string, number>): MissionWave[] {
     return new ObjectiveMission({
       report: PlannedWaveMissions.of({
@@ -28,7 +27,8 @@ class Waves {
   }
 }
 
-describe('PlannedWaveRows with planned waves', () => {
+describe('MissionWaveRows with planned waves', () => {
+  /** Planned wave numbers with gaps and a start above 1, as an initiative's global plan gives. */
   const plannedWaves = {
     '40': 4,
     '42': 5,
@@ -60,7 +60,7 @@ describe('PlannedWaveRows with planned waves', () => {
   });
 });
 
-describe('PlannedWaveRows without planned waves', () => {
+describe('MissionWaveRows without planned waves', () => {
   it('lists finished tickets in one Done group above the open waves, numbered as reported', () => {
     expect(Waves.summary(Waves.unplanned())).toEqual([
       ['Done', '2 tickets', ['40', '42']],
@@ -85,7 +85,7 @@ describe('PlannedWaveRows without planned waves', () => {
   });
 });
 
-describe('PlannedWaveRows tickets', () => {
+describe('MissionWaveRows tickets', () => {
   it('says where each ticket stands', () => {
     const labels = Waves.unplanned()
       .flatMap(({ tickets }) => tickets)

@@ -24,7 +24,7 @@ interface WaveGrouping {
  * numbered from 1 within these items. Without them, `wave` counts only what is still open, so the
  * finished tickets make one Done group ahead of the open waves.
  */
-export class PlannedWaveRows {
+export class MissionWaveRows {
   static of(props: {
     items: BucketedItem[];
     repository: string | null;
@@ -32,14 +32,14 @@ export class PlannedWaveRows {
     const { items, repository } = props;
     const planned = items.some(({ item }) => item.plannedWave !== undefined);
     const { finished, groups } = planned
-      ? PlannedWaveRows.byPlannedWave(items)
-      : PlannedWaveRows.byOpenWave(items);
+      ? MissionWaveRows.byPlannedWave(items)
+      : MissionWaveRows.byOpenWave(items);
 
     const current = groups.find(({ members }) =>
       members.some(({ bucket }) => bucket !== 'done'),
     );
     const waves = groups.map((group) =>
-      PlannedWaveRows.wave({
+      MissionWaveRows.wave({
         group,
         current: group === current,
         repository,
@@ -47,7 +47,7 @@ export class PlannedWaveRows {
     );
     return finished.length === 0
       ? waves
-      : [PlannedWaveRows.doneGroup({ finished, repository }), ...waves];
+      : [MissionWaveRows.doneGroup({ finished, repository }), ...waves];
   }
 
   /** An open item the report gave no planned wave follows the last planned one. */
@@ -56,10 +56,12 @@ export class PlannedWaveRows {
       ({ item }) => item.plannedWave === undefined,
     );
     const open = unplanned.filter(({ bucket }) => bucket !== 'done');
-    const planned = PlannedWaveRows.numbersOf(
+
+    const planned = MissionWaveRows.numbersOf(
       items.map(({ item }) => item.plannedWave),
     ).map((number) => items.filter(({ item }) => item.plannedWave === number));
     const members = open.length === 0 ? planned : [...planned, open];
+
     return {
       finished: unplanned.filter(({ bucket }) => bucket === 'done'),
       groups: members.map((group, index) => ({
@@ -73,7 +75,7 @@ export class PlannedWaveRows {
     const open = items.filter(({ bucket }) => bucket !== 'done');
     return {
       finished: items.filter(({ bucket }) => bucket === 'done'),
-      groups: PlannedWaveRows.numbersOf(open.map(({ item }) => item.wave)).map(
+      groups: MissionWaveRows.numbersOf(open.map(({ item }) => item.wave)).map(
         (number) => ({
           number,
           members: open.filter(({ item }) => item.wave === number),
@@ -105,7 +107,7 @@ export class PlannedWaveRows {
       tone: MissionWaveWording.standingTone(standing),
       total: members.length,
       done,
-      tickets: PlannedWaveRows.tickets({
+      tickets: MissionWaveRows.tickets({
         members,
         repository: props.repository,
       }),
@@ -125,7 +127,7 @@ export class PlannedWaveRows {
       tone: MissionWaveWording.standingTone('done'),
       total,
       done: total,
-      tickets: PlannedWaveRows.tickets({
+      tickets: MissionWaveRows.tickets({
         members: props.finished,
         repository: props.repository,
       }),
@@ -138,7 +140,7 @@ export class PlannedWaveRows {
   }): MissionWaveTicket[] {
     return props.members.map((member) => {
       const { item } = member;
-      const state = PlannedWaveRows.stateOf(member);
+      const state = MissionWaveRows.stateOf(member);
       return {
         id: item.ticket.id,
         reference: MissionWording.reference(item.ticket.id, props.repository),

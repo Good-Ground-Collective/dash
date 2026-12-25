@@ -32,7 +32,6 @@ export interface MissionWave {
   number: number | null;
   title: string;
   standing: MissionWaveStanding;
-  /** The words of the card's pill. */
   label: string;
   tone: AgentTone;
   total: number;
