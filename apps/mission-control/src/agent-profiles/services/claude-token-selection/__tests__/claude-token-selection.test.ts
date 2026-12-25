@@ -5,6 +5,7 @@ import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-toke
 import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
 import { LentClaudeTokenWorld } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada: starterUserId, grace: colleagueUserId } = agentProfilePeople;
 
@@ -131,5 +132,37 @@ describe('LentClaudeTokenSelection for another person’s run', () => {
     await expect(selection.standingFor(lender)).resolves.toMatchObject({
       label: 'Laptop',
     });
+  });
+});
+
+describe('LentClaudeTokenSelection for a starter who left the workspace', () => {
+  it('neither counts, names nor finds the token they lent', async () => {
+    const store = new InMemoryLentClaudeTokenStore();
+    const claudeTokens = new LentClaudeTokenWorld({ store });
+    const agentId = await claudeTokens.addAgent();
+    const claudeTokenId = await claudeTokens.lend({ agentId });
+    const asked = {
+      agentProfileId: agentId,
+      starterUserId,
+      now: new Date(),
+    };
+    const { selection } = claudeTokens;
+
+    store.workspaces.removeMember({
+      userId: starterUserId,
+      workspaceId: foundingWorkspaceId,
+    });
+
+    await expect(selection.isLent({ ...asked, claudeTokenId })).resolves.toBe(
+      false,
+    );
+    await expect(selection.standingFor(asked)).resolves.toBeNull();
+    await expect(
+      selection.agentsWithUsableToken({
+        agentProfileIds: [agentId],
+        starterUserId,
+        now: asked.now,
+      }),
+    ).resolves.toEqual(new Set());
   });
 });

@@ -5,6 +5,7 @@ import {
   real,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -44,6 +45,10 @@ export const claudeTokenTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique('claude_token_id_owner_user_id_unique').on(
+      table.id,
+      table.ownerUserId,
+    ),
     check(
       'claude_token_five_hour_utilization_check',
       sql`${table.fiveHourUtilization} between 0 and 1`,

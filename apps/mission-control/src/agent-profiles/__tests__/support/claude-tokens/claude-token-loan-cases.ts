@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import {
   AgentProfileFixtures,
   agentProfilePeople,
+  otherAgentWorkspaceId,
 } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import {
   AgentProfileNotFoundError,
@@ -11,6 +12,7 @@ import {
 import type { AgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import type { ClaudeTokenLoanRepository } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loan-repository.ts';
 import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, grace } = agentProfilePeople;
 
@@ -18,18 +20,29 @@ export interface ClaudeTokenLoanStores {
   profiles: AgentProfileRepository;
   tokens: ClaudeTokenRepository;
   loans: ClaudeTokenLoanRepository;
+  /** Takes the person out of the founding workspace. Ada and Grace start as its members. */
+  leave(userId: string): Promise<void>;
 }
+
+const adas = { workspaceId: foundingWorkspaceId, lenderUserId: ada };
+const graces = { workspaceId: foundingWorkspaceId, lenderUserId: grace };
 
 /** How loans are stored: what replacing them keeps, whose they may be, and what removing a token leaves. */
 export class ClaudeTokenLoanCases {
   static define(stores: () => ClaudeTokenLoanStores): void {
     ClaudeTokenLoanCases.replaces(stores);
-    ClaudeTokenLoanCases.refusesWhatIsNotTheOwners(stores);
+    ClaudeTokenLoanCases.keepsEachLendersApart(stores);
+    ClaudeTokenLoanCases.refusesWhatIsNotTheLenders(stores);
+    ClaudeTokenLoanCases.staysInTheWorkspace(stores);
+    ClaudeTokenLoanCases.forgetsALenderWhoLeft(stores);
     ClaudeTokenLoanCases.followsARemovedToken(stores);
   }
 
   /** A profile of Ada's, two tokens of hers and one of Grace's. */
-  static async arrange({ profiles, tokens }: ClaudeTokenLoanStores) {
+  static async arrange({
+    profiles,
+    tokens,
+  }: Pick<ClaudeTokenLoanStores, 'profiles' | 'tokens'>) {
     const profile = await profiles.create(AgentProfileFixtures.adas('Scout'));
     const token = async (ownerUserId: string) =>
       (
@@ -54,7 +67,7 @@ export class ClaudeTokenLoanCases {
       const { loans } = stores();
       const { agentProfileId, first, second } =
         await ClaudeTokenLoanCases.arrange(stores());
-      const replacement = { ownerUserId: ada, agentProfileId };
+      const replacement = { ...adas, agentProfileId };
 
       await loans.replace({
         ...replacement,
@@ -72,32 +85,117 @@ export class ClaudeTokenLoanCases {
     });
   }
 
-  private static refusesWhatIsNotTheOwners(
+  private static keepsEachLendersApart(
     stores: () => ClaudeTokenLoanStores,
   ): void {
-    it("changes nothing when a token or the profile is not the owner's", async () => {
+    it("lets each lender pin one on a colleague's agent, and replacing theirs keeps the other's", async () => {
       const { loans } = stores();
-      const { agentProfileId, first, graces } =
-        await ClaudeTokenLoanCases.arrange(stores());
+      const arranged = await ClaudeTokenLoanCases.arrange(stores());
+      const { agentProfileId, first, second } = arranged;
+      await loans.replace({
+        ...adas,
+        agentProfileId,
+        loans: [{ claudeTokenId: first, pinned: true }],
+      });
+      await loans.replace({
+        ...graces,
+        agentProfileId,
+        loans: [{ claudeTokenId: arranged.graces, pinned: true }],
+      });
+
+      const touched = await loans.replace({
+        ...adas,
+        agentProfileId,
+        loans: [{ claudeTokenId: second, pinned: true }],
+      });
+      await loans.replace({ ...adas, agentProfileId, loans: [] });
+
+      expect(touched.toSorted()).toEqual([first, second].toSorted());
+      expect(
+        await loans.listFor({
+          claudeTokenIds: [first, second, arranged.graces],
+        }),
+      ).toEqual(
+        new Map([[arranged.graces, [{ agentProfileId, pinned: true }]]]),
+      );
+    });
+  }
+
+  private static refusesWhatIsNotTheLenders(
+    stores: () => ClaudeTokenLoanStores,
+  ): void {
+    it("changes nothing when a token is not the lender's", async () => {
+      const { loans } = stores();
+      const arranged = await ClaudeTokenLoanCases.arrange(stores());
+      const { agentProfileId, first } = arranged;
       const kept = [{ claudeTokenId: first, pinned: false }];
-      await loans.replace({ ownerUserId: ada, agentProfileId, loans: kept });
+      await loans.replace({ ...adas, agentProfileId, loans: kept });
 
       await expect(
         loans.replace({
-          ownerUserId: ada,
+          ...adas,
           agentProfileId,
-          loans: [{ claudeTokenId: graces, pinned: false }],
+          loans: [{ claudeTokenId: arranged.graces, pinned: false }],
         }),
       ).rejects.toThrow(ClaudeTokenNotFoundError);
+      expect(
+        await loans.listFor({ claudeTokenIds: [first, arranged.graces] }),
+      ).toEqual(new Map([[first, [{ agentProfileId, pinned: false }]]]));
+    });
+  }
+
+  private static staysInTheWorkspace(
+    stores: () => ClaudeTokenLoanStores,
+  ): void {
+    it.each([
+      ['a workspace the lender is not in', otherAgentWorkspaceId],
+      ['their own workspace, for another’s agent', foundingWorkspaceId],
+    ])('refuses to lend into %s', async (_name, workspaceId) => {
+      const { loans, profiles } = stores();
+      const { first } = await ClaudeTokenLoanCases.arrange(stores());
+      const elsewhere = await profiles.create({
+        ...AgentProfileFixtures.adas('Elsewhere'),
+        workspaceId: otherAgentWorkspaceId,
+      });
+
       await expect(
         loans.replace({
-          ownerUserId: grace,
-          agentProfileId,
-          loans: [{ claudeTokenId: graces, pinned: false }],
+          workspaceId,
+          lenderUserId: ada,
+          agentProfileId: elsewhere.id,
+          loans: [{ claudeTokenId: first, pinned: false }],
         }),
       ).rejects.toThrow(AgentProfileNotFoundError);
-      expect(await loans.listFor({ claudeTokenIds: [first, graces] })).toEqual(
-        new Map([[first, [{ agentProfileId, pinned: false }]]]),
+      expect(await loans.listFor({ claudeTokenIds: [first] })).toEqual(
+        new Map(),
+      );
+    });
+  }
+
+  private static forgetsALenderWhoLeft(
+    stores: () => ClaudeTokenLoanStores,
+  ): void {
+    it('refuses a lender who left and stops listing their loans, not a colleague’s', async () => {
+      const { loans, leave } = stores();
+      const arranged = await ClaudeTokenLoanCases.arrange(stores());
+      const { agentProfileId, first } = arranged;
+      const theirs = [{ claudeTokenId: first, pinned: true }];
+      await loans.replace({ ...adas, agentProfileId, loans: theirs });
+      await loans.replace({
+        ...graces,
+        agentProfileId,
+        loans: [{ claudeTokenId: arranged.graces, pinned: false }],
+      });
+
+      await leave(ada);
+
+      await expect(
+        loans.replace({ ...adas, agentProfileId, loans: theirs }),
+      ).rejects.toThrow(AgentProfileNotFoundError);
+      expect(
+        await loans.listFor({ claudeTokenIds: [first, arranged.graces] }),
+      ).toEqual(
+        new Map([[arranged.graces, [{ agentProfileId, pinned: false }]]]),
       );
     });
   }
@@ -110,7 +208,7 @@ export class ClaudeTokenLoanCases {
       const { agentProfileId, first } =
         await ClaudeTokenLoanCases.arrange(stores());
       await loans.replace({
-        ownerUserId: ada,
+        ...adas,
         agentProfileId,
         loans: [{ claudeTokenId: first, pinned: true }],
       });

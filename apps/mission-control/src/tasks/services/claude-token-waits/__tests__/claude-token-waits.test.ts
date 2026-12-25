@@ -69,3 +69,29 @@ describe('SelectionClaudeTokenWaits', () => {
     );
   });
 });
+
+describe('SelectionClaudeTokenWaits for a starter who left', () => {
+  it('holds back their task, though they lent the agent', async () => {
+    const services = new TaskServicesWorld();
+    services.capableBenches.allowAgents(deskBench);
+    const agentId = services.agents.add({
+      benchIds: [deskBench],
+      defaultBenchId: deskBench,
+    });
+    const { task } = await services.queue.create({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      question: 'What broke?',
+      agentId,
+    });
+    const { claudeTokens } = services.world;
+    await claudeTokens.lend({ agentId });
+
+    await expect(claudeTokens.waits.among([task])).resolves.toEqual(new Set());
+    await services.world.leaveWorkspace(ada);
+
+    await expect(claudeTokens.waits.among([task])).resolves.toEqual(
+      new Set([task.id]),
+    );
+  });
+});

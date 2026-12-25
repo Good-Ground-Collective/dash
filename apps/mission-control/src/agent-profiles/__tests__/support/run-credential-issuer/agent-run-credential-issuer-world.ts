@@ -15,9 +15,14 @@ import {
   StoredAgentRunCredentialIssuer,
 } from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
+import { FoundingMembers } from '#src/workspaces/__tests__/support/founding-members.ts';
+import type { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const agentRunCredentialIssuerWorldPropsSchema = z.object({
+  workspaces: z
+    .custom<InMemoryWorkspaces>()
+    .default(() => FoundingMembers.of(Object.values(agentProfilePeople))),
   claudeTokens: z
     .custom<LentClaudeTokenWorld>()
     .default(
@@ -32,6 +37,7 @@ const agentRunCredentialIssuerWorldPropsSchema = z.object({
  */
 export class AgentRunCredentialIssuerWorld {
   readonly claudeTokens: LentClaudeTokenWorld;
+  readonly workspaces: InMemoryWorkspaces;
   readonly profiles = new InMemoryAgentProfiles();
   readonly apps = new InMemoryAgentGithubApps();
   readonly appKeys: SealedAgentAppKeyVault = SealedAgentApps.vault(this.apps);
@@ -42,8 +48,9 @@ export class AgentRunCredentialIssuerWorld {
   constructor(
     props: z.input<typeof agentRunCredentialIssuerWorldPropsSchema> = {},
   ) {
-    this.claudeTokens =
-      agentRunCredentialIssuerWorldPropsSchema.parse(props).claudeTokens;
+    const parsed = agentRunCredentialIssuerWorldPropsSchema.parse(props);
+    this.claudeTokens = parsed.claudeTokens;
+    this.workspaces = parsed.workspaces;
     this.issuer = this.issuerWith();
   }
 
@@ -73,6 +80,7 @@ export class AgentRunCredentialIssuerWorld {
         cipher,
       }),
       tokenRunReports: this.claudeTokens.runReports,
+      workspaces: this.workspaces,
     });
   }
 
@@ -87,6 +95,7 @@ export class AgentRunCredentialIssuerWorld {
     return {
       workspaceId: foundingWorkspaceId,
       agentProfileId,
+      starterUserId: agentProfilePeople.ada,
       claudeTokenId,
       claimedAt: new Date(),
     };

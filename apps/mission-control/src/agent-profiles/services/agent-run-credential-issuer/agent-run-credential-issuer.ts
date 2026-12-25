@@ -17,6 +17,7 @@ import type {
 } from '#src/agent-profiles/services/agent-installation-tokens/agent-installation-tokens.ts';
 import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { ClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const storedAgentRunCredentialIssuerPropsSchema = z.object({
   profiles: z.custom<Pick<AgentProfileRepository, 'get'>>(),
@@ -25,6 +26,7 @@ const storedAgentRunCredentialIssuerPropsSchema = z.object({
   tokens: z.custom<Pick<ClaudeTokenRepository, 'find'>>(),
   claudeTokens: z.custom<Pick<ClaudeTokenVault, 'open'>>(),
   tokenRunReports: z.custom<Pick<ClaudeTokenRunReports, 'markBroken'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /** An HTTP error from GitHub, whose status is GitHub's and not the answer to give the bench. */
@@ -46,10 +48,11 @@ export interface AgentRunCredential {
 
 export interface AgentRunCredentialIssuer {
   /**
-   * The credentials of a run claimed at `claimedAt` that draws on `claudeTokenId`. Throws
+   * The credentials of a run `starterUserId` started, claimed at `claimedAt`, that draws on
+   * `claudeTokenId`. Throws
    * `AgentProfileNotFoundError` when the agent profile is gone or isn't `workspaceId`'s. Throws
-   * `RunClaudeTokenUnavailableError` when that token is gone, broken or no longer opens, marking it
-   * broken in the last case. Throws `AgentIdentityBrokenError` when the agent's GitHub identity is
+   * `RunClaudeTokenUnavailableError` when that token is gone, broken, not the starter's or no longer
+   * opens, marking it broken in the last case, and when the starter has left the workspace. Throws `AgentIdentityBrokenError` when the agent's GitHub identity is
    * broken or GitHub refuses it, and `GithubUnreachableError` when GitHub fails any other way.
    * Lets `AgentIdentityUnavailableError` through for an agent with an unbroken App while agent
    * identities are turned off.
@@ -57,6 +60,7 @@ export interface AgentRunCredentialIssuer {
   issue(props: {
     workspaceId: string;
     agentProfileId: string;
+    starterUserId: string;
     claudeTokenId: string | null;
     claimedAt: Date;
   }): Promise<AgentRunCredential>;
@@ -70,6 +74,7 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
   private readonly tokens: Pick<ClaudeTokenRepository, 'find'>;
   private readonly claudeTokens: Pick<ClaudeTokenVault, 'open'>;
   private readonly tokenRunReports: Pick<ClaudeTokenRunReports, 'markBroken'>;
+  private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
 
   constructor(
     props: z.input<typeof storedAgentRunCredentialIssuerPropsSchema>,
@@ -81,11 +86,13 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
     this.tokens = parsed.tokens;
     this.claudeTokens = parsed.claudeTokens;
     this.tokenRunReports = parsed.tokenRunReports;
+    this.workspaces = parsed.workspaces;
   }
 
   async issue(props: {
     workspaceId: string;
     agentProfileId: string;
+    starterUserId: string;
     claudeTokenId: string | null;
     claimedAt: Date;
   }): Promise<AgentRunCredential> {
@@ -110,6 +117,8 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
   }
 
   private async claudeToken(props: {
+    workspaceId: string;
+    starterUserId: string;
     claudeTokenId: string | null;
     claimedAt: Date;
   }): Promise<AgentRunCredential['claude']> {
@@ -118,7 +127,18 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
       throw new RunClaudeTokenUnavailableError();
     }
     const stored = await this.tokens.find({ id: claudeTokenId });
-    if (stored === null || stored.brokenAt !== null) {
+    if (
+      stored === null ||
+      stored.brokenAt !== null ||
+      stored.ownerUserId !== props.starterUserId
+    ) {
+      throw new RunClaudeTokenUnavailableError();
+    }
+    const membership = await this.workspaces.membership({
+      userId: props.starterUserId,
+      workspaceId: props.workspaceId,
+    });
+    if (membership === null) {
       throw new RunClaudeTokenUnavailableError();
     }
 
