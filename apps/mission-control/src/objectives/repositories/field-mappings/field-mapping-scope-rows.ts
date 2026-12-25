@@ -4,7 +4,12 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
 import { connectionGithubProjectFollowTable } from '#src/connections/repositories/github-project-follows/github-project-follows-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import type { FieldMapping } from '#src/objectives/contracts/field-mapping.ts';
-import { objectiveTicketTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
+import {
+  objectiveInitiativeTable,
+  objectivePlacementTable,
+  objectiveTicketTable,
+} from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import type {
   Database,
   Transaction,
@@ -26,6 +31,26 @@ export class FieldMappingScopeRows {
     return sql<
       string | null
     >`substring(${objectiveTicketTable.url} from '/browse/([A-Za-z0-9_]+)-[0-9]+')`;
+  }
+
+  /**
+   * A stored ticket's scope: its Jira space key, or the login that owns the first Project its
+   * epic is placed in.
+   */
+  static ticketScope() {
+    return sql<
+      string | null
+    >`coalesce(${FieldMappingScopeRows.ticketSpaceKey()}, (
+      select substring(${objectiveInitiativeTable.url} from ${FieldMappingScopes.PROJECT_OWNER_PATTERN}::text)
+      from ${objectivePlacementTable}
+      inner join ${objectiveInitiativeTable}
+        on ${objectiveInitiativeTable.connectionId} = ${objectivePlacementTable.connectionId}
+        and ${objectiveInitiativeTable.nodeId} = ${objectivePlacementTable.initiativeNodeId}
+      where ${objectivePlacementTable.connectionId} = ${objectiveTicketTable.connectionId}
+        and ${objectivePlacementTable.epicNodeId} = ${objectiveTicketTable.epicNodeId}
+      order by ${objectivePlacementTable.position}
+      limit 1
+    ))`;
   }
 
   static async of(props: {

@@ -158,6 +158,7 @@ export class MissionControlHttpModules {
         sessions: this.sources.agentSessions,
         principals: this.sources.servicePrincipals,
         workspaces: this.sources.workspaces.workspaces,
+        linkedAccounts: this.sources.linkedAccounts,
       }),
       liveEvents: this.sources.liveEvents,
       generation: null,

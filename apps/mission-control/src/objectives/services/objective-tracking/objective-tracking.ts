@@ -56,6 +56,7 @@ export class ObjectiveTracking {
           tracker: implementation,
           projectsTokens: vaults.projectsTokens,
           projectFollows: follows.githubProjects,
+          fieldMappings,
         }),
       }));
     const jira =

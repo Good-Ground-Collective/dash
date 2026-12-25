@@ -77,3 +77,18 @@ describe('StoredFieldMappingResolver listing a Jira connection’s fields', () =
     });
   });
 });
+
+describe('StoredFieldMappingResolver naming the fields a GitHub read asks for', () => {
+  it('keys each organization’s field names by its login in lower case', async () => {
+    const fields = await ResolvedChoices.githubFields([
+      ResolvedChoices.choice('Acme', 'priority', 'Severity'),
+      ResolvedChoices.choice('Acme', 'due_date', 'Deadline'),
+      ResolvedChoices.choice('globex', 'due_date', 'Ship by'),
+    ]);
+
+    expect(fields).toEqual({
+      acme: { priorityField: 'Severity', dueDateField: 'Deadline' },
+      globex: { dueDateField: 'Ship by' },
+    });
+  });
+});

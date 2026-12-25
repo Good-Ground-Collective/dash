@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
+import { GithubFieldMapping } from '#src/contracts/github-ticket-fields/github-field-mapping.ts';
 import { GithubTrackerRecords } from '#src/contracts/github-tracker-records.ts';
 import {
   type GithubEpicIssue,
@@ -33,6 +34,7 @@ import {
 } from '#src/services/github-task-tracker/github-epic-pages.ts';
 import { GithubFollowedProjects } from '#src/services/github-task-tracker/github-followed-projects.ts';
 import type { ProjectList } from '#src/services/github-task-tracker/github-project-list.ts';
+import { PersonalGithubTicketFields } from '#src/services/github-task-tracker/personal-github-ticket-fields.ts';
 import { GithubReadBudgets } from '#src/services/github-task-tracker/github-read-budgets.ts';
 import {
   type FoundTicket,
@@ -85,6 +87,9 @@ interface ReadEpics {
  * that token, and the issues and sub-issues are still read with the installation token, at
  * most 201 epic queries and the details queries.
  *
+ * A query's `fieldMapping` names, per Project owner, the fields each ticket's priority value and
+ * due date are read from, on the ticket's item in its epic's first Project.
+ *
  * Every answer, the token's included, carries GitHub's `rateLimit`. A read stops with
  * `TrackerRateLimitedError` when GitHub refuses it or leaves too little of the hour of the
  * installation or of the token to send another query, and a finished read that left too
@@ -103,7 +108,7 @@ export class GithubTaskTracker implements TaskTracker {
   }
 
   async read(query: TrackerQuery): Promise<TrackerSnapshot> {
-    const { account, installationId, projectsToken, projectIds } =
+    const { account, installationId, projectsToken, projectIds, fieldMapping } =
       githubTrackerQuerySchema.parse(query);
     const personalToken =
       account.kind === 'organization' ? undefined : projectsToken;
@@ -119,6 +124,7 @@ export class GithubTaskTracker implements TaskTracker {
         installationId,
         personalToken,
         projectIds,
+        fieldMapping: new GithubFieldMapping({ fieldMapping }),
       }),
     );
   }
@@ -127,22 +133,26 @@ export class GithubTaskTracker implements TaskTracker {
     installationId: string;
     personalToken: string | undefined;
     projectIds: readonly string[];
+    fieldMapping: GithubFieldMapping;
   }): Promise<TrackerSnapshot> {
-    const { installationId, personalToken, projectIds } = props;
+    const { installationId, personalToken, projectIds, fieldMapping } = props;
     const budgets = new GithubReadBudgets();
     const installation = budgets.installation.meter(
       await this.graphql.forInstallation(installationId),
     );
-    const { projects, truncated, pages } =
+    const token =
       personalToken === undefined
+        ? undefined
+        : budgets.token.meter(this.tokenGraphql.forToken(personalToken));
+    const { projects, truncated, pages } =
+      token === undefined
         ? await GithubTaskTracker.organisationProjects({
             installation,
             projectIds,
           })
-        : await this.personalProjects({
+        : await GithubTaskTracker.personalProjects({
             installation,
-            token: personalToken,
-            budgets,
+            token,
             projectIds,
           });
     const read: ReadEpics = {
@@ -159,8 +169,10 @@ export class GithubTaskTracker implements TaskTracker {
       );
     }
 
-    const { tickets, activity } = await new GithubTicketDetails({
-      graphql: installation,
+    const details = await GithubTaskTracker.ticketDetails({
+      installation,
+      token,
+      fieldMapping,
     }).read(read.found);
 
     return {
@@ -171,21 +183,36 @@ export class GithubTaskTracker implements TaskTracker {
         }),
       ),
       epics: [...read.epics.values()],
-      tickets,
-      activity,
+      tickets: details.tickets,
+      activity: details.activity,
       truncated: read.truncated,
       ...budgets.report(),
     };
   }
 
-  private async personalProjects(props: {
+  /** A personal account, read with a token, takes its tickets' mapped values through it. */
+  private static ticketDetails(props: {
     installation: GraphqlCall;
-    token: string;
-    budgets: GithubReadBudgets;
+    token: GraphqlCall | undefined;
+    fieldMapping: GithubFieldMapping;
+  }): GithubTicketDetails {
+    const { installation, token, fieldMapping } = props;
+    return new GithubTicketDetails({
+      graphql: installation,
+      fieldMapping,
+      personalFields:
+        token === undefined
+          ? undefined
+          : new PersonalGithubTicketFields({ token, fieldMapping }),
+    });
+  }
+
+  private static async personalProjects(props: {
+    installation: GraphqlCall;
+    token: GraphqlCall;
     projectIds: readonly string[];
   }): Promise<ProjectList> {
-    const { budgets, projectIds } = props;
-    const token = budgets.token.meter(this.tokenGraphql.forToken(props.token));
+    const { token, projectIds } = props;
     const pages = new PersonalGithubEpicPages({
       token,
       installation: props.installation,
@@ -302,9 +329,15 @@ export class GithubTaskTracker implements TaskTracker {
     project: GithubProject;
   }): void {
     const { read, issue } = props;
-    const projectId = props.project.id;
+    const { id: projectId, ownerLogin } = props.project;
     for (const [position, node] of issue.subIssues.nodes.entries()) {
-      read.found.set(node.id, { node, epicId: issue.id, position, projectId });
+      read.found.set(node.id, {
+        node,
+        epicId: issue.id,
+        position,
+        projectId,
+        ownerLogin,
+      });
     }
     if (issue.subIssues.totalCount > issue.subIssues.nodes.length) {
       read.truncated = true;

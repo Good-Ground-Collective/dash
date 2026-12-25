@@ -65,7 +65,7 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubRecordReader', () => {
     const [owned, guest] = (['owned', 'guest'] as const).map((kind) =>
       GithubFeedAssembly.assemble(
         connections.filter((connection) => connection.kind === kind),
-        { readerUserId: adaId },
+        { readerUserId: adaId, readerLogin: 'ada' },
       ),
     );
 

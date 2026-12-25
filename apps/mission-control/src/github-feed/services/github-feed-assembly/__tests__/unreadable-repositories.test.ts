@@ -54,7 +54,7 @@ describe('UnreadableRepositories', () => {
   it('lists a repository a connection could not read, with the reason and the connection', () => {
     const feed = GithubFeedAssembly.assemble(
       [UnreadableConnections.read({ connectionId: guestId, kind: 'guest' })],
-      { readerUserId: adaId },
+      { readerUserId: adaId, readerLogin: 'ada' },
     );
 
     expect(feed.unreadableRepositories).toEqual([
@@ -75,7 +75,7 @@ describe('UnreadableRepositories', () => {
         Reads.read(),
         UnreadableConnections.read({ connectionId: guestId, kind: 'guest' }),
       ],
-      { readerUserId: adaId },
+      { readerUserId: adaId, readerLogin: 'ada' },
     );
 
     expect(feed.unreadableRepositories).toEqual([]);
@@ -83,8 +83,10 @@ describe('UnreadableRepositories', () => {
 
   it('lists nothing when every repository was read', () => {
     expect(
-      GithubFeedAssembly.assemble([Reads.read()], { readerUserId: adaId })
-        .unreadableRepositories,
+      GithubFeedAssembly.assemble([Reads.read()], {
+        readerUserId: adaId,
+        readerLogin: 'ada',
+      }).unreadableRepositories,
     ).toEqual([]);
   });
 
@@ -98,7 +100,7 @@ describe('UnreadableRepositories', () => {
             'Dash reads at most 30 repositories per sync for acme; 4 more matched your watch rules.',
         }),
       ],
-      { readerUserId: adaId },
+      { readerUserId: adaId, readerLogin: 'ada' },
     );
 
     expect(feed.connections[0]?.defaultBranchNotice).toContain('4 more');

@@ -237,6 +237,19 @@ test('an installation without the permission shows every action disabled with th
   }
 });
 
+test('a person with no linked GitHub account has every action disabled with the reason', async () => {
+  await review.scenario('login-not-linked');
+  await review.open(reviewRequest);
+
+  for (const name of ['Approve', 'Request changes', 'Comment']) {
+    const button = review.bar().getByRole('button', { name });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAccessibleDescription(
+      'No GitHub account linked.',
+    );
+  }
+});
+
 test('review state that could not be read disables the actions with a visible reason', async () => {
   await review.scenario('unavailable');
   await review.open(reviewRequest);

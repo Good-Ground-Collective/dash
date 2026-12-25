@@ -6,6 +6,7 @@ import {
   type NeedsYouItemRepository,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
+import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import {
   DrizzleMajorBreakDecisionRepository,
@@ -74,6 +75,7 @@ export class NeedsYouDiagnosticsModule implements HttpModule {
       decisions: new DrizzleMajorBreakDecisionRepository({ database }),
       github: new RecordedGithubWorkCounts({
         reader: new DrizzleGithubRecordReader({ database }),
+        linkedAccounts: new DrizzleLinkedAccountRepository({ database }),
       }),
       orphans: new DrizzleObjectiveOrphanRepository({ database }),
       identity: props.identity,

@@ -1,3 +1,5 @@
+import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
+
 /** The person who made a connection hasn't linked their GitHub account, so Dash can't tell whose work to read. */
 export class ViewerNotLinkedError extends Error {
   override name = 'ViewerNotLinkedError';
@@ -123,6 +125,17 @@ export class PullRequestSignInRequiredError extends Error {
 
   constructor() {
     super('Sign in to Dash as a person to read a pull request.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. A review is the person's own act, so Dash needs to know which GitHub account is theirs. A 403, because the web reads a 401 as signed out. */
+export class GithubLoginNotLinkedError extends Error {
+  override name = 'GithubLoginNotLinkedError';
+  readonly statusCode = 403;
+  readonly code = 'GITHUB_LOGIN_NOT_LINKED';
+
+  constructor() {
+    super(PullReviewPermissionWording.loginNotLinked());
   }
 }
 

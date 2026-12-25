@@ -68,7 +68,40 @@ describe('githubTrackerQueries cost', () => {
       /blockedBy\(first:\s*20\)\s*\{\s*nodes\s*\{\s*id\s*\}\s*\}/,
     );
   });
+});
 
+describe('githubTrackerQueries mapped field cost', () => {
+  it('prices a full batch of ticket details with the mapped fields at the same 6 points', () => {
+    const ids = Array.from(
+      { length: ticketDetailsBatchSize },
+      (_, index) => `I_${String(index)}`,
+    );
+
+    expect(
+      GithubQueryCost.of({
+        document: githubTrackerQueries.mappedTicketDetails,
+        variables: { ids },
+      }),
+    ).toBe(6);
+    expect(githubTrackerQueries.mappedTicketDetails).toContain(
+      'fieldValueByName(name: $priorityField)',
+    );
+    expect(githubTrackerQueries.mappedTicketDetails).toContain(
+      'fieldValueByName(name: $dueField)',
+    );
+  });
+
+  it('prices a page of a personal account’s mapped values at 1 point', () => {
+    expect(
+      GithubQueryCost.of({
+        document: githubTrackerQueries.projectTicketFields,
+        variables: { first: 100 },
+      }),
+    ).toBe(1);
+  });
+});
+
+describe('githubTrackerQueries other cost', () => {
   it('prices one Project’s fields at 1 point', () => {
     expect(
       GithubQueryCost.of({
