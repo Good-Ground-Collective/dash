@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 
 import {
@@ -9,6 +8,7 @@ import {
 import type { ArtifactsDatabase } from '#src/artifacts/__tests__/support/artifacts-database.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const own = artifactPrincipals.owner;
 const colleague = artifactPrincipals.colleague;

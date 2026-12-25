@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
@@ -13,6 +12,7 @@ import {
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
 import { objectiveActivitySchema } from '#src/objectives/contracts/objective-activity.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const record = {
   state: 'open',

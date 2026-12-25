@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
@@ -12,6 +11,7 @@ import type { ArtifactProblem } from '#src/artifacts/contracts/artifact-records.
 import { ArtifactStatusEnvelopes } from '#src/artifacts/services/artifact-status-envelopes/artifact-status-envelopes.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import type { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const inboxArrangementsPropsSchema = z.object({
   served: z.custom<QuestionsHarness>(),

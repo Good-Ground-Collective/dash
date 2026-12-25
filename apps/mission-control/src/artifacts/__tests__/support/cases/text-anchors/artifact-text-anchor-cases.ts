@@ -1,10 +1,10 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 
 import {
   ArtifactFixtures,
   type ArtifactWorld,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const {
   ARTIFACT_ID: artifactId,

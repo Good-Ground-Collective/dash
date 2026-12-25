@@ -19,11 +19,11 @@ import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comm
 import type { ArtifactLibrary } from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
   type ActiveMember,
   SignedInMember,
 } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const artifactLibraryRoutesPropsSchema = z.object({
   library: z.custom<ArtifactLibrary>(),

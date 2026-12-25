@@ -13,11 +13,11 @@ import type { ArtifactCommenting } from '#src/artifacts/services/artifact-commen
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
   type ActiveMember,
   SignedInMember,
 } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const artifactParamsSchema = z.object({ artifactId: z.uuid() });
 

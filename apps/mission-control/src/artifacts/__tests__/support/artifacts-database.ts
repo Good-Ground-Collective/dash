@@ -1,6 +1,3 @@
-import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
-import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
@@ -31,6 +28,9 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const artifactsDatabasePropsSchema = z.object({ url: z.url() });
 

@@ -117,17 +117,13 @@ export class ArtifactMemberDatabaseCases {
 
   private expectEachMemberToldTwice(): void {
     const served = this.running;
-    const told = served.published.map(({ audience }) => audience);
+    const ada = served.personId('ada');
+    const linus = served.personId('linus');
+    const told = served.published.map(({ audience }) =>
+      audience.kind === 'person' ? audience.userId : audience.kind,
+    );
 
-    expect(told).toHaveLength(4);
-    for (const name of ['ada', 'linus'] as const) {
-      const audience = { kind: 'person', userId: served.personId(name) };
-      expect(
-        told.filter(
-          (each) => JSON.stringify(each) === JSON.stringify(audience),
-        ),
-      ).toHaveLength(2);
-    }
+    expect(told.toSorted()).toEqual([ada, ada, linus, linus].toSorted());
   }
 
   /** Registers the cases against the server at `databaseUrl`, skipping them when it is null. */

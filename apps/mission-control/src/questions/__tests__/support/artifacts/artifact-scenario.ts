@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
@@ -11,6 +10,7 @@ import {
 } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactRequests } from '#src/questions/__tests__/support/artifacts/artifact-requests.ts';
 import type { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const artifactScenarioPropsSchema = z.object({
   served: z.custom<QuestionsHarness>(),

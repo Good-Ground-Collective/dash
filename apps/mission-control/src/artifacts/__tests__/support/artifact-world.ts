@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { ArtifactVersionInput } from '#src/artifacts/repositories/artifacts/artifacts.ts';
@@ -11,6 +10,7 @@ import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-ticke
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The name the owner of both agents goes by. */
 export const artifactOwnerName = 'Ada';

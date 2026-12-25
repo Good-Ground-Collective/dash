@@ -1,8 +1,8 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { ArtifactKind } from '#src/artifacts/contracts/artifact-records.ts';
 import type { ArtifactAudience } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import type { ArtifactVersionInput } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Versions the gate tests record, which declare variants `a` and `b` in both widths. */
 export class GateArtifactVersions {

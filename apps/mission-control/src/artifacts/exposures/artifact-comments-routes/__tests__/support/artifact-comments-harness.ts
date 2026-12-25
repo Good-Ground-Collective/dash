@@ -70,12 +70,11 @@ export class ArtifactCommentsHarness {
     this.otherCookie = parsed.otherCookie;
   }
 
-  /** Ada's id. */
   get adaId(): string {
     return this.accounts.personIdOf({ email: 'ada@example.com' });
   }
 
-  /** Linus's id. */
+  /** The id of Ada's colleague in the founding workspace, who owns none of the agents. */
   get linusId(): string {
     return this.accounts.personIdOf({ email: 'linus@example.com' });
   }

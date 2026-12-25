@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 
@@ -7,6 +6,7 @@ import { ArtifactFixtures } from '#src/artifacts/__tests__/support/artifact-worl
 import { ArtifactLibraryTaskCases } from '#src/artifacts/__tests__/support/cases/library/artifact-library-task-cases.ts';
 import { ArtifactLibraryWorkspaceCases } from '#src/artifacts/__tests__/support/cases/library/artifact-library-workspace-cases.ts';
 import { ArtifactWorlds } from '#src/artifacts/__tests__/support/artifact-worlds.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 ArtifactWorlds.behaves('Artifact library', {
   databaseName: 'dash_test_artifact_library',
