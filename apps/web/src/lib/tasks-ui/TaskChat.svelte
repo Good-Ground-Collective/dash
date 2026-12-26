@@ -148,6 +148,7 @@
   class:window={layout === 'window'}
   aria-labelledby={titleId}
   data-part="task-chat"
+  data-chat-layout={layout}
 >
   <h2 id={titleId}>Chat</h2>
 
@@ -249,6 +250,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    scroll-margin-top: calc(var(--shell-sticky-top, 0px) + var(--space-3));
     min-height: max(24rem, calc(100dvh - 17rem - var(--chat-chrome, 0rem)));
     padding: var(--space-4);
     border: var(--border-hairline) solid var(--line);

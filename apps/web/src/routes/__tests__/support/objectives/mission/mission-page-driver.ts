@@ -25,6 +25,11 @@ export class MissionPageDriver {
     return this.page.locator('[data-part="mission-sidebar"]');
   }
 
+  /** The Answer of a waiting decision in the sidebar. */
+  decisionAnswer(): Locator {
+    return this.sidebar().getByRole('button', { name: 'Answer' });
+  }
+
   /** The sidebar's list of waves. */
   waves(): Locator {
     return this.sidebar().getByRole('list', { name: 'Waves' });

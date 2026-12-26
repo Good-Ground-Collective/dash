@@ -41,6 +41,7 @@ export class ChatTranscriptDrawing {
         askedAt,
         status: 'open',
         header: 'Cache',
+        text: 'Where should the cache live?',
         answer: null,
       })),
     }).map((item) => {

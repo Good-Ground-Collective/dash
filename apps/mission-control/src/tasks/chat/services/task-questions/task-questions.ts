@@ -30,6 +30,10 @@ export interface TaskQuestion {
    * The header of the first question of the ask.
    */
   header: string;
+  /**
+   * What the first question of the ask says, as markdown.
+   */
+  text: string;
   closedAt: Date | null;
   /**
    * What was chosen, one entry per question, or `null` when nobody's answer is known.
@@ -101,6 +105,7 @@ export class SessionTaskQuestions implements TaskQuestions {
       askedAt: question.openedAt,
       status: question.status,
       header: question.message.payload.questions[0]?.header ?? '',
+      text: question.message.payload.questions[0]?.question ?? '',
       closedAt: question.closedAt,
       answer,
     };

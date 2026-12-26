@@ -6,11 +6,14 @@
    * panel. Wider, the sidebar sits right of the chat and the panel under it.
    */
   let {
+    jump,
     strip,
     chat,
     sidebar,
     panel,
   }: {
+    /** Leads the column on a narrow screen; it takes no place where it hides itself. */
+    jump?: Snippet | undefined;
     strip?: Snippet | undefined;
     /** `strip` and `chat` come together: a mission with no chat has neither. */
     chat?: Snippet | undefined;
@@ -20,6 +23,7 @@
 </script>
 
 <div class="tab" class:chatting={chat !== undefined} data-part="mission-tab">
+  {@render jump?.()}
   {#if strip !== undefined}
     <div class="strip">{@render strip()}</div>
   {/if}

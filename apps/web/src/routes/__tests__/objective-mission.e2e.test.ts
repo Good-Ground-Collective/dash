@@ -138,8 +138,8 @@ test('a wave boundary question opens from Answer in the question stack and is an
   const callout = region.locator('[data-part="waiting-on-you"]');
   await expect(callout).toContainText('#45');
   await expect(callout).toContainText('Conflict rules for offline edits');
-
-  await callout.getByRole('button', { name: 'Answer' }).click();
+  await expect(callout).not.toContainText('Merge #64 now');
+  await mission.decisionAnswer().click();
 
   await expect(stack.dialog()).toBeVisible();
   await expect(stack.dialog()).toContainText('Merge #64 now');
@@ -156,14 +156,14 @@ test('a wave boundary question opens from Answer in the question stack and is an
   expect(answer?.body.answers[0]?.selected).toEqual(['Merge now']);
 });
 
-test('a mission with nothing of yours waiting has no Answer button', async () => {
+test('a mission with no question of yours waiting has no Answer button', async () => {
   await mission.setQuestions('empty');
   await mission.setMission('waiting');
   await page.goto(epicPath);
 
   const callout = page.locator('[data-part="waiting-on-you"]');
   await expect(callout).toContainText('Conflict rules for offline edits');
-  await expect(callout.getByRole('button', { name: 'Answer' })).toHaveCount(0);
+  await expect(mission.decisionAnswer()).toHaveCount(0);
 });
 
 test('the panel appears and changes on mission.updated without a reload', async () => {
@@ -318,7 +318,7 @@ for (const viewport of [
     await page.setViewportSize(viewport.size);
     await page.goto(epicPath);
     await events.listening();
-    const answer = mission.region().getByRole('button', { name: 'Answer' });
+    const answer = mission.decisionAnswer();
     await expect(answer).toBeVisible();
 
     expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);

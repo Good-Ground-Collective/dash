@@ -4,10 +4,18 @@
     ObjectiveMissionReport,
   } from '#lib/api/objective-missions/objective-mission-contracts.ts';
   import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
+  import { PageStudioDialogSvelte } from '#lib/artifacts/studio/dialog/page-studio-dialog.svelte.ts';
+  import { StudioDialogContext } from '#lib/artifacts/studio/dialog/studio-dialog-context.ts';
+  import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import { MissionDecisions } from '#lib/objectives/mission-chat/mission-decisions.ts';
   import { MissionActivity } from '#lib/objectives/mission/chat/mission-activity.ts';
   import { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
   import { ObjectiveMission as ObjectiveMissionView } from '#lib/objectives/mission/objective-mission.ts';
   import type { ObjectiveDetailProgress } from '#lib/objectives/objective-detail.ts';
+  import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
+  import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
+  import StudioDialog from '#lib/artifacts-ui/studio/StudioDialog.svelte';
+  import MissionDecisionsChip from '#lib/objectives-ui/MissionDecisionsChip.svelte';
   import MissionChatWindow from '#lib/objectives-ui/mission-chat/MissionChatWindow.svelte';
   import MissionSidebar from '#lib/objectives-ui/mission-tab/MissionSidebar.svelte';
   import MissionStatusStrip from '#lib/objectives-ui/mission-tab/MissionStatusStrip.svelte';
@@ -45,6 +53,20 @@
     stopMessage: string | null;
   } = $props();
 
+  const needsYou = getNeedsYouSelection();
+  const closings = getQuestionClosings();
+  const deck = getQuestionDeck();
+  const studioDialog = new PageStudioDialogSvelte({ cards: () => deck.cards });
+  StudioDialogContext.provide(studioDialog);
+
+  let decisions = $derived(
+    new MissionDecisions({
+      questions: task?.status === 'loaded' ? [...task.task.questions] : [],
+      asked: [...needsYou.current.questions],
+      sessionId: report?.sessionId ?? null,
+      closings,
+    }).waiting,
+  );
   let waves = $derived(
     report === null
       ? []
@@ -65,6 +87,10 @@
   );
 </script>
 
+{#snippet jump()}
+  <MissionDecisionsChip count={decisions.length} />
+{/snippet}
+
 {#snippet strip()}
   {#if facts !== null}
     <MissionStatusStrip {facts} {activity} />
@@ -84,13 +110,16 @@
 {/snippet}
 
 <MissionTabLayout
+  {jump}
   strip={chat === null ? undefined : strip}
   chat={chat === null ? undefined : chatWindow}
 >
   {#snippet sidebar()}
-    <MissionSidebar {progress} {waves} {facts} />
+    <MissionSidebar {progress} {decisions} {waves} {facts} />
   {/snippet}
   {#snippet panel()}
     <ObjectiveMission {report} {chat} {initiative} {epic} {stopMessage} />
   {/snippet}
 </MissionTabLayout>
+
+<StudioDialog dialog={studioDialog} />

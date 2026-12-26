@@ -183,7 +183,7 @@ test('the sidebar and strip tell who runs the mission', async () => {
     (chat?.x ?? 0) + (chat?.width ?? 0),
   );
   const headings = mission.sidebar().getByRole('heading', { level: 2 });
-  await expect(headings).toHaveText(['Waves', 'This mission']);
+  await expect(headings).toHaveText(['Decisions', 'Waves', 'This mission']);
 });
 
 test('the strip follows the chat: the tool step, then Waiting, then Paused', async () => {

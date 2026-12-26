@@ -11,7 +11,6 @@ import type {
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { AgentWording } from '#lib/agents/agent-wording.ts';
 import { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
-import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import type {
   BucketedItem,
   MissionBucket,
@@ -76,7 +75,6 @@ export class ObjectiveMission {
   readonly epicOrder: MissionEpicRow[];
   readonly harness: string;
   readonly session: string;
-  readonly sessionId: string;
   readonly receivedAt: Date;
   /** The waves on show: the current epic's beside an Epic order, else every item's. */
   readonly waves: MissionWave[];
@@ -123,7 +121,6 @@ export class ObjectiveMission {
         : [];
     this.harness = AgentWording.harnessLabel(report.harness);
     this.session = MissionWording.shortSession(report.sessionId);
-    this.sessionId = report.sessionId;
     this.receivedAt = report.receivedAt;
     this.waves =
       this.epicOrder.length > 0
@@ -172,13 +169,6 @@ export class ObjectiveMission {
 
   get pausedAt(): MissionChatFacts['pausedAt'] {
     return this.chatFacts.pausedAt;
-  }
-
-  /** The open question the viewer holds from the session running this mission, the one an Answer button opens. */
-  openQuestion(questions: readonly OpenQuestion[]): OpenQuestion | null {
-    return (
-      questions.find(({ item }) => item.sessionId === this.sessionId) ?? null
-    );
   }
 
   private static stateOf(

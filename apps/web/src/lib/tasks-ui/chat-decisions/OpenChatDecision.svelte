@@ -8,6 +8,7 @@
     type ArtifactVariantRef,
   } from '#lib/artifacts/artifact-variant-choices.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import { PageQuestionArtifactOpener } from '#lib/artifacts/studio/dialog/question-artifact-opener.ts';
   import { StudioDialogContext } from '#lib/artifacts/studio/dialog/studio-dialog-context.ts';
   import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
@@ -43,7 +44,11 @@
 
   const sender = getQuestionSender();
   const sheet = getArtifactSheet();
-  const dialog = StudioDialogContext.find();
+  const opener = new PageQuestionArtifactOpener({
+    dialog: StudioDialogContext.find(),
+    sheet,
+    visit: (href) => void goto(href),
+  });
   const phone = new MediaQuery('width < 40rem', false);
   let now = $state(new Date());
 
@@ -65,15 +70,11 @@
     trigger: HTMLElement,
   ): void {
     if (variant === null) return;
-    const { questionId } = card.ask;
-    if (StudioRoutes.opensStudio({ phone: phone.current })) {
-      if (dialog?.open({ questionId, ...variant }, trigger) === true) return;
-      void goto(
-        StudioRoutes.href({ questionId, artifactId: variant.artifactId }),
-      );
-      return;
-    }
-    sheet.open({ questionId, ...variant }, trigger);
+    opener.open({
+      request: { questionId: card.ask.questionId, ...variant },
+      trigger,
+      phone: phone.current,
+    });
   }
 
   function openBestArtifact(trigger: HTMLElement): void {
