@@ -205,6 +205,36 @@ export class TaskBenchCannotChatError extends Error {
   }
 }
 
+/**
+ * An edit named a line of the chat that is not a message the person sent. Fastify answers with
+ * `statusCode` and `code`.
+ */
+export class TaskMessageNotFoundError extends Error {
+  override name = 'TaskMessageNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'TASK_MESSAGE_NOT_FOUND';
+
+  constructor(props: { taskId: string; seq: number }) {
+    super(`Line ${props.seq} of task “${props.taskId}” is not your message.`);
+  }
+}
+
+/**
+ * An edit was asked of a message the bench had already fetched. Fastify answers with `statusCode`
+ * and `code`.
+ */
+export class TaskMessageAlreadyTakenError extends Error {
+  override name = 'TaskMessageAlreadyTakenError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_MESSAGE_ALREADY_TAKEN';
+
+  constructor(props: { taskId: string; seq: number }) {
+    super(
+      `Message ${props.seq} of task “${props.taskId}” has already been taken by the bench.`,
+    );
+  }
+}
+
 /** A chat call was made on a task that is not a chat. Fastify answers with `statusCode` and `code`. */
 export class TaskNotChatError extends Error {
   override name = 'TaskNotChatError';
