@@ -13,7 +13,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const agentId = '00000000-0000-4000-8000-0000000000a3';
 const asked = {
-  ownerUserId: taskIds.ada,
+  readerUserId: taskIds.ada,
   workspaceId: foundingWorkspaceId,
   objectiveId: MissionFixtures.ASKED.objectiveId,
 };
@@ -138,14 +138,14 @@ describe('StoredMissionChats with several missions or none', () => {
     await expect(chats.forObjective(asked)).resolves.toMatchObject(later);
   });
 
-  it('answers null for no mission and for another person’s', async () => {
+  it('answers a colleague, and null for no mission or another objective', async () => {
     await expect(chats.forObjective(asked)).resolves.toBeNull();
 
-    await Missions.start();
+    const started = await Missions.start();
 
     await expect(
-      chats.forObjective({ ...asked, ownerUserId: taskIds.grace }),
-    ).resolves.toBeNull();
+      chats.forObjective({ ...asked, readerUserId: taskIds.grace }),
+    ).resolves.toMatchObject(started);
     await expect(
       chats.forObjective({ ...asked, objectiveId: 'I_other' }),
     ).resolves.toBeNull();

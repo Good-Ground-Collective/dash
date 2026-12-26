@@ -17,7 +17,7 @@ import {
 
 /** Everything the images part of tasks adds to the tasks module, built over one database and one object store. */
 export interface TaskImagesModule {
-  /** The owner's side: uploading an image and checking the ones a message names. */
+  /** A member's side: uploading an image and checking the ones a message names. */
   images: OwnedTaskImages;
   /** The bench's side: reading an image under the task's claim. */
   benchImages: BenchTaskImages;

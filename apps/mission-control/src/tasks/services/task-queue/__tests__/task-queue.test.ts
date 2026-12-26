@@ -11,10 +11,8 @@ import {
   TaskBenchCannotChatError,
   TaskIsMissionError,
   TaskNoBenchError,
-  TaskNotFoundError,
   TaskNotRetryableError,
   ThreadIsMissionError,
-  ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -32,20 +30,23 @@ const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
 const question = 'Which queue suits a long run?';
 
 describe('OwnedTaskQueue bench ownership', () => {
-  it('answers "bench not found" for a bench the person does not own, on every call that names one', async () => {
+  it('answers "bench not found" for a bench of another workspace, on every call that names one', async () => {
+    services = new TaskServicesWorld({
+      benchesElsewhere: new Set([taskIds.graceBench]),
+    });
+    services.startClock();
     const { thread } = await services.queue.create({
       ...asAda,
       question,
       benchId: taskIds.deskBench,
     });
     const failed = await services.ended({ outcome: 'failed' });
-    const foreign = taskIds.graceBench;
 
     await expect(
       services.queue.create({
         ...asAda,
         question,
-        benchId: foreign,
+        benchId: taskIds.graceBench,
       }),
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
@@ -53,14 +54,14 @@ describe('OwnedTaskQueue bench ownership', () => {
         ...asAda,
         threadId: thread.id,
         question,
-        benchId: foreign,
+        benchId: taskIds.graceBench,
       }),
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
       services.queue.retry({
         ...asAda,
         taskId: failed.id,
-        benchId: foreign,
+        benchId: taskIds.graceBench,
       }),
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
@@ -70,36 +71,6 @@ describe('OwnedTaskQueue bench ownership', () => {
         benchId: '00000000-0000-4000-8000-0000000000aa',
       }),
     ).rejects.toThrow(BenchNotFoundError);
-  });
-});
-
-describe('OwnedTaskQueue another person’s records', () => {
-  it('answers "not found" for another person’s thread and task', async () => {
-    const task = await services.asked();
-    const grace = {
-      ownerUserId: taskIds.grace,
-      workspaceId: foundingWorkspaceId,
-      benchId: taskIds.graceBench,
-    };
-
-    await expect(
-      services.queue.followUp({ ...grace, threadId: task.threadId, question }),
-    ).rejects.toThrow(ThreadNotFoundError);
-    await expect(
-      services.queue.markAnswered({
-        ...grace,
-        threadId: task.threadId,
-      }),
-    ).rejects.toThrow(ThreadNotFoundError);
-    await expect(
-      services.queue.cancel({
-        ownerUserId: grace.ownerUserId,
-        taskId: task.id,
-      }),
-    ).rejects.toThrow(TaskNotFoundError);
-    await expect(
-      services.queue.retry({ ...grace, taskId: task.id }),
-    ).rejects.toThrow(TaskNotFoundError);
   });
 });
 
@@ -184,7 +155,11 @@ describe('OwnedTaskQueue retries', () => {
 
   it('retries a cancelled task', async () => {
     const queued = await services.asked();
-    await services.queue.cancel({ ownerUserId: ada, taskId: queued.id });
+    await services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: queued.id,
+    });
 
     const retried = await services.queue.retry({
       ...asAda,
@@ -202,7 +177,11 @@ describe('OwnedTaskQueue missions', () => {
       mission: MissionFixtures.ASKED,
     });
     const { id: taskId, threadId } = mission;
-    await services.queue.cancel({ ownerUserId: ada, taskId });
+    await services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId,
+    });
     const held = async () =>
       (await services.world.tasks.listForThread(threadId)).map(({ id }) => id);
 
@@ -232,7 +211,11 @@ describe('OwnedTaskQueue announcements', () => {
       benchId: taskIds.deskBench,
     });
 
-    await services.queue.cancel({ ownerUserId: ada, taskId: task.id });
+    await services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    });
     await services.queue.markAnswered({
       ...asAda,
       threadId: thread.id,
@@ -325,7 +308,8 @@ describe('OwnedTaskQueue chats', () => {
     });
 
     const cancelled = await services.queue.cancel({
-      ownerUserId: ada,
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
     });
 

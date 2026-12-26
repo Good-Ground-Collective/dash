@@ -66,6 +66,7 @@ export class BenchChatHarness {
     sendNow?: boolean;
   }): Promise<void> {
     await this.harness.world.chatMessages.recordOwnerMessage({
+      authorUserId: this.harness.ownerUserId,
       taskId: props.taskId,
       text: props.text,
       imageIds: [],

@@ -51,16 +51,17 @@ describe('POST /objectives/:id/mission/start', () => {
 
   it('runs a GitHub initiative and a Jira epic by their own ids', async () => {
     const initiative = await missions.begin({}, taskObjectives.initiative);
-    await missions.harness.world.benchSettings.put(
-      missions.harness.ownerId(),
-      missions.deskId,
-      {
+    await missions.harness.world.benchSettings.put({
+      updatedBy: missions.harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+      benchId: missions.deskId,
+      settings: {
         taskTimeLimitMinutes: 60,
         chatSilenceLimitMinutes: 60,
         chatIdleTimeoutMinutes: 10,
         maxSlots: 4,
       },
-    );
+    });
     const jira = await missions.begin({}, taskObjectives.jiraEpic);
 
     for (const [answer, scope] of [

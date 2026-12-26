@@ -38,6 +38,7 @@ describe('POST /objectives/:id/mission/stop beside another member’s mission ta
         tasks: world.tasks,
         controls: world.missionRunControls,
         chatTasks: world.chatTasks,
+        workspaces: world.workspaces,
         announcements: new ThreadedTaskAnnouncements({
           threads: world.threads,
           changes: new ListenedTaskChanges(),
@@ -114,6 +115,7 @@ describe.each([
           taskId,
           requestedAt: new Date('2026-03-01T10:00:00.000Z'),
         }),
+        stopInWorkspace: async () => null,
       },
     });
     await go();
@@ -122,5 +124,85 @@ describe.each([
 
     expect(response.statusCode).toBe(202);
     expect(MissionsHarness.stopOf(response).id).toBe(taskId);
+  });
+});
+
+/** A mission Grace started on the tracked epic, and the stop routes over the task world that holds it. */
+class ColleaguesMission {
+  static async start(changes: { workspaceId?: string } = {}) {
+    const world = new InMemoryTaskWorld();
+    if (changes.workspaceId !== undefined) {
+      await world.moveBench({
+        benchId: taskIds.graceBench,
+        workspaceId: changes.workspaceId,
+      });
+    }
+    const mission = await TaskQueueing.queue(world, {
+      kind: 'chat',
+      ownerUserId: taskIds.grace,
+      benchId: taskIds.graceBench,
+      mission: {
+        objectiveId: 'epicNode',
+        scopeKind: 'epic',
+        scopeId: '662',
+        settings: {
+          trustedLogins: ['octocat'],
+          baseBranch: 'main',
+          ticketsInFlight: 1,
+        },
+      },
+      ...changes,
+    });
+    served = await MissionsHarness.start({
+      missionTasks: new StoredMissionRunControls({
+        tasks: world.tasks,
+        controls: world.missionRunControls,
+        chatTasks: world.chatTasks,
+        workspaces: world.workspaces,
+        announcements: new ThreadedTaskAnnouncements({
+          threads: world.threads,
+          changes: new ListenedTaskChanges(),
+        }),
+      }),
+    });
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [
+        {
+          nodeId: 'epicNode',
+          url: 'https://github.com/example/widgets/issues/662',
+        },
+      ],
+    });
+    const stored = () =>
+      world.tasks.find({
+        workspaceId: mission.workspaceId,
+        taskId: mission.id,
+      });
+    return { mission, stored };
+  }
+}
+
+describe('POST /objectives/:id/mission/stop on a colleague’s mission', () => {
+  it('stops the workspace’s open mission, whoever started it', async () => {
+    const { mission, stored } = await ColleaguesMission.start();
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response).id).toBe(mission.id);
+    await expect(stored()).resolves.toMatchObject({ state: 'cancelled' });
+    expect(served.stops.all()).toEqual([]);
+  });
+
+  it('leaves another workspace’s mission on the same objective id', async () => {
+    const { mission, stored } = await ColleaguesMission.start({
+      workspaceId: taskIds.otherWorkspace,
+    });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(404);
+    await expect(stored()).resolves.toEqual(mission);
   });
 });

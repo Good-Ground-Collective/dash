@@ -39,11 +39,11 @@ export class AgentBenchCheck implements MissionReadinessCheck {
   }
 
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
-    const owned = await this.benches.list({
+    const benches = await this.benches.list({
       ownerUserId: mission.ownerUserId,
       workspaceId: mission.workspaceId,
     });
-    const benchId = await this.routedBenchId(mission, owned);
+    const benchId = await this.routedBenchId(mission, benches);
     if (benchId === null) {
       return {
         status: 'fail',
@@ -51,9 +51,9 @@ export class AgentBenchCheck implements MissionReadinessCheck {
           'No bench is chosen and neither the agent nor you have a default bench.',
       };
     }
-    const bench = owned.find((candidate) => candidate.benchId === benchId);
+    const bench = benches.find((candidate) => candidate.benchId === benchId);
     if (bench === undefined) {
-      return { status: 'fail', detail: 'That bench is not one of yours.' };
+      return { status: 'fail', detail: 'That bench is not in this workspace.' };
     }
 
     const problem =
@@ -72,11 +72,11 @@ export class AgentBenchCheck implements MissionReadinessCheck {
 
   /**
    * The bench task routing would queue to: the chosen one, else the agent's default, else the
-   * person's default when it is one of `owned`.
+   * person's default when it is one of `benches`.
    */
   private async routedBenchId(
     mission: ProposedMission,
-    owned: readonly TaskBenchView[],
+    benches: readonly TaskBenchView[],
   ): Promise<string | null> {
     const named =
       mission.benchId ??
@@ -84,9 +84,9 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     if (named !== undefined) {
       return named;
     }
-    const settings = await this.settings.get(mission.ownerUserId);
+    const settings = await this.settings.get(mission);
     return (
-      owned.find((bench) => bench.benchId === settings?.defaultBenchId)
+      benches.find((bench) => bench.benchId === settings?.defaultBenchId)
         ?.benchId ?? null
     );
   }

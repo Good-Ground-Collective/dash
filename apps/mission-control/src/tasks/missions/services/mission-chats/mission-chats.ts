@@ -23,7 +23,7 @@ export class StoredMissionChats implements MissionChats {
   }
 
   async forObjective(props: {
-    ownerUserId: string;
+    readerUserId: string;
     workspaceId: string;
     objectiveId: string;
   }): Promise<MissionChat | null> {

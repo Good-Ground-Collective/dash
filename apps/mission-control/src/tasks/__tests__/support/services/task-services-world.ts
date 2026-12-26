@@ -52,6 +52,10 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const taskServicesWorldPropsSchema = z.object({
   unpairedBenches: z.custom<ReadonlySet<string>>().optional(),
+  benchesElsewhere: z
+    .custom<ReadonlySet<string>>()
+    .optional()
+    .describe('Benches that belong to another workspace.'),
 });
 
 /** The task services over the in-memory repositories, a `Date` that `startClock()` fakes from `taskEpoch` until the test calls `vi.useRealTimers()`, and a listener that records what it hears. */
@@ -87,6 +91,7 @@ export class TaskServicesWorld {
     const parsed = taskServicesWorldPropsSchema.parse(props);
     this.principals = new TaskBenchPrincipals({
       unpaired: parsed.unpairedBenches,
+      elsewhere: parsed.benchesElsewhere,
     });
     const { principals, changes } = this;
     changes.listen(this.heard);
@@ -111,6 +116,7 @@ export class TaskServicesWorld {
       }),
       capabilities: this.capableBenches,
       agents: this.agents,
+      workspaces: this.world.workspaces,
     });
     this.benchQueue = this.benchQueueOver(announcements);
     this.chats = new StoredOwnedTaskChats({
@@ -122,6 +128,7 @@ export class TaskServicesWorld {
       events: this.chatEvents,
       questions: new SessionTaskQuestions({ questions: this.questions }),
       images: this.images.owned,
+      workspaces: this.world.workspaces,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,

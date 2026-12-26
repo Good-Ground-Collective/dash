@@ -45,12 +45,12 @@ export interface MissionTaskRepository {
    */
   start(mission: NewMission): Promise<MissionTaskStart>;
   /**
-   * The owner's unended mission in the workspace on the objective, else the one that ended last,
-   * else `null`.
+   * The workspace's unended mission on the objective, the reader's own first when there are
+   * several, which is the one their stop reaches, else the one that ended last, else `null`.
    */
   latestForObjective(props: {
     workspaceId: string;
-    ownerUserId: string;
+    readerUserId: string;
     objectiveId: string;
   }): Promise<Task | null>;
 }
@@ -82,7 +82,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
 
   async latestForObjective(props: {
     workspaceId: string;
-    ownerUserId: string;
+    readerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
     const [row] = await this.database.orm
@@ -91,12 +91,14 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
       .where(
         and(
           eq(taskTable.workspaceId, props.workspaceId),
-          eq(taskTable.ownerUserId, props.ownerUserId),
           eq(taskTable.missionObjectiveId, props.objectiveId),
         ),
       )
       .orderBy(
         desc(inArray(taskTable.state, openTaskStates)),
+        desc(
+          sql`${inArray(taskTable.state, openTaskStates)} and ${eq(taskTable.ownerUserId, props.readerUserId)}`,
+        ),
         sql`${taskTable.endedAt} desc nulls last`,
         desc(taskTable.queuedAt),
       )

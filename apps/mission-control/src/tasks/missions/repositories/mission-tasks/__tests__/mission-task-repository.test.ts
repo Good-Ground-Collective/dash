@@ -201,7 +201,7 @@ describe.skipIf(databaseUrl === null)('The latest mission', () => {
 
   const asked = {
     workspaceId: foundingWorkspaceId,
-    ownerUserId: taskIds.ada,
+    readerUserId: taskIds.ada,
     objectiveId: MissionFixtures.ASKED.objectiveId,
   };
 
@@ -222,12 +222,12 @@ describe.skipIf(databaseUrl === null)('The latest mission', () => {
     });
   });
 
-  it('is never another person’s, workspace’s or objective’s', async () => {
-    await LatestMissions.start(missions);
+  it('is a colleague’s too, never another workspace’s or objective’s', async () => {
+    const started = await LatestMissions.start(missions);
 
     await expect(
-      missions.latestForObjective({ ...asked, ownerUserId: taskIds.grace }),
-    ).resolves.toBeNull();
+      missions.latestForObjective({ ...asked, readerUserId: taskIds.grace }),
+    ).resolves.toMatchObject({ id: started });
     await expect(
       missions.latestForObjective({
         ...asked,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
@@ -211,14 +212,11 @@ describe('mission control refusals', () => {
     expect(answer.body).toMatchObject({ code: 'TASK_ENDED' });
   });
 
-  it.each(controls)('%s is the owner’s alone', async (name) => {
+  it.each(controls)('%s is refused to another workspace', async (name) => {
     const taskId = await ControlledMission.start();
+    const { cookie } = await HarnessPeople.outsider(started.harness);
 
-    const other = await ControlledMission.control(
-      name,
-      taskId,
-      started.harness.otherCookie,
-    );
+    const other = await ControlledMission.control(name, taskId, cookie);
     const anonymous = await ControlledMission.control(name, taskId, null);
 
     expect(other.statusCode).toBe(404);

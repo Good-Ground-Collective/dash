@@ -33,6 +33,7 @@ export class ChatMessageCases {
       const other = await ChatMessageCases.chat(world());
       const first = (
         await world().chatMessages.recordOwnerMessage({
+          authorUserId: taskIds.ada,
           taskId: chat.id,
           text: 'One',
           imageIds: [],
@@ -42,6 +43,7 @@ export class ChatMessageCases {
       ).message;
       const second = (
         await world().chatMessages.recordOwnerMessage({
+          authorUserId: taskIds.ada,
           taskId: chat.id,
           text: 'Two',
           imageIds: ['image-1'],
@@ -97,6 +99,7 @@ export class ChatMessageCases {
       });
 
       const recorded = await world().chatMessages.recordOwnerMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: ['image-1'],
@@ -125,6 +128,7 @@ export class ChatMessageCases {
     it('keeps no message of a chat once its owner is deleted', async () => {
       const chat = await ChatMessageCases.chat(world());
       await world().chatMessages.recordOwnerMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: [],
@@ -143,6 +147,7 @@ export class ChatMessageCases {
     props: { taskId: string; text: string; sendNow: boolean },
   ) {
     const recorded = await world.chatMessages.recordOwnerMessage({
+      authorUserId: taskIds.ada,
       ...props,
       imageIds: [],
       now: TaskFixtures.after(1),

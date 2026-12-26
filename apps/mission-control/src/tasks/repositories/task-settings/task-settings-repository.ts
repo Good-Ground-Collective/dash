@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -12,13 +12,17 @@ const drizzleTaskSettingsRepositoryPropsSchema = z.object({
 });
 
 export interface TaskSettingsRepository {
-  /** The owner's settings, or `null` for an owner who never chose. */
-  get(ownerUserId: string): Promise<TaskSettings | null>;
-  /** Stores the owner's default bench, or none, replacing the choice before. Throws `TaskOwnershipError` and stores nothing when the bench is not the owner's. */
-  put(
-    ownerUserId: string,
-    defaultBenchId: string | null,
-  ): Promise<TaskSettings>;
+  /** What the person chose in the workspace, or `null` when they never chose there. */
+  get(props: {
+    ownerUserId: string;
+    workspaceId: string;
+  }): Promise<TaskSettings | null>;
+  /** Stores the person's default bench in the workspace, or none, replacing their choice there. Throws `TaskOwnershipError` and stores nothing when the bench is not of the workspace. */
+  put(props: {
+    ownerUserId: string;
+    workspaceId: string;
+    defaultBenchId: string | null;
+  }): Promise<TaskSettings>;
 }
 
 export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
@@ -29,23 +33,33 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
       drizzleTaskSettingsRepositoryPropsSchema.parse(props).database;
   }
 
-  async get(ownerUserId: string): Promise<TaskSettings | null> {
+  async get(props: {
+    ownerUserId: string;
+    workspaceId: string;
+  }): Promise<TaskSettings | null> {
     const [row] = await this.database.orm
       .select()
       .from(taskSettingsTable)
-      .where(eq(taskSettingsTable.ownerUserId, ownerUserId));
+      .where(
+        and(
+          eq(taskSettingsTable.ownerUserId, props.ownerUserId),
+          eq(taskSettingsTable.workspaceId, props.workspaceId),
+        ),
+      );
     return row ?? null;
   }
 
-  async put(
-    ownerUserId: string,
-    defaultBenchId: string | null,
-  ): Promise<TaskSettings> {
+  async put(props: {
+    ownerUserId: string;
+    workspaceId: string;
+    defaultBenchId: string | null;
+  }): Promise<TaskSettings> {
+    const { ownerUserId, workspaceId, defaultBenchId } = props;
     if (
       defaultBenchId !== null &&
-      !(await BenchOwnership.isPairedBy({
+      !(await BenchOwnership.owns({
         database: this.database,
-        ownerUserId,
+        workspaceId,
         benchId: defaultBenchId,
       }))
     ) {
@@ -54,9 +68,9 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
 
     const [row] = await this.database.orm
       .insert(taskSettingsTable)
-      .values({ ownerUserId, defaultBenchId })
+      .values({ ownerUserId, workspaceId, defaultBenchId })
       .onConflictDoUpdate({
-        target: taskSettingsTable.ownerUserId,
+        target: [taskSettingsTable.ownerUserId, taskSettingsTable.workspaceId],
         set: { defaultBenchId, updatedAt: sql`now()` },
       })
       .returning();

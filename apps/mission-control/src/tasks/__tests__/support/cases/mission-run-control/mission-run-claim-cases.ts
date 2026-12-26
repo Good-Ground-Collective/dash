@@ -152,6 +152,7 @@ export class MissionRunClaimCases {
 
   private static async say(world: TaskWorld, task: Task): Promise<string> {
     const { message } = await world.chatMessages.recordOwnerMessage({
+      authorUserId: taskIds.ada,
       taskId: task.id,
       text: 'Before you start',
       imageIds: [],

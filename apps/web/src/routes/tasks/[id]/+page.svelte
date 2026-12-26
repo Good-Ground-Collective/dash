@@ -21,10 +21,18 @@
 
   const liveEvents = getLiveEventStream();
 
+  /** The thread the page shows, or `null` while it failed to load. */
+  function openThreadId(): string | null {
+    return data.thread.status === 'loaded' ? data.thread.thread.id : null;
+  }
+
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
-      definitions: [TasksLiveEvents.UPDATED, TasksLiveEvents.THREAD_UPDATED],
+      definitions: [
+        TasksLiveEvents.updatedIn(openThreadId),
+        TasksLiveEvents.threadChangedIn(openThreadId),
+      ],
       refresh: () => TaskThreadRefresh.reload(),
     }).start(),
   );
@@ -130,6 +138,7 @@
               chatState === 'failed' ||
               chatState === 'cancelled'}
             paused={chatState === 'resumable'}
+            viewerId={data.viewer?.id ?? null}
           />
         {/key}
       {:else if data.chat?.status === 'loaded' && data.transcript?.status !== 'failed'}

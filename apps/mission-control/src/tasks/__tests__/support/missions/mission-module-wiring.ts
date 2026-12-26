@@ -47,6 +47,7 @@ export class MissionModuleWiring {
         controls: world.missionRunControls,
         chatTasks: world.chatTasks,
         announcements,
+        workspaces: accounts.workspaces,
       }),
     });
     const routes = new MissionStartRoutes({

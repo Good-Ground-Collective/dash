@@ -18,10 +18,15 @@ const bench = taskIds.deskBench;
 
 describe('TaskAssignment limits', () => {
   it("carries the bench's own limits, and the chat limits for a chat", async () => {
-    await services.world.benchSettings.put(taskIds.ada, bench, {
-      taskTimeLimitMinutes: 45,
-      chatSilenceLimitMinutes: 90,
-      chatIdleTimeoutMinutes: 10,
+    await services.world.benchSettings.put({
+      updatedBy: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
+      benchId: bench,
+      settings: {
+        taskTimeLimitMinutes: 45,
+        chatSilenceLimitMinutes: 90,
+        chatIdleTimeoutMinutes: 10,
+      },
     });
     const research = await services.asked();
     services.capableBenches.allowChat(bench);

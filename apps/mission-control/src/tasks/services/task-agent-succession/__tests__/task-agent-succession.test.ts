@@ -35,7 +35,11 @@ class AdaThread {
 
   static async cancelled(task: Task): Promise<Task> {
     services.clock.advance(1000);
-    return services.queue.cancel({ ownerUserId: ada, taskId: task.id });
+    return services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    });
   }
 
   static async followUp(
@@ -140,7 +144,11 @@ describe('ThreadTaskAgentSuccession for a retry', () => {
   });
 
   it("runs as the owner on the owner's default bench when asked with null", async () => {
-    await services.world.settings.put(ada, deskBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: deskBench,
+    });
     const agentId = AdaThread.agent();
     const failed = await AdaThread.cancelled(await AdaThread.started(agentId));
     services.agents.archive(agentId);

@@ -48,7 +48,7 @@ export const taskMissionSchema = z.object({
 
 export type TaskMission = z.infer<typeof taskMissionSchema>;
 
-/** Where the owner's pause, resume and stop of a mission stand on its task. */
+/** Where the pause, resume and stop of a mission stand on its task. */
 export const missionRunControlFields = {
   pauseRequestedAt: z
     .date()

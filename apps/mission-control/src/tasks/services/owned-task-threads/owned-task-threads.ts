@@ -5,7 +5,6 @@ import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-state
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { ThreadNotFoundError } from '#src/tasks/errors.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
-import { StartedWork } from '#src/tasks/services/started-work/started-work.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 
 const ownedTaskThreadsPropsSchema = z.object({
@@ -17,21 +16,21 @@ const ownedTaskThreadsPropsSchema = z.object({
 });
 
 export interface OwnedTaskThreads {
-  /** The person's threads in the workspace, most recently updated first, each with its latest task. */
+  /** The workspace's threads, most recently updated first, each with its latest task. */
   list(
     props: TaskRequester & { status?: ThreadStatus | undefined },
   ): Promise<{ thread: ResearchThread; latestTask: Task | null }[]>;
-  /** The person's threads in the workspace linked to the objective, newest first, each with its latest task. Another person's threads never appear, and an objective with none lists none. */
+  /** The workspace's threads linked to the objective, newest first, each with its latest task. An objective with none lists none. */
   listForObjective(
     props: TaskRequester & { objectiveId: string },
   ): Promise<{ thread: ResearchThread; latestTask: Task | null }[]>;
-  /** The person's thread with its tasks, oldest first. Rejects with `ThreadNotFoundError` for a thread that is not the person's in the workspace. */
+  /** The workspace's thread with its tasks, oldest first. Rejects with `ThreadNotFoundError` for a thread that is not of the workspace. */
   detail(
     props: TaskRequester & { threadId: string },
   ): Promise<{ thread: ResearchThread; tasks: Task[] }>;
 }
 
-/** What a person reads of their research threads. Every read is scoped to the workspace and the person: another one's thread is "not found". */
+/** What a member reads of their workspace's research threads. Every read is scoped to it: another one's thread is "not found". */
 export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
   private readonly threads: Pick<
     ResearchThreadRepository,
@@ -55,7 +54,7 @@ export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
       workspaceId: props.workspaceId,
       status: props.status,
     });
-    return this.withLatestTasks(StartedWork.allBy(props.ownerUserId, threads));
+    return this.withLatestTasks(threads);
   }
 
   async listForObjective(
@@ -65,16 +64,13 @@ export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
       workspaceId: props.workspaceId,
       scopeId: props.objectiveId,
     });
-    return this.withLatestTasks(StartedWork.allBy(props.ownerUserId, threads));
+    return this.withLatestTasks(threads);
   }
 
   async detail(
     props: TaskRequester & { threadId: string },
   ): Promise<{ thread: ResearchThread; tasks: Task[] }> {
-    const thread = StartedWork.by(
-      props.ownerUserId,
-      await this.threads.find(props),
-    );
+    const thread = await this.threads.find(props);
     if (thread === null) {
       throw new ThreadNotFoundError({ threadId: props.threadId });
     }

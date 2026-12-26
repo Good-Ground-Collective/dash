@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
@@ -103,8 +104,8 @@ describe('the task routes of one workspace, asked from another', () => {
     ).resolves.toMatchObject({ statusCode: 200, body: { threads: [] } });
   });
 
-  it('answer 404 to another member of the same workspace', async () => {
-    const cookie = harness.otherCookie;
+  it('answer 404 to a member of another workspace', async () => {
+    const { cookie } = await HarnessPeople.outsider(harness);
 
     expect(new Set(await OwnedChat.askedBy(cookie))).toEqual(new Set([404]));
     for (const control of ['cancel', 'interrupt']) {

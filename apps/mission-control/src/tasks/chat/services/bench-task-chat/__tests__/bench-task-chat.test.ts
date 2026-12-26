@@ -47,7 +47,8 @@ describe('FencedBenchTaskChat messages', () => {
     const { task, claimId } = await services.chatClaimed();
     const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
     await services.chats.interrupt({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
     });
 

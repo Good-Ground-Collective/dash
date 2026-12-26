@@ -22,7 +22,7 @@ const inMemoryMissionTasksPropsSchema = z.object({
 
 /**
  * Missions over the in-memory tasks. A start keeps one unended mission per owner and objective
- * across workspaces; the latest mission is the unended one, else the one that ended last, ties
+ * across workspaces; the latest mission is the unended one, the reader's own first, else the one that ended last, ties
  * going to the later queued.
  */
 export class InMemoryMissionTasks implements MissionTaskRepository {
@@ -64,7 +64,7 @@ export class InMemoryMissionTasks implements MissionTaskRepository {
 
   async latestForObjective(props: {
     workspaceId: string;
-    ownerUserId: string;
+    readerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
     const { threads, tasks } = this.world;
@@ -72,20 +72,24 @@ export class InMemoryMissionTasks implements MissionTaskRepository {
     for (const thread of await threads.list(props)) {
       missions.push(
         ...(await tasks.listForThread(thread.id)).filter(
-          (task) =>
-            task.ownerUserId === props.ownerUserId &&
-            task.mission?.objectiveId === props.objectiveId,
+          (task) => task.mission?.objectiveId === props.objectiveId,
         ),
       );
     }
-    return missions.sort((a, b) => this.latestFirst(a, b))[0] ?? null;
+    return (
+      missions.sort((a, b) => this.latestFirst(a, b, props.readerUserId))[0] ??
+      null
+    );
   }
 
-  private latestFirst(a: Task, b: Task): number {
+  private latestFirst(a: Task, b: Task, readerUserId: string): number {
+    const ownOpen = (task: Task): number =>
+      Number(this.isOpen(task) && task.ownerUserId === readerUserId);
     const endedAt = (task: Task): number =>
       task.endedAt?.getTime() ?? Number.MIN_SAFE_INTEGER;
     return (
       Number(this.isOpen(b)) - Number(this.isOpen(a)) ||
+      ownOpen(b) - ownOpen(a) ||
       endedAt(b) - endedAt(a) ||
       b.queuedAt.getTime() - a.queuedAt.getTime()
     );

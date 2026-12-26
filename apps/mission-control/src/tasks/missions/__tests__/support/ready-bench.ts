@@ -86,6 +86,7 @@ export class ReadyBench {
             ? null
             : {
                 ownerUserId: missionFixtureIds.ada,
+                workspaceId: foundingWorkspaceId,
                 defaultBenchId: changes.defaultBenchId,
                 updatedAt: new Date('2026-12-01T00:00:00Z'),
               },

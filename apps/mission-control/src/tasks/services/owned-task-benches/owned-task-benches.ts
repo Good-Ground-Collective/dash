@@ -16,19 +16,19 @@ const principalOwnedTaskBenchesPropsSchema = z.object({
 });
 
 export interface OwnedTaskBenches {
-  /** The benches of the workspace that the person paired, with the task permission or not. */
+  /** The benches of the workspace, whoever paired them, with the task permission or not. */
   list(props: TaskRequester): Promise<ServicePrincipal[]>;
   /** The bench account `benchId` when `list` holds it. Rejects with `BenchNotFoundError` for any other, so a bench id cannot be probed, and with `TaskBenchNotPairedForTasksError` for one that lacks the `bench:tasks` scope. */
   require(
     props: TaskRequester & { benchId: string },
   ): Promise<ServicePrincipal>;
-  /** The bench a task is queued to: `benchId` when given, else the person's default bench when it is in the workspace. Rejects with `BenchNotFoundError` as `require` does, and with `TaskNoBenchError` when none is given and no default is in the workspace. */
+  /** The bench a task is queued to: `benchId` when given, else the person's default bench in the workspace. Rejects with `BenchNotFoundError` as `require` does, and with `TaskNoBenchError` when none is given and they have no default there. */
   choose(
     props: TaskRequester & { benchId?: string | undefined },
   ): Promise<ServicePrincipal>;
 }
 
-/** The benches a person paired in a workspace, as their service accounts record. A colleague's bench is left out although the workspace shares it, because tasks are still written only to their owner's own benches. */
+/** The benches of a workspace, as their service accounts record. Any member may queue work to any of them. */
 export class PrincipalOwnedTaskBenches implements OwnedTaskBenches {
   private readonly principals: Pick<
     ServicePrincipalRepository,
@@ -46,18 +46,14 @@ export class PrincipalOwnedTaskBenches implements OwnedTaskBenches {
     const principals = await this.principals.listInWorkspace({
       workspaceId: props.workspaceId,
     });
-    return principals.filter(
-      (principal) =>
-        principal.benchId !== null &&
-        principal.ownerUserId === props.ownerUserId,
-    );
+    return principals.filter((principal) => principal.benchId !== null);
   }
 
   async require(
     props: TaskRequester & { benchId: string },
   ): Promise<ServicePrincipal> {
-    const owned = await this.list(props);
-    const bench = owned.find((principal) => principal.id === props.benchId);
+    const benches = await this.list(props);
+    const bench = benches.find((principal) => principal.id === props.benchId);
     if (bench === undefined) {
       throw new BenchNotFoundError({ benchId: props.benchId });
     }
@@ -78,8 +74,8 @@ export class PrincipalOwnedTaskBenches implements OwnedTaskBenches {
   }
 
   private async defaultIn(props: TaskRequester): Promise<string | undefined> {
-    const settings = await this.settings.get(props.ownerUserId);
-    const owned = await this.list(props);
-    return owned.find((bench) => bench.id === settings?.defaultBenchId)?.id;
+    const settings = await this.settings.get(props);
+    const benches = await this.list(props);
+    return benches.find((bench) => bench.id === settings?.defaultBenchId)?.id;
   }
 }

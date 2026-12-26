@@ -194,6 +194,7 @@ describe('POST /objectives/:id/mission/stop with a mission task', () => {
     await served.stop();
     served = await MissionsHarness.start({
       missionTasks: {
+        stopInWorkspace: async () => null,
         stopForObjective: async (props) => {
           asked.push(props);
           return { taskId, requestedAt };
@@ -258,6 +259,7 @@ describe('POST /objectives/:id/mission/stop on an epic covered by an initiative'
     await served.stop();
     served = await MissionsHarness.start({
       missionTasks: {
+        stopInWorkspace: async () => null,
         stopForObjective: async ({ objectiveId }) =>
           objectiveId === 'roadmap'
             ? { taskId, requestedAt: new Date('2026-03-01T10:00:00.000Z') }

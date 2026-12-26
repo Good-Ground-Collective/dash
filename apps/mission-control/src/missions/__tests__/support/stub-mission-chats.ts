@@ -20,10 +20,10 @@ export class StubMissionChats implements MissionChats {
   }
 
   async forObjective(props: {
-    ownerUserId: string;
+    readerUserId: string;
     objectiveId: string;
   }): Promise<MissionChat | null> {
-    return props.ownerUserId === this.props.ownerOf() &&
+    return props.readerUserId === this.props.ownerOf() &&
       props.objectiveId === this.props.objectiveId
       ? this.props.chat
       : null;

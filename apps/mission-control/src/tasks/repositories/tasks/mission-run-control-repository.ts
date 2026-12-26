@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  desc,
   eq,
   inArray,
   isNotNull,
@@ -39,14 +40,19 @@ export interface MissionControlProps {
 }
 
 /**
- * The owner's pause, resume and stop on the mission's task row. Each write is one statement, so a
+ * Pause, resume and stop on the mission's task row. Each write is one statement, so a
  * bench taking or releasing the mission meanwhile cannot leave it half applied. Every write leaves
  * an ended task as it is and returns `null`.
  */
 export interface MissionRunControlRepository {
-  /** The owner's unended mission on the objective, or `null` when there is none. */
+  /** The person's own unended mission on the objective, or `null` when there is none. */
   openForObjective(props: {
     ownerUserId: string;
+    objectiveId: string;
+  }): Promise<Task | null>;
+  /** The workspace's unended mission on the objective, whoever started it, the latest queued when there are several, or `null` when there is none. */
+  openInWorkspace(props: {
+    workspaceId: string;
     objectiveId: string;
   }): Promise<Task | null>;
   /** Everyone's unended missions, oldest first. */
@@ -62,7 +68,7 @@ export interface MissionRunControlRepository {
    */
   resume(props: MissionControlProps): Promise<Task | null>;
   /**
-   * Records that the owner asked the mission to stop, keeping the first time, and drops any pause
+   * Records that the mission was asked to stop, keeping the first time, and drops any pause
    * or resume not yet told.
    */
   requestStop(props: MissionControlProps): Promise<Task | null>;
@@ -102,6 +108,25 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
           inArray(taskTable.state, openTaskStates),
         ),
       );
+    return row === undefined ? null : TaskRows.task(row);
+  }
+
+  async openInWorkspace(props: {
+    workspaceId: string;
+    objectiveId: string;
+  }): Promise<Task | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.workspaceId, props.workspaceId),
+          eq(taskTable.missionObjectiveId, props.objectiveId),
+          inArray(taskTable.state, openTaskStates),
+        ),
+      )
+      .orderBy(desc(taskTable.queuedAt))
+      .limit(1);
     return row === undefined ? null : TaskRows.task(row);
   }
 

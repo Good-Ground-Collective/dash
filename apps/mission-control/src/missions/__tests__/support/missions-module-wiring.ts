@@ -46,6 +46,7 @@ export class MissionsModuleWiring {
         props.failingLiveEvents === true ? new FailingLiveEvents() : liveEvents,
       missionTasks: props.missionTasks ?? {
         stopForObjective: async () => null,
+        stopInWorkspace: async () => null,
       },
       missionChats: props.missionChats ?? { forObjective: async () => null },
     });

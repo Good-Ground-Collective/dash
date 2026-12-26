@@ -48,7 +48,11 @@ describe('EndingTaskSweep lapsed leases', () => {
 
   it('cancels a lapsed task its owner asked to stop', async () => {
     const { task } = await services.claimed();
-    await services.queue.cancel({ ownerUserId: taskIds.ada, taskId: task.id });
+    await services.queue.cancel({
+      userId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    });
     services.clock.advance(lapse);
 
     await services.sweep.run({ now: services.clock.now() });

@@ -41,6 +41,7 @@ export class TranscriptCases {
       });
 
       const first = await world().chatMessages.recordOwnerMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'And the tests?',
         imageIds: ['image-1'],
@@ -48,6 +49,7 @@ export class TranscriptCases {
         now: TaskFixtures.after(2),
       });
       const alone = await world().chatMessages.recordOwnerMessage({
+        authorUserId: taskIds.ada,
         taskId: other.id,
         text: 'Hello',
         imageIds: [],
@@ -72,6 +74,7 @@ export class TranscriptCases {
     it("keeps a bench line numbered like an owner's line, and stores a re-posted bench line once", async () => {
       const chat = await TranscriptCases.chat(world());
       await world().chatMessages.recordOwnerMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Question',
         imageIds: [],
@@ -233,6 +236,7 @@ export class TranscriptCases {
     it('keeps nothing of a chat once its owner is deleted', async () => {
       const chat = await TranscriptCases.chat(world());
       await world().chatMessages.recordOwnerMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: [],

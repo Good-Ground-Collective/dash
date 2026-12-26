@@ -38,6 +38,15 @@ const inMemoryTaskWorldPropsSchema = z.object({
   benchOwners: z
     .custom<Map<string, string>>((value) => value instanceof Map)
     .default(() => new Map(taskBenchOwners)),
+  people: z
+    .custom<Map<string, string>>((value) => value instanceof Map)
+    .default(
+      () =>
+        new Map([
+          [taskIds.ada, 'Ada'],
+          [taskIds.grace, 'Grace'],
+        ]),
+    ),
   workspaces: z
     .custom<InMemoryWorkspaces>()
     .default(() => FoundingMembers.of([taskIds.ada, taskIds.grace])),
@@ -57,6 +66,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly benchSlots: InMemoryBenchSlots;
   readonly claudeTokens: TaskClaudeTokens;
 
+  readonly workspaces: InMemoryWorkspaces;
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
   private readonly settingRows = new Map<string, TaskSettings>();
@@ -69,12 +79,15 @@ export class InMemoryTaskWorld implements TaskWorld {
   >();
   private readonly benchOwners: Map<string, string>;
   private readonly benchWorkspaces = new Map<string, string>();
-  private readonly workspaces: InMemoryWorkspaces;
+  private readonly people: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
     const parsed = inMemoryTaskWorldPropsSchema.parse(props);
     this.benchOwners = parsed.benchOwners;
     this.workspaces = parsed.workspaces;
+    this.people = parsed.people;
+    const benchWorkspaceOf = (benchId: string) =>
+      this.benchWorkspaceOf(benchId);
     this.claudeTokens = new TaskClaudeTokens({
       store: new InMemoryLentClaudeTokenStore({ workspaces: this.workspaces }),
     });
@@ -84,18 +97,18 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
     this.benchSettings = new InMemoryTaskBenchSettings({
       stored: this.benchSettingRows,
-      benchOwners: this.benchOwners,
+      benchWorkspaceOf,
     });
     this.benchSlots = new InMemoryBenchSlots({
       stored: this.taskRows,
-      benchOwners: this.benchOwners,
+      benchWorkspaceOf,
       benchSettings: this.benchSettings,
     });
     this.tasks = new InMemoryTasks({
       stored: this.taskRows,
       threads: this.threadRows,
       benchOwners: this.benchOwners,
-      benchWorkspaceOf: (benchId: string) => this.benchWorkspaceOf(benchId),
+      benchWorkspaceOf,
       benchSettings: this.benchSettings,
       claudeTokens: this.claudeTokens,
       benchSlots: this.benchSlots,
@@ -107,11 +120,12 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
     this.settings = new InMemoryTaskSettings({
       stored: this.settingRows,
-      benchOwners: this.benchOwners,
+      benchWorkspaceOf,
     });
     this.transcript = new InMemoryTaskTranscript({
       stored: this.transcriptRows,
       messages: this.messageRows,
+      people: this.people,
     });
     this.chatMessages = new InMemoryTaskChatMessages({
       stored: this.messageRows,
@@ -144,6 +158,10 @@ export class InMemoryTaskWorld implements TaskWorld {
       userId,
       workspaceId: foundingWorkspaceId,
     });
+  }
+
+  async benchSettingsSavedBy(benchId: string): Promise<string | null> {
+    return this.benchSettingRows.get(benchId)?.updatedBy ?? null;
   }
 
   async markSendNow(messageId: string): Promise<void> {
@@ -190,13 +208,27 @@ export class InMemoryTaskWorld implements TaskWorld {
         this.taskRows.delete(id);
       }
     }
-    this.settingRows.delete(userId);
-    for (const [key, row] of this.benchSettingRows) {
-      if (row.ownerUserId === userId) {
-        this.benchSettingRows.delete(key);
+    for (const [key, settings] of this.settingRows) {
+      if (settings.ownerUserId === userId) {
+        this.settingRows.delete(key);
       }
     }
     this.dropRowsOfEndedTasks();
+    this.forgetAuthor(userId);
+  }
+
+  private forgetAuthor(userId: string): void {
+    this.people.delete(userId);
+    for (const row of [...this.taskRows.values(), ...this.messageRows]) {
+      if (row.authorUserId === userId) {
+        row.authorUserId = null;
+      }
+    }
+    for (const row of this.benchSettingRows.values()) {
+      if (row.updatedBy === userId) {
+        row.updatedBy = null;
+      }
+    }
   }
 
   private dropRowsOfEndedTasks(): void {
