@@ -62,6 +62,10 @@ import { StoredAgentTokenLoans } from '#src/agent-profiles/services/agent-token-
 import { LiveClaudeTokenUpdates } from '#src/agent-profiles/services/claude-token-updates/claude-token-updates.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 import { StoredWorkspaceAgentProfiles } from '#src/agent-profiles/services/workspace-agent-profiles/workspace-agent-profiles.ts';
+import {
+  type ClaudeTokenLabels,
+  StoredClaudeTokenLabels,
+} from '#src/agent-profiles/services/owned-claude-tokens/claude-token-labels.ts';
 import { StoredOwnedClaudeTokens } from '#src/agent-profiles/services/owned-claude-tokens/owned-claude-tokens.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -116,7 +120,7 @@ export class AgentProfilesModule implements HttpModule {
   /** Not served over HTTP here: runs report on the token they draw on through this. */
   readonly tokenRunReports: ClaudeTokenRunReports;
   /** Not served over HTTP here: a mission chat names its reader's Claude token through this. */
-  readonly claudeTokenRecords: Pick<ClaudeTokenRepository, 'get'>;
+  readonly claudeTokenLabels: ClaudeTokenLabels;
   /**
    * Not served over HTTP here: a run's secrets, persona and plugins, which tasks release to the
    * bench that holds it.
@@ -139,7 +143,9 @@ export class AgentProfilesModule implements HttpModule {
       profiles: props.profiles,
       assignments: props.assignments,
     });
-    this.claudeTokenRecords = props.tokens;
+    this.claudeTokenLabels = new StoredClaudeTokenLabels({
+      tokens: props.tokens,
+    });
     const claudeTokens = new SealedClaudeTokenVault({
       tokens: props.tokens,
       cipher: props.claudeTokenCipher,

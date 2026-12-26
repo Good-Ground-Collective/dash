@@ -163,7 +163,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
     workspaces: Pick<WorkspacesModule, 'workspaces'>;
     agentProfiles: Pick<
       AgentProfilesModule,
-      'lookup' | 'githubGrants' | 'tokenSelection' | 'claudeTokenRecords'
+      'lookup' | 'githubGrants' | 'tokenSelection' | 'claudeTokenLabels'
     >;
     objectives: Pick<ObjectivesModule, 'dependencyCycles'>;
     tasks: Pick<TasksModule, 'changes'>;
@@ -207,7 +207,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
       chats: new StoredMissionChats({
         missions: new DrizzleMissionTaskRepository({ database }),
         agents: agentProfiles.lookup,
-        tokens: agentProfiles.claudeTokenRecords,
+        tokens: agentProfiles.claudeTokenLabels,
       }),
       ...TaskMissionsModule.runControl({
         ...props,

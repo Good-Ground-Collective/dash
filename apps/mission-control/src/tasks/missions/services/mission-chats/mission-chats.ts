@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
+import type { ClaudeTokenLabels } from '#src/agent-profiles/services/owned-claude-tokens/claude-token-labels.ts';
 import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   MissionChat,
@@ -12,13 +12,13 @@ import type { MissionTaskRepository } from '#src/tasks/missions/repositories/mis
 const storedMissionChatsPropsSchema = z.object({
   missions: z.custom<Pick<MissionTaskRepository, 'latestForObjective'>>(),
   agents: z.custom<Pick<AgentProfileLookup, 'namesFor'>>(),
-  tokens: z.custom<Pick<ClaudeTokenRepository, 'get'>>(),
+  tokens: z.custom<ClaudeTokenLabels>(),
 });
 
 export class StoredMissionChats implements MissionChats {
   private readonly missions: Pick<MissionTaskRepository, 'latestForObjective'>;
   private readonly agents: Pick<AgentProfileLookup, 'namesFor'>;
-  private readonly tokens: Pick<ClaudeTokenRepository, 'get'>;
+  private readonly tokens: ClaudeTokenLabels;
 
   constructor(props: z.input<typeof storedMissionChatsPropsSchema>) {
     const parsed = storedMissionChatsPropsSchema.parse(props);
@@ -45,10 +45,10 @@ export class StoredMissionChats implements MissionChats {
     const agentName = agentId === null ? null : (names.get(agentId) ?? null);
     const claudeTokenId =
       task.ownerUserId === props.readerUserId ? task.claudeTokenPinId : null;
-    const token =
+    const claudeTokenLabel =
       claudeTokenId === null
         ? null
-        : await this.tokens.get({
+        : await this.tokens.labelOf({
             ownerUserId: props.readerUserId,
             id: claudeTokenId,
           });
@@ -65,7 +65,7 @@ export class StoredMissionChats implements MissionChats {
       benchId: task.benchId,
       benchName: task.benchName,
       claudeTokenId,
-      claudeTokenLabel: token?.label ?? null,
+      claudeTokenLabel,
       spendUsd: task.costUsd ?? 0,
       pausedAt: task.pausedAt?.toISOString() ?? null,
       pauseRequestedAt: task.pauseRequestedAt?.toISOString() ?? null,
