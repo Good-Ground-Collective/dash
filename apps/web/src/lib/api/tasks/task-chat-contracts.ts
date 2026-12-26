@@ -27,6 +27,12 @@ export const transcriptEntrySchema = z.object({
     .nullable()
     .optional()
     .describe('Who wrote an `owner` line, when Mission Control knows.'),
+  deliveredAt: timestampSchema
+    .nullable()
+    .default(null)
+    .describe(
+      'When the session took the owner message in, `null` while it waits and for any other line.',
+    ),
 });
 
 export const transcriptPageSchema = z.object({

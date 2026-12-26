@@ -149,7 +149,7 @@ export class TasksHarness {
   }
 
   async request(props: {
-    method: 'GET' | 'PUT' | 'POST';
+    method: 'GET' | 'PUT' | 'POST' | 'PATCH';
     url: string;
     payload?: object;
     cookie?: string | null | undefined;

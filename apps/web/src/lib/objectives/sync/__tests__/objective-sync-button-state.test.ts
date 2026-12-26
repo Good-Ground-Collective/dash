@@ -79,6 +79,47 @@ describe('ObjectiveSyncButtonState', () => {
   });
 });
 
+describe('ObjectiveSyncButtonState when the action answers late', () => {
+  it('runs the cooldown 60 seconds from the press, not from the answer', () => {
+    const answeredLate = new ObjectiveSyncButtonState()
+      .pressed(press)
+      .answered(accepted, Moments.later(20));
+
+    expect(
+      answeredLate.view({ ...page, now: Moments.later(59) }).disabled,
+    ).toBe(true);
+    expect(
+      answeredLate.finished(Moments.finished('synced')).view({
+        ...page,
+        now: Moments.later(60),
+      }).disabled,
+    ).toBe(false);
+  });
+
+  it('leaves Sync now on when the answer lands after the wait gave up', () => {
+    const answeredAfterTimeout = new ObjectiveSyncButtonState()
+      .pressed(press)
+      .timedOut()
+      .answered(accepted, Moments.later(125));
+
+    expect(
+      answeredAfterTimeout.view({ ...page, now: Moments.later(125) }),
+    ).toMatchObject({ button: 'Sync now', disabled: false });
+    expect(answeredAfterTimeout.waitingUntil).toBeNull();
+  });
+
+  it('counts from the answer when the post was made without a press', () => {
+    const unscripted = new ObjectiveSyncButtonState().answered(accepted, now);
+
+    expect(unscripted.view({ ...page, now: Moments.later(59) }).disabled).toBe(
+      true,
+    );
+    expect(unscripted.view({ ...page, now: Moments.later(60) }).disabled).toBe(
+      false,
+    );
+  });
+});
+
 describe('ObjectiveSyncButtonState once a read ends', () => {
   it.each(['synced', 'stale'] as const)(
     'says just synced after a %s read and stays off for the cooldown',

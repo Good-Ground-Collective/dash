@@ -101,13 +101,6 @@ export class TasksDatabase implements TaskWorld {
     return row?.updatedBy ?? null;
   }
 
-  async markSendNow(messageId: string): Promise<void> {
-    await this.database.orm
-      .update(taskChatMessageTable)
-      .set({ sendNow: true })
-      .where(eq(taskChatMessageTable.id, messageId));
-  }
-
   async moveBench(props: {
     benchId: string;
     workspaceId: string;

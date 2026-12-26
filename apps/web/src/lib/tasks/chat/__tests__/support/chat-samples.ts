@@ -17,6 +17,7 @@ export class ChatSamples {
       toolName: role === 'tool' ? 'Read' : null,
       imageIds: [],
       createdAt: '2026-12-05T10:00:00.000Z',
+      deliveredAt: null,
     };
   }
 }
