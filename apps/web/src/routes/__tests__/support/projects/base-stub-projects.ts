@@ -1,8 +1,8 @@
 /**
  * The Playwright projects that each own a web server and a Mission Control stub, with the web
  * server's port. The stub listens a hundred above it. A project runs the spec named for it unless
- * `testMatch` says otherwise. `workers: 1` keeps a project's tests from running at once, for specs
- * that change state their one stub holds for every visitor.
+ * `testMatch` says otherwise. `workers: 1` runs a project's tests one at a time, for specs that
+ * change state held by the project's one stub and shared by everyone using it.
  */
 export const baseStubProjects: {
   name: string;
