@@ -8,6 +8,7 @@
     type ArtifactVariantRef,
   } from '#lib/artifacts/artifact-variant-choices.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import { StudioDialogContext } from '#lib/artifacts/studio/dialog/studio-dialog-context.ts';
   import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
@@ -22,8 +23,8 @@
 
   /**
    * A question of the chat still to be answered: its options, free text and attached artifacts,
-   * sent through the shell's one sender. Open goes to Studio on a desktop screen and to the sheet
-   * on a phone.
+   * sent through the shell's one sender. Open goes to Studio on a desktop screen, in a dialog where
+   * the page offers one, and to the sheet on a phone.
    */
   let {
     card,
@@ -42,6 +43,7 @@
 
   const sender = getQuestionSender();
   const sheet = getArtifactSheet();
+  const dialog = StudioDialogContext.find();
   const phone = new MediaQuery('width < 40rem', false);
   let now = $state(new Date());
 
@@ -65,6 +67,7 @@
     if (variant === null) return;
     const { questionId } = card.ask;
     if (StudioRoutes.opensStudio({ phone: phone.current })) {
+      if (dialog?.open({ questionId, ...variant }, trigger) === true) return;
       void goto(
         StudioRoutes.href({ questionId, artifactId: variant.artifactId }),
       );

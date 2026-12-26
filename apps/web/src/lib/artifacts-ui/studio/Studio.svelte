@@ -1,18 +1,15 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { type Snippet, untrack } from 'svelte';
   import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
   import { PassageCommentSvelte } from '#lib/artifacts/passages/passage-comment.svelte.ts';
   import { ArtifactProposals } from '#lib/artifacts/artifact-proposals.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
+  import { StudioViewChoicesSvelte } from '#lib/artifacts/studio/studio-view-choices.svelte.ts';
   import {
     StudioThreads,
     type StudioThread,
   } from '#lib/artifacts/studio/studio-threads.ts';
-  import {
-    StudioViewModel,
-    type StudioViewChoice,
-    type StudioWidth,
-  } from '#lib/artifacts/studio/studio-view-model.ts';
+  import { StudioViewModel } from '#lib/artifacts/studio/studio-view-model.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { NeedsYouAskArtifact } from '#lib/needs-you/needs-you-ask-contracts.ts';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
@@ -35,6 +32,7 @@
     onback,
     onsend,
     onlater,
+    footer,
   }: {
     card: OpenQuestion;
     draft: QuestionDraft;
@@ -43,26 +41,28 @@
     artifact: NeedsYouAskArtifact | null;
     comments: StudioCommentsSvelte;
     now: Date;
-    backHref: string;
-    /** Called when the back link is followed, before it navigates. */
+    /** `null` when Studio is in a dialog, which closes where the page would go back. */
+    backHref: string | null;
+    /** Called when the back link is followed, before it navigates, or the dialog is closed. */
     onback: () => void;
     onsend: () => void;
     onlater: () => void;
+    /** Buttons that answer with one press, given what the general note field holds. */
+    footer?: Snippet<[{ note: string }]> | undefined;
   } = $props();
 
   const commenting = new CommentPickerSvelte();
   const passages = new PassageCommentSvelte();
 
-  let view = $state<StudioViewChoice>(StudioViewModel.COMPARE);
-  let widthChoice = $state<StudioWidth | null>(null);
-  let viewing = $state<number | null>(null);
+  const choices = new StudioViewChoicesSvelte({
+    latest: untrack(() => artifact?.version ?? 0),
+  });
+
   let proposed = $state<{ kind: 'pick' | 'note'; answers: string } | null>(
     null,
   );
   let proposedNote = $state<string | null>(null);
-  let shownLatest = $state(untrack(() => artifact?.version ?? 0));
-  /** The version the frames were just reloaded to, set only while they show the newest version so it never stands over an earlier one. */
-  let updatedTo = $state<number | null>(null);
+  let note = $state('');
 
   let agent = $derived(QuestionWording.agent(card));
   let locked = $derived(closing !== null || draft.sendState !== 'idle');
@@ -72,9 +72,9 @@
       : StudioViewModel.of({
           ask: card.ask,
           artifact,
-          view,
-          width: widthChoice,
-          viewing,
+          view: choices.view,
+          width: choices.width,
+          viewing: choices.viewing,
         }),
   );
   let proposal = $derived(
@@ -88,6 +88,7 @@
       artifactId: artifact?.artifactId ?? '',
       variants: artifact?.variants ?? [],
       agent,
+      inDialog: backHref === null,
       shownVersion: model?.shownVersion ?? artifact?.version ?? 0,
       detached: new Set([...commenting.detached, ...passages.detached]),
     }),
@@ -95,15 +96,8 @@
 
   $effect(() => {
     const latest = artifact?.version ?? 0;
-    if (latest === untrack(() => shownLatest)) return;
-    shownLatest = latest;
-    updatedTo = untrack(() => viewing) === null ? latest : null;
+    untrack(() => choices.follow(latest));
   });
-
-  function chooseVersion(version: number | null): void {
-    viewing = version;
-    updatedTo = null;
-  }
 
   function propose(kind: 'pick' | 'note', apply: () => boolean): void {
     if (locked) return;
@@ -125,8 +119,10 @@
         text,
         previous: proposedNote,
       });
-      if (filled) proposedNote = text;
-      return filled;
+      if (!filled) return false;
+      if (note.trim() === '' || note === proposedNote) note = text;
+      proposedNote = text;
+      return true;
     });
   }
 
@@ -177,10 +173,13 @@
     });
   }
 
+  /** Ends the comment being written or the picking, and returns whether there was one to end. */
+  export function escape(): boolean {
+    return passages.escape() || commenting.escape();
+  }
+
   function onEscape(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && (passages.escape() || commenting.escape())) {
-      event.preventDefault();
-    }
+    if (event.key === 'Escape' && escape()) event.preventDefault();
   }
 
   function postNote(body: string): Promise<boolean> {
@@ -193,7 +192,11 @@
   }
 </script>
 
-<svelte:window onkeydown={onEscape} />
+<svelte:window onkeydown={backHref === null ? undefined : onEscape} />
+
+{#snippet railFooter()}
+  {@render footer?.({ note })}
+{/snippet}
 
 <div class="studio" data-part="studio">
   <StudioTopBar
@@ -202,15 +205,9 @@
     {backHref}
     {onback}
     {model}
-    onview={(choice) => {
-      view = choice;
-      updatedTo = null;
-    }}
-    onwidth={(width) => {
-      widthChoice = width;
-      updatedTo = null;
-    }}
-    onversion={chooseVersion}
+    onview={(choice) => choices.showView(choice)}
+    onwidth={(width) => choices.showWidth(width)}
+    onversion={(version) => choices.showVersion(version)}
     picking={commenting.pickerOn}
     ontogglepicker={() => commenting.toggle()}
   />
@@ -228,11 +225,12 @@
         postFailed={comments.commentFailed}
         onpostcomment={postComment}
         onpostpassage={postPassageComment}
-        {updatedTo}
+        updatedTo={choices.updatedTo}
         onselect={onSelect}
         oncomment={onComment}
         onchoose={onChoose}
-        onlatest={() => chooseVersion(null)}
+        onlatest={() => choices.showVersion(null)}
+        onclosedialog={backHref === null ? onback : undefined}
       />
     {:else}
       <p class="none">{StudioWording.NO_ARTIFACT}</p>
@@ -243,7 +241,7 @@
       {closing}
       {proposal}
       {threads}
-      commentsUnreadable={comments.comments === null}
+      commentsUnreadable={comments.unreadable}
       posting={comments.posting}
       noteFailed={comments.noteFailed}
       focusedNumber={commenting.focus?.target === 'thread'
@@ -251,13 +249,15 @@
         : null}
       focusTick={commenting.focus?.tick ?? 0}
       onselectthread={selectThread}
-      onsee={chooseVersion}
+      onsee={(version) => choices.showVersion(version)}
       onresolve={resolveThread}
       resolving={comments.resolving}
       resolveFailed={comments.resolveFailed}
       onpostnote={postNote}
       {onsend}
       {onlater}
+      footer={footer === undefined ? undefined : railFooter}
+      bind:note
     />
   </div>
 </div>

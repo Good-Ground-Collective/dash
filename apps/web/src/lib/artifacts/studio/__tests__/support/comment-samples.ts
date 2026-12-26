@@ -24,7 +24,7 @@ export class CommentSamples {
 
   static commentsOf(
     backend: FakeCommentsBackend,
-    initial: ArtifactComment[] | null,
+    initial: ArtifactComment[] | null | undefined,
   ) {
     return new StudioCommentsSvelte({
       initial,

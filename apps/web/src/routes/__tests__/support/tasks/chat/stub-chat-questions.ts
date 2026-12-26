@@ -29,7 +29,8 @@ export class StubChatQuestions {
 
   /**
    * Takes the `ask` control: opens the layout question, and with `two` the banner question after
-   * it, or with `answered` closes whatever is open. Answers the state the task moves to.
+   * it, or with `answered` closes whatever is open. `question` asks that question in place of the
+   * layout one. Answers the state the task moves to.
    */
   ask(props: { query: URLSearchParams; now: () => string }): string {
     const { query, now } = props;
@@ -37,7 +38,11 @@ export class StubChatQuestions {
       this.settle({ closedAt: now() });
       return 'running';
     }
-    this.open({ questionId: chatQuestionId, header: 'Layout', askedAt: now() });
+    this.open({
+      questionId: query.get('question') ?? chatQuestionId,
+      header: 'Layout',
+      askedAt: now(),
+    });
     if (query.get('two') === '1') {
       this.open({
         questionId: chatNewerQuestionId,

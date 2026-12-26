@@ -20,6 +20,9 @@ export class StudioWording {
   static readonly COMMENTS_FAILED = 'Comments could not be loaded.';
   static readonly NOTE_FAILED = 'The note could not be sent. Try again.';
   static readonly POST_NOTE = 'Send note';
+  static readonly CLOSE = 'Close';
+  static readonly ANSWER_OPTIONS = 'Answer';
+  static readonly SENDING = 'Sending…';
   static readonly WHOLE_ARTIFACT = 'Whole artifact';
   static readonly RESOLVED = 'Resolved';
   static readonly RESOLVE = 'Resolve';

@@ -63,6 +63,20 @@ describe('QuestionDraftSvelte building the answer', () => {
   });
 });
 
+describe('QuestionDraftSvelte choosing with a note', () => {
+  it('sends the single choice with the note beside it, and no other when the note is blank', () => {
+    const answering = Drafts.fresh();
+
+    answering.choose({ block: 0, option: 1, note: 'Rename the column' });
+    const [first] = answering.answers();
+    expect(first?.selected).toHaveLength(1);
+    expect(first?.other).toBe('Rename the column');
+
+    answering.choose({ block: 0, option: 0, note: '   ' });
+    expect(answering.answers()[0]?.other).toBeUndefined();
+  });
+});
+
 describe('QuestionDraftSvelte typing under free text', () => {
   it('sends the typed text as other, trimmed, instead of a single pick', () => {
     const answering = Drafts.fresh();

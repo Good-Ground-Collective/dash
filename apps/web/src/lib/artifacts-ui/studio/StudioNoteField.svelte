@@ -7,17 +7,19 @@
     posting,
     failed,
     onpost,
+    text = $bindable(''),
   }: {
     agent: string;
     posting: boolean;
     failed: boolean;
     /** Posts the note. Resolves whether it was taken, which is when the field empties unless the person kept typing while it was posting. */
     onpost: (body: string) => Promise<boolean>;
+    /** What is typed, for a host that sends it with an answer. */
+    text?: string;
   } = $props();
 
   const fieldId = $props.id();
 
-  let text = $state('');
   let sent = $state(false);
 
   let ready = $derived(text.trim() !== '' && !posting);
