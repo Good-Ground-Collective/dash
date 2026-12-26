@@ -162,6 +162,19 @@ describe('ServicePushNotificationWorker clicks', () => {
     expect(scope.opened).toEqual([]);
   });
 
+  it('prefers the window on the item’s page, which no longer names the workspace', async () => {
+    const scope = new FakeScope();
+    scope.openWindowAt('https://dash.example.test/settings', 'refused');
+    scope.openWindowAt('https://dash.example.test/agents?session=s1', 'works');
+    new ServicePushNotificationWorker({ scope }).listen();
+    const url = 'https://dash.example.test/agents?session=s1&workspace=w1';
+
+    await scope.click({ url });
+
+    expect(scope.navigated).toEqual([url]);
+    expect(scope.opened).toEqual([]);
+  });
+
   it('focuses an open Dash window and moves it to the item’s URL', async () => {
     const scope = new FakeScope();
     scope.openWindowAt('https://dash.example.test/settings', 'works');
