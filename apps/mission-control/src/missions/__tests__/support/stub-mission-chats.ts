@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   MissionChat,
   MissionChats,
@@ -35,9 +36,12 @@ export class StubMissionChats implements MissionChats {
     state: 'running',
     agentId: '00000000-0000-4000-8000-0000000000a3',
     agentName: 'Robin',
+    agentHue: characterHues.forIdentifier('Robin'),
     benchId: '00000000-0000-4000-8000-0000000000a4',
     benchName: 'desk-bench',
     claudeTokenId: null,
+    claudeTokenLabel: null,
+    spendUsd: 0,
     trustedLogins: ['octocat'],
     baseBranch: 'main',
     ticketsInFlight: 2,

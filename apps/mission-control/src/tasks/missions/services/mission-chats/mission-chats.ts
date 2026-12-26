@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
+import type { CharacterHueRegistry } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   MissionChat,
   MissionChats,
@@ -10,16 +12,22 @@ import type { MissionTaskRepository } from '#src/tasks/missions/repositories/mis
 const storedMissionChatsPropsSchema = z.object({
   missions: z.custom<Pick<MissionTaskRepository, 'latestForObjective'>>(),
   agents: z.custom<Pick<AgentProfileLookup, 'namesFor'>>(),
+  tokens: z.custom<Pick<ClaudeTokenRepository, 'get'>>(),
+  hues: z.custom<Pick<CharacterHueRegistry, 'forIdentifier'>>(),
 });
 
 export class StoredMissionChats implements MissionChats {
   private readonly missions: Pick<MissionTaskRepository, 'latestForObjective'>;
   private readonly agents: Pick<AgentProfileLookup, 'namesFor'>;
+  private readonly tokens: Pick<ClaudeTokenRepository, 'get'>;
+  private readonly hues: Pick<CharacterHueRegistry, 'forIdentifier'>;
 
   constructor(props: z.input<typeof storedMissionChatsPropsSchema>) {
     const parsed = storedMissionChatsPropsSchema.parse(props);
     this.missions = parsed.missions;
     this.agents = parsed.agents;
+    this.tokens = parsed.tokens;
+    this.hues = parsed.hues;
   }
 
   async forObjective(props: {
@@ -37,6 +45,16 @@ export class StoredMissionChats implements MissionChats {
       workspaceId: task.workspaceId,
       agentProfileIds: agentId === null ? [] : [agentId],
     });
+    const agentName = agentId === null ? null : (names.get(agentId) ?? null);
+    const claudeTokenId =
+      task.ownerUserId === props.readerUserId ? task.claudeTokenPinId : null;
+    const token =
+      claudeTokenId === null
+        ? null
+        : await this.tokens.get({
+            ownerUserId: props.readerUserId,
+            id: claudeTokenId,
+          });
 
     return {
       ...task.mission.settings,
@@ -44,11 +62,14 @@ export class StoredMissionChats implements MissionChats {
       taskId: task.id,
       state: task.state,
       agentId,
-      agentName: agentId === null ? null : (names.get(agentId) ?? null),
+      agentName,
+      agentHue:
+        agentName === null ? 'neutral' : this.hues.forIdentifier(agentName),
       benchId: task.benchId,
       benchName: task.benchName,
-      claudeTokenId:
-        task.ownerUserId === props.readerUserId ? task.claudeTokenPinId : null,
+      claudeTokenId,
+      claudeTokenLabel: token?.label ?? null,
+      spendUsd: task.costUsd ?? 0,
       pausedAt: task.pausedAt?.toISOString() ?? null,
       pauseRequestedAt: task.pauseRequestedAt?.toISOString() ?? null,
       stopRequestedAt: task.stopRequestedAt?.toISOString() ?? null,

@@ -42,7 +42,9 @@
   const needsYou = getNeedsYouSelection();
 
   let mission = $derived(
-    report === null ? null : new ObjectiveMission({ report, initiative, epic }),
+    report === null
+      ? null
+      : new ObjectiveMission({ report, chat, initiative, epic }),
   );
   let chatView = $derived(
     chat === null ? null : new MissionChatState({ chat }),

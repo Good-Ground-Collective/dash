@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
+import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryMissionTasks } from '#src/tasks/__tests__/support/missions/in-memory-mission-tasks.ts';
 import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
@@ -7,10 +9,14 @@ import {
   TaskFixtures,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
-import type { NewMission } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
+import type {
+  MissionTaskRepository,
+  NewMission,
+} from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
+const tokenId = '00000000-0000-4000-8000-0000000000a9';
 const agentId = '00000000-0000-4000-8000-0000000000a3';
 const asked = {
   readerUserId: taskIds.ada,
@@ -21,16 +27,29 @@ const asked = {
 let world: InMemoryTaskWorld;
 let missions: InMemoryMissionTasks;
 let chats: StoredMissionChats;
-beforeEach(() => {
+let tokens: InMemoryClaudeTokens;
+beforeEach(async () => {
   world = new InMemoryTaskWorld();
   missions = new InMemoryMissionTasks({ world });
+  tokens = new InMemoryClaudeTokens();
+  await tokens.create({
+    id: tokenId,
+    ownerUserId: taskIds.ada,
+    label: 'Personal',
+    sealedToken: 'sealed',
+    lastFour: 'abcd',
+  });
   chats = new StoredMissionChats({
     missions,
+    tokens,
+    hues: characterHues,
     agents: {
       namesFor: async ({ workspaceId, agentProfileIds }) =>
         new Map(
           workspaceId === foundingWorkspaceId
-            ? agentProfileIds.map((id) => [id, 'Robin'])
+            ? agentProfileIds
+                .filter((id) => id === agentId)
+                .map((id) => [id, 'Robin'])
             : [],
         ),
     },
@@ -46,6 +65,23 @@ class Missions {
       throw new TypeError(`The start came to ${started.kind}, wanted started`);
     }
     return { threadId: started.thread.id, taskId: started.task.id };
+  }
+
+  /** Reads the latest mission back with `changes` on its task, as the database would hold it. */
+  static readsAs(
+    changes: Partial<
+      NonNullable<
+        Awaited<ReturnType<MissionTaskRepository['latestForObjective']>>
+      >
+    >,
+  ): void {
+    const latest = missions.latestForObjective.bind(missions);
+    vi.spyOn(missions, 'latestForObjective').mockImplementation(
+      async (props) => {
+        const task = await latest(props);
+        return task === null ? null : { ...task, ...changes };
+      },
+    );
   }
 
   static async end(taskId: string, seconds: number): Promise<void> {
@@ -68,7 +104,10 @@ describe('StoredMissionChats', () => {
       agentName: 'Robin',
       benchId: taskIds.deskBench,
       benchName: 'desk-bench',
+      agentHue: characterHues.forIdentifier('Robin'),
       claudeTokenId: null,
+      claudeTokenLabel: null,
+      spendUsd: 0,
       ...MissionFixtures.ASKED.settings,
       pausedAt: null,
       pauseRequestedAt: null,
@@ -96,6 +135,7 @@ describe('StoredMissionChats', () => {
     await expect(chats.forObjective(asked)).resolves.toMatchObject({
       agentId: null,
       agentName: null,
+      agentHue: 'neutral',
       pausedAt: now.toISOString(),
     });
 
@@ -149,17 +189,64 @@ describe('StoredMissionChats with several missions or none', () => {
   });
 });
 
-describe('StoredMissionChats read by a colleague', () => {
-  const claudeTokenPinId = '00000000-0000-4000-8000-0000000000a9';
-
-  it('answers the workspace’s mission, with the token for its starter alone', async () => {
-    const started = await Missions.start({ claudeTokenPinId });
+describe('StoredMissionChats token and spend', () => {
+  it('names the token’s label and the cost recorded on the task', async () => {
+    await Missions.start({ agentId, claudeTokenPinId: tokenId });
+    Missions.readsAs({ costUsd: 1.25 });
 
     await expect(chats.forObjective(asked)).resolves.toMatchObject({
-      claudeTokenId: claudeTokenPinId,
+      agentHue: characterHues.forIdentifier('Robin'),
+      claudeTokenLabel: 'Personal',
+      spendUsd: 1.25,
+    });
+  });
+
+  it('has no token once it was removed, as removal unpins it', async () => {
+    await Missions.start({ claudeTokenPinId: tokenId });
+    await tokens.remove({ ownerUserId: taskIds.ada, id: tokenId });
+    Missions.readsAs({ claudeTokenPinId: null });
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+      claudeTokenId: null,
+      claudeTokenLabel: null,
+    });
+  });
+
+  it('has no label when the token is removed mid-read', async () => {
+    await Missions.start({ claudeTokenPinId: tokenId });
+    await tokens.remove({ ownerUserId: taskIds.ada, id: tokenId });
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+      claudeTokenId: tokenId,
+      claudeTokenLabel: null,
+    });
+  });
+
+  it('draws an agent whose profile is gone as neutral', async () => {
+    await Missions.start({ agentId: taskIds.ada });
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+      agentId: taskIds.ada,
+      agentName: null,
+      agentHue: 'neutral',
+    });
+  });
+});
+
+describe('StoredMissionChats read by a colleague', () => {
+  it('answers the workspace’s mission, with the token for its starter alone', async () => {
+    const started = await Missions.start({ claudeTokenPinId: tokenId });
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+      claudeTokenId: tokenId,
+      claudeTokenLabel: 'Personal',
     });
     await expect(
       chats.forObjective({ ...asked, readerUserId: taskIds.grace }),
-    ).resolves.toMatchObject({ ...started, claudeTokenId: null });
+    ).resolves.toMatchObject({
+      ...started,
+      claudeTokenId: null,
+      claudeTokenLabel: null,
+    });
   });
 });

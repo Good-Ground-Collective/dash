@@ -1430,6 +1430,20 @@
         {
           "additionalProperties": false,
           "properties": {
+            "agentHue": {
+              "description": "The colour the agent is drawn in, picked from its name, so it changes if the agent is renamed. It is `neutral` when there is no agent or its profile is gone.",
+              "enum": [
+                "amber",
+                "green",
+                "blue",
+                "rose",
+                "violet",
+                "teal",
+                "orange",
+                "neutral"
+              ],
+              "type": "string"
+            },
             "agentId": {
               "anyOf": [
                 {
@@ -1477,6 +1491,10 @@
               ],
               "description": "The Claude token the reader chose for the mission, or null when they chose none or someone else started it. Tokens are personal."
             },
+            "claudeTokenLabel": {
+              "description": "What the reader calls the token `claudeTokenId` names, or null when there is none or it was removed.",
+              "type": ["string", "null"]
+            },
             "coveredBy": {
               "additionalProperties": false,
               "description": "Set when the chat runs the covering initiative’s mission.",
@@ -1512,6 +1530,11 @@
                 { "type": "null" }
               ],
               "description": "When the mission was paused, or null while it is not."
+            },
+            "spendUsd": {
+              "description": "What the mission has cost so far in US dollars, or 0 while no cost is recorded.",
+              "minimum": 0,
+              "type": "number"
             },
             "state": {
               "enum": [
@@ -1574,9 +1597,12 @@
             "state",
             "agentId",
             "agentName",
+            "agentHue",
             "benchId",
             "benchName",
             "claudeTokenId",
+            "claudeTokenLabel",
+            "spendUsd",
             "pausedAt",
             "pauseRequestedAt",
             "stopRequestedAt"
