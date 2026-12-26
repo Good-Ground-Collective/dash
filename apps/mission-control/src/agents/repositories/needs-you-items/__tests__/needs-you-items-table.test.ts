@@ -95,6 +95,23 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'The needs_you_item workspace column',
+  () => {
+    it('refuses an item with no workspace', async () => {
+      const { orm } = GithubRecordsDatabase.required(store).database;
+
+      await expect(
+        orm.execute(
+          sql`insert into ${needsYouItemTable} (kind, reported_by, session_id) values ('needs_input', ${reporterId}, 'session-1')`,
+        ),
+      ).rejects.toMatchObject({
+        cause: { code: '23502', column: 'workspace_id' },
+      });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'migration 0054 close of leftover Needs you items',
   () => {
     it('closes open objective and Jira items, and leaves every other kind open', async () => {

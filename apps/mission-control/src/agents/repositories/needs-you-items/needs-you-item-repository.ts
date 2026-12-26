@@ -22,7 +22,10 @@ import {
 import type { ArtifactCardDismissal } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-results.ts';
 import { DrizzleNeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
 import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/needs-you-item-listing.ts';
-import { NeedsYouItemLookup } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
+import {
+  type AgentItemFinder,
+  NeedsYouItemLookup,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
 import {
   type MajorBreakRead,
   type MajorBreakReplacement,
@@ -45,7 +48,7 @@ const drizzleNeedsYouItemPropsSchema = z.object({
     .describe('Where artifact thumbnails are served from.'),
 });
 
-export interface NeedsYouItemRepository {
+export interface NeedsYouItemRepository extends AgentItemFinder {
   /** Opens an item of `kind` for the session or subagent unless it already has an open one, and answers `null` when it has. A subagent's item is not opened once its session's own row has ended; a session-level item is, so a caller that must not open one for an ended session checks the answer of `lockParent` itself. The caller takes that row's lock first with `lockParent`, before any item write, so no item row lock is ever held before the session row lock; `open` reads the row again under the same lock, and the session's ending heartbeat either comes first or finds the item and resolves it. The item belongs to `workspaceId`, the reporting account's workspace. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
   open(props: {
     reportedBy: string;
@@ -93,11 +96,6 @@ export interface NeedsYouItemRepository {
     reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item, or when `workspaceId` is named and the item belongs to another workspace. */
-  findAgentItem(props: {
-    id: string;
-    workspaceId?: string | undefined;
-  }): Promise<AgentNeedsYouItem | null>;
   /** Dismisses the open `stopped_responding` item with this id, which resolves it for good as `dismissed`, and answers it, or nothing when it is not open or is of another kind. A later loss of the session opens a new item, as `open` does for any resolved one. Runs on `transaction` when given. */
   dismissStopped(props: {
     id: string;
@@ -233,11 +231,19 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     );
   }
 
-  async findAgentItem(props: {
-    id: string;
-    workspaceId?: string | undefined;
-  }): Promise<AgentNeedsYouItem | null> {
+  async findAgentItem(
+    props: Props<'findAgentItem'>,
+  ): Promise<AgentNeedsYouItem | null> {
     return NeedsYouItemLookup.agentItem({
+      executor: this.database.orm,
+      ...props,
+    });
+  }
+
+  async findAgentItemInAnyWorkspace(
+    props: Props<'findAgentItemInAnyWorkspace'>,
+  ): Promise<AgentNeedsYouItem | null> {
+    return NeedsYouItemLookup.agentItemInAnyWorkspace({
       executor: this.database.orm,
       ...props,
     });

@@ -2,13 +2,19 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { AgentAnswer } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
-import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { AgentItemFinder } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 import type { QuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';
-import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
+import {
+  QuestionClosedEvent,
+  type QuestionClosedLiveEvent,
+} from '#src/questions/contracts/question-closed-event.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type { QuestionAnswerRequest } from '#src/questions/contracts/question-answer-request.ts';
 import { PermissionAsk } from '#src/questions/definitions/permission-ask/permission-ask.ts';
@@ -26,10 +32,11 @@ import { AgentAnswerEnvelopes } from '#src/questions/services/agent-question-ans
 const publishingAgentQuestionAnsweringPropsSchema = z.object({
   questions: z.custom<Pick<AgentQuestionRepository, 'answer'>>(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
-  items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
+  items: z.custom<Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents:
+    z.custom<LiveEventPublisher<NeedsYouLiveEvent | QuestionClosedLiveEvent>>(),
   decisions: z.custom<QuestionDecisions>(),
 });
 
@@ -45,10 +52,12 @@ export interface AgentQuestionAnswering {
 export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering {
   private readonly questions: Pick<AgentQuestionRepository, 'answer'>;
   private readonly links: Pick<AgentQuestionLinkRepository, 'findLinked'>;
-  private readonly items: Pick<NeedsYouItemRepository, 'findAgentItem'>;
+  private readonly items: Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>;
   private readonly settlement: AgentQuestionSettlementRepository;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<
+    NeedsYouLiveEvent | QuestionClosedLiveEvent
+  >;
   private readonly decisions: QuestionDecisions;
 
   constructor(
@@ -69,7 +78,9 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     userId: string;
     request: QuestionAnswerRequest;
   }): Promise<AgentAnswer> {
-    const item = await this.items.findAgentItem({ id: props.itemId });
+    const item = await this.items.findAgentItemInAnyWorkspace({
+      id: props.itemId,
+    });
     if (item === null) {
       throw new QuestionNotFoundError();
     }

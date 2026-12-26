@@ -1,12 +1,15 @@
 import { z } from 'zod';
 
-import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { MentionNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
   DrizzleNeedsYouItemMentions,
   type NeedsYouItemMentions,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-mentions.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 import type {
   MentionAttention,
   MentionAttentionSubject,
@@ -16,7 +19,7 @@ import { MentionExcerpt } from '#src/mentions/services/mention-excerpt/mention-e
 
 const needsYouMentionAttentionPropsSchema = z.object({
   items: z.custom<NeedsYouItemMentions>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<NeedsYouLiveEvent>>(),
 });
 
 /**
@@ -26,7 +29,7 @@ const needsYouMentionAttentionPropsSchema = z.object({
  */
 export class NeedsYouMentionAttention implements MentionAttention {
   private readonly items: NeedsYouItemMentions;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
 
   constructor(props: z.input<typeof needsYouMentionAttentionPropsSchema>) {
     const parsed = needsYouMentionAttentionPropsSchema.parse(props);
@@ -95,7 +98,7 @@ export class NeedsYouMentionAttention implements MentionAttention {
   /** Wires the attention from what the composition root already holds. */
   static on(props: {
     database: Database;
-    liveEvents: LiveEvents;
+    liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
   }): NeedsYouMentionAttention {
     return new NeedsYouMentionAttention({
       items: new DrizzleNeedsYouItemMentions({ database: props.database }),

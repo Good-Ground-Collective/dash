@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
@@ -13,11 +16,11 @@ import type {
 } from '#src/agents/services/session-questions/session-questions.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 
 const rulesNeedsYouTriagePropsSchema = z.object({
   repository: z.custom<NeedsYouItemRepository>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<NeedsYouLiveEvent>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   questions: z.custom<SessionQuestions>(),
 });
@@ -63,7 +66,7 @@ export interface NeedsYouTriage {
 
 export class RulesNeedsYouTriage implements NeedsYouTriage {
   private readonly repository: NeedsYouItemRepository;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly questions: SessionQuestions;
   private readonly supersession: DismissedRequestSupersession;

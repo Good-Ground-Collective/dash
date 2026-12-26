@@ -9,7 +9,7 @@ export const liveEventAudienceSchema = z
         .uuid()
         .optional()
         .describe(
-          'The workspace of what the event is about, named by Needs you events so a push reaches only its members',
+          'The workspace of what the event is about, when it belongs to one',
         ),
     }),
     z.object({

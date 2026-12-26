@@ -1,19 +1,26 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
-import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
-import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
+import {
+  QuestionClosedEvent,
+  type QuestionClosedLiveEvent,
+} from '#src/questions/contracts/question-closed-event.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
 const liveQuestionAnnouncementsPropsSchema = z.object({
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents:
+    z.custom<LiveEventPublisher<NeedsYouLiveEvent | QuestionClosedLiveEvent>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   questions:
     z.custom<Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>>(),
@@ -47,7 +54,9 @@ export interface QuestionAnnouncements {
 
 /** Publishes what happened to questions on Mission Control's live events, to the person who owns the reporting account. */
 export class LiveQuestionAnnouncements implements QuestionAnnouncements {
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<
+    NeedsYouLiveEvent | QuestionClosedLiveEvent
+  >;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly questions: Pick<
     AgentQuestionRepository,

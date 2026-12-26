@@ -306,10 +306,11 @@ describe.skipIf(databaseUrl === null)(
         kind: 'stopped_responding',
       });
 
+      const lostId = lost?.id ?? '';
       const refused = await needsYou.dismissStopped({ id: asked?.id ?? '' });
-      const dismissed = await needsYou.dismissStopped({ id: lost?.id ?? '' });
-      const again = await needsYou.dismissStopped({ id: lost?.id ?? '' });
-      const found = await needsYou.findAgentItem({ id: lost?.id ?? '' });
+      const dismissed = await needsYou.dismissStopped({ id: lostId });
+      const again = await needsYou.dismissStopped({ id: lostId });
+      const found = await needsYou.findAgentItem({ ...session, id: lostId });
       const lostAgain = await needsYou.open({
         ...session,
         agentId: null,
@@ -317,9 +318,8 @@ describe.skipIf(databaseUrl === null)(
         kind: 'stopped_responding',
       });
 
-      expect(refused).toEqual([]);
+      expect([refused, again]).toEqual([[], []]);
       expect(dismissed).toMatchObject([{ id: lost?.id }]);
-      expect(again).toEqual([]);
       expect(found).toMatchObject({
         id: lost?.id,
         resolvedAt: expect.any(String),

@@ -58,6 +58,14 @@ class LostSession {
     if (lost === null) throw new Error('The session had an open item');
     return lost.id;
   }
+
+  static async resolvedAt(id: string): Promise<string | null | undefined> {
+    const item = await world.items.findAgentItem({
+      id,
+      workspaceId: foundingWorkspaceId,
+    });
+    return item?.resolvedAt;
+  }
 }
 
 describe.skipIf(databaseUrl === null)(
@@ -92,9 +100,7 @@ describe.skipIf(databaseUrl === null)(
         kind: 'needs_input',
         asks: [{ questionId: message.id }],
       });
-      expect((await items.findAgentItem({ id: lostId }))?.resolvedAt).not.toBe(
-        null,
-      );
+      expect(await LostSession.resolvedAt(lostId)).not.toBe(null);
     });
 
     it('rolls the resolution back when the new item cannot be opened', async () => {
@@ -115,9 +121,7 @@ describe.skipIf(databaseUrl === null)(
       ).rejects.toThrow('The item could not be opened');
 
       expect(await questions.find(message.id)).toBeNull();
-      expect(
-        (await items.findAgentItem({ id: lostId }))?.resolvedAt,
-      ).toBeNull();
+      expect(await LostSession.resolvedAt(lostId)).toBeNull();
     });
   },
 );
@@ -167,9 +171,7 @@ describe.skipIf(databaseUrl === null)(
       });
       expect(open).toHaveLength(1);
       expect(open[0]).toMatchObject({ id: itemId, kind: 'needs_input' });
-      expect((await items.findAgentItem({ id: lostId }))?.resolvedAt).not.toBe(
-        null,
-      );
+      expect(await LostSession.resolvedAt(lostId)).not.toBe(null);
       const resolutions = results.flatMap((result) =>
         result.kind === 'recorded' ? result.resolved : [],
       );

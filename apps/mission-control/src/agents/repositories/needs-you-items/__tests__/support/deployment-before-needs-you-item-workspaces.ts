@@ -5,7 +5,7 @@ import { DatabaseBeforeMigration } from '#src/platform/__tests__/support/databas
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
-/** The person who is a member of whatever workspaces the test names. */
+/** The three people the old deployment holds items for, keyed by name. */
 export const itemOwners = {
   ada: 'e0000000-0000-4000-8000-000000000001',
   grace: 'e0000000-0000-4000-8000-000000000002',

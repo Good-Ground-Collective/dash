@@ -1,7 +1,10 @@
+import type { z } from 'zod';
+
 import type {
   DismissalOutcome,
   DismissedRequestScope,
 } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
+import { inMemoryNeedsYouItemsPropsSchema } from '#src/agents/__tests__/support/needs-you-items/in-memory-needs-you-items-props.ts';
 import { InMemoryItemDismissals } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-dismissals.ts';
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type {
@@ -23,10 +26,7 @@ import type {
 import { InMemoryItemDiagnostics } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-diagnostics.ts';
 import { InMemoryItemOpening } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-opening.ts';
 import { InMemoryItemListing } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-listing.ts';
-import {
-  type ArtifactCardSource,
-  InMemoryArtifactCardItems,
-} from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-artifact-card-items.ts';
+import { InMemoryArtifactCardItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-artifact-card-items.ts';
 import { InMemoryMentionItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-mention-items.ts';
 import { InMemoryMajorBreaks } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-major-breaks.ts';
 import type {
@@ -62,22 +62,16 @@ export class InMemoryNeedsYouItems
   private readonly records: InMemoryAgentRecords | undefined;
   private readonly asks: ItemAskLookup | undefined;
 
-  /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. `asks` is where the questions an item asks are looked up, as the Drizzle listing joins them from stored questions. `artifacts` is where the title of an artifact to look at card is read. */
-  constructor(
-    props: {
-      records?: InMemoryAgentRecords;
-      asks?: ItemAskLookup;
-      artifacts?: ArtifactCardSource;
-    } = {},
-  ) {
-    this.records = props.records;
-    this.asks = props.asks;
+  constructor(props?: z.input<typeof inMemoryNeedsYouItemsPropsSchema>) {
+    const parsed = inMemoryNeedsYouItemsPropsSchema.parse(props);
+    this.records = parsed.records;
+    this.asks = parsed.asks;
     this.cards = new InMemoryArtifactCardItems({
       items: this.items,
       workspaceIds: this.workspaceIds,
-      artifacts: props.artifacts,
+      artifacts: parsed.artifacts,
     });
-    props.records?.enlist(this);
+    parsed.records?.enlist(this);
   }
 
   snapshot(): () => void {
@@ -173,13 +167,12 @@ export class InMemoryNeedsYouItems
     );
   }
 
-  async findAgentItem(props: { id: string; workspaceId?: string | undefined }) {
-    const { id, workspaceId } = props;
-    const items = workspaceId ? this.itemsIn(workspaceId) : this.items;
-    const found = items.find((item) => item.id === id);
-    return found !== undefined && InMemoryNeedsYouItems.isAgentItem(found)
-      ? this.withCurrentWhere(found)
-      : null;
+  async findAgentItem(props: { id: string; workspaceId: string }) {
+    return this.agentItemAmong(this.itemsIn(props.workspaceId), props.id);
+  }
+
+  async findAgentItemInAnyWorkspace(props: { id: string }) {
+    return this.agentItemAmong(this.items, props.id);
   }
 
   async resolveItem(props: {
@@ -284,6 +277,16 @@ export class InMemoryNeedsYouItems
     return this.items.filter(
       (item) => this.workspaceIds.get(item.id) === workspaceId,
     );
+  }
+
+  private agentItemAmong(
+    items: readonly NeedsYouItem[],
+    id: string,
+  ): AgentNeedsYouItem | null {
+    const found = items.find((item) => item.id === id);
+    return found !== undefined && InMemoryNeedsYouItems.isAgentItem(found)
+      ? this.withCurrentWhere(found)
+      : null;
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */

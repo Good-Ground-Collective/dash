@@ -95,14 +95,16 @@ describe('Needs you for a member of two workspaces', () => {
     async (viewing) => {
       const { elsewhere, here, there } = await TwoWorkspaces.seed();
       const away = viewing === 'another workspace';
-      const lostHere = away ? here[0] : there[0];
+      const otherWorkspacesItem = away ? here[0] : there[0];
       if (away) {
         await TwoWorkspaces.switchTo(elsewhere);
       }
       const before = structuredClone(served.needsYouItems.items);
       served.published.length = 0;
 
-      const hidden = await served.dismissNeedsYou({ id: lostHere ?? '' });
+      const hidden = await served.dismissNeedsYou({
+        id: otherWorkspacesItem ?? '',
+      });
       const unknown = await served.dismissNeedsYou({ id: crypto.randomUUID() });
 
       expect(hidden).toEqual(unknown);

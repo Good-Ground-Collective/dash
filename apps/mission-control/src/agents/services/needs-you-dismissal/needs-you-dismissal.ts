@@ -4,7 +4,10 @@ import type {
   AgentNeedsYouItem,
   ArtifactToLookAtNeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
-import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import {
   NeedsYouItemAskedError,
   NeedsYouItemNotFoundError,
@@ -12,12 +15,12 @@ import {
 } from '#src/agents/errors.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 
 const publishingNeedsYouDismissalPropsSchema = z.object({
   items: z.custom<NeedsYouItemRepository>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<NeedsYouLiveEvent>>(),
 });
 
 export interface NeedsYouDismissal {
@@ -32,7 +35,7 @@ export interface NeedsYouDismissal {
 export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
   private readonly items: NeedsYouItemRepository;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
 
   constructor(props: z.input<typeof publishingNeedsYouDismissalPropsSchema>) {
     const parsed = publishingNeedsYouDismissalPropsSchema.parse(props);

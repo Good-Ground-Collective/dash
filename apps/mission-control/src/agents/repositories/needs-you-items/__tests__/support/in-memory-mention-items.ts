@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   MentionNeedsYouItem,
   NeedsYouItem,
@@ -15,19 +17,27 @@ interface MentionItemKey {
   externalId: string;
 }
 
+const inMemoryMentionItemsPropsSchema = z.object({
+  items: z
+    .custom<NeedsYouItem[]>()
+    .describe(
+      'The list shared with `InMemoryNeedsYouItems`, kept by reference.',
+    ),
+  workspaceIds: z
+    .custom<Map<string, string>>()
+    .describe('The workspace of each item by id, shared likewise.'),
+});
+
 /** The `mention` items kept in a list shared with `InMemoryNeedsYouItems`, held open once per workspace, person and mention as the Drizzle repository holds them. */
 export class InMemoryMentionItems implements NeedsYouItemMentions {
   private readonly keys = new Map<string, MentionItemKey>();
   private readonly items: NeedsYouItem[];
-
   private readonly workspaceIds: Map<string, string>;
 
-  constructor(props: {
-    items: NeedsYouItem[];
-    workspaceIds: Map<string, string>;
-  }) {
-    this.items = props.items;
-    this.workspaceIds = props.workspaceIds;
+  constructor(props: z.input<typeof inMemoryMentionItemsPropsSchema>) {
+    const parsed = inMemoryMentionItemsPropsSchema.parse(props);
+    this.items = parsed.items;
+    this.workspaceIds = parsed.workspaceIds;
   }
 
   /** Whether the item is a mention raised for the person. */

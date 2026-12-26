@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { MajorBreakNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
   DrizzleNeedsYouItemRepository,
@@ -12,12 +15,12 @@ import type {
   WatchedWorkflow,
 } from '#src/github-feed/contracts/major-break.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const needsYouMajorBreakAttentionPropsSchema = z.object({
   items: z.custom<NeedsYouItemRepository>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<NeedsYouLiveEvent>>(),
 });
 
 /**
@@ -27,7 +30,7 @@ const needsYouMajorBreakAttentionPropsSchema = z.object({
  */
 export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
   private readonly items: NeedsYouItemRepository;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
 
   constructor(props: z.input<typeof needsYouMajorBreakAttentionPropsSchema>) {
     const parsed = needsYouMajorBreakAttentionPropsSchema.parse(props);
@@ -86,7 +89,7 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
   /** Wires the attention from what the composition root already holds. */
   static on(props: {
     database: Database;
-    liveEvents: LiveEvents;
+    liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
   }): NeedsYouMajorBreakAttention {
     return new NeedsYouMajorBreakAttention({
       items: new DrizzleNeedsYouItemRepository({ database: props.database }),
