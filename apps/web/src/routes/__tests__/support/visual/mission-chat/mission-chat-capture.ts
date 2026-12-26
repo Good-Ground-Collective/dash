@@ -23,7 +23,7 @@ const reply = [
  */
 export class MissionChatCapture {
   static async capture(props: CaptureProps): Promise<void> {
-    const { page, testInfo, missionControl } = props;
+    const { page, missionControl } = props;
     const post = async (path: string) =>
       page.request.post(`${missionControl}${path}`);
 
@@ -43,46 +43,50 @@ export class MissionChatCapture {
       [phone, '390'],
     ] as const) {
       await page.setViewportSize(size);
-      await page.goto('/objectives/E_passkeys?tab=mission');
-      await expect(
-        page.getByRole('list', { name: 'Transcript' }),
-      ).toContainText('Let me look at the importer.');
-      await expect(
-        page.getByRole('button', { name: 'Send now' }),
-      ).toBeVisible();
-      await expect(page.locator('[data-part="mission-strip"]')).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await ScreenShot.attachWindow({
-        page,
-        name: `objective-mission-chat-${view}-${props.name}.png`,
-        testInfo,
-      });
-      await ScreenShot.attach({
-        page,
-        name: `objective-mission-tab-${view}-${props.name}.png`,
-        testInfo,
-      });
-      await page
-        .getByRole('list', { name: 'Transcript' })
-        .evaluate((list) => (list.scrollTop = 0));
-      await ScreenShot.attachWindow({
-        page,
-        name: `objective-mission-chat-top-${view}-${props.name}.png`,
-        testInfo,
-      });
-
-      await page.goto(`/tasks/${chatThreadId}`);
-      await expect(
-        page.getByRole('list', { name: 'Transcript' }),
-      ).toContainText('the batching guide');
-      await ScreenShot.attachWindow({
-        page,
-        name: `task-chat-stream-${view}-${props.name}.png`,
-        testInfo,
-      });
+      await MissionChatCapture.shoot(props, view);
     }
     await post('/objectives/__stub/mission-chat?state=none');
     await post('/objectives/__stub/mission?name=none');
     await page.setViewportSize(desktop);
+  }
+
+  /** The Mission tab, the top of its transcript and the chat's task page, at one viewport. */
+  private static async shoot(props: CaptureProps, view: string): Promise<void> {
+    const { page, testInfo } = props;
+    await page.goto('/objectives/E_passkeys?tab=mission');
+    await expect(page.getByRole('list', { name: 'Transcript' })).toContainText(
+      'Let me look at the importer.',
+    );
+    await expect(page.getByRole('button', { name: 'Send now' })).toBeVisible();
+    await expect(page.locator('[data-part="mission-strip"]')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await ScreenShot.attachWindow({
+      page,
+      name: `objective-mission-chat-${view}-${props.name}.png`,
+      testInfo,
+    });
+    await ScreenShot.attach({
+      page,
+      name: `objective-mission-tab-${view}-${props.name}.png`,
+      testInfo,
+    });
+    await page
+      .getByRole('list', { name: 'Transcript' })
+      .evaluate((list) => (list.scrollTop = 0));
+    await ScreenShot.attachWindow({
+      page,
+      name: `objective-mission-chat-top-${view}-${props.name}.png`,
+      testInfo,
+    });
+
+    await page.goto(`/tasks/${chatThreadId}`);
+    await expect(page.getByRole('list', { name: 'Transcript' })).toContainText(
+      'the batching guide',
+    );
+    await ScreenShot.attachWindow({
+      page,
+      name: `task-chat-stream-${view}-${props.name}.png`,
+      testInfo,
+    });
   }
 }
