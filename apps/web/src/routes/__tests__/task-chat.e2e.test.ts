@@ -111,11 +111,14 @@ test('another member’s line carries their name on the left, and one’s own do
   await expect(lines.nth(3).locator('[data-part="chat-author"]')).toHaveText(
     'Grace Hopper',
   );
-  await expect(lines.nth(3)).toHaveCSS('justify-content', 'flex-start');
   await expect(lines.nth(0).locator('[data-part="chat-author"]')).toHaveCount(
     0,
   );
-  await expect(lines.nth(0)).toHaveCSS('justify-content', 'flex-end');
+  const theirs = await lines.nth(3).locator('p').boundingBox();
+  const own = await lines.nth(0).locator('p').boundingBox();
+  const list = await Chat.transcript().boundingBox();
+  expect(theirs?.x).toBe(list?.x);
+  expect(own?.x).toBeGreaterThan(theirs?.x ?? Infinity);
 });
 
 test('streamed text shows as it is written and is replaced by the stored line', async () => {
