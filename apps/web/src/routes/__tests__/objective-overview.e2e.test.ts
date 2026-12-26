@@ -32,7 +32,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   activity = new ActivityDriver({ page, missionControl });
   stack = new QuestionStackDriver({ page, missionControl, briefing: events });
   objectives = new ObjectivesPageDriver({ page, missionControl });
-  view = new OverviewPageDriver({ page });
+  view = new OverviewPageDriver({ page, missionControl });
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
   await objectives.connectGithub();
@@ -41,6 +41,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
 
 test.afterEach(async () => {
   await activity.pick('none');
+  await view.pickAttention('none');
   await page.request.post(
     `${missionControl}/objectives/__stub/mission?name=none`,
   );
@@ -162,12 +163,14 @@ test('a dashed notice says how many tickets Dash has read, only after a capped r
   await expect(view.notices()).toHaveCount(0);
 
   await objectives.scenario('overview-truncated');
+  await view.pickAttention('short');
   await page.reload();
 
   await expect(view.notices()).toHaveText([
     `Dash has read 50 tickets in ${statusPage}, so this list may be incomplete`,
   ]);
   await expect(view.notices()).toHaveCSS('border-top-style', 'dashed');
+  await expect(view.attention()).toHaveCount(0);
 });
 
 test('an epic’s page lists its own tickets instead of epics', async () => {
@@ -196,8 +199,9 @@ test('at desktop width Epics sits left of Waiting on you, under the progress car
   expect(Math.round(right.y)).toBe(Math.round(left.y));
 });
 
-test('at 390 px Waiting on you comes first, nothing scrolls sideways and controls are 44 px', async () => {
+test('at 390 px the right column comes first, nothing scrolls sideways and controls are 44 px', async () => {
   await activity.pick('published');
+  await view.pickAttention('listed');
   await page.request.post(
     `${missionControl}/objectives/__stub/mission?name=initiative`,
   );
@@ -206,8 +210,10 @@ test('at 390 px Waiting on you comes first, nothing scrolls sideways and control
   await view.row('E_status').locator('summary').click();
 
   const first = await view.boxOf(view.waiting());
+  const second = await view.boxOf(view.attention());
+  expect(second.y).toBeGreaterThan(first.y + first.height);
   expect((await view.boxOf(view.epics())).y).toBeGreaterThan(
-    first.y + first.height,
+    second.y + second.height,
   );
   expect(await view.sideways()).toBeLessThanOrEqual(0);
   expect(await objectives.smallControls()).toEqual([]);

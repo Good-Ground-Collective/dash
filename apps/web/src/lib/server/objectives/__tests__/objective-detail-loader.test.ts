@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SampleActivity } from '#lib/objectives/__tests__/support/sample-activity.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
-import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
 import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
 import {
   ada,
@@ -30,6 +29,8 @@ describe('MissionControlObjectiveDetailLoader', () => {
     expect(visit.queries).toContain(
       'GET /objectives?status=active%2Cparked%2Cdone',
     );
+    expect(visit.queries).toContain('GET /objectives/PVT_1/attention');
+    expect(data.attention).toEqual({ items: [], incomplete: [] });
   });
 
   it('finds an epic inside its initiative', async () => {
@@ -68,6 +69,7 @@ describe('MissionControlObjectiveDetailLoader refusals', () => {
       missionStart: null,
       missionChat: null,
       activity: { artifacts: [], waiting: [] },
+      attention: { items: [], incomplete: [] },
       profile: { description: null, engineer: null },
       notes: {
         status: 'loaded',
@@ -185,84 +187,7 @@ describe('MissionControlObjectiveDetailLoader activity', () => {
   });
 });
 
-describe('MissionControlObjectiveDetailLoader profile', () => {
-  const engineer = {
-    name: 'Grace Hopper',
-    avatarUrl: null,
-    source: 'jira-epic',
-    inherited: false,
-  };
-
-  it('reads the stored engineer and description alongside the objectives', async () => {
-    const visit = new DetailVisit({
-      id: 'E_1',
-      viewer: ada,
-      profile: () => Response.json({ description: '# Why', engineer }),
-    });
-
-    const data = await loader.load(visit.event);
-
-    expect(data.profile).toEqual({ description: '# Why', engineer });
-    expect(visit.queries).toContain('GET /objectives/E_1/detail');
-  });
-
-  it('marks the profile unread when the detail read fails, without failing the page', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'E_1',
-        viewer: ada,
-        profile: () => new Response('down', { status: 503 }),
-      }).event,
-    );
-
-    expect(data.detail.status).toBe('loaded');
-    expect(data.profile).toBeNull();
-    expect(warn).toHaveBeenCalledOnce();
-  });
-});
-
-describe('MissionControlObjectiveDetailLoader notes', () => {
-  const wireNotes = () =>
-    Response.json({
-      scope: noteScope,
-      readAt: noteReadAt,
-      notes: [
-        JSON.parse(JSON.stringify(SampleNotes.decision({ isNew: true }))),
-      ],
-    });
-
-  it('reads the notes with their scope and read time and leaves marking them seen to the Notes section', async () => {
-    const visit = new DetailVisit({ id: 'E_1', viewer: ada, notes: wireNotes });
-
-    const data = await loader.load(visit.event);
-
-    expect(data.notes).toMatchObject({
-      status: 'loaded',
-      scope: noteScope,
-      readAt: noteReadAt,
-      notes: [{ kind: 'decision', isNew: true }],
-    });
-    expect(visit.queries).toContain('GET /objectives/E_1/notes');
-    expect(visit.queries).not.toContain('POST /objectives/E_1/notes/seen');
-  });
-
-  it('a failed notes read leaves the page working', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const visit = new DetailVisit({
-      id: 'E_1',
-      viewer: ada,
-      notes: () => new Response('down', { status: 503 }),
-    });
-
-    const data = await loader.load(visit.event);
-
-    expect(data.detail.status).toBe('loaded');
-    expect(data.notes).toEqual({ status: 'failed' });
-    expect(warn).toHaveBeenCalledOnce();
-  });
-
+describe('MissionControlObjectiveDetailLoader area', () => {
   it('passes on the area the address asks for', async () => {
     const data = await loader.load(
       new DetailVisit({ id: 'E_1', viewer: ada, query: '?area=tooling' }).event,

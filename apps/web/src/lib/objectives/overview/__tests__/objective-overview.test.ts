@@ -253,3 +253,37 @@ describe('ObjectiveOverview incomplete epics', () => {
     expect(notices(jira(0), true)).toEqual([]);
   });
 });
+
+describe('ObjectiveOverview incomplete notices', () => {
+  const capped = SampleObjectives.initiative({ epics: [Epics.of(10, 0, 50)] });
+
+  it('says what the attention read says, in place of its own judgement', () => {
+    const overview = new ObjectiveOverview({
+      objective: capped,
+      truncated: true,
+      attention: {
+        items: [],
+        incomplete: [{ epicId: 'E_9', epicTitle: 'Billing', read: 1 }],
+      },
+    });
+
+    expect(overview.incomplete).toEqual([
+      {
+        id: 'E_9',
+        notice:
+          'Dash has read 1 ticket in Billing, so this list may be incomplete',
+      },
+    ]);
+  });
+
+  it('judges from the capped read when the attention read failed', () => {
+    const overview = new ObjectiveOverview({
+      objective: capped,
+      truncated: true,
+      attention: null,
+    });
+
+    expect(overview.attention).toEqual([]);
+    expect(overview.incomplete.map(({ id }) => id)).toEqual(['E_10']);
+  });
+});

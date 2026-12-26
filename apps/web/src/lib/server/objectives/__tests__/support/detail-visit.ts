@@ -46,6 +46,7 @@ const detailVisitPropsSchema = z.object({
     )
     .optional(),
   activity: reply.optional(),
+  attention: reply.optional(),
   profile: reply.optional(),
   notes: reply.optional(),
   research: reply.optional(),
@@ -78,8 +79,8 @@ export class DetailVisit {
         this.queries.push(
           `${init?.method ?? 'GET'} ${url.pathname}${url.search}`,
         );
-        const started = this.startRead(url.pathname);
-        if (started !== null) return started;
+        const startOrAttention = this.startOrAttentionRead(url.pathname);
+        if (startOrAttention !== null) return startOrAttention;
         if (url.pathname.endsWith('/notes')) {
           return (
             this.props.notes ??
@@ -125,6 +126,20 @@ export class DetailVisit {
         )();
       },
     };
+  }
+
+  /** The answer to a Start mission sheet read or the attention read, `null` for any other path. */
+  private startOrAttentionRead(pathname: string): Response | null {
+    return this.startRead(pathname) ?? this.attentionRead(pathname);
+  }
+
+  /** What is stuck, nothing unless the visit says, `null` for any other path. */
+  private attentionRead(pathname: string): Response | null {
+    if (!pathname.endsWith('/attention')) return null;
+    return (
+      this.props.attention ??
+      (() => Response.json({ items: [], incomplete: [] }))
+    )();
   }
 
   /** The reads the Start mission sheet is filled from, `null` for any other path. */

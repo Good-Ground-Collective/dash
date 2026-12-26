@@ -5,13 +5,13 @@ import { OverviewPageDriver } from '#support/objectives/overview/overview-page-d
 import { ScreenShot } from '#support/visual/screen-shot.ts';
 
 /**
- * An initiative's Overview with a mission running, a question waiting, a row open and a read cut
- * short, then an epic's Overview, each on desktop and a phone.
+ * An initiative's Overview with a mission running, a question waiting, tickets needing attention,
+ * a row open and a read cut short, then an epic's Overview, each on desktop and a phone.
  */
 export class ObjectiveOverviewCapture {
   static async capture(props: CaptureProps): Promise<void> {
     const { page, testInfo, missionControl } = props;
-    const view = new OverviewPageDriver({ page });
+    const view = new OverviewPageDriver({ page, missionControl });
     const post = async (path: string) =>
       page.request.post(`${missionControl}/objectives/__stub/${path}`);
     const shoot = async (part: string) =>
@@ -24,6 +24,7 @@ export class ObjectiveOverviewCapture {
     await post('scenario?name=overview-truncated');
     await post('activity?name=published');
     await post('mission?name=initiative');
+    await post('attention?name=listed');
     for (const [size, width] of [
       [desktop, 'desktop'],
       [phone, '390'],
@@ -33,6 +34,7 @@ export class ObjectiveOverviewCapture {
       await expect(
         page.getByRole('region', { name: 'Waiting on you' }),
       ).toBeVisible();
+      await expect(view.attention()).toBeVisible();
       await expect(view.notices()).toBeVisible();
       await shoot(width);
 
@@ -44,6 +46,7 @@ export class ObjectiveOverviewCapture {
       await shoot(`${width}-epic`);
     }
     await post('mission?name=none');
+    await post('attention?name=none');
     await post('activity?name=none');
     await post('scenario?name=populated');
     await page.setViewportSize(desktop);

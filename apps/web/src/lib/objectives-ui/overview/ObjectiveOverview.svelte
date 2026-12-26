@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ObjectiveAttentionReport } from '#lib/api/objective-attention/objective-attention-contracts.ts';
   import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
   import type {
     EpicObjective,
@@ -8,7 +9,9 @@
   import type { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
   import { ObjectiveOverview } from '#lib/objectives/overview/objective-overview.ts';
   import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
+  import OverviewAttention from '#lib/objectives-ui/overview/OverviewAttention.svelte';
   import OverviewEpicRow from '#lib/objectives-ui/overview/OverviewEpicRow.svelte';
+  import OverviewNotices from '#lib/objectives-ui/overview/OverviewNotices.svelte';
   import OverviewPanel from '#lib/objectives-ui/overview/OverviewPanel.svelte';
   import OverviewTickets from '#lib/objectives-ui/overview/OverviewTickets.svelte';
   import OverviewWaiting from '#lib/objectives-ui/overview/OverviewWaiting.svelte';
@@ -17,35 +20,34 @@
     detail,
     objective,
     mission,
+    attention,
     truncated,
   }: {
     detail: ObjectiveDetail;
     objective: InitiativeObjective | EpicObjective;
     mission: ObjectiveMissionReport | null;
+    attention: ObjectiveAttentionReport | null;
     truncated: boolean;
   } = $props();
 
   let overview = $derived(
-    new ObjectiveOverview({ objective, mission, truncated }),
+    new ObjectiveOverview({ objective, mission, attention, truncated }),
   );
   let refWidth = $derived(widest((overview.epics ?? []).map(({ ref }) => ref)));
   let countWidth = $derived(
     widest((overview.epics ?? []).map(({ count }) => count)),
   );
 
-  let sideShown = $derived(detail.waiting.length > 0);
+  let listed = $derived(overview.attention.length > 0);
+  let sideShown = $derived(detail.waiting.length > 0 || listed);
+  /** The notices sit under Needs attention when it lists anything, else over the tickets. */
+  let ticketNotices = $derived(listed ? [] : overview.incomplete);
 
   /** The width of the longest text in the row's monospace face, so every row's bar lines up. */
   function widest(texts: string[]): string {
     return `${String(Math.max(4, ...texts.map(({ length }) => length)))}ch`;
   }
 </script>
-
-{#snippet notices()}
-  {#each overview.incomplete as epic (epic.id)}
-    <p class="incomplete" role="status">{epic.notice}</p>
-  {/each}
-{/snippet}
 
 <div class="overview">
   <OverviewPanel>
@@ -61,15 +63,22 @@
   </OverviewPanel>
   <div class="columns" class:split={sideShown}>
     <div class="side" class:bare={!sideShown}>
-      {#if sideShown}
+      {#if detail.waiting.length > 0}
         <OverviewWaiting waiting={detail.waiting} />
       {/if}
-      <div data-slot="attention"></div>
+      <div data-slot="attention">
+        {#if listed}
+          <OverviewAttention
+            rows={overview.attention}
+            notices={overview.incomplete}
+          />
+        {/if}
+      </div>
     </div>
     <div class="main">
       {#if overview.epics !== null}
         <OverviewPanel heading={{ id: 'overview-epics', title: 'Epics' }}>
-          {@render notices()}
+          <OverviewNotices notices={ticketNotices} />
           <ul
             style:--ref-width={refWidth}
             style:--count-width={`calc(${countWidth} + var(--space-1))`}
@@ -84,7 +93,7 @@
       {/if}
       {#if overview.tickets !== null}
         <OverviewPanel heading={{ id: 'overview-tickets', title: 'Tickets' }}>
-          {@render notices()}
+          <OverviewNotices notices={ticketNotices} />
           <div class="tickets">
             <OverviewTickets list={overview.tickets} />
           </div>
@@ -152,15 +161,5 @@
     padding: var(--space-3) var(--space-4);
     font-size: var(--font-size-sm);
     color: var(--ink-muted);
-  }
-
-  .incomplete {
-    margin: var(--space-3) var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    border: var(--border-hairline) dashed var(--warn);
-    border-radius: var(--radius-control);
-    background: var(--warn-surface);
-    overflow-wrap: anywhere;
-    font-size: var(--font-size-sm);
   }
 </style>
