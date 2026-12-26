@@ -12,10 +12,8 @@ import {
   BriefingNotConfiguredError,
   BriefingSignInRequiredError,
 } from '#src/briefing/errors.ts';
-import type {
-  BriefingOwner,
-  BriefingRepository,
-} from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
+import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { BriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';

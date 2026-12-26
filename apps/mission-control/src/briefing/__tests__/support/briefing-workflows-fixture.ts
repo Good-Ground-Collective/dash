@@ -8,7 +8,7 @@ import { prices } from '#src/briefing/__tests__/support/workflows/written-briefi
 import { ScriptedWriter } from '#src/briefing/__tests__/support/workflows/scripted-writer.ts';
 import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
-import type { BriefingOwner } from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { PersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import type { BriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import { DbosBriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';

@@ -12,10 +12,8 @@ import {
   BriefingNotRegisteredError,
   BriefingRunOutsideWorkflowError,
 } from '#src/briefing/errors.ts';
-import type {
-  BriefingOwner,
-  BriefingRepository,
-} from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
+import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { PersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import {
@@ -94,10 +92,11 @@ export interface BriefingWorkflows extends WorkflowModule {
  * offset are briefed at :30 or :45. It queues people oldest first, and each person's workspaces
  * oldest first, so when the month's budget runs out partway, the runs queued later are the ones
  * skipped. A run's workspace is fixed when it is queued, and a run whose person is no longer a
- * member of it when the run starts ends without a briefing, as does a queued run that names no
- * workspace. Without a configured writer nothing is scheduled, and activation deletes a leftover
- * schedule and cancels any run still waiting on the queue, since such a run could only fail. A run
- * that is dequeued before activation cancels it ends without a briefing, rather than failing.
+ * member of it when the run starts ends without a briefing. So does a queued run whose input is
+ * malformed or names no workspace, which is logged. Without a configured writer nothing is
+ * scheduled, and activation deletes a leftover schedule and cancels any run still waiting on the
+ * queue, since such a run could only fail. A run that is dequeued before activation cancels it
+ * ends without a briefing, rather than failing.
  */
 export class DbosBriefingWorkflows implements BriefingWorkflows {
   private readonly briefings: BriefingRepository;
@@ -224,13 +223,19 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
 
   private async generateFor(input: unknown[]): Promise<void> {
     const generation = this.generation;
-    const run = briefingRunInputSchema.safeParse(input).data;
-    if (generation === null || run === undefined) {
+    if (generation === null) {
       return;
     }
     const runId = DBOS.workflowID;
     if (runId === undefined) {
       throw new BriefingRunOutsideWorkflowError();
+    }
+    const { data: run, error } = briefingRunInputSchema.safeParse(input);
+    if (run === undefined) {
+      DBOS.logger.warn(
+        `Briefing run ${runId} ended without a briefing, its input is malformed: ${z.prettifyError(error)}`,
+      );
+      return;
     }
     if (!(await this.isStillMember(run))) {
       return;

@@ -17,6 +17,7 @@ import { briefingTable } from '#src/briefing/repositories/briefings/briefings-ta
 import {
   adaId,
   graceId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -138,10 +139,7 @@ describe.skipIf(databaseUrl === null)('DrizzleBriefingRepository empty', () => {
       );
     }
 
-    const history = await briefings.history({
-      ...ada,
-      limit: 2,
-    });
+    const history = await briefings.history({ ...ada, limit: 2 });
 
     expect(history.map(({ startedAt }) => startedAt)).toEqual([
       '2026-11-26T19:00:00.000Z',
@@ -157,13 +155,25 @@ describe.skipIf(databaseUrl === null)(
       const { briefings } = BriefingsDatabase.required(store);
       await briefings.record(BriefingRuns.succeeded(ada));
 
-      await expect(
-        briefings.history({
-          ...grace,
-          limit: 10,
-        }),
-      ).resolves.toEqual([]);
+      await expect(briefings.history({ ...grace, limit: 10 })).resolves.toEqual(
+        [],
+      );
       await expect(briefings.latestSucceeded(grace)).resolves.toBeNull();
+    });
+
+    it('keeps a person’s runs in one workspace out of the other', async () => {
+      const { briefings } = BriefingsDatabase.required(store);
+      const away = { ...ada, workspaceId: otherWorkspaceId };
+      const here = await briefings.record(BriefingRuns.succeeded(ada));
+      const there = await briefings.record(BriefingRuns.failed(away));
+
+      const history = await briefings.history({ ...ada, limit: 10 });
+      const spent = await briefings.spentSince({ since: Hours.at(0) });
+
+      expect(history).toEqual([here]);
+      expect(spent).toBe(500_000);
+      await expect(briefings.latestRun(away)).resolves.toEqual(there);
+      await expect(briefings.latestSucceeded(away)).resolves.toBeNull();
     });
 
     it('sums spend of every person’s runs since an instant, failed runs included', async () => {
@@ -243,12 +253,9 @@ describe.skipIf(databaseUrl === null)(
       );
       await database.orm.delete(userTable).where(eq(userTable.id, graceId));
 
-      await expect(
-        briefings.history({
-          ...ada,
-          limit: 10,
-        }),
-      ).resolves.toEqual([]);
+      await expect(briefings.history({ ...ada, limit: 10 })).resolves.toEqual(
+        [],
+      );
       await expect(briefings.latestRun(ada)).resolves.toBeNull();
       await expect(briefings.latestSucceeded(ada)).resolves.toBeNull();
       await expect(
@@ -259,7 +266,7 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
-  'DrizzleBriefingRepository run counts',
+  'DrizzleBriefingRepository run counts and retention',
   () => {
     it('counts runs since the instant, failed runs included and skipped runs not', async () => {
       const { briefings } = BriefingsDatabase.required(store);
@@ -277,6 +284,25 @@ describe.skipIf(databaseUrl === null)(
       await expect(briefings.runsSince({ since: Hours.at(8) })).resolves.toBe(
         2,
       );
+    });
+
+    it('deletes runs started strictly before the cutoff and keeps one exactly at it', async () => {
+      const { briefings } = BriefingsDatabase.required(store);
+      for (const hour of [6, 8, 10]) {
+        await briefings.record(
+          BriefingRuns.succeeded({ startedAt: Hours.at(hour) }),
+        );
+      }
+
+      await expect(
+        briefings.deleteStartedBefore({ cutoff: Hours.at(8) }),
+      ).resolves.toBe(1);
+
+      const left = await briefings.history({ ...ada, limit: 10 });
+      expect(left.map(({ startedAt }) => startedAt)).toEqual([
+        '2026-11-26T10:00:00.000Z',
+        '2026-11-26T08:00:00.000Z',
+      ]);
     });
   },
 );

@@ -16,7 +16,7 @@ import { BriefingFit } from '#src/briefing/services/briefing-fit/briefing-fit.ts
 import { BriefingGithubSections } from '#src/briefing/services/briefing-github-sections/briefing-github-sections.ts';
 import { BriefingObjectiveSections } from '#src/briefing/services/briefing-objective-sections/briefing-objective-sections.ts';
 import { BriefingText } from '#src/briefing/services/briefing-text/briefing-text.ts';
-import type { BriefingOwner } from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import { LinkedLogins } from '#src/connections/services/linked-logins/linked-logins.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';

@@ -6,7 +6,7 @@ import {
   briefingProgressEventSchema,
   briefingReadyEventSchema,
 } from '#src/briefing/contracts/briefings.ts';
-import type { BriefingOwner } from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { LiveEventAudience } from '#src/live/contracts/live-event.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 

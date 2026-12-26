@@ -1,5 +1,5 @@
 import type { BriefingRunning } from '#src/briefing/contracts/briefings.ts';
-import type { BriefingOwner } from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { BriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
 
 /** Takes one run per person in each workspace and keeps it in flight until the test finishes it, as the queue does. */

@@ -1,6 +1,6 @@
 import type { BriefingRun } from '#src/briefing/contracts/briefings.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type {
-  BriefingOwner,
   BriefingRepository,
   NewBriefingRun,
 } from '#src/briefing/repositories/briefings/briefing-repository.ts';

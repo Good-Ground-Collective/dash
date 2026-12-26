@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { BriefingCounts } from '#src/briefing/contracts/briefing-snapshot.ts';
 import type {
   BriefingFailureReason,
@@ -18,12 +19,6 @@ const repositoryPropsSchema = z.object({
 });
 
 const microUsdPerUsd = 1_000_000;
-
-/** A person in one of their workspaces: whose briefings these are. */
-export interface BriefingOwner {
-  userId: string;
-  workspaceId: string;
-}
 
 /** A run as the generation workflow records it. */
 export interface NewBriefingRun extends BriefingOwner {

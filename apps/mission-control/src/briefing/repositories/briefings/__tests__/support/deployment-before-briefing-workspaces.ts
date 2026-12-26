@@ -53,8 +53,8 @@ export class DeploymentBeforeBriefingWorkspaces {
     workspaceId: string;
     joinedAt?: string;
   }): Promise<void> {
-    await this.run(
-      `insert into workspace_member (workspace_id, user_id, role, created_at) values ('${props.workspaceId}', '${briefedPeople[props.person]}', 'member', '${props.joinedAt ?? '2026-11-01T00:00:00Z'}')`,
+    await this.database.orm.execute(
+      sql`insert into workspace_member (workspace_id, user_id, role, created_at) values (${props.workspaceId}, ${briefedPeople[props.person]}, 'member', ${props.joinedAt ?? '2026-11-01T00:00:00Z'})`,
     );
   }
 
@@ -64,13 +64,14 @@ export class DeploymentBeforeBriefingWorkspaces {
     person: BriefedPerson | null;
     legacy?: boolean;
   }): Promise<void> {
-    const owner =
-      props.person === null ? 'null' : `'${briefedPeople[props.person]}'`;
-    const text = `'[[{"text":"${props.name}","href":null}]]'`;
-    const column = props.legacy === true ? 'paragraphs' : 'sections';
+    const owner = props.person === null ? null : briefedPeople[props.person];
+    const text = JSON.stringify([[{ text: props.name, href: null }]]);
+    const column = sql.identifier(
+      props.legacy === true ? 'paragraphs' : 'sections',
+    );
 
-    await this.run(
-      `insert into briefing (user_id, trigger, status, started_at, finished_at, model, cost_micro_usd, ${column}) values (${owner}, 'manual', 'succeeded', '${ranAt}', '${ranAt}', '${props.name}', 1000, ${text})`,
+    await this.database.orm.execute(
+      sql`insert into briefing (user_id, trigger, status, started_at, finished_at, model, cost_micro_usd, ${column}) values (${owner}, 'manual', 'succeeded', ${ranAt}, ${ranAt}, ${props.name}, 1000, ${text})`,
     );
   }
 
@@ -181,10 +182,6 @@ export class DeploymentBeforeBriefingWorkspaces {
     await this.addRun({ name: 'deletedPerson', person: null });
   }
 
-  private async run(statement: string): Promise<void> {
-    await this.database.orm.execute(sql.raw(statement));
-  }
-
   /** A database before the migration holding the people and the named workspaces. */
   static async open(props: {
     serverUrl: string;
@@ -199,13 +196,13 @@ export class DeploymentBeforeBriefingWorkspaces {
       }),
     });
     for (const [name, id] of Object.entries(briefedPeople)) {
-      await deployment.run(
-        `insert into "user" (id, name, email, kind, created_at) values ('${id}', '${name}', '${name}@example.com', 'user', '2026-01-0${id.slice(-1)}T00:00:00Z')`,
+      await deployment.database.orm.execute(
+        sql`insert into "user" (id, name, email, kind, created_at) values (${id}, ${name}, ${`${name}@example.com`}, 'user', ${`2026-01-0${id.slice(-1)}T00:00:00Z`})`,
       );
     }
     for (const { id, createdAt } of props.workspaces) {
-      await deployment.run(
-        `insert into workspace (id, name, created_at) values ('${id}', 'Team', '${createdAt}')`,
+      await deployment.database.orm.execute(
+        sql`insert into workspace (id, name, created_at) values (${id}, 'Team', ${createdAt})`,
       );
     }
     return deployment;

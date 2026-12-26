@@ -61,6 +61,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   fixture.end();
   if (databaseUrl !== null) {
     await fixture.untilSettled();
@@ -192,12 +193,18 @@ describe.skipIf(databaseUrl === null)(
       expect(fixture.events).toEqual([]);
     }, 30_000);
 
-    it('ends a queued run that names no workspace', async () => {
+    it('ends a queued run that names no workspace, and logs its id but not whose it is', async () => {
+      const warn = vi.spyOn(DBOS.logger, 'warn').mockReturnValue(undefined);
       const runId = await RunsWithoutWorkspace.queue(adaId);
 
       await vi.waitFor(async () => {
         await expect(fixture.statusesOf([runId])).resolves.toEqual(['SUCCESS']);
       }, settle);
+      const logged = warn.mock.calls.filter(([entry]) =>
+        String(entry).includes(runId),
+      );
+      expect(logged).toHaveLength(1);
+      expect(String(logged[0]?.[0])).not.toContain(adaId);
       expect(writer.calls).toBe(0);
       expect(briefings.briefings).toEqual([]);
       expect(fixture.events).toEqual([]);

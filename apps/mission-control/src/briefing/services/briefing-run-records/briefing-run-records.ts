@@ -6,10 +6,8 @@ import type {
   BriefingParagraph as BriefingRecordedParagraph,
   BriefingRun,
 } from '#src/briefing/contracts/briefings.ts';
-import type {
-  BriefingOwner,
-  NewBriefingRun,
-} from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
+import type { NewBriefingRun } from '#src/briefing/repositories/briefings/briefing-repository.ts';
 
 export type UnfinishedBriefingRun = Omit<NewBriefingRun, 'finishedAt'>;
 
