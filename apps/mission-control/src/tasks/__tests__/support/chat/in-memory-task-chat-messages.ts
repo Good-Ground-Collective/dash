@@ -8,6 +8,7 @@ import type {
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
 import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
+import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 
 const inMemoryTaskChatMessagesPropsSchema = z.object({
@@ -81,8 +82,8 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
     taskId: string;
     ids: readonly string[];
     now: Date;
-  }): Promise<number> {
-    let acknowledged = 0;
+  }): Promise<ChatMessage[]> {
+    const acknowledged: ChatMessage[] = [];
     for (const message of this.stored) {
       if (
         message.taskId === props.taskId &&
@@ -90,10 +91,37 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
         props.ids.includes(message.id)
       ) {
         message.ackedAt = props.now;
-        acknowledged += 1;
+        acknowledged.push(structuredClone(message));
       }
     }
     return acknowledged;
+  }
+
+  async editWaiting(props: {
+    taskId: string;
+    authorUserId: string;
+    seq: number;
+    text: string;
+    sendNow: boolean;
+  }): Promise<TranscriptEntry | null> {
+    const message = this.stored.find(
+      (held) =>
+        held.taskId === props.taskId &&
+        held.seq === props.seq &&
+        held.authorUserId === props.authorUserId &&
+        held.servedAt === null &&
+        held.ackedAt === null,
+    );
+    if (message === undefined) {
+      return null;
+    }
+    const entry = this.transcript.rewriteOwner(props);
+    if (entry === null) {
+      throw new TaskStoreWriteError({ record: 'transcript entry' });
+    }
+    message.text = props.text;
+    message.sendNow ||= props.sendNow;
+    return { ...entry, sendNow: message.sendNow };
   }
 
   private unacknowledged(taskId: string): ChatMessage[] {

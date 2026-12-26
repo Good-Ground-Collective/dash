@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type {
   ChatMessage,
@@ -44,12 +43,28 @@ export interface TaskChatMessageRepository {
     take: ChatMessageTake;
     now: Date;
   }): Promise<ChatMessage[]>;
-  /** Marks the task's messages among `ids` as delivered, and answers how many were newly marked. Ids of another task, and ones already marked, count for nothing. */
+  /**
+   * Marks the task's messages among `ids` as delivered, and answers those newly marked. Ids of
+   * another task, and ones already marked, count for nothing.
+   */
   acknowledge(props: {
     taskId: string;
     ids: readonly string[];
     now: Date;
-  }): Promise<number>;
+  }): Promise<ChatMessage[]>;
+  /**
+   * Changes the text of a message `authorUserId` sent that a bench has neither fetched nor
+   * acknowledged, and of its line in the transcript, in one transaction, and answers the line.
+   * `sendNow` also marks the message to be read at once; false leaves the mark as it was. Answers
+   * `null`, changing nothing, when the task has no such message of theirs still waiting.
+   */
+  editWaiting(props: {
+    taskId: string;
+    authorUserId: string;
+    seq: number;
+    text: string;
+    sendNow: boolean;
+  }): Promise<TranscriptEntry | null>;
 }
 
 export class DrizzleTaskChatMessageRepository implements TaskChatMessageRepository {
@@ -104,12 +119,12 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       if (message === undefined) {
         throw new TaskStoreWriteError({ record: 'chat message' });
       }
-      const [author] = await transaction
-        .select({ userId: userTable.id, name: userTable.name })
-        .from(userTable)
-        .where(eq(userTable.id, props.authorUserId));
+      const author = await TranscriptRows.authorOf(
+        transaction,
+        props.authorUserId,
+      );
       return {
-        entry: TranscriptRows.entryOf(entryRow, message, author ?? null),
+        entry: TranscriptRows.entryOf(entryRow, message, author),
         message,
       };
     });
@@ -165,11 +180,11 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     taskId: string;
     ids: readonly string[];
     now: Date;
-  }): Promise<number> {
+  }): Promise<ChatMessage[]> {
     if (props.ids.length === 0) {
-      return 0;
+      return [];
     }
-    const rows = await this.database.orm
+    return this.database.orm
       .update(taskChatMessageTable)
       .set({ ackedAt: props.now })
       .where(
@@ -179,7 +194,56 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           isNull(taskChatMessageTable.ackedAt),
         ),
       )
-      .returning({ id: taskChatMessageTable.id });
-    return rows.length;
+      .returning();
+  }
+
+  async editWaiting(props: {
+    taskId: string;
+    authorUserId: string;
+    seq: number;
+    text: string;
+    sendNow: boolean;
+  }): Promise<TranscriptEntry | null> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [message] = await transaction
+        .update(taskChatMessageTable)
+        .set({
+          text: props.text,
+          sendNow: props.sendNow ? true : undefined,
+        })
+        .where(
+          and(
+            eq(taskChatMessageTable.taskId, props.taskId),
+            eq(taskChatMessageTable.seq, props.seq),
+            eq(taskChatMessageTable.authorUserId, props.authorUserId),
+            isNull(taskChatMessageTable.servedAt),
+            isNull(taskChatMessageTable.ackedAt),
+          ),
+        )
+        .returning();
+      if (message === undefined) {
+        return null;
+      }
+
+      const [entryRow] = await transaction
+        .update(taskTranscriptEntryTable)
+        .set({ text: props.text })
+        .where(
+          and(
+            eq(taskTranscriptEntryTable.taskId, props.taskId),
+            eq(taskTranscriptEntryTable.seq, props.seq),
+            eq(taskTranscriptEntryTable.role, 'owner'),
+          ),
+        )
+        .returning();
+      if (entryRow === undefined) {
+        throw new TaskStoreWriteError({ record: 'transcript entry' });
+      }
+      const author = await TranscriptRows.authorOf(
+        transaction,
+        props.authorUserId,
+      );
+      return TranscriptRows.entryOf(entryRow, message, author);
+    });
   }
 }

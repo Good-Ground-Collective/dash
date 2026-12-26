@@ -79,6 +79,27 @@ describe('FencedBenchTaskChat messages', () => {
   });
 });
 
+describe('FencedBenchTaskChat deliveries', () => {
+  it('tells the owner which messages were newly delivered, once', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    await services.said(task.id, 'One');
+    await services.said(task.id, 'Two');
+    const claim = { benchId, taskId: task.id, claimId };
+    const { messages } = await services.benchChat.serve({
+      ...claim,
+      take: 'all',
+    });
+    const messageIds = messages.map((message) => message.id).toReversed();
+
+    await services.benchChat.acknowledge({ ...claim, messageIds });
+    await services.benchChat.acknowledge({ ...claim, messageIds });
+
+    expect(services.chatEvents.deliveries).toEqual([
+      { taskId: task.id, seqs: [1, 2] },
+    ]);
+  });
+});
+
 describe('FencedBenchTaskChat mission controls', () => {
   it.each(['urgent', 'all'] as const)(
     'tells a pause once to a %s read, and announces the paused mission',
