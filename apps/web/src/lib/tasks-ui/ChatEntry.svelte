@@ -2,7 +2,7 @@
   import type { TranscriptRole } from '#lib/api/tasks/task-chat-contracts.ts';
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import { ChatWording } from '#lib/tasks/chat/stream/chat-wording.ts';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   /**
    * One line of a chat: what a person said, what the agent wrote, or a tool the agent ran. A tool

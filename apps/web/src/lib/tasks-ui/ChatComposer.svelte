@@ -3,7 +3,7 @@
   import { ChatAttachments } from '#lib/tasks/chat/chat-attachments.ts';
   import { ChatAttachmentsSvelte } from '#lib/tasks/chat/chat-attachments.svelte.ts';
   import { ChatWording } from '#lib/tasks/chat/stream/chat-wording.ts';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
   import ChatImagePreviews from '#lib/tasks-ui/ChatImagePreviews.svelte';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 

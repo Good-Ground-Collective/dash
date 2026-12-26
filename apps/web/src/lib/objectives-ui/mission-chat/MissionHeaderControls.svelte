@@ -9,7 +9,7 @@
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import MissionStopConfirm from '#lib/objectives-ui/mission-chat/MissionStopConfirm.svelte';
   import MissionStartSheet from '#lib/objectives-ui/mission-start/MissionStartSheet.svelte';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   /** The mission controls in the page header: Start mission, or the running mission's own. */
   let {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ObjectiveTabLink } from '#lib/objectives/tabs/objective-tab-types.ts';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   let { tabs }: { tabs: ObjectiveTabLink[] } = $props();
 

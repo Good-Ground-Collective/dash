@@ -6,7 +6,7 @@
   import { ObjectivePageRefresh } from '#lib/objectives/detail/objective-page-refresh.ts';
   import { MissionCoverWording } from '#lib/objectives/mission/covered/mission-cover-wording.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   let {
     label,
