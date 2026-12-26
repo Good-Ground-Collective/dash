@@ -1,4 +1,5 @@
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
+import type { AttentionReason } from '#lib/api/objective-attention/objective-attention-contracts.ts';
 import type { ObjectiveDetailProgress } from '#lib/objectives/objective-detail.ts';
 
 /** Where an epic stands in its initiative. `empty` is an epic with no tickets yet. */
@@ -41,4 +42,23 @@ export interface OverviewEpicRow extends OverviewTicketList {
 export interface OverviewIncompleteEpic {
   id: string;
   notice: string;
+}
+
+/** One reason a stuck ticket is listed, as its pill says it. */
+export interface OverviewAttentionReason {
+  kind: AttentionReason['kind'];
+  label: string;
+  tone: AgentTone;
+}
+
+/** One stuck ticket as Needs attention lists it. */
+export interface OverviewAttentionRow {
+  id: string;
+  ref: string;
+  title: string;
+  epicTitle: string;
+  href: string;
+  /** What the Open link is called for someone who hears it out of its row. */
+  openName: string;
+  reasons: OverviewAttentionReason[];
 }

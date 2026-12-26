@@ -48,7 +48,7 @@ interface StubJson {
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone
  * set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
- * out, `ObjectivesAgentWorkStub` serves its mission and notes over the passkeys epic, the notes of
+ * out, `ObjectivesAgentWorkStub` serves what is stuck, its mission and notes over the passkeys epic, the notes of
  * the closed Private beta initiative, and its artifacts and waiting questions over
  * the Public launch initiative, `POST /objectives/__stub/vanish?id=…` drops one without the page
  * knowing, so resolving it answers 404, and `GET`/`POST /objectives/orphans` list and resolve them
