@@ -1532,7 +1532,7 @@
               "description": "When the mission was paused, or null while it is not."
             },
             "spendUsd": {
-              "description": "What the mission has cost so far in US dollars, or 0 while no cost is recorded.",
+              "description": "The cost in US dollars the bench reported when the chat’s run ended. It is 0 until then, including while it is queued, running, waiting or idle, and when it ended with no reported result.",
               "minimum": 0,
               "type": "number"
             },

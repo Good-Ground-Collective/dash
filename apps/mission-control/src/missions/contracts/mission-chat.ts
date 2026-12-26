@@ -45,7 +45,7 @@ export const missionChatSchema = missionSettingsSchema.extend({
     .number()
     .nonnegative()
     .describe(
-      'What the mission has cost so far in US dollars, or 0 while no cost is recorded.',
+      'The cost in US dollars the bench reported when the chat’s run ended. It is 0 until then, including while it is queued, running, waiting or idle, and when it ended with no reported result.',
     ),
   pausedAt: z.iso
     .datetime({ offset: true })

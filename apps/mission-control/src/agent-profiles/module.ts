@@ -115,6 +115,8 @@ export class AgentProfilesModule implements HttpModule {
   readonly tokenSelection: ClaudeTokenSelection;
   /** Not served over HTTP here: runs report on the token they draw on through this. */
   readonly tokenRunReports: ClaudeTokenRunReports;
+  /** Not served over HTTP here: a mission chat names its reader's Claude token through this. */
+  readonly claudeTokenRecords: Pick<ClaudeTokenRepository, 'get'>;
   /**
    * Not served over HTTP here: a run's secrets, persona and plugins, which tasks release to the
    * bench that holds it.
@@ -123,13 +125,7 @@ export class AgentProfilesModule implements HttpModule {
 
   constructor(input: z.input<typeof agentProfilesModulePropsSchema>) {
     const props = agentProfilesModulePropsSchema.parse(input);
-    const vault =
-      props.appKeys === null
-        ? null
-        : new SealedAgentAppKeyVault({
-            keys: props.githubApps,
-            cipher: props.appKeys,
-          });
+    const vault = AgentProfilesModule.appKeyVault(props);
     this.installationTokens = new CachedAgentInstallationTokens({
       vault,
       apps: props.githubApps,
@@ -143,6 +139,7 @@ export class AgentProfilesModule implements HttpModule {
       profiles: props.profiles,
       assignments: props.assignments,
     });
+    this.claudeTokenRecords = props.tokens;
     const claudeTokens = new SealedClaudeTokenVault({
       tokens: props.tokens,
       cipher: props.claudeTokenCipher,
@@ -215,6 +212,17 @@ export class AgentProfilesModule implements HttpModule {
       appKeys: props.ciphers.appKeys,
       minting: props.minting,
     });
+  }
+
+  private static appKeyVault(
+    props: z.output<typeof agentProfilesModulePropsSchema>,
+  ): SealedAgentAppKeyVault | null {
+    return props.appKeys === null
+      ? null
+      : new SealedAgentAppKeyVault({
+          keys: props.githubApps,
+          cipher: props.appKeys,
+        });
   }
 
   private static profileRoutes(

@@ -101,6 +101,7 @@ class MissionServer {
             }),
             githubGrants: { of: async () => ({ state: 'not_connected' }) },
             tokenSelection: store.claudeTokens.selection,
+            claudeTokenRecords: store.claudeTokens.tokens,
           },
           objectives: {
             dependencyCycles: { find: async () => [], findIn: async () => [] },

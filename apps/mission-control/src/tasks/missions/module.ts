@@ -2,7 +2,6 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { AgentProfilesModule } from '#src/agent-profiles/module.ts';
-import { DrizzleClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
@@ -164,7 +163,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
     workspaces: Pick<WorkspacesModule, 'workspaces'>;
     agentProfiles: Pick<
       AgentProfilesModule,
-      'lookup' | 'githubGrants' | 'tokenSelection'
+      'lookup' | 'githubGrants' | 'tokenSelection' | 'claudeTokenRecords'
     >;
     objectives: Pick<ObjectivesModule, 'dependencyCycles'>;
     tasks: Pick<TasksModule, 'changes'>;
@@ -208,7 +207,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
       chats: new StoredMissionChats({
         missions: new DrizzleMissionTaskRepository({ database }),
         agents: agentProfiles.lookup,
-        tokens: new DrizzleClaudeTokenRepository({ database }),
+        tokens: agentProfiles.claudeTokenRecords,
       }),
       ...TaskMissionsModule.runControl({
         ...props,
