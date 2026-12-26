@@ -1,112 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
 
 import {
-  harnessWebOrigin,
-  ServiceAccountHarness,
-} from '#src/auth/__tests__/support/service-account-harness.ts';
-import { LiveModule } from '#src/live/module.ts';
-import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-
-const sessionCheckMilliseconds = 1_000;
-
-const liveHarnessPropsSchema = z.object({
-  accounts: z.instanceof(ServiceAccountHarness),
-  liveEvents: z.instanceof(InProcessLiveEvents),
-  app: z.custom<ZodFastifyInstance>(),
-  address: z.url(),
-  cookie: z.string().min(1),
-  apiKey: z.string().min(1),
-});
-
-/** Mission Control with auth and live events, listening on a free port, with a signed-in person's cookie and an agent's API key. Sessions are checked every `sessionCheckMilliseconds`. */
-class LiveHarness {
-  readonly accounts: ServiceAccountHarness;
-  readonly liveEvents: InProcessLiveEvents;
-  readonly app: ZodFastifyInstance;
-  readonly address: string;
-  readonly cookie: string;
-  readonly apiKey: string;
-
-  private constructor(props: z.input<typeof liveHarnessPropsSchema>) {
-    const parsed = liveHarnessPropsSchema.parse(props);
-    this.accounts = parsed.accounts;
-    this.liveEvents = parsed.liveEvents;
-    this.app = parsed.app;
-    this.address = parsed.address;
-    this.cookie = parsed.cookie;
-    this.apiKey = parsed.apiKey;
-  }
-
-  async open(props: {
-    headers: Record<string, string>;
-    signal?: AbortSignal;
-  }): Promise<Response> {
-    return fetch(`${this.address}/events`, {
-      headers: props.headers,
-      signal: props.signal ?? null,
-    });
-  }
-
-  /** Reads from `reader` until the text received contains `marker`, and answers all of it. */
-  static async readThrough(
-    reader: ReadableStreamDefaultReader<Uint8Array> | undefined,
-    marker: string,
-  ): Promise<string> {
-    const decoder = new TextDecoder();
-    let received = '';
-    while (!received.includes(marker)) {
-      const chunk = await reader?.read();
-      if (chunk === undefined || chunk.done) {
-        break;
-      }
-      received += decoder.decode(chunk.value, { stream: true });
-    }
-    return received;
-  }
-
-  static async start(): Promise<LiveHarness> {
-    const accounts = new ServiceAccountHarness();
-    const liveEvents = new InProcessLiveEvents();
-    const app = await new HttpServer({
-      config: {
-        corsOrigins: [harnessWebOrigin],
-        environment: 'test',
-        logLevel: 'silent',
-      },
-      modules: [
-        accounts.auth,
-        new LiveModule({
-          liveEvents,
-          identity: accounts.auth.identity,
-          sessionCheckMilliseconds,
-        }),
-      ],
-    }).build();
-    const cookie = await accounts.signIn();
-    const created = await accounts.createAccount({
-      cookie,
-      account: {
-        kind: 'agent',
-        name: 'CI reviewer',
-        agentName: 'ci-reviewer',
-        description: 'Runs in GitHub Actions',
-        scopes: ['heartbeat:write'],
-      },
-    });
-
-    return new LiveHarness({
-      accounts,
-      liveEvents,
-      app,
-      address: await app.listen({ host: '127.0.0.1', port: 0 }),
-      cookie,
-      apiKey: created.apiKey.secret,
-    });
-  }
-}
+  LiveHarness,
+  markerFrame,
+  sessionCheckMilliseconds,
+  sharedFrame,
+} from '#src/live/__tests__/support/live-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: LiveHarness | undefined;
 
@@ -174,7 +74,7 @@ describe('LiveModule streams', () => {
     const opening = await reader?.read();
     served.liveEvents.publish({
       type: 'heartbeat',
-      audience: { kind: 'workspace' },
+      audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
       data: { id: 'one' },
     });
     const event = await reader?.read();
@@ -204,25 +104,22 @@ describe('LiveModule streams', () => {
 });
 
 describe('LiveModule audiences', () => {
-  const grace = 'grace@example.com';
-
-  it('sends a person event only to that person and a workspace event to everyone, without the audience in the frame', async () => {
+  it('sends a person event only to that person and a workspace event to its members, without the audience in the frame', async () => {
     served = await LiveHarness.start();
-    const graceCookie = await served.accounts.signIn({ email: grace });
     const adaId = served.accounts.personIdOf({ email: 'ada@example.com' });
     const abort = new AbortController();
     const adaStream = await served.open({
       headers: { cookie: served.cookie },
       signal: abort.signal,
     });
-    const graceStream = await served.open({
-      headers: { cookie: graceCookie },
+    const linusStream = await served.open({
+      headers: { cookie: served.colleagueCookie },
       signal: abort.signal,
     });
     const adaReader = adaStream.body?.getReader();
-    const graceReader = graceStream.body?.getReader();
+    const linusReader = linusStream.body?.getReader();
     await adaReader?.read();
-    await graceReader?.read();
+    await linusReader?.read();
 
     served.liveEvents.publish({
       type: 'briefing.ready',
@@ -231,18 +128,18 @@ describe('LiveModule audiences', () => {
     });
     served.liveEvents.publish({
       type: 'objective.updated',
-      audience: { kind: 'workspace' },
+      audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
       data: { id: 'shared' },
     });
     const adaFrames = await LiveHarness.readThrough(adaReader, 'shared');
-    const graceFrames = await LiveHarness.readThrough(graceReader, 'shared');
+    const linusFrames = await LiveHarness.readThrough(linusReader, 'shared');
     abort.abort();
 
     expect(adaFrames).toBe(
       'event: briefing.ready\ndata: {"id":"private"}\n\n' +
         'event: objective.updated\ndata: {"id":"shared"}\n\n',
     );
-    expect(graceFrames).toBe(
+    expect(linusFrames).toBe(
       'event: objective.updated\ndata: {"id":"shared"}\n\n',
     );
   });
@@ -260,7 +157,7 @@ describe('LiveModule session checks', () => {
     await vi.advanceTimersByTimeAsync(sessionCheckMilliseconds * 3);
     served.liveEvents.publish({
       type: 'heartbeat',
-      audience: { kind: 'workspace' },
+      audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
       data: { id: 'two' },
     });
     const event = await reader?.read();
@@ -288,5 +185,112 @@ describe('LiveModule session checks', () => {
 
     expect(signOut.ok).toBe(true);
     expect(end?.done).toBe(true);
+  });
+});
+
+const ada = 'ada@example.com';
+const grace = 'grace@example.com';
+
+describe('LiveModule workspaces', () => {
+  it('writes a workspace event only to the streams opened in that workspace', async () => {
+    served = await LiveHarness.start();
+    const graceCookie = await served.accounts.memberOfAnotherWorkspace();
+    const adaReader = await served.watch(served.cookie);
+    const graceReader = await served.watch(graceCookie);
+
+    const graceFrames = await served.framesOfWorkspaceEvent({
+      reader: graceReader,
+      userId: served.accounts.personIdOf({ email: grace }),
+      workspaceId: foundingWorkspaceId,
+    });
+    const adaFrames = await LiveHarness.readThrough(adaReader, 'shared');
+    const [own] = await served.accounts.workspaces.listForPerson({
+      userId: served.accounts.personIdOf({ email: grace }),
+    });
+    const ownFrames = await served.framesOfWorkspaceEvent({
+      reader: graceReader,
+      userId: served.accounts.personIdOf({ email: grace }),
+      workspaceId: own?.id ?? '',
+    });
+    await Promise.all([adaReader.cancel(), graceReader.cancel()]);
+
+    expect(graceFrames).toBe(markerFrame);
+    expect(adaFrames).toBe(sharedFrame);
+    expect(ownFrames).toBe(sharedFrame + markerFrame);
+  });
+
+  it('keeps a person with no active workspace streaming their own events only', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    served = await LiveHarness.start();
+    const cookie = await served.accounts.signIn({
+      email: grace,
+      inNoWorkspace: true,
+    });
+    const reader = await served.watch(cookie);
+
+    await vi.advanceTimersByTimeAsync(sessionCheckMilliseconds * 3);
+    const frames = await served.framesOfWorkspaceEvent({
+      reader,
+      userId: served.accounts.personIdOf({ email: grace }),
+      workspaceId: foundingWorkspaceId,
+    });
+    await reader.cancel();
+
+    expect(frames).toBe(markerFrame);
+  });
+});
+
+describe('LiveModule workspace session checks', () => {
+  it('ends a stream at the next session check after the person switches workspaces', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    served = await LiveHarness.start();
+    const reader = await served.watch(served.cookie);
+
+    await served.moveAdaToNewWorkspace();
+    await vi.advanceTimersByTimeAsync(sessionCheckMilliseconds);
+
+    expect((await reader.read()).done).toBe(true);
+  });
+
+  it('ends a stream at the next session check after the membership is removed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    served = await LiveHarness.start();
+    const reader = await served.watch(served.cookie);
+
+    served.accounts.workspaces.removeMember({
+      userId: served.accounts.personIdOf({ email: ada }),
+      workspaceId: foundingWorkspaceId,
+    });
+    await vi.advanceTimersByTimeAsync(sessionCheckMilliseconds);
+
+    expect((await reader.read()).done).toBe(true);
+  });
+
+  it('ends a stream opened in no workspace once the person acts in one', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    served = await LiveHarness.start();
+    served.accounts.workspaces.removeMember({
+      userId: served.accounts.personIdOf({ email: ada }),
+      workspaceId: foundingWorkspaceId,
+    });
+    const reader = await served.watch(served.cookie);
+
+    await served.moveAdaToNewWorkspace();
+    await vi.advanceTimersByTimeAsync(sessionCheckMilliseconds);
+
+    expect((await reader.read()).done).toBe(true);
+  });
+
+  it('ends a stream when the membership can’t be read', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    served = await LiveHarness.start();
+    const reader = await served.watch(served.cookie);
+
+    vi.spyOn(served.accounts.workspaces, 'membership').mockRejectedValue(
+      new Error('The database is away'),
+    );
+    await vi.advanceTimersByTimeAsync(sessionCheckMilliseconds);
+
+    expect((await reader.read()).done).toBe(true);
   });
 });

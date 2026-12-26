@@ -239,7 +239,6 @@ export class ArtifactCommentsHarness {
           commenting: new PublishingArtifactCommenting({
             comments,
             liveEvents,
-            workspaces: accounts.workspaces,
           }),
           identity: accounts.auth.identity,
           workspaces: accounts.workspaces,

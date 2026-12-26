@@ -121,6 +121,55 @@ for (const { from, to } of [
   });
 }
 
+test('switching opens a new live event stream after the switch', async ({
+  page,
+}) => {
+  await Switching.open(page, { scenario: 'two-workspaces' });
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api/workspaces/active') sent.push('switch');
+    if (pathname === '/events') sent.push('stream');
+  });
+  await ShellParts.workspace(page).click();
+
+  await page.getByRole('menuitem', { name: 'ThinkLP Staging' }).click();
+
+  await expect(
+    page.getByRole('button', { name: 'Workspace, ThinkLP Staging' }),
+  ).toBeVisible();
+  await expect.poll(() => sent).toEqual(['switch', 'stream']);
+});
+
+test('another tab loads the new workspace once its stream ends and reopens', async ({
+  page,
+}) => {
+  await Switching.open(page, { scenario: 'two-workspaces' });
+  const other = await page.context().newPage();
+  const stream = other.waitForResponse((response) =>
+    response.url().endsWith('/events'),
+  );
+  await other.goto('/');
+  await stream;
+  await other.waitForLoadState('networkidle');
+  await Switching.markDocument(other);
+  await ShellParts.workspace(page).click();
+  await page.getByRole('menuitem', { name: 'ThinkLP Staging' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Workspace, ThinkLP Staging' }),
+  ).toBeVisible();
+  await expect(
+    other.getByRole('button', { name: 'Workspace, Good Ground Collective' }),
+  ).toBeVisible();
+
+  await page.request.post(`${missionControl}/briefing/__stub/drop`);
+
+  await expect(
+    other.getByRole('button', { name: 'Workspace, ThinkLP Staging' }),
+  ).toBeVisible();
+  await expect(other.locator('body')).toHaveAttribute('data-before');
+});
+
 test('picking the active workspace closes the menu and switches nothing', async ({
   page,
 }) => {

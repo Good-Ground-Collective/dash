@@ -91,7 +91,7 @@ export default defineConfig({
         '**/objectives.e2e.test.ts',
         '**/objective-sync.e2e.test.ts',
         '**/objective-{orphans,detail,profile,mission,mission-chat,mission-unlisted,mission-initiative,mission-waves,mission-start,activity,notes,tabs,overview}.e2e.test.ts',
-        '**/artifact-{frame,sheet}.e2e.test.ts',
+        '**/artifact-{frame,sheet,live}.e2e.test.ts',
         '**/artifacts.e2e.test.ts',
         '**/objectives-{page,progress,remembered-filter,filter,jira,collapse}.e2e.test.ts',
         '**/status-mapping.e2e.test.ts',

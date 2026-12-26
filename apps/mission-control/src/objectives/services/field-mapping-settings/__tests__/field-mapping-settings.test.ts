@@ -6,6 +6,7 @@ import {
   fixedNow,
   graceId,
   ObjectivesFixtures,
+  otherWorkspaceId,
   ownedId,
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
@@ -14,6 +15,7 @@ import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-
 import { FieldMappingNotFoundError } from '#src/objectives/errors.ts';
 import { LiveFieldMappingChangeAnnouncer } from '#src/objectives/services/field-mapping-change-announcer/field-mapping-change-announcer.ts';
 import { StoredFieldMappingSettings } from '#src/objectives/services/field-mapping-settings/field-mapping-settings.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const target = {
   connectionId: ownedId,
@@ -32,7 +34,7 @@ const highValue = {
 
 const synced = {
   type: 'objectives.synced',
-  audience: { kind: 'workspace' },
+  audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
   data: { connectionId: ownedId },
 };
 
@@ -61,10 +63,14 @@ class SettingsUnderTest {
   }
 
   /** Ada’s Jira site at acme.atlassian.net, with a stored ticket from its NBND space. */
-  async followJiraSpace(): Promise<void> {
+  async followJiraSpace(props: { workspaceId?: string } = {}): Promise<void> {
     const { records, fieldMappings } = this.harness;
     records.add(
-      ObjectivesFixtures.target({ connectionId: personalId, provider: 'jira' }),
+      ObjectivesFixtures.target({
+        connectionId: personalId,
+        provider: 'jira',
+        ...props,
+      }),
     );
     fieldMappings.sites.set(personalId, 'acme.atlassian.net');
     await records.replace({
@@ -165,5 +171,24 @@ describe('StoredFieldMappingSettings', () => {
 
     await expect(refused).rejects.toBeInstanceOf(FieldMappingNotFoundError);
     expect(events).toEqual([]);
+  });
+});
+
+describe('StoredFieldMappingSettings announcements', () => {
+  it('announces a change to the workspace of the connection, whichever the person is acting in', async () => {
+    const under = new SettingsUnderTest();
+    await under.followJiraSpace({ workspaceId: otherWorkspaceId });
+
+    await under.settings.change({
+      ...target,
+      userId: adaId,
+      connectionId: personalId,
+      scopeNodeId: 'NBND',
+      field: { id: 'Severity', name: 'Severity' },
+    });
+
+    expect(under.events).toMatchObject([
+      { audience: { kind: 'workspace', workspaceId: otherWorkspaceId } },
+    ]);
   });
 });

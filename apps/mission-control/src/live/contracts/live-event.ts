@@ -7,14 +7,13 @@ export const liveEventAudienceSchema = z
       kind: z.literal('workspace'),
       workspaceId: z
         .uuid()
-        .optional()
         .describe(
-          'The workspace the event belongs to, absent when its publisher has not named one. The stream does not currently filter delivery by it, so with or without it the event reaches every signed-in person',
+          'The workspace the event belongs to. The stream delivers it only to the members who opened it while acting in that workspace',
         ),
     }),
   ])
   .describe(
-    'Who may receive the event: one person, or every member of the workspace. Used to filter the stream and never sent to the browser',
+    'Who may receive the event: one person, or every member acting in one workspace. Used to filter the stream and never sent to the browser',
   );
 
 export type LiveEventAudience = z.infer<typeof liveEventAudienceSchema>;

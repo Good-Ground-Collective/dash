@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { ArtifactFixtures } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { ArtifactsDatabase } from '#src/artifacts/__tests__/support/artifacts-database.ts';
 import { ServedDatabaseArtifacts } from '#src/artifacts/__tests__/support/members/served-database-artifacts.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const artifact = `/api/artifacts/${ArtifactFixtures.ARTIFACT_ID}`;
 const comments = `${artifact}/comments`;
@@ -112,18 +113,16 @@ export class ArtifactMemberDatabaseCases {
       statusCode: 200,
       body: { status: 'resolved' },
     });
-    this.expectEachMemberToldTwice();
+    this.expectWorkspaceToldTwice();
   }
 
-  private expectEachMemberToldTwice(): void {
-    const served = this.running;
-    const ada = served.personId('ada');
-    const linus = served.personId('linus');
-    const told = served.published.map(({ audience }) =>
-      audience.kind === 'person' ? audience.userId : audience.kind,
-    );
+  private expectWorkspaceToldTwice(): void {
+    const audience = { kind: 'workspace', workspaceId: foundingWorkspaceId };
 
-    expect(told.toSorted()).toEqual([ada, ada, linus, linus].toSorted());
+    expect(this.running.published.map((event) => event.audience)).toEqual([
+      audience,
+      audience,
+    ]);
   }
 
   /** Registers the cases against the server at `databaseUrl`, skipping them when it is null. */
@@ -151,7 +150,7 @@ export class ArtifactMemberDatabaseCases {
         it('shows another workspace’s member nothing and lets them change nothing', async () => {
           await cases.refusesAnotherWorkspace();
         });
-        it('lets a second member list, open, read, comment and resolve, telling each member', async () => {
+        it('lets a second member list, open, read, comment and resolve, telling the workspace', async () => {
           await cases.servesASecondMember();
         });
       },

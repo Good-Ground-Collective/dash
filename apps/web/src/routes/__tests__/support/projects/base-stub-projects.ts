@@ -117,4 +117,5 @@ export const baseStubProjects: {
     testMatch: '**/invite{,-session}.e2e.test.ts',
   },
   { name: 'workspace-invites', port: 4554 },
+  { name: 'artifact-live', port: 4556 },
 ];

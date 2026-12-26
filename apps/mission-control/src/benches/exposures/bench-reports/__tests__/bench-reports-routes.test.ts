@@ -69,7 +69,7 @@ describe('POST /api/benches/:benchId/info, processes and harnesses', () => {
     expect(served.published).toMatchObject([
       {
         type: 'bench.updated',
-        audience: { kind: 'workspace' },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { benchId: 'studio-mac', info: { hostname: 'studio-mac.local' } },
       },
     ]);

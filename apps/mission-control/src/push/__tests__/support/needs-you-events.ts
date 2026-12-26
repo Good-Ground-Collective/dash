@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export type EventData = z.infer<ReturnType<typeof z.json>>;
 
@@ -10,6 +11,11 @@ export const reporterId = '00000000-0000-4000-8000-0000000000b1';
 
 /** `needs-you.*` live events for a person, as the modules that open and resolve items publish them. */
 export class NeedsYouEvents {
+  static readonly WHOLE_WORKSPACE = {
+    kind: 'workspace',
+    workspaceId: foundingWorkspaceId,
+  } as const;
+
   /** An open `needs_input` item, with `item` laid over it. */
   static needsInput(item: Partial<AgentNeedsYouItem> = {}): EventData {
     return z.json().parse(NeedsYouEvents.item(item));

@@ -16,6 +16,7 @@ import {
   settle,
 } from '#src/summaries/__tests__/support/session-summary-workflows-fixture.ts';
 import { SummaryWorkflowsNotRegisteredError } from '#src/summaries/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const fixture = new SessionSummaryWorkflowsFixture({ timeoutMs: 1000 });
@@ -59,6 +60,11 @@ describe('DbosSessionSummaryWorkflows before registration', () => {
   });
 });
 
+const published = {
+  type: 'agent.session.updated',
+  audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
+};
+
 describe.skipIf(databaseUrl === null)('DbosSessionSummaryWorkflows', () => {
   it('writes a one-line summary beside the original for a person who turned summaries on', async () => {
     await fixture.enableFor(reporterOwnerId);
@@ -75,9 +81,7 @@ describe.skipIf(databaseUrl === null)('DbosSessionSummaryWorkflows', () => {
         summary: 'I traced the flake to a race in the sync loop and fixed it.',
         shortSummary: 'Fixed the flaky sync test.',
       });
-      expect(fixture.events.map(({ type }) => type)).toEqual([
-        'agent.session.updated',
-      ]);
+      expect(fixture.events).toMatchObject([published]);
     }, settle);
     expect(spend.recorded).toMatchObject([
       {

@@ -25,8 +25,9 @@ import type {
 } from '#src/platform/services/database/database.ts';
 
 /**
- * The priority and due date mapping of each scope a person can map. Every write answers false,
- * changing nothing, when the scope or value it names is not one of that person's.
+ * The priority and due date mapping of each scope a person can map. Every write answers the
+ * workspace of the connection it changed, or `null`, changing nothing, when the scope or value
+ * it names is not one of that person's.
  */
 export interface FieldMappingRepository {
   /**
@@ -57,15 +58,17 @@ export interface FieldMappingRepository {
     props: Extract<FieldMappingChange, { setting: 'field' }> & {
       userId: string;
     },
-  ): Promise<boolean>;
+  ): Promise<{ workspaceId: string } | null>;
   /** Also re-stages the stored tickets read with the value. So does `reset` of a value. */
   setValue(
     props: Extract<FieldMappingChange, { setting: 'value' }> & {
       userId: string;
     },
-  ): Promise<boolean>;
+  ): Promise<{ workspaceId: string } | null>;
   /** Clears a field choice, or the priority chosen for a value. */
-  reset(props: FieldMappingTarget & { userId: string }): Promise<boolean>;
+  reset(
+    props: FieldMappingTarget & { userId: string },
+  ): Promise<{ workspaceId: string } | null>;
 }
 
 const drizzleFieldMappingRepositoryPropsSchema = z.object({
@@ -203,7 +206,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
     props: Extract<FieldMappingChange, { setting: 'field' }> & {
       userId: string;
     },
-  ): Promise<boolean> {
+  ): Promise<{ workspaceId: string } | null> {
     const { connectionId, kind, field } = props;
     return this.inScope(props, async (transaction, scopeNodeId) => {
       const chosen = { fieldId: field.id, fieldName: field.name };
@@ -226,7 +229,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
     props: Extract<FieldMappingChange, { setting: 'value' }> & {
       userId: string;
     },
-  ): Promise<boolean> {
+  ): Promise<{ workspaceId: string } | null> {
     return this.inScope(props, async (transaction, scopeNodeId) =>
       FieldMappingValueOverride.set({ ...props, transaction, scopeNodeId }),
     );
@@ -234,7 +237,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
 
   async reset(
     props: FieldMappingTarget & { userId: string },
-  ): Promise<boolean> {
+  ): Promise<{ workspaceId: string } | null> {
     return this.inScope(props, async (transaction, scopeNodeId) => {
       if (props.setting === 'value') {
         return FieldMappingValueOverride.set({
@@ -265,10 +268,11 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   private async inScope(
     target: { userId: string; connectionId: string; scopeNodeId: string },
     change: (transaction: Transaction, scopeNodeId: string) => Promise<boolean>,
-  ): Promise<boolean> {
+  ): Promise<{ workspaceId: string } | null> {
     return this.database.orm.transaction(async (transaction) => {
-      if (!(await this.lockOwned({ transaction, ...target }))) {
-        return false;
+      const owned = await this.lockOwned({ transaction, ...target });
+      if (owned === null) {
+        return null;
       }
       const scopes = await FieldMappingScopeRows.of({
         executor: transaction,
@@ -279,24 +283,24 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
           row.connectionId === target.connectionId &&
           FieldMappingScopes.isSame(row.scopeNodeId, target.scopeNodeId),
       );
-      return scope === undefined
-        ? false
-        : change(transaction, scope.scopeNodeId);
+      const changed =
+        scope !== undefined && (await change(transaction, scope.scopeNodeId));
+      return changed ? owned : null;
     });
   }
 
   /**
-   * False when the connection is not the person's. One with no stored read yet has no row to lock
+   * The connection's workspace, or `null` when the connection is not the person's. One with no stored read yet has no row to lock
    * and can still be mapped, since its followed Projects are known before any read.
    */
   private async lockOwned(props: {
     transaction: Transaction;
     connectionId: string;
     userId: string;
-  }): Promise<boolean> {
+  }): Promise<{ workspaceId: string } | null> {
     const { transaction, connectionId, userId } = props;
     const [owned] = await transaction
-      .select({ id: connectionTable.id })
+      .select({ workspaceId: connectionTable.workspaceId })
       .from(connectionTable)
       .where(
         and(
@@ -305,7 +309,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
         ),
       );
     if (owned === undefined) {
-      return false;
+      return null;
     }
 
     await transaction
@@ -313,6 +317,6 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
       .from(objectiveSyncTable)
       .where(eq(objectiveSyncTable.connectionId, connectionId))
       .for('update');
-    return true;
+    return owned;
   }
 }
