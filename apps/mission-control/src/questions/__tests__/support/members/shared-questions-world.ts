@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import type { InjectOptions } from 'fastify';
 import { eq } from 'drizzle-orm';
+import type { InjectOptions } from 'fastify';
 import { z } from 'zod';
 
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
