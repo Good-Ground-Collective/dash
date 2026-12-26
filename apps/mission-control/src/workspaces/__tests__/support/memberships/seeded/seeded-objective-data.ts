@@ -76,10 +76,23 @@ export class SeededObjectiveData {
         fieldId: 'F',
         rawValue: 'High',
       }),
-      rows.insert('tracker_status_stage', {
-        ...scope,
-        statusName: 'Todo',
-        defaultStage: 'todo',
+      rows.insert('tracker_mapping', {
+        id: rows.id(80),
+        workspaceId: workspaceId,
+        provider: 'github',
+        scopeKey: 'github:acme',
+      }),
+      rows.insert('tracker_mapping_stage_value', {
+        mappingId: rows.id(80),
+        stage: 'todo',
+        source: 'label',
+        value: 'todo',
+      }),
+      rows.insert('tracker_mapping_seen_value', {
+        mappingId: rows.id(80),
+        kind: 'label',
+        value: 'todo',
+        ticketCount: 1,
       }),
       rows.insert('objective_overlay', {
         nodeId: 'E',
