@@ -19,7 +19,7 @@ import { ReturnTo } from '#lib/auth/return-to.ts';
 import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
-import { ObjectivePageDependencies } from '#lib/objectives/mission/chat/objective-page-dependencies.ts';
+import { ObjectivePageDependencies } from '#lib/objectives/detail/objective-page-dependencies.ts';
 import { ObjectiveConnections } from '#lib/objectives/connections/objective-connections.ts';
 import {
   type MissionStartOffer,
@@ -61,7 +61,9 @@ export type ObjectiveDetailLoaderProps = z.input<
 export type ObjectiveDetailPageEvent = Pick<
   ServerLoadEvent,
   'fetch' | 'params' | 'url' | 'depends'
->;
+> & {
+  locals: Pick<ServerLoadEvent['locals'], 'hasSessionCookie'>;
+};
 
 /** The objective, or `failed` when Mission Control didn't send the objectives. */
 export type ObjectiveDetailState =
@@ -231,6 +233,8 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
   }
 
   private async signedIn(event: ObjectiveDetailPageEvent): Promise<boolean> {
+    if (!event.locals.hasSessionCookie) return false;
+
     try {
       const viewer = await new HttpMissionControl({
         baseUrl: this.apiBaseUrl,

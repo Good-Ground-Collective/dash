@@ -53,6 +53,7 @@ const detailVisitPropsSchema = z.object({
   agents: reply.optional(),
   connect: reply.optional(),
   query: z.string().optional(),
+  hasSessionCookie: z.boolean().default(true),
 });
 
 /**
@@ -61,6 +62,10 @@ const detailVisitPropsSchema = z.object({
  */
 export class DetailVisit {
   readonly queries: string[] = [];
+  /** What the load said it depends on. */
+  readonly depended: string[] = [];
+  /** How often the signed-in person was asked for. */
+  sessionReads = 0;
   private readonly props: z.infer<typeof detailVisitPropsSchema>;
 
   constructor(props: z.input<typeof detailVisitPropsSchema>) {
@@ -73,7 +78,10 @@ export class DetailVisit {
         `http://localhost/objectives/${this.props.id}${this.props.query ?? ''}`,
       ),
       params: { id: this.props.id },
-      depends: () => {},
+      locals: { hasSessionCookie: this.props.hasSessionCookie },
+      depends: (...keys) => {
+        this.depended.push(...keys);
+      },
       fetch: async (input, init) => {
         const url = new URL(String(input));
         if (url.pathname === '/api/auth/get-session') return this.session();
@@ -124,6 +132,7 @@ export class DetailVisit {
   }
 
   private session(): Response {
+    this.sessionReads += 1;
     const { viewer } = this.props;
     return Response.json(viewer === null ? null : { user: viewer });
   }

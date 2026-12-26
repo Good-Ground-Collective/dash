@@ -43,6 +43,14 @@ describe('MissionControlObjectiveDetailLoader', () => {
     ).toBe('Sign-in with passkeys');
   });
 
+  it('is read again when its own dependency is invalidated', async () => {
+    const visit = new DetailVisit({ id: 'PVT_1', viewer: ada });
+
+    await loader.load(visit.event);
+
+    expect(visit.depended).toEqual(['app:objective-detail']);
+  });
+
   it('answers 404 for an id nobody follows', async () => {
     await expect(
       loader.load(new DetailVisit({ id: 'PVT_gone', viewer: ada }).event),
@@ -90,6 +98,20 @@ describe('MissionControlObjectiveDetailLoader refusals', () => {
       status: 303,
       location: '/sign-in?returnTo=%2Fobjectives%2FPVT_1',
     });
+  });
+
+  it('sends a visitor with no session cookie to sign in without asking who they are', async () => {
+    const visit = new DetailVisit({
+      id: 'PVT_1',
+      viewer: ada,
+      hasSessionCookie: false,
+    });
+
+    await expect(loader.load(visit.event)).rejects.toMatchObject({
+      status: 303,
+      location: '/sign-in?returnTo=%2Fobjectives%2FPVT_1',
+    });
+    expect(visit.sessionReads).toBe(0);
   });
 });
 

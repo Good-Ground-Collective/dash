@@ -259,6 +259,19 @@ test('live refreshes of the page leave the transcript alone', async () => {
   expect((await Chat.received()).wholeReads).toBe(wholeReads);
 });
 
+test('a mission control leaves the transcript alone', async () => {
+  await mission.setMission('running');
+  await Chat.start();
+  await Chat.open();
+  const { wholeReads } = await Chat.received();
+  const controls = mission.headerControls();
+
+  await controls.getByRole('button', { name: 'Pause' }).click();
+
+  await expect(controls.getByRole('button', { name: 'Resume' })).toBeVisible();
+  expect((await Chat.received()).wholeReads).toBe(wholeReads);
+});
+
 test('a mission chat that starts while the page is open has its lines read once', async () => {
   await mission.setMission('running');
   await page.goto(epicPath);

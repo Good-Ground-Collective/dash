@@ -43,16 +43,9 @@
   const uid = $props.id();
   const titleId = `${uid}-title`;
   const stream = getLiveEventStream();
-  const browserChat = HttpTaskChat.inBrowser({ baseUrl: API_BASE_URL });
-  const owned = untrack(() => hosted === undefined);
-  const chat =
-    untrack(() => hosted) ??
-    new TaskChatSvelte({
-      taskId: untrack(() => task.id),
-      initial: untrack(() => entries),
-      reads: browserChat,
-      writes: browserChat,
-    });
+  const hostedChat = untrack(() => hosted);
+  const owned = hostedChat === undefined;
+  const chat = hostedChat ?? ownChat();
   const pin = new ChatScrollPinSvelte();
 
   const artifacts = new ChatArtifactsSvelte({
@@ -74,6 +67,16 @@
   $effect(() => () => {
     if (owned) chat.release();
   });
+
+  function ownChat(): TaskChatSvelte {
+    const browserChat = HttpTaskChat.inBrowser({ baseUrl: API_BASE_URL });
+    return new TaskChatSvelte({
+      taskId: untrack(() => task.id),
+      initial: untrack(() => entries),
+      reads: browserChat,
+      writes: browserChat,
+    });
+  }
 </script>
 
 <section

@@ -4,7 +4,7 @@ import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import type { MissionChat } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { HttpTaskChat } from '#lib/api/tasks/http-task-chat.ts';
-import { ObjectivePageDependencies } from '#lib/objectives/mission/chat/objective-page-dependencies.ts';
+import { ObjectivePageDependencies } from '#lib/objectives/detail/objective-page-dependencies.ts';
 import {
   TaskChatReader,
   type TaskChatState,

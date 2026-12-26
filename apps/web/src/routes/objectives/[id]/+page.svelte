@@ -14,7 +14,7 @@
   import { NotesLiveEvents } from '#lib/objectives/notes/notes-live-events.ts';
   import { MissionLiveEvents } from '#lib/objectives/mission/mission-live-events.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
-  import { ObjectivePageDependencies } from '#lib/objectives/mission/chat/objective-page-dependencies.ts';
+  import { ObjectivePageDependencies } from '#lib/objectives/detail/objective-page-dependencies.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
   import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';

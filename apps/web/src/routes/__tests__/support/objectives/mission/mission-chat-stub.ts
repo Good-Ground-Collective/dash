@@ -16,7 +16,7 @@ const scenarioSchema = z.enum([
 ]);
 
 const controlPath = new RegExp(
-  `^/api/tasks/${missionChatTaskId}/(?<control>pause|resume|stop)$`,
+  `^/api/tasks/(?:${missionChatTaskId}|${chatTaskId})/(?<control>pause|resume|stop)$`,
   'u',
 );
 
