@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChatQuestion } from '#lib/api/tasks/task-chat-contracts.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
-import { ChatDecisions } from '#lib/tasks/chat/chat-decisions.ts';
+import { ChatDecisions } from '#lib/tasks/chat/decisions/chat-decisions.ts';
 
 const older = 'c0000000-0000-4000-8000-000000000001';
 const newer = 'c0000000-0000-4000-8000-000000000002';

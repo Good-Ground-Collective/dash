@@ -8,7 +8,7 @@
   import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
   import { PermissionWording } from '#lib/questions/permission/permission-wording.ts';
   import ChatDecisionOpen from '#lib/tasks-ui/chat-decisions/ChatDecisionOpen.svelte';
-  import { ChatDecisions } from '#lib/tasks/chat/chat-decisions.ts';
+  import { ChatDecisions } from '#lib/tasks/chat/decisions/chat-decisions.ts';
 
   /**
    * One question the chat's agent asked, where it was asked. While open it is the card Needs you

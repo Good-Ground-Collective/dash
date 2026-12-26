@@ -14,7 +14,7 @@
   import ChatEntry from '#lib/tasks-ui/ChatEntry.svelte';
   import ChatArtifactEntry from '#lib/tasks-ui/chat-artifacts/ChatArtifactEntry.svelte';
   import ChatDecisionCard from '#lib/tasks-ui/chat-decisions/ChatDecisionCard.svelte';
-  import { ChatDecisions } from '#lib/tasks/chat/chat-decisions.ts';
+  import { ChatDecisions } from '#lib/tasks/chat/decisions/chat-decisions.ts';
   import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
   import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
   import { ChatScrollPinSvelte } from '#lib/tasks/chat/chat-scroll-pin.svelte.ts';
