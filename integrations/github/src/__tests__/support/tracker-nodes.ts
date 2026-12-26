@@ -70,6 +70,7 @@ export class TrackerNodes {
     stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
     projectStatus?: ProjectItemStatus;
     labels?: string[];
+    repositoryOwner?: string;
     updatedAt?: string;
     comment?: string;
     mergedAt?: string;
@@ -153,6 +154,7 @@ export class TrackerNodes {
         number: props.number,
         labels: props.labels ?? ['epic'],
         state: props.state,
+        repositoryOwner: props.repositoryOwner,
       }),
       stateReason:
         props.state === 'CLOSED' ? (props.stateReason ?? 'COMPLETED') : null,
@@ -294,8 +296,12 @@ export class TrackerNodes {
     labels: string[];
     state?: 'OPEN' | 'CLOSED' | undefined;
     updatedAt?: string | undefined;
+    repositoryOwner?: string | undefined;
   }): GithubBody {
     return {
+      ...(props.repositoryOwner !== undefined && {
+        repository: { owner: { login: props.repositoryOwner } },
+      }),
       id: `I_${props.number}`,
       number: props.number,
       title: `Issue ${props.number}`,

@@ -31,6 +31,9 @@ export class ProposedMissionFixtures {
       dueDate: null,
       priorityRaw: null,
       priorityFieldId: null,
+      scopeKey: null,
+      statusLabels: null,
+      projectStatus: null,
       ...changes,
     };
   }

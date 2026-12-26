@@ -43,6 +43,9 @@ export class TrackerRecords {
         priority: initiative.priority,
         dueDate: initiative.dueDate,
         lastActivityAt: initiative.lastActivityAt,
+        scopeKey: initiative.scopeKey,
+        statusLabels: initiative.labels,
+        projectStatus: initiative.projectStatus,
       })),
       epics: epics.map((epic) => ({
         nodeId: epic.externalId,
@@ -54,6 +57,9 @@ export class TrackerRecords {
         priority: epic.priority,
         dueDate: epic.dueDate,
         lastActivityAt: epic.lastActivityAt,
+        scopeKey: epic.scopeKey,
+        statusLabels: epic.labels,
+        projectStatus: epic.projectStatus,
       })),
       placements: TrackerRecords.placements({ epics, initiativeIds }),
       tickets: tickets.map((ticket) => TrackerRecords.ticket(ticket)),
@@ -134,6 +140,9 @@ export class TrackerRecords {
       priorityRaw: ticket.priorityRaw ?? null,
       priorityFieldId: ticket.priorityFieldId ?? null,
       lastActivityAt: ticket.lastActivityAt,
+      scopeKey: ticket.scopeKey,
+      statusLabels: ticket.labels,
+      projectStatus: ticket.projectStatus,
     };
   }
 }

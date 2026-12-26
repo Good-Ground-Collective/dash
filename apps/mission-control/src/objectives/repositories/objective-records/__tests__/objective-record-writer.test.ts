@@ -23,7 +23,18 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const databaseUrl = inject('databaseUrl');
 const later = new Date(fixedNow.getTime() + 15 * 60_000);
-const records = TrackerRecords.from(ObjectivesFixtures.snapshot());
+const read = TrackerRecords.from(ObjectivesFixtures.snapshot());
+const inputs = {
+  scopeKey: 'github:acme',
+  statusLabels: ['status:in-review', 'Bug'],
+  projectStatus: 'Ready for QA',
+};
+const records = {
+  ...read,
+  initiatives: read.initiatives.map((record) => ({ ...record, ...inputs })),
+  epics: read.epics.map((record) => ({ ...record, ...inputs })),
+  tickets: read.tickets.map((record) => ({ ...record, ...inputs })),
+};
 const afterLater = new Date(later.getTime() + 60_000);
 let store: ObjectiveRecordsDatabase | undefined;
 
