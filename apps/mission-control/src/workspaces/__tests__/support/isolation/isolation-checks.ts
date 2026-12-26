@@ -119,19 +119,7 @@ export class IsolationChecks {
     }
 
     expect(refused, refused.join('\n')).toEqual([]);
-    const after = await this.world.held(theirs);
-    if (route.echoes) {
-      expect(before.filter((row) => !after.includes(row))).toEqual([]);
-      expect(
-        after.filter(
-          (row) =>
-            !before.includes(row) &&
-            (row.includes(theirs.idPrefix) || row.includes(theirs.workspaceId)),
-        ),
-      ).toEqual([]);
-    } else {
-      expect(after).toEqual(before);
-    }
+    expect(await this.world.held(theirs)).toEqual(before);
 
     await this.prepare(route);
     await this.control(route, { namesTarget: false });

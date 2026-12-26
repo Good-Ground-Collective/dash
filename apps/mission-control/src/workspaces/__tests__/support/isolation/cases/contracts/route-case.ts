@@ -19,8 +19,6 @@ export interface RouteCase {
   membershipBound?: boolean;
   /** The data belongs to Cy in the target workspace, so the call succeeds as Cy once Cy acts there. */
   controlByCy?: boolean;
-  /** The call writes rows of the caller's own that hold text they sent, so only a lost row of the target's, or a new one naming its ids, counts against it. */
-  echoes?: boolean;
   /** Why a list shows the foreign caller nothing of its own either. */
   ownEmpty?: string;
   /** An endpoint closed to everyone: the target's own member gets this too. */

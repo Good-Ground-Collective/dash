@@ -90,12 +90,6 @@ export class FeedCases {
       },
       {
         route: 'PUT /integrations/github/review-requests/:pullRequestId/snooze',
-        refusal: {
-          status: [200],
-          because:
-            'the snooze is the caller’s own, and keeps only the id they sent',
-        },
-        echoes: true,
         call: (t) => ({
           url: FeedCases.snooze(t),
           payload: { headSha, until: '2030-01-01T00:00:00Z' },
@@ -104,11 +98,6 @@ export class FeedCases {
       {
         route:
           'DELETE /integrations/github/review-requests/:pullRequestId/snooze',
-        refusal: {
-          status: [200, 204],
-          because:
-            'it deletes only the caller’s own snooze, of which none is A’s',
-        },
         call: (t) => ({ url: FeedCases.snooze(t) }),
       },
     ];

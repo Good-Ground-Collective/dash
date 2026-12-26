@@ -97,6 +97,22 @@ export class AgentProfilesHarness {
     return cookie;
   }
 
+  /** Gives the owner a second workspace, without switching to it, and answers its id. */
+  async secondWorkspaceId(): Promise<string> {
+    const workspace = await this.accounts.workspaces.create({
+      name: 'A second workspace',
+      ownerUserId: this.ownerId(),
+    });
+    return workspace.id;
+  }
+
+  async switchOwnerTo(workspaceId: string): Promise<void> {
+    await this.accounts.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie: this.cookie }),
+      workspaceId,
+    });
+  }
+
   /** Takes the person out of the shared workspace, while their session still names it. */
   leave(email: string): void {
     this.accounts.workspaces.removeMember({

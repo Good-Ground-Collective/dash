@@ -15,7 +15,7 @@ const cysChoicesPropsSchema = z.object({
 
 const checks = '/integrations/github/watched-checks';
 
-/** What Cy chooses while acting in A, and what Cy then reads while acting in B. */
+/** What Cy chooses while acting in A, and what Cy then reads while acting in either workspace. */
 export class CysChoicesInA {
   readonly ruled = 'alphaco-rule*';
   readonly overridden = 'alphaco-check';
@@ -59,8 +59,8 @@ export class CysChoicesInA {
     );
   }
 
-  async seenFromB(url: string): Promise<string> {
-    await this.world.activate('cy', this.world.b);
+  async seenFrom(side: 'a' | 'b', url: string): Promise<string> {
+    await this.world.activate('cy', this.world[side]);
     return this.send(`GET ${url}`, { url });
   }
 

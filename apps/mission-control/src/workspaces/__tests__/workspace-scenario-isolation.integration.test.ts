@@ -115,21 +115,30 @@ describe.skipIf(databaseUrl === null)('known gaps across one person', () => {
   });
 
   it('shows in B the watched-check rule and override Cy made in A', async () => {
-    const seen = await choices.seenFromB('/integrations/github/watched-checks');
+    const seen = await choices.seenFrom(
+      'b',
+      '/integrations/github/watched-checks',
+    );
 
     expect(seen).toContain(choices.ruled);
     expect(seen).toContain(choices.overridden);
   });
 
   it('hides in B the review request Cy snoozed in A', async () => {
-    expect(await choices.seenFromB('/integrations/github/feed')).toContain(
+    expect(await choices.seenFrom('b', '/integrations/github/feed')).toContain(
       '"snoozedUntil":"2030-01-01T00:00:00.000Z"',
     );
   });
+});
 
-  it('names A’s agent in B as one Cy lent a Claude token to', async () => {
-    expect(await choices.seenFromB('/api/claude-tokens')).toContain(
-      world.a.id(30),
-    );
+describe.skipIf(databaseUrl === null)('a Claude token Cy lent in A', () => {
+  it('names A’s agent while Cy acts in A, and not while Cy acts in B', async () => {
+    await world.reset();
+    const lent = new CysChoicesInA({ server, world, caller });
+    await lent.make();
+    const tokens = '/api/claude-tokens';
+
+    expect(await lent.seenFrom('a', tokens)).toContain(world.a.id(30));
+    expect(await lent.seenFrom('b', tokens)).not.toContain(world.a.id(30));
   });
 });

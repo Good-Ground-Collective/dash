@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   adaId,
   graceId,
+  graceWorkspaceId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
 
@@ -12,30 +14,50 @@ const sha = 'a'.repeat(40);
 const until = '2099-01-01T09:00:00.000Z';
 
 class Snoozing {
-  static headers(userId: string | undefined) {
-    return userId === undefined ? {} : GithubFeedHarness.cookie(userId);
+  static headers(props: { userId?: string; workspaceId?: string }) {
+    const { userId, workspaceId = foundingWorkspaceId } = props;
+    return userId === undefined
+      ? {}
+      : GithubFeedHarness.cookie(userId, workspaceId);
+  }
+
+  /** Ada's founding workspace holding `PR_1`, which Grace is a member of too, with what reading it published forgotten. */
+  static async harness(): Promise<GithubFeedHarness> {
+    const harness = await ServedGithubFeed.synced();
+    harness.join({
+      userId: graceId,
+      workspaceId: foundingWorkspaceId,
+      role: 'member',
+    });
+    harness.published.length = 0;
+    return harness;
   }
 
   static async put(props: {
     harness: GithubFeedHarness;
     userId?: string;
+    workspaceId?: string;
     payload?: object;
   }) {
     const app = await props.harness.start();
     return app.inject({
       method: 'PUT',
       url,
-      headers: Snoozing.headers(props.userId),
+      headers: Snoozing.headers(props),
       payload: props.payload ?? { headSha: sha, until },
     });
   }
 
-  static async delete(props: { harness: GithubFeedHarness; userId?: string }) {
+  static async delete(props: {
+    harness: GithubFeedHarness;
+    userId?: string;
+    workspaceId?: string;
+  }) {
     const app = await props.harness.start();
     return app.inject({
       method: 'DELETE',
       url,
-      headers: Snoozing.headers(props.userId),
+      headers: Snoozing.headers(props),
     });
   }
 
@@ -66,8 +88,7 @@ describe('snoozing needs a signed-in person', () => {
 
 describe('snoozing a review request', () => {
   it('stores the snooze and tells the person’s devices', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
 
     const response = await Snoozing.put({ harness, userId: adaId });
 
@@ -89,8 +110,7 @@ describe('snoozing a review request', () => {
   });
 
   it('refuses an end that is not in the future', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
 
     const response = await Snoozing.put({
       harness,
@@ -111,8 +131,7 @@ describe('snoozing with a head that is not a commit hash', () => {
     ['a head that is not hex', 'z'.repeat(40)],
     ['a 41-character head', 'a'.repeat(41)],
   ])('refuses %s', async (_name, headSha) => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
 
     const response = await Snoozing.put({
       harness,
@@ -125,8 +144,7 @@ describe('snoozing with a head that is not a commit hash', () => {
   });
 
   it('accepts a 64-character head', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
 
     const response = await Snoozing.put({
       harness,
@@ -140,8 +158,7 @@ describe('snoozing with a head that is not a commit hash', () => {
 
 describe('snoozing with a malformed body', () => {
   it('refuses a body without a head or a valid time', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
 
     const response = await Snoozing.put({
       harness,
@@ -155,8 +172,7 @@ describe('snoozing with a malformed body', () => {
 
 describe('unsnoozing a review request', () => {
   it('is idempotent, and tells the devices only when it removed a snooze', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
     await Snoozing.put({ harness, userId: adaId });
     harness.published.length = 0;
 
@@ -178,8 +194,7 @@ describe('unsnoozing a review request', () => {
   });
 
   it('succeeds without publishing when nothing was snoozed', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
 
     const response = await Snoozing.delete({ harness, userId: adaId });
 
@@ -188,12 +203,44 @@ describe('unsnoozing a review request', () => {
   });
 
   it('leaves another person’s snooze alone', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
+    const harness = await Snoozing.harness();
     await Snoozing.put({ harness, userId: graceId });
 
     await Snoozing.delete({ harness, userId: adaId });
 
     expect(await Snoozing.activeFor(harness, graceId)).toHaveLength(1);
+  });
+});
+
+describe('snoozing a pull request the active workspace doesn’t hold', () => {
+  const elsewhere = { userId: adaId, workspaceId: graceWorkspaceId };
+  const joinedElsewhere = async () => {
+    const harness = await Snoozing.harness();
+    harness.join({ ...elsewhere, role: 'member' });
+    return harness;
+  };
+
+  it('answers not found and stores nothing', async () => {
+    const harness = await joinedElsewhere();
+
+    const response = await Snoozing.put({ harness, ...elsewhere });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'PULL_REQUEST_NOT_FOUND' });
+    expect(await Snoozing.activeFor(harness, adaId)).toEqual([]);
+    expect(harness.published).toEqual([]);
+  });
+
+  it('answers an unsnooze not found and keeps the snooze', async () => {
+    const harness = await joinedElsewhere();
+    await Snoozing.put({ harness, userId: adaId });
+    harness.published.length = 0;
+
+    const response = await Snoozing.delete({ harness, ...elsewhere });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'PULL_REQUEST_NOT_FOUND' });
+    expect(await Snoozing.activeFor(harness, adaId)).toHaveLength(1);
+    expect(harness.published).toEqual([]);
   });
 });
