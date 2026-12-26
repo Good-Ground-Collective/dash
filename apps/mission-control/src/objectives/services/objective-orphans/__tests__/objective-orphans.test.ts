@@ -9,12 +9,13 @@ import {
   it,
 } from 'vitest';
 
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
   adaId,
   fixedNow,
-  graceId,
   ObjectivesFixtures,
+  otherWorkspaceId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
@@ -23,9 +24,12 @@ import {
 } from '#src/objectives/repositories/objective-overlays/objective-overlays-table.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const day = 86_400_000;
+const betaId = '10000000-0000-4000-8000-0000000000b7';
+const secondBetaId = '10000000-0000-4000-8000-0000000000b8';
 let store: ObjectiveRecordsDatabase | undefined;
 
 class Sweeping {
@@ -41,16 +45,17 @@ class Sweeping {
     return ObjectiveRecordsDatabase.required(store);
   }
 
-  static async overlay(props: { userId: string; nodeId: string }) {
+  static async overlay(props: { workspaceId?: string; nodeId: string }) {
     await Sweeping.database.overlays.save({
-      userId: props.userId,
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
+      userId: adaId,
       id: props.nodeId,
       changes: { parked: true },
     });
   }
 
   static async orphanOverlay(props: {
-    userId: string;
+    workspaceId?: string;
     nodeId: string;
     orphanedAt: Date;
     keptAt?: Date;
@@ -58,7 +63,38 @@ class Sweeping {
     await Sweeping.overlay(props);
     await Sweeping.database.database.orm
       .insert(objectiveOverlayOrphanTable)
-      .values({ ...props, keptAt: props.keptAt ?? null });
+      .values({
+        ...props,
+        workspaceId: props.workspaceId ?? foundingWorkspaceId,
+        keptAt: props.keptAt ?? null,
+      });
+  }
+
+  static async replace(connectionId: string) {
+    await Sweeping.database.writer.replace({
+      connectionId,
+      records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
+      truncated: false,
+      droppedKeys: [],
+      syncedAt: fixedNow,
+    });
+  }
+
+  static async orphanRows() {
+    return Sweeping.database.database.orm
+      .select({
+        workspaceId: objectiveOverlayOrphanTable.workspaceId,
+        nodeId: objectiveOverlayOrphanTable.nodeId,
+      })
+      .from(objectiveOverlayOrphanTable);
+  }
+
+  static async addOtherConnection(id: string = betaId) {
+    await Sweeping.database.addGracesConnection({
+      id,
+      workspaceId: otherWorkspaceId,
+      installationId: id === betaId ? '44' : '45',
+    });
   }
 
   static async overlayNodes() {
@@ -102,10 +138,14 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
       droppedKeys: [],
       syncedAt: fixedNow,
     });
-    await Sweeping.overlay({ userId: adaId, nodeId: 'PVT_launch' });
-    await Sweeping.overlay({ userId: adaId, nodeId: 'T2' });
-    await Sweeping.overlay({ userId: adaId, nodeId: 'PVT_gone' });
-    await Sweeping.overlay({ userId: graceId, nodeId: 'PVT_gone' });
+    await Sweeping.addOtherConnection();
+    await Sweeping.overlay({ nodeId: 'PVT_launch' });
+    await Sweeping.overlay({ nodeId: 'T2' });
+    await Sweeping.overlay({ nodeId: 'PVT_gone' });
+    await Sweeping.overlay({
+      workspaceId: otherWorkspaceId,
+      nodeId: 'PVT_gone',
+    });
     const sweeping = new Sweeping();
 
     const first = await sweeping.orphans.sweep({ now: fixedNow });
@@ -117,7 +157,9 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
       await Sweeping.database.database.orm
         .select()
         .from(objectiveOverlayOrphanTable)
-        .where(eq(objectiveOverlayOrphanTable.userId, adaId)),
+        .where(
+          eq(objectiveOverlayOrphanTable.workspaceId, foundingWorkspaceId),
+        ),
     ).toEqual([
       expect.objectContaining({
         nodeId: 'PVT_gone',
@@ -131,13 +173,12 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
 
 describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
   it('removes the overlay and orphan of an unkept orphan more than 30 days old, and leaves one exactly 30 days old', async () => {
+    await Sweeping.replace(ownedId);
     await Sweeping.orphanOverlay({
-      userId: adaId,
       nodeId: 'old',
       orphanedAt: new Date(fixedNow.getTime() - 30 * day - 1),
     });
     await Sweeping.orphanOverlay({
-      userId: adaId,
       nodeId: 'exact',
       orphanedAt: new Date(fixedNow.getTime() - 30 * day),
     });
@@ -161,7 +202,6 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
     });
     for (const nodeId of ['PVT_launch', 'E1', 'T1', 'PVT_gone']) {
       await Sweeping.orphanOverlay({
-        userId: adaId,
         nodeId,
         orphanedAt: old,
       });
@@ -177,7 +217,6 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
 
   it('never removes an orphan that was kept', async () => {
     await Sweeping.orphanOverlay({
-      userId: adaId,
       nodeId: 'kept',
       orphanedAt: new Date(fixedNow.getTime() - 90 * day),
       keptAt: new Date(fixedNow.getTime() - 60 * day),
@@ -190,13 +229,98 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)(
+  'TrackedObjectiveOrphans per workspace',
+  () => {
+    it('orphans another workspace’s overlay though this workspace’s connection holds the node', async () => {
+      await Sweeping.addOtherConnection();
+      await Sweeping.replace(ownedId);
+      await Sweeping.overlay({ nodeId: 'PVT_launch' });
+      await Sweeping.overlay({
+        workspaceId: otherWorkspaceId,
+        nodeId: 'PVT_launch',
+      });
+
+      await new Sweeping().orphans.sweep({ now: fixedNow });
+
+      expect(await Sweeping.orphanRows()).toEqual([
+        { workspaceId: otherWorkspaceId, nodeId: 'PVT_launch' },
+      ]);
+    });
+
+    it('records no orphan when another connection of the workspace holds the node', async () => {
+      await Sweeping.addOtherConnection();
+      await Sweeping.addOtherConnection(secondBetaId);
+      await Sweeping.replace(secondBetaId);
+      await Sweeping.overlay({
+        workspaceId: otherWorkspaceId,
+        nodeId: 'PVT_launch',
+      });
+
+      await new Sweeping().orphans.sweep({ now: fixedNow });
+
+      expect(await Sweeping.orphanRows()).toEqual([]);
+    });
+
+    it('records no orphan while a failing or suspended connection still holds the node', async () => {
+      await Sweeping.replace(ownedId);
+      await Sweeping.database.writer.recordFailure({
+        connectionId: ownedId,
+        error: 'Reading the tracker failed.',
+        attemptedAt: new Date(fixedNow.getTime() + day),
+      });
+      await Sweeping.database.database.orm
+        .update(connectionTable)
+        .set({ suspended: true })
+        .where(eq(connectionTable.id, ownedId));
+      await Sweeping.overlay({ nodeId: 'PVT_launch' });
+
+      await new Sweeping().orphans.sweep({ now: fixedNow });
+
+      expect(await Sweeping.orphanRows()).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'TrackedObjectiveOrphans removal per workspace',
+  () => {
+    it('waits to remove an orphan while a connection of its workspace has never been read', async () => {
+      await Sweeping.replace(ownedId);
+      await Sweeping.addOtherConnection();
+      await Sweeping.database.writer.recordFailure({
+        connectionId: betaId,
+        error: 'Reading the tracker failed.',
+        attemptedAt: fixedNow,
+      });
+      const orphanedAt = new Date(fixedNow.getTime() - 45 * day);
+      await Sweeping.orphanOverlay({ nodeId: 'ours', orphanedAt });
+      await Sweeping.orphanOverlay({
+        workspaceId: otherWorkspaceId,
+        nodeId: 'theirs',
+        orphanedAt,
+      });
+      const sweeping = new Sweeping();
+
+      const waiting = await sweeping.orphans.sweep({ now: fixedNow });
+      const held = await Sweeping.overlayNodes();
+      await Sweeping.replace(betaId);
+      const read = await sweeping.orphans.sweep({ now: fixedNow });
+
+      expect([waiting.removed, read.removed]).toEqual([1, 1]);
+      expect(held).toEqual(['theirs']);
+      expect(await Sweeping.overlayNodes()).toEqual([]);
+    });
+  },
+);
+
 describe.skipIf(databaseUrl === null)('objective_overlay_orphan', () => {
   it('rejects an orphan whose kind is neither initiative nor epic', async () => {
-    await Sweeping.overlay({ userId: adaId, nodeId: 'PVT_docs' });
+    await Sweeping.overlay({ nodeId: 'PVT_docs' });
 
     await expect(
       Sweeping.database.database.orm.execute(
-        sql`insert into objective_overlay_orphan (user_id, node_id, kind) values (${adaId}, 'PVT_docs', 'ticket')`,
+        sql`insert into objective_overlay_orphan (workspace_id, node_id, kind) values (${foundingWorkspaceId}, 'PVT_docs', 'ticket')`,
       ),
     ).rejects.toThrow();
   });

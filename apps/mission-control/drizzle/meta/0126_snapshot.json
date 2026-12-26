@@ -1,5 +1,5 @@
 {
-  "id": "940ce02a-1582-4ae6-b2c0-95c98551f037",
+  "id": "2807512b-f8a2-4202-85fb-871947ae4c20",
   "prevId": "54441f4c-e78a-40bb-bce5-0eca22b7de38",
   "version": "7",
   "dialect": "postgresql",
@@ -9092,11 +9092,17 @@
       "name": "objective_overlay_orphan",
       "schema": "",
       "columns": {
-        "user_id": {
-          "name": "user_id",
+        "workspace_id": {
+          "name": "workspace_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "node_id": {
           "name": "node_id",
@@ -9138,25 +9144,38 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "objective_overlay_orphan_user_id_user_id_fk": {
-          "name": "objective_overlay_orphan_user_id_user_id_fk",
+        "objective_overlay_orphan_workspace_id_workspace_id_fk": {
+          "name": "objective_overlay_orphan_workspace_id_workspace_id_fk",
           "tableFrom": "objective_overlay_orphan",
-          "tableTo": "user",
+          "tableTo": "workspace",
           "columnsFrom": [
-            "user_id"
+            "workspace_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "objective_overlay_orphan_updated_by_user_id_fk": {
+          "name": "objective_overlay_orphan_updated_by_user_id_fk",
+          "tableFrom": "objective_overlay_orphan",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "objective_overlay_orphan_user_id_node_id_pk": {
-          "name": "objective_overlay_orphan_user_id_node_id_pk",
+        "objective_overlay_orphan_workspace_id_node_id_pk": {
+          "name": "objective_overlay_orphan_workspace_id_node_id_pk",
           "columns": [
-            "user_id",
+            "workspace_id",
             "node_id"
           ]
         }
@@ -9175,11 +9194,17 @@
       "name": "objective_overlay",
       "schema": "",
       "columns": {
-        "user_id": {
-          "name": "user_id",
+        "workspace_id": {
+          "name": "workspace_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "node_id": {
           "name": "node_id",
@@ -9222,25 +9247,38 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "objective_overlay_user_id_user_id_fk": {
-          "name": "objective_overlay_user_id_user_id_fk",
+        "objective_overlay_workspace_id_workspace_id_fk": {
+          "name": "objective_overlay_workspace_id_workspace_id_fk",
           "tableFrom": "objective_overlay",
-          "tableTo": "user",
+          "tableTo": "workspace",
           "columnsFrom": [
-            "user_id"
+            "workspace_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "objective_overlay_updated_by_user_id_fk": {
+          "name": "objective_overlay_updated_by_user_id_fk",
+          "tableFrom": "objective_overlay",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "objective_overlay_user_id_node_id_pk": {
-          "name": "objective_overlay_user_id_node_id_pk",
+        "objective_overlay_workspace_id_node_id_pk": {
+          "name": "objective_overlay_workspace_id_node_id_pk",
           "columns": [
-            "user_id",
+            "workspace_id",
             "node_id"
           ]
         }
@@ -10953,12 +10991,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "owner_user_id": {
           "name": "owner_user_id",
           "type": "uuid",
@@ -11045,27 +11077,6 @@
           "method": "btree",
           "with": {}
         },
-        "research_thread_workspace_updated_idx": {
-          "name": "research_thread_workspace_updated_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "research_thread_scope_idx": {
           "name": "research_thread_scope_idx",
           "columns": [
@@ -11089,19 +11100,6 @@
         }
       },
       "foreignKeys": {
-        "research_thread_workspace_id_workspace_id_fk": {
-          "name": "research_thread_workspace_id_workspace_id_fk",
-          "tableFrom": "research_thread",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "research_thread_owner_user_id_user_id_fk": {
           "name": "research_thread_owner_user_id_user_id_fk",
           "tableFrom": "research_thread",
@@ -11117,16 +11115,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "research_thread_id_workspace_id_unique": {
-          "name": "research_thread_id_workspace_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "workspace_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "research_thread_status_check": {
@@ -11664,12 +11653,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "thread_id": {
           "name": "thread_id",
           "type": "uuid",
@@ -11940,27 +11923,6 @@
         }
       },
       "indexes": {
-        "task_workspace_queued_idx": {
-          "name": "task_workspace_queued_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "queued_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "task_claim_idx": {
           "name": "task_claim_idx",
           "columns": [
@@ -12078,12 +12040,12 @@
         }
       },
       "foreignKeys": {
-        "task_workspace_id_workspace_id_fk": {
-          "name": "task_workspace_id_workspace_id_fk",
+        "task_thread_id_research_thread_id_fk": {
+          "name": "task_thread_id_research_thread_id_fk",
           "tableFrom": "task",
-          "tableTo": "workspace",
+          "tableTo": "research_thread",
           "columnsFrom": [
-            "workspace_id"
+            "thread_id"
           ],
           "columnsTo": [
             "id"
@@ -12167,21 +12129,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "task_thread_workspace_fk": {
-          "name": "task_thread_workspace_fk",
-          "tableFrom": "task",
-          "tableTo": "research_thread",
-          "columnsFrom": [
-            "thread_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

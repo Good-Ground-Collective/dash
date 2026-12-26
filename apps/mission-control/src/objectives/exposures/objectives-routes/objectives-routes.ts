@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   objectiveActivityParamsSchema,
   objectiveActivitySchema,
@@ -66,7 +67,7 @@ import {
  * `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside the tracker,
  * `GET /objectives/:id/activity`, which reads what the workspace's agents published and what
  * the person's agents ask for on its tickets, `GET /objectives/:id/detail`, which reads its description and Engineer,
- * and the person's orphaned overlays with the route that settles each.
+ * and the workspace's orphaned overlays with the route that settles each.
  */
 export class ObjectivesRoutes {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
@@ -112,14 +113,13 @@ export class ObjectivesRoutes {
         },
       },
       async (request) => {
-        const { userId, workspaceId } = await this.member(request);
+        const { workspaceId } = await this.member(request);
         const [connections, overlays] = await Promise.all([
           this.reader.recordsFor({ workspaceId }),
-          this.overlayRepository.listFor({ userId }),
+          this.overlayRepository.listFor({ workspaceId }),
         ]);
         return ObjectivesAssembly.assemble({
-          connections,
-          overlays,
+          connections: ObjectivesAssembly.overlaid({ connections, overlays }),
           statuses: request.query.status,
           now: new Date(),
         });
@@ -159,7 +159,7 @@ export class ObjectivesRoutes {
       },
       async (request) =>
         this.lookup.read({
-          ...(await this.member(request)),
+          workspaceId: (await this.member(request)).workspaceId,
           id: request.params.id,
         }),
     );
@@ -201,7 +201,7 @@ export class ObjectivesRoutes {
       { schema: { response: { 200: orphanedObjectivesSchema } } },
       async (request) => ({
         orphans: await this.orphans.list({
-          userId: (await this.member(request)).userId,
+          workspaceId: (await this.member(request)).workspaceId,
         }),
       }),
     );
@@ -247,6 +247,7 @@ export class ObjectivesRoutes {
     artifactComments: Pick<ArtifactComments, 'openCounts'>;
     agentQuestions: AgentQuestionTickets;
     thumbnailOrigin: string | null;
+    liveEvents: LiveEvents;
   }): ObjectivesRoutes {
     return new ObjectivesRoutes({
       reader: props.reader,
@@ -254,11 +255,13 @@ export class ObjectivesRoutes {
       overlays: new TrackedObjectiveOverlays({
         reader: props.reader,
         overlays: props.overlays,
+        liveEvents: props.liveEvents,
       }),
       orphans: new TrackedObjectiveOrphanResolution({
         orphans: props.orphans,
         overlays: props.overlays,
         reader: props.reader,
+        liveEvents: props.liveEvents,
       }),
       activity: new TrackedObjectiveActivity({
         reader: props.reader,

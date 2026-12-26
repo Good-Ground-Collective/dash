@@ -23,7 +23,11 @@ class Following {
         baseUrl: 'https://api.example.test',
         reconnectDelayMs: 1000,
       }),
-      definitions: [ObjectivesLiveEvents.SYNCED, GithubFeedLiveEvents.SYNCED],
+      definitions: [
+        ObjectivesLiveEvents.SYNCED,
+        ObjectivesLiveEvents.OVERLAY_CHANGED,
+        GithubFeedLiveEvents.SYNCED,
+      ],
       refresh,
     }).start();
     FakeEventSource.latest().open();
@@ -112,5 +116,20 @@ describe('LiveFeedRefresh', () => {
     await Following.flush();
 
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('LiveFeedRefresh for a changed overlay', () => {
+  it('loads the page again when a member changes an overlay', async () => {
+    const refresh = vi.fn(async () => undefined);
+    Following.start(refresh);
+
+    FakeEventSource.latest().send({
+      type: 'objectives.overlay-changed',
+      data: JSON.stringify({ nodeId: 'PVT_docs' }),
+    });
+    await Following.flush();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

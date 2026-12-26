@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import {
+  objectivesOverlayChangedEventSchema,
+  objectivesOverlayChangedEventType,
+} from '#src/objectives/contracts/objectives-live-events.ts';
 import type {
   OrphanedObjective,
   OrphanResolution,
@@ -19,12 +24,13 @@ const objectiveOrphanResolutionPropsSchema = z.object({
   orphans: z.custom<ObjectiveOrphanRepository>(),
   overlays: z.custom<Pick<ObjectiveOverlayRepository, 'listFor'>>(),
   reader: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
+  liveEvents: z.custom<LiveEvents>(),
 });
 
 export interface ObjectiveOrphanResolution {
-  /** The person's orphans, newest first. */
-  list(props: { userId: string }): Promise<OrphanedObjective[]>;
-  /** Carries out the person's choice for one orphan. */
+  /** The workspace's orphans, newest first. */
+  list(props: { workspaceId: string }): Promise<OrphanedObjective[]>;
+  /** Carries out a member's choice for one of the workspace's orphans and tells its open pages. */
   resolve(props: {
     userId: string;
     workspaceId: string;
@@ -34,7 +40,7 @@ export interface ObjectiveOrphanResolution {
 }
 
 /**
- * What a person can do with an overlay whose objective left their trackers: delete it, keep
+ * What a member can do with an overlay whose objective left the workspace's trackers: delete it, keep
  * it as it is for good, or move it to another initiative or epic. A move leaves behind each
  * field the target's tracker already sets, because Dash only holds those while the tracker has
  * none, and names what it left.
@@ -43,15 +49,17 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
   private readonly orphans: ObjectiveOrphanRepository;
   private readonly overlays: Pick<ObjectiveOverlayRepository, 'listFor'>;
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
+  private readonly liveEvents: LiveEvents;
 
   constructor(props: z.input<typeof objectiveOrphanResolutionPropsSchema>) {
     const parsed = objectiveOrphanResolutionPropsSchema.parse(props);
     this.orphans = parsed.orphans;
     this.overlays = parsed.overlays;
     this.reader = parsed.reader;
+    this.liveEvents = parsed.liveEvents;
   }
 
-  async list(props: { userId: string }): Promise<OrphanedObjective[]> {
+  async list(props: { workspaceId: string }): Promise<OrphanedObjective[]> {
     return this.orphans.listFor(props);
   }
 
@@ -62,7 +70,7 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
     resolution: OrphanResolution;
   }): Promise<OrphanResolved> {
     const { userId, workspaceId, nodeId, resolution } = props;
-    const orphan = (await this.orphans.listFor({ userId })).find(
+    const orphan = (await this.orphans.listFor({ workspaceId })).find(
       ({ id }) => id === nodeId,
     );
     if (orphan === undefined) {
@@ -71,11 +79,11 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
 
     let resolved: OrphanResolved = { overlay: null, droppedFields: [] };
     if (resolution.action === 'delete') {
-      if (!(await this.orphans.discard({ userId, nodeId }))) {
+      if (!(await this.orphans.discard({ workspaceId, nodeId }))) {
         throw new OrphanNotFoundError({ nodeId });
       }
     } else if (resolution.action === 'keep') {
-      if (!(await this.orphans.keep({ userId, nodeId }))) {
+      if (!(await this.orphans.keep({ workspaceId, userId, nodeId }))) {
         throw new OrphanNotFoundError({ nodeId });
       }
     } else {
@@ -87,7 +95,20 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
       });
     }
 
+    this.announce({
+      workspaceId,
+      nodeId:
+        resolution.action === 'reparent' ? resolution.targetNodeId : nodeId,
+    });
     return resolved;
+  }
+
+  private announce(props: { workspaceId: string; nodeId: string }): void {
+    this.liveEvents.publish({
+      type: objectivesOverlayChangedEventType,
+      audience: { kind: 'workspace', workspaceId: props.workspaceId },
+      data: objectivesOverlayChangedEventSchema.parse({ nodeId: props.nodeId }),
+    });
   }
 
   private async reparent(props: {
@@ -96,10 +117,8 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
     orphan: OrphanedObjective;
     targetNodeId: string;
   }): Promise<OrphanResolved> {
-    const { userId, orphan, targetNodeId } = props;
-    const connections = await this.reader.recordsFor({
-      workspaceId: props.workspaceId,
-    });
+    const { userId, workspaceId, orphan, targetNodeId } = props;
+    const connections = await this.reader.recordsFor({ workspaceId });
     const target = TrackedObjectiveOverlays.find({
       connections,
       id: targetNodeId,
@@ -107,7 +126,7 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
     if (target === null) {
       throw new ObjectiveNotFoundError({ id: targetNodeId });
     }
-    if ((await this.overlays.listFor({ userId })).has(targetNodeId)) {
+    if ((await this.overlays.listFor({ workspaceId })).has(targetNodeId)) {
       throw new OverlayAlreadyOnTargetError({ targetNodeId });
     }
 
@@ -118,6 +137,7 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
     });
 
     const moved = await this.orphans.moveOverlay({
+      workspaceId,
       userId,
       nodeId: orphan.id,
       targetNodeId,

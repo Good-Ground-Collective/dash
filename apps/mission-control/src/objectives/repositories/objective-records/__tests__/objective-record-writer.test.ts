@@ -19,6 +19,7 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredRecords } from '#src/objectives/__tests__/support/stored-records.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const later = new Date(fixedNow.getTime() + 15 * 60_000);
@@ -151,9 +152,10 @@ describe.skipIf(databaseUrl === null)(
       expect(owned?.records.initiatives).toHaveLength(4);
     });
 
-    it('never prunes a person’s overlay, so parking survives a re-sync', async () => {
+    it('never prunes a workspace’s overlay, so parking survives a re-sync', async () => {
       await stored.records.replace(records, fixedNow);
       await stored.database.overlays.save({
+        workspaceId: foundingWorkspaceId,
         userId: adaId,
         id: 'PVT_launch',
         changes: { parked: true },
@@ -163,9 +165,11 @@ describe.skipIf(databaseUrl === null)(
       await stored.records.replace(records, new Date(later.getTime() + 60_000));
 
       expect(
-        (await stored.database.overlays.listFor({ userId: adaId })).get(
-          'PVT_launch',
-        ),
+        (
+          await stored.database.overlays.listFor({
+            workspaceId: foundingWorkspaceId,
+          })
+        ).get('PVT_launch'),
       ).toMatchObject({ parked: true });
     });
   },
@@ -228,7 +232,8 @@ describe.skipIf(databaseUrl === null)(
       expect(rows).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            userId: adaId,
+            workspaceId: foundingWorkspaceId,
+            updatedBy: adaId,
             nodeId: 'PVT_docs',
             kind: 'initiative',
             title: 'Docs',
@@ -303,9 +308,11 @@ describe.skipIf(databaseUrl === null)(
 
       expect(await stored.records.orphans()).toEqual([]);
       expect(
-        (await stored.database.overlays.listFor({ userId: adaId })).get(
-          'PVT_docs',
-        ),
+        (
+          await stored.database.overlays.listFor({
+            workspaceId: foundingWorkspaceId,
+          })
+        ).get('PVT_docs'),
       ).toMatchObject({ parked: true });
     });
   },

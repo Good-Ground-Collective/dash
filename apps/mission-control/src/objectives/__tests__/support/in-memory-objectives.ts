@@ -251,24 +251,25 @@ export class InMemoryObjectiveRecords
   }
 }
 
-/** Overlays in memory, keyed like the table on person and tracker node id. */
+/** Overlays in memory, keyed like the table on workspace and tracker node id. */
 export class InMemoryObjectiveOverlays implements ObjectiveOverlayRepository {
   readonly stored = new Map<string, Overlay>();
 
-  async listFor(props: { userId: string }): Promise<Map<string, Overlay>> {
+  async listFor(props: { workspaceId: string }): Promise<Map<string, Overlay>> {
     return new Map(
       [...this.stored]
-        .filter(([key]) => key.startsWith(`${props.userId}/`))
+        .filter(([key]) => key.startsWith(`${props.workspaceId}/`))
         .map(([, overlay]) => [overlay.id, overlay]),
     );
   }
 
   async save(props: {
+    workspaceId: string;
     userId: string;
     id: string;
     changes: OverlayChanges;
   }): Promise<Overlay> {
-    const key = `${props.userId}/${props.id}`;
+    const key = `${props.workspaceId}/${props.id}`;
     const current = this.stored.get(key);
     const { changes } = props;
     const overlay: Overlay = {
