@@ -29,7 +29,7 @@ import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskClaimRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
-  claudeTokens: z.custom<Pick<ClaudeTokenSelection, 'choose'>>(),
+  claudeTokens: z.custom<Pick<ClaudeTokenSelection, 'choose' | 'chooseOwn'>>(),
 });
 
 /**
@@ -41,11 +41,12 @@ export interface TaskClaimRepository {
    * `now`. Refuses with `bench_full` when the task's weight on top of the held tasks' exceeds the
    * bench's slots, and with `unavailable` when the task is not queued for that bench or another
    * claim took it, or is of another workspace than the bench. A chat is also `unavailable` when
-   * `chat` is `false`, as is an agent task when `agents` is `false`, and a paused task with no
-   * unread owner message. A `resumable` chat holds no slot. An agent task also gets the Claude
-   * token for this run, chosen again on every claim, from those its owner lent the agent, and is
-   * refused with `no_claude_token`, still queued, when none of them is usable. A token pinned on
-   * the task is the one chosen while it is usable.
+   * `chat` is `false`, as is an agent task when `agents` is `false`, a task with no agent when
+   * `personal` is `false`, and a paused task with no unread owner message. A `resumable` chat holds
+   * no slot. Every claim chooses the Claude token for the run again: for an agent task from those
+   * its owner lent the agent, where a token pinned on the task is the one chosen while it is
+   * usable, and for a task with no agent from its owner's own. With none usable the claim is
+   * refused with `no_claude_token` and the task stays queued.
    */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
@@ -72,7 +73,10 @@ export interface TaskClaimRepository {
 export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   private readonly database: Database;
 
-  private readonly claudeTokens: Pick<ClaudeTokenSelection, 'choose'>;
+  private readonly claudeTokens: Pick<
+    ClaudeTokenSelection,
+    'choose' | 'chooseOwn'
+  >;
 
   private readonly slots: BenchSlotRepository;
 
@@ -98,6 +102,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         .select({
           agentId: taskTable.agentProfileId,
           ownerUserId: taskTable.ownerUserId,
+          workspaceId: taskTable.workspaceId,
           slotWeight: taskTable.slotWeight,
           claudeTokenPinId: taskTable.claudeTokenPinId,
         })
@@ -128,6 +133,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         ...props,
         agentId: candidate.agentId,
         ownerUserId: candidate.ownerUserId,
+        workspaceId: candidate.workspaceId,
         claudeTokenPinId: candidate.claudeTokenPinId,
       });
     });
@@ -247,20 +253,26 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
     });
   }
 
-  /** Puts the locked task under a new claim, with a token chosen for it when it runs as an agent. */
+  /** Puts the locked task under a new claim, with a Claude token chosen for this run. */
   private async startRun(
     transaction: Transaction,
     props: {
       taskId: string;
       agentId: string | null;
       ownerUserId: string;
+      workspaceId: string;
       claudeTokenPinId: string | null;
       now: Date;
     },
   ): Promise<TaskClaimResult> {
     const claudeTokenId =
       props.agentId === null
-        ? null
+        ? await this.claudeTokens.chooseOwn({
+            transaction,
+            starterUserId: props.ownerUserId,
+            workspaceId: props.workspaceId,
+            now: props.now,
+          })
         : await this.claudeTokens.choose({
             transaction,
             agentProfileId: props.agentId,
@@ -268,7 +280,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
             preferredTokenId: props.claudeTokenPinId,
             now: props.now,
           });
-    if (props.agentId !== null && claudeTokenId === null) {
+    if (claudeTokenId === null) {
       return { kind: 'no_claude_token' };
     }
 

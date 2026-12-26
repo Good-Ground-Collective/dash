@@ -49,13 +49,6 @@ export class InMemoryLentClaudeTokens implements LentClaudeTokenRepository {
     });
   }
 
-  async markUsed(props: { claudeTokenId: string; at: Date }): Promise<void> {
-    this.tokens.record({
-      id: props.claudeTokenId,
-      changes: { lastUsedAt: props.at },
-    });
-  }
-
   async listLentTo(props: {
     agentProfileIds: readonly string[];
     lenderUserId: string;

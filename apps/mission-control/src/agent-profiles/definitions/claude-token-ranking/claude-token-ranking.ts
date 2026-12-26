@@ -1,6 +1,6 @@
 import type { rateLimitStatuses } from '#src/agent-profiles/contracts/claude-tokens.ts';
 
-/** What a lent token's standing in the choice is judged on. */
+/** What a token's standing in the choice is judged on. */
 export interface ClaudeTokenCandidate {
   id: string;
   pinned: boolean;
@@ -15,7 +15,7 @@ export interface ClaudeTokenCandidate {
 }
 
 /**
- * Which of an agent's tokens a run draws on. A broken token is never picked, nor is the pinned one while it is rejected: it can run nothing until it resets, so another token stands in, and with none the run waits. Otherwise the pinned token wins; without it the one with the most of its five-hour window left does, and of equals the one used longest ago.
+ * Which of the tokens open to it a run draws on: those lent to its agent, or its starter's own, none of which is pinned. A broken token is never picked, nor is the pinned one while it is rejected: it can run nothing until it resets, so another token stands in, and with none the run waits. Otherwise the pinned token wins; without it the one with the most of its five-hour window left does, and of equals the one used longest ago.
  */
 export class ClaudeTokenRanking {
   /** A five-hour window, the longest a rejection that names no reset is held. */

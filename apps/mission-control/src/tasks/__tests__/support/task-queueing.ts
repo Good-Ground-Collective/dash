@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 
 import type { NewTask, Task } from '#src/tasks/contracts/task.ts';
+import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import {
   TaskFixtures,
   taskIds,
@@ -53,6 +54,38 @@ export class TaskQueueing {
     }
     expect(result.task.claimId).not.toBeNull();
     return result.task;
+  }
+
+  /** The bench takes the queued task and ends it `done`, with the answer document `artifact` when given. */
+  static async finished(
+    world: Pick<TaskWorld, 'tasks'>,
+    props: {
+      taskId: string;
+      benchId: string;
+      artifact?: { id: string; version: number };
+    },
+  ): Promise<void> {
+    const now = new Date();
+    const claimed = await world.tasks.claim({
+      benchId: props.benchId,
+      taskId: props.taskId,
+      now,
+    });
+    if (claimed.kind !== 'claimed') {
+      throw new TypeError(`The claim came to ${claimed.kind}`);
+    }
+    const ended: TaskFinishProps = {
+      benchId: props.benchId,
+      taskId: props.taskId,
+      claimId: TaskQueueing.claimIdOf(claimed.task),
+      outcome: 'done',
+      answer: 'An answer.',
+      now,
+    };
+    if (props.artifact !== undefined) {
+      ended.artifact = props.artifact;
+    }
+    await world.tasks.finish(ended);
   }
 
   /** The claim id of a task a bench holds. */

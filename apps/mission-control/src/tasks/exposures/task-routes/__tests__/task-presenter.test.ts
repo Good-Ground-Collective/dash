@@ -82,6 +82,27 @@ describe('the waiting an agent task route presents', () => {
   });
 });
 
+describe('the waiting a task with no agent presents', () => {
+  it('says it waits for a Claude token while its starter has none of their own that works', async () => {
+    const created = await harness.createTask({
+      question: 'As myself?',
+      benchId: deskId,
+    });
+    const url = `/api/tasks/${views.parse(created.body).task.id}`;
+    const { tokens } = harness.world.claudeTokens;
+    const [held] = await tokens.list({ ownerUserId: harness.ownerId() });
+    if (held === undefined) {
+      throw new TypeError('The owner holds no token');
+    }
+
+    await tokens.remove({ ownerUserId: harness.ownerId(), id: held.id });
+    const waiting = await harness.request({ method: 'GET', url });
+
+    expect(created.body).toMatchObject({ task: { waitingFor: null } });
+    expect(waiting.body).toMatchObject({ waitingFor: 'claude_token' });
+  });
+});
+
 describe('the agent a task route presents on every route', () => {
   it('carries the agent through create, the thread, a follow-up and a retry', async () => {
     const agentId = harness.agents.add({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LentClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
+import { RankedClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
@@ -9,14 +9,15 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const { ada: starterUserId, grace: colleagueUserId } = agentProfilePeople;
 
-describe('LentClaudeTokenSelection', () => {
+describe('RankedClaudeTokenSelection', () => {
   it('finds no usable token for an agent whose tokens no longer open', async () => {
     const store = new InMemoryLentClaudeTokenStore();
     const claudeTokens = new LentClaudeTokenWorld({ store });
     const agentId = await claudeTokens.addAgent();
     await claudeTokens.lend({ agentId });
-    const unsealing = new LentClaudeTokenSelection({
+    const unsealing = new RankedClaudeTokenSelection({
       lent: store.lent,
+      owned: store.owned,
       vault: new SealedClaudeTokenVault({
         tokens: store.tokens,
         cipher: null,
@@ -37,7 +38,7 @@ describe('LentClaudeTokenSelection', () => {
   });
 });
 
-describe('LentClaudeTokenSelection.standingFor', () => {
+describe('RankedClaudeTokenSelection.standingFor', () => {
   it('tells how the token a claim would pick stands, noting no use', async () => {
     const store = new InMemoryLentClaudeTokenStore();
     const claudeTokens = new LentClaudeTokenWorld({ store });
@@ -100,7 +101,7 @@ describe('LentClaudeTokenSelection.standingFor', () => {
   });
 });
 
-describe('LentClaudeTokenSelection for another person’s run', () => {
+describe('RankedClaudeTokenSelection for another person’s run', () => {
   it('neither counts, names nor chooses a token the starter did not lend', async () => {
     const claudeTokens = new LentClaudeTokenWorld({
       store: new InMemoryLentClaudeTokenStore(),
@@ -135,7 +136,7 @@ describe('LentClaudeTokenSelection for another person’s run', () => {
   });
 });
 
-describe('LentClaudeTokenSelection for a starter who left the workspace', () => {
+describe('RankedClaudeTokenSelection for a starter who left the workspace', () => {
   it('neither counts, names nor finds the token they lent', async () => {
     const store = new InMemoryLentClaudeTokenStore();
     const claudeTokens = new LentClaudeTokenWorld({ store });

@@ -53,6 +53,7 @@ describe('PrincipalOwnedTaskBenches creating', () => {
 describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
   it('refuses a follow-up and a retry onto an owned bench without bench:tasks', async () => {
     const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
+    await services.allowPersonalWork();
     services.startClock();
     const failed = await services.ended({ outcome: 'failed' });
     const heard = services.heard.changes.length;

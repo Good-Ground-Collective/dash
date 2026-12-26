@@ -6,8 +6,9 @@ import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
 });
 afterEach(() => {

@@ -41,6 +41,7 @@ describe.each(['needs-you.opened', 'question.closed'])(
   (type) => {
     it('announces the chat another member started on the bench of the person told, and none on someone else’s, whatever workspace the event names', async () => {
       const world = new InMemoryTaskWorld();
+      await world.claudeTokens.holdOwnTokens();
       const gracesOnAdasBench = await SessionChat.on(world, {
         benchId: taskIds.deskBench,
         ownerUserId: taskIds.grace,

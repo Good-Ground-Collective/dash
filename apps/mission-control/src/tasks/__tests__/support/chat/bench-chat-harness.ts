@@ -39,7 +39,7 @@ export class BenchChatHarness {
       change: {
         info: {
           ...BenchFixtures.info().payload,
-          tasks: { ready: true, chat: true },
+          tasks: { ready: true, chat: true, personal: true },
         },
       },
     });

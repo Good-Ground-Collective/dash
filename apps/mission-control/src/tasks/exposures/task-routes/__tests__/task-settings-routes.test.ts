@@ -221,7 +221,11 @@ describe('/api/tasks/settings refused slots', () => {
 
 describe('GET /api/tasks/benches', () => {
   it("lists only the workspace's benches with presence, permission and readiness", async () => {
-    const bare = await harness.pairBench({ benchId: 'bare', tasks: false });
+    const bare = await harness.pairBench({
+      benchId: 'bare',
+      tasks: false,
+      reports: false,
+    });
     await HarnessPeople.pairOutsiderBench(harness, 'eve-desk');
     await harness.report({
       benchPrincipalId: deskId,

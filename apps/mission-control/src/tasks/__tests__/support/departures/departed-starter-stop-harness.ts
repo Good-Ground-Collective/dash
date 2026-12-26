@@ -94,6 +94,7 @@ export class DepartedStarterStopHarness {
     });
     beforeEach(async () => {
       await harness.opened?.reset();
+      await harness.opened?.claudeTokens.holdOwnTokens();
       harness.announced.length = 0;
     });
     return harness;

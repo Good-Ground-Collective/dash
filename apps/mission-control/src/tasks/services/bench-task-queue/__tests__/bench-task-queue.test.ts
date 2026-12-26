@@ -1,6 +1,7 @@
 import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BenchWorkOfferCases } from '#src/tasks/__tests__/support/cases/bench-slots/bench-work-offer-cases.ts';
 import { BenchOfferCases } from '#src/tasks/__tests__/support/cases/bench-slots/bench-offer-cases.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
@@ -9,11 +10,11 @@ import {
   TaskLeaseLostError,
   TaskNotClaimableError,
 } from '#src/tasks/errors.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
 });
 afterEach(() => {
@@ -97,6 +98,7 @@ describe('LeasedBenchTaskQueue offers', () => {
   });
 });
 
+BenchWorkOfferCases.define(() => services);
 BenchOfferCases.define(() => services);
 
 describe('LeasedBenchTaskQueue leases', () => {
@@ -227,31 +229,6 @@ describe('LeasedBenchTaskQueue concurrent endings', () => {
     expect(services.heard.endings).toEqual([
       { taskId: task.id, state: 'done' },
     ]);
-  });
-});
-
-describe('LeasedBenchTaskQueue agent tasks', () => {
-  it('offers and hands an agent task only to a bench that runs agents', async () => {
-    const agentId = services.agents.add({});
-    await services.world.claudeTokens.lend({ agentId });
-    const { task } = await services.queue.create({
-      userId: taskIds.ada,
-      workspaceId: foundingWorkspaceId,
-      question: 'As the researcher?',
-      benchId: bench,
-      agentId,
-    });
-
-    const before = await services.benchQueue.offers({ benchId: bench });
-    await expect(
-      services.benchQueue.claim({ benchId: bench, taskId: task.id }),
-    ).rejects.toThrow(TaskNotClaimableError);
-    services.capableBenches.allowAgents(bench);
-    const after = await services.benchQueue.offers({ benchId: bench });
-
-    expect(before.offers).toEqual([]);
-    expect(await services.stored(task.id)).toMatchObject({ state: 'queued' });
-    expect(after.offers.map((offer) => offer.taskId)).toEqual([task.id]);
   });
 });
 

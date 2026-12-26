@@ -39,7 +39,7 @@ const inMemoryTasksPropsSchema = z.object({
     (value) => value instanceof Function,
   ),
   benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
-  claudeTokens: z.custom<Pick<TaskClaudeTokens, 'choose'>>(),
+  claudeTokens: z.custom<Pick<TaskClaudeTokens, 'chooseFor'>>(),
   benchSlots: z.custom<BenchSlotRepository>(),
   messages: z.custom<ChatMessage[]>((value) => Array.isArray(value)),
 });
@@ -50,7 +50,7 @@ export class InMemoryTasks implements TaskRepository {
   private readonly threads: Map<string, ResearchThread>;
   private readonly benchWorkspaceOf: (benchId: string) => string | null;
   private readonly limits: InMemoryTaskLimits;
-  private readonly claudeTokens: Pick<TaskClaudeTokens, 'choose'>;
+  private readonly claudeTokens: Pick<TaskClaudeTokens, 'chooseFor'>;
   private readonly benchSlots: BenchSlotRepository;
   private readonly messages: ChatMessage[];
 
@@ -177,16 +177,11 @@ export class InMemoryTasks implements TaskRepository {
     if (used + found.slotWeight > capacity) {
       return { kind: 'bench_full' };
     }
-    const claudeTokenId =
-      found.agentId === null
-        ? null
-        : await this.claudeTokens.choose({
-            agentProfileId: found.agentId,
-            starterUserId: found.ownerUserId,
-            preferredTokenId: found.claudeTokenPinId,
-            now: props.now,
-          });
-    if (found.agentId !== null && claudeTokenId === null) {
+    const claudeTokenId = await this.claudeTokens.chooseFor({
+      task: found,
+      now: props.now,
+    });
+    if (claudeTokenId === null) {
       return { kind: 'no_claude_token' };
     }
     TaskLeases.start(found, { claudeTokenId, now: props.now });

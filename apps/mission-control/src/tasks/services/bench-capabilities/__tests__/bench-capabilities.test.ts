@@ -11,6 +11,7 @@ class ReportingBench {
   static saying(tasks: {
     ready: boolean;
     agents?: boolean;
+    personal?: boolean;
   }): ReportedBenchCapabilities {
     return new ReportedBenchCapabilities({
       principals: new TaskBenchPrincipals(),
@@ -38,13 +39,22 @@ describe('ReportedBenchCapabilities', () => {
 
     await expect(
       ReportingBench.saying({ ready: true, agents: true }).of({ benchId }),
-    ).resolves.toEqual({ chat: false, agents: true });
+    ).resolves.toEqual({ chat: false, agents: true, personal: false });
     await expect(
       ReportingBench.saying({ ready: true }).of({ benchId }),
     ).resolves.toEqual({
       chat: false,
       agents: false,
+      personal: false,
     });
+  });
+
+  it('runs personal work only when the daemon said it does', async () => {
+    await expect(
+      ReportingBench.saying({ ready: true, personal: true }).of({
+        benchId: taskIds.deskBench,
+      }),
+    ).resolves.toEqual({ chat: false, agents: false, personal: true });
   });
 
   it('can do neither for an unknown bench', async () => {
@@ -52,6 +62,6 @@ describe('ReportedBenchCapabilities', () => {
       ReportingBench.saying({ ready: true, agents: true }).of({
         benchId: '00000000-0000-4000-8000-0000000000a9',
       }),
-    ).resolves.toEqual({ chat: false, agents: false });
+    ).resolves.toEqual({ chat: false, agents: false, personal: false });
   });
 });

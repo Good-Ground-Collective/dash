@@ -103,7 +103,7 @@ export const taskViewSchema = z.object({
     .enum(['claude_token'])
     .nullable()
     .describe(
-      'What a queued task waits for besides its bench: `claude_token` when its agent has no usable Claude token, else `null`.',
+      'What a queued task waits for besides its bench: `claude_token` when the person who started it has no usable Claude token, lent to its agent or, for a task with no agent, their own, else `null`.',
     ),
   kind: z.string(),
   question: z.string(),

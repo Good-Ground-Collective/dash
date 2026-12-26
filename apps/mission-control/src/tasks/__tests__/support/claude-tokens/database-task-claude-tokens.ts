@@ -7,6 +7,7 @@ import { DrizzleAgentProfileRepository } from '#src/agent-profiles/repositories/
 import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loans-table.ts';
 import { DrizzleClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import { DrizzleLentClaudeTokenRepository } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
+import { DrizzleOwnedClaudeTokenRepository } from '#src/agent-profiles/repositories/owned-claude-tokens/owned-claude-token-repository.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -18,6 +19,7 @@ const databaseTaskClaudeTokensPropsSchema = z.object({
 export class DatabaseTaskClaudeTokens implements LentClaudeTokenStore {
   readonly tokens: DrizzleClaudeTokenRepository;
   readonly lent: DrizzleLentClaudeTokenRepository;
+  readonly owned: DrizzleOwnedClaudeTokenRepository;
   private readonly database: Database;
 
   constructor(props: z.input<typeof databaseTaskClaudeTokensPropsSchema>) {
@@ -26,6 +28,9 @@ export class DatabaseTaskClaudeTokens implements LentClaudeTokenStore {
       database: this.database,
     });
     this.lent = new DrizzleLentClaudeTokenRepository({
+      database: this.database,
+    });
+    this.owned = new DrizzleOwnedClaudeTokenRepository({
       database: this.database,
     });
   }
