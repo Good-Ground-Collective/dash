@@ -50,7 +50,12 @@ export interface OwnedTaskChats {
       sendNow: boolean;
     },
   ): Promise<TranscriptEntry>;
-  /** Changes a message of the owner's chat that its bench has not fetched, and with `sendNow` has it served at once. Rejects with `TaskMessageNotFoundError` for a `seq` that is not an owner line, with `TaskMessageAlreadyTakenError` once a bench has fetched the message, and otherwise as `send` does. */
+  /**
+   * Changes a message of the owner's chat that its bench has not fetched, and with `sendNow` has it
+   * served at once. Rejects with `TaskMessageNotFoundError` for a `seq` that is not an owner line,
+   * with `TaskMessageAlreadyTakenError` once a bench has fetched the message, and otherwise as
+   * `send` does.
+   */
   edit(
     props: TaskRequester & {
       taskId: string;

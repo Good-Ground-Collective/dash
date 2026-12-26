@@ -192,7 +192,10 @@ export class TaskBenchCannotChatError extends Error {
   }
 }
 
-/** An edit named a line of the chat that is not one of the owner's messages. Fastify answers with `statusCode` and `code`. */
+/**
+ * An edit named a line of the chat that is not one of the owner's messages. Fastify answers with
+ * `statusCode` and `code`.
+ */
 export class TaskMessageNotFoundError extends Error {
   override name = 'TaskMessageNotFoundError';
   readonly statusCode = 404;
@@ -203,7 +206,10 @@ export class TaskMessageNotFoundError extends Error {
   }
 }
 
-/** An edit was asked of a message the bench had already fetched. Fastify answers with `statusCode` and `code`. */
+/**
+ * An edit was asked of a message the bench had already fetched. Fastify answers with `statusCode`
+ * and `code`.
+ */
 export class TaskMessageAlreadyTakenError extends Error {
   override name = 'TaskMessageAlreadyTakenError';
   readonly statusCode = 409;

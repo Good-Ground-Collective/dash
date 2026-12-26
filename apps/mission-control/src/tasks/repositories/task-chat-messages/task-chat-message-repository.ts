@@ -42,7 +42,10 @@ export interface TaskChatMessageRepository {
     take: ChatMessageTake;
     now: Date;
   }): Promise<ChatMessage[]>;
-  /** Marks the task's messages among `ids` as delivered, and answers those newly marked. Ids of another task, and ones already marked, count for nothing. */
+  /**
+   * Marks the task's messages among `ids` as delivered, and answers those newly marked. Ids of
+   * another task, and ones already marked, count for nothing.
+   */
   acknowledge(props: {
     taskId: string;
     ids: readonly string[];
@@ -50,9 +53,9 @@ export interface TaskChatMessageRepository {
   }): Promise<ChatMessage[]>;
   /**
    * Changes the text of the message a bench has neither fetched nor acknowledged and of its line in
-   * the transcript, in one transaction, and answers the line. `sendNow` also marks the message to be
-   * read at once; false leaves the mark as it was. Answers `null`, changing nothing, when the task
-   * has no such message still waiting.
+   * the transcript, in one transaction, and answers the line. `sendNow` also marks the message to
+   * be read at once; false leaves the mark as it was. Answers `null`, changing nothing, when the
+   * task has no such message still waiting.
    */
   editWaiting(props: {
     taskId: string;

@@ -50,7 +50,10 @@ export interface BenchTaskChat {
    * `TaskNotChatError` for a task that is not a chat.
    */
   serve(props: ChatClaim & { take: ChatMessageTake }): Promise<ServedChat>;
-  /** Marks the messages the bench handed to the agent as delivered, so they are not told again, and tells the owner which were newly delivered. Rejects as `serve` does. */
+  /**
+   * Marks the messages the bench handed to the agent as delivered, so they are not told again, and
+   * tells the owner which were newly delivered. Rejects as `serve` does.
+   */
   acknowledge(props: ChatClaim & { messageIds: string[] }): Promise<void>;
   /** Stores the agent's finished lines, ignoring any line whose number the task already holds from the same claim (a later claim of a resumed chat numbers its own lines), and tells the owner there are new ones. Lines must be stored, and messages acknowledged, before the bench reports `resumable`: once it has, the claim is released and both are refused with `TaskLeaseLostError` (`TASK_LEASE_LOST`). Does not renew the lease. Rejects as `serve` does. */
   storeEntries(

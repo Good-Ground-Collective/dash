@@ -33,7 +33,14 @@ const taskChatRoutesPropsSchema = z.object({
 });
 
 /**
- * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, edit a message its bench has not fetched, and interrupt it. Every route is scoped to the person and their active workspace, so a task that is not theirs there answers 404, a person with no active workspace gets 409, and a message, edit or interrupt for a chat that ended answers 409, as does an edit of a message the bench has fetched. An edit of a line that is not an owner message answers 404. Interrupting a chat is scoped to the person alone, so they can always stop their own work. A message naming more than 4 images, or one the person did not upload for the chat, answers 422.
+ * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read
+ * its transcript a page at a time, say something in it, edit a message its bench has not fetched,
+ * and interrupt it. Every route is scoped to the person and their active workspace, so a task that
+ * is not theirs there answers 404, a person with no active workspace gets 409, and a message, edit
+ * or interrupt for a chat that ended answers 409, as does an edit of a message the bench has
+ * fetched. An edit of a line that is not an owner message answers 404. Interrupting a chat is
+ * scoped to the person alone, so they can always stop their own work. A message naming more than 4
+ * images, or one the person did not upload for the chat, answers 422.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;

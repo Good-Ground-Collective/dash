@@ -49,7 +49,10 @@ export type TaskTranscriptUpdatedEvent = z.infer<
   typeof taskTranscriptUpdatedEventSchema
 >;
 
-/** Sent to the chat's owner when its bench hands messages to the agent, so an open page reads their delivery times. It carries ids and line numbers only. */
+/**
+ * Sent to the chat's owner when its bench hands messages to the agent, so an open page reads their
+ * delivery times. It carries ids and line numbers only.
+ */
 export const taskMessageDeliveredEventType = 'task.message-delivered';
 
 export const taskMessageDeliveredEventSchema = z.object({
@@ -64,7 +67,10 @@ export type TaskMessageDeliveredEvent = z.infer<
   typeof taskMessageDeliveredEventSchema
 >;
 
-/** Sent to the chat's owner when a waiting message is edited, so an open page reads the line again. It carries ids and the line's number only, never the text. */
+/**
+ * Sent to the chat's owner when a waiting message is edited, so an open page reads the line again.
+ * It carries ids and the line's number only, never the text.
+ */
 export const taskMessageEditedEventType = 'task.message-edited';
 
 export const taskMessageEditedEventSchema = z.object({
