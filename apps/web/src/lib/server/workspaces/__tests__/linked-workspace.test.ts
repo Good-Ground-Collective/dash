@@ -1,15 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
-import {
-  confirmedCodes,
-  CountingFetch,
-} from '#lib/server/__tests__/support/counting-fetch.ts';
 import { RedirectCatcher } from '#lib/server/__tests__/support/redirect-catcher.ts';
-import {
-  ada,
-  shellLoader,
-  ShellVisit,
-} from '#lib/server/__tests__/support/shell-visit.ts';
 import {
   type LinkedWorkspaceLoadEvent,
   MissionControlLinkedWorkspace,
@@ -162,68 +153,40 @@ describe('MissionControlLinkedWorkspace leaving the address as it is', () => {
   });
 });
 
-describe('MissionControlLinkedWorkspace in the shell load', () => {
-  const second = '22222222-2222-4222-8222-222222222222';
-
-  class Linked {
-    static fetch(codes: { confirmed: boolean; remaining: number }) {
-      return new CountingFetch({
-        response: () => Response.json(ada),
-        recoveryCodes: () => Response.json(codes),
-        workspaces: () =>
-          Response.json({
-            workspaces: [{ id: second, name: 'Second', role: 'member' }],
-            activeWorkspaceId: null,
-          }),
-      });
-    }
-  }
-
-  it('switches before sending someone without codes to the codes step', async () => {
-    const counter = Linked.fetch({ confirmed: false, remaining: 0 });
-
-    const location = await RedirectCatcher.location(
-      shellLoader.load(
-        ShellVisit.event({
-          fetch: counter.fetch,
-          hasSessionCookie: true,
-          path: `/agents?workspace=${second}`,
-        }),
-      ),
-    );
-
-    expect(location).toBe('/agents');
-    expect(counter.paths).toContain('/api/workspaces/active');
-  });
-
-  it('redirects a path starting with // without leaving the site', async () => {
-    const counter = Linked.fetch(confirmedCodes);
+describe('MissionControlLinkedWorkspace reading what the browser is fetching', () => {
+  it('switches for a navigation the browser says opens a document', async () => {
+    const event = Visit.of({
+      path: `/?workspace=${otherId}`,
+      headers: {
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+        'sec-fetch-site': 'cross-site',
+      },
+    });
 
     await expect(
-      RedirectCatcher.location(
-        shellLoader.load(
-          ShellVisit.event({
-            fetch: counter.fetch,
-            hasSessionCookie: true,
-            path: '//evil.example/x?workspace=unknown',
-          }),
-        ),
-      ),
-    ).resolves.toBe('/.//evil.example/x');
+      RedirectCatcher.location(linked.open({ event, workspaces })),
+    ).resolves.toBe('/');
+    expect(event.posted).toEqual([Visit.switchTo(otherId)]);
   });
 
-  it('keeps the name in the address for a signed-out visitor', async () => {
-    const counter = Linked.fetch(confirmedCodes);
+  it.each([
+    [
+      'an image',
+      { headers: { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' } },
+    ],
+    [
+      'a script’s fetch',
+      { headers: { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' } },
+    ],
+    [
+      'a frame',
+      { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' } },
+    ],
+  ])('leaves %s alone', async (_what, visit) => {
+    const event = Visit.of({ path: `/?workspace=${otherId}`, ...visit });
 
-    await expect(
-      shellLoader.load(
-        ShellVisit.event({
-          fetch: counter.fetch,
-          hasSessionCookie: false,
-          path: `/?workspace=${second}`,
-        }),
-      ),
-    ).resolves.toMatchObject({ viewer: null });
-    expect(counter.calls).toBe(0);
+    await expect(linked.open({ event, workspaces })).resolves.toBeUndefined();
+    expect(event.posted).toEqual([]);
   });
 });

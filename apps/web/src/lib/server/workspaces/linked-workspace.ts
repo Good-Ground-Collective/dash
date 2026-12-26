@@ -26,7 +26,8 @@ export interface LinkedWorkspace {
    * and not the one they act in, then redirects to the address without it. The redirect happens
    * whatever the name turns out to be, so another person's workspace, an unknown one and a
    * failed switch all look the same. Only a document being opened does any of this: a client
-   * navigation, a hover preload, a prefetch or a form post never switches.
+   * navigation, a hover preload, a prefetch, a form post, a frame or a request for an image or
+   * data never switches. A link followed from another site or app does.
    */
   readonly open: (props: {
     event: LinkedWorkspaceLoadEvent;
@@ -62,7 +63,13 @@ export class MissionControlLinkedWorkspace implements LinkedWorkspace {
 
   private isDocumentBeingOpened(event: LinkedWorkspaceLoadEvent): boolean {
     if (event.isDataRequest || event.request.method !== 'GET') return false;
-    return !event.request.headers.get('sec-purpose')?.includes('prefetch');
+
+    const { headers } = event.request;
+    const mode = headers.get('sec-fetch-mode') ?? 'navigate';
+    const destination = headers.get('sec-fetch-dest') ?? 'document';
+    if (mode !== 'navigate' || destination !== 'document') return false;
+
+    return !headers.get('sec-purpose')?.includes('prefetch');
   }
 
   private async switchTo(props: {

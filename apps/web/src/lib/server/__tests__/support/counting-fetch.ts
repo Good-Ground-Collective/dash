@@ -1,4 +1,5 @@
 export const confirmedCodes = { confirmed: true, remaining: 10 };
+export const unconfirmedCodes = { confirmed: false, remaining: 0 };
 
 /** Answers the session lookup with `response`, the recovery code status with `recoveryCodes`, the workspaces with `workspaces` and the open Needs you items with `needsYou`. */
 export class CountingFetch {

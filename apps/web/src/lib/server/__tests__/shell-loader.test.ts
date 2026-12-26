@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   confirmedCodes,
   CountingFetch,
+  unconfirmedCodes,
 } from '#lib/server/__tests__/support/counting-fetch.ts';
 import { RedirectCatcher } from '#lib/server/__tests__/support/redirect-catcher.ts';
 import { MissionControlShellLoader } from '#lib/server/shell-loader.ts';
@@ -11,6 +12,7 @@ import {
   lightCharacters,
   shellLoader,
   ShellVisit,
+  shellWithoutViewer,
   waitingItem,
 } from '#lib/server/__tests__/support/shell-visit.ts';
 import { RecordingCookies } from '#lib/theme/__tests__/support/recording-cookies.ts';
@@ -23,15 +25,7 @@ describe('ShellLoader', () => {
       shellLoader.load(
         ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: false }),
       ),
-    ).resolves.toEqual({
-      viewer: null,
-      workspaces: null,
-      recoveryCodes: null,
-      needsYou: [],
-      appearance: lightCharacters,
-      sidebar: 'collapsed',
-      build,
-    });
+    ).resolves.toEqual(shellWithoutViewer);
     expect(counter.calls).toBe(0);
   });
 
@@ -41,11 +35,7 @@ describe('ShellLoader', () => {
       response: () => Response.json({ user: viewer }),
     });
 
-    await expect(
-      shellLoader.load(
-        ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
-      ),
-    ).resolves.toEqual({
+    await expect(ShellVisit.loadSignedIn(counter)).resolves.toEqual({
       viewer: {
         ...viewer,
         theme: 'characters',
@@ -121,19 +111,9 @@ describe('ShellLoader failures', () => {
       response: () => new Response('down', { status: 503 }),
     });
 
-    await expect(
-      shellLoader.load(
-        ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
-      ),
-    ).resolves.toEqual({
-      viewer: null,
-      workspaces: null,
-      recoveryCodes: null,
-      needsYou: [],
-      appearance: lightCharacters,
-      sidebar: 'collapsed',
-      build,
-    });
+    await expect(ShellVisit.loadSignedIn(counter)).resolves.toEqual(
+      shellWithoutViewer,
+    );
     expect(counter.calls).toBe(4);
   });
 
@@ -148,18 +128,12 @@ describe('ShellLoader recovery codes', () => {
   it('sends a viewer without confirmed codes to the codes step', async () => {
     const counter = new CountingFetch({
       response: () => Response.json(ada),
-      recoveryCodes: () => Response.json({ confirmed: false, remaining: 0 }),
+      recoveryCodes: () => Response.json(unconfirmedCodes),
     });
 
     await expect(
       RedirectCatcher.location(
-        shellLoader.load(
-          ShellVisit.event({
-            fetch: counter.fetch,
-            hasSessionCookie: true,
-            pathname: '/settings',
-          }),
-        ),
+        ShellVisit.loadSignedIn(counter, { pathname: '/settings' }),
       ),
     ).resolves.toBe('/setup/recovery-codes');
   });
@@ -167,39 +141,30 @@ describe('ShellLoader recovery codes', () => {
   it('sends a viewer without confirmed codes to the codes step on a data request too', async () => {
     const counter = new CountingFetch({
       response: () => Response.json(ada),
-      recoveryCodes: () => Response.json({ confirmed: false, remaining: 0 }),
+      recoveryCodes: () => Response.json(unconfirmedCodes),
     });
 
     await expect(
       RedirectCatcher.location(
-        shellLoader.load(
-          ShellVisit.event({
-            fetch: counter.fetch,
-            hasSessionCookie: true,
-            pathname: '/settings',
-            isDataRequest: true,
-          }),
-        ),
+        ShellVisit.loadSignedIn(counter, {
+          pathname: '/settings',
+          isDataRequest: true,
+        }),
       ),
     ).resolves.toBe('/setup/recovery-codes');
   });
 
   it('renders the codes step itself for that viewer', async () => {
-    const unconfirmed = { confirmed: false, remaining: 0 };
     const counter = new CountingFetch({
       response: () => Response.json(ada),
-      recoveryCodes: () => Response.json(unconfirmed),
+      recoveryCodes: () => Response.json(unconfirmedCodes),
     });
 
-    const data = await shellLoader.load(
-      ShellVisit.event({
-        fetch: counter.fetch,
-        hasSessionCookie: true,
-        pathname: '/setup/recovery-codes',
-      }),
-    );
+    const data = await ShellVisit.loadSignedIn(counter, {
+      pathname: '/setup/recovery-codes',
+    });
 
-    expect(data.recoveryCodes).toEqual(unconfirmed);
+    expect(data.recoveryCodes).toEqual(unconfirmedCodes);
   });
 });
 
@@ -216,9 +181,7 @@ describe('ShellLoader recovery code failures', () => {
         Response.json({ code: 'UNAUTHORIZED' }, { status: 401 }),
     });
 
-    const data = await shellLoader.load(
-      ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
-    );
+    const data = await ShellVisit.loadSignedIn(counter);
 
     expect(data.viewer).toBeNull();
     expect(data.recoveryCodes).toBeNull();
@@ -232,9 +195,7 @@ describe('ShellLoader recovery code failures', () => {
       recoveryCodes: () => new Response('down', { status: 503 }),
     });
 
-    const data = await shellLoader.load(
-      ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
-    );
+    const data = await ShellVisit.loadSignedIn(counter);
 
     expect(data.viewer?.name).toBe('Ada');
     expect(data.recoveryCodes).toBeNull();
@@ -253,9 +214,7 @@ describe('ShellLoader needs you', () => {
       needsYou: () => Response.json({ items: [waitingItem] }),
     });
 
-    const data = await shellLoader.load(
-      ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
-    );
+    const data = await ShellVisit.loadSignedIn(counter);
 
     expect(data.needsYou).toHaveLength(1);
     expect(counter.paths).not.toContain('/api/agents/sessions');
@@ -274,9 +233,7 @@ describe('ShellLoader needs you', () => {
       needsYou: () => Response.json({ items: [waitingItem] }),
     });
 
-    const data = await shellLoader.load(
-      ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
-    );
+    const data = await ShellVisit.loadSignedIn(counter);
 
     expect(data.needsYou).toEqual([]);
     expect(counter.paths).toContain('/api/needs-you');
@@ -287,9 +244,7 @@ describe('ShellLoader GitHub feed', () => {
   it('does not read the GitHub feed, since nothing in the shell counts from it', async () => {
     const counter = new CountingFetch({ response: () => Response.json(ada) });
 
-    await shellLoader.load(
-      ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
-    );
+    await ShellVisit.loadSignedIn(counter);
 
     expect(counter.paths).not.toContain('/integrations/github/feed');
   });
@@ -302,13 +257,9 @@ describe('ShellLoader needs you on a data request', () => {
       needsYou: () => Response.json({ items: [waitingItem] }),
     });
 
-    const data = await shellLoader.load(
-      ShellVisit.event({
-        fetch: counter.fetch,
-        hasSessionCookie: true,
-        isDataRequest: true,
-      }),
-    );
+    const data = await ShellVisit.loadSignedIn(counter, {
+      isDataRequest: true,
+    });
 
     expect(data.needsYou).toBeNull();
     expect(data.viewer?.name).toBe('Ada');
@@ -334,5 +285,63 @@ describe('ShellLoader needs you on a data request', () => {
     expect(data.viewer).toBeNull();
     expect(counter.paths).not.toContain('/api/needs-you');
     expect(counter.paths).not.toContain('/api/agents/sessions');
+  });
+});
+
+describe('ShellLoader linked workspace', () => {
+  const secondId = '22222222-2222-4222-8222-222222222222';
+
+  class Linked {
+    static fetch(codes: { confirmed: boolean; remaining: number }) {
+      return new CountingFetch({
+        response: () => Response.json(ada),
+        recoveryCodes: () => Response.json(codes),
+        workspaces: () =>
+          Response.json({
+            workspaces: [{ id: secondId, name: 'Second', role: 'member' }],
+            activeWorkspaceId: null,
+          }),
+      });
+    }
+  }
+
+  it('switches before sending someone without codes to the codes step', async () => {
+    const counter = Linked.fetch(unconfirmedCodes);
+
+    const location = await RedirectCatcher.location(
+      ShellVisit.loadSignedIn(counter, {
+        path: `/agents?workspace=${secondId}`,
+      }),
+    );
+
+    expect(location).toBe('/agents');
+    expect(counter.paths).toContain('/api/workspaces/active');
+  });
+
+  it('redirects a path starting with // without leaving the site', async () => {
+    const counter = Linked.fetch(confirmedCodes);
+
+    await expect(
+      RedirectCatcher.location(
+        ShellVisit.loadSignedIn(counter, {
+          path: '//evil.example/x?workspace=unknown',
+        }),
+      ),
+    ).resolves.toBe('/.//evil.example/x');
+  });
+
+  it('keeps the name in the address for a signed-out visitor', async () => {
+    const counter = Linked.fetch(confirmedCodes);
+
+    await expect(
+      shellLoader.load(
+        ShellVisit.event({
+          fetch: counter.fetch,
+          hasSessionCookie: false,
+          path: `/?workspace=${secondId}`,
+        }),
+      ),
+    ).resolves.toMatchObject({ viewer: null });
+    expect(counter.calls).toBe(0);
   });
 });

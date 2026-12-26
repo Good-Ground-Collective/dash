@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { desktop } from './support/layout/tap-targets.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
 import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
-import { PasskeyEnrolment } from './support/workspaces/passkey-enrolment.ts';
+import { PasskeyEnrolment } from './support/auth/passkey-enrolment.ts';
 import { StubWorkspaces } from './support/workspaces/stub-workspaces.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -125,24 +125,21 @@ test('hovering a link that names a workspace preloads it without switching', asy
   expect(await Linking.activeId(page)).toBe(StubWorkspaces.FIRST_ID);
 });
 
-for (const { from, to } of [
-  { from: '/', to: '/' },
-  { from: '/agents', to: '/agents' },
-]) {
-  test(`signed out on ${from}, signing in lands in the workspace the link names`, async ({
+for (const path of ['/', '/agents']) {
+  test(`signed out on ${path}, signing in lands in the workspace the link names`, async ({
     page,
   }) => {
     await Linking.open(page, { scenario: 'two-workspaces' });
     await PasskeyEnrolment.thenSignOut({ page, missionControl });
 
-    await page.goto(`${from}?workspace=${StubWorkspaces.SECOND_ID}`);
-    if (from === '/') {
+    await page.goto(`${path}?workspace=${StubWorkspaces.SECOND_ID}`);
+    if (path === '/') {
       await page.getByRole('link', { name: 'Sign in' }).click();
     }
     await page.getByRole('button', { name: 'Sign in with passkey' }).click();
 
     await expect(Linking.named(page, 'ThinkLP Staging')).toBeVisible();
-    await expect(page).toHaveURL(to);
+    await expect(page).toHaveURL(path);
   });
 }
 
