@@ -3,7 +3,7 @@ import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
 const stageEnum = {
-  enum: ['todo', 'doing', 'review', 'done', 'wont_do'] as const,
+  enum: ['todo', 'doing', 'review', 'verification', 'done', 'wont_do'] as const,
 };
 
 /**

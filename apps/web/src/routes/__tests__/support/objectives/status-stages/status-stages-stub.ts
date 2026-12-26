@@ -13,7 +13,14 @@ import type {
   TaskRestager,
 } from '#support/objectives/stub-objective-types.ts';
 
-const stageSchema = z.enum(['todo', 'doing', 'review', 'done', 'wont_do']);
+const stageSchema = z.enum([
+  'todo',
+  'doing',
+  'review',
+  'verification',
+  'done',
+  'wont_do',
+]);
 
 const targetSchema = z.object({
   connectionId: z.string().min(1),

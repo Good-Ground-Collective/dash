@@ -151,7 +151,7 @@ describe('AttentionRules overdue', () => {
 });
 
 describe('AttentionRules idle', () => {
-  it.each(['doing', 'review'] as const)(
+  it.each(['doing', 'review', 'verification'] as const)(
     'lists a ticket in %s after 3 working days',
     (stage) => {
       expect(

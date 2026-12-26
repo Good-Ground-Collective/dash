@@ -96,7 +96,7 @@ export class JiraTrackerRecords {
       : 'open';
   }
 
-  /** The status goes through the shared stage mapping with Jira's own status category, so a Verification status reads as Review and Cancelled as Won't do. */
+  /** The status goes through the shared stage mapping with Jira's own status category, so a Verification status reads as Verification and Cancelled as Won't do. */
   static stage(issue: JiraIssue): WorkItemStage {
     return stageMapping.stageOf({
       name: issue.fields.status.name,

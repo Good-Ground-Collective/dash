@@ -348,11 +348,12 @@
                             "type": "string"
                           },
                           "stage": {
-                            "description": "Where the work stands in Dash’s five stages. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.",
+                            "description": "Where the work stands in Dash’s six stages. `verification` is work awaiting QA or release, which counts as done in progress but is still open. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.",
                             "enum": [
                               "todo",
                               "doing",
                               "review",
+                              "verification",
                               "done",
                               "wont_do"
                             ],
@@ -625,8 +626,15 @@
                       "type": "string"
                     },
                     "stage": {
-                      "description": "Where the work stands in Dash’s five stages. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.",
-                      "enum": ["todo", "doing", "review", "done", "wont_do"],
+                      "description": "Where the work stands in Dash’s six stages. `verification` is work awaiting QA or release, which counts as done in progress but is still open. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.",
+                      "enum": [
+                        "todo",
+                        "doing",
+                        "review",
+                        "verification",
+                        "done",
+                        "wont_do"
+                      ],
                       "type": "string"
                     },
                     "state": { "enum": ["open", "closed"], "type": "string" },

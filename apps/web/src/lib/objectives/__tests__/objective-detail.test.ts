@@ -96,7 +96,7 @@ describe('ObjectiveDetail progress set by hand', () => {
 });
 
 describe('ObjectiveDetail work', () => {
-  it('groups tickets as In review, In progress, To do and Done, counting won’t do as done', () => {
+  it('groups tickets as In review, In verification, In progress, To do and Done, counting won’t do as done', () => {
     const detail = new ObjectiveDetail({
       objective: SampleObjectives.epic({
         tasks: SampleTasks.list([
@@ -105,17 +105,19 @@ describe('ObjectiveDetail work', () => {
           SampleTasks.ticket(3, 'review'),
           SampleTasks.ticket(4, 'doing'),
           SampleTasks.ticket(5, 'done'),
+          SampleTasks.ticket(6, 'verification'),
         ]),
       }),
     });
 
     expect(detail.groups.map(({ title, count }) => [title, count])).toEqual([
       ['In review', 1],
+      ['In verification', 1],
       ['In progress', 1],
       ['To do', 1],
       ['Done', 2],
     ]);
-    expect(detail.groups[3]?.visible.map(({ title }) => title)).toEqual([
+    expect(detail.groups[4]?.visible.map(({ title }) => title)).toEqual([
       'Ticket 2',
       'Ticket 5',
     ]);

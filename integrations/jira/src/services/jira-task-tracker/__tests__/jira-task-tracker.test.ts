@@ -119,7 +119,7 @@ describe('JiraTaskTracker stages', () => {
     ).toEqual([
       ['Done', 'done'],
       ['To Do', 'todo'],
-      ['Verification', 'review'],
+      ['Verification', 'verification'],
       ['Won’t Do', 'wont_do'],
       ['To Do', 'todo'],
     ]);

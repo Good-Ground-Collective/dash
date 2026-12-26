@@ -13,7 +13,7 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
 
 const stateEnum = { enum: ['open', 'closed'] as const };
 const stageEnum = {
-  enum: ['todo', 'doing', 'review', 'done', 'wont_do'] as const,
+  enum: ['todo', 'doing', 'review', 'verification', 'done', 'wont_do'] as const,
 };
 const priorityEnum = { enum: ['P1', 'P2', 'P3'] as const };
 
