@@ -76,7 +76,9 @@ export class SyncPageDriver {
         response.request().method() === 'POST' &&
         response.url().includes('/syncNow'),
     );
+
     await this.button().click();
+
     await (await answer).finished();
     await page.evaluate(() => Promise.resolve());
     await expect.poll(() => this.requests()).toHaveLength(1);
