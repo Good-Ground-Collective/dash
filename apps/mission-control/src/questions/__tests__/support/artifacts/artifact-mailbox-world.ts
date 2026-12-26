@@ -37,7 +37,6 @@ export class ArtifactMailboxWorld {
       commenting: new PublishingArtifactCommenting({
         comments: this.world.comments,
         liveEvents: props.liveEvents,
-        workspaces: props.workspaces,
       }),
       identity: props.auth.identity,
       workspaces: props.workspaces,

@@ -70,7 +70,7 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
  * refresh. The refresh then enqueues the read. If it finds an earlier read that has already
  * started, running or just finished, that read may have fetched before the change, so the
  * refresh waits for it to end and enqueues exactly one further read. A read that stored new
- * objectives tells every open browser.
+ * objectives tells the open browsers of the connection's workspace.
  *
  * Refreshes never start reads of one connection closer together than the refresh window, from
  * the start of the connection's last read, whoever started it. A request inside the window

@@ -14,6 +14,7 @@ import { nbnd } from '#src/objectives/__tests__/support/field-mappings/jira-seve
 import {
   adaId,
   graceId,
+  otherWorkspaceId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
@@ -26,9 +27,12 @@ import {
   trackerFieldChoiceTable,
   trackerPriorityValueTable,
 } from '#src/objectives/repositories/field-mappings/field-mappings-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredFieldMappings();
+const founding = { workspaceId: foundingWorkspaceId };
 
 beforeAll(async () => {
   await stored.open({
@@ -174,13 +178,15 @@ describe.skipIf(databaseUrl === null)('a scope spelled in another case', () => {
     await stored.chooseSeverity();
     await seeAs('ACME');
 
-    expect(await repository.setValue({ ...change, priority: 'P3' })).toBe(true);
+    expect(await repository.setValue({ ...change, priority: 'P3' })).toEqual(
+      founding,
+    );
     await seeAs('acme');
     expect(await listedValues()).toEqual([
       { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'P3' },
     ]);
 
-    expect(await repository.reset(change)).toBe(true);
+    expect(await repository.reset(change)).toEqual(founding);
     expect(await listedValues()).toEqual([
       { rawValue: 'High', defaultPriority: 'P1', overridePriority: null },
     ]);
@@ -215,8 +221,29 @@ describe.skipIf(databaseUrl === null)('refusing field mapping writes', () => {
       }),
     ];
 
-    expect(answers).toEqual([false, false, false, false]);
+    expect(answers).toEqual([null, null, null, null]);
     expect(await repository.choicesOf({ connectionId: ownedId })).toEqual([]);
+  });
+
+  it('answers the workspace of the connection it changed', async () => {
+    const { orm } = stored.database.database;
+    await orm
+      .insert(workspaceTable)
+      .values({ id: otherWorkspaceId, name: 'Elsewhere' })
+      .onConflictDoNothing();
+    await orm
+      .update(connectionTable)
+      .set({ workspaceId: otherWorkspaceId })
+      .where(eq(connectionTable.id, ownedId));
+
+    const changed = await stored.repository().setChoice({
+      ...acme,
+      setting: 'field',
+      kind: 'priority',
+      field: severity,
+    });
+
+    expect(changed).toEqual({ workspaceId: otherWorkspaceId });
   });
 
   it('deletes the choices and values with their connection', async () => {
@@ -265,7 +292,7 @@ describe.skipIf(databaseUrl === null)('writing during a read', () => {
         .repository()
         .setChoice({ ...dueDate, userId: graceId });
 
-      expect(changed).toBe(false);
+      expect(changed).toBeNull();
     });
   });
 });

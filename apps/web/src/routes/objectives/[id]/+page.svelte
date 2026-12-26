@@ -42,6 +42,7 @@
           data.detail.status === 'loaded' ? data.detail.objective.id : null,
         ),
         ArtifactLiveEvents.COMMENTS_CHANGED,
+        ArtifactLiveEvents.VERSION_ACCEPTED,
         NeedsYouLiveEvents.OPENED,
         NeedsYouLiveEvents.RESOLVED,
         QuestionLiveEvents.CLOSED,

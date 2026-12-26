@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
@@ -10,7 +11,7 @@ describe('InProcessLiveEvents', () => {
     expect(() =>
       liveEvents.publish({
         type: 'a\ndata: x',
-        audience: { kind: 'workspace' },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: null,
       }),
     ).toThrow(ZodError);

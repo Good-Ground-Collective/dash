@@ -57,6 +57,16 @@ export class WatchdogScenario {
     );
   }
 
+  /** The audience's workspace of each `agent.session.updated` event published so far, by session id. */
+  sessionWorkspaces(): Record<string, string | null> {
+    return Object.fromEntries(
+      this.sessionEvents().map(({ audience, data }) => [
+        z.object({ sessionId: z.string() }).parse(data).sessionId,
+        audience.kind === 'workspace' ? audience.workspaceId : null,
+      ]),
+    );
+  }
+
   /** The `needs-you.*` event types published so far. */
   needsYouTypes(): string[] {
     return this.published
@@ -66,12 +76,13 @@ export class WatchdogScenario {
 
   async hear(
     payload: Parameters<typeof AgentHeartbeatFixtures.message>[0],
+    workspaceId: string = foundingWorkspaceId,
   ): Promise<void> {
     await this.records.record({
       reporterName: 'seth-laptop',
       benchId: 'studio-mac',
       reportedBy,
-      workspaceId: foundingWorkspaceId,
+      workspaceId,
       hue: 'blue',
       message: AgentHeartbeatFixtures.message(payload),
     });
@@ -81,6 +92,12 @@ export class WatchdogScenario {
     for (const [index, sessionId] of sessionIds.entries()) {
       await this.hear({ seq: index + 1, sessionId });
     }
+  }
+
+  /** Hears the fixtures' session in the founding workspace and a session `there` in `workspaceId`. */
+  async hearInTwoWorkspaces(workspaceId: string): Promise<void> {
+    await this.hear({ seq: 1 });
+    await this.hear({ seq: 2, sessionId: 'there' }, workspaceId);
   }
 
   async sweepAfter(minutes: number): Promise<number> {

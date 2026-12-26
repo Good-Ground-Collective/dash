@@ -63,12 +63,15 @@ export class StoredFieldMappingSettings implements FieldMappingSettings {
     userId: string;
     connectionId: string;
     scopeNodeId: string;
-    changed: boolean;
+    changed: { workspaceId: string } | null;
   }): Promise<FieldMappings> {
-    if (!props.changed) {
+    if (props.changed === null) {
       throw new FieldMappingNotFoundError({ scope: props.scopeNodeId });
     }
-    this.announcer.announce(props);
+    this.announcer.announce({
+      connectionId: props.connectionId,
+      workspaceId: props.changed.workspaceId,
+    });
     return this.list({ userId: props.userId });
   }
 }

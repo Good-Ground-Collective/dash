@@ -4,6 +4,7 @@ import {
   ArtifactFixtures,
   type ArtifactWorld,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { envelope, version } = ArtifactFixtures;
 
@@ -26,6 +27,7 @@ export class ArtifactSettlingCases {
 
       expect(accepted).toMatchObject({
         outcome: 'settled',
+        workspaceId: foundingWorkspaceId,
         version: { status: 'accepted', problems: null },
       });
       expect(again).toMatchObject({

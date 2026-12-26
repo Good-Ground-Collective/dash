@@ -9,31 +9,28 @@ import type {
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactCommentEvents } from '#src/artifacts/definitions/artifact-comment-events/artifact-comment-events.ts';
+import { ArtifactVersionEvents } from '#src/artifacts/definitions/artifact-version-events/artifact-version-events.ts';
 import type {
   ArtifactVersionInput,
   Artifacts,
   RecordVersionResult,
   SettleVersionResult,
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const publishingArtifactsPropsSchema = z.object({
   artifacts: z.custom<Artifacts>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** Artifacts that tell the owner their comments changed when a recorded version addresses some. Everything else is the wrapped artifacts' own. */
+/** Artifacts that tell their workspace when a recorded version addresses comments, and when a version is accepted. Everything else is the wrapped artifacts' own. */
 export class PublishingArtifacts implements Artifacts {
   private readonly artifacts: Artifacts;
-  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly liveEvents: LiveEvents;
 
   constructor(props: z.input<typeof publishingArtifactsPropsSchema>) {
     const parsed = publishingArtifactsPropsSchema.parse(props);
     this.artifacts = parsed.artifacts;
-    this.principals = parsed.principals;
     this.liveEvents = parsed.liveEvents;
   }
 
@@ -45,15 +42,12 @@ export class PublishingArtifacts implements Artifacts {
       return result;
     }
 
-    const principal = await this.principals.find({ id: props.principalId });
-    if (principal?.ownerUserId !== undefined) {
-      this.liveEvents.publish(
-        ArtifactCommentEvents.changed({
-          userId: principal.ownerUserId,
-          artifactId: props.artifactId,
-        }),
-      );
-    }
+    this.liveEvents.publish(
+      ArtifactCommentEvents.changed({
+        workspaceId: props.workspaceId,
+        artifactId: props.artifactId,
+      }),
+    );
     return result;
   }
 
@@ -83,8 +77,19 @@ export class PublishingArtifacts implements Artifacts {
     return this.artifacts.versions(props);
   }
 
-  markAccepted(props: { versionId: string }): Promise<SettleVersionResult> {
-    return this.artifacts.markAccepted(props);
+  async markAccepted(props: {
+    versionId: string;
+  }): Promise<SettleVersionResult> {
+    const result = await this.artifacts.markAccepted(props);
+    if (result.outcome === 'settled') {
+      this.liveEvents.publish(
+        ArtifactVersionEvents.accepted({
+          workspaceId: result.workspaceId,
+          artifactId: result.version.artifactId,
+        }),
+      );
+    }
+    return result;
   }
 
   markRejected(props: {

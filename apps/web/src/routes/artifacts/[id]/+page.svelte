@@ -1,5 +1,9 @@
 <script lang="ts">
   import PageTitle from '#lib/shell/PageTitle.svelte';
+  import { invalidateAll } from '$app/navigation';
+  import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import { ArtifactLibraryWording } from '#lib/artifacts/library/artifact-library-wording.ts';
   import ArtifactPage from '#lib/artifacts-ui/library/ArtifactPage.svelte';
   import type { PageProps } from './$types';
@@ -8,6 +12,20 @@
   let { data }: PageProps = $props();
 
   let loaded = $derived(data.state.status === 'loaded' ? data.state : null);
+
+  const liveEvents = getLiveEventStream();
+
+  $effect(() =>
+    new LiveFeedRefresh({
+      stream: liveEvents,
+      definitions: [
+        ArtifactLiveEvents.versionAcceptedFor(
+          () => loaded?.artifact.artifactId ?? null,
+        ),
+      ],
+      refresh: () => invalidateAll(),
+    }).start(),
+  );
 </script>
 
 <PageTitle title={loaded?.artifact.title ?? ArtifactLibraryWording.HEADING} />

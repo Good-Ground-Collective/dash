@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -278,7 +279,7 @@ describe('POST /api/agents/otlp/v1/metrics what is kept', () => {
 
     expect(served.published.at(-1)).toMatchObject({
       type: 'agent.session.usage.updated',
-      audience: { kind: 'workspace' },
+      audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
       data: { sessionId, usage: { inputTokens: 15 } },
     });
   });

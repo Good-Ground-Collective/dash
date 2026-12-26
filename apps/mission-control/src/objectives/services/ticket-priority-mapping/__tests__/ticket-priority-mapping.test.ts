@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { launchProject } from '#src/connections/__tests__/support/github-project-follow-support.ts';
@@ -179,7 +180,10 @@ describe('StoredTicketPriorityMapping on a personal GitHub account’s read', ()
 
     await github.sync();
 
-    expect([chosen, overridden]).toEqual([true, true]);
+    expect([chosen, overridden]).toEqual([
+      { workspaceId: foundingWorkspaceId },
+      { workspaceId: foundingWorkspaceId },
+    ]);
     expect(
       github
         .stored()

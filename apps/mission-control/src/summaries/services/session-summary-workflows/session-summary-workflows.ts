@@ -245,7 +245,7 @@ export class DbosSessionSummaryWorkflows
     if (saved !== null) {
       this.liveEvents.publish({
         type: 'agent.session.updated',
-        audience: { kind: 'workspace' },
+        audience: { kind: 'workspace', workspaceId: saved.workspaceId },
         data: z.json().parse(saved),
       });
     }

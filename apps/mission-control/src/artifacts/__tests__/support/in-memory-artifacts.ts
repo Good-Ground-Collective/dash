@@ -323,7 +323,7 @@ export class InMemoryArtifacts implements Artifacts {
     if (existing.status !== 'pending') {
       return { outcome: 'alreadySettled', version: existing };
     }
-    return { outcome: 'settled', version: this.replace(existing, set) };
+    return this.workspaces.settled(this.replace(existing, set));
   }
 
   private replace(

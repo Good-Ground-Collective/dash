@@ -20,6 +20,7 @@ import { ArtifactVerdictDeliveries } from '#src/artifacts/repositories/artifacts
 import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifact-question-links/artifact-question-links.ts';
 import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
+import { ArtifactSettling } from '#src/artifacts/repositories/artifacts/artifact-settling.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -58,9 +59,13 @@ export type RecordVersionResult =
   | { outcome: 'conflict' }
   | { outcome: 'foreignArtifact' };
 
-/** How settling a pending version ended. `alreadySettled` carries the version as it stands, whichever way it was settled. */
+/** How settling a pending version ended. `settled` carries the workspace of the version's artifact. `alreadySettled` carries the version as it stands, whichever way it was settled. */
 export type SettleVersionResult =
-  | { outcome: 'settled'; version: ArtifactVersionRecord }
+  | {
+      outcome: 'settled';
+      version: ArtifactVersionRecord;
+      workspaceId: string;
+    }
   | { outcome: 'alreadySettled'; version: ArtifactVersionRecord }
   | { outcome: 'notFound' };
 
@@ -215,7 +220,8 @@ export class DrizzleArtifacts implements Artifacts {
   async markAccepted(props: {
     versionId: string;
   }): Promise<SettleVersionResult> {
-    return this.settle({
+    return ArtifactSettling.settle({
+      database: this.database,
       versionId: props.versionId,
       set: { status: 'accepted', problems: null },
     });
@@ -225,7 +231,8 @@ export class DrizzleArtifacts implements Artifacts {
     versionId: string;
     problems: ArtifactProblem[];
   }): Promise<SettleVersionResult> {
-    return this.settle({
+    return ArtifactSettling.settle({
+      database: this.database,
       versionId: props.versionId,
       set: { status: 'rejected', problems: props.problems },
     });
@@ -314,31 +321,5 @@ export class DrizzleArtifacts implements Artifacts {
       executor: this.database.orm,
       ...props,
     });
-  }
-
-  private async settle(props: {
-    versionId: string;
-    set: Pick<typeof artifactVersionTable.$inferInsert, 'status' | 'problems'>;
-  }): Promise<SettleVersionResult> {
-    const [updated] = await this.database.orm
-      .update(artifactVersionTable)
-      .set(props.set)
-      .where(
-        and(
-          eq(artifactVersionTable.id, props.versionId),
-          eq(artifactVersionTable.status, 'pending'),
-        ),
-      )
-      .returning();
-    if (updated !== undefined) {
-      return { outcome: 'settled', version: ArtifactRows.version(updated) };
-    }
-    const [existing] = await this.database.orm
-      .select()
-      .from(artifactVersionTable)
-      .where(eq(artifactVersionTable.id, props.versionId));
-    return existing === undefined
-      ? { outcome: 'notFound' }
-      : { outcome: 'alreadySettled', version: ArtifactRows.version(existing) };
   }
 }

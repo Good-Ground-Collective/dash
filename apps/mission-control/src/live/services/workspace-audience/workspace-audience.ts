@@ -1,14 +1,32 @@
-/** Who belongs to the workspace and so receives its shared events. */
-export interface WorkspaceAudience {
-  includes(props: { userId: string }): boolean;
-}
+import { z } from 'zod';
 
-/** Every signed-in person on the instance is a member, until Dash has more than one workspace. */
-export class EverySignedInPersonWorkspaceAudience implements WorkspaceAudience {
-  includes(_props: { userId: string }): boolean {
-    return true;
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+
+const capturedWorkspaceAudiencePropsSchema = z.object({
+  userId: z.uuid(),
+  workspaceId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'The workspace the person is acting in, null when they are in none',
+    ),
+});
+
+/** Which events one person's stream receives: those addressed to them, and those of the workspace they were acting in when this was built. */
+export class CapturedWorkspaceAudience {
+  readonly workspaceId: string | null;
+  private readonly userId: string;
+
+  constructor(props: z.input<typeof capturedWorkspaceAudiencePropsSchema>) {
+    const parsed = capturedWorkspaceAudiencePropsSchema.parse(props);
+    this.userId = parsed.userId;
+    this.workspaceId = parsed.workspaceId;
+  }
+
+  includes(event: LiveEvent): boolean {
+    const { audience } = event;
+    return audience.kind === 'person'
+      ? audience.userId === this.userId
+      : audience.workspaceId === this.workspaceId;
   }
 }
-
-export const workspaceAudience: WorkspaceAudience =
-  new EverySignedInPersonWorkspaceAudience();

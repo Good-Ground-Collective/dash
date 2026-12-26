@@ -39,7 +39,6 @@ import { S3ObjectStore } from '#src/artifacts/services/object-store/s3-object-st
 import { PublishingArtifacts } from '#src/artifacts/services/publishing-artifacts/publishing-artifacts.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
-import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
@@ -127,13 +126,13 @@ export class ArtifactsModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds, storing content in the bucket when `settings` is set. Comments are announced to each member of the artifact's workspace on `liveEvents`. */
+  /** Wires the module from what the composition root already holds, storing content in the bucket when `settings` is set. Changes to comments and accepted versions are announced to the artifact's workspace on `liveEvents`. */
   static on(props: {
     database: Database;
     settings: ArtifactStorageSettings | null;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
-    workspaces: Pick<WorkspaceRepository, 'membership' | 'memberIds'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): ArtifactsModule {
     const { database, settings, liveEvents, workspaces } = props;
     const comments = new DrizzleArtifactComments({ database });
@@ -144,7 +143,6 @@ export class ArtifactsModule implements HttpModule {
       objects: new DrizzleArtifactObjects({ database }),
       artifacts: new PublishingArtifacts({
         artifacts: new DrizzleArtifacts({ database }),
-        principals: new DrizzleServicePrincipalRepository({ database }),
         liveEvents,
       }),
       renders: new DrizzleArtifactRenders({ database }),
@@ -152,7 +150,6 @@ export class ArtifactsModule implements HttpModule {
       commenting: new PublishingArtifactCommenting({
         comments,
         liveEvents,
-        workspaces,
       }),
       identity: props.auth.identity,
       workspaces,

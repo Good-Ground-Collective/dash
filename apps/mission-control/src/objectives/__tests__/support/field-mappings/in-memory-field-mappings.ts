@@ -116,53 +116,60 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     props: Extract<FieldMappingChange, { setting: 'field' }> & {
       userId: string;
     },
-  ): Promise<boolean> {
+  ): Promise<{ workspaceId: string } | null> {
     const scopeNodeId = await this.listedScope(props);
     if (scopeNodeId === undefined) {
-      return false;
+      return null;
     }
     const { connectionId, kind, field } = props;
     this.choices.set(
       InMemoryFieldMappings.key({ connectionId, scopeNodeId, kind }),
       { connectionId, scopeNodeId, kind, field },
     );
-    return true;
+    return this.connectionOf(connectionId);
   }
 
   async setValue(
     props: Extract<FieldMappingChange, { setting: 'value' }> & {
       userId: string;
     },
-  ): Promise<boolean> {
+  ): Promise<{ workspaceId: string } | null> {
     const value = this.held(props);
     if (
       (await this.listedScope(props)) === undefined ||
       value === undefined ||
       !this.isOfChosenField(props)
     ) {
-      return false;
+      return null;
     }
     value.overridePriority = props.priority;
-    return true;
+    return this.connectionOf(props.connectionId);
   }
 
   async reset(
     props: FieldMappingTarget & { userId: string },
-  ): Promise<boolean> {
+  ): Promise<{ workspaceId: string } | null> {
     const scopeNodeId = await this.listedScope(props);
     if (scopeNodeId === undefined) {
-      return false;
+      return null;
     }
     if (props.setting === 'field') {
       this.choices.delete(InMemoryFieldMappings.key({ ...props, scopeNodeId }));
-      return true;
+      return this.connectionOf(props.connectionId);
     }
     const value = this.held(props);
     if (value === undefined || !this.isOfChosenField(props)) {
-      return false;
+      return null;
     }
     value.overridePriority = null;
-    return true;
+    return this.connectionOf(props.connectionId);
+  }
+
+  private connectionOf(connectionId: string): { workspaceId: string } | null {
+    const target = this.props.records.targets.find(
+      (held) => held.connectionId === connectionId,
+    );
+    return target === undefined ? null : { workspaceId: target.workspaceId };
   }
 
   private isOfChosenField(props: SeenPriorityValue & { connectionId: string }) {

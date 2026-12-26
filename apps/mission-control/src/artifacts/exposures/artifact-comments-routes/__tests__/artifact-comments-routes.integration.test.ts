@@ -99,6 +99,6 @@ describe('artifact comments browser writes', () => {
     });
 
     expect(response.statusCode).toBe(403);
-    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(2);
+    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(1);
   });
 });

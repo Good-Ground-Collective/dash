@@ -141,7 +141,6 @@ export class ArtifactLibraryHarness {
           commenting: new PublishingArtifactCommenting({
             comments,
             liveEvents: new InProcessLiveEvents(),
-            workspaces: accounts.workspaces,
           }),
           identity: accounts.auth.identity,
           workspaces: accounts.workspaces,

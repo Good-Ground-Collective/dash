@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
@@ -5,6 +6,7 @@ import {
   sessionId,
   everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
   ReporterOwners,
@@ -60,14 +62,14 @@ describe('PublishingAgentSessionWatchdog', () => {
     ]);
   });
 
-  it('publishes each session change to the whole workspace', async () => {
-    await scenario.hear({ seq: 1 });
-
+  it('publishes each session change to the workspace of that session', async () => {
+    await scenario.hearInTwoWorkspaces(otherWorkspaceId);
     await scenario.sweepAfter(10);
 
-    expect(scenario.sessionEvents()).toMatchObject([
-      { audience: { kind: 'workspace' } },
-    ]);
+    expect(scenario.sessionWorkspaces()).toEqual({
+      [sessionId]: foundingWorkspaceId,
+      there: otherWorkspaceId,
+    });
   });
 
   it('marks a session lost at once when the first sweep comes after 30 minutes', async () => {

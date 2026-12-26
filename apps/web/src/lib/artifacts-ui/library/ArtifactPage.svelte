@@ -28,7 +28,7 @@
   import StudioStage from '#lib/artifacts-ui/studio/StudioStage.svelte';
   import StudioThreadList from '#lib/artifacts-ui/studio/StudioThreadList.svelte';
 
-  /** One artifact on its own page, with no question around it: the variants of the version the person picked, at the width they picked, in the same sandboxed frames Studio draws, with the comments below and a field for a general note. The newest accepted version shows until another is chosen. A comment goes to the agent as it is posted, there being no answer to send. A phone starts on one variant, as two do not fit side by side. Once it is open in the browser, the artifact's “to look at” card is marked as seen, which is an explicit request and not part of loading the page. */
+  /** One artifact on its own page, with no question around it: the variants of the version the person picked, at the width they picked, in the same sandboxed frames Studio draws, with the comments below and a field for a general note. The newest accepted version shows until another is chosen, and one that arrives while a comment on a frame is being written waits until that is posted or dropped. A comment goes to the agent as it is posted, there being no answer to send. A phone starts on one variant, as two do not fit side by side. Once it is open in the browser, the artifact's “to look at” card is marked as seen, which is an explicit request and not part of loading the page. */
   let {
     artifact: detail,
     comments: initialComments,
@@ -61,6 +61,9 @@
   let artifact = $derived(ArtifactLibraryView.asked(detail));
   let agent = $derived(detail.agent ?? 'the agent');
   let firstVariant = $derived(artifact?.variants[0]?.key ?? null);
+  let writingOn = $derived(
+    commenting.pending?.version ?? passages.pending?.version ?? null,
+  );
   let shownView = $derived(
     view ??
       (phone.current && firstVariant !== null
@@ -75,7 +78,7 @@
           artifact,
           view: shownView,
           width: widthChoice,
-          viewing,
+          viewing: viewing ?? writingOn,
         }),
   );
   let threads = $derived(
@@ -130,6 +133,10 @@
 
   function chooseVersion(version: number | null): void {
     viewing = version;
+  }
+
+  function followNewest(): void {
+    chooseVersion(writingOn === null ? null : (artifact?.version ?? null));
   }
 
   function postComment(body: string): Promise<boolean> {
@@ -213,7 +220,7 @@
         onselect={() => undefined}
         oncomment={() => undefined}
         onchoose={() => undefined}
-        onlatest={() => chooseVersion(null)}
+        onlatest={followNewest}
       />
     </div>
     <section class="comments" aria-label={ArtifactLibraryWording.COMMENTS}>

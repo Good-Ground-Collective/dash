@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -97,7 +98,7 @@ describe('POST /api/agents/:reporterName/heartbeats audiences', () => {
     await served.heartbeat({ seq: 2, status: 'working' });
 
     const owner = { kind: 'person', userId: ownerId };
-    const workspace = { kind: 'workspace' };
+    const workspace = { kind: 'workspace', workspaceId: foundingWorkspaceId };
     expect(served.published).toMatchObject([
       { type: 'agent.session.updated', audience: workspace },
       { type: 'needs-you.opened', audience: owner },
