@@ -120,11 +120,18 @@ export class InMemoryAgentQuestions
 
   readonly listForSession: AgentQuestionRepository['listForSession'] = async (
     props,
-  ) => InMemorySessionHistory.all({ stored: this.stored.values(), ...props });
+  ) =>
+    InMemorySessionHistory.allQuestions({
+      stored: this.stored.values(),
+      ...props,
+    });
 
   readonly listOpenForSession: AgentQuestionRepository['listOpenForSession'] =
     async (props) =>
-      InMemorySessionHistory.open({ stored: this.stored.values(), ...props });
+      InMemorySessionHistory.openQuestions({
+        stored: this.stored.values(),
+        ...props,
+      });
 
   async findLinked(props: {
     id: string;

@@ -49,6 +49,17 @@ class Chat {
     return Chat.transcript().locator('[data-part="chat-decision"]');
   }
 
+  /** Opens the chat with two open questions, the layout one asked first, and both on Needs you. */
+  static async askTwo() {
+    await Chat.open();
+    await stack.post('scenario?name=empty');
+    await Chat.control('ask?two=1');
+    await stack.post('open?item=ask-layout');
+    await stack.post('open?item=ask-banner');
+    await expect(Chat.question()).toHaveCount(2);
+    return { older: Chat.decisions().first(), newer: Chat.decisions().last() };
+  }
+
   static async control(path: string): Promise<void> {
     await page.request.post(`${missionControl}/api/tasks/__stub/chat/${path}`);
   }
@@ -298,14 +309,7 @@ test('a question answered somewhere else folds its card to the answer', async ()
 });
 
 test('with two questions open only the newest takes the 1 key, and answering it settles only it', async () => {
-  await Chat.open();
-  await stack.post('scenario?name=empty');
-  await Chat.control('ask?two=1');
-  await stack.post('open?item=ask-layout');
-  await stack.post('open?item=ask-banner');
-  const older = Chat.decisions().first();
-  const newer = Chat.decisions().last();
-  await expect(Chat.question()).toHaveCount(2);
+  const { older, newer } = await Chat.askTwo();
   await expect(older).toContainText('Which layout');
   await expect(newer).toContainText('merge-policy');
 
@@ -324,6 +328,22 @@ test('with two questions open only the newest takes the 1 key, and answering it 
   expect(
     z.object({ items: z.array(z.unknown()) }).parse(await listed.json()).items,
   ).toHaveLength(1);
+});
+
+test('with focus in the older of two open cards the 1 key picks on it, until focus leaves', async () => {
+  const { older, newer } = await Chat.askTwo();
+  const option = older.locator('button[aria-pressed]').nth(1);
+
+  await option.focus();
+  await page.keyboard.press('1');
+
+  await expect(older.getByRole('button', { pressed: true })).toHaveCount(1);
+  await expect(newer.getByRole('button', { pressed: true })).toHaveCount(0);
+
+  await option.blur();
+  await page.keyboard.press('1');
+
+  await expect(newer.getByRole('button', { pressed: true })).toHaveCount(1);
 });
 
 test('on a phone the chat fits without scrolling sideways and its buttons are touch size', async () => {

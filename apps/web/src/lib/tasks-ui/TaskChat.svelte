@@ -72,11 +72,14 @@
       questions: task.questions,
     }),
   );
+  /** The question whose card holds focus. */
+  let focusedQuestionId = $state<string | null>(null);
   const keyedQuestionId = $derived(
-    ChatDecisions.newestOpen({
+    ChatDecisions.takingKeys({
       questions: task.questions,
       cards: deck.cards,
       closings,
+      focused: focusedQuestionId,
     }),
   );
 
@@ -153,7 +156,11 @@
       {:else if item.kind === 'artifact'}
         <ChatArtifactEntry card={item.card} />
       {:else}
-        <li class="asked">
+        <li
+          class="asked"
+          onfocusin={() => (focusedQuestionId = item.question.questionId)}
+          onfocusout={() => (focusedQuestionId = null)}
+        >
           <ChatDecisionCard
             question={item.question}
             keys={item.question.questionId === keyedQuestionId}

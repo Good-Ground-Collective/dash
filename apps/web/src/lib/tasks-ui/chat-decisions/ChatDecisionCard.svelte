@@ -7,7 +7,7 @@
   import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
   import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
   import { PermissionWording } from '#lib/questions/permission/permission-wording.ts';
-  import ChatDecisionOpen from '#lib/tasks-ui/chat-decisions/ChatDecisionOpen.svelte';
+  import OpenChatDecision from '#lib/tasks-ui/chat-decisions/OpenChatDecision.svelte';
   import { ChatDecisions } from '#lib/tasks/chat/decisions/chat-decisions.ts';
 
   /**
@@ -90,7 +90,7 @@
   data-state={outcome === null ? 'open' : 'answered'}
 >
   {#if open && card !== undefined && draft !== undefined}
-    <ChatDecisionOpen {card} {draft} {keys} clock={cardClosing.now} />
+    <OpenChatDecision {card} {draft} {keys} clock={cardClosing.now} />
   {:else}
     <p class="folded">
       <span class="chip">{question.header}</span>

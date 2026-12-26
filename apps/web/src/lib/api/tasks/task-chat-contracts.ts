@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { taskSchema } from '#lib/api/tasks/task-contracts.ts';
-import { questionAnswerEntrySchema } from '#lib/questions/answering/question-answer-contracts.ts';
+import {
+  questionAnswerEntrySchema,
+  questionStatusSchema,
+} from '#lib/questions/answering/question-answer-contracts.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -47,7 +50,7 @@ export const transcriptPageSchema = z.object({
 export const chatQuestionSchema = z.object({
   questionId: z.string(),
   askedAt: timestampSchema,
-  status: z.enum(['open', 'answered', 'delivered', 'withdrawn', 'cancelled']),
+  status: questionStatusSchema,
   header: z.string(),
   answer: z
     .array(questionAnswerEntrySchema)

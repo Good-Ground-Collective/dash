@@ -27,13 +27,20 @@
     return data.thread.status === 'loaded' ? data.thread.thread.id : null;
   }
 
+  /** The questions of the chat the page shows, or `null` while that chat failed to load. */
+  function shownQuestionIds(): string[] | null {
+    if (!chatting) return [];
+    if (data.chat?.status !== 'loaded') return null;
+    return data.chat.task.questions.map(({ questionId }) => questionId);
+  }
+
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
       definitions: [
         TasksLiveEvents.updatedIn(openThreadId),
         TasksLiveEvents.threadChangedIn(openThreadId),
-        QuestionLiveEvents.CLOSED,
+        QuestionLiveEvents.closedAmong(shownQuestionIds),
       ],
       refresh: () => TaskThreadRefresh.reload(),
     }).start(),

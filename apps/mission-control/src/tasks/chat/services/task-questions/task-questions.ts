@@ -83,10 +83,10 @@ export class SessionTaskQuestions implements TaskQuestions {
       principalId: task.benchId,
       sessionId: task.sessionId,
     });
-    return asked.map((question) => this.historyOf(question));
+    return asked.map((question) => this.taskQuestionOf(question));
   }
 
-  private historyOf(question: AgentQuestionRecord): TaskQuestion {
+  private taskQuestionOf(question: AgentQuestionRecord): TaskQuestion {
     const reply = question.answer?.payload;
     const answer =
       reply?.outcome === 'answered' && reply.answers.length > 0

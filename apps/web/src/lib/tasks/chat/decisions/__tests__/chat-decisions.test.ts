@@ -33,13 +33,14 @@ const cards = NeedsYouItemKinds.openQuestions(
 const nothingClosed = { closing: () => null };
 const unsettled = { closed: null, sent: null, expired: false };
 
-describe('ChatDecisions.newestOpen', () => {
+describe('ChatDecisions.takingKeys', () => {
   it('gives the keys to the newest open question the deck holds', () => {
     expect(
-      ChatDecisions.newestOpen({
+      ChatDecisions.takingKeys({
         questions: [Asked.question(older), Asked.question(newer)],
         cards,
         closings: nothingClosed,
+        focused: null,
       }),
     ).toBe(newer);
   });
@@ -57,22 +58,42 @@ describe('ChatDecisions.newestOpen', () => {
     };
 
     expect(
-      ChatDecisions.newestOpen({
+      ChatDecisions.takingKeys({
         questions: [Asked.question(older), Asked.question(newer)],
         cards,
         closings,
+        focused: null,
       }),
     ).toBe(older);
     expect(
-      ChatDecisions.newestOpen({
+      ChatDecisions.takingKeys({
         questions: [
           Asked.question(older, { status: 'answered' }),
           Asked.question(newer),
         ],
         cards,
         closings,
+        focused: null,
       }),
     ).toBeNull();
+  });
+
+  it('gives the keys to the focused question while it is still open', () => {
+    const taking = (questions: ChatQuestion[]) =>
+      ChatDecisions.takingKeys({
+        questions,
+        cards,
+        closings: nothingClosed,
+        focused: older,
+      });
+
+    expect(taking([Asked.question(older), Asked.question(newer)])).toBe(older);
+    expect(
+      taking([
+        Asked.question(older, { status: 'answered' }),
+        Asked.question(newer),
+      ]),
+    ).toBe(newer);
   });
 });
 

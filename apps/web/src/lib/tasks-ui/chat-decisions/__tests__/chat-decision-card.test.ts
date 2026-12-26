@@ -7,7 +7,7 @@ import {
   type OpenQuestion,
 } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { LiveQuestionClosings } from '#lib/questions/answering/closing/live-question-closings.ts';
-import ChatDecisionHarness from '#lib/tasks-ui/__tests__/support/ChatDecisionHarness.svelte';
+import ChatDecisionHarness from '#lib/tasks-ui/chat-decisions/__tests__/support/ChatDecisionHarness.svelte';
 
 const questionId = 'c0000000-0000-4000-8000-000000000001';
 const open: ChatQuestion = {

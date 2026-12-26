@@ -5,7 +5,7 @@ import { agentQuestionSessionListLimit } from '#src/questions/repositories/agent
  * What the fake question store answers for a session's questions, as the database does.
  */
 export class InMemorySessionHistory {
-  static open(props: {
+  static openQuestions(props: {
     stored: Iterable<AgentQuestionRecord>;
     principalId: string;
     sessionId: string;
@@ -21,7 +21,7 @@ export class InMemorySessionHistory {
       .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
   }
 
-  static all(props: {
+  static allQuestions(props: {
     stored: Iterable<AgentQuestionRecord>;
     principalId: string;
     sessionId: string;

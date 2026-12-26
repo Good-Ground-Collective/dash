@@ -17,22 +17,27 @@ export class ChatDecisions {
   static readonly EXPIRED = 'Expired';
 
   /**
-   * The newest question still to be answered here, which alone takes the keys 1 to 4, or `null`
-   * when none is. `questions` are oldest first, and `cards` are the ones the shared deck holds.
+   * The one question whose card takes the keys 1 to 4: the `focused` one while it is still to be
+   * answered here, else the newest that is, or `null` when none is. `questions` are oldest first,
+   * and `cards` are the ones the shared deck holds.
    */
-  static newestOpen(props: {
+  static takingKeys(props: {
     questions: readonly ChatQuestion[];
     cards: readonly OpenQuestion[];
     closings: Pick<QuestionClosings, 'closing'>;
+    focused: string | null;
   }): string | null {
     const held = new Set(props.cards.map((card) => card.ask.questionId));
-    const newest = props.questions.findLast(
+    const open = props.questions.filter(
       ({ questionId, status }) =>
         status === 'open' &&
         held.has(questionId) &&
         props.closings.closing(questionId) === null,
     );
-    return newest?.questionId ?? null;
+    const taking =
+      open.find(({ questionId }) => questionId === props.focused) ??
+      open.at(-1);
+    return taking?.questionId ?? null;
   }
 
   /**
