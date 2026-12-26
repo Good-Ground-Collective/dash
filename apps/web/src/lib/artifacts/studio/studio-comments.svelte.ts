@@ -11,11 +11,11 @@ import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 
 export const studioCommentsSveltePropsSchema = z.object({
   initial: z
-    .custom<readonly ArtifactComment[] | null>(
-      (value) => value === null || Array.isArray(value),
+    .custom<readonly ArtifactComment[] | null | undefined>(
+      (value) => value === undefined || value === null || Array.isArray(value),
     )
     .describe(
-      'What the page was rendered with, `null` when Mission Control could not send them.',
+      'What the page was rendered with, `null` when Mission Control could not send them, `undefined` when they have not been read yet.',
     ),
   artifactIds: z
     .array(z.uuid())
@@ -38,6 +38,7 @@ export class StudioCommentsSvelte {
   private readonly reads: ArtifactCommentReads;
   private readonly writes: ArtifactCommentWrites;
   private held = $state.raw<readonly ArtifactComment[] | null>(null);
+  private awaitingFirstRead = $state(false);
   private sending = $state(false);
   private noteRefused = $state(false);
   private commentRefused = $state(false);
@@ -56,12 +57,18 @@ export class StudioCommentsSvelte {
     this.artifactIds = valid.artifactIds;
     this.reads = valid.reads;
     this.writes = valid.writes;
-    this.held = valid.initial;
+    this.held = valid.initial ?? null;
+    this.awaitingFirstRead = valid.initial === undefined;
   }
 
   /** `null` while Mission Control has not sent them. */
   get comments(): readonly ArtifactComment[] | null {
     return this.held;
+  }
+
+  /** Whether there is no list because Mission Control could not send one. */
+  get unreadable(): boolean {
+    return this.held === null && !this.awaitingFirstRead;
   }
 
   /** A second post is refused while this is true. */
@@ -121,8 +128,9 @@ export class StudioCommentsSvelte {
         return;
       }
       this.held = this.withLocalWrites({ listed: lists.flat(), request });
+      this.awaitingFirstRead = false;
     } catch {
-      return;
+      this.awaitingFirstRead = false;
     }
   }
 

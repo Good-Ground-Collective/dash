@@ -35,6 +35,8 @@ export class StudioThreads {
     /** The artifact's variants, which say whether a comment's variant letter is worth showing. */
     variants: readonly { key: string; label: string }[];
     agent: string;
+    /** In the dialog a waiting comment says where it went, and nothing about what comes next. */
+    inDialog?: boolean;
     /** The version the frames show, which a comment that lost its pin names. */
     shownVersion: number;
     /** The numbers of the comments a frame reported it found no element for. */
@@ -52,6 +54,7 @@ export class StudioThreads {
           comment,
           variants: props.variants,
           agent: props.agent,
+          inDialog: props.inDialog === true,
           shownVersion: props.shownVersion,
           detached: props.detached,
         }),
@@ -62,6 +65,7 @@ export class StudioThreads {
     comment: ArtifactComment;
     variants: readonly { key: string; label: string }[];
     agent: string;
+    inDialog: boolean;
     shownVersion: number;
     detached: ReadonlySet<number>;
   }): StudioThread {
@@ -84,6 +88,7 @@ export class StudioThreads {
         comment,
         state,
         agent,
+        inDialog: props.inDialog,
         shownVersion: props.shownVersion,
       }),
     };
@@ -117,6 +122,7 @@ export class StudioThreads {
     comment: ArtifactComment;
     state: StudioThreadState;
     agent: string;
+    inDialog: boolean;
     shownVersion: number;
   }): Pick<StudioThread, 'status' | 'detail'> {
     const { comment, agent } = props;
@@ -144,7 +150,7 @@ export class StudioThreads {
     }
     return {
       status: StudioWording.noteSent(agent),
-      detail: StudioWording.noteWaiting(agent),
+      detail: props.inDialog ? null : StudioWording.noteWaiting(agent),
     };
   }
 }

@@ -15,8 +15,9 @@
   import ArtifactFrame from '#lib/artifacts-ui/ArtifactFrame.svelte';
   import ArtifactPickerBar from '#lib/artifacts-ui/ArtifactPickerBar.svelte';
   import ArtifactSelectionBar from '#lib/artifacts-ui/ArtifactSelectionBar.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
-  /** The artifact itself: every variant in its own frame, side by side or one alone, each labelled with what it is and what runs it, and each able to propose itself as the choice. The frames are the sandboxed ones the sheet uses, so the agent's HTML can only propose; Dash's rail sends. */
+  /** Sandboxed variant frames, which only propose. `onclosedialog` is set only in a dialog. */
   let {
     model,
     artifactId,
@@ -34,6 +35,7 @@
     onlatest,
     onpostcomment,
     onpostpassage,
+    onclosedialog,
   }: {
     model: StudioModel;
     artifactId: string;
@@ -58,6 +60,7 @@
     onchoose: (variantKey: string) => void;
     /** Goes back to following the newest version. */
     onlatest: () => void;
+    onclosedialog?: (() => void) | undefined;
   } = $props();
 
   let boxes = $state<Record<string, HTMLElement | null>>({});
@@ -71,6 +74,12 @@
     passages.forget(variantKey);
   }
 
+  function escapeFromFrame(): void {
+    const passageEnded = passages.escape();
+    const pickEnded = commenting.escapeFromFrame();
+    if (!passageEnded && !pickEnded) onclosedialog?.();
+  }
+
   function pinFocus(): { number: number; tick: number } | null {
     const focus = commenting.focus;
     return focus?.target === 'pin'
@@ -80,7 +89,7 @@
 </script>
 
 <div class="stage" data-part="studio-stage">
-  {#if commenting.pickerOn}
+  {#if commenting.pickerOn && onclosedialog === undefined}
     <ArtifactPickerBar phone={false} ondone={() => commenting.turnOff()} />
   {/if}
   {#if model.viewingNote !== null || updatedTo !== null}
@@ -123,10 +132,7 @@
               <span class="badge">{ArtifactsWording.RECOMMENDED}</span>
             {/if}
             <span class="file">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="4" y="10" width="16" height="11" rx="2" />
-                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-              </svg>
+              <SolidIcon name="lock" />
               {frame.file}
             </span>
           </div>
@@ -178,10 +184,7 @@
                     passages.selectionClearedIn(frame.variantKey)}
                   ontextpinsresolved={(report) =>
                     passages.report({ variantKey: frame.variantKey, report })}
-                  onescape={() => {
-                    passages.escape();
-                    commenting.escapeFromFrame();
-                  }}
+                  onescape={escapeFromFrame}
                 />
               {/key}
             {/if}
@@ -366,12 +369,9 @@
     font-size: var(--font-size-2xs);
   }
 
-  .file svg {
+  .file :global(svg) {
     width: 0.75rem;
     height: 0.75rem;
-    fill: none;
-    stroke: currentcolor;
-    stroke-width: 2;
   }
 
   .box {

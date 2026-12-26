@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import type { StudioThread } from '#lib/artifacts/studio/studio-threads.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
@@ -10,10 +11,16 @@
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import QuestionAnswerBar from '#lib/questions-ui/QuestionAnswerBar.svelte';
   import QuestionBlock from '#lib/questions-ui/QuestionBlock.svelte';
+  import QuestionText from '#lib/questions-ui/QuestionText.svelte';
   import StudioNoteField from '#lib/artifacts-ui/studio/StudioNoteField.svelte';
   import StudioThreadList from '#lib/artifacts-ui/studio/StudioThreadList.svelte';
 
-  /** The column at Studio's right edge, where the person answers: the agent's context, the question with its options as large buttons, the comments with a field for a general note, and Later and Send. A pick proposed from a frame fills the buttons in and says nothing is sent until Send. */
+  /**
+   * The column at Studio's right edge, where the person answers: the agent's context, the question
+   * with its options as large buttons, the comments with a field for a general note, and Later and
+   * Send. A pick proposed from a frame fills the buttons in, and on Studio's own page the rail says
+   * nothing is sent until Send.
+   */
   let {
     card,
     draft,
@@ -33,6 +40,9 @@
     onpostnote,
     onsend,
     onlater,
+    footer,
+    inDialog,
+    note = $bindable(''),
   }: {
     card: OpenQuestion;
     draft: QuestionDraft;
@@ -55,6 +65,12 @@
     onpostnote: (body: string) => Promise<boolean>;
     onsend: () => void;
     onlater: () => void;
+    /** Buttons that answer with one press, in place of the option pickers, Later and Send. */
+    footer?: Snippet | undefined;
+    /** A dialog shows no line about what a frame proposed. */
+    inDialog: boolean;
+    /** What is typed in the general note field. */
+    note?: string;
   } = $props();
 
   let agent = $derived(QuestionWording.agent(card));
@@ -75,28 +91,37 @@
     </section>
 
     <section class="section" aria-label="Question">
-      {#each card.ask.questions as question, index (index)}
-        <QuestionBlock
-          {question}
-          {index}
-          {draft}
-          {locked}
-          struck={closing?.nobodyWaiting === true}
-          artifacts={card.ask.artifacts ?? []}
-          hideSingleKey
-        />
-      {/each}
-      <div role="status">
-        {#if proposal === 'pick'}
-          <p class="proposal" data-part="studio-proposal">
-            {ArtifactSheetWording.proposedPick(agent)}
-          </p>
-        {:else if proposal === 'note'}
-          <p class="proposal" data-part="studio-proposal">
-            {ArtifactSheetWording.proposedNote(agent)}
-          </p>
-        {/if}
-      </div>
+      {#if footer === undefined}
+        {#each card.ask.questions as question, index (index)}
+          <QuestionBlock
+            {question}
+            {index}
+            {draft}
+            {locked}
+            struck={closing?.nobodyWaiting === true}
+            artifacts={card.ask.artifacts ?? []}
+            hideSingleKey
+          />
+        {/each}
+        <div role="status">
+          {#if !inDialog && proposal === 'pick'}
+            <p class="proposal" data-part="studio-proposal">
+              {ArtifactSheetWording.proposedPick(agent)}
+            </p>
+          {:else if !inDialog && proposal === 'note'}
+            <p class="proposal" data-part="studio-proposal">
+              {ArtifactSheetWording.proposedNote(agent)}
+            </p>
+          {/if}
+        </div>
+      {:else}
+        {#each card.ask.questions as question, index (index)}
+          <QuestionText
+            source={question.question}
+            struck={closing?.nobodyWaiting === true}
+          />
+        {/each}
+      {/if}
     </section>
 
     <section class="section" aria-label="Comments">
@@ -117,17 +142,22 @@
         {posting}
         failed={noteFailed}
         onpost={onpostnote}
+        bind:text={note}
       />
     </section>
   </div>
 
-  <QuestionAnswerBar
-    {agent}
-    {draft}
-    {closing}
-    onSend={onsend}
-    onLater={onlater}
-  />
+  {#if footer === undefined}
+    <QuestionAnswerBar
+      {agent}
+      {draft}
+      {closing}
+      onSend={onsend}
+      onLater={onlater}
+    />
+  {:else}
+    {@render footer()}
+  {/if}
 </aside>
 
 <style>

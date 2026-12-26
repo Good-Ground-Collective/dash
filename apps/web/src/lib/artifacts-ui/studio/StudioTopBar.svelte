@@ -10,9 +10,16 @@
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
+  import StudioCloseButton from '#lib/artifacts-ui/studio/StudioCloseButton.svelte';
   import StudioVersionMenu from '#lib/artifacts-ui/studio/StudioVersionMenu.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
-  /** The bar across the top of Studio: the way Home on a desktop, where Studio stands in for the main bar, the way back to Needs you, who asked what and when, then the switches for the view, the width and the version. Without an artifact to switch, only the first half shows. */
+  /**
+   * The bar across the top of Studio: the way Home on a desktop, where Studio stands in for the
+   * main bar, the way back to Needs you, who asked what and when, then the switches for the view,
+   * the width and the version. Without an artifact to switch, only the first half shows. In a
+   * dialog, Close at the end stands in for both ways back.
+   */
   let {
     card,
     now,
@@ -27,7 +34,9 @@
   }: {
     card: OpenQuestion;
     now: Date;
-    backHref: string;
+    /** `null` in a dialog, which has a Close button where the page has the way back. */
+    backHref: string | null;
+    /** Called when the back link or Close is pressed. */
     onback: () => void;
     /** `null` when the question has no artifact. */
     model: StudioModel | null;
@@ -45,23 +54,27 @@
 </script>
 
 <header class="bar" data-part="studio-top-bar">
-  <a class="home" href="/">Dash</a>
-  <a
-    class="back"
-    href={backHref}
-    onclick={(event) => {
-      if (StudioRoutes.isPlainClick(event)) onback();
-    }}
-  >
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="m15 18-6-6 6-6" />
-    </svg>
-    {StudioWording.backLabel(backHref)}
-  </a>
-  <span class="rule" aria-hidden="true"></span>
+  {#if backHref !== null}
+    <a class="home" href="/">Dash</a>
+    <a
+      class="back"
+      href={backHref}
+      onclick={(event) => {
+        if (StudioRoutes.isPlainClick(event)) onback();
+      }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m15 18-6-6 6-6" />
+      </svg>
+      {StudioWording.backLabel(backHref)}
+    </a>
+    <span class="rule" aria-hidden="true"></span>
+  {/if}
   <NeedsYouItemMark item={card.item} size={28} />
   <div class="title">
-    <h1>{heading}</h1>
+    <svelte:element this={backHref === null ? 'h2' : 'h1'} class="heading">
+      {heading}
+    </svelte:element>
     <p class="byline" data-part="studio-byline">
       {StudioWording.byline({ question: card, now })}
     </p>
@@ -117,12 +130,13 @@
         aria-pressed={picking}
         onclick={ontogglepicker}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
-        </svg>
+        <SolidIcon name="comment" />
         {ArtifactsWording.COMMENT}
       </button>
     </div>
+  {/if}
+  {#if backHref === null}
+    <StudioCloseButton alone={model === null} onclick={onback} />
   {/if}
 </header>
 
@@ -194,7 +208,7 @@
     line-height: var(--line-height-tight);
   }
 
-  h1 {
+  .heading {
     overflow: hidden;
     font-size: var(--font-size-md);
     font-weight: var(--font-weight-semibold);
@@ -265,14 +279,6 @@
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
     cursor: pointer;
-  }
-
-  .comment svg {
-    width: 1rem;
-    height: 1rem;
-    fill: none;
-    stroke: currentcolor;
-    stroke-width: 2;
   }
 
   .comment[aria-pressed='true'] {

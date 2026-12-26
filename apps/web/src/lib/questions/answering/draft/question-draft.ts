@@ -32,6 +32,8 @@ export interface QuestionDraft {
   /** Opens or closes the free-text field; opening it on a single-choice question drops the pick. */
   toggleOther(block: number): void;
   typeOther(block: number, text: string): void;
+  /** Picks an option of a single-choice question with `note` as free text beside it, if any. */
+  choose(props: { block: number; option: number; note: string }): void;
   /** Remembers which question holds focus, `null` once focus left them all. */
   focus(block: number | null): void;
   /** One entry per question, in order, exactly as sent. */

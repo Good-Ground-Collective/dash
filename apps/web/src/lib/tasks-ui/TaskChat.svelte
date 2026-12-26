@@ -7,6 +7,7 @@
     ChatTask,
     TranscriptEntry,
   } from '#lib/api/tasks/task-chat-contracts.ts';
+  import { StudioDialogContext } from '#lib/artifacts/studio/dialog/studio-dialog-context.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
   import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
@@ -71,6 +72,7 @@
 
   const deck = getQuestionDeck();
   const closings = getQuestionClosings();
+  const studioDialog = StudioDialogContext.find();
 
   const turns = $derived(
     ChatTurns.of({
@@ -181,7 +183,8 @@
           >
             <ChatDecisionCard
               question={item.question}
-              keys={item.question.questionId === keyedQuestionId}
+              keys={item.question.questionId === keyedQuestionId &&
+                (studioDialog?.request ?? null) === null}
             />
           </li>
         {:else if item.kind === 'unsent'}

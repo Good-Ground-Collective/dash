@@ -148,6 +148,17 @@ export class QuestionDraftSvelte implements QuestionDraft {
     if (other !== undefined) other.text = text.slice(0, maxOtherLength);
   }
 
+  choose(props: { block: number; option: number; note: string }): void {
+    const { block, option, note } = props;
+    if (this.ask.questions[block]?.multiSelect !== false) return;
+    this.pick(block, option);
+
+    const other = this.others[block];
+    if (other === undefined || note.trim() === '') return;
+    other.open = true;
+    this.typeOther(block, note);
+  }
+
   focus(block: number | null): void {
     this.focused = block;
   }

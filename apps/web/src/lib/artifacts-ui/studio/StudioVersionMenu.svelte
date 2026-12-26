@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DropdownMenu } from 'bits-ui';
   import type { StudioVersionOption } from '#lib/artifacts/studio/studio-view-model.ts';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   /** The version button, “v3 of 3”, and the menu of versions behind it. Choosing a version loads it in every frame; choosing the newest goes back to following it. */
   let {
@@ -29,16 +30,14 @@
         data-part="studio-versions"
       >
         <span class="version">{label}</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <SolidIcon name="chevron" />
       </button>
     {/snippet}
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
     <DropdownMenu.Content align="end" sideOffset={8} collisionPadding={8}>
       {#snippet child({ wrapperProps, props })}
-        <div {...wrapperProps} style:z-index="var(--z-popover)">
+        <div {...wrapperProps} style:z-index="var(--z-modal)">
           <div {...props} class="menu">
             {#each versions as option (option.version)}
               <DropdownMenu.Item
@@ -88,12 +87,10 @@
     font-family: var(--font-mono);
   }
 
-  .trigger svg {
+  .trigger :global(svg) {
     width: 0.75rem;
     height: 0.75rem;
-    fill: none;
-    stroke: var(--ink-muted);
-    stroke-width: 2;
+    color: var(--ink-muted);
   }
 
   .menu {

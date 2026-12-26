@@ -17,9 +17,9 @@ const { commentsOf } = CommentSamples;
 describe('StudioCommentsSvelte', () => {
   it('starts with the comments the page loaded with, or none when they could not be read', () => {
     const backend = new FakeCommentsBackend();
-
     expect(commentsOf(backend, [first]).comments).toEqual([first]);
-    expect(commentsOf(backend, null).comments).toBeNull();
+    expect(commentsOf(backend, null).unreadable).toBe(true);
+    expect(commentsOf(backend, undefined).unreadable).toBe(false);
   });
 
   it('follows only the artifacts of its question', () => {

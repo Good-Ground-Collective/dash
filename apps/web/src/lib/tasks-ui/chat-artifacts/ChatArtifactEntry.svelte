@@ -1,18 +1,30 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import { StudioDialogContext } from '#lib/artifacts/studio/dialog/studio-dialog-context.ts';
+  import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import { getArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import type { ChatArtifactCard } from '#lib/tasks/chat/chat-artifact-cards.ts';
 
-  /** An artifact the chat's agent published, as a card in the transcript. It opens the artifact in the sheet on a phone, when the artifact is shown by a question and fits the phone, and on its own page otherwise. */
+  /**
+   * An artifact the chat's agent published, as a card in the transcript. When an open question
+   * shows it, it opens in the page's dialog on a wide screen and in the sheet on a phone it fits,
+   * and on its own page otherwise.
+   */
   let { card }: { card: ChatArtifactCard } = $props();
 
   const sheet = getArtifactSheet();
+  const dialog = StudioDialogContext.find();
   const phone = new MediaQuery('width < 40rem', false);
 
   function open(event: MouseEvent): void {
+    const trigger =
+      event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    if (!phone.current) {
+      openInDialog(event, trigger);
+      return;
+    }
     if (
-      !phone.current ||
       !sheet.isRendered ||
       card.questionId === null ||
       !ArtifactsWording.opensInSheet({ artifacts: [card], phone: true })
@@ -26,8 +38,15 @@
         artifactId: card.id,
         variantKey: card.variantKey,
       },
-      event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+      trigger,
     );
+  }
+
+  function openInDialog(event: MouseEvent, trigger: HTMLElement | null): void {
+    const { questionId, id, variantKey } = card;
+    if (questionId === null || !StudioRoutes.isPlainClick(event)) return;
+    const request = { questionId, artifactId: id, variantKey };
+    if (dialog?.open(request, trigger) === true) event.preventDefault();
   }
 </script>
 
