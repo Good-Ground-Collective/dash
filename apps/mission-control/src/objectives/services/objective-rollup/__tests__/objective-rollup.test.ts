@@ -17,6 +17,7 @@ const connection: ConnectionObjectives = {
   accountLogin: 'acme',
   site: null,
   lastSyncedAt: fixedNow.toISOString(),
+  lastAttemptedAt: fixedNow.toISOString(),
   lastError: null,
   truncated: false,
   droppedKeys: [],
