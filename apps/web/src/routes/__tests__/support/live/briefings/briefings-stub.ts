@@ -9,6 +9,7 @@ const scenarioSchema = z.enum([
   'over-budget',
   'unconfigured',
   'failing',
+  'no-active-workspace',
 ]);
 
 const stagesAfterStart = ['writing', 'saving'] as const;
@@ -100,6 +101,12 @@ export class BriefingsStub {
     }
     if (this.scenario === 'failing') {
       return { status: 503, body: { code: 'UNAVAILABLE' } };
+    }
+    if (this.scenario === 'no-active-workspace') {
+      return {
+        status: 409,
+        body: { code: 'NO_ACTIVE_WORKSPACE', message: 'No active workspace' },
+      };
     }
     if (pathname === '/briefing/regenerate') {
       return this.regenerate();

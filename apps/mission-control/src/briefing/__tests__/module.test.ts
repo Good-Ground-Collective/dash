@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { LinkedGithubAccounts } from '#src/connections/__tests__/support/linked-github-accounts.ts';
 import {
@@ -8,23 +9,25 @@ import {
   syncedAt,
 } from '#src/briefing/__tests__/support/briefing-world.ts';
 import {
+  briefingDraft,
+  BriefingWriterHarness,
+} from '#src/briefing/__tests__/support/briefing-writer-harness.ts';
+import { TwoStockedWorkspaces } from '#src/briefing/__tests__/support/stocked/two-stocked-workspaces.ts';
+import {
   fixedNow,
   ObjectivesFixtures,
-  ownedId,
   personalId,
   otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-describe('SourcedBriefingSnapshot objectives across workspaces', () => {
-  it('holds an objective two of the person’s workspaces read once', async () => {
+describe('SourcedBriefingSnapshot objectives of one workspace', () => {
+  it('holds an objective two of the workspace’s connections read once', async () => {
     const world = await new BriefingWorld().storeObjectives();
-    world.join(otherWorkspaceId);
     world.objectives.add(
       ObjectivesFixtures.target({
         connectionId: personalId,
-        workspaceId: otherWorkspaceId,
         account: { login: 'beta', kind: 'organization' },
       }),
     );
@@ -38,6 +41,7 @@ describe('SourcedBriefingSnapshot objectives across workspaces', () => {
 
     const digest = await world.snapshot().of({
       userId: briefedPersonId,
+      workspaceId: foundingWorkspaceId,
       now: fixedNow,
       previousBriefingAt: new Date('2026-11-24T00:00:00.000Z'),
     });
@@ -56,9 +60,8 @@ describe('SourcedBriefingSnapshot objectives across workspaces', () => {
 });
 
 describe('SourcedBriefingSnapshot overlays across workspaces', () => {
-  it('gives each objective the overlay of the workspace whose copy was kept', async () => {
+  it('gives each objective the overlay of the workspace asked for', async () => {
     const world = await new BriefingWorld().storeObjectives();
-    world.join(otherWorkspaceId);
     world.objectives.add(
       ObjectivesFixtures.target({
         connectionId: personalId,
@@ -87,12 +90,7 @@ describe('SourcedBriefingSnapshot overlays across workspaces', () => {
     });
 
     const ours = await world.digest();
-    await world.objectives.recordFailure({
-      connectionId: ownedId,
-      error: 'Reading the tracker failed.',
-      attemptedAt: fixedNow,
-    });
-    const theirs = await world.digest();
+    const theirs = await world.digest(briefedPersonId, otherWorkspaceId);
 
     expect(
       [ours, theirs].map(({ objectives }) =>
@@ -107,7 +105,6 @@ describe('SourcedBriefingSnapshot overlays across workspaces', () => {
 describe('SourcedBriefingSnapshot GitHub work and linked accounts', () => {
   it('counts a member’s own work on a shared connection as theirs, and not its owner’s', async () => {
     const world = await new BriefingWorld().storeGithub();
-    world.join(foundingWorkspaceId, otherPersonId);
     LinkedGithubAccounts.link({
       linkedAccounts: world.linkedAccounts,
       userId: otherPersonId,
@@ -137,5 +134,46 @@ describe('SourcedBriefingSnapshot GitHub work and linked accounts', () => {
       myPullRequests: 0,
       assignedIssues: 0,
     });
+  });
+});
+
+describe('A briefing for a person in two workspaces', () => {
+  const previousBriefingAt = new Date('2026-11-24T00:00:00.000Z');
+
+  const inputFor = async (world: BriefingWorld, workspaceId: string) => {
+    const harness = new BriefingWriterHarness();
+    harness.fake.replyWithDraft({ draft: briefingDraft });
+    await harness.writer.write(
+      await world.snapshot().of({
+        userId: briefedPersonId,
+        workspaceId,
+        now: fixedNow,
+        previousBriefingAt,
+      }),
+    );
+    return z.string().parse(harness.fake.requests[0]?.input);
+  };
+
+  it('sends the model nothing of the other workspace, in any section', async () => {
+    const alone = await TwoStockedWorkspaces.stock(new BriefingWorld(), {
+      workspaceId: foundingWorkspaceId,
+    });
+    const both = await TwoStockedWorkspaces.build();
+
+    const input = await inputFor(both, foundingWorkspaceId);
+    const other = await both.digest(briefedPersonId, otherWorkspaceId);
+
+    expect(input).toBe(await inputFor(alone, foundingWorkspaceId));
+    expect(input).not.toMatch(/zebra|2031-03-07/iu);
+    expect(await inputFor(both, otherWorkspaceId)).toMatch(/zebra/iu);
+    expect(other.objectives.length).toBeGreaterThan(0);
+    expect(JSON.stringify(other.objectives)).toContain('2031-03-07');
+    for (const [section, count] of Object.entries(other.counts)) {
+      expect({ section, stocked: count > 0 }).toEqual({
+        section,
+        stocked: true,
+      });
+    }
+    expect(other.connections).toHaveLength(2);
   });
 });

@@ -185,9 +185,9 @@ const briefing = new BriefingModule({
       github: githubRecords,
       sessions: agentSessions,
       principals: servicePrincipals,
-      workspaces: workspaces.workspaces,
       linkedAccounts,
     }),
+    workspaces: workspaces.workspaces,
     liveEvents,
     generation:
       config.briefing === null
@@ -197,7 +197,7 @@ const briefing = new BriefingModule({
             writer: OpenAiBriefingWriter.fromSettings(config.briefing),
           },
   }),
-  identity: auth.identity,
+  ...workspaces.guards(),
   settings: config.briefing,
 });
 

@@ -24,18 +24,26 @@ const taskEventTypes = [
 let served: LiveHarness | undefined;
 
 afterEach(async () => {
+  vi.useRealTimers();
   await served?.app.close();
   served = undefined;
 });
 
 describe('EventsRoutes person events of a workspace', () => {
-  it.each(['needs-you.opened', 'needs-you.resolved', 'question.closed'])(
-    'writes %s only while its person is a member of the workspace it names',
+  it.each([
+    'needs-you.opened',
+    'needs-you.resolved',
+    'question.closed',
+    'briefing.progress',
+  ])(
+    'writes %s only to the stream opened in the workspace it names, and only while its person is a member there',
     async (type) => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       served = await LiveHarness.start();
       const userId = served.accounts.personIdOf({ email: ada });
-      await served.moveAdaToNewWorkspace();
       const reader = await served.watch(served.cookie);
+      await served.moveAdaToNewWorkspace();
+      const elsewhere = await served.watch(served.cookie);
       const publish = (id: string) =>
         served?.liveEvents.publish({
           type,
@@ -56,6 +64,7 @@ describe('EventsRoutes person events of a workspace', () => {
       publish('member');
       marker();
       const asMember = await LiveHarness.readThrough(reader, 'marker');
+      const whileElsewhere = await LiveHarness.readThrough(elsewhere, 'marker');
       served.accounts.workspaces.removeMember({
         userId,
         workspaceId: foundingWorkspaceId,
@@ -63,8 +72,9 @@ describe('EventsRoutes person events of a workspace', () => {
       publish('gone');
       marker();
       const asLeaver = await LiveHarness.readThrough(reader, 'marker');
-      await reader.cancel();
+      await Promise.all([reader.cancel(), elsewhere.cancel()]);
 
+      expect(whileElsewhere).toBe(markerFrame);
       expect(asMember).toBe(
         `event: ${type}\ndata: {"id":"member"}\n\n${markerFrame}`,
       );

@@ -6,12 +6,12 @@ import type {
   BriefingParagraph as BriefingRecordedParagraph,
   BriefingRun,
 } from '#src/briefing/contracts/briefings.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { NewBriefingRun } from '#src/briefing/repositories/briefings/briefing-repository.ts';
 
 export type UnfinishedBriefingRun = Omit<NewBriefingRun, 'finishedAt'>;
 
-interface RunWhoseProps {
-  userId: string;
+interface RunWhoseProps extends BriefingOwner {
   trigger: BriefingRun['trigger'];
   startedAt: Date;
 }
@@ -48,6 +48,7 @@ export class BriefingRunRecords {
     const { snapshot, outcome } = props;
     const base = {
       userId: props.userId,
+      workspaceId: props.workspaceId,
       trigger: props.trigger,
       startedAt: props.startedAt,
       snapshotAt: new Date(snapshot.takenAt),

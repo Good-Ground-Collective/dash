@@ -10,12 +10,14 @@ import { DbosBriefingRetention } from '#src/briefing/services/briefing-retention
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const briefingModulePropsSchema = z.object({
   briefings: z.custom<BriefingRepository>(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   workflows: z.custom<BriefingWorkflows>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   settings: z.custom<BriefingSettings>().nullable(),
 });
 
@@ -42,6 +44,7 @@ export class BriefingModule implements HttpModule, WorkflowModule {
       workflows: props.workflows,
       settings: props.settings,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     this.plugin = async (app) => {
       routes.register(app);

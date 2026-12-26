@@ -19,6 +19,13 @@ export class BriefingDriver {
     return this.region().getByRole('button', { name: /^Regenerat/u });
   }
 
+  /** The card holds `notice` and nothing else. */
+  async expectOnly(notice: string): Promise<void> {
+    await expect(this.region().locator('.body')).toHaveText(notice);
+    await expect(this.region().getByRole('button')).toHaveCount(0);
+    await expect(this.region().getByText(/^Generated /u)).toHaveCount(0);
+  }
+
   async scenario(name: string): Promise<void> {
     await this.page.request.post(
       `${this.missionControl}/briefing/__stub/scenario?name=${name}`,

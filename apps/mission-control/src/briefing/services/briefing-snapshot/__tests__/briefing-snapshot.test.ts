@@ -105,6 +105,7 @@ describe('SourcedBriefingSnapshot connection staleness', () => {
 
       const digest = await world.snapshot().of({
         userId: briefedPersonId,
+        workspaceId: foundingWorkspaceId,
         now: new Date(
           syncedAt.getTime() +
             briefingLimits.staleConnectionMilliseconds +
@@ -223,10 +224,10 @@ describe('SourcedBriefingSnapshot secrets', () => {
     }
   });
 
-  it('shows a person with nothing stored an empty snapshot', async () => {
+  it('shows a workspace with nothing stored an empty snapshot', async () => {
     const world = await StockedWorld.build();
 
-    const digest = await world.digest(nobodyId);
+    const digest = await world.digest(nobodyId, elsewhere);
 
     expect(digest.objectives).toEqual([]);
     expect(digest.connections).toEqual([]);
@@ -251,9 +252,12 @@ describe('SourcedBriefingSnapshot since the last briefing', () => {
     const world = await StockedWorld.build();
     const previousBriefingAt = new Date('2026-11-24T00:00:00.000Z');
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt });
+    const digest = await world.snapshot().of({
+      userId: briefedPersonId,
+      workspaceId: foundingWorkspaceId,
+      now: fixedNow,
+      previousBriefingAt,
+    });
 
     const { sinceLastBriefing } = digest;
     expect(sinceLastBriefing.previousBriefingAt).toBe(
@@ -279,7 +283,6 @@ describe('SourcedBriefingSnapshot since the last briefing', () => {
 describe('SourcedBriefingSnapshot GitHub work across workspaces', () => {
   it('shows a person who connected nothing their workspace’s connection, with none of its work counted as theirs', async () => {
     const world = await new BriefingWorld().storeGithub();
-    world.join(foundingWorkspaceId, otherPersonId);
 
     const digest = await world.digest(otherPersonId);
 
@@ -297,21 +300,16 @@ describe('SourcedBriefingSnapshot GitHub work across workspaces', () => {
     });
   });
 
-  it('holds the GitHub work of both workspaces of a person in two', async () => {
+  it('holds the GitHub work of the asked workspace only', async () => {
     const world = await new BriefingWorld().storeGithub();
-    world.join(elsewhere);
     await world.storeGithub(elsewhereActivity, elsewhereConnection);
 
     const digest = await world.digest();
 
     const { reviewRequests, myPullRequests } = digest.github;
-    expect(reviewRequests.map(({ number }) => number).toSorted()).toEqual([
-      1, 3,
-    ]);
-    expect(myPullRequests.map(({ number }) => number).toSorted()).toEqual([
-      2, 4,
-    ]);
-    expect(digest.connections).toHaveLength(2);
+    expect(reviewRequests.map(({ number }) => number)).toEqual([1]);
+    expect(myPullRequests.map(({ number }) => number)).toEqual([2]);
+    expect(digest.connections).toHaveLength(1);
   });
 
   it('counts a failed run once when a colleague’s connection also saw it', async () => {
@@ -327,7 +325,7 @@ describe('SourcedBriefingSnapshot GitHub work across workspaces', () => {
     expect(digest.counts).toMatchObject({ failedRuns: 1, reviewRequests: 1 });
   });
 
-  it('holds nothing of a workspace the person does not belong to', async () => {
+  it('holds nothing of another workspace', async () => {
     const world = await new BriefingWorld().storeGithub(
       elsewhereActivity,
       elsewhereConnection,
