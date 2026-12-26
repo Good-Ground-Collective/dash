@@ -42,9 +42,10 @@ export interface ReviewPicking {
     nodeId: string;
     now: Date;
   }): Promise<ReviewPickJudgment>;
-  /** Meters the call and stores the judgment as the pull request's pick set. A judgment that made no call because picking is off or the budget is used leaves the stored set as it was. */
+  /** Meters the call and stores the judgment as the workspace's pick set for the pull request. A judgment that made no call because picking is off or the budget is used leaves the stored set as it was. */
   settle(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     judgment: ReviewPickJudgment;
     now: Date;
@@ -136,6 +137,7 @@ export class BudgetedReviewPicking implements ReviewPicking {
 
   async settle(props: {
     userId: string;
+    workspaceId: string;
     nodeId: string;
     judgment: ReviewPickJudgment;
     now: Date;
@@ -159,9 +161,14 @@ export class BudgetedReviewPicking implements ReviewPicking {
         spentAt: now,
       });
     }
-    await this.pickSets.store(
-      BudgetedReviewPicking.setOf({ nodeId: props.nodeId, judgment, now }),
-    );
+    await this.pickSets.store({
+      workspaceId: props.workspaceId,
+      set: BudgetedReviewPicking.setOf({
+        nodeId: props.nodeId,
+        judgment,
+        now,
+      }),
+    });
   }
 
   private async requireMember(requester: {

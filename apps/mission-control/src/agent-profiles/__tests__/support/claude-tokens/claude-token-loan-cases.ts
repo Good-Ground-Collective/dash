@@ -22,6 +22,8 @@ export interface ClaudeTokenLoanStores {
   loans: ClaudeTokenLoanRepository;
   /** Takes the person out of the founding workspace. Ada and Grace start as its members. */
   leave(userId: string): Promise<void>;
+  /** Makes the person a member of the other workspace too. */
+  joinOther(userId: string): Promise<void>;
 }
 
 const adas = { workspaceId: foundingWorkspaceId, lenderUserId: ada };
@@ -34,6 +36,7 @@ export class ClaudeTokenLoanCases {
     ClaudeTokenLoanCases.keepsEachLendersApart(stores);
     ClaudeTokenLoanCases.refusesWhatIsNotTheLenders(stores);
     ClaudeTokenLoanCases.staysInTheWorkspace(stores);
+    ClaudeTokenLoanCases.listsOneWorkspace(stores);
     ClaudeTokenLoanCases.forgetsALenderWhoLeft(stores);
     ClaudeTokenLoanCases.followsARemovedToken(stores);
   }
@@ -79,9 +82,12 @@ export class ClaudeTokenLoanCases {
       });
 
       expect(touched.toSorted()).toEqual([first, second].toSorted());
-      expect(await loans.listFor({ claudeTokenIds: [first, second] })).toEqual(
-        new Map([[second, [{ agentProfileId, pinned: true }]]]),
-      );
+      expect(
+        await loans.listFor({
+          claudeTokenIds: [first, second],
+          workspaceId: foundingWorkspaceId,
+        }),
+      ).toEqual(new Map([[second, [{ agentProfileId, pinned: true }]]]));
     });
   }
 
@@ -114,6 +120,7 @@ export class ClaudeTokenLoanCases {
       expect(
         await loans.listFor({
           claudeTokenIds: [first, second, arranged.graces],
+          workspaceId: foundingWorkspaceId,
         }),
       ).toEqual(
         new Map([[arranged.graces, [{ agentProfileId, pinned: true }]]]),
@@ -139,7 +146,10 @@ export class ClaudeTokenLoanCases {
         }),
       ).rejects.toThrow(ClaudeTokenNotFoundError);
       expect(
-        await loans.listFor({ claudeTokenIds: [first, arranged.graces] }),
+        await loans.listFor({
+          claudeTokenIds: [first, arranged.graces],
+          workspaceId: foundingWorkspaceId,
+        }),
       ).toEqual(new Map([[first, [{ agentProfileId, pinned: false }]]]));
     });
   }
@@ -166,8 +176,42 @@ export class ClaudeTokenLoanCases {
           loans: [{ claudeTokenId: first, pinned: false }],
         }),
       ).rejects.toThrow(AgentProfileNotFoundError);
-      expect(await loans.listFor({ claudeTokenIds: [first] })).toEqual(
-        new Map(),
+      expect(
+        await loans.listFor({
+          claudeTokenIds: [first],
+          workspaceId: foundingWorkspaceId,
+        }),
+      ).toEqual(new Map());
+    });
+  }
+
+  private static listsOneWorkspace(stores: () => ClaudeTokenLoanStores): void {
+    it('lists only the loans into the workspace asked about', async () => {
+      const { loans, profiles, joinOther } = stores();
+      const arranged = await ClaudeTokenLoanCases.arrange(stores());
+      const { agentProfileId, first } = arranged;
+      await joinOther(ada);
+      const elsewhere = await profiles.create({
+        ...AgentProfileFixtures.adas('Elsewhere'),
+        workspaceId: otherAgentWorkspaceId,
+      });
+      const lent = [{ claudeTokenId: first, pinned: false }];
+      await loans.replace({ ...adas, agentProfileId, loans: lent });
+      await loans.replace({
+        workspaceId: otherAgentWorkspaceId,
+        lenderUserId: ada,
+        agentProfileId: elsewhere.id,
+        loans: lent,
+      });
+
+      const listed = async (workspaceId: string) =>
+        loans.listFor({ claudeTokenIds: [first], workspaceId });
+
+      expect(await listed(foundingWorkspaceId)).toEqual(
+        new Map([[first, [{ agentProfileId, pinned: false }]]]),
+      );
+      expect(await listed(otherAgentWorkspaceId)).toEqual(
+        new Map([[first, [{ agentProfileId: elsewhere.id, pinned: false }]]]),
       );
     });
   }
@@ -193,7 +237,10 @@ export class ClaudeTokenLoanCases {
         loans.replace({ ...adas, agentProfileId, loans: theirs }),
       ).rejects.toThrow(AgentProfileNotFoundError);
       expect(
-        await loans.listFor({ claudeTokenIds: [first, arranged.graces] }),
+        await loans.listFor({
+          claudeTokenIds: [first, arranged.graces],
+          workspaceId: foundingWorkspaceId,
+        }),
       ).toEqual(
         new Map([[arranged.graces, [{ agentProfileId, pinned: false }]]]),
       );
@@ -215,9 +262,12 @@ export class ClaudeTokenLoanCases {
 
       await tokens.remove({ ownerUserId: ada, id: first });
 
-      expect(await loans.listFor({ claudeTokenIds: [first] })).toEqual(
-        new Map(),
-      );
+      expect(
+        await loans.listFor({
+          claudeTokenIds: [first],
+          workspaceId: foundingWorkspaceId,
+        }),
+      ).toEqual(new Map());
     });
   }
 }

@@ -1,3 +1,4 @@
+import type { FieldMappingOwner } from '#src/objectives/contracts/field-mapping.ts';
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -27,7 +28,7 @@ import type {
 /**
  * The priority and due date mapping of each scope a person can map. Every write answers the
  * workspace of the connection it changed, or `null`, changing nothing, when the scope or value
- * it names is not one of that person's.
+ * it names is not one of that person's in that workspace.
  */
 export interface FieldMappingRepository {
   /**
@@ -52,22 +53,20 @@ export interface FieldMappingRepository {
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<PriorityOverride[]>;
-  /** The mapping of every GitHub organization and Jira space of the person's. */
-  listFor(props: { userId: string }): Promise<FieldMapping[]>;
+  /** The mapping of every GitHub organization and Jira space of the person's in the workspace. */
+  listFor(props: FieldMappingOwner): Promise<FieldMapping[]>;
   setChoice(
-    props: Extract<FieldMappingChange, { setting: 'field' }> & {
-      userId: string;
-    },
+    props: Extract<FieldMappingChange, { setting: 'field' }> &
+      FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null>;
   /** Also re-stages the stored tickets read with the value. So does `reset` of a value. */
   setValue(
-    props: Extract<FieldMappingChange, { setting: 'value' }> & {
-      userId: string;
-    },
+    props: Extract<FieldMappingChange, { setting: 'value' }> &
+      FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null>;
   /** Clears a field choice, or the priority chosen for a value. */
   reset(
-    props: FieldMappingTarget & { userId: string },
+    props: FieldMappingTarget & FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null>;
 }
 
@@ -157,10 +156,11 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
     );
   }
 
-  async listFor(props: { userId: string }): Promise<FieldMapping[]> {
+  async listFor(props: FieldMappingOwner): Promise<FieldMapping[]> {
     const scopes = await FieldMappingScopeRows.of({
       executor: this.database.orm,
       userId: props.userId,
+      workspaceId: props.workspaceId,
     });
     const connectionIds = scopes.map(({ connectionId }) => connectionId);
     const choices = await this.database.orm
@@ -203,9 +203,8 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   }
 
   async setChoice(
-    props: Extract<FieldMappingChange, { setting: 'field' }> & {
-      userId: string;
-    },
+    props: Extract<FieldMappingChange, { setting: 'field' }> &
+      FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
     const { connectionId, kind, field } = props;
     return this.inScope(props, async (transaction, scopeNodeId) => {
@@ -226,9 +225,8 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   }
 
   async setValue(
-    props: Extract<FieldMappingChange, { setting: 'value' }> & {
-      userId: string;
-    },
+    props: Extract<FieldMappingChange, { setting: 'value' }> &
+      FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
     return this.inScope(props, async (transaction, scopeNodeId) =>
       FieldMappingValueOverride.set({ ...props, transaction, scopeNodeId }),
@@ -236,7 +234,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   }
 
   async reset(
-    props: FieldMappingTarget & { userId: string },
+    props: FieldMappingTarget & FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
     return this.inScope(props, async (transaction, scopeNodeId) => {
       if (props.setting === 'value') {
@@ -266,7 +264,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
    * the connection is known to be the person's, so nobody else can hold up its reads.
    */
   private async inScope(
-    target: { userId: string; connectionId: string; scopeNodeId: string },
+    target: FieldMappingOwner & { connectionId: string; scopeNodeId: string },
     change: (transaction: Transaction, scopeNodeId: string) => Promise<boolean>,
   ): Promise<{ workspaceId: string } | null> {
     return this.database.orm.transaction(async (transaction) => {
@@ -277,6 +275,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
       const scopes = await FieldMappingScopeRows.of({
         executor: transaction,
         userId: target.userId,
+        workspaceId: target.workspaceId,
       });
       const scope = scopes.find(
         (row) =>
@@ -290,15 +289,16 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   }
 
   /**
-   * The connection's workspace, or `null` when the connection is not the person's. One with no stored read yet has no row to lock
+   * The connection's workspace, or `null` when the connection is not the person's in the workspace. One with no stored read yet has no row to lock
    * and can still be mapped, since its followed Projects are known before any read.
    */
-  private async lockOwned(props: {
-    transaction: Transaction;
-    connectionId: string;
-    userId: string;
-  }): Promise<{ workspaceId: string } | null> {
-    const { transaction, connectionId, userId } = props;
+  private async lockOwned(
+    props: FieldMappingOwner & {
+      transaction: Transaction;
+      connectionId: string;
+    },
+  ): Promise<{ workspaceId: string } | null> {
+    const { transaction, connectionId, userId, workspaceId } = props;
     const [owned] = await transaction
       .select({ workspaceId: connectionTable.workspaceId })
       .from(connectionTable)
@@ -306,6 +306,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
         and(
           eq(connectionTable.id, connectionId),
           eq(connectionTable.connectedBy, userId),
+          eq(connectionTable.workspaceId, workspaceId),
         ),
       );
     if (owned === undefined) {

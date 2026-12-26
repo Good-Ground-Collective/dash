@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { eq } from 'drizzle-orm';
 
 import { connectionGithubProjectFollowTable } from '#src/connections/repositories/github-project-follows/github-project-follows-table.ts';
@@ -16,6 +17,7 @@ import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker
 
 export const acme = {
   userId: adaId,
+  workspaceId: foundingWorkspaceId,
   connectionId: ownedId,
   scopeNodeId: 'acme',
 };

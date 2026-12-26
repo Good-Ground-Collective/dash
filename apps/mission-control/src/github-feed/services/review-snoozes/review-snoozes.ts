@@ -19,10 +19,10 @@ const publishingReviewSnoozesPropsSchema = z.object({
 });
 
 export interface ReviewSnoozes {
-  /** Hides the person's review request until `until`, or until its head is no longer `headSha`, replacing an earlier snooze, and publishes `github.review-request.snoozed` to the person as something of `workspaceId`, the workspace they are acting in. Without one nothing is published, because no feed of theirs is showing. Rejects with `ReviewSnoozeInPastError` when `until` is not in the future. */
+  /** Hides the person's review request until `until`, or until its head is no longer `headSha`, replacing an earlier snooze, and publishes `github.review-request.snoozed` to the person as something of `workspaceId`, the workspace they are acting in. Rejects with `ReviewSnoozeInPastError` when `until` is not in the future. */
   snooze(props: {
     userId: string;
-    workspaceId: string | null;
+    workspaceId: string;
     pullRequestId: string;
     headSha: string;
     until: Date;
@@ -30,7 +30,7 @@ export interface ReviewSnoozes {
   /** Shows the request again. Succeeds when nothing was snoozed, and publishes only when a snooze was removed. */
   unsnooze(props: {
     userId: string;
-    workspaceId: string | null;
+    workspaceId: string;
     pullRequestId: string;
   }): Promise<ReviewSnoozeResult>;
 }
@@ -49,7 +49,7 @@ export class PublishingReviewSnoozes implements ReviewSnoozes {
 
   async snooze(props: {
     userId: string;
-    workspaceId: string | null;
+    workspaceId: string;
     pullRequestId: string;
     headSha: string;
     until: Date;
@@ -70,7 +70,7 @@ export class PublishingReviewSnoozes implements ReviewSnoozes {
 
   async unsnooze(props: {
     userId: string;
-    workspaceId: string | null;
+    workspaceId: string;
     pullRequestId: string;
   }): Promise<ReviewSnoozeResult> {
     const { userId, workspaceId, pullRequestId } = props;
@@ -81,18 +81,16 @@ export class PublishingReviewSnoozes implements ReviewSnoozes {
 
   private publish(props: {
     userId: string;
-    workspaceId: string | null;
+    workspaceId: string;
     pullRequestId: string;
     snoozedUntil: string | null;
   }): ReviewSnoozeResult {
     const { userId, workspaceId, ...result } = props;
-    if (workspaceId !== null) {
-      this.liveEvents.publish({
-        type: githubReviewSnoozeChangedEventType,
-        audience: { kind: 'person', userId, workspaceId },
-        data: githubReviewSnoozeChangedEventSchema.parse(result),
-      });
-    }
+    this.liveEvents.publish({
+      type: githubReviewSnoozeChangedEventType,
+      audience: { kind: 'person', userId, workspaceId },
+      data: githubReviewSnoozeChangedEventSchema.parse(result),
+    });
     return result;
   }
 }

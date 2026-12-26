@@ -9,12 +9,16 @@ import {
 } from 'vitest';
 
 import {
+  fixedNow,
+  GithubFeedFixtures,
   graceWorkspaceId,
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { DrizzleGithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -82,6 +86,30 @@ describe.skipIf(databaseUrl === null)(
           workspaceId: foundingWorkspaceId,
         }),
       ).toBe(false);
+    });
+
+    it('says a workspace holds a pull request of its suspended connection, and no other workspace does', async () => {
+      const { database, writer } = GithubRecordsDatabase.required(store);
+      await writer.replace({
+        connectionId: ownedId,
+        viewerLogin: 'ada',
+        records: ActivityRecords.from({
+          activity: GithubFeedFixtures.activity(),
+          viewerLogin: 'ada',
+        }),
+        releaseReads: [],
+        truncated: false,
+        syncedAt: fixedNow,
+      });
+      await database.orm.update(connectionTable).set({ suspended: true });
+      const holds = (workspaceId: string, nodeId: string) =>
+        Repositories.current().holdsPullRequest({ workspaceId, nodeId });
+
+      await expect(holds(foundingWorkspaceId, 'PR_1')).resolves.toBe(true);
+      await expect(holds(graceWorkspaceId, 'PR_1')).resolves.toBe(false);
+      await expect(holds(foundingWorkspaceId, 'PR_unread')).resolves.toBe(
+        false,
+      );
     });
   },
 );

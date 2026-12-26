@@ -11,6 +11,7 @@ import {
   archiveProject,
   launchProject,
 } from '#src/connections/__tests__/support/github-project-follow-support.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ConnectionsHarness[] = [];
 
@@ -55,6 +56,35 @@ describe('github project follow routes', () => {
     });
 
     expect(response.json()).toEqual({ follows: [] });
+  });
+});
+
+describe('github project follow routes choices', () => {
+  it('are for those who manage connections, while every member reads what is followed', async () => {
+    const { app, harness, organisationId } =
+      await FollowRequests.started(running);
+    const connectionId = organisationId;
+    harness.join({
+      userId: graceId,
+      workspaceId: foundingWorkspaceId,
+      role: 'member',
+    });
+    const headers = ConnectionsHarness.cookie(graceId, foundingWorkspaceId);
+
+    const choices = await app.inject({
+      url: FollowRequests.available(connectionId),
+      headers,
+    });
+    const followed = await app.inject({
+      url: FollowRequests.follows(connectionId),
+      headers,
+    });
+
+    expect(choices.statusCode).toBe(403);
+    expect(choices.json()).toMatchObject({
+      code: 'WORKSPACE_PERMISSION_DENIED',
+    });
+    expect(followed.statusCode).toBe(200);
   });
 });
 

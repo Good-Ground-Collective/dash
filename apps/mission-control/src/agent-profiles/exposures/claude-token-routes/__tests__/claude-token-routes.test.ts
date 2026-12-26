@@ -7,6 +7,7 @@ import {
   ClaudeTokenRequests,
   claudeTokensUrl as url,
 } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-requests.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const unknownId = '00000000-0000-4000-8000-00000000ffff';
 const codeSchema = z.object({ code: z.string() });
@@ -190,6 +191,44 @@ describe('renaming and removing a Claude token', () => {
         data: { id },
       })),
     );
+  });
+});
+
+describe('the agents a Claude token names', () => {
+  let harness: AgentProfilesHarness;
+  let requests: ClaudeTokenRequests;
+  beforeEach(async () => {
+    harness = await AgentProfilesHarness.start();
+    requests = new ClaudeTokenRequests({ harness });
+  });
+  afterEach(async () => {
+    await harness.stop();
+  });
+
+  it('are those of the active workspace alone, however the token is read back', async () => {
+    const id = await requests.addedId();
+    const lentHere = async (name: string) => {
+      const agentProfileId = await harness.createdId(name);
+      await requests.lend({
+        agentProfileId,
+        tokens: [{ claudeTokenId: id, pinned: false }],
+      });
+      return [{ agentProfileId, pinned: false }];
+    };
+    const inShared = await lentHere('Scout');
+    const second = await harness.secondWorkspaceId();
+    await harness.switchOwnerTo(second);
+    const inSecond = await lentHere('Ranger');
+
+    expect(await requests.listed()).toMatchObject([{ lentTo: inSecond }]);
+    for (const write of ClaudeTokenRequests.writesTo(id).slice(0, 2)) {
+      expect((await harness.request(write)).body).toMatchObject({
+        lentTo: inSecond,
+      });
+    }
+
+    await harness.switchOwnerTo(foundingWorkspaceId);
+    expect(await requests.listed()).toMatchObject([{ lentTo: inShared }]);
   });
 });
 

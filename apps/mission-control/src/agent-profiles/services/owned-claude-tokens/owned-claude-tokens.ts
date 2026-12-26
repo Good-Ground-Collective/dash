@@ -19,21 +19,30 @@ const storedOwnedClaudeTokensPropsSchema = z.object({
   updates: z.custom<ClaudeTokenUpdates>(),
 });
 
-/** A token as its owner sees it, with the agent profiles it is lent to. */
+/** A token as its owner sees it, with the agent profiles of the workspace they are acting in that it is lent to. */
 export type OwnedClaudeToken = HeldClaudeToken & { lentTo: LentProfile[] };
+
+/** The workspace the owner is acting in, or null without one, when `lentTo` is empty. */
+interface ViewedFrom {
+  workspaceId: string | null;
+}
 
 /**
  * A person's Claude tokens, as that person manages them. Every change is announced to them. A token that is unknown or another person's throws `ClaudeTokenNotFoundError`, so ids can't be probed.
  * Every change throws `ClaudeTokensUnavailableError` without a secret to seal with.
  */
 export interface OwnedClaudeTokens {
-  list(props: { ownerUserId: string }): Promise<OwnedClaudeToken[]>;
+  list(
+    props: ViewedFrom & { ownerUserId: string },
+  ): Promise<OwnedClaudeToken[]>;
   add(
     props: NewClaudeToken & { ownerUserId: string },
   ): Promise<OwnedClaudeToken>;
-  rename(props: ClaudeTokenKey & { label: string }): Promise<OwnedClaudeToken>;
+  rename(
+    props: ClaudeTokenKey & ViewedFrom & { label: string },
+  ): Promise<OwnedClaudeToken>;
   replaceValue(
-    props: ClaudeTokenKey & { token: string },
+    props: ClaudeTokenKey & ViewedFrom & { token: string },
   ): Promise<OwnedClaudeToken>;
   remove(key: ClaudeTokenKey): Promise<void>;
 }
@@ -50,10 +59,13 @@ export class StoredOwnedClaudeTokens implements OwnedClaudeTokens {
     this.updates = parsed.updates;
   }
 
-  async list(props: { ownerUserId: string }): Promise<OwnedClaudeToken[]> {
-    const held = await this.vault.list(props);
-    const loans = await this.loans.listFor({
+  async list(
+    props: ViewedFrom & { ownerUserId: string },
+  ): Promise<OwnedClaudeToken[]> {
+    const held = await this.vault.list({ ownerUserId: props.ownerUserId });
+    const loans = await this.loansSeen({
       claudeTokenIds: held.map(({ id }) => id),
+      workspaceId: props.workspaceId,
     });
     return held.map((token) => ({
       ...token,
@@ -69,19 +81,27 @@ export class StoredOwnedClaudeTokens implements OwnedClaudeTokens {
   }
 
   async rename(
-    props: ClaudeTokenKey & { label: string },
+    props: ClaudeTokenKey & ViewedFrom & { label: string },
   ): Promise<OwnedClaudeToken> {
     this.vault.requireSecret();
+    const { workspaceId, ...renaming } = props;
     return this.announced(
-      await this.withLoans(props, await this.vault.rename(props)),
+      await this.withLoans(
+        { ...renaming, workspaceId },
+        await this.vault.rename(renaming),
+      ),
     );
   }
 
   async replaceValue(
-    props: ClaudeTokenKey & { token: string },
+    props: ClaudeTokenKey & ViewedFrom & { token: string },
   ): Promise<OwnedClaudeToken> {
+    const { workspaceId, ...replacing } = props;
     return this.announced(
-      await this.withLoans(props, await this.vault.replaceValue(props)),
+      await this.withLoans(
+        { ...replacing, workspaceId },
+        await this.vault.replaceValue(replacing),
+      ),
     );
   }
 
@@ -94,14 +114,26 @@ export class StoredOwnedClaudeTokens implements OwnedClaudeTokens {
   }
 
   private async withLoans(
-    key: ClaudeTokenKey,
+    key: ClaudeTokenKey & ViewedFrom,
     held: HeldClaudeToken | null,
   ): Promise<OwnedClaudeToken> {
     if (held === null) {
       throw new ClaudeTokenNotFoundError({ claudeTokenId: key.id });
     }
-    const loans = await this.loans.listFor({ claudeTokenIds: [held.id] });
+    const loans = await this.loansSeen({
+      claudeTokenIds: [held.id],
+      workspaceId: key.workspaceId,
+    });
     return { ...held, lentTo: loans.get(held.id) ?? [] };
+  }
+
+  private async loansSeen(
+    props: ViewedFrom & { claudeTokenIds: string[] },
+  ): Promise<Map<string, LentProfile[]>> {
+    const { claudeTokenIds, workspaceId } = props;
+    return workspaceId === null
+      ? new Map()
+      : this.loans.listFor({ claudeTokenIds, workspaceId });
   }
 
   private announced(token: OwnedClaudeToken): OwnedClaudeToken {

@@ -61,7 +61,9 @@ export const claudeTokenViewSchema = z.object({
   lastUsedAt: timestampSchema.nullable(),
   lentTo: z
     .array(z.object({ agentProfileId: z.uuid(), pinned: z.boolean() }))
-    .describe('The agent profiles the token is lent to.'),
+    .describe(
+      'The agent profiles of the active workspace the token is lent to.',
+    ),
 });
 
 export type ClaudeTokenView = z.infer<typeof claudeTokenViewSchema>;

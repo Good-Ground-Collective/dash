@@ -1,8 +1,8 @@
+import type { FieldMappingOwner } from '#src/objectives/contracts/field-mapping.ts';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   fieldMappingChangeBodySchema,
@@ -34,7 +34,7 @@ const fieldMappingRoutesPropsSchema = z.object({
 /**
  * The priority and due date mapping settings. The fields offered are those of the active workspace’s
  * GitHub connections and of the Jira sites the person added there, and the mappings those of the
- * person’s own connections; any other connection answers 404:
+ * person’s own connections in the active workspace; any other connection answers 404:
  * - `GET /objectives/field-mapping/fields?connectionId&scopeNodeId`: the mappable fields of one
  *   GitHub organization or Jira space, listed by the tracker as it is asked.
  * - `GET /objectives/field-mapping`: the mapping of every organization and space.
@@ -47,14 +47,12 @@ export class FieldMappingRoutes {
   private readonly fields: FieldMappingFields;
   private readonly settings: FieldMappingSettings;
   private readonly members: SignedInMember;
-  private readonly person: SignedInPerson;
 
   constructor(props: z.input<typeof fieldMappingRoutesPropsSchema>) {
     const parsed = fieldMappingRoutesPropsSchema.parse(props);
     this.fields = parsed.fields;
     this.settings = parsed.settings;
     this.members = new SignedInMember(parsed);
-    this.person = new SignedInPerson({ identity: parsed.identity });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -90,8 +88,7 @@ export class FieldMappingRoutes {
     app.get(
       '/objectives/field-mapping',
       { schema: { response: { 200: fieldMappingsSchema } } },
-      async (request) =>
-        this.settings.list({ userId: await this.signedIn(request) }),
+      async (request) => this.settings.list(await this.owner(request)),
     );
 
     app.put(
@@ -106,7 +103,7 @@ export class FieldMappingRoutes {
       async (request) =>
         this.settings.change({
           ...request.body,
-          userId: await this.signedIn(request),
+          ...(await this.owner(request)),
         }),
     );
 
@@ -122,17 +119,17 @@ export class FieldMappingRoutes {
       async (request) =>
         this.settings.reset({
           ...request.query,
-          userId: await this.signedIn(request),
+          ...(await this.owner(request)),
         }),
     );
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async owner(request: FastifyRequest): Promise<FieldMappingOwner> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new ObjectivesSignInRequiredError();
     }
-    return userId;
+    return { userId: member.userId, workspaceId: member.workspaceId };
   }
 
   /** The routes over the stored mappings, telling open browsers when one changes. */

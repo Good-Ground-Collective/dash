@@ -32,6 +32,8 @@ const highValue = {
   rawValue: 'High',
 } as const;
 
+const ada = { userId: adaId, workspaceId: foundingWorkspaceId };
+
 const synced = {
   type: 'objectives.synced',
   audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
@@ -111,22 +113,22 @@ describe('StoredFieldMappingSettings', () => {
 
     await settings.change({
       ...target,
-      userId: adaId,
+      ...ada,
       field: { id: 'Severity', name: 'Severity' },
     });
     expect(events).toEqual([synced]);
 
-    await settings.change({ ...highValue, userId: adaId, priority: 'P2' });
+    await settings.change({ ...highValue, ...ada, priority: 'P2' });
     expect(events).toEqual([synced, synced]);
 
-    await settings.reset({ ...target, userId: adaId });
+    await settings.reset({ ...target, ...ada });
     expect(events).toEqual([synced, synced, synced]);
   });
 
   it('takes a change to a scope spelled in another case', async () => {
     const under = new SettingsUnderTest();
     const { settings } = under;
-    const shouted = { userId: adaId, scopeNodeId: 'ACME' };
+    const shouted = { ...ada, scopeNodeId: 'ACME' };
     await under.seeHigh();
 
     await settings.change({
@@ -153,7 +155,7 @@ describe('StoredFieldMappingSettings', () => {
     const under = new SettingsUnderTest();
     await under.followJiraSpace();
 
-    const { mappings } = await under.settings.list({ userId: adaId });
+    const { mappings } = await under.settings.list({ ...ada });
 
     expect(mappings).toContainEqual(
       expect.objectContaining({
@@ -167,7 +169,7 @@ describe('StoredFieldMappingSettings', () => {
   it('refuses another person’s scope and tells nobody', async () => {
     const { settings, events } = new SettingsUnderTest();
 
-    const refused = settings.reset({ ...target, userId: graceId });
+    const refused = settings.reset({ ...target, ...ada, userId: graceId });
 
     await expect(refused).rejects.toBeInstanceOf(FieldMappingNotFoundError);
     expect(events).toEqual([]);
@@ -175,13 +177,14 @@ describe('StoredFieldMappingSettings', () => {
 });
 
 describe('StoredFieldMappingSettings announcements', () => {
-  it('announces a change to the workspace of the connection, whichever the person is acting in', async () => {
+  it('announces a change to the workspace of the connection', async () => {
     const under = new SettingsUnderTest();
     await under.followJiraSpace({ workspaceId: otherWorkspaceId });
 
     await under.settings.change({
       ...target,
-      userId: adaId,
+      ...ada,
+      workspaceId: otherWorkspaceId,
       connectionId: personalId,
       scopeNodeId: 'NBND',
       field: { id: 'Severity', name: 'Severity' },
@@ -190,5 +193,24 @@ describe('StoredFieldMappingSettings announcements', () => {
     expect(under.events).toMatchObject([
       { audience: { kind: 'workspace', workspaceId: otherWorkspaceId } },
     ]);
+  });
+
+  it('refuses a change to a connection of a workspace the person isn’t acting in', async () => {
+    const under = new SettingsUnderTest();
+    await under.followJiraSpace({ workspaceId: otherWorkspaceId });
+
+    const refused = under.settings.change({
+      ...target,
+      ...ada,
+      connectionId: personalId,
+      scopeNodeId: 'NBND',
+      field: { id: 'Severity', name: 'Severity' },
+    });
+
+    await expect(refused).rejects.toBeInstanceOf(FieldMappingNotFoundError);
+    expect(under.events).toEqual([]);
+    expect(await under.settings.list(ada)).not.toMatchObject({
+      mappings: [{ connectionId: personalId }],
+    });
   });
 });

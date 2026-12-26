@@ -1,3 +1,4 @@
+import type { FieldMappingOwner } from '#src/objectives/contracts/field-mapping.ts';
 import { z } from 'zod';
 
 import type { InMemoryGithubProjectFollowRepository } from '#src/connections/__tests__/support/github-project-follow-support.ts';
@@ -78,9 +79,12 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     );
   }
 
-  async listFor(props: { userId: string }): Promise<FieldMapping[]> {
+  async listFor(props: FieldMappingOwner): Promise<FieldMapping[]> {
     return this.props.records.targets
-      .filter(({ connectedBy }) => connectedBy === props.userId)
+      .filter(
+        ({ connectedBy, workspaceId }) =>
+          connectedBy === props.userId && workspaceId === props.workspaceId,
+      )
       .flatMap(({ connectionId, provider, account }) =>
         this.scopesOf({ connectionId, provider }).map((scopeNodeId) => {
           const scope = { connectionId, scopeNodeId };
@@ -113,9 +117,8 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
   }
 
   async setChoice(
-    props: Extract<FieldMappingChange, { setting: 'field' }> & {
-      userId: string;
-    },
+    props: Extract<FieldMappingChange, { setting: 'field' }> &
+      FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
     const scopeNodeId = await this.listedScope(props);
     if (scopeNodeId === undefined) {
@@ -130,9 +133,8 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
   }
 
   async setValue(
-    props: Extract<FieldMappingChange, { setting: 'value' }> & {
-      userId: string;
-    },
+    props: Extract<FieldMappingChange, { setting: 'value' }> &
+      FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
     const value = this.held(props);
     if (
@@ -147,7 +149,7 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
   }
 
   async reset(
-    props: FieldMappingTarget & { userId: string },
+    props: FieldMappingTarget & FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
     const scopeNodeId = await this.listedScope(props);
     if (scopeNodeId === undefined) {
@@ -177,11 +179,9 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
   }
 
   /** The person's scope as it is listed, however `scopeNodeId` spells it. */
-  private async listedScope(props: {
-    userId: string;
-    connectionId: string;
-    scopeNodeId: string;
-  }): Promise<string | undefined> {
+  private async listedScope(
+    props: FieldMappingOwner & { connectionId: string; scopeNodeId: string },
+  ): Promise<string | undefined> {
     const mappings = await this.listFor(props);
     return mappings.find(
       (mapping) =>

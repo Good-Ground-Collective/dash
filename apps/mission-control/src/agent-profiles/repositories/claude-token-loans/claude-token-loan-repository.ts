@@ -28,9 +28,10 @@ export interface ClaudeTokenLoanRepository {
    * Answers the id of every token the lender had lent to the profile before or lends it now.
    */
   replace(replacement: LoanReplacement): Promise<string[]>;
-  /** The profiles each token is lent to, by token id, leaving out those in a workspace its lender has left. A token lent to none has no entry. */
+  /** The workspace's profiles each token is lent to, by token id, leaving out those of a lender who has left it. A token lent to none of them has no entry. */
   listFor(props: {
     claudeTokenIds: readonly string[];
+    workspaceId: string;
   }): Promise<Map<string, LentProfile[]>>;
 }
 
@@ -79,6 +80,7 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
 
   async listFor(props: {
     claudeTokenIds: readonly string[];
+    workspaceId: string;
   }): Promise<Map<string, LentProfile[]>> {
     const rows = await this.database.orm
       .select({
@@ -99,7 +101,12 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
         ),
       )
       .where(
-        inArray(claudeTokenLoanTable.claudeTokenId, [...props.claudeTokenIds]),
+        and(
+          inArray(claudeTokenLoanTable.claudeTokenId, [
+            ...props.claudeTokenIds,
+          ]),
+          eq(agentProfileTable.workspaceId, props.workspaceId),
+        ),
       )
       .orderBy(asc(claudeTokenLoanTable.agentProfileId));
 

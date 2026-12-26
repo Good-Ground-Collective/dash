@@ -1,5 +1,8 @@
+import { z } from 'zod';
+
 import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
@@ -11,56 +14,66 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { inventoryEnvironment } from '#src/platform/exposures/http/__tests__/support/inventory-environment.ts';
 import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 
-/** The database, configuration, authentication and stores the HTTP modules of `MissionControlHttpModules` are built on, over an unconnected database and Better Auth with its memory adapter. */
+const sourcesPropsSchema = z.object({
+  environment: z.custom<NodeJS.ProcessEnv>().default(inventoryEnvironment),
+  database: z.custom<Database>().default(() => new UnconnectedDatabase()),
+  auth: z.custom<AuthModule>().default(() => new ServiceAccountHarness().auth),
+});
+
+export type MissionControlHttpSourcesProps = z.input<typeof sourcesPropsSchema>;
+
+/** The database, configuration, authentication and stores the HTTP modules of `MissionControlHttpModules` are built on. By default the database is unconnected and Better Auth keeps everything in memory. */
 export class MissionControlHttpSources {
-  readonly config = new AppConfig(inventoryEnvironment);
-  readonly database = new UnconnectedDatabase();
-  readonly servicePrincipals = new DrizzleServicePrincipalRepository({
-    database: this.database,
-  });
-  readonly agentSessions = new DrizzleAgentSessionRepository({
-    database: this.database,
-  });
-  readonly auth = new ServiceAccountHarness().auth;
-  readonly workspaces = WorkspacesModule.on({
-    database: this.database,
-    auth: this.auth,
-  });
-  readonly integrations = new IntegrationsModule({
-    githubApp: this.config.githubApp,
-  });
-  readonly connectionRepository = new DrizzleConnectionRepository({
-    database: this.database,
-  });
-  readonly linkedAccounts = new DrizzleLinkedAccountRepository({
-    database: this.database,
-  });
+  readonly config: AppConfig;
+  readonly database: Database;
+  readonly auth: AuthModule;
+  readonly servicePrincipals: DrizzleServicePrincipalRepository;
+  readonly agentSessions: DrizzleAgentSessionRepository;
+  readonly workspaces: WorkspacesModule;
+  readonly integrations: IntegrationsModule;
+  readonly connectionRepository: DrizzleConnectionRepository;
+  readonly linkedAccounts: DrizzleLinkedAccountRepository;
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
-  readonly vaults = new TokenVaults({
-    database: this.database,
-    secrets: this.config,
-  });
-  readonly githubRecords = new DrizzleGithubRecordReader({
-    database: this.database,
-  });
+  readonly vaults: TokenVaults;
+  readonly githubRecords: DrizzleGithubRecordReader;
   readonly liveEvents = new InProcessLiveEvents();
-  readonly sessionQuestions = StoredSessionQuestions.on({
-    database: this.database,
-    liveEvents: this.liveEvents,
-  });
-  readonly objectiveRecords = new DrizzleObjectiveRecordReader({
-    database: this.database,
-  });
-  readonly objectiveOverlays = new DrizzleObjectiveOverlayRepository({
-    database: this.database,
-  });
-  readonly ownerTimeZone = new DrizzleOwnerTimeZoneReader({
-    database: this.database,
-  });
+  readonly sessionQuestions: StoredSessionQuestions;
+  readonly objectiveRecords: DrizzleObjectiveRecordReader;
+  readonly objectiveOverlays: DrizzleObjectiveOverlayRepository;
+  readonly ownerTimeZone: DrizzleOwnerTimeZoneReader;
+
+  constructor(input: MissionControlHttpSourcesProps = {}) {
+    const { environment, database, auth } = sourcesPropsSchema.parse(input);
+    this.config = new AppConfig(environment);
+    this.database = database;
+    this.auth = auth;
+    this.servicePrincipals = new DrizzleServicePrincipalRepository({
+      database,
+    });
+    this.agentSessions = new DrizzleAgentSessionRepository({ database });
+    this.workspaces = WorkspacesModule.on({ database, auth });
+    this.integrations = new IntegrationsModule({
+      githubApp: this.config.githubApp,
+    });
+    this.connectionRepository = new DrizzleConnectionRepository({ database });
+    this.linkedAccounts = new DrizzleLinkedAccountRepository({ database });
+    this.vaults = new TokenVaults({ database, secrets: this.config });
+    this.githubRecords = new DrizzleGithubRecordReader({ database });
+    this.sessionQuestions = StoredSessionQuestions.on({
+      database,
+      liveEvents: this.liveEvents,
+    });
+    this.objectiveRecords = new DrizzleObjectiveRecordReader({ database });
+    this.objectiveOverlays = new DrizzleObjectiveOverlayRepository({
+      database,
+    });
+    this.ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
+  }
 }
