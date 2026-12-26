@@ -13,7 +13,7 @@
   import ChatQuestion from '#lib/tasks-ui/ChatQuestion.svelte';
   import ChatArtifactEntry from '#lib/tasks-ui/chat-artifacts/ChatArtifactEntry.svelte';
   import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
-  import { ChatLinesSvelte } from '#lib/tasks/chat/waiting/chat-lines.svelte.ts';
+  import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
   import { ChatScrollPinSvelte } from '#lib/tasks/chat/chat-scroll-pin.svelte.ts';
   import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
@@ -125,7 +125,7 @@
           toolName={item.entry.toolName}
           imageUrls={item.entry.imageIds.map((id) => chat.imageUrl(id))}
           author={otherAuthor(item.entry)}
-          waiting={ChatLinesSvelte.isWaiting(item.entry)}
+          waiting={ChatLineStoreSvelte.isWaiting(item.entry)}
           changes={changesTo(item.entry)}
           refusal={chat.refusalOf(item.entry.seq)}
         />

@@ -3,7 +3,7 @@ import type {
   TaskChatReads,
   TaskChatWrites,
 } from '#lib/api/tasks/http-task-chat.ts';
-import { ChatLinesSvelte } from '#lib/tasks/chat/waiting/chat-lines.svelte.ts';
+import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
 import { TaskChatRefusals } from '#lib/tasks/chat/task-chat-refusals.ts';
 
 /** What can be done with one waiting message. */
@@ -15,7 +15,7 @@ export interface WaitingMessageChanges {
 
 export const chatWaitingMessagesSveltePropsSchema = z.object({
   taskId: z.uuid(),
-  lines: z.instanceof(ChatLinesSvelte),
+  lines: z.instanceof(ChatLineStoreSvelte),
   reads: z.custom<TaskChatReads>(
     (value) => value instanceof Object && 'line' in value,
   ),
@@ -34,7 +34,7 @@ export type ChatWaitingMessagesSvelteProps = z.input<
  */
 export class ChatWaitingMessagesSvelte {
   private readonly taskId: string;
-  private readonly lines: ChatLinesSvelte;
+  private readonly lines: ChatLineStoreSvelte;
   private readonly reads: TaskChatReads;
   private readonly writes: TaskChatWrites;
   private refusals = $state.raw<ReadonlyMap<number, string>>(new Map());
@@ -56,7 +56,7 @@ export class ChatWaitingMessagesSvelte {
    */
   async sendNow(seq: number): Promise<void> {
     const line = this.lines.at(seq);
-    if (line === null || !ChatLinesSvelte.isWaiting(line)) return;
+    if (line === null || !ChatLineStoreSvelte.isWaiting(line)) return;
     this.refuse(seq, null);
     try {
       await this.change({ seq, text: line.text, sendNow: true });

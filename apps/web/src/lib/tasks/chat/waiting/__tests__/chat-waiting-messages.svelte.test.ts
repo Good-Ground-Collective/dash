@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type { TranscriptEntry } from '#lib/api/tasks/task-chat-contracts.ts';
-import { ChatLinesSvelte } from '#lib/tasks/chat/waiting/chat-lines.svelte.ts';
+import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
 import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 import { ChatHandStream } from '#lib/tasks/chat/__tests__/support/chat-hand-stream.ts';
 import {
@@ -47,7 +47,7 @@ class Waiting {
   }
 
   static pending(chat: TaskChatSvelte): boolean {
-    return ChatLinesSvelte.isWaiting(Waiting.line(chat));
+    return ChatLineStoreSvelte.isWaiting(Waiting.line(chat));
   }
 }
 
@@ -72,9 +72,9 @@ describe('TaskChatSvelte delivery', () => {
     stream.publish('task.message-delivered', { taskId, threadId, seqs: [2] });
     await chat.send('Now', [], { sendNow: true });
 
-    expect(chat.entries.map((line) => ChatLinesSvelte.isWaiting(line))).toEqual(
-      [true, false],
-    );
+    expect(
+      chat.entries.map((line) => ChatLineStoreSvelte.isWaiting(line)),
+    ).toEqual([true, false]);
   });
 
   it('reads from the oldest waiting line when the stream opens, to catch a delivery it missed', async () => {

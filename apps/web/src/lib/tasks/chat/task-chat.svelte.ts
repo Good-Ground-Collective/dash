@@ -5,7 +5,7 @@ import type {
 } from '#lib/api/tasks/http-task-chat.ts';
 import type { TranscriptEntry } from '#lib/api/tasks/task-chat-contracts.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
-import { ChatLinesSvelte } from '#lib/tasks/chat/waiting/chat-lines.svelte.ts';
+import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
 import { ChatWaitingMessagesSvelte } from '#lib/tasks/chat/waiting/chat-waiting-messages.svelte.ts';
 import { ImageUploadError } from '#lib/tasks/chat/task-chat-errors.ts';
 import { TaskChatLiveEvents } from '#lib/tasks/chat/task-chat-live-events.ts';
@@ -41,7 +41,7 @@ export class TaskChatSvelte {
   private readonly taskId: string;
   private readonly reads: TaskChatReads;
   private readonly writes: TaskChatWrites;
-  private readonly lines: ChatLinesSvelte;
+  private readonly lines: ChatLineStoreSvelte;
   private readonly waiting: ChatWaitingMessagesSvelte;
   private streamedText = $state('');
   private unsentMessages = $state.raw<readonly UnsentMessage[]>([]);
@@ -56,7 +56,7 @@ export class TaskChatSvelte {
     this.taskId = valid.taskId;
     this.reads = valid.reads;
     this.writes = valid.writes;
-    this.lines = new ChatLinesSvelte({ initial: valid.initial });
+    this.lines = new ChatLineStoreSvelte({ initial: valid.initial });
     this.waiting = new ChatWaitingMessagesSvelte({
       taskId: valid.taskId,
       lines: this.lines,
