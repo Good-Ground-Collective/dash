@@ -101,10 +101,10 @@ export interface NeedsYouItemRepository extends AgentItemFinder {
     id: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Clears the item from `userId`'s Needs you for good, on every device, without resolving it or telling its agent anything: it stays open for everyone else and for the agent, and a heartbeat that repeats the same request neither reopens nor shows it, while a later request is a new item. Answers `recorded` when the item was newly cleared and `already` when `userId` had cleared it. Records nothing and answers `asked` when a mailbox question is open and linked to the item, checking that and inserting in one transaction that locks the item row, as the question linker does, so a question linked meanwhile is not missed. Runs on `transaction` when given, else in one of its own. */
+  /** Clears the item from the Needs you of each of `userIds` for good, on every device, without resolving it or telling its agent anything: it stays open for everyone else and for the agent, and a heartbeat that repeats the same request neither reopens nor shows it, while a later request is a new item. Answers `recorded` when the item was newly cleared for any of them and `already` when they all had cleared it. Records nothing and answers `asked` when a mailbox question is open and linked to the item, checking that and inserting in one transaction that locks the item row, as the question linker does, so a question linked meanwhile is not missed. Runs on `transaction` when given, else in one of its own. */
   dismissFor(props: {
     id: string;
-    userId: string;
+    userIds: readonly string[];
     transaction?: DatabaseExecutor | undefined;
   }): Promise<DismissalOutcome>;
   /** Resolves as `answered` the open request of one session or subagent that `userId` dismissed, when it asked something other than `question` and has no open mailbox question linked to it, and answers it, or nothing when there is no such item. A request the person dismissed holds the session's open slot, so the agent's next, different request could not open until this closes it; the same question repeated leaves it dismissed. The caller takes `lockParent` first. Runs on `transaction` when given. */
@@ -113,7 +113,7 @@ export interface NeedsYouItemRepository extends AgentItemFinder {
   replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement>;
-  /** Closes the artifact to look at card for `userId` when it is theirs, and answers the card, or `notYours` for another person's and `notFound` for an id that is no such card of the workspace. A card already closed is answered as it is. */
+  /** Closes the artifact to look at card for `userId` when it is theirs, and answers the card, or `notFound` for an id that is no such card of theirs in the workspace. A card already closed is answered as it is. */
   dismissArtifactCard(props: {
     id: string;
     userId: string;
@@ -235,15 +235,6 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     props: Props<'findAgentItem'>,
   ): Promise<AgentNeedsYouItem | null> {
     return NeedsYouItemLookup.agentItem({
-      executor: this.database.orm,
-      ...props,
-    });
-  }
-
-  async findAgentItemInAnyWorkspace(
-    props: Props<'findAgentItemInAnyWorkspace'>,
-  ): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemLookup.agentItemInAnyWorkspace({
       executor: this.database.orm,
       ...props,
     });

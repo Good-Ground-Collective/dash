@@ -1,4 +1,5 @@
 import type { ObjectiveNote } from '#lib/api/objective-notes/objective-notes-contracts.ts';
+import { stubViewer } from '#support/stub-request.ts';
 
 /** The epic the stub's notes are filed under. */
 export const notesEpicId = 'E_passkeys';
@@ -28,7 +29,14 @@ const agent = {
   agentType: 'otter',
 } as const;
 
-const filed = { ticket: null, editedAt: null, replacedBy: null } as const;
+const filed = {
+  ticket: null,
+  editedAt: null,
+  replacedBy: null,
+  answeredBy: null,
+} as const;
+
+const answeredByViewer = { userId: stubViewer.id, name: stubViewer.name };
 
 /**
  * The notes `ObjectivesNotesStub` starts from: the passkeys epic's, newest first, and one closed
@@ -54,6 +62,7 @@ export class NotesStubItems {
         choice: 'The waitlist, in batches',
         writtenAt: '2026-11-20T09:00:00.000Z',
         author: NotesStubItems.owner('dash'),
+        answeredBy: answeredByViewer,
         isNew: false,
       },
     ];
@@ -138,6 +147,7 @@ export class NotesStubItems {
         reason: 'Passwords are the weak spot.',
         writtenAt: '2026-12-05T09:20:00.000Z',
         author: NotesStubItems.owner('dash'),
+        answeredBy: answeredByViewer,
         isNew: false,
       },
       {
@@ -149,6 +159,7 @@ export class NotesStubItems {
         choice: 'Hashed in the database',
         writtenAt: '2026-12-05T09:10:00.000Z',
         author: NotesStubItems.owner('terminal'),
+        answeredBy: answeredByViewer,
         isNew: false,
       },
       {
@@ -169,6 +180,7 @@ export class NotesStubItems {
           reason: 'Passwords are the weak spot.',
           writtenAt: '2026-12-05T09:20:00.000Z',
           author: NotesStubItems.owner('dash'),
+          answeredBy: answeredByViewer,
         },
       },
     ];

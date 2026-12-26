@@ -67,6 +67,16 @@ describe('FeedQuestionSender', () => {
     expect(draft.sendState).toBe('idle');
   });
 
+  it('sends nothing for a question the viewer may not answer', async () => {
+    const { feed, question, draft, sender } = Sending.setup();
+    const watched = { ...question, ask: { ...question.ask, mayAnswer: false } };
+
+    await sender.send({ question: watched, draft });
+
+    expect(feed.sent).toEqual([]);
+    expect(draft.sendState).toBe('idle');
+  });
+
   it('does not send a second time while one is in flight', async () => {
     const { feed, question, draft, sender } = Sending.setup();
     feed.release = () => {};

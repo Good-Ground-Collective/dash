@@ -27,6 +27,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const agentsModulePropsSchema = z.object({
@@ -41,6 +42,7 @@ const agentsModulePropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   summaries: z.custom<SessionSummaryRequests>(),
   sessionQuestions: z.custom<SessionQuestions>(),
+  starters: z.custom<SessionStarters>(),
 });
 
 /**
@@ -109,6 +111,7 @@ export class AgentsModule implements HttpModule, WorkflowModule {
       liveEvents: props.liveEvents,
       identity: props.identity,
       workspaces: props.workspaces,
+      starters: props.starters,
     });
     this.plugin = async (app) => {
       heartbeatRoutes.register(app);

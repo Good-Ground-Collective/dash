@@ -27,18 +27,18 @@ type GivenAnswer = AgentAnswer['payload']['answers'][number];
 
 export interface QuestionDecisions {
   /**
-   * Files a `decision` for each part the owner answered, in the asking agent's workspace
+   * Files a `decision` for each part a person answered, in the asking agent's workspace
    * `workspaceId`, under the epic the question links to, or its initiative when it names no epic,
    * with the question's ticket.
    * An answer given in Dash keeps the parts marked `keepDecision`.
    * An answer given in the terminal keeps every part, marked or not, when the question was a routed
    * `AskUserQuestion` (it has a `toolUseId`).
-   * The origin matters because the owner answered a routed `AskUserQuestion` outside Dash, so there
-   * was no `keepDecision` to set.
+   * The origin matters because a person who answered a routed `AskUserQuestion` outside Dash
+   * had no `keepDecision` to set.
    * The decision keeps the question, the labels chosen joined with ", ", and the free text as the
-   * reason. Its author is the owner, answered in `answeredIn`.
+   * reason. Its author is `ownerUserId`, the member who answered in Dash or the account's owner for a terminal answer, answered in `answeredIn`.
    * Nothing is filed for a permission ask, a question with neither link, a terminal answer to a
-   * question that is not a routed `AskUserQuestion`, or a part the owner skipped.
+   * question that is not a routed `AskUserQuestion`, or a part that was skipped.
    * A part that already has a decision is left as it is, so answering again files nothing new.
    */
   keepFromAnswer(props: {
@@ -51,7 +51,7 @@ export interface QuestionDecisions {
   }): Promise<void>;
 }
 
-/** Keeps the decisions the owner makes by answering questions in the notes of the mission, and announces `mission.notes-changed` to the workspace for each one stored. A failed announcement is logged and never fails the decision. */
+/** Keeps the decisions people make by answering questions in the notes of the mission, and announces `mission.notes-changed` to the workspace for each one stored. A failed announcement is logged and never fails the decision. */
 export class StoredQuestionDecisions implements QuestionDecisions {
   private readonly notes: Pick<MissionNoteRepository, 'insertFromQuestion'>;
 

@@ -32,6 +32,7 @@ import { AttentionHttpModules } from '#src/platform/exposures/http/__tests__/sup
 import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { MissionControlHttpSources } from '#src/platform/exposures/http/__tests__/support/mission-control-http-sources.ts';
+import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
 
 /**
  * Every HTTP module `apps/mission-control/src/main.ts` serves, listed by `MissionControlModules`, with
@@ -129,6 +130,7 @@ export class MissionControlHttpModules {
     principals: this.sources.servicePrincipals,
     summaries: this.summaries.requests,
     sessionQuestions: this.sources.sessionQuestions,
+    starters: new DrizzleSessionStarters({ database: this.sources.database }),
   });
   private readonly benches = new BenchesModule({
     authentication: this.sources.auth.agentAuthentication,
@@ -199,6 +201,8 @@ export class MissionControlHttpModules {
     artifacts: this.artifacts,
     webOrigin: this.sources.config.webOrigin,
     memory: this.memory,
+    workspaces: this.sources.workspaces.workspaces,
+    starters: new DrizzleSessionStarters({ database: this.sources.database }),
   });
   private readonly agentProfiles = AgentProfilesModule.on({
     database: this.sources.database,

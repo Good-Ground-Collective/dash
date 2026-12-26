@@ -36,10 +36,9 @@ export interface ArtifactLibrary {
   /** The workspace's artifacts that have an accepted version, newest accepted version first and then by artifact id, starting after `before` when given. At most `limit` come back, with where the next page starts. `kind` and `query` are matched against the newest accepted version: its kind, and a title that contains `query` in any case. */
   list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage>;
 
-  /** The artifact with every version recorded for it, or null when it is not the workspace's, does not exist or has no accepted version. `openQuestionId` is the newest open question it is attached to that `readerUserId` may read, which is only one asked by an account they own. */
+  /** The artifact with every version recorded for it, or null when it is not the workspace's, does not exist or has no accepted version. `openQuestionId` is the newest open question it is attached to that was asked by an account of the workspace. */
   find(props: {
     workspaceId: string;
-    readerUserId: string;
     artifactId: string;
   }): Promise<ArtifactLibraryDetail | null>;
 }
@@ -69,10 +68,9 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
 
   async find(props: {
     workspaceId: string;
-    readerUserId: string;
     artifactId: string;
   }): Promise<ArtifactLibraryDetail | null> {
-    const { workspaceId, readerUserId, artifactId } = props;
+    const { workspaceId, artifactId } = props;
     const rows = await this.shownRows({
       filter: { workspaceId, artifactId },
       limit: 1,
@@ -85,7 +83,7 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
     const openQuestionId = await ArtifactQuestionLinks.openQuestionOf({
       executor: this.database.orm,
       artifactId,
-      readerUserId,
+      workspaceId,
     });
     return { ...entry, openQuestionId };
   }

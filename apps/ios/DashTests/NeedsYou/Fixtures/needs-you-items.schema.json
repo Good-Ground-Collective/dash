@@ -224,6 +224,10 @@
                       },
                       "type": "object"
                     },
+                    "mayAnswer": {
+                      "description": "Whether the person listing may answer a permission ask. Absent on any other question, and on events, which reach only the agent’s owner: a missing value means they may.",
+                      "type": "boolean"
+                    },
                     "openedAt": {
                       "description": "When the agent asked this question.",
                       "format": "date-time",

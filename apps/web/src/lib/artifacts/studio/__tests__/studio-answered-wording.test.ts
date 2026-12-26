@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PersonName } from '#lib/api/people/person-name-contracts.ts';
 import { StudioAnsweredWording } from '#lib/artifacts/studio/studio-answered-wording.ts';
 import type { QuestionClosedState } from '#lib/questions/answering/question-answer-contracts.ts';
 
@@ -20,6 +21,10 @@ const answeredInTerminal: QuestionClosedState = {
   answeredIn: 'terminal',
 };
 
+const viewerId = 'user-ada';
+const ada: PersonName = { userId: viewerId, name: 'Ada' };
+const grace: PersonName = { userId: 'user-grace', name: 'Grace' };
+
 describe('StudioAnsweredWording', () => {
   it('headlines each way a question closes by its own word, never Answered for one the agent took back', () => {
     expect(
@@ -29,28 +34,45 @@ describe('StudioAnsweredWording', () => {
     ).toEqual(['Answered', 'Answered', 'Withdrawn', 'Cancelled']);
   });
 
-  it('says who answered: you in Dash, the terminal there, and nobody for a question that ended unanswered', () => {
-    expect(StudioAnsweredWording.answeredBy(answeredInDash)).toBe('You');
-    expect(StudioAnsweredWording.answeredBy(answeredInTerminal)).toBe(
-      'In the terminal',
-    );
-    expect(StudioAnsweredWording.answeredBy(withdrawn)).toBeNull();
-    expect(StudioAnsweredWording.answeredBy(cancelled)).toBeNull();
-  });
+  it('says who answered: you, a colleague by name, Dash when nobody is named, the terminal there, and nobody for a question that ended unanswered', () => {
+    const by = (
+      closed: QuestionClosedState,
+      answeredBy: PersonName | null = ada,
+    ) => StudioAnsweredWording.answeredBy({ closed, answeredBy, viewerId });
 
+    expect([
+      by(answeredInDash),
+      by(answeredInDash, grace),
+      by(answeredInDash, null),
+      by(answeredInTerminal),
+      by(withdrawn),
+      by(cancelled),
+    ]).toEqual(['You', 'Grace', 'In Dash', 'In the terminal', null, null]);
+  });
+});
+
+describe('StudioAnsweredWording about a closed question', () => {
   it('tells the line of each way a question closed', () => {
-    expect(StudioAnsweredWording.line(answeredInDash)).toBe(
-      'You answered this question and your agent has the answer.',
-    );
-    expect(StudioAnsweredWording.line(answeredInTerminal)).toBe(
-      'Your agent got its answer in the terminal.',
-    );
-    expect(StudioAnsweredWording.line(withdrawn)).toBe(
-      'Your agent withdrew this question.',
-    );
-    expect(StudioAnsweredWording.line(cancelled)).toBe(
-      "Your agent's session ended before you answered.",
-    );
+    const line = (
+      closed: QuestionClosedState,
+      answeredBy: PersonName | null = ada,
+    ) => StudioAnsweredWording.line({ closed, answeredBy, viewerId });
+
+    expect([
+      line(answeredInDash),
+      line(answeredInDash, grace),
+      line(answeredInDash, null),
+      line(answeredInTerminal),
+      line(withdrawn),
+      line(cancelled),
+    ]).toEqual([
+      'You answered this question and the agent has the answer.',
+      'Grace answered this question and the agent has the answer.',
+      'This question was answered in Dash and the agent has the answer.',
+      'The agent got its answer in the terminal.',
+      'The agent withdrew this question.',
+      "The agent's session ended before you answered.",
+    ]);
   });
 
   it('says when it was answered, else when it closed, else nothing', () => {

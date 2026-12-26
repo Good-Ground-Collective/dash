@@ -17,6 +17,7 @@ import { DatabaseTaskClaudeTokens } from '#src/tasks/__tests__/support/claude-to
 import { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
 import { DrizzleBenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
@@ -67,6 +68,7 @@ export class TasksDatabase implements TaskWorld {
   readonly benchSettings: DrizzleTaskBenchSettingsRepository;
   readonly benchSlots: DrizzleBenchSlotRepository;
   readonly claudeTokens: TaskClaudeTokens;
+  readonly starters: DrizzleSessionStarters;
 
   private constructor(props: z.input<typeof tasksDatabasePropsSchema>) {
     const parsed = tasksDatabasePropsSchema.parse(props);
@@ -106,6 +108,7 @@ export class TasksDatabase implements TaskWorld {
       database: this.database,
     });
     this.images = new DrizzleTaskImageRepository({ database: this.database });
+    this.starters = new DrizzleSessionStarters({ database: this.database });
   }
 
   async benchSettingsSavedBy(benchId: string): Promise<string | null> {

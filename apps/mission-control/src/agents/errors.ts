@@ -45,17 +45,6 @@ export class NeedsYouItemNotFoundError extends Error {
 }
 
 /** Fastify answers with `statusCode` and `code`. */
-export class NeedsYouItemNotYoursError extends Error {
-  override name = 'NeedsYouItemNotYoursError';
-  readonly statusCode = 403;
-  readonly code = 'NEEDS_YOU_ITEM_NOT_YOURS';
-
-  constructor() {
-    super('Only the person whose agent this is can dismiss it.');
-  }
-}
-
-/** Fastify answers with `statusCode` and `code`. */
 export class NeedsYouItemAskedError extends Error {
   override name = 'NeedsYouItemAskedError';
   readonly statusCode = 409;

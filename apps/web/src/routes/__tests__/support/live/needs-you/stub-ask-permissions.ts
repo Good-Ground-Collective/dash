@@ -53,19 +53,22 @@ const sessions = [
   },
 ] satisfies StubSession[];
 
-/** The permission asks agents sent: one that stays open, a second that arrives later, one already past its expiry and one that runs out soon. */
+/** The permission asks agents sent: one that stays open, a second that arrives later, one already past its expiry one that runs out soon, and one of a colleague’s agent that the viewer may not decide. */
 export class StubAskPermissions {
   static readonly NAMES = [
     'ask-permission',
     'ask-permission-next',
     'ask-permission-expired',
     'ask-permission-expiring',
+    'ask-permission-watched',
   ] as const;
 
   static readonly QUESTION_ID = 'c0000000-0000-4000-8000-000000000031';
   static readonly NEXT_QUESTION_ID = 'c0000000-0000-4000-8000-000000000032';
   static readonly EXPIRED_QUESTION_ID = 'c0000000-0000-4000-8000-000000000033';
   static readonly EXPIRING_QUESTION_ID = 'c0000000-0000-4000-8000-000000000034';
+
+  static readonly WATCHED_QUESTION_ID = 'c0000000-0000-4000-8000-000000000035';
 
   static readonly SESSIONS = sessions;
 
@@ -124,6 +127,27 @@ export class StubAskPermissions {
           }),
         ],
       },
+      'ask-permission-watched': StubAskPermissions.watched(),
+    };
+  }
+
+  private static watched() {
+    return {
+      sessionId: 'session-ask-permission-31',
+      id: 'b0000000-0000-4000-8000-000000000035',
+      agentId: 'sparrow',
+      text: 'Allow this tool run?',
+      asks: [
+        {
+          ...StubAskPermissions.ask({
+            questionId: StubAskPermissions.WATCHED_QUESTION_ID,
+            command: 'pnpm db:migrate',
+            reason: 'Apply the new migration before the tests.',
+            expiresInSeconds: 12 * 60,
+          }),
+          mayAnswer: false,
+        },
+      ],
     };
   }
 

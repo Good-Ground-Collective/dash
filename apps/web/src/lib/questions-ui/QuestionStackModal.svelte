@@ -267,6 +267,7 @@
                     onLater={later}
                     onMoveOn={later}
                     lastCard={total < 2}
+                    answerable={card.ask.mayAnswer}
                   />
                 {/key}
               {:else}

@@ -4,6 +4,7 @@ import type {
 } from '@good-ground-collective/agentic-communication-standards';
 
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import { InMemoryQuestionReporters } from '#src/questions/__tests__/support/reporters/in-memory-question-reporters.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
   MarkDeliveredResult,
@@ -32,10 +33,13 @@ export class InMemoryAgentQuestions
     AgentQuestionTickets
 {
   private readonly stored = new Map<string, AgentQuestionRecord>();
-  private readonly reporters = new Map<
-    string,
-    { ownerUserId: string; name: string }
-  >();
+  private readonly reporters: InMemoryQuestionReporters;
+
+  constructor(
+    props: ConstructorParameters<typeof InMemoryQuestionReporters>[0] = {},
+  ) {
+    this.reporters = new InMemoryQuestionReporters(props);
+  }
 
   size(): number {
     return this.stored.size;
@@ -93,6 +97,13 @@ export class InMemoryAgentQuestions
     return this.stored.get(id) ?? null;
   }
 
+  async findInWorkspace(props: {
+    id: string;
+    workspaceId: string;
+  }): Promise<AgentQuestionRecord | null> {
+    return this.reporters.within(this.stored.get(props.id), props.workspaceId);
+  }
+
   async listOpenForNeedsYouItem(
     needsYouItemId: string,
   ): Promise<AgentQuestionRecord[]> {
@@ -139,44 +150,35 @@ export class InMemoryAgentQuestions
     );
   }
 
-  /** Makes an account known as `name`, owned by `ownerUserId`, as its `service_profile` row does for the Postgres repository. */
+  /** Makes an account known as `name`, in `workspaceId`, as its `service_profile` row does for the Postgres repository. */
   knowReporter(props: {
     principalId: string;
-    ownerUserId: string;
+    workspaceId: string;
     name: string;
   }): void {
-    this.reporters.set(props.principalId, {
-      ownerUserId: props.ownerUserId,
-      name: props.name,
-    });
+    this.reporters.know(props);
   }
 
   async openForTicketRefs(props: {
-    ownerUserId: string;
+    workspaceId: string;
     refs: ReadonlySet<string>;
   }): Promise<AgentQuestionTicketMatch[]> {
     return InMemoryTicketMatches.openFor({
       questions: this.stored.values(),
-      reporters: this.reporters,
+      reporters: this.reporters.all,
       ...props,
     });
   }
 
   async openAmong(props: {
-    ownerUserId: string;
+    workspaceId: string;
     questionIds: readonly string[];
   }): Promise<Set<string>> {
-    return new Set(
-      props.questionIds.filter((id) => {
-        const question = this.stored.get(id);
-        return (
-          question?.status === 'open' &&
-          question.needsYouItemId !== null &&
-          this.reporters.get(question.principalId)?.ownerUserId ===
-            props.ownerUserId
-        );
-      }),
-    );
+    return InMemoryTicketMatches.openAmong({
+      questions: this.stored,
+      reporters: this.reporters.all,
+      ...props,
+    });
   }
 
   async findForPrincipal(

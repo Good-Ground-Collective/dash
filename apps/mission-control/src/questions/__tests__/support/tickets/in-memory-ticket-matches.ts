@@ -2,13 +2,13 @@ import type { AgentQuestionRecord } from '#src/questions/contracts/agent-questio
 import type { AgentQuestionTicketMatch } from '#src/questions/contracts/agent-question-ticket-match.ts';
 import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 
-/** The in-memory form of finding an owner's open questions for tickets, with the same rules as the Postgres repository. */
+/** The in-memory form of finding a workspace's open questions for tickets, with the same rules as the Postgres repository. */
 export class InMemoryTicketMatches {
-  /** The owner's open questions that sit on a Needs you item and name one of `refs`, newest first. */
+  /** The workspace's open questions that sit on a Needs you item and name one of `refs`, newest first. */
   static openFor(props: {
     questions: Iterable<AgentQuestionRecord>;
-    reporters: ReadonlyMap<string, { ownerUserId: string; name: string }>;
-    ownerUserId: string;
+    reporters: ReadonlyMap<string, { workspaceId: string; name: string }>;
+    workspaceId: string;
     refs: ReadonlySet<string>;
   }): AgentQuestionTicketMatch[] {
     const candidates = [...props.questions]
@@ -23,7 +23,7 @@ export class InMemoryTicketMatches {
       )
       .flatMap((question) => {
         const reporter = props.reporters.get(question.principalId);
-        return reporter?.ownerUserId === props.ownerUserId
+        return reporter?.workspaceId === props.workspaceId
           ? [
               {
                 question,
@@ -36,6 +36,26 @@ export class InMemoryTicketMatches {
 
     return TicketRef.matching(candidates, props.refs).map(
       ({ question, ref, reporterName }) => ({ question, ref, reporterName }),
+    );
+  }
+
+  /** The ids among `questionIds` of the workspace's open questions that sit on a Needs you item. */
+  static openAmong(props: {
+    questions: ReadonlyMap<string, AgentQuestionRecord>;
+    reporters: ReadonlyMap<string, { workspaceId: string }>;
+    workspaceId: string;
+    questionIds: readonly string[];
+  }): Set<string> {
+    return new Set(
+      props.questionIds.filter((id) => {
+        const question = props.questions.get(id);
+        return (
+          question?.status === 'open' &&
+          question.needsYouItemId !== null &&
+          props.reporters.get(question.principalId)?.workspaceId ===
+            props.workspaceId
+        );
+      }),
     );
   }
 }

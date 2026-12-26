@@ -152,6 +152,15 @@ describe('HttpNeedsYou answer refused', () => {
     expect(error).toBeInstanceOf(MissionControlError);
     expect(error).toMatchObject({ status: 409, code: 'CONFLICT' });
   });
+
+  it('treats a refusal for want of a workspace as a refusal, not a closed question', async () => {
+    const error = await Answering.refusal(() =>
+      Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+    );
+
+    expect(error).toBeInstanceOf(MissionControlError);
+    expect(error).toMatchObject({ status: 409, code: 'NO_ACTIVE_WORKSPACE' });
+  });
 });
 
 const question = SampleNeedsYouItems.open({

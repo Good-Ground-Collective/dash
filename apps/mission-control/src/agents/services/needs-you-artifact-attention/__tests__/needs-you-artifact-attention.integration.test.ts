@@ -209,7 +209,7 @@ describe.skipIf(databaseUrl === null)(
         id: card?.id ?? '',
       });
 
-      expect(stranger).toEqual({ outcome: 'notYours' });
+      expect(stranger).toEqual({ outcome: 'notFound' });
       expect(owner).toEqual({
         outcome: 'closed',
         item: { ...card, resolvedAt: expect.stringMatching(/Z$/) },

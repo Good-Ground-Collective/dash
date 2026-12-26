@@ -6,6 +6,7 @@ import {
   ArtifactCommentsHarness,
   type CommentsResponse,
 } from '#src/artifacts/exposures/artifact-comments-routes/__tests__/support/artifact-comments-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const listSchema = z.object({
   artifacts: z.array(z.object({ artifactId: z.string() })),
@@ -13,12 +14,9 @@ const listSchema = z.object({
 
 let served: ArtifactCommentsHarness;
 let commentId: string;
-/** The rows the harness's memberships are read from, taken before a request can have Better Auth's memory adapter replace the table. */
-let members: ArtifactCommentsHarness['accounts']['tables']['workspaceMember'];
 
 beforeEach(async () => {
   served = await ArtifactCommentsHarness.start();
-  members = served.accounts.tables.workspaceMember;
   await served.artifacts.markAccepted({
     versionId: ArtifactFixtures.envelope(1),
   });
@@ -123,10 +121,10 @@ describe('the artifact routes refuse', () => {
   });
 
   it('a session naming a workspace the person has left with 409', async () => {
-    members.splice(
-      members.findIndex(({ userId }) => userId === served.linusId),
-      1,
-    );
+    served.accounts.workspaces.removeMember({
+      userId: served.linusId,
+      workspaceId: foundingWorkspaceId,
+    });
 
     const responses = await ArtifactRequests.all({
       cookie: served.colleagueCookie,

@@ -26,11 +26,11 @@ export class ArtifactQuestionLinks {
     return rows.map(({ questionId }) => questionId);
   }
 
-  /** The id of the newest open question the artifact is attached to among those asked by accounts `readerUserId` owns, who alone may read them, or null when there is none. */
+  /** The id of the newest open question the artifact is attached to among those asked by accounts of `workspaceId`, whose members may read them, or null when there is none. */
   static async openQuestionOf(props: {
     executor: DatabaseExecutor;
     artifactId: string;
-    readerUserId: string;
+    workspaceId: string;
   }): Promise<string | null> {
     const [row] = await props.executor
       .select({ questionId: agentQuestionTable.id })
@@ -45,7 +45,7 @@ export class ArtifactQuestionLinks {
       )
       .where(
         and(
-          eq(serviceProfileTable.ownerUserId, props.readerUserId),
+          eq(serviceProfileTable.workspaceId, props.workspaceId),
           eq(artifactQuestionTable.artifactId, props.artifactId),
           eq(agentQuestionTable.status, 'open'),
         ),

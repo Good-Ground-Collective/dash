@@ -1,3 +1,4 @@
+import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import type { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
@@ -23,6 +24,7 @@ export interface TaskWorld {
   benchSettings: TaskBenchSettingsRepository;
   benchSlots: BenchSlotRepository;
   claudeTokens: TaskClaudeTokens;
+  starters: SessionStarters;
   /** Who saved the bench's settings last, or `null` once their account is deleted. */
   benchSettingsSavedBy(benchId: string): Promise<string | null>;
   /** Puts the bench in a workspace other than the founding one, as if it had been paired there. */

@@ -8,10 +8,10 @@ import {
   NeedsYouEvent,
   type NeedsYouLiveEvent,
 } from '#src/agents/contracts/needs-you-event.ts';
+import { ActionRecipients } from '#src/agents/definitions/action-recipients/action-recipients.ts';
 import {
   NeedsYouItemAskedError,
   NeedsYouItemNotFoundError,
-  NeedsYouItemNotYoursError,
 } from '#src/agents/errors.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -24,7 +24,7 @@ const publishingNeedsYouDismissalPropsSchema = z.object({
 });
 
 export interface NeedsYouDismissal {
-  /** Clears an agent item of the member's workspace for the person whose service account reported the session, and answers it. A lost agent's item, the one the Agents page offers Dismiss on and Needs you does not count, is resolved for good as `dismissed`. A request the agent is waiting on (`needs_input`) is not resolved and no answer reaches the agent: it stays open on the bench and is only cleared from the owner's Needs you, on every device, unless a mailbox question is open on it, which stays listed. Dismissing an item already resolved or cleared answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it clears the item, which for a dismissed request carries `resolvedAt` `null` and means it left the owner's Needs you. Rejects with `NeedsYouItemNotFoundError` for an id that is neither an agent item nor an artifact to look at card of `workspaceId`, `NeedsYouItemNotYoursError` for anyone but the owner, and `NeedsYouItemAskedError` for a request with an open mailbox question. An id that is an artifact to look at card closes that card for the person it is for instead, and answers it with `resolvedAt` set, closed already or not; it rejects with `NeedsYouItemNotYoursError` for anyone else. */
+  /** Lets any member of a workspace clear any agent item in it, including an item of a colleague's agent, and answers the item. A lost agent's item, the one the Agents page offers Dismiss on and Needs you does not count, is resolved for everyone as `dismissed`. A request the agent is waiting on (`needs_input`) is not resolved and no answer reaches the agent: it stays open on the bench and is only cleared from the Needs you of the member and of the agent's owner, on every device, unless a mailbox question is open on it, which stays listed. Dismissing an item already resolved or cleared answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the agent's owner, and to the member when that is someone else, when it clears the item, which for a dismissed request carries `resolvedAt` `null` and means it left their Needs you. Rejects with `NeedsYouItemNotFoundError` for an id that is neither an agent item of `workspaceId` nor an artifact to look at card there for the member, and `NeedsYouItemAskedError` for a request with an open mailbox question. An id that is the member's artifact to look at card closes it instead, and answers it with `resolvedAt` set, closed already or not. */
   dismiss(props: {
     id: string;
     userId: string;
@@ -58,18 +58,27 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     }
 
     const principal = await this.principals.find({ id: item.reportedBy });
-    if (principal?.ownerUserId !== props.userId) {
-      throw new NeedsYouItemNotYoursError();
-    }
+    const recipients = ActionRecipients.of({
+      ownerUserId: principal?.ownerUserId,
+      actorUserId: props.userId,
+    });
     if (item.kind === 'needs_input') {
-      return this.dismissRequest({ ...props, item });
+      return this.dismissRequest({
+        item,
+        recipients,
+        workspaceId: props.workspaceId,
+      });
     }
 
     const [dismissed] = await this.items.dismissStopped({ id: item.id });
     if (dismissed === undefined) {
       return item;
     }
-    this.announce({ ...props, item: dismissed });
+    this.announce({
+      item: dismissed,
+      recipients,
+      workspaceId: props.workspaceId,
+    });
     return dismissed;
   }
 
@@ -82,46 +91,52 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     if (dismissal.outcome === 'notFound') {
       throw new NeedsYouItemNotFoundError();
     }
-    if (dismissal.outcome === 'notYours') {
-      throw new NeedsYouItemNotYoursError();
-    }
     if (dismissal.outcome === 'closed') {
-      this.announce({ ...props, item: dismissal.item });
+      this.announce({
+        item: dismissal.item,
+        recipients: [props.userId],
+        workspaceId: props.workspaceId,
+      });
     }
     return dismissal.item;
   }
 
   private async dismissRequest(props: {
     item: AgentNeedsYouItem;
-    userId: string;
+    recipients: string[];
     workspaceId: string;
   }): Promise<AgentNeedsYouItem> {
-    const { item, userId, workspaceId } = props;
+    const { item, recipients, workspaceId } = props;
     if (item.resolvedAt !== null) {
       return item;
     }
-    const outcome = await this.items.dismissFor({ id: item.id, userId });
+    const outcome = await this.items.dismissFor({
+      id: item.id,
+      userIds: recipients,
+    });
     if (outcome === 'asked') {
       throw new NeedsYouItemAskedError();
     }
     if (outcome === 'recorded') {
-      this.announce({ item, userId, workspaceId });
+      this.announce({ item, recipients, workspaceId });
     }
     return item;
   }
 
   private announce(props: {
     item: AgentNeedsYouItem | ArtifactToLookAtNeedsYouItem;
-    userId: string;
+    recipients: string[];
     workspaceId: string;
   }): void {
-    this.liveEvents.publish(
-      NeedsYouEvent.of({
-        type: 'needs-you.resolved',
-        userId: props.userId,
-        workspaceId: props.workspaceId,
-        item: props.item,
-      }),
-    );
+    for (const userId of props.recipients) {
+      this.liveEvents.publish(
+        NeedsYouEvent.of({
+          type: 'needs-you.resolved',
+          userId,
+          workspaceId: props.workspaceId,
+          item: props.item,
+        }),
+      );
+    }
   }
 }

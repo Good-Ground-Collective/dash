@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
+import { AnswerRefusalCases } from '#lib/needs-you/__tests__/support/cases/answer-refusal-cases.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { Wire } from '#lib/needs-you/__tests__/support/wire.ts';
@@ -347,3 +348,5 @@ describe('LiveNeedsYou events of an unknown kind', () => {
     );
   });
 });
+
+AnswerRefusalCases.define();

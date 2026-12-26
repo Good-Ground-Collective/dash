@@ -3,7 +3,7 @@ import { pgTable, primaryKey, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
-/** One row for each item a person cleared from their own Needs you without it being answered. The item stays open for the agent; the person's listing leaves it out, on every device. The row hangs off the person and the item, and goes with either. A later request from the same session is a new item and is not affected. */
+/** One row for each item cleared from a person's Needs you without it being answered, whether they cleared it or a colleague did for the agent's owner. The item stays open for the agent; the person's listing leaves it out, on every device. The row hangs off the person and the item, and goes with either. A later request from the same session is a new item and is not affected. */
 export const needsYouItemDismissalTable = pgTable(
   'needs_you_item_dismissal',
   {

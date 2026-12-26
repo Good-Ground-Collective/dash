@@ -1,3 +1,4 @@
+import type { PersonName } from '#src/auth/contracts/person-name.ts';
 import type { MissionNoteMarkRecord } from '#src/memory/contracts/mission-note-mark.ts';
 import type { MissionNoteRecord } from '#src/memory/contracts/mission-note.ts';
 import {
@@ -8,10 +9,11 @@ import { MissionMemoryNotes } from '#src/memory/services/mission-recall/mission-
 
 /** Turns stored notes into what the objective page reads. */
 export class ObjectiveNoteViews {
-  /** One `mission-memory` note per record of `records`, in their order, each with the note that replaced it, found among `records`, and whether it is new against `mark`. A decision or problem carries `replaces` when another of `records` was replaced by it. */
+  /** One `mission-memory` note per record of `records`, in their order, each with the note that replaced it, found among `records`, and whether it is new against `mark`, and for an `owner` author who of `people` answered. A decision or problem carries `replaces` when another of `records` was replaced by it. */
   static of(props: {
     records: MissionNoteRecord[];
     mark: MissionNoteMarkRecord | null;
+    people: ReadonlyMap<string, PersonName>;
   }): ObjectiveNote[] {
     const byId = new Map(props.records.map((record) => [record.id, record]));
 
@@ -26,10 +28,20 @@ export class ObjectiveNoteViews {
             records: props.records,
           }),
         }),
+        answeredBy: ObjectiveNoteViews.answeredBy({
+          record,
+          people: props.people,
+        }),
         replacedBy:
           replacing === undefined
             ? null
-            : MissionMemoryNotes.note({ record: replacing }),
+            : {
+                ...MissionMemoryNotes.note({ record: replacing }),
+                answeredBy: ObjectiveNoteViews.answeredBy({
+                  record: replacing,
+                  people: props.people,
+                }),
+              },
         isNew: ObjectiveNoteViews.isNew({ record, mark: props.mark }),
       });
     });
@@ -48,6 +60,16 @@ export class ObjectiveNoteViews {
       record.receivedAt >= mark.resumedAt &&
       (mark.seenAt === null || record.receivedAt > mark.seenAt)
     );
+  }
+
+  private static answeredBy(props: {
+    record: MissionNoteRecord;
+    people: ReadonlyMap<string, PersonName>;
+  }): PersonName | null {
+    const { author, ownerUserId } = props.record;
+    return author.kind !== 'owner' || ownerUserId === null
+      ? null
+      : (props.people.get(ownerUserId) ?? null);
   }
 
   private static replaces(props: {

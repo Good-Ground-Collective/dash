@@ -107,9 +107,12 @@ export class DrizzleNeedsYouItemArtifactCards implements NeedsYouItemArtifactCar
     workspaceId: string;
   }): Promise<ArtifactCardDismissal> {
     const found = await this.find(props.id);
-    if (found?.workspaceId !== props.workspaceId)
+    if (
+      found?.workspaceId !== props.workspaceId ||
+      found.ownerUserId !== props.userId
+    ) {
       return { outcome: 'notFound' };
-    if (found.ownerUserId !== props.userId) return { outcome: 'notYours' };
+    }
 
     const [closed] = await this.database.orm
       .update(needsYouItemTable)

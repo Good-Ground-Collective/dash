@@ -5,7 +5,7 @@ import type {
   NeedsYouItem,
   needsYouItemsSchema,
 } from '#src/agents/contracts/needs-you-item.ts';
-import type { questionClosedResponseSchema } from '#src/questions/errors.ts';
+import type { questionClosedResponseSchema } from '#src/questions/contracts/answer-responses/answer-responses.ts';
 
 /** One Needs you item the iOS app must decode, under the fixture file name it is written to. */
 export type ItemScenario = { name: string; item: NeedsYouItem };
