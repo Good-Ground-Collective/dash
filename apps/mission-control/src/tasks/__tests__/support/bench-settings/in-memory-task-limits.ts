@@ -69,6 +69,6 @@ export class InMemoryTaskLimits implements TaskLimitRepository {
   private async limitsOf(task: Task): Promise<TaskBenchLimits> {
     return task.benchId === null
       ? { ...defaultTaskBenchLimits }
-      : this.benchSettings.get(task.ownerUserId, task.benchId);
+      : this.benchSettings.get(task.benchId);
   }
 }

@@ -89,7 +89,7 @@ describe('task services with one bench id in two workspaces', () => {
     const listed = await Promise.all(
       [foundingWorkspaceId, otherWorkspaceId].map((workspaceId) =>
         services.picker.list({
-          ownerUserId: missionFixtureIds.ada,
+          userId: missionFixtureIds.ada,
           workspaceId,
         }),
       ),

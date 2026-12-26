@@ -15,7 +15,7 @@ import { taskImageMediaTypes } from '#src/tasks/images/definitions/task-image-li
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 /**
- * An image the owner sent for one of their tasks, named by the sha256 of its bytes. The bytes live in the object store under `object_key`, which the owner's tasks share, so the same image sent for two tasks is one object with a row for each. A row is deleted with its task or its owner; the object is deleted by the service that removes a task's images, which leaves it when another row still names it.
+ * An image sent for a task, stored under the task's starter in `owner_user_id` whoever uploaded it, named by the sha256 of its bytes. The bytes live in the object store under `object_key`, which that starter's tasks share, so the same image sent for two tasks is one object with a row for each. A row is deleted with its task or its starter; the object is deleted by the service that removes a task's images, which leaves it when another row still names it.
  */
 export const taskImageTable = pgTable(
   'task_image',

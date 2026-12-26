@@ -40,3 +40,41 @@ describe('TasksLiveEvents.threadUpdatedFor', () => {
     expect(event.schema.safeParse(ThreadUpdates.for(null)).success).toBe(false);
   });
 });
+
+describe.each([
+  [
+    'updatedIn',
+    'task.updated',
+    TasksLiveEvents.updatedIn,
+    { taskId: '10000000-0000-4000-8000-000000000001', state: 'running' },
+  ],
+  [
+    'threadChangedIn',
+    'task.thread-updated',
+    TasksLiveEvents.threadChangedIn,
+    { status: 'open', objectiveId: null },
+  ],
+])('TasksLiveEvents.%s', (_method, name, definitionFor, fields) => {
+  const otherId = '20000000-0000-4000-8000-000000000002';
+
+  it('keeps the event name, and accepts the open thread and no other', () => {
+    let open = threadId;
+    const event = definitionFor(() => open);
+    const heard = () => event.schema.safeParse({ ...fields, threadId }).success;
+
+    expect(event.name).toBe(name);
+    expect(heard()).toBe(true);
+
+    open = otherId;
+
+    expect(heard()).toBe(false);
+  });
+
+  it('accepts any thread while the page has none loaded', () => {
+    const event = definitionFor(() => null);
+
+    expect(
+      event.schema.safeParse({ ...fields, threadId: otherId }).success,
+    ).toBe(true);
+  });
+});

@@ -18,7 +18,6 @@ import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/b
 import type { ObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
-import { StartedWork } from '#src/tasks/services/started-work/started-work.ts';
 import {
   StoredTaskCancellation,
   type TaskCancellation,
@@ -31,6 +30,16 @@ import {
   AgentTaskRouting,
   type TaskRouting,
 } from '#src/tasks/services/task-routing/task-routing.ts';
+import {
+  type TaskStarterPresence,
+  WorkspaceTaskStarterPresence,
+} from '#src/tasks/services/task-starter-presence/task-starter-presence.ts';
+import {
+  StoredThreadAccess,
+  type ThreadAccess,
+} from '#src/tasks/services/thread-access/thread-access.ts';
+import type { SignedInViewer } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const ownedTaskQueuePropsSchema = z.object({
   benches: z.custom<OwnedTaskBenches>(),
@@ -40,14 +49,15 @@ const ownedTaskQueuePropsSchema = z.object({
   objectives: z.custom<ObjectiveLinks>(),
   capabilities: z.custom<BenchCapabilities>(),
   agents: z.custom<AgentProfileLookup>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 const threadTitleMax = 200;
 
 export interface TaskQueue {
-  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench the person did not pair in the workspace, with `TaskNoBenchError` when there is no bench to use, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. */
+  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. */
   create(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     kind?: TaskKind | undefined;
     question: string;
@@ -56,15 +66,16 @@ export interface TaskQueue {
     agentId?: string | undefined;
   }): Promise<{ thread: ResearchThread; task: Task }>;
   /**
-   * Queues another question in the person's thread, following the thread's latest `done` task, and
-   * reopens the thread when it was answered. It runs as the agent of the thread's most recently
-   * queued task, whatever its state, unless `agentId` names another or is `null` to run as the
-   * person. Rejects with `ThreadNotFoundError` for a thread that is not the person's in the
-   * workspace, and as `create` does for the bench. Rejects with `ThreadIsMissionError` for a
-   * mission's thread.
+   * Queues another question in a thread of the workspace, following the thread's latest `done`
+   * task, and reopens the thread when it was answered. The thread's starter stays the task's owner,
+   * whose Claude token the run draws on, and the person asking is its author. It runs as the agent
+   * of the thread's most recently queued task, whatever its state, unless `agentId` names another or
+   * is `null` to run as the starter. Rejects with `ThreadNotFoundError` for a thread that is not of
+   * the workspace, with `ThreadIsMissionError` for a mission's thread, with `TaskStarterLeftError`
+   * when someone else asks after the starter left, and as `create` does for the bench.
    */
   followUp(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
     question: string;
@@ -73,30 +84,31 @@ export interface TaskQueue {
   }): Promise<Task>;
   /**
    * Queues the question of a `failed` or `cancelled` task again in its thread, with the same
-   * parent, to `benchId`, else the task's bench, else the person's default bench. It keeps the
-   * task's agent when `agentId` is left out. An `agentId`, or `null` to run as the person, replaces
-   * the agent and is routed as a new task is. Rejects with `TaskNotFoundError` for a task that is
-   * not the person's in the workspace and with `TaskNotRetryableError` for any other state. Rejects
-   * with `TaskIsMissionError` for a mission.
+   * parent, to `benchId`, else the task's bench, else the person's default bench. The task's starter
+   * stays its owner and the person asking is the new one's author. It keeps the task's agent when
+   * `agentId` is left out. An `agentId`, or `null` to run as the starter, replaces the agent and is
+   * routed as a new task is. Rejects with `TaskNotFoundError` for a task that is not of the
+   * workspace, with `TaskNotRetryableError` for any other state, with `TaskIsMissionError` for a
+   * mission, and with `TaskStarterLeftError` when someone else asks after the starter left.
    */
   retry(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     taskId: string;
     benchId?: string | undefined;
     agentId?: string | null | undefined;
   }): Promise<Task>;
-  /** Cancels a `queued` task, or a `resumable` chat, at once. A `running` or `waiting_on_you` task is asked to stop: its bench hears so on its next renewal. Rejects with `TaskNotFoundError` for a task that is not the person's and with `TaskAlreadyEndedError` for one that ended. */
-  cancel(props: { ownerUserId: string; taskId: string }): Promise<Task>;
-  /** Closes the person's thread as answered. Rejects with `ThreadNotFoundError` for a thread that is not the person's in the workspace. */
+  /** Cancels a `queued` task, or a `resumable` chat, at once. A `running` or `waiting_on_you` task is asked to stop: its bench hears so on its next renewal. It takes the tasks `StoppableTaskLookup` gives the person, and rejects with `TaskNotFoundError` for any other and with `TaskAlreadyEndedError` for one that ended. */
+  cancel(props: SignedInViewer & { taskId: string }): Promise<Task>;
+  /** Closes a thread of the workspace as answered. Rejects with `ThreadNotFoundError` for a thread that is not of the workspace. */
   markAnswered(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
   }): Promise<ResearchThread>;
 }
 
-/** The person's side of the research queue. Every call but `cancel` is scoped to the person and their workspace: another one's bench, thread or task is "not found", never "forbidden". */
+/** A member's side of the research queue. Every call but `cancel` is scoped to their active workspace: another one's bench, thread or task is "not found", never "forbidden". */
 export class OwnedTaskQueue implements TaskQueue {
   private readonly routing: TaskRouting;
   private readonly succession: TaskAgentSuccession;
@@ -106,6 +118,8 @@ export class OwnedTaskQueue implements TaskQueue {
   private readonly announcements: TaskAnnouncements;
   private readonly objectives: ObjectiveLinks;
   private readonly capabilities: BenchCapabilities;
+  private readonly starter: TaskStarterPresence;
+  private readonly access: ThreadAccess;
 
   constructor(props: z.input<typeof ownedTaskQueuePropsSchema>) {
     const parsed = ownedTaskQueuePropsSchema.parse(props);
@@ -117,10 +131,12 @@ export class OwnedTaskQueue implements TaskQueue {
     this.announcements = parsed.announcements;
     this.objectives = parsed.objectives;
     this.capabilities = parsed.capabilities;
+    this.starter = new WorkspaceTaskStarterPresence(parsed);
+    this.access = new StoredThreadAccess(parsed);
   }
 
   async create(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     kind?: TaskKind | undefined;
     question: string;
@@ -152,7 +168,7 @@ export class OwnedTaskQueue implements TaskQueue {
     const thread = await this.threads.insert({
       thread: {
         workspaceId: props.workspaceId,
-        ownerUserId: props.ownerUserId,
+        ownerUserId: props.userId,
         title: question.slice(0, threadTitleMax).trim(),
         scopeKind: objective?.scopeKind ?? null,
         scopeId: objective?.scopeId ?? null,
@@ -166,7 +182,7 @@ export class OwnedTaskQueue implements TaskQueue {
       threadId: thread.id,
       parentTaskId: null,
       origin: 'new',
-      ownerUserId: props.ownerUserId,
+      ownerUserId: props.userId,
       benchId: bench.id,
       benchName: bench.name,
       agentId,
@@ -181,7 +197,7 @@ export class OwnedTaskQueue implements TaskQueue {
   }
 
   async followUp(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
     question: string;
@@ -189,11 +205,16 @@ export class OwnedTaskQueue implements TaskQueue {
     agentId?: string | null | undefined;
   }): Promise<Task> {
     const question = taskQuestionSchema.parse(props.question);
-    const thread = await this.ownedThread(props);
+    const thread = await this.access.require(props);
     const earlier = await this.tasks.listForThread(thread.id);
     if (earlier.some((task) => task.mission !== null)) {
       throw new ThreadIsMissionError({ threadId: thread.id });
     }
+    await this.starter.require({
+      starterUserId: thread.ownerUserId,
+      askingUserId: props.userId,
+      workspaceId: thread.workspaceId,
+    });
     const parent = await this.tasks.latestDone(thread.id);
     const { bench, agentId } = await this.routing.route({
       ...props,
@@ -205,13 +226,14 @@ export class OwnedTaskQueue implements TaskQueue {
     const links = await this.tasks.firstLinksForThread(thread.id);
     const now = new Date();
 
-    await this.reopen({ thread, now });
+    await this.access.reopen({ thread, now });
     const task = await this.tasks.insert({
       workspaceId: props.workspaceId,
       threadId: thread.id,
       parentTaskId: parent?.id ?? null,
       origin: 'follow_up',
-      ownerUserId: props.ownerUserId,
+      ownerUserId: thread.ownerUserId,
+      authorUserId: props.userId,
       benchId: bench.id,
       benchName: bench.name,
       agentId,
@@ -226,16 +248,13 @@ export class OwnedTaskQueue implements TaskQueue {
   }
 
   async retry(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     taskId: string;
     benchId?: string | undefined;
     agentId?: string | null | undefined;
   }): Promise<Task> {
-    const failed = StartedWork.by(
-      props.ownerUserId,
-      await this.tasks.find(props),
-    );
+    const failed = await this.tasks.find(props);
     if (failed === null) {
       throw new TaskNotFoundError({ taskId: props.taskId });
     }
@@ -246,26 +265,31 @@ export class OwnedTaskQueue implements TaskQueue {
       throw new TaskIsMissionError({ taskId: props.taskId });
     }
 
-    const thread = await this.ownedThread({
-      ownerUserId: props.ownerUserId,
+    const thread = await this.access.require({
       workspaceId: props.workspaceId,
       threadId: failed.threadId,
     });
+    await this.starter.require({
+      starterUserId: failed.ownerUserId,
+      askingUserId: props.userId,
+      workspaceId: failed.workspaceId,
+    });
     const { bench, agentId } = await this.routing.route({
-      ownerUserId: props.ownerUserId,
+      userId: props.userId,
       workspaceId: props.workspaceId,
       benchId: props.benchId,
       ...this.succession.forRetry({ failed, agentId: props.agentId }),
     });
     const now = new Date();
 
-    await this.reopen({ thread, now });
+    await this.access.reopen({ thread, now });
     const task = await this.tasks.insert({
       workspaceId: props.workspaceId,
       threadId: thread.id,
       parentTaskId: failed.parentTaskId,
       origin: 'retry',
-      ownerUserId: props.ownerUserId,
+      ownerUserId: failed.ownerUserId,
+      authorUserId: props.userId,
       benchId: bench.id,
       benchName: bench.name,
       agentId,
@@ -279,20 +303,20 @@ export class OwnedTaskQueue implements TaskQueue {
     return task;
   }
 
-  async cancel(props: { ownerUserId: string; taskId: string }): Promise<Task> {
+  async cancel(props: SignedInViewer & { taskId: string }): Promise<Task> {
     return this.cancellation.cancel(props);
   }
 
   async markAnswered(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
   }): Promise<ResearchThread> {
     const now = new Date();
-    const owned = await this.ownedThread(props);
+    const found = await this.access.require(props);
     const thread = await this.threads.setStatus({
-      workspaceId: owned.workspaceId,
-      threadId: owned.id,
+      workspaceId: found.workspaceId,
+      threadId: found.id,
       status: 'answered',
       now,
     });
@@ -305,34 +329,5 @@ export class OwnedTaskQueue implements TaskQueue {
       await this.announcements.announceThread({ task: latest, thread });
     }
     return thread;
-  }
-
-  private async ownedThread(props: {
-    ownerUserId: string;
-    workspaceId: string;
-    threadId: string;
-  }): Promise<ResearchThread> {
-    const thread = StartedWork.by(
-      props.ownerUserId,
-      await this.threads.find(props),
-    );
-    if (thread === null) {
-      throw new ThreadNotFoundError({ threadId: props.threadId });
-    }
-    return thread;
-  }
-
-  private async reopen(props: {
-    thread: ResearchThread;
-    now: Date;
-  }): Promise<void> {
-    if (props.thread.status === 'answered') {
-      await this.threads.setStatus({
-        workspaceId: props.thread.workspaceId,
-        threadId: props.thread.id,
-        status: 'open',
-        now: props.now,
-      });
-    }
   }
 }

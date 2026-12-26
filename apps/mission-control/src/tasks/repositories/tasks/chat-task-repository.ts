@@ -1,6 +1,17 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskCancelProps } from '#src/tasks/contracts/task-operations.ts';
@@ -53,9 +64,9 @@ export interface ChatTaskRepository {
   }): Promise<Task | null>;
   /** The bench's chats that have not ended, in any open state, oldest first. A `resumable` chat is listed though no bench holds it, so the bench can tell the owner has not closed it. */
   openForBench(benchId: string): Promise<Task[]>;
-  /** The owner's open tasks that ran under the harness session, oldest first. */
+  /** The open tasks that ran under the harness session on a bench `benchOwnerUserId` paired, whoever started them, oldest first. */
   openForSession(props: {
-    ownerUserId: string;
+    benchOwnerUserId: string;
     sessionId: string;
   }): Promise<Task[]>;
 }
@@ -214,15 +225,19 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
   }
 
   async openForSession(props: {
-    ownerUserId: string;
+    benchOwnerUserId: string;
     sessionId: string;
   }): Promise<Task[]> {
     const rows = await this.database.orm
-      .select()
+      .select(getTableColumns(taskTable))
       .from(taskTable)
+      .innerJoin(
+        serviceProfileTable,
+        eq(serviceProfileTable.principalId, taskTable.serviceProfileId),
+      )
       .where(
         and(
-          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(serviceProfileTable.ownerUserId, props.benchOwnerUserId),
           eq(taskTable.sessionId, props.sessionId),
           inArray(taskTable.state, openTaskStates),
         ),

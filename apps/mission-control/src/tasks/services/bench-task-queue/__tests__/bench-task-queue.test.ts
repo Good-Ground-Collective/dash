@@ -235,7 +235,7 @@ describe('LeasedBenchTaskQueue agent tasks', () => {
     const agentId = services.agents.add({});
     await services.world.claudeTokens.lend({ agentId });
     const { task } = await services.queue.create({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       question: 'As the researcher?',
       benchId: bench,

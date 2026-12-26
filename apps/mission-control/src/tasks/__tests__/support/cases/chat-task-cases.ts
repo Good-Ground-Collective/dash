@@ -27,11 +27,14 @@ export class ChatTaskCases {
 
   private static async resumableChat(
     world: TaskWorld,
-    resumableAt = TaskFixtures.after(10),
+    changes: { resumableAt?: Date; ownerUserId?: string } = {},
   ): Promise<Task> {
+    const { resumableAt = TaskFixtures.after(10), ownerUserId = taskIds.ada } =
+      changes;
     const chat = await TaskQueueing.claimed(world, {
       now: TaskFixtures.after(1),
       kind: 'chat',
+      ownerUserId,
     });
     const result = await world.tasks.applyUpdate({
       taskId: chat.id,
@@ -209,14 +212,12 @@ export class ChatTaskCases {
     world: () => TaskWorld,
   ): void {
     it('lists and closes as done only the chats that became resumable before the cutoff', async () => {
-      const old = await ChatTaskCases.resumableChat(
-        world(),
-        TaskFixtures.after(10),
-      );
-      const recent = await ChatTaskCases.resumableChat(
-        world(),
-        TaskFixtures.after(500),
-      );
+      const old = await ChatTaskCases.resumableChat(world(), {
+        resumableAt: TaskFixtures.after(10),
+      });
+      const recent = await ChatTaskCases.resumableChat(world(), {
+        resumableAt: TaskFixtures.after(500),
+      });
       const cutoff = TaskFixtures.after(100);
 
       const listed = await world().chatTasks.resumableBefore(cutoff);
@@ -272,7 +273,7 @@ export class ChatTaskCases {
   }
 
   private static findsOpenTasksOfASession(world: () => TaskWorld): void {
-    it("finds the owner's open tasks that ran under a session, and no one else's or ended ones", async () => {
+    it('finds the open tasks that ran under a session on the benches a person paired, and no ended ones', async () => {
       const chat = await ChatTaskCases.resumableChat(world());
       const ended = await TaskQueueing.claimed(world(), {
         now: TaskFixtures.after(2),
@@ -287,17 +288,27 @@ export class ChatTaskCases {
       });
 
       const found = await world().chatTasks.openForSession({
-        ownerUserId: taskIds.ada,
+        benchOwnerUserId: taskIds.ada,
         sessionId: 'session-1',
       });
 
       expect(found.map((task) => task.id)).toEqual([chat.id]);
-      expect(
-        await world().chatTasks.openForSession({
-          ownerUserId: taskIds.grace,
+    });
+
+    it('goes by who paired the bench, not by who started the task', async () => {
+      const chat = await ChatTaskCases.resumableChat(world(), {
+        ownerUserId: taskIds.grace,
+      });
+      const sessionOf = (benchOwnerUserId: string) =>
+        world().chatTasks.openForSession({
+          benchOwnerUserId,
           sessionId: 'session-1',
-        }),
-      ).toEqual([]);
+        });
+
+      const onAdasBench = await sessionOf(taskIds.ada);
+
+      expect(onAdasBench.map((task) => task.id)).toEqual([chat.id]);
+      await expect(sessionOf(taskIds.grace)).resolves.toEqual([]);
     });
   }
 

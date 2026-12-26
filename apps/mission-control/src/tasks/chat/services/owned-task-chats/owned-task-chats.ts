@@ -12,7 +12,6 @@ import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-cha
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
-import { StartedWork } from '#src/tasks/services/started-work/started-work.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskChatEvents } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
@@ -20,21 +19,28 @@ import type {
   TaskOpenQuestion,
   TaskQuestions,
 } from '#src/tasks/chat/services/task-questions/task-questions.ts';
+import {
+  type TaskStarterPresence,
+  WorkspaceTaskStarterPresence,
+} from '#src/tasks/services/task-starter-presence/task-starter-presence.ts';
+import type { SignedInViewer } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const storedOwnedTaskChatsPropsSchema = z.object({
   tasks: z.custom<Pick<TaskRepository, 'find' | 'findStartedBy'>>(),
   chatTasks:
     z.custom<Pick<ChatTaskRepository, 'resume' | 'requestInterrupt'>>(),
   transcript: z.custom<Pick<TaskTranscriptRepository, 'page'>>(),
-  messages: z.custom<Pick<TaskChatMessageRepository, 'recordOwnerMessage'>>(),
+  messages: z.custom<Pick<TaskChatMessageRepository, 'recordMessage'>>(),
   announcements: z.custom<TaskAnnouncements>(),
   events: z.custom<TaskChatEvents>(),
   questions: z.custom<TaskQuestions>(),
   images: z.custom<Pick<OwnedTaskImages, 'check'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 export interface OwnedTaskChats {
-  /** Says something in the owner's chat: the line joins the transcript, and the message waits for the bench until it acknowledges it. A `resumable` chat is queued again. Rejects with `TaskNotFoundError` for a task that is not the person's in the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, and with `TaskImageRefusedError` for more than 4 images or one the person did not upload for this chat. */
+  /** Says something in a chat of the workspace: the line joins the transcript with its author, and the message waits for the bench until it acknowledges it. A `resumable` chat is queued again, to run on its starter's Claude token. Rejects with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, with `TaskStarterLeftError` when someone else writes after the starter left, and with `TaskImageRefusedError` for more than 4 images or one not uploaded for this chat. */
   send(
     props: TaskRequester & {
       taskId: string;
@@ -43,9 +49,9 @@ export interface OwnedTaskChats {
       sendNow: boolean;
     },
   ): Promise<TranscriptEntry>;
-  /** Asks the chat to stop what it is doing, once its bench next reads its messages. A chat no bench holds has nothing to stop, so the task comes back as it was. It needs no workspace, so a person can always stop their own work. Rejects as `send` does for a task that is not theirs, not a chat or ended. */
-  interrupt(props: { ownerUserId: string; taskId: string }): Promise<Task>;
-  /** The chat's lines after `afterSeq`, in order, at most `limit`. Rejects with `TaskNotFoundError` for a task that is not the person's in the workspace. */
+  /** Asks the chat to stop what it is doing, once its bench next reads its messages. A chat no bench holds has nothing to stop, so the task comes back as it was. It takes the tasks `StoppableTaskLookup` gives the person, and rejects with `TaskNotFoundError` for any other, and as `send` does for one that is not a chat or ended. */
+  interrupt(props: SignedInViewer & { taskId: string }): Promise<Task>;
+  /** The chat's lines after `afterSeq`, in order, at most `limit`. Rejects with `TaskNotFoundError` for a task that is not of the workspace. */
   transcript(
     props: TaskRequester & {
       taskId: string;
@@ -53,13 +59,13 @@ export interface OwnedTaskChats {
       limit: number;
     },
   ): Promise<TranscriptEntry[]>;
-  /** The person's task with the open questions its agent asked. Rejects with `TaskNotFoundError` for a task that is not the person's in the workspace. */
+  /** The workspace's task with the open questions its agent asked. Rejects with `TaskNotFoundError` for a task that is not of the workspace. */
   view(
     props: TaskRequester & { taskId: string },
   ): Promise<{ task: Task; openQuestions: TaskOpenQuestion[] }>;
 }
 
-/** The person's side of a chat. Every call but `interrupt` is scoped to the person and their workspace: another one's task is "not found", never "forbidden". */
+/** A member's side of a chat. Every call but `interrupt` is scoped to their active workspace: another one's task is "not found", never "forbidden". */
 export class StoredOwnedTaskChats implements OwnedTaskChats {
   private readonly tasks: Pick<TaskRepository, 'find'>;
   private readonly openChats: OpenTaskChatLookup;
@@ -68,14 +74,12 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     'resume' | 'requestInterrupt'
   >;
   private readonly lines: Pick<TaskTranscriptRepository, 'page'>;
-  private readonly messages: Pick<
-    TaskChatMessageRepository,
-    'recordOwnerMessage'
-  >;
+  private readonly messages: Pick<TaskChatMessageRepository, 'recordMessage'>;
   private readonly announcements: TaskAnnouncements;
   private readonly events: TaskChatEvents;
   private readonly questions: TaskQuestions;
   private readonly images: Pick<OwnedTaskImages, 'check'>;
+  private readonly starter: TaskStarterPresence;
 
   constructor(props: z.input<typeof storedOwnedTaskChatsPropsSchema>) {
     const parsed = storedOwnedTaskChatsPropsSchema.parse(props);
@@ -88,6 +92,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     this.events = parsed.events;
     this.questions = parsed.questions;
     this.images = parsed.images;
+    this.starter = new WorkspaceTaskStarterPresence(parsed);
   }
 
   async send(
@@ -99,15 +104,20 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     },
   ): Promise<TranscriptEntry> {
     const task = await this.openChats.find(props);
+    await this.starter.require({
+      starterUserId: task.ownerUserId,
+      askingUserId: props.userId,
+      workspaceId: task.workspaceId,
+    });
     await this.images.check({
-      ownerUserId: task.ownerUserId,
       taskId: task.id,
       imageIds: props.imageIds,
     });
     const now = new Date();
 
-    const { entry } = await this.messages.recordOwnerMessage({
+    const { entry } = await this.messages.recordMessage({
       taskId: task.id,
+      authorUserId: props.userId,
       text: props.text,
       imageIds: props.imageIds,
       sendNow: props.sendNow,
@@ -125,11 +135,8 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     return entry;
   }
 
-  async interrupt(props: {
-    ownerUserId: string;
-    taskId: string;
-  }): Promise<Task> {
-    const task = await this.openChats.findStartedBy(props);
+  async interrupt(props: SignedInViewer & { taskId: string }): Promise<Task> {
+    const task = await this.openChats.findStoppable(props);
     const interrupted = await this.chatTasks.requestInterrupt({
       workspaceId: task.workspaceId,
       taskId: task.id,
@@ -145,7 +152,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       limit: number;
     },
   ): Promise<TranscriptEntry[]> {
-    const task = await this.owned(props);
+    const task = await this.required(props);
     return this.lines.page({
       taskId: task.id,
       afterSeq: props.afterSeq,
@@ -156,17 +163,14 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
   async view(
     props: TaskRequester & { taskId: string },
   ): Promise<{ task: Task; openQuestions: TaskOpenQuestion[] }> {
-    const task = await this.owned(props);
+    const task = await this.required(props);
     return { task, openQuestions: await this.questions.openFor(task) };
   }
 
-  private async owned(
+  private async required(
     props: TaskRequester & { taskId: string },
   ): Promise<Task> {
-    const task = StartedWork.by(
-      props.ownerUserId,
-      await this.tasks.find(props),
-    );
+    const task = await this.tasks.find(props);
     if (task === null) {
       throw new TaskNotFoundError({ taskId: props.taskId });
     }

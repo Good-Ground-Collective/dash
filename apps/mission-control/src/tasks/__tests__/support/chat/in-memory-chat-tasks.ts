@@ -8,14 +8,20 @@ import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task
 
 const inMemoryChatTasksPropsSchema = z.object({
   stored: z.custom<Map<string, Task>>((value) => value instanceof Map),
+  benchOwners: z.custom<ReadonlyMap<string, string>>(
+    (value) => value instanceof Map,
+  ),
 });
 
 /** The chat side of the stored tasks in memory, with the same rules as the Postgres repository. */
 export class InMemoryChatTasks implements ChatTaskRepository {
   private readonly stored: Map<string, Task>;
+  private readonly benchOwners: ReadonlyMap<string, string>;
 
   constructor(props: z.input<typeof inMemoryChatTasksPropsSchema>) {
-    this.stored = inMemoryChatTasksPropsSchema.parse(props).stored;
+    const parsed = inMemoryChatTasksPropsSchema.parse(props);
+    this.stored = parsed.stored;
+    this.benchOwners = parsed.benchOwners;
   }
 
   async requestInterrupt(props: TaskCancelProps): Promise<Task | null> {
@@ -146,13 +152,14 @@ export class InMemoryChatTasks implements ChatTaskRepository {
   }
 
   async openForSession(props: {
-    ownerUserId: string;
+    benchOwnerUserId: string;
     sessionId: string;
   }): Promise<Task[]> {
     return [...this.stored.values()]
       .filter(
         (task) =>
-          task.ownerUserId === props.ownerUserId &&
+          task.benchId !== null &&
+          this.benchOwners.get(task.benchId) === props.benchOwnerUserId &&
           task.sessionId === props.sessionId &&
           openTaskStates.some((state) => state === task.state),
       )

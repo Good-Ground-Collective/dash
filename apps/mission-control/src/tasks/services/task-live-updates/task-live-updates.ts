@@ -18,15 +18,15 @@ const publishedTaskLiveUpdatesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** What a chat tells its owner's page while it is open. */
+/** What a chat tells the open pages of its workspace's members. */
 export interface TaskChatEvents {
-  /** Tells the task's owner that lines up to `seq` are in the transcript. Ids and the number only. */
+  /** Tells the task's workspace that lines up to `seq` are in the transcript. Ids and the number only. */
   transcriptUpdated(props: { task: Task; seq: number }): void;
-  /** Tells the task's owner, and no one else, the text the agent just wrote. Nothing is stored. */
+  /** Tells the task's workspace the text the agent just wrote. Nothing is stored. */
   textDelta(props: { task: Task; text: string }): void;
 }
 
-/** Tells the task's owner, and no one else, that a task and its thread changed. Task and thread events carry ids and states only, so a question or an answer never travels on the stream. A chat's text delta is the one exception: it carries the text the agent is writing, to the owner alone. */
+/** Tells the members of the task's workspace that a task and its thread changed. Task and thread events carry ids and states only, so a question or an answer never travels on the stream. A chat's text delta is the one exception: it carries the text the agent is writing. */
 export class PublishedTaskLiveUpdates
   implements TaskChangeListener, TaskChatEvents
 {
@@ -38,7 +38,10 @@ export class PublishedTaskLiveUpdates
   }
 
   async changed(task: Task, thread: ResearchThread): Promise<void> {
-    const audience = { kind: 'person', userId: task.ownerUserId } as const;
+    const audience = {
+      kind: 'workspace',
+      workspaceId: task.workspaceId,
+    } as const;
 
     const updated: TaskUpdatedEvent = {
       taskId: task.id,
@@ -73,7 +76,7 @@ export class PublishedTaskLiveUpdates
     };
     this.liveEvents.publish({
       type: taskTranscriptUpdatedEventType,
-      audience: { kind: 'person', userId: props.task.ownerUserId },
+      audience: { kind: 'workspace', workspaceId: props.task.workspaceId },
       data: event,
     });
   }
@@ -86,7 +89,7 @@ export class PublishedTaskLiveUpdates
     };
     this.liveEvents.publish({
       type: taskTextDeltaEventType,
-      audience: { kind: 'person', userId: props.task.ownerUserId },
+      audience: { kind: 'workspace', workspaceId: props.task.workspaceId },
       data: event,
     });
   }

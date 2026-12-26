@@ -41,12 +41,6 @@ const throughTask: TableScope = {
   parent: 'task',
 };
 
-/** A default bench will be chosen per person in each workspace, and a bench's limit will bind every member's work on it. */
-const taskSettings: TableScope = {
-  kind: 'pending',
-  owner: 'Task settings',
-};
-
 /** The scope of every table in the database's `public` schema. A new table is classed here when it is added. */
 export const tableScopes = {
   user: personal,
@@ -159,8 +153,12 @@ export const tableScopes = {
   task_chat_message: throughTask,
   task_image: throughTask,
 
-  task_settings: taskSettings,
-  task_bench_settings: taskSettings,
+  task_settings: { kind: 'workspace' },
+  task_bench_settings: {
+    kind: 'inherits',
+    through: 'bench_id',
+    parent: 'service_profile',
+  },
 
   mission_status: { kind: 'workspace' },
   mission_stop: {

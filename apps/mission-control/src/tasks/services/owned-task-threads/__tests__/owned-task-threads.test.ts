@@ -10,7 +10,7 @@ import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threa
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const asAda = {
-  ownerUserId: taskIds.ada,
+  userId: taskIds.ada,
   workspaceId: foundingWorkspaceId,
 };
 
@@ -59,22 +59,16 @@ describe('RepositoryOwnedTaskThreads', () => {
     expect(latestByThread.get(empty.id)).toBeNull();
   });
 
-  it("rejects another person's thread as not found and lists none of it", async () => {
+  it('gives a colleague the thread, and another workspace none of it', async () => {
     const { world, reads } = start();
     const task = await world.asked();
-    const asGrace = { ...asAda, ownerUserId: taskIds.grace };
+    const asGrace = { ...asAda, userId: taskIds.grace };
+    const elsewhere = { ...asAda, workspaceId: taskIds.otherWorkspace };
 
     await expect(
       reads.detail({ ...asGrace, threadId: task.threadId }),
-    ).rejects.toBeInstanceOf(ThreadNotFoundError);
-    await expect(reads.list(asGrace)).resolves.toEqual([]);
-  });
-
-  it('keeps one’s own thread of another workspace out of the list and unfound', async () => {
-    const { world, reads } = start();
-    const task = await world.asked();
-    const elsewhere = { ...asAda, workspaceId: taskIds.otherWorkspace };
-
+    ).resolves.toMatchObject({ thread: { id: task.threadId } });
+    await expect(reads.list(asGrace)).resolves.toHaveLength(1);
     await expect(
       reads.detail({ ...elsewhere, threadId: task.threadId }),
     ).rejects.toBeInstanceOf(ThreadNotFoundError);

@@ -26,8 +26,9 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
     this.transcript = parsed.transcript;
   }
 
-  async recordOwnerMessage(props: {
+  async recordMessage(props: {
     taskId: string;
+    authorUserId: string;
     text: string;
     imageIds: string[];
     sendNow: boolean;
@@ -39,6 +40,7 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
       taskId: props.taskId,
       seq: entry.seq,
       text: props.text,
+      authorUserId: props.authorUserId,
       imageIds: [...props.imageIds],
       createdAt: props.now,
       sendNow: props.sendNow,
@@ -47,7 +49,11 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
     };
     this.stored.push(message);
     return {
-      entry: { ...entry, sendNow: message.sendNow },
+      entry: {
+        ...entry,
+        author: this.transcript.authorOf(message.authorUserId),
+        sendNow: message.sendNow,
+      },
       message: structuredClone(message),
     };
   }

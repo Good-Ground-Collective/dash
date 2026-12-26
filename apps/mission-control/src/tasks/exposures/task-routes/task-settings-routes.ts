@@ -21,11 +21,12 @@ const taskSettingsRoutesPropsSchema = z.object({
 });
 
 /**
- * For the signed-in person: `GET`/`PUT /api/tasks/settings`, the default bench tasks go to, each
- * bench's task limits in minutes (5 to 480 for a task and a chat's silence, 1 to 120 for a chat's
- * idle wait) and its slots (1 to 32), and `GET /api/tasks/benches`, the benches they paired in their
- * active workspace with whether each can take a task and how full its slots are. A bench that is not one of those answers 404, and one
- * not paired for tasks answers 422 `TASK_BENCH_NOT_PAIRED`.
+ * For the signed-in person: `GET`/`PUT /api/tasks/settings`, the default bench their tasks go to in
+ * their active workspace, and each of its benches' task limits in minutes (5 to 480 for a task and a
+ * chat's silence, 1 to 120 for a chat's idle wait) and slots (1 to 32), which bind every member's
+ * work on the bench, and `GET /api/tasks/benches`, the workspace's benches with whether each can
+ * take a task and how full its slots are. A bench that is not one of those answers 404, and one not
+ * paired for tasks answers 422 `TASK_BENCH_NOT_PAIRED` as a default.
  */
 export class TaskSettingsRoutes {
   private readonly settings: OwnedTaskSettings;

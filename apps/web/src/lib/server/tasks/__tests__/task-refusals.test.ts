@@ -52,3 +52,22 @@ describe('TaskRefusals.of', () => {
     expect(refusal.status).toBe(502);
   });
 });
+
+describe('TaskRefusals.of for work whose starter left', () => {
+  it('says why it can’t run', () => {
+    const refusal = TaskRefusals.of({
+      error: new MissionControlError({
+        path: '/api/tasks',
+        status: 409,
+        code: 'TASK_STARTER_LEFT',
+      }),
+      didNot: 'retry the task',
+    });
+
+    expect(refusal).toEqual({
+      status: 409,
+      message:
+        'The person who started this is no longer in the workspace, so it can’t run.',
+    });
+  });
+});

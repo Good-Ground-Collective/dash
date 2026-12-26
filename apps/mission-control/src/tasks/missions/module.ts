@@ -216,12 +216,13 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
     });
   }
 
-  /** The owner's controls over a mission, and the sweep that stops the finished ones. */
+  /** The controls over a mission, and the sweep that stops the finished ones. */
   private static runControl(props: {
     database: Database;
     agentProfiles: Pick<AgentProfilesModule, 'tokenSelection'>;
     objectives: ObjectiveRecordReader;
     announcements: TaskAnnouncements;
+    workspaces: Pick<WorkspacesModule, 'workspaces'>;
   }) {
     const { database, announcements } = props;
     const missions = new DrizzleMissionRunControlRepository({ database });
@@ -233,6 +234,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
       controls: missions,
       chatTasks: new DrizzleChatTaskRepository({ database }),
       announcements,
+      workspaces: props.workspaces.workspaces,
     });
     return {
       controls,
