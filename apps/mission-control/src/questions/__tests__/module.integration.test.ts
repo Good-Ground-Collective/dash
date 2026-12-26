@@ -6,6 +6,7 @@ import {
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: QuestionsHarness;
 
@@ -51,7 +52,11 @@ describe('agent.answer answered in the terminal', () => {
     expect(served.eventsOf('question.closed')).toEqual([
       {
         type: 'question.closed',
-        audience: { kind: 'person', userId: served.ownerId() },
+        audience: {
+          kind: 'person',
+          userId: served.ownerId(),
+          workspaceId: foundingWorkspaceId,
+        },
         data: {
           questionId: id,
           sessionId: session,
@@ -254,7 +259,11 @@ describe('a session that ends', () => {
       expect(served.eventsOf('question.closed')).toEqual([
         {
           type: 'question.closed',
-          audience: { kind: 'person', userId: served.ownerId() },
+          audience: {
+            kind: 'person',
+            userId: served.ownerId(),
+            workspaceId: foundingWorkspaceId,
+          },
           data: {
             questionId: id,
             sessionId: session,

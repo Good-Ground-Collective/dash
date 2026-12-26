@@ -23,7 +23,8 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
  * `delivered_at` or `expired_at` is set, and only one is pending per key and session at a time.
  * `expired_at` is set when a later request finds the pending one past the expiry bound; reads
  * treat an undelivered stop past the bound as expired whether or not that has happened yet. It is deleted
- * with the service account it is addressed to or the person who asked.
+ * with the service account it is addressed to, and the account of the person who asked can't be
+ * deleted while it exists.
  *
  * `repository`, `scope_kind` and `scope_id` name the mission the request was made from, so its
  * delivery can tell an open Objective page to read the mission again.
@@ -40,7 +41,7 @@ export const missionStopTable = pgTable(
       }),
     requestedByUserId: uuid('requested_by_user_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => userTable.id, { onDelete: 'restrict' }),
     repository: text('repository').notNull().default(''),
     scopeKind: text('scope_kind', { enum: missionScopeKinds }).notNull(),
     scopeId: text('scope_id').notNull(),

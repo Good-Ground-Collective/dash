@@ -282,3 +282,50 @@ describe('OwnedBenchPairing a bench id taken after approval', () => {
     expect(harness.tables.apikey).toHaveLength(1);
   });
 });
+
+describe('OwnedBenchPairing an approver who has left the workspace', () => {
+  it('answers access_denied and creates no account or key once the approver is no longer a member', async () => {
+    const harness = new ServiceAccountHarness();
+    const ada = await harness.signIn();
+    const { userCode, deviceCode } = await harness.requestBenchCode();
+    await harness.post({
+      path: '/bench-pairing/approve',
+      cookie: ada,
+      body: { userCode, benchId: 'mac-studio' },
+    });
+    const people = harness.tables.user.length;
+    harness.tables.workspaceMember.splice(0);
+
+    const response = await harness.post({
+      path: '/bench-pairing/key',
+      cookie: ada,
+      body: keyRequestWireSchema.parse({ deviceCode }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'access_denied' });
+    expect(harness.tables.user).toHaveLength(people);
+    expect(harness.tables.apikey).toHaveLength(0);
+    expect(harness.tables.deviceCode).toHaveLength(1);
+  });
+
+  it('gives a current member the key', async () => {
+    const harness = new ServiceAccountHarness();
+    const ada = await harness.signIn();
+    const { userCode, deviceCode } = await harness.requestBenchCode();
+    await harness.post({
+      path: '/bench-pairing/approve',
+      cookie: ada,
+      body: { userCode, benchId: 'mac-studio' },
+    });
+
+    const response = await harness.post({
+      path: '/bench-pairing/key',
+      cookie: ada,
+      body: keyRequestWireSchema.parse({ deviceCode }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(harness.tables.apikey).toHaveLength(1);
+  });
+});

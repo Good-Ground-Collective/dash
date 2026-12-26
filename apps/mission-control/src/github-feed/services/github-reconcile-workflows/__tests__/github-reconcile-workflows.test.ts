@@ -225,7 +225,11 @@ describe.skipIf(databaseUrl === null)(
         expect(heard()).toEqual(
           [adaId, graceId].map((userId) => ({
             type: githubFeedSyncedEventType,
-            audience: { kind: 'person', userId },
+            audience: {
+              kind: 'person',
+              userId,
+              workspaceId: foundingWorkspaceId,
+            },
             data: { connectionId: id },
           })),
         );

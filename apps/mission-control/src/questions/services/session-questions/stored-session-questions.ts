@@ -93,12 +93,14 @@ export class StoredSessionQuestions implements SessionQuestions {
 
   announce(props: {
     ownerUserId: string;
+    workspaceId: string;
     cancelled: CancelledSessionQuestion[];
   }): void {
     for (const question of props.cancelled) {
       this.liveEvents.publish(
         QuestionClosedEvent.of({
           userId: props.ownerUserId,
+          workspaceId: props.workspaceId,
           questionId: question.questionId,
           sessionId: question.sessionId,
           needsYouItemId: question.needsYouItemId,

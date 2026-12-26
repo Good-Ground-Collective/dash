@@ -1,10 +1,12 @@
 import type { PullRequestDiff } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type {
   PullDiffRead,
   PullDiffReader,
 } from '#src/github-feed/services/pull-diff-reader/pull-diff-reader.ts';
+import { ReviewPickRequesterLeftError } from '#src/review-picks/errors.ts';
 import { InMemoryReviewPickSets } from '#src/review-picks/__tests__/support/in-memory-review-pick-sets.ts';
 import { InMemoryReviewPickSpend } from '#src/review-picks/__tests__/support/in-memory-review-pick-spend.ts';
 import { ReviewPickDiffs } from '#src/review-picks/__tests__/support/review-pick-diffs.ts';
@@ -16,6 +18,7 @@ import {
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const graceId = '00000000-0000-4000-8000-00000000000a';
@@ -32,6 +35,17 @@ const settings = {
   maxInputBytes: 120_000,
 };
 
+const fakePullDiffsPropsSchema = z.object({
+  diff: z.custom<PullRequestDiff>(),
+});
+
+const rigPropsSchema = z.object({
+  openai: z.custom<FakeOpenAi>(),
+  diff: z.custom<PullRequestDiff>().default(() => ReviewPickDiffs.twoFiles()),
+  configured: z.boolean().default(true),
+  monthlyBudgetUsd: z.number().default(10),
+});
+
 class FakePullDiffs implements PullDiffReader {
   readonly reads: {
     workspaceId: string;
@@ -42,8 +56,8 @@ class FakePullDiffs implements PullDiffReader {
 
   private readonly diff: PullRequestDiff;
 
-  constructor(diff: PullRequestDiff) {
-    this.diff = diff;
+  constructor(props: z.input<typeof fakePullDiffsPropsSchema>) {
+    this.diff = fakePullDiffsPropsSchema.parse(props).diff;
   }
 
   async read(props: {
@@ -72,32 +86,29 @@ class Rig {
   readonly spend = new InMemoryReviewPickSpend();
   readonly pickSets = new InMemoryReviewPickSets();
   readonly diffs: FakePullDiffs;
+  readonly members = new DepartableMembers();
   readonly picking: ReviewPicking;
 
-  constructor(props: {
-    openai: FakeOpenAi;
-    diff?: PullRequestDiff;
-    configured?: boolean;
-    monthlyBudgetUsd?: number;
-  }) {
-    this.diffs = new FakePullDiffs(props.diff ?? ReviewPickDiffs.twoFiles());
+  constructor(props: z.input<typeof rigPropsSchema>) {
+    const parsed = rigPropsSchema.parse(props);
+    this.diffs = new FakePullDiffs({ diff: parsed.diff });
     const picker = new OpenAiReviewPicker({
-      client: props.openai.client({ timeoutMs: 200 }),
+      client: parsed.openai.client({ timeoutMs: 200 }),
       settings,
     });
     const budget = new SpendReviewPickBudget({
       spend: this.spend,
       ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
-      settings: { monthlyBudgetUsd: props.monthlyBudgetUsd ?? 10 },
+      settings: { monthlyBudgetUsd: parsed.monthlyBudgetUsd },
       worstCaseMicroUsd: picker.worstCaseCostMicroUsd(),
     });
-    const configured = props.configured ?? true;
     this.picking = new BudgetedReviewPicking({
       diffs: this.diffs,
+      workspaces: this.members,
       pickSets: this.pickSets,
       spend: this.spend,
-      picker: configured ? picker : null,
-      budget: configured ? budget : null,
+      picker: parsed.configured ? picker : null,
+      budget: parsed.configured ? budget : null,
       maxInputBytes: settings.maxInputBytes,
     });
   }
@@ -174,6 +185,19 @@ describe('BudgetedReviewPicking judging', () => {
         maxBytes: 120_000,
       },
     ]);
+  });
+});
+
+describe('BudgetedReviewPicking for someone who left', () => {
+  it('reads no diff and makes no call once the person is no longer in the workspace', async () => {
+    const openai = new FakeOpenAi();
+    const rig = new Rig({ openai });
+    rig.members.leave({ userId: graceId, workspaceId: foundingWorkspaceId });
+
+    await expect(rig.run()).rejects.toThrow(ReviewPickRequesterLeftError);
+
+    expect(rig.diffs.reads).toEqual([]);
+    expect(openai.requests).toEqual([]);
   });
 });
 

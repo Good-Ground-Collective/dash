@@ -25,6 +25,7 @@ export interface SessionQuestions {
   /** Tells the owner each cancelled question closed, once the cancel has committed. */
   announce(props: {
     ownerUserId: string;
+    workspaceId: string;
     cancelled: CancelledSessionQuestion[];
   }): void;
 }

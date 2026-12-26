@@ -39,8 +39,8 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * runs only on a bench of that workspace; `owner_user_id` is who started the work, whose Claude token
  * its run draws on, and `author_user_id` is who asked for this task of it, which any member of the
  * workspace may do in a follow-up or a retry, or null once their account is deleted. It is deleted
- * with its thread, its owner or its workspace. So deleting the starter's account still deletes the
- * work, with colleagues' messages and follow-ups on it.
+ * with its thread or its workspace. Colleagues write on it too, so deleting a person who started
+ * work there is refused.
  *
  * A `chat` task is held only while its runner is alive. When the runner exits it becomes
  * `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot.
@@ -80,7 +80,7 @@ export const taskTable = pgTable(
     origin: text('origin', { enum: taskOrigins }).notNull(),
     ownerUserId: uuid('owner_user_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => userTable.id, { onDelete: 'restrict' }),
     serviceProfileId: uuid('service_profile_id').references(
       () => serviceProfileTable.principalId,
       { onDelete: 'set null' },

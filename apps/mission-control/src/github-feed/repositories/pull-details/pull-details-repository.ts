@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, isNotNull, or, sql } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
@@ -8,13 +8,15 @@ import {
   githubRepoTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 export interface PullDetailsRepository {
-  /** Where `userId` reads pull request `nodeId`, through an unsuspended connection of the workspace that reaches it. A connection the person made comes before anyone else's, then an owned one before a guest one, then the one synced last. `null` when none does. */
+  /** Where `userId` reads pull request `nodeId`, through an unsuspended connection of the workspace that reaches it. A connection the person made comes before anyone else's, then an owned one before a guest one, then the one synced last. A guest connection belongs to the workspace, so it keeps serving members who open a pull request after its maker has left. `skipsDepartedGuests` passes over such a connection, for a read that runs in the background. `null` when none does. */
   pullRequestFor(props: {
     workspaceId: string;
     userId: string;
     nodeId: string;
+    skipsDepartedGuests?: boolean;
   }): Promise<PullRequestTarget | null>;
 }
 
@@ -40,6 +42,7 @@ export class DrizzlePullDetailsRepository
     workspaceId: string;
     userId: string;
     nodeId: string;
+    skipsDepartedGuests?: boolean;
   }): Promise<PullRequestTarget | null> {
     const [found] = await this.database.orm
       .select({
@@ -63,7 +66,12 @@ export class DrizzlePullDetailsRepository
           eq(githubRepoTable.nodeId, githubPullRequestTable.repositoryNodeId),
         ),
       )
-      .where(DrizzlePullDetailsRepository.reachableBy(props))
+      .where(
+        and(
+          DrizzlePullDetailsRepository.reachableBy(props),
+          props.skipsDepartedGuests ? this.ownedOrMadeByAMember() : undefined,
+        ),
+      )
       .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
       .limit(1);
     return found ?? null;
@@ -104,6 +112,20 @@ export class DrizzlePullDetailsRepository
       .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
       .limit(1);
     return found ?? null;
+  }
+
+  /** Matches owned connections, read with the app's credentials, and the guest connections whose maker is still in the connection's workspace. */
+  private ownedOrMadeByAMember() {
+    const maker = this.database.orm
+      .select({ userId: workspaceMemberTable.userId })
+      .from(workspaceMemberTable)
+      .where(
+        and(
+          eq(workspaceMemberTable.workspaceId, connectionTable.workspaceId),
+          eq(workspaceMemberTable.userId, connectionTable.connectedBy),
+        ),
+      );
+    return or(eq(connectionTable.kind, 'owned'), exists(maker));
   }
 
   private static reachableBy(props: { workspaceId: string; nodeId: string }) {

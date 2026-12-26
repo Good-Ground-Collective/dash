@@ -20,7 +20,7 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  *
  * A person stores an organization once in each workspace; `workspaceId` repeats the
  * connection's workspace so the database can enforce that. `connectedBy` is who added the
- * token. `lastFour` is what the web may show of the token; the token itself never leaves
+ * token, and their account can't be deleted while it exists. `lastFour` is what the web may show of the token; the token itself never leaves
  * Mission Control. `expiresAt` is when GitHub stops accepting it, null for a token that never
  * expires.
  *
@@ -37,7 +37,7 @@ export const connectionGithubGuestCredentialTable = pgTable(
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     connectedBy: uuid('connected_by')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => userTable.id, { onDelete: 'restrict' }),
     organization: text('organization').notNull(),
     viewerLogin: text('viewer_login').notNull(),
     sealedToken: text('sealed_token').notNull(),

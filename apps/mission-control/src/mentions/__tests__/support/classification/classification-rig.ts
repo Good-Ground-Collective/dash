@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { FixedMentionBudget } from '#src/mentions/__tests__/support/classification/fixed-mention-budget.ts';
 import { ScriptedMentionClassifier } from '#src/mentions/__tests__/support/classification/scripted-mention-classifier.ts';
 import { InMemoryMentionVerdicts } from '#src/mentions/__tests__/support/classification/in-memory-mention-verdicts.ts';
@@ -11,23 +13,32 @@ import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
 import type { NewMentionSpend } from '#src/mentions/repositories/mention-spend/mention-spend-repository.ts';
 import { DecidingMentionClassification } from '#src/mentions/services/mention-classification/mention-classification.ts';
 import { CheckingMentionVerdictReview } from '#src/mentions/services/mention-verdict-review/mention-verdict-review.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const classifiedAt = new Date('2026-12-02T10:00:00.000Z');
 
+const classificationRigPropsSchema = z.object({
+  configured: z.boolean().default(true),
+});
+
 /** Mentions, verdicts and Needs you in memory, with the classifier and budget under the test's control. */
 export class ClassificationRig {
   readonly mentions = new InMemoryMentions();
-  readonly verdicts = new InMemoryMentionVerdicts({ mentions: this.mentions });
   readonly attention = new RecordingMentionAttention();
   readonly spend: NewMentionSpend[] = [];
   readonly classifier = new ScriptedMentionClassifier();
   readonly budget = new FixedMentionBudget();
+  readonly members = new DepartableMembers();
+  readonly verdicts = new InMemoryMentionVerdicts({
+    mentions: this.mentions,
+    members: this.members,
+  });
   readonly classification: DecidingMentionClassification;
   readonly review: CheckingMentionVerdictReview;
 
-  constructor(props: { configured?: boolean } = {}) {
-    const configured = props.configured ?? true;
+  constructor(props: z.input<typeof classificationRigPropsSchema> = {}) {
+    const { configured } = classificationRigPropsSchema.parse(props);
     this.classification = new DecidingMentionClassification({
       mentions: this.mentions,
       verdicts: this.verdicts,
@@ -37,6 +48,7 @@ export class ClassificationRig {
         },
       },
       attention: this.attention,
+      workspaces: this.members,
       classifier: configured ? this.classifier : null,
       budget: configured ? this.budget : null,
     });

@@ -31,6 +31,6 @@ export interface TaskWorld {
   leaveWorkspace(userId: string): Promise<void>;
   /** Removes the bench's service account, as deleting a bench does. */
   removeBench(benchId: string): Promise<void>;
-  /** Deletes the person, as deleting an account does. */
+  /** Deletes the person, as deleting an account does, which is refused while they started a thread. */
   removeUser(userId: string): Promise<void>;
 }

@@ -93,6 +93,15 @@ describe.skipIf(databaseUrl === null)(
       expect(await Due.ids({ retryUnjudged: true })).toEqual([held.id]);
     });
 
+    it('leaves out a mention of someone who is not in its workspace', async () => {
+      const { store, mention } = VerdictsDatabase.required(opened);
+      const held = await mention();
+
+      await store.leave(held.userId);
+
+      expect(await Due.ids({ retryUnjudged: true })).not.toContain(held.id);
+    });
+
     it('takes the ones never judged before the ones tried longest ago', async () => {
       const { verdicts, mention } = VerdictsDatabase.required(opened);
       const first = await mention();

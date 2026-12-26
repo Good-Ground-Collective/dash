@@ -184,6 +184,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
       this.liveEvents.publish(
         QuestionClosedEvent.of({
           userId: props.userId,
+          workspaceId: props.workspaceId,
           questionId: props.envelope.payload.questionId,
           sessionId: props.envelope.payload.sessionId,
           needsYouItemId: props.item.id,

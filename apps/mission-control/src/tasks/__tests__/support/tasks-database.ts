@@ -1,3 +1,4 @@
+import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
@@ -33,6 +34,20 @@ import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/task
 import { DrizzleChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+
+/** What a reset empties, each before what it refers to. */
+const resetTables = [
+  taskImageTable,
+  taskChatMessageTable,
+  taskTranscriptEntryTable,
+  taskTable,
+  researchThreadTable,
+  taskSettingsTable,
+  taskBenchSettingsTable,
+  serviceProfileTable,
+  agentProfileTable,
+  userTable,
+];
 
 const tasksDatabasePropsSchema = z.object({ url: z.url() });
 
@@ -138,15 +153,9 @@ export class TasksDatabase implements TaskWorld {
 
   async reset(): Promise<void> {
     const orm = this.database.orm;
-    await orm.delete(taskImageTable);
-    await orm.delete(taskChatMessageTable);
-    await orm.delete(taskTranscriptEntryTable);
-    await orm.delete(taskTable);
-    await orm.delete(researchThreadTable);
-    await orm.delete(taskSettingsTable);
-    await orm.delete(taskBenchSettingsTable);
-    await orm.delete(serviceProfileTable);
-    await orm.delete(userTable);
+    for (const table of resetTables) {
+      await orm.delete(table);
+    }
     await orm.insert(userTable).values([
       { id: taskIds.ada, name: 'Ada', email: 'ada@example.com' },
       { id: taskIds.grace, name: 'Grace', email: 'grace@example.com' },

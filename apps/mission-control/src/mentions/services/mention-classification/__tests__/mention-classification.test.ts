@@ -8,6 +8,7 @@ import {
   ada,
   SyntheticMentions,
 } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('DecidingMentionClassification raising what asks something of the person', () => {
   it('raises a mention judged at 0.7 or more, by its author, with its urgency', async () => {
@@ -48,6 +49,21 @@ describe('DecidingMentionClassification raising what asks something of the perso
       decidedAt: classifiedAt,
       override: null,
     });
+  });
+
+  it('raises nothing for a person who has left the workspace, and keeps the mention', async () => {
+    const rig = new ClassificationRig();
+    rig.classifier.answer({ actionable: 0.9, urgency: 3 });
+    const mention = await rig.collect();
+    rig.members.leave({
+      userId: ada.userId,
+      workspaceId: foundingWorkspaceId,
+    });
+
+    await rig.classify(mention.id);
+
+    expect(rig.attention.open).toEqual([]);
+    expect(rig.mentions.kept).toHaveLength(1);
   });
 
   it('marks a judged mention classified so it is not judged again', async () => {
@@ -125,5 +141,51 @@ describe('DecidingMentionClassification when an edit changes the text', () => {
     expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
       actionableProbability: 0.1,
     });
+  });
+});
+
+describe('DecidingMentionClassification of a mention judged while its person was away', () => {
+  const away = { userId: ada.userId, workspaceId: foundingWorkspaceId };
+
+  it('keeps it to judge again, and raises it once they are back', async () => {
+    const rig = new ClassificationRig();
+    rig.classifier
+      .answer({ actionable: 0.9, urgency: 3 })
+      .answer({ actionable: 0.9, urgency: 3 });
+    const mention = await rig.collect();
+
+    rig.members.leave(away);
+    await rig.classify(mention.id);
+    await expect(rig.pending()).resolves.toEqual([]);
+    expect(rig.attention.open).toEqual([]);
+    expect(rig.spend).toHaveLength(1);
+    expect(rig.verdicts.kept.has(mention.id)).toBe(true);
+    rig.members.rejoin(away);
+
+    await expect(rig.pending()).resolves.toEqual([mention.id]);
+    await rig.classify(mention.id);
+    expect(rig.attention.open).toMatchObject([{ userId: ada.userId }]);
+    await expect(rig.pending()).resolves.toEqual([]);
+  });
+
+  it('closes an earlier open item once they are back and it no longer asks anything', async () => {
+    const rig = new ClassificationRig();
+    rig.classifier
+      .answer({ actionable: 0.9, urgency: 3 })
+      .answer({ actionable: 0.1, urgency: 1 })
+      .answer({ actionable: 0.1, urgency: 1 });
+    const mention = await rig.collect();
+    await rig.classify(mention.id);
+    await rig.collect(
+      SyntheticMentions.github({ text: 'Never mind, all done' }),
+    );
+
+    rig.members.leave(away);
+    await rig.classify(mention.id);
+    expect(rig.attention.open).toHaveLength(1);
+    rig.members.rejoin(away);
+    await rig.classify((await rig.pending())[0] ?? '');
+
+    expect(rig.attention.open).toEqual([]);
   });
 });

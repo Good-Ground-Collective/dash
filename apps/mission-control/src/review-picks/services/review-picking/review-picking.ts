@@ -3,16 +3,21 @@ import { z } from 'zod';
 import type { PullDiffReader } from '#src/github-feed/services/pull-diff-reader/pull-diff-reader.ts';
 import type { ReviewPickJudgment } from '#src/review-picks/contracts/review-pick-judgment.ts';
 import type { ReviewPickSet } from '#src/review-picks/contracts/review-pick-set.ts';
-import { ReviewPickFailedError } from '#src/review-picks/errors.ts';
+import {
+  ReviewPickFailedError,
+  ReviewPickRequesterLeftError,
+} from '#src/review-picks/errors.ts';
 import type { ReviewPickSetsRepository } from '#src/review-picks/repositories/review-pick-sets/review-pick-sets-repository.ts';
 import type { ReviewPickSpendRepository } from '#src/review-picks/repositories/review-pick-spend/review-pick-spend-repository.ts';
 import type { ReviewPickBudget } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
 import { ReviewPickInput } from '#src/review-picks/services/review-pick-input/review-pick-input.ts';
 import { ReviewPickValidation } from '#src/review-picks/services/review-pick-validation/review-pick-validation.ts';
 import type { ReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const budgetedReviewPickingPropsSchema = z.object({
   diffs: z.custom<PullDiffReader>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   pickSets: z.custom<Pick<ReviewPickSetsRepository, 'store'>>(),
   spend: z.custom<Pick<ReviewPickSpendRepository, 'record'>>(),
   picker: z
@@ -30,7 +35,7 @@ const budgetedReviewPickingPropsSchema = z.object({
 });
 
 export interface ReviewPicking {
-  /** Reads the pull request's diff and asks the model for the hunks worth reading, while there is a key and budget left, and stores nothing. A model call that fails is an answer, not an error. Reading the diff can still reject, as `PullDiffReader` does. */
+  /** Reads the pull request's diff and asks the model for the hunks worth reading, while there is a key and budget left, and stores nothing. A model call that fails is an answer, not an error. Reading the diff can still reject, as `PullDiffReader` does, and rejects with `ReviewPickRequesterLeftError`, reading nothing, when the person is no longer in the workspace. */
   judge(props: {
     userId: string;
     workspaceId: string;
@@ -49,6 +54,7 @@ export interface ReviewPicking {
 /** Picks the lines of a pull request worth reading within the month's budget, in two steps so a durable workflow can keep what judging found before it is settled. */
 export class BudgetedReviewPicking implements ReviewPicking {
   private readonly diffs: PullDiffReader;
+  private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
   private readonly pickSets: Pick<ReviewPickSetsRepository, 'store'>;
   private readonly spend: Pick<ReviewPickSpendRepository, 'record'>;
   private readonly picker: ReviewPicker | null;
@@ -58,6 +64,7 @@ export class BudgetedReviewPicking implements ReviewPicking {
   constructor(props: z.input<typeof budgetedReviewPickingPropsSchema>) {
     const parsed = budgetedReviewPickingPropsSchema.parse(props);
     this.diffs = parsed.diffs;
+    this.workspaces = parsed.workspaces;
     this.pickSets = parsed.pickSets;
     this.spend = parsed.spend;
     this.picker = parsed.picker;
@@ -79,6 +86,8 @@ export class BudgetedReviewPicking implements ReviewPicking {
     if (standing.reached) {
       return { status: 'budget_reached' };
     }
+
+    await this.requireMember(props);
 
     const { target, diff } = await this.diffs.read({
       workspaceId: props.workspaceId,
@@ -153,6 +162,15 @@ export class BudgetedReviewPicking implements ReviewPicking {
     await this.pickSets.store(
       BudgetedReviewPicking.setOf({ nodeId: props.nodeId, judgment, now }),
     );
+  }
+
+  private async requireMember(requester: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<void> {
+    if ((await this.workspaces.membership(requester)) === null) {
+      throw new ReviewPickRequesterLeftError();
+    }
   }
 
   private static setOf(props: {

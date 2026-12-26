@@ -20,7 +20,6 @@ export class TranscriptCases {
     TranscriptCases.keepsBenchLinesThatShareAnOwnerLinesNumber(world);
     TranscriptCases.keepsLinesOfEachClaimOfAResumedChat(world);
     TranscriptCases.pagesInSeqOrder(world);
-    TranscriptCases.deletesLinesWithTheirTask(world);
   }
 
   private static async chat(world: TaskWorld) {
@@ -229,30 +228,6 @@ export class TranscriptCases {
       expect(rest.map((line) => line.seq)).toEqual([3, 4]);
       expect(page.map((line) => line.text)).toEqual(['line 1', 'line 2']);
       expect(rest.map((line) => line.text)).toEqual(['line 3', 'line 4']);
-    });
-  }
-
-  private static deletesLinesWithTheirTask(world: () => TaskWorld): void {
-    it('keeps nothing of a chat once its owner is deleted', async () => {
-      const chat = await TranscriptCases.chat(world());
-      await world().chatMessages.recordMessage({
-        authorUserId: taskIds.ada,
-        taskId: chat.id,
-        text: 'Hello',
-        imageIds: [],
-        sendNow: false,
-        now: TaskFixtures.after(1),
-      });
-
-      await world().removeUser(taskIds.ada);
-
-      expect(
-        await world().transcript.page({
-          taskId: chat.id,
-          afterSeq: 0,
-          limit: 10,
-        }),
-      ).toEqual([]);
     });
   }
 }

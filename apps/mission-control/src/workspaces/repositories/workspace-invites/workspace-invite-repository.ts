@@ -3,8 +3,13 @@ import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { InviteState } from '#src/workspaces/contracts/workspace-invite.ts';
+import { workspaceRolePermissions } from '#src/workspaces/definitions/workspace-roles/workspace-role-permissions.ts';
 import type { WorkspaceRole } from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
-import { WorkspaceStoreWriteError } from '#src/workspaces/errors.ts';
+import {
+  WorkspacePermissionDeniedError,
+  WorkspaceStoreWriteError,
+} from '#src/workspaces/errors.ts';
+import type { Transaction } from '#src/workspaces/repositories/workspace-administration/workspace-roster-lock.ts';
 import { workspaceInviteTable } from '#src/workspaces/repositories/workspace-invites/workspace-invites-table.ts';
 import {
   workspaceMemberTable,
@@ -39,6 +44,7 @@ export type OpenWorkspaceInvite = Pick<
 >;
 
 export interface WorkspaceInviteRepository {
+  /** Stores the invite while its creator may still invite to the workspace, and otherwise throws `WorkspacePermissionDeniedError`, so one asked for as they are removed or demoted never stays open. */
   create(invite: NewWorkspaceInvite): Promise<OpenWorkspaceInvite>;
   /** The invite behind a token, whatever its state, with its workspace's name, or `null`. */
   findByTokenHash(props: {
@@ -71,18 +77,40 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
   }
 
   async create(invite: NewWorkspaceInvite): Promise<OpenWorkspaceInvite> {
-    const [row] = await this.database.orm
-      .insert(workspaceInviteTable)
-      .values(invite)
-      .returning({
-        id: workspaceInviteTable.id,
-        role: workspaceInviteTable.role,
-        expiresAt: workspaceInviteTable.expiresAt,
-      });
-    if (row === undefined) {
-      throw new WorkspaceStoreWriteError();
-    }
-    return row;
+    return this.database.orm.transaction(async (transaction) => {
+      await this.holdWorkspace(transaction, invite.workspaceId);
+      const [creator] = await transaction
+        .select({ role: workspaceMemberTable.role })
+        .from(workspaceMemberTable)
+        .where(
+          and(
+            eq(workspaceMemberTable.workspaceId, invite.workspaceId),
+            eq(workspaceMemberTable.userId, invite.createdBy),
+          ),
+        )
+        .for('share');
+      if (
+        creator === undefined ||
+        !workspaceRolePermissions
+          .permissionsOf(creator.role)
+          .includes('invites:manage')
+      ) {
+        throw new WorkspacePermissionDeniedError();
+      }
+
+      const [row] = await transaction
+        .insert(workspaceInviteTable)
+        .values(invite)
+        .returning({
+          id: workspaceInviteTable.id,
+          role: workspaceInviteTable.role,
+          expiresAt: workspaceInviteTable.expiresAt,
+        });
+      if (row === undefined) {
+        throw new WorkspaceStoreWriteError();
+      }
+      return row;
+    });
   }
 
   async findByTokenHash(props: {
@@ -152,6 +180,15 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
     userId: string;
   }): Promise<{ workspaceId: string } | null> {
     return this.database.orm.transaction(async (transaction) => {
+      const [invited] = await transaction
+        .select({ workspaceId: workspaceInviteTable.workspaceId })
+        .from(workspaceInviteTable)
+        .where(eq(workspaceInviteTable.tokenHash, props.tokenHash));
+      if (invited === undefined) {
+        return null;
+      }
+      await this.holdWorkspace(transaction, invited.workspaceId);
+
       const now = new Date();
       const [spent] = await transaction
         .update(workspaceInviteTable)
@@ -176,6 +213,22 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
         .onConflictDoNothing();
       return { workspaceId: spent.workspaceId };
     });
+  }
+
+  /**
+   * Keeps the workspace from being deleted until the transaction ends. Taken before any member or
+   * invite row, the order a deletion takes them in, so the two wait for each other and neither
+   * deadlocks.
+   */
+  private async holdWorkspace(
+    transaction: Transaction,
+    workspaceId: string,
+  ): Promise<void> {
+    await transaction
+      .select({ id: workspaceTable.id })
+      .from(workspaceTable)
+      .where(eq(workspaceTable.id, workspaceId))
+      .for('key share');
   }
 
   /** Matches the invites that are unused, unrevoked and unexpired at `time`. */

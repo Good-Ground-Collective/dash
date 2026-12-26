@@ -15,7 +15,7 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 import { benchCommandStatuses } from '#src/benches/definitions/bench-command-statuses/bench-command-statuses.ts';
 
 /**
- * Each harness update a person asked a bench for, kept after it ends so the bench's page shows how the last one went. It is deleted with the bench's account.
+ * Each harness update a person asked a bench for, kept after it ends so the bench's page shows how the last one went. It is deleted with the bench's account, and the account of the person who asked can't be deleted while it exists.
  *
  * A command is `pending` until the bench's daemon fetches it, `running` from then until the daemon reports a result, and then `succeeded`, `failed` or `deferred`. A bench has at most one unfinished command per harness. `exit_status` is null when no command ran, and `output_tail` is untrusted text from the bench.
  */
@@ -31,7 +31,7 @@ export const benchCommandTable = pgTable(
     harnessId: text('harness_id').notNull(),
     requestedByUserId: uuid('requested_by_user_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => userTable.id, { onDelete: 'restrict' }),
     status: text('status', { enum: benchCommandStatuses })
       .notNull()
       .default('pending'),
