@@ -11,6 +11,8 @@ export const screens = [
   { name: 'artifacts', path: '/artifacts' },
   { name: 'settings-profile', path: '/settings/profile' },
   { name: 'settings-security', path: '/settings/security' },
+  { name: 'settings-workspace', path: '/settings/workspace' },
+  { name: 'settings-workspace-members', path: '/settings/workspace/members' },
   { name: 'settings-github', path: '/settings/github' },
   { name: 'settings-watched-checks', path: '/settings/watched-checks' },
   { name: 'settings-briefings', path: '/settings/briefings' },

@@ -12,9 +12,11 @@
     confirmTone = 'danger',
     disabled,
     onConfirm,
+    open = $bindable(false),
   }: {
-    triggerLabel: string;
-    triggerAriaLabel: string;
+    /** Absent when something else opens the dialog, such as a menu item, through `open`. */
+    triggerLabel?: string;
+    triggerAriaLabel?: string;
     title: string;
     description?: string;
     confirmLabel: string;
@@ -22,9 +24,8 @@
     confirmTone?: 'danger' | 'primary';
     disabled: boolean;
     onConfirm: () => void;
+    open?: boolean;
   } = $props();
-
-  let open = $state(false);
 
   const confirm = (): void => {
     open = false;
@@ -33,17 +34,19 @@
 </script>
 
 <AlertDialog.Root bind:open>
-  <AlertDialog.Trigger {disabled}>
-    {#snippet child({ props })}
-      <button
-        {...props}
-        class="auth-button quiet small"
-        aria-label={triggerAriaLabel}
-      >
-        {triggerLabel}
-      </button>
-    {/snippet}
-  </AlertDialog.Trigger>
+  {#if triggerLabel !== undefined}
+    <AlertDialog.Trigger {disabled}>
+      {#snippet child({ props })}
+        <button
+          {...props}
+          class="auth-button quiet small"
+          aria-label={triggerAriaLabel}
+        >
+          {triggerLabel}
+        </button>
+      {/snippet}
+    </AlertDialog.Trigger>
+  {/if}
   <AlertDialog.Portal>
     <AlertDialog.Overlay>
       {#snippet child({ props })}

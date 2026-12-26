@@ -68,7 +68,9 @@
     </p>
   </header>
 
-  {#if !feed.loaded}
+  {#if data.benches.status === 'no-active-workspace'}
+    <p class="empty" role="status">No active workspace</p>
+  {:else if !feed.loaded}
     <div class="notice" role="status">
       <p class="title">Benches didn’t load</p>
       <p class="body">

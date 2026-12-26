@@ -1,8 +1,14 @@
-/** The Playwright projects that each own a web server and a Mission Control stub, with the web server's port. The stub listens a hundred above it. A project runs the spec named for it unless `testMatch` says otherwise. */
+/**
+ * The Playwright projects that each own a web server and a Mission Control stub, with the web
+ * server's port. The stub listens a hundred above it. A project runs the spec named for it unless
+ * `testMatch` says otherwise. `workers: 1` runs a project's tests one at a time, for specs that
+ * change state held by the project's one stub and shared by everyone using it.
+ */
 export const baseStubProjects: {
   name: string;
   port: number;
   testMatch?: string;
+  workers?: number;
 }[] = [
   { name: 'connect-github-settings', port: 4341 },
   { name: 'jira-settings', port: 4347 },
@@ -23,6 +29,7 @@ export const baseStubProjects: {
   { name: 'objective-mission-initiative', port: 4521 },
   { name: 'objective-mission-start', port: 4374 },
   { name: 'objective-mission-chat', port: 4537 },
+  { name: 'objective-mission-window', port: 4533 },
   { name: 'objective-activity', port: 4413 },
   { name: 'objective-notes', port: 4359 },
   { name: 'objective-tabs', port: 4550 },
@@ -49,6 +56,8 @@ export const baseStubProjects: {
   { name: 'objectives-collapse', port: 4371 },
   { name: 'status-mapping', port: 4381 },
   { name: 'settings-phone', port: 4366 },
+  { name: 'workspace-settings', port: 4558 },
+  { name: 'connection-controls', port: 4559 },
   { name: 'time-zone', port: 4332 },
   { name: 'needs-you', port: 4333 },
   { name: 'needs-you-agreement', port: 4357 },
@@ -101,6 +110,7 @@ export const baseStubProjects: {
   { name: 'task-chat-images', port: 4529 },
   { name: 'task-chat-image-sending', port: 4531 },
   { name: 'task-chat-artifacts', port: 4532 },
+  { name: 'task-chat-waiting', port: 4534 },
   { name: 'objective-research', port: 4524 },
   { name: 'shell-sidebar', port: 4526 },
   { name: 'shell-sidebar-collapsed', port: 4528 },
@@ -117,6 +127,7 @@ export const baseStubProjects: {
     name: 'invite',
     port: 4555,
     testMatch: '**/invite{,-session}.e2e.test.ts',
+    workers: 1,
   },
   { name: 'workspace-invites', port: 4554 },
   { name: 'artifact-live', port: 4556 },

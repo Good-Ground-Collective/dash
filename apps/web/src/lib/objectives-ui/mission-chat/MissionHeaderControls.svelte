@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms';
   import { page } from '$app/state';
   import type { MissionChat } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+  import { ObjectivePageRefresh } from '#lib/objectives/detail/objective-page-refresh.ts';
   import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
   import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
@@ -52,7 +53,7 @@
               url: page.url,
               name: 'pauseMission',
             })}
-            use:enhance
+            use:enhance={ObjectivePageRefresh.submitted}
           >
             <input type="hidden" name="taskId" value={controls.taskId} />
             <button
@@ -72,7 +73,7 @@
               url: page.url,
               name: 'resumeMission',
             })}
-            use:enhance
+            use:enhance={ObjectivePageRefresh.submitted}
           >
             <input type="hidden" name="taskId" value={controls.taskId} />
             <button

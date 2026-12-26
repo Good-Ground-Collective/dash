@@ -1,5 +1,6 @@
 import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
 import { NavItems } from '#lib/shell/nav-items.ts';
+import { ActiveWorkspace } from '#lib/workspaces/active-workspace.ts';
 
 export interface SettingsSection {
   label: string;
@@ -45,6 +46,8 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
   {
     label: 'Workspace',
     sections: [
+      { label: 'General', href: '/settings/workspace' },
+      { label: 'Members', href: '/settings/workspace/members' },
       {
         label: 'Invites',
         href: '/settings/workspace/invites',
@@ -112,17 +115,13 @@ export class SettingsSections {
   static visible(
     workspaces: MyWorkspaces | null,
   ): { label: string; sections: SettingsSection[] }[] {
-    const granted =
-      workspaces?.workspaces.find(
-        ({ id }) => id === workspaces.activeWorkspaceId,
-      )?.permissions ?? [];
-
     return settingsGroups
       .map(({ label, sections }) => ({
         label,
         sections: sections.filter(
           ({ permission }) =>
-            permission === undefined || granted.includes(permission),
+            permission === undefined ||
+            ActiveWorkspace.permits(workspaces, permission),
         ),
       }))
       .filter((group) => group.sections.length > 0);
@@ -133,12 +132,13 @@ export class SettingsSections {
     return NavItems.isCurrent(props);
   }
 
-  /** The section `pathname` falls in, or `undefined` for a path that is none of them. */
+  /** The section `pathname` falls in, the deepest when one section's pages hold another's, or `undefined` for a path that is none of them. */
   static current(pathname: string): SettingsSection | undefined {
     return settingsGroups
       .flatMap((group) => group.sections)
-      .find((section) =>
+      .filter((section) =>
         SettingsSections.isCurrent({ pathname, href: section.href }),
-      );
+      )
+      .toSorted((a, b) => b.href.length - a.href.length)[0];
   }
 }

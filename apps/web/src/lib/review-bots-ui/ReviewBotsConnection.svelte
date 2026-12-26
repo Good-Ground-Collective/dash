@@ -6,6 +6,7 @@
   import type { ReviewBotList } from '#lib/api/review-bots/review-bots-contracts.ts';
   import type { ReviewBotsClient } from '#lib/api/review-bots/review-bots.ts';
   import { ReviewBotEntries } from '#lib/review-bots/review-bot-entries.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     connection,
@@ -14,6 +15,8 @@
     connection: Pick<GithubFeedConnection, 'id' | 'accountLogin' | 'kind'>;
     client: ReviewBotsClient;
   } = $props();
+
+  const management = getConnectionManagement();
 
   let list = $state<ReviewBotList | null>(null);
   let draft = $state('');
@@ -97,39 +100,43 @@
         {#each list.logins as login (login)}
           <li>
             <code class="login">{login}</code>
-            <button
-              type="button"
-              class="auth-button quiet remove"
-              disabled={busy}
-              onclick={() => remove(login)}
-            >
-              Remove<span class="visually-hidden">
-                review bot {login} from {connection.accountLogin}
-              </span>
-            </button>
+            {#if management.allowed}
+              <button
+                type="button"
+                class="auth-button quiet remove"
+                disabled={busy}
+                onclick={() => remove(login)}
+              >
+                Remove<span class="visually-hidden">
+                  review bot {login} from {connection.accountLogin}
+                </span>
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
     {/if}
 
-    <form class="add" onsubmit={add}>
-      <div class="auth-field">
-        <label for="review-bot-{connection.id}">Bot login</label>
-        <input
-          id="review-bot-{connection.id}"
-          class="mono"
-          bind:value={draft}
-          placeholder="acme-review-bot"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          aria-invalid={message !== null}
-        />
-      </div>
-      <button type="submit" class="auth-button" disabled={busy}>
-        Add review bot
-      </button>
-    </form>
+    {#if management.allowed}
+      <form class="add" onsubmit={add}>
+        <div class="auth-field">
+          <label for="review-bot-{connection.id}">Bot login</label>
+          <input
+            id="review-bot-{connection.id}"
+            class="mono"
+            bind:value={draft}
+            placeholder="acme-review-bot"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-invalid={message !== null}
+          />
+        </div>
+        <button type="submit" class="auth-button" disabled={busy}>
+          Add review bot
+        </button>
+      </form>
+    {/if}
   {/if}
 
   {#if message !== null}

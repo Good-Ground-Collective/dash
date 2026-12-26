@@ -9,6 +9,7 @@
   } from '#lib/connections/github-project-follow-flow.ts';
   import { personalAccountNote } from '#lib/connections/owned-connection-rows.ts';
   import { GithubFollowCount } from '#lib/objectives/github-follow-count.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let { connectionId, account }: { connectionId: string; account: string } =
     $props();
@@ -16,6 +17,8 @@
   const flow = new GithubProjectFollowFlow({
     follows: HttpGithubProjectFollows.inBrowser({ baseUrl: API_BASE_URL }),
   });
+
+  const management = getConnectionManagement();
 
   let followed = $state<GithubProject[] | null>(null);
   let loadFailed = $state(false);
@@ -69,13 +72,13 @@
       loadFailed = outcome.kind !== 'follows';
       settle(outcome);
     });
-    void list();
+    if (management.allowed) void list();
   });
 </script>
 
 <details class="follow">
   <summary>
-    Choose what to follow
+    {management.allowed ? 'Choose what to follow' : 'Followed'}
     {#if followed !== null}
       <span class="count">{GithubFollowCount.label(followed.length)}</span>
     {/if}
@@ -84,13 +87,17 @@
   <div class="body">
     {#if unreadable}
       <div class="notice" role="status">
-        <p>{personalAccountNote}</p>
-        <a class="action" href="/settings/github">
-          Add a Projects token in Settings → GitHub
-        </a>
+        {#if management.allowed}
+          <p>{personalAccountNote}</p>
+          <a class="action" href="/settings/github">
+            Add a Projects token in Settings → GitHub
+          </a>
+        {:else}
+          <p>Dash can’t read this account’s Projects</p>
+        {/if}
       </div>
     {:else}
-      {#if followed !== null}
+      {#if followed !== null && management.allowed}
         <p class="hint" role="status">
           Only what you follow is read. Dash reads the Projects you follow on
           {account}, and the epics inside them. Nothing else on the account is
@@ -98,13 +105,19 @@
         </p>
       {/if}
 
-      <h4>Followed</h4>
+      {#if management.allowed}
+        <h4>Followed</h4>
+      {/if}
       {#if followed === null}
         {#if !loadFailed}
           <p class="muted" role="status">Checking what you follow…</p>
         {/if}
       {:else if followed.length === 0}
-        <p class="muted">You follow no Project on this connection yet.</p>
+        <p class="muted">
+          {management.allowed
+            ? 'You follow no Project on this connection yet.'
+            : 'Nothing followed'}
+        </p>
       {:else}
         <ul class="projects" aria-label="Followed on {account}">
           {#each followed as project (project.id)}
@@ -113,42 +126,7 @@
                 <span class="title">{project.title}</span>
                 <span class="where">{project.owner} #{project.number}</span>
               </div>
-              <button
-                class="auth-button quiet"
-                type="button"
-                disabled={busy}
-                onclick={() => {
-                  void change(async () =>
-                    flow.unfollow({ id: connectionId, projectId: project.id }),
-                  );
-                }}
-              >
-                Unfollow<span class="visually-hidden"> {project.title}</span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-
-      <h4>Projects {account} can read</h4>
-      {#if projects === null}
-        {#if listing}
-          <p class="muted" role="status">Listing Projects…</p>
-        {/if}
-      {:else if projects.length === 0}
-        <p class="muted">No Projects on {account} can be read yet.</p>
-      {:else}
-        <ul class="projects" aria-label="Projects on {account}">
-          {#each projects as project (project.id)}
-            <li>
-              <div class="project">
-                <span class="title">{project.title}</span>
-                <span class="where">{project.owner} #{project.number}</span>
-                {#if followedIds.has(project.id)}
-                  <span class="mark">Followed</span>
-                {/if}
-              </div>
-              {#if followedIds.has(project.id)}
+              {#if management.allowed}
                 <button
                   class="auth-button quiet"
                   type="button"
@@ -164,34 +142,78 @@
                 >
                   Unfollow<span class="visually-hidden"> {project.title}</span>
                 </button>
-              {:else}
-                <button
-                  class="auth-button"
-                  type="button"
-                  disabled={busy}
-                  onclick={() => {
-                    void change(async () =>
-                      flow.follow({ id: connectionId, project }),
-                    );
-                  }}
-                >
-                  Follow<span class="visually-hidden"> {project.title}</span>
-                </button>
               {/if}
             </li>
           {/each}
         </ul>
-        {#if nextCursor !== null}
-          <button
-            class="auth-button quiet more"
-            type="button"
-            disabled={listing}
-            onclick={() => {
-              void list(nextCursor ?? undefined);
-            }}
-          >
-            {listing ? 'Listing…' : 'Show older Projects'}
-          </button>
+      {/if}
+
+      {#if management.allowed}
+        <h4>Projects {account} can read</h4>
+        {#if projects === null}
+          {#if listing}
+            <p class="muted" role="status">Listing Projects…</p>
+          {/if}
+        {:else if projects.length === 0}
+          <p class="muted">No Projects on {account} can be read yet.</p>
+        {:else}
+          <ul class="projects" aria-label="Projects on {account}">
+            {#each projects as project (project.id)}
+              <li>
+                <div class="project">
+                  <span class="title">{project.title}</span>
+                  <span class="where">{project.owner} #{project.number}</span>
+                  {#if followedIds.has(project.id)}
+                    <span class="mark">Followed</span>
+                  {/if}
+                </div>
+                {#if followedIds.has(project.id)}
+                  <button
+                    class="auth-button quiet"
+                    type="button"
+                    disabled={busy}
+                    onclick={() => {
+                      void change(async () =>
+                        flow.unfollow({
+                          id: connectionId,
+                          projectId: project.id,
+                        }),
+                      );
+                    }}
+                  >
+                    Unfollow<span class="visually-hidden">
+                      {project.title}
+                    </span>
+                  </button>
+                {:else}
+                  <button
+                    class="auth-button"
+                    type="button"
+                    disabled={busy}
+                    onclick={() => {
+                      void change(async () =>
+                        flow.follow({ id: connectionId, project }),
+                      );
+                    }}
+                  >
+                    Follow<span class="visually-hidden"> {project.title}</span>
+                  </button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+          {#if nextCursor !== null}
+            <button
+              class="auth-button quiet more"
+              type="button"
+              disabled={listing}
+              onclick={() => {
+                void list(nextCursor ?? undefined);
+              }}
+            >
+              {listing ? 'Listing…' : 'Show older Projects'}
+            </button>
+          {/if}
         {/if}
       {/if}
 

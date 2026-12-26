@@ -1,5 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
+  import { ChatEnterKey } from '#lib/tasks/chat/chat-enter-key.ts';
   import { ChatAttachments } from '#lib/tasks/chat/chat-attachments.ts';
   import { ChatAttachmentsSvelte } from '#lib/tasks/chat/chat-attachments.svelte.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
@@ -7,8 +8,9 @@
   /**
    * The box the owner writes to the agent in. Send clears it at once and the message shows in the
    * chat; a message that is refused comes back into the box with the reason beside it, above
-   * anything written since, so nothing typed is lost. A message sent with the button is read after
-   * the agent's current step; one sent with Ctrl+Enter or Cmd+Enter is read now. When Mission
+   * anything written since, so nothing typed is lost. A message sent with the button or Enter is
+   * read after the agent's current step; one sent with Ctrl+Enter or Cmd+Enter is read now, and
+   * Shift+Enter starts a new line. When Mission
    * Control can take images, up to 4 can be picked or pasted, each shown as a preview that can be
    * taken off, and they go with the message; Send waits while images are on their way, so none goes
    * twice. If Mission Control stops taking images, a message goes as text alone and the picked
@@ -24,6 +26,8 @@
     imagesAvailable: boolean;
   } = $props();
 
+  const uid = $props.id();
+  const messageId = `${uid}-message`;
   const attachments = new ChatAttachmentsSvelte();
   let text = $state('');
   let blank = $derived(text.trim() === '');
@@ -50,10 +54,10 @@
   }
 
   function keydown(event: KeyboardEvent): void {
-    if (event.isComposing || event.key !== 'Enter') return;
-    if (!(event.ctrlKey || event.metaKey)) return;
+    const pressed = ChatEnterKey.of(event);
+    if (pressed === null) return;
     event.preventDefault();
-    void send({ sendNow: true });
+    void send({ sendNow: pressed === 'now' });
   }
 
   async function send({ sendNow }: { sendNow: boolean }): Promise<void> {
@@ -75,9 +79,9 @@
 
 <form class="composer auth-form" onsubmit={submit}>
   <div class="auth-field">
-    <label for="chat-message">Message</label>
+    <label for={messageId}>Message</label>
     <textarea
-      id="chat-message"
+      id={messageId}
       rows="3"
       {placeholder}
       bind:value={text}

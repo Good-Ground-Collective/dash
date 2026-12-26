@@ -1,17 +1,20 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { z } from 'zod';
   import type { Objectives } from '#lib/api/objectives-contracts.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { ObjectivePageRefresh } from '#lib/objectives/detail/objective-page-refresh.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import {
     type ObjectiveSyncAnswer,
     objectiveSyncAnswerSchema,
   } from '#lib/objectives/sync/objective-sync-answer.ts';
-  import { ObjectiveSyncButtonState } from '#lib/objectives/sync/objective-sync-button-state.ts';
+  import {
+    ObjectiveSyncButtonState,
+    type ObjectiveSyncOpening,
+  } from '#lib/objectives/sync/objective-sync-button-state.ts';
   import { ObjectiveSyncWording } from '#lib/objectives/sync/objective-sync-wording.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
@@ -31,13 +34,12 @@
   const replySchema = z.object({ objectiveSync: objectiveSyncAnswerSchema });
   const liveEvents = getLiveEventStream();
 
-  const initialState = (): ObjectiveSyncButtonState => {
-    const idle = new ObjectiveSyncButtonState({ askedOn: objectiveId });
-    return answer === null ? idle : idle.answered(answer, new Date());
-  };
+  const openedFromInitialProps = (): ObjectiveSyncOpening =>
+    ObjectiveSyncButtonState.opened({ objectiveId, answer });
 
-  let now = $state(new Date());
-  let sync = $state.raw(initialState());
+  const opened = openedFromInitialProps();
+  let now = $state(opened.now);
+  let sync = $state.raw(opened.state);
   let scripted = $state(false);
   const view = $derived(
     sync.view({
@@ -78,7 +80,7 @@
     if (waitingUntil === null) return;
     const timer = setTimeout(() => {
       move(() => sync.timedOut());
-      void invalidateAll();
+      void ObjectivePageRefresh.reload();
     }, waitingUntil.getTime() - Date.now());
     return () => {
       clearTimeout(timer);

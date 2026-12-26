@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { z } from 'zod';
 import { AgentProfilesStub } from '#support/agent-profiles/agent-profiles-stub.ts';
 import { ClaudeTokensStub } from '#support/agent-profiles/claude-tokens-stub.ts';
 import { ArtifactFrameStub } from '#support/artifacts/artifact-frame-stub.ts';
@@ -7,7 +8,7 @@ import { BenchesStub } from '#support/benches/benches-stub.ts';
 import { GithubProjectFollowsStub } from '#support/github-follows/github-project-follows-stub.ts';
 import { PushStub } from '#support/push/push-stub.ts';
 import { ServiceAccountsStub } from '#support/service-accounts-stub.ts';
-import { StubRequest } from '#support/stub-request.ts';
+import { type StubPerson, StubRequest } from '#support/stub-request.ts';
 import { chatTaskId, StubTaskChat } from '#support/tasks/stub-task-chat.ts';
 import { TasksStub } from '#support/tasks/tasks-stub.ts';
 import { WorkspacesStub } from '#support/workspaces/workspaces-stub.ts';
@@ -27,6 +28,16 @@ interface JsonStub {
   }): { status: number; body: object | null };
 }
 
+export const apiStubsPropsSchema = z.object({
+  live: z.custom<
+    () => { publish: (frame: { type: string; data: object }) => void }
+  >((value) => value instanceof Function),
+  account: z.custom<() => StubPerson | null>(
+    (value) => value instanceof Function,
+  ),
+  stale: z.custom<() => boolean>((value) => value instanceof Function),
+});
+
 /**
  * The Mission Control `/api` routes and artifact frame pages the e2e server fakes; each `*Stub`
  * documents its own.
@@ -35,7 +46,7 @@ export class ApiStubs {
   /** The person's service accounts, which `/api/auth` lists and agent profiles take their benches from. */
   readonly serviceAccounts = new ServiceAccountsStub();
   /** The person's workspaces and their invites, which `/api/auth` sign-ups join. */
-  readonly workspaces = new WorkspacesStub();
+  readonly workspaces: WorkspacesStub;
   private readonly push = new PushStub();
   private readonly claudeTokens: ClaudeTokensStub;
   private readonly benches = new BenchesStub();
@@ -48,25 +59,26 @@ export class ApiStubs {
     benchName: (benchId) => this.serviceAccounts.benchName(benchId),
   });
 
-  constructor(props: {
-    live: () => { publish: (frame: { type: string; data: object }) => void };
-  }) {
+  constructor(props: z.input<typeof apiStubsPropsSchema>) {
+    const { live, account, stale } = apiStubsPropsSchema.parse(props);
+    this.workspaces = new WorkspacesStub({ account, stale });
     this.claudeTokens = new ClaudeTokensStub({
       addAgents: (agents) => this.agentProfiles.add(agents),
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
     this.benchReports = new BenchReportsStub({
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
     this.tasks = new TasksStub({
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
     this.taskChat = new StubTaskChat({
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
   }
 
   reset(): void {
+    this.serviceAccounts.reset();
     this.push.reset();
     this.workspaces.reset();
     this.claudeTokens.reset();

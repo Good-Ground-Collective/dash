@@ -136,6 +136,9 @@
               </button>
             {/each}
             {@render failure()}
+            <a class="row sheet-row new" href="/settings/workspace/new">
+              New workspace
+            </a>
           </div>
         {/snippet}
       </Dialog.Content>
@@ -191,6 +194,18 @@
                 {/each}
               </DropdownMenu.Group>
               {@render failure()}
+              <DropdownMenu.Separator class="workspace-divider" />
+              <DropdownMenu.Item>
+                {#snippet child({ props: itemProps })}
+                  <a
+                    {...itemProps}
+                    class="row menu-row new"
+                    href="/settings/workspace/new"
+                  >
+                    New workspace
+                  </a>
+                {/snippet}
+              </DropdownMenu.Item>
             </div>
           </div>
         {/snippet}
@@ -322,6 +337,16 @@
 
   .menu-row[data-highlighted] {
     background: var(--faint);
+  }
+
+  .new {
+    text-decoration: none;
+  }
+
+  :global(.workspace-divider) {
+    flex: none;
+    margin: var(--space-1) 0;
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .sheet-row {

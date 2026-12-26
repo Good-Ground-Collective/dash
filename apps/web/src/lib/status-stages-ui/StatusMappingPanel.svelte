@@ -27,6 +27,7 @@
   import '#lib/status-stages-ui/mapping-rows.css';
   import PriorityDueDateSection from '#lib/field-mapping-ui/PriorityDueDateSection.svelte';
   import StatusListSection from '#lib/status-stages-ui/StatusListSection.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   const flow = new StatusStageFlow({
     stages: HttpStatusStages.inBrowser({ baseUrl: API_BASE_URL }),
@@ -35,6 +36,7 @@
     client: HttpFieldMapping.inBrowser({ baseUrl: API_BASE_URL }),
   });
   const liveEvents = getLiveEventStream();
+  const management = getConnectionManagement();
 
   let lists = $state<StatusStageList[] | null>(null);
   let busy = $state(false);
@@ -143,10 +145,12 @@
 <section class="panel status-mapping" aria-labelledby="status-mapping-title">
   <header>
     <h2 id="status-mapping-title">Status mapping</h2>
-    <p class="muted">
-      Each tracker names its statuses its own way. Pick the stage Dash puts each
-      one in on Objectives; until you do, Dash uses its default.
-    </p>
+    {#if management.allowed}
+      <p class="muted">
+        Each tracker names its statuses its own way. Pick the stage Dash puts
+        each one in on Objectives; until you do, Dash uses its default.
+      </p>
+    {/if}
   </header>
 
   {#if lists === null && mappings === null}

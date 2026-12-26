@@ -29,6 +29,7 @@ export const shellIconPaths = {
   disclosure: 'M7 3.5 17.5 12 7 20.5z',
   syncNow:
     'M12 3.5a8.5 8.5 0 0 1 6.3 2.8L21 3.6V11h-7.4l2.6-2.6A5.5 5.5 0 0 0 6.9 10H3.8A8.5 8.5 0 0 1 12 3.5zM12 20.5a8.5 8.5 0 0 1-6.3-2.8L3 20.4V13h7.4l-2.6 2.6a5.5 5.5 0 0 0 9.3-1.6h3.1A8.5 8.5 0 0 1 12 20.5z',
+  more: 'M2 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM17 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0z',
 } as const;
 
 export type ShellIconName = keyof typeof shellIconPaths;

@@ -81,6 +81,8 @@ test('the keyboard reaches settings from the menu', async () => {
 const settingsSections = [
   { href: '/settings/profile', label: 'Profile' },
   { href: '/settings/security', label: 'Security' },
+  { href: '/settings/workspace', label: 'General' },
+  { href: '/settings/workspace/members', label: 'Members' },
   { href: '/settings/workspace/invites', label: 'Invites' },
   { href: '/settings/github', label: 'Connections' },
   { href: '/settings/watched-checks', label: 'Watched checks' },

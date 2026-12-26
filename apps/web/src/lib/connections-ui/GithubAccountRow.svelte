@@ -1,7 +1,14 @@
 <script lang="ts">
   import type { GithubAccountRowView } from '#lib/connections/github-account-rows.ts';
 
-  let { row }: { row: GithubAccountRowView } = $props();
+  let {
+    row,
+    canManage,
+  }: {
+    row: GithubAccountRowView;
+    /** Without it the row only says where the install stands. */
+    canManage: boolean;
+  } = $props();
 
   /** Falls back to initials when GitHub's avatar doesn't load. */
   let avatarFailed = $state(false);
@@ -55,7 +62,7 @@
     {:else if row.badge.kind === 'requested' || row.badge.kind === 'elsewhere'}
       <span class="badge quiet">{row.badge.label}</span>
     {/if}
-    {#if row.action !== null}
+    {#if row.action !== null && canManage}
       <a
         class={row.action.primary ? 'auth-button small' : 'quiet-link'}
         href={row.action.href}

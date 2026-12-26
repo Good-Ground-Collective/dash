@@ -71,6 +71,8 @@ export default defineConfig({
       name: 'chromium',
       testIgnore: [
         '**/passkeys.e2e.test.ts',
+        '**/workspace-settings.e2e.test.ts',
+        '**/connection-controls.e2e.test.ts',
         '**/service-accounts.e2e.test.ts',
         '**/appearance.e2e.test.ts',
         '**/visual.e2e.test.ts',
@@ -90,7 +92,7 @@ export default defineConfig({
         '**/github-tabs.e2e.test.ts',
         '**/objectives.e2e.test.ts',
         '**/objective-sync.e2e.test.ts',
-        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-unlisted,mission-initiative,mission-waves,mission-start,activity,notes,tabs,overview,overview-attention}.e2e.test.ts',
+        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-window,mission-unlisted,mission-initiative,mission-waves,mission-start,activity,notes,tabs,overview,overview-attention}.e2e.test.ts',
         '**/artifact-{frame,sheet,live}.e2e.test.ts',
         '**/artifacts.e2e.test.ts',
         '**/objectives-{page,progress,remembered-filter,filter,jira,collapse}.e2e.test.ts',
@@ -140,7 +142,7 @@ export default defineConfig({
         '**/devices.e2e.test.ts',
         '**/tasks.e2e.test.ts',
         '**/task-settings.e2e.test.ts',
-        '**/task-chat.e2e.test.ts',
+        '**/task-chat{,-waiting}.e2e.test.ts',
         '**/task-chat-{images,image-sending,artifacts}.e2e.test.ts',
         '**/objective-research.e2e.test.ts',
         '**/shell-sidebar{,-collapsed}.e2e.test.ts',
@@ -193,11 +195,10 @@ export default defineConfig({
         baseURL: `http://localhost:${secondPasskeyPort}`,
       },
     },
-    ...stubProjects.map(({ name, port, testMatch }) =>
-      testMatch === undefined
-        ? StubProjects.of(name, port)
-        : { ...StubProjects.of(name, port), testMatch },
-    ),
+    ...stubProjects.map(({ name, port, ...overrides }) => ({
+      ...StubProjects.of(name, port),
+      ...overrides,
+    })),
   ],
   webServer: [
     {

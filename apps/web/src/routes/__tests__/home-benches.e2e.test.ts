@@ -23,7 +23,7 @@ class BenchesCard {
   }
 
   static async scenario(
-    name: 'seeded' | 'empty' | 'unreadable',
+    name: 'seeded' | 'empty' | 'unreadable' | 'no-active-workspace',
   ): Promise<void> {
     await page.request.post(
       `${missionControl}/api/benches/__stub/scenario?name=${name}`,
@@ -152,6 +152,25 @@ test('with no active workspace a bench row says so where its agent count would b
   const count = BenchesCard.row('studio-mac').locator('.agents');
   await expect(count).toHaveText('–');
   await expect(count).toHaveAttribute('title', 'No active workspace');
+});
+
+test('with no active workspace the Benches pages and Home’s card say so, not that benches didn’t load', async () => {
+  await BenchesCard.scenario('no-active-workspace');
+  const main = page.getByRole('main');
+
+  for (const path of ['/benches', '/benches/studio-mac', '/settings/benches']) {
+    await page.goto(path);
+    await expect(main.getByRole('status')).toHaveText('No active workspace');
+    await expect(main).not.toContainText(/didn’t (load|send)/u);
+  }
+
+  await page.goto('/');
+  const card = BenchesCard.region();
+  await expect(card.getByRole('status')).toHaveText('No active workspace');
+  await expect(card).not.toContainText('didn’t load');
+  await expect(page.getByText(/bench(es)? didn’t load/iu)).toHaveCount(0);
+
+  await BenchesCard.scenario('seeded');
 });
 
 test('with no benches paired the card links to the pairing instructions', async () => {

@@ -25,8 +25,9 @@ describe('GithubGuestExpiry', () => {
   it('warns 14 days ahead, counting whole days left', () => {
     expect(Expiring.in(14 * 24)).toEqual({
       kind: 'soon',
-      message:
-        'This token expires in 14 days. Before then, create a new token, remove this organization and add it again with the new token.',
+      message: 'This token expires in 14 days.',
+      remedy:
+        'Before then, create a new token, remove this organization and add it again with the new token.',
     });
     expect(Expiring.in(30)).toMatchObject({
       message: expect.stringContaining('expires in 2 days'),

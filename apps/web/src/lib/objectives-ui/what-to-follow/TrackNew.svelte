@@ -2,16 +2,21 @@
   import { Dialog } from 'bits-ui';
   import type { GithubFollowConnectionsState } from '#lib/objectives/github-follow-connections.ts';
   import WhatToFollow from '#lib/objectives-ui/what-to-follow/WhatToFollow.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     githubConnections,
   }: { githubConnections: GithubFollowConnectionsState } = $props();
+
+  const management = getConnectionManagement();
 </script>
 
 <Dialog.Root>
   <Dialog.Trigger>
     {#snippet child({ props })}
-      <button {...props} class="track" type="button">Track new</button>
+      <button {...props} class="track" type="button">
+        {management.allowed ? 'Track new' : 'Followed'}
+      </button>
     {/snippet}
   </Dialog.Trigger>
   <Dialog.Portal>
@@ -26,7 +31,9 @@
           <header>
             <Dialog.Title>
               {#snippet child({ props: titleProps })}
-                <h2 {...titleProps}>What to follow</h2>
+                <h2 {...titleProps}>
+                  {management.allowed ? 'What to follow' : 'Followed'}
+                </h2>
               {/snippet}
             </Dialog.Title>
             <Dialog.Close>
@@ -37,14 +44,16 @@
               {/snippet}
             </Dialog.Close>
           </header>
-          <Dialog.Description>
-            {#snippet child({ props: descriptionProps })}
-              <p {...descriptionProps} class="muted">
-                Pick the work Dash tracks as objectives. Connections to each
-                tracker live in Settings.
-              </p>
-            {/snippet}
-          </Dialog.Description>
+          {#if management.allowed}
+            <Dialog.Description>
+              {#snippet child({ props: descriptionProps })}
+                <p {...descriptionProps} class="muted">
+                  Pick the work Dash tracks as objectives. Connections to each
+                  tracker live in Settings.
+                </p>
+              {/snippet}
+            </Dialog.Description>
+          {/if}
           <WhatToFollow {githubConnections} />
         </div>
       {/snippet}
