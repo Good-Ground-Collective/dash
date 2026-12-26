@@ -10,6 +10,10 @@ import {
   type ArtifactTickets,
   DrizzleArtifactTickets,
 } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
+import {
+  DrizzleViewerTimeZoneReader,
+  type ViewerTimeZoneReader,
+} from '#src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { GithubProjectFollowListener } from '#src/connections/contracts/github-project-follow-listener.ts';
@@ -36,6 +40,7 @@ import {
   DrizzleFieldMappingRepository,
   type FieldMappingRepository,
 } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
+import { ObjectiveAttentionRoutes } from '#src/objectives/exposures/objective-attention-routes/objective-attention-routes.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
@@ -93,6 +98,7 @@ const objectivesModulePropsSchema = z.object({
     ),
   dependencies: z.custom<ObjectiveDependencyReader>(),
   overlays: z.custom<ObjectiveOverlayRepository>(),
+  timeZones: z.custom<ViewerTimeZoneReader>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
   settings: z.custom<ObjectivesSettingsRepository>(),
   statusStages: z
@@ -132,9 +138,10 @@ const objectivesModulePropsSchema = z.object({
  * Jira site through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay
  * beside them, a read after each webhook that reports a changed ticket, and `GET /objectives` and
  * `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`,
- * `GET /objectives/:id/detail`, the resolve route for orphaned overlays, and `GET`/`PUT
- * /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE
- * /objectives/status-stages` for the stages a workspace gives its trackers' statuses, `GET`/`PUT`/
+ * `GET /objectives/:id/detail`, `GET /objectives/:id/attention`, the resolve route for orphaned
+ * overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and
+ * `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a workspace gives its trackers'
+ * statuses, `GET`/`PUT`/
  * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
  * and Jira space, `GET /objectives/field-mapping/fields` for the fields a tracker offers to
  * map, and `POST /objectives/:id/sync`, which reads an objective's connection now.
@@ -200,6 +207,7 @@ export class ObjectivesModule
       }),
       ObjectivesModule.statusStageRoutes(props),
       FieldMappingRoutes.on(props),
+      ObjectiveAttentionRoutes.on(props),
       ObjectiveSyncRoutes.on({ ...props, workflows: this.workflows }),
     ];
     this.plugin = async (app) => {
@@ -260,10 +268,12 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * each connection's sync state, the orphaned overlays, each person's chosen filter, the stages
-   * chosen for statuses and the priority and due date mapping. It reads the artifacts, comments
-   * and questions of the person's agents from the same database, with thumbnails served from
-   * `config`'s artifact origin when there is one.
+   * each connection's sync state, each person's chosen filter, the stages chosen for statuses and
+   * the priority and due date mapping. It keeps the orphaned overlays there too, which
+   * needs-you-diagnostics also reads. It reads each person's time zone from auth's `user` table. It
+   * reads the workspace's artifacts and their comments, and the questions of the person's agents,
+   * from the same database, with thumbnails served from `config`'s artifact origin when there is
+   * one.
    */
   static storedIn(props: {
     database: Database;
@@ -272,6 +282,7 @@ export class ObjectivesModule
     const { database } = props;
     return {
       dependencies: new DrizzleObjectiveDependencyReader({ database }),
+      timeZones: new DrizzleViewerTimeZoneReader({ database }),
       syncStates: new DrizzleObjectiveSyncStateReader({ database }),
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
