@@ -1,4 +1,5 @@
 import { EnvironmentBuildStamp } from '#lib/build/build-stamp.ts';
+import type { CountingFetch } from '#lib/server/__tests__/support/counting-fetch.ts';
 import {
   MissionControlShellLoader,
   type ShellLoadEvent,
@@ -21,17 +22,51 @@ export const shellLoader = new MissionControlShellLoader({
   build,
 });
 
+export const shellWithoutViewer = {
+  viewer: null,
+  workspaces: null,
+  recoveryCodes: null,
+  needsYou: [],
+  appearance: lightCharacters,
+  sidebar: 'collapsed',
+  build,
+};
+
 export class ShellVisit {
+  /** Loads the shell for a visitor holding a session cookie. */
+  static loadSignedIn(
+    counter: CountingFetch,
+    visit: { pathname?: string; path?: string; isDataRequest?: boolean } = {},
+  ) {
+    return shellLoader.load(
+      ShellVisit.event({
+        ...visit,
+        fetch: counter.fetch,
+        hasSessionCookie: true,
+      }),
+    );
+  }
+
   static event(props: {
     fetch: typeof fetch;
     hasSessionCookie: boolean;
     cookies?: RecordingCookies;
     pathname?: string;
     isDataRequest?: boolean;
+    /** The path and query asked for, when more than `pathname` matters. */
+    path?: string;
+    method?: string;
+    headers?: Record<string, string>;
   }): ShellLoadEvent {
     return {
       fetch: props.fetch,
-      url: { pathname: props.pathname ?? '/' },
+      url: new URL(
+        `https://dash.example.test${props.path ?? props.pathname ?? '/'}`,
+      ),
+      request: new Request('https://dash.example.test/', {
+        method: props.method ?? 'GET',
+        headers: props.headers ?? {},
+      }),
       isDataRequest: props.isDataRequest ?? false,
       cookies: props.cookies ?? new RecordingCookies(),
       locals: {

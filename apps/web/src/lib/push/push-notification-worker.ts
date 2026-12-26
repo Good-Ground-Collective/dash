@@ -5,6 +5,7 @@ import {
   pushNotificationSchema,
 } from '#lib/push/push-contracts.ts';
 import type { PushWorkerScope } from '#lib/push/push-worker-scope.ts';
+import { workspaceQuery } from '#lib/workspaces/workspace-query.ts';
 
 export const pushNotificationWorkerPropsSchema = z.object({
   scope: z.custom<PushWorkerScope>(
@@ -18,7 +19,7 @@ export type PushNotificationWorkerProps = z.input<
 
 const clickedNotificationSchema = z.object({ url: z.string() });
 
-/** Shows a notification for each push Mission Control sends (a generic one when the push carries nothing readable, since the browser requires every push to be shown) and takes a click on one to the item's page (a generic one to the Needs you panel): an open Dash window is focused and always navigated there (even when already on that URL, so the page reads the link afresh), otherwise a new one opens. Pages are never cached. */
+/** Shows a notification for each push Mission Control sends (a generic one when the push carries nothing readable, since the browser requires every push to be shown) and takes a click on one to the item's page (a generic one to the Needs you panel): an open Dash window, one already on that page first, is focused and always navigated to the full URL (even when already there, so the page reads the link afresh), otherwise a new one opens. Pages are never cached. */
 export interface PushNotificationWorker {
   listen(): void;
 }
@@ -82,7 +83,9 @@ export class ServicePushNotificationWorker implements PushNotificationWorker {
       type: 'window',
       includeUncontrolled: true,
     });
-    const open = windows.find((client) => client.url === url) ?? windows[0];
+    const page = this.pageOf(url);
+    const open =
+      windows.find((client) => this.pageOf(client.url) === page) ?? windows[0];
 
     if (open === undefined) {
       await this.scope.clients.openWindow(url);
@@ -90,6 +93,12 @@ export class ServicePushNotificationWorker implements PushNotificationWorker {
     }
     await open.focus();
     await open.navigate(url).catch(() => this.scope.clients.openWindow(url));
+  }
+
+  /** The address without the workspace it names, which a window drops once it has opened it. */
+  private pageOf(url: string): string {
+    const address = new URL(url, this.scope.location.origin);
+    return `${address.origin}${workspaceQuery.pathWithout(address)}${address.hash}`;
   }
 
   private homeUrl(): string {
