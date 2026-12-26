@@ -111,6 +111,7 @@ export const baseStubProjects: {
   { name: 'agent-claude-tokens', port: 4541 },
   { name: 'agent-identity', port: 4545 },
   { name: 'workspace-menu', port: 4551 },
+  { name: 'workspace-link', port: 4557 },
   { name: 'agents-notice', port: 4552 },
   { name: 'artifacts-notice', port: 4553 },
   {

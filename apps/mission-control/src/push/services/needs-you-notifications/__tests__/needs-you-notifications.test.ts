@@ -11,13 +11,15 @@ import {
   notificationBodyLimit,
   notificationTitleLimit,
 } from '#src/push/definitions/push-limits/push-limits.ts';
+import { foundingWorkspaceId as workspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
 
 const webOrigin = 'https://dash.example.com';
+const homeUrl = `${webOrigin}/?needsYou=open&workspace=${workspaceId}`;
 
 class Worded {
   static of(data: EventData) {
-    return NeedsYouNotifications.from({ data, webOrigin });
+    return NeedsYouNotifications.from({ data, webOrigin, workspaceId });
   }
 
   static reporter(reporterName: string) {
@@ -38,7 +40,7 @@ describe('NeedsYouNotifications for a question', () => {
     expect(Worded.of(NeedsYouEvents.needsInput(item))).toEqual({
       title: 'Studio Mac',
       body: 'Which database should the migration target?',
-      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open&workspace=${workspaceId}`,
       ...ExpectedContext.asked(item.id),
     });
   });
@@ -175,7 +177,7 @@ describe('NeedsYouNotifications for a major break', () => {
     expect(Worded.of(broken)).toEqual({
       title: 'Workflow failing',
       body: 'acme/lps-api · Deploy to staging',
-      url: 'https://dash.example.com/?needsYou=open',
+      url: homeUrl,
       ...ExpectedContext.of({ id: broken.id, kind: 'major_break' }),
     });
   });
@@ -201,7 +203,7 @@ describe('NeedsYouNotifications for a mention', () => {
     expect(Worded.of(mentioned)).toEqual({
       title: 'Mentioned by Grace Example',
       body: 'Could you review the cart change before Friday?',
-      url: 'https://dash.example.com/?needsYou=open',
+      url: homeUrl,
       ...ExpectedContext.of({ id: mentioned.id, kind: 'mention' }),
     });
     expect(Worded.of(mentioned)).not.toHaveProperty('answer');
@@ -224,7 +226,7 @@ describe('NeedsYouNotifications for anything else', () => {
     expect(Worded.of(data)).toEqual({
       title: 'Dash',
       body: 'Something needs you',
-      url: 'https://dash.example.com/?needsYou=open',
+      url: homeUrl,
       category: 'NEEDS_YOU',
       ...context,
     });
@@ -241,7 +243,7 @@ describe('NeedsYouNotifications for anything else', () => {
     expect(notification).toEqual({
       title: 'An agent',
       body: 'Waiting for your input',
-      url: 'https://dash.example.com/?needsYou=open',
+      url: homeUrl,
       category: 'NEEDS_YOU',
       kind: 'needs_input',
       threadId: 'needs_input',
@@ -339,13 +341,13 @@ describe('NeedsYouNotifications urls', () => {
     );
 
     expect(notification.url).toBe(
-      `https://dash.example.com/agents?reportedBy=${reporterId}&session=a+b%26c&needsYou=open`,
+      `https://dash.example.com/agents?reportedBy=${reporterId}&session=a+b%26c&needsYou=open&workspace=${workspaceId}`,
     );
   });
 
   it('opens the Needs you panel on Home for an item with no session', () => {
     const notification = Worded.of({ kind: 'needs_input', id: 'x' });
 
-    expect(notification.url).toBe('https://dash.example.com/?needsYou=open');
+    expect(notification.url).toBe(homeUrl);
   });
 });
