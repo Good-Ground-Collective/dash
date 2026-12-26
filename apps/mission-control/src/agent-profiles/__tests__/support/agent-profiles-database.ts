@@ -97,6 +97,15 @@ export class AgentProfilesDatabase {
       );
   }
 
+  /** Makes the person a member of the second workspace too. */
+  async joinOther(userId: string): Promise<void> {
+    await this.database.orm.insert(workspaceMemberTable).values({
+      workspaceId: otherAgentWorkspaceId,
+      userId,
+      role: 'member',
+    });
+  }
+
   async close(): Promise<void> {
     await this.database.close();
   }

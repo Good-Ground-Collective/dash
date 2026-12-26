@@ -12,11 +12,14 @@ import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/obje
 import {
   fixedNow,
   ObjectivesFixtures,
+  otherWorkspaceId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { DrizzleStoredInitiatives } from '#src/objectives/repositories/objective-records/stored-initiatives.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
+const founding = { workspaceId: foundingWorkspaceId };
 const databaseUrl = inject('databaseUrl');
 let store: ObjectiveRecordsDatabase | undefined;
 
@@ -43,7 +46,7 @@ describe.skipIf(databaseUrl === null)('DrizzleStoredInitiatives', () => {
     const presence = new DrizzleStoredInitiatives({
       database: database.database,
     });
-    expect(await presence.anyInitiative()).toBe(false);
+    expect(await presence.anyInitiative(founding)).toBe(false);
 
     await database.writer.replace({
       connectionId: ownedId,
@@ -53,6 +56,9 @@ describe.skipIf(databaseUrl === null)('DrizzleStoredInitiatives', () => {
       syncedAt: fixedNow,
     });
 
-    expect(await presence.anyInitiative()).toBe(true);
+    expect(await presence.anyInitiative(founding)).toBe(true);
+    expect(
+      await presence.anyInitiative({ workspaceId: otherWorkspaceId }),
+    ).toBe(false);
   });
 });

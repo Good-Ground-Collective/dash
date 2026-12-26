@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, inject, it } from 'vitest';
 
-import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import {
+  agentProfilePeople,
+  otherAgentWorkspaceId,
+} from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { PerTestAgentProfilesDatabase } from '#src/agent-profiles/__tests__/support/per-test-agent-profiles-database.ts';
 import {
   ClaudeTokenLoanCases,
@@ -25,6 +28,13 @@ describe('Claude token loans in memory', () => {
       leave: async (userId) => {
         workspaces.removeMember({ userId, workspaceId: foundingWorkspaceId });
       },
+      joinOther: async (userId) => {
+        await workspaces.addMember({
+          userId,
+          workspaceId: otherAgentWorkspaceId,
+          role: 'member',
+        });
+      },
     };
   });
   ClaudeTokenLoanCases.define(() => stores);
@@ -44,6 +54,7 @@ describe.skipIf(databaseUrl === null)('Claude token loans in Postgres', () => {
       tokens,
       loans,
       leave: (userId) => opened().leave(userId),
+      joinOther: (userId) => opened().joinOther(userId),
     };
   });
 
@@ -67,6 +78,7 @@ describe.skipIf(databaseUrl === null)('Claude token loans in Postgres', () => {
 
     const listed = await loans.listFor({
       claudeTokenIds: [arranged.first, arranged.second, arranged.graces],
+      workspaceId: foundingWorkspaceId,
     });
 
     return { ...arranged, listed };

@@ -1,3 +1,4 @@
+import type { FieldMappingOwner } from '#src/objectives/contracts/field-mapping.ts';
 import { z } from 'zod';
 
 import type {
@@ -11,16 +12,14 @@ import type { FieldMappingChangeAnnouncer } from '#src/objectives/services/field
 
 /** How a person's GitHub organizations and Jira spaces map priority and due date. */
 export interface FieldMappingSettings {
-  list(props: { userId: string }): Promise<FieldMappings>;
+  list(props: FieldMappingOwner): Promise<FieldMappings>;
   /**
    * Chooses a field, or the priority a value stands for. Throws `FieldMappingNotFoundError` for a
-   * scope or value that is not the person's.
+   * scope or value that is not the person's in the workspace.
    */
-  change(
-    props: FieldMappingChange & { userId: string },
-  ): Promise<FieldMappings>;
+  change(props: FieldMappingChange & FieldMappingOwner): Promise<FieldMappings>;
   /** Clears one choice. Throws as `change` does. */
-  reset(props: FieldMappingTarget & { userId: string }): Promise<FieldMappings>;
+  reset(props: FieldMappingTarget & FieldMappingOwner): Promise<FieldMappings>;
 }
 
 const storedFieldMappingSettingsPropsSchema = z.object({
@@ -38,12 +37,12 @@ export class StoredFieldMappingSettings implements FieldMappingSettings {
     this.announcer = parsed.announcer;
   }
 
-  async list(props: { userId: string }): Promise<FieldMappings> {
+  async list(props: FieldMappingOwner): Promise<FieldMappings> {
     return { mappings: await this.fieldMappings.listFor(props) };
   }
 
   async change(
-    props: FieldMappingChange & { userId: string },
+    props: FieldMappingChange & FieldMappingOwner,
   ): Promise<FieldMappings> {
     const changed =
       props.setting === 'field'
@@ -53,7 +52,7 @@ export class StoredFieldMappingSettings implements FieldMappingSettings {
   }
 
   async reset(
-    props: FieldMappingTarget & { userId: string },
+    props: FieldMappingTarget & FieldMappingOwner,
   ): Promise<FieldMappings> {
     const changed = await this.fieldMappings.reset(props);
     return this.announceAndList({ ...props, changed });
@@ -61,6 +60,7 @@ export class StoredFieldMappingSettings implements FieldMappingSettings {
 
   private async announceAndList(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
     scopeNodeId: string;
     changed: { workspaceId: string } | null;
@@ -72,6 +72,9 @@ export class StoredFieldMappingSettings implements FieldMappingSettings {
       connectionId: props.connectionId,
       workspaceId: props.changed.workspaceId,
     });
-    return this.list({ userId: props.userId });
+    return this.list({
+      userId: props.userId,
+      workspaceId: props.workspaceId,
+    });
   }
 }

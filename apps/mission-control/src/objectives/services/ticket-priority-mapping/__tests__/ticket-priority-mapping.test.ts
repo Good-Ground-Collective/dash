@@ -16,6 +16,8 @@ import {
 import { SeverityReads } from '#src/objectives/services/ticket-priority-mapping/__tests__/support/severity-reads.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
+const founding = { workspaceId: foundingWorkspaceId };
+
 describe('StoredTicketPriorityMapping on a Jira read', () => {
   it('maps each value by its own space’s choice, and the rest by the default rule', async () => {
     const jira = new JiraReconciling();
@@ -88,7 +90,10 @@ describe('StoredTicketPriorityMapping recording a Jira read', () => {
     await jira.sync();
     await SeverityReads.choose(jira);
 
-    const [mapping] = await jira.fieldMappings.listFor({ userId: adaId });
+    const [mapping] = await jira.fieldMappings.listFor({
+      userId: adaId,
+      ...founding,
+    });
 
     expect(mapping?.values).toEqual([
       { rawValue: 'Cosmetic', defaultPriority: null, overridePriority: null },
@@ -114,6 +119,7 @@ describe('StoredTicketPriorityMapping on a GitHub read', () => {
     });
     await github.fieldMappings.setChoice({
       userId: adaId,
+      ...founding,
       connectionId: ownedId,
       scopeNodeId: 'acme',
       setting: 'field',
@@ -123,6 +129,7 @@ describe('StoredTicketPriorityMapping on a GitHub read', () => {
     await github.sync();
     await github.fieldMappings.setValue({
       userId: adaId,
+      ...founding,
       connectionId: ownedId,
       scopeNodeId: 'acme',
       setting: 'value',
@@ -141,7 +148,10 @@ describe('StoredTicketPriorityMapping on a GitHub read', () => {
       ['T1', 'P3'],
       ['T2', 'P1'],
     ]);
-    const [mapping] = await github.fieldMappings.listFor({ userId: adaId });
+    const [mapping] = await github.fieldMappings.listFor({
+      userId: adaId,
+      ...founding,
+    });
     expect(mapping?.values).toEqual([
       { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'P3' },
     ]);
@@ -160,6 +170,7 @@ describe('StoredTicketPriorityMapping on a personal GitHub account’s read', ()
     github.tracker.snapshot = GithubSeverityReads.of({ T1: ['ada'] }, 'users');
     const scope = {
       userId: adaId,
+      ...founding,
       connectionId: ownedId,
       scopeNodeId: 'ada',
     };

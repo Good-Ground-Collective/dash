@@ -50,6 +50,7 @@ class CountedPickSets extends InMemoryReviewPickSets {
   latestCalls = 0;
 
   override async latest(props: {
+    workspaceId: string;
     nodeId: string;
   }): Promise<ReviewPickSet | null> {
     this.latestCalls += 1;

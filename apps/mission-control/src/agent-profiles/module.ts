@@ -105,7 +105,7 @@ const agentProfilesModulePropsSchema = z.object({
  *
  * It also holds a person's own Claude tokens (`GET` and `POST /api/claude-tokens`, `PATCH` and `DELETE /api/claude-tokens/:id`,
  * `PUT /api/claude-tokens/:id/value`) and which agents of their workspaces each is lent to
- * (`PUT /api/agent-profiles/:id/claude-tokens`). Those changes announce `claude-tokens.updated`.
+ * (`PUT /api/agent-profiles/:id/claude-tokens`). A token read back names only the agents of the active workspace. Those changes announce `claude-tokens.updated`.
  */
 export class AgentProfilesModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -284,7 +284,11 @@ export class AgentProfilesModule implements HttpModule {
       updates,
     });
     return [
-      new ClaudeTokenRoutes({ identity: props.identity, tokens }),
+      new ClaudeTokenRoutes({
+        identity: props.identity,
+        workspaces: props.workspaces,
+        tokens,
+      }),
       new AgentTokenLoanRoutes({
         identity: props.identity,
         workspaces: props.workspaces,

@@ -22,7 +22,7 @@ export type FieldMappingScopeRow = Pick<
 >;
 
 /**
- * The scopes of a person's connections: each login that owns a followed GitHub Project, and each
+ * The scopes of a person's connections in one workspace: each login that owns a followed GitHub Project, and each
  * space key among the stored tickets of a Jira site.
  */
 export class FieldMappingScopeRows {
@@ -56,6 +56,7 @@ export class FieldMappingScopeRows {
   static async of(props: {
     executor: Database['orm'] | Transaction;
     userId: string;
+    workspaceId: string;
   }): Promise<FieldMappingScopeRow[]> {
     const rows = [
       ...(await FieldMappingScopeRows.organizations(props)),
@@ -72,6 +73,7 @@ export class FieldMappingScopeRows {
   private static async organizations(props: {
     executor: Database['orm'] | Transaction;
     userId: string;
+    workspaceId: string;
   }): Promise<FieldMappingScopeRow[]> {
     const rows = await props.executor
       .selectDistinct({
@@ -85,7 +87,12 @@ export class FieldMappingScopeRows {
         connectionTable,
         eq(connectionTable.id, connectionGithubProjectFollowTable.connectionId),
       )
-      .where(eq(connectionTable.connectedBy, props.userId));
+      .where(
+        and(
+          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
+        ),
+      );
     return rows.map(({ owner, ...row }) => ({
       ...row,
       scopeNodeId: owner,
@@ -96,6 +103,7 @@ export class FieldMappingScopeRows {
   private static async spaces(props: {
     executor: Database['orm'] | Transaction;
     userId: string;
+    workspaceId: string;
   }): Promise<FieldMappingScopeRow[]> {
     const rows = await props.executor
       .selectDistinct({
@@ -117,6 +125,7 @@ export class FieldMappingScopeRows {
       .where(
         and(
           eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
           eq(connectionTable.provider, 'jira'),
         ),
       );

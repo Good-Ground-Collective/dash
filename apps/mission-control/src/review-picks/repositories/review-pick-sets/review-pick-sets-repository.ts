@@ -1,4 +1,4 @@
-import { eq, lte } from 'drizzle-orm';
+import { and, eq, lte } from 'drizzle-orm';
 import { z } from 'zod';
 
 import {
@@ -13,10 +13,13 @@ const repositoryPropsSchema = z.object({
 });
 
 export interface ReviewPickSetsRepository {
-  /** Stores the run as the pull request's pick set, replacing the one before it unless that one is of a later run, so a late replay of an older run never overwrites a newer head's set. */
-  store(set: ReviewPickSet): Promise<void>;
-  /** The pull request's latest pick set, or `null` when none was stored. */
-  latest(props: { nodeId: string }): Promise<ReviewPickSet | null>;
+  /** Stores the run as the workspace's pick set for the pull request, replacing the one before it unless that one is of a later run, so a late replay of an older run never overwrites a newer head's set. */
+  store(props: { workspaceId: string; set: ReviewPickSet }): Promise<void>;
+  /** The workspace's latest pick set for the pull request, or `null` when it stored none. */
+  latest(props: {
+    workspaceId: string;
+    nodeId: string;
+  }): Promise<ReviewPickSet | null>;
 }
 
 export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository {
@@ -26,7 +29,11 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
     this.database = repositoryPropsSchema.parse(props).database;
   }
 
-  async store(set: ReviewPickSet): Promise<void> {
+  async store(props: {
+    workspaceId: string;
+    set: ReviewPickSet;
+  }): Promise<void> {
+    const { workspaceId, set } = props;
     const row = {
       headSha: set.headSha,
       status: set.status,
@@ -39,24 +46,35 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
     };
     await this.database.orm
       .insert(reviewPickSetTable)
-      .values({ pullRequestNodeId: set.nodeId, ...row })
+      .values({ workspaceId, pullRequestNodeId: set.nodeId, ...row })
       .onConflictDoUpdate({
-        target: reviewPickSetTable.pullRequestNodeId,
+        target: [
+          reviewPickSetTable.workspaceId,
+          reviewPickSetTable.pullRequestNodeId,
+        ],
         set: row,
         setWhere: lte(reviewPickSetTable.pickedAt, set.pickedAt),
       });
   }
 
-  async latest(props: { nodeId: string }): Promise<ReviewPickSet | null> {
+  async latest(props: {
+    workspaceId: string;
+    nodeId: string;
+  }): Promise<ReviewPickSet | null> {
     const [row] = await this.database.orm
       .select()
       .from(reviewPickSetTable)
-      .where(eq(reviewPickSetTable.pullRequestNodeId, props.nodeId));
+      .where(
+        and(
+          eq(reviewPickSetTable.workspaceId, props.workspaceId),
+          eq(reviewPickSetTable.pullRequestNodeId, props.nodeId),
+        ),
+      );
     if (row === undefined) {
       return null;
     }
 
-    const { pullRequestNodeId, ...rest } = row;
+    const { pullRequestNodeId, workspaceId: _, ...rest } = row;
     return reviewPickSetSchema.parse({ nodeId: pullRequestNodeId, ...rest });
   }
 }

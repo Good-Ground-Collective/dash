@@ -13,8 +13,8 @@ const reviewPickRequestsPropsSchema = z.object({
 });
 
 /**
- * Picks the lines of a pull request the first time a person's review is requested on it, and
- * never again for a later request of the same person; Re-evaluate runs it again. A request heard
+ * Picks the lines of a pull request the first time a person's review is requested on it in a
+ * workspace, and never again for a later request of the same person there; Re-evaluate runs it again. A request heard
  * for someone who is not in the workspace, through a connection they added before they left, is
  * neither recorded nor run, so it still gets a first run if they rejoin. It runs in the
  * workflow that read the connection, where a step may record the request and start the run.
@@ -42,7 +42,12 @@ export class ReviewPickRequests implements ReviewRequestWatch {
       async () =>
         (await this.workspaces.membership({ userId, workspaceId })) === null
           ? []
-          : this.triggers.recordFirst({ userId, nodeIds, requestedAt }),
+          : this.triggers.recordFirst({
+              userId,
+              workspaceId,
+              nodeIds,
+              requestedAt,
+            }),
       { name: 'reviewPickTriggersRecord' },
     );
     await this.workflows.first({ userId, workspaceId, nodeIds: fresh });

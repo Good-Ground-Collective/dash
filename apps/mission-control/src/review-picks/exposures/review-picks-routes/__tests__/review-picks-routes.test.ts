@@ -72,7 +72,10 @@ describe('review picks routes for a session in a workspace the person has left',
 describe('review picks routes for a pull request the person cannot read', () => {
   it('answers 404 PULL_REQUEST_NOT_FOUND without showing another person’s picks', async () => {
     const served = Setups.served();
-    await served.pickSets.store(ReviewPicksFixtures.set());
+    await served.pickSets.store({
+      workspaceId: foundingWorkspaceId,
+      set: ReviewPicksFixtures.set(),
+    });
 
     const read = await served.get(`/review-picks/${nodeId}`, graceId);
     const reevaluation = await served.reevaluate(nodeId, graceId);
@@ -132,7 +135,10 @@ describe('GET /review-picks/:pullId', () => {
 
   it('returns a stored set with its picks, but not the hunk id', async () => {
     const served = Setups.served();
-    await served.pickSets.store(ReviewPicksFixtures.set({ truncated: true }));
+    await served.pickSets.store({
+      workspaceId: foundingWorkspaceId,
+      set: ReviewPicksFixtures.set({ truncated: true }),
+    });
 
     const response = await served.get(`/review-picks/${nodeId}`);
 
@@ -165,13 +171,14 @@ describe('GET /review-picks/:pullId sets that found nothing', () => {
     'returns a %s set with no picks',
     async (status) => {
       const served = Setups.served();
-      await served.pickSets.store(
-        ReviewPicksFixtures.set({
+      await served.pickSets.store({
+        workspaceId: foundingWorkspaceId,
+        set: ReviewPicksFixtures.set({
           status,
           picks: [],
           failure: status === 'failed' ? 'provider' : null,
         }),
-      );
+      });
 
       const response = await served.get(`/review-picks/${nodeId}`);
 
@@ -183,7 +190,10 @@ describe('GET /review-picks/:pullId sets that found nothing', () => {
 describe('GET /review-picks/:pullId picks against the head and the budget', () => {
   it('says the picks are outdated once the pull request has a newer head', async () => {
     const served = Setups.served();
-    await served.pickSets.store(ReviewPicksFixtures.set({ headSha: 'aaa111' }));
+    await served.pickSets.store({
+      workspaceId: foundingWorkspaceId,
+      set: ReviewPicksFixtures.set({ headSha: 'aaa111' }),
+    });
 
     const response = await served.get(`/review-picks/${nodeId}`);
 
@@ -208,7 +218,10 @@ describe('GET /review-picks/:pullId picks against the head and the budget', () =
 
   it('reports the month and when it resets even without settings, but still shows the stored set', async () => {
     const served = Setups.served({ configured: false, perPerson: 5 });
-    await served.pickSets.store(ReviewPicksFixtures.set());
+    await served.pickSets.store({
+      workspaceId: foundingWorkspaceId,
+      set: ReviewPicksFixtures.set(),
+    });
 
     const response = await served.get(`/review-picks/${nodeId}`);
 

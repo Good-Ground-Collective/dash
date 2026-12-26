@@ -64,6 +64,7 @@ export class GithubFeedRoutes {
       }),
       ReviewSnoozeRoutes.publishing({
         snoozes: props.reviewSnoozes,
+        connections: props.connectionWorkspaces,
         liveEvents: props.liveEvents,
         identity: props.identity,
         workspaces: props.workspaces,

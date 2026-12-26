@@ -17,6 +17,7 @@ import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 const adaId = '00000000-0000-4000-8000-00000000000a';
 const graceId = '00000000-0000-4000-8000-00000000000b';
 const asAda = { userId: adaId, workspaceId: foundingWorkspaceId };
@@ -285,7 +286,10 @@ describe.skipIf(databaseUrl === null)(
         { pullRequestNodeId: 'PR_budget_two', outcome: 'budget_reached' },
       ]);
       await expect(
-        budgeted.pickSets.latest({ nodeId: 'PR_budget_two' }),
+        budgeted.pickSets.latest({
+          workspaceId: foundingWorkspaceId,
+          nodeId: 'PR_budget_two',
+        }),
       ).resolves.toBeNull();
     }, 30_000);
   },
@@ -322,3 +326,21 @@ describe.skipIf(databaseUrl === null)(
     }, 30_000);
   },
 );
+
+describe.skipIf(databaseUrl === null)('runs by workspace on DBOS', () => {
+  it('gives each workspace a first run of its own for the same person and pull request', async () => {
+    picking.answer(emptyJudgment).answer(emptyJudgment);
+    const elsewhere = { userId: adaId, workspaceId: otherWorkspaceId };
+
+    await requests.seen({ ...asAda, pullRequestNodeIds: ['PR_two_places'] });
+    await requests.seen({
+      ...elsewhere,
+      pullRequestNodeIds: ['PR_two_places'],
+    });
+    await ReviewPickRuntime.settled('PR_two_places');
+
+    expect(
+      picking.judgedOf('PR_two_places').map(({ workspaceId }) => workspaceId),
+    ).toEqual([foundingWorkspaceId, otherWorkspaceId]);
+  });
+});

@@ -19,4 +19,14 @@ export class InMemoryGithubConnectionWorkspaces implements GithubConnectionWorks
         target.workspaceId === props.workspaceId,
     );
   }
+
+  async holdsPullRequest(props: {
+    workspaceId: string;
+    nodeId: string;
+  }): Promise<boolean> {
+    const connections = await this.records.recordsFor(props);
+    return connections.some(({ records }) =>
+      records.pullRequests.some(({ nodeId }) => nodeId === props.nodeId),
+    );
+  }
 }

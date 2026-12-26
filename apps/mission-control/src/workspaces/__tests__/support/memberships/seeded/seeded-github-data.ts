@@ -7,6 +7,7 @@ export class SeededGithubData {
       ...SeededGithubData.checks(rows),
       ...SeededGithubData.listed(rows),
       ...SeededGithubData.reviews(rows),
+      ...SeededGithubData.picks(rows),
       ...SeededGithubData.mentions(rows),
     ];
   }
@@ -94,6 +95,26 @@ export class SeededGithubData {
         url: 'https://example.com',
         prerelease: false,
         publishedAt: at,
+      }),
+    ];
+  }
+
+  private static picks(rows: SeededRows): string[] {
+    const { workspaceId, ownerId } = rows;
+    return [
+      rows.insert('review_pick_set', {
+        workspaceId: workspaceId,
+        pullRequestNodeId: 'PR',
+        headSha: 'abc',
+        status: 'empty',
+        picks: '[]',
+        truncated: false,
+        pickedAt: '2026-01-01T00:00:00Z',
+      }),
+      rows.insert('review_pick_trigger', {
+        userId: ownerId,
+        workspaceId: workspaceId,
+        pullRequestNodeId: 'PR',
       }),
     ];
   }

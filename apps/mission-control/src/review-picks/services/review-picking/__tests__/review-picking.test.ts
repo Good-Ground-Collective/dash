@@ -120,8 +120,21 @@ class Rig {
       nodeId,
       now,
     });
-    await this.picking.settle({ userId: graceId, nodeId, judgment, now });
+    await this.picking.settle({
+      userId: graceId,
+      workspaceId: foundingWorkspaceId,
+      nodeId,
+      judgment,
+      now,
+    });
     return judgment;
+  }
+
+  latest() {
+    return this.pickSets.latest({
+      workspaceId: foundingWorkspaceId,
+      nodeId,
+    });
   }
 
   async spent(): Promise<number> {
@@ -137,7 +150,7 @@ describe('BudgetedReviewPicking judging', () => {
 
     expect(rig.diffs.reads).toEqual([]);
     expect(rig.spend.recorded).toEqual([]);
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toBeNull();
+    await expect(rig.latest()).resolves.toBeNull();
   });
 
   it('says budget_reached once what is left no longer covers a worst-case call', async () => {
@@ -149,7 +162,7 @@ describe('BudgetedReviewPicking judging', () => {
     expect(openai.requests).toEqual([]);
     expect(rig.diffs.reads).toEqual([]);
     expect(rig.spend.recorded).toEqual([]);
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toBeNull();
+    await expect(rig.latest()).resolves.toBeNull();
   });
 
   it('stores nothing when it only judges', async () => {
@@ -168,7 +181,7 @@ describe('BudgetedReviewPicking judging', () => {
     });
 
     expect(rig.spend.recorded).toEqual([]);
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toBeNull();
+    await expect(rig.latest()).resolves.toBeNull();
   });
 
   it('reads the diff at the byte cap from settings', async () => {
@@ -231,7 +244,7 @@ describe('BudgetedReviewPicking settling', () => {
         spentAt: now,
       }),
     ]);
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toMatchObject({
+    await expect(rig.latest()).resolves.toMatchObject({
       status: 'picked',
       headSha: 'abc123',
       truncated: true,
@@ -261,7 +274,7 @@ describe('BudgetedReviewPicking settling other outcomes', () => {
 
     expect(openai.requests).toEqual([]);
     expect(rig.spend.recorded).toEqual([]);
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toMatchObject({
+    await expect(rig.latest()).resolves.toMatchObject({
       status: 'empty',
       picks: [],
       headSha: 'abc123',
@@ -286,7 +299,7 @@ describe('BudgetedReviewPicking settling other outcomes', () => {
     });
 
     await expect(rig.spent()).resolves.toBe(200_000);
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toMatchObject({
+    await expect(rig.latest()).resolves.toMatchObject({
       status: 'failed',
       failure: 'refused',
       picks: [],
@@ -303,7 +316,7 @@ describe('BudgetedReviewPicking settling failures', () => {
       reason: 'unreadable',
     });
 
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toMatchObject({
+    await expect(rig.latest()).resolves.toMatchObject({
       status: 'failed',
       failure: 'unreadable',
     });
@@ -318,7 +331,7 @@ describe('BudgetedReviewPicking settling failures', () => {
     await rig.run();
     await rig.run();
 
-    await expect(rig.pickSets.latest({ nodeId })).resolves.toMatchObject({
+    await expect(rig.latest()).resolves.toMatchObject({
       status: 'failed',
       failure: 'provider',
     });

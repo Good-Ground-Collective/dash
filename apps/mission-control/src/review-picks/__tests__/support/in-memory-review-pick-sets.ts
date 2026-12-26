@@ -4,11 +4,17 @@ import type { ReviewPickSetsRepository } from '#src/review-picks/repositories/re
 export class InMemoryReviewPickSets implements ReviewPickSetsRepository {
   private readonly sets = new Map<string, ReviewPickSet>();
 
-  async store(set: ReviewPickSet): Promise<void> {
-    this.sets.set(set.nodeId, set);
+  async store(props: {
+    workspaceId: string;
+    set: ReviewPickSet;
+  }): Promise<void> {
+    this.sets.set(`${props.workspaceId}/${props.set.nodeId}`, props.set);
   }
 
-  async latest(props: { nodeId: string }): Promise<ReviewPickSet | null> {
-    return this.sets.get(props.nodeId) ?? null;
+  async latest(props: {
+    workspaceId: string;
+    nodeId: string;
+  }): Promise<ReviewPickSet | null> {
+    return this.sets.get(`${props.workspaceId}/${props.nodeId}`) ?? null;
   }
 }

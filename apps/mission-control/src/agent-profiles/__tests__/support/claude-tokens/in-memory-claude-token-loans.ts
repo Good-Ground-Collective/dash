@@ -71,6 +71,7 @@ export class InMemoryClaudeTokenLoans implements ClaudeTokenLoanRepository {
 
   async listFor(props: {
     claudeTokenIds: readonly string[];
+    workspaceId: string;
   }): Promise<Map<string, LentProfile[]>> {
     const listed = new Map<string, LentProfile[]>();
     const ordered = this.rows.toSorted((a, b) =>
@@ -81,7 +82,7 @@ export class InMemoryClaudeTokenLoans implements ClaudeTokenLoanRepository {
       const workspaceId = this.profiles.workspaceOf(agentProfileId);
       if (
         props.claudeTokenIds.includes(claudeTokenId) &&
-        workspaceId !== null &&
+        workspaceId === props.workspaceId &&
         (await this.isMember({ userId: lenderUserId, workspaceId })) &&
         (await this.tokens.find({ id: claudeTokenId })) !== null
       ) {

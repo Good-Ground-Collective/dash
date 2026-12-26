@@ -19,8 +19,21 @@ const briefingWorkspaceTests = [
   'src/briefing/__tests__/module-workspace-runs.integration.test.ts',
 ];
 
+/** Cover what one workspace can see, hear or change of another across every route and live event, so they are named for that behaviour and not after one source file. */
+const workspaceIsolationTests = [
+  'src/workspaces/__tests__/workspace-isolation.integration.test.ts',
+  'src/workspaces/__tests__/workspace-live-isolation.integration.test.ts',
+  'src/workspaces/__tests__/workspace-scenario-isolation.integration.test.ts',
+];
+
 export default [
   ...config,
+  {
+    files: workspaceIsolationTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
   {
     files: ['src/integrations/module.ts'],
     rules: {
