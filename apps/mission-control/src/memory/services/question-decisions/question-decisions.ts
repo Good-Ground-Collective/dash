@@ -27,9 +27,9 @@ type GivenAnswer = AgentAnswer['payload']['answers'][number];
 
 export interface QuestionDecisions {
   /**
-   * Files a `decision` for each part the owner answered, in `workspaceId`, the asking agent's,
-   * under the epic the question links to, or
-   * its initiative when it names no epic, with the question's ticket.
+   * Files a `decision` for each part the owner answered, in the asking agent's workspace
+   * `workspaceId`, under the epic the question links to, or its initiative when it names no epic,
+   * with the question's ticket.
    * An answer given in Dash keeps the parts marked `keepDecision`.
    * An answer given in the terminal keeps every part, marked or not, when the question was a routed
    * `AskUserQuestion` (it has a `toolUseId`).

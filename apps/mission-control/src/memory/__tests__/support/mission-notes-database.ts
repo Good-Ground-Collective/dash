@@ -1,5 +1,3 @@
-import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -13,6 +11,8 @@ import { missionNoteResumeTable } from '#src/memory/repositories/mission-note-ma
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const missionNotesDatabasePropsSchema = z.object({ url: z.url() });

@@ -9,19 +9,19 @@ import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
-const drizzleMissionNoteOwnerChangesPropsSchema = z.object({
+const drizzleMissionNoteMemberChangesPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
 /** The changes a member makes to a note of their workspace: editing its fields and deleting it. */
-export class DrizzleMissionNoteOwnerChanges {
+export class DrizzleMissionNoteMemberChanges {
   private readonly database: Database;
 
   constructor(
-    props: z.input<typeof drizzleMissionNoteOwnerChangesPropsSchema>,
+    props: z.input<typeof drizzleMissionNoteMemberChangesPropsSchema>,
   ) {
     this.database =
-      drizzleMissionNoteOwnerChangesPropsSchema.parse(props).database;
+      drizzleMissionNoteMemberChangesPropsSchema.parse(props).database;
   }
 
   async edit(props: {

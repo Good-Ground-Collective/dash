@@ -82,8 +82,8 @@ describe('POST /api/agents/:reporterName/missions workspaces', () => {
 
 /** Two sessions reporting the epic, one from each of two people's keys. */
 class ReportingSessions {
-  static readonly ADAS = 'session-ada';
-  static readonly GRACES = 'session-grace';
+  static readonly ADA_SESSION = 'session-ada';
+  static readonly GRACE_SESSION = 'session-grace';
 
   static async report(
     authorization: string,
@@ -123,12 +123,12 @@ describe('POST /objectives/:id/mission/stop with two people on one scope', () =>
     const graceKey = await served.keyFor(otherBench, graceCookie);
     await ReportingSessions.report(
       benchKey,
-      ReportingSessions.ADAS,
+      ReportingSessions.ADA_SESSION,
       '2026-12-05T10:00:00Z',
     );
     await ReportingSessions.report(
       graceKey,
-      ReportingSessions.GRACES,
+      ReportingSessions.GRACE_SESSION,
       '2026-12-05T10:05:00Z',
     );
 
@@ -138,7 +138,7 @@ describe('POST /objectives/:id/mission/stop with two people on one scope', () =>
       stops: [],
     });
     await expect(ReportingSessions.stopsFor(graceKey)).resolves.toMatchObject(
-      ReportingSessions.stopping(ReportingSessions.GRACES),
+      ReportingSessions.stopping(ReportingSessions.GRACE_SESSION),
     );
   });
 });
@@ -161,12 +161,12 @@ describe('the missions of two workspaces over one scope', () => {
     });
     await ReportingSessions.report(
       benchKey,
-      ReportingSessions.ADAS,
+      ReportingSessions.ADA_SESSION,
       '2026-12-05T10:00:00Z',
     );
     await ReportingSessions.report(
       elsewhere.authorization,
-      ReportingSessions.GRACES,
+      ReportingSessions.GRACE_SESSION,
       '2026-12-05T10:05:00Z',
     );
   });
@@ -178,10 +178,16 @@ describe('the missions of two workspaces over one scope', () => {
       cookie: elsewhere.cookie,
     });
 
-    expect(JSON.stringify(ours.body)).toContain(ReportingSessions.ADAS);
-    expect(JSON.stringify(ours.body)).not.toContain(ReportingSessions.GRACES);
-    expect(JSON.stringify(theirs.body)).toContain(ReportingSessions.GRACES);
-    expect(JSON.stringify(theirs.body)).not.toContain(ReportingSessions.ADAS);
+    expect(JSON.stringify(ours.body)).toContain(ReportingSessions.ADA_SESSION);
+    expect(JSON.stringify(ours.body)).not.toContain(
+      ReportingSessions.GRACE_SESSION,
+    );
+    expect(JSON.stringify(theirs.body)).toContain(
+      ReportingSessions.GRACE_SESSION,
+    );
+    expect(JSON.stringify(theirs.body)).not.toContain(
+      ReportingSessions.ADA_SESSION,
+    );
   });
 
   it('are each stopped by their own workspace’s request', async () => {
@@ -194,12 +200,12 @@ describe('the missions of two workspaces over one scope', () => {
     await served.requestStop({ id: 'graceNode', cookie: elsewhere.cookie });
 
     await expect(ReportingSessions.stopsFor(benchKey)).resolves.toMatchObject(
-      ReportingSessions.stopping(ReportingSessions.ADAS),
+      ReportingSessions.stopping(ReportingSessions.ADA_SESSION),
     );
     await expect(
       ReportingSessions.stopsFor(elsewhere.authorization),
     ).resolves.toMatchObject(
-      ReportingSessions.stopping(ReportingSessions.GRACES),
+      ReportingSessions.stopping(ReportingSessions.GRACE_SESSION),
     );
   });
 });

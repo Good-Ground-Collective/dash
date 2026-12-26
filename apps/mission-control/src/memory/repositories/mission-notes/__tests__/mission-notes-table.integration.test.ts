@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, inject, it } from 'vitest';
 
 import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { UnplaceableNote } from '#src/memory/__tests__/support/unplaceable-note.ts';
 import { DrizzleMissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
 import {
   benches,
@@ -79,7 +80,6 @@ describe.skipIf(inject('databaseUrl') === null)(
       await deployment.note({ ...ada, id: 2, questionId });
       await deployment.note({ ...ada, id: 3 });
       await deployment.note({ ...decision, id: 4, ownerUserId: people.grace });
-      await deployment.note({ ...decision, id: 5, ownerUserId: people.linus });
 
       await deployment.upgrade();
 
@@ -88,8 +88,51 @@ describe.skipIf(inject('databaseUrl') === null)(
         Upgrading.note(2, workspaces.older),
         Upgrading.note(3, workspaces.founding),
         Upgrading.note(4, workspaces.newer),
-        Upgrading.note(5, workspaces.founding),
       ]);
+    });
+  },
+);
+
+describe.skipIf(inject('databaseUrl') === null)(
+  'upgrading a note that no workspace can take',
+  () => {
+    it('stops with what to do, and leaves every row as it was', async () => {
+      deployment = await UnplaceableNote.deployment(
+        'dash_test_mission_note_unplaced',
+      );
+      const before = await UnplaceableNote.stored(deployment);
+
+      await expect(deployment.upgrade()).rejects.toMatchObject({
+        cause: {
+          message:
+            "Mission notes with no workspace to go to: 1. Make each note's owner a member of a workspace, then run the upgrade again.",
+        },
+      });
+
+      await expect(UnplaceableNote.stored(deployment)).resolves.toEqual(before);
+      await expect(
+        deployment.rows(
+          `select to_regclass('mission_note_resume') as "table", (select count(*)::int from information_schema.columns where table_name in ('mission_note', 'mission_note_mark', 'mission_status') and column_name = 'workspace_id') as "columns"`,
+        ),
+      ).resolves.toEqual([{ table: null, columns: 0 }]);
+    });
+
+    it('runs once the owner is a member, and files the note there', async () => {
+      deployment = await UnplaceableNote.deployment(
+        'dash_test_mission_note_unplaced_retry',
+      );
+      await expect(deployment.upgrade()).rejects.toThrow();
+      await deployment.run([
+        `insert into workspace_member (workspace_id, user_id, role) values ('${workspaces.older}', '${people.linus}', 'member')`,
+      ]);
+
+      await deployment.upgrade();
+
+      await expect(
+        deployment.rows(
+          `select workspace_id as "workspaceId" from mission_note where id = '${DeploymentBeforeMissionWorkspaces.id(3)}'`,
+        ),
+      ).resolves.toEqual([{ workspaceId: workspaces.older }]);
     });
   },
 );
@@ -181,7 +224,7 @@ describe.skipIf(inject('databaseUrl') === null)(
 describe.skipIf(inject('databaseUrl') === null)(
   'upgrading stored mission note marks into workspaces',
   () => {
-    it('places each by its owner’s newest note in the scope, shares the resume and drops the unseen', async () => {
+    it('places each by its owner’s newest note in the scope, shares the resume and drops the unseen and those with no workspace to go to', async () => {
       await Upgrading.deployment('dash_test_mission_mark_workspaces');
       const scope = { kind: 'decision' as const, scopeId: '1' };
       await deployment.note({
@@ -224,16 +267,12 @@ describe.skipIf(inject('databaseUrl') === null)(
         ),
       ).resolves.toEqual([
         { ownerUserId: people.ada, workspaceId: workspaces.newer },
-        { ownerUserId: people.linus, workspaceId: workspaces.founding },
       ]);
       await expect(
         deployment.rows(
           `select workspace_id as "workspaceId", to_char(resumed_at at time zone 'utc', 'MI') as "minute" from mission_note_resume order by workspace_id`,
         ),
-      ).resolves.toEqual([
-        { workspaceId: workspaces.founding, minute: '04' },
-        { workspaceId: workspaces.newer, minute: '08' },
-      ]);
+      ).resolves.toEqual([{ workspaceId: workspaces.newer, minute: '08' }]);
     });
   },
 );

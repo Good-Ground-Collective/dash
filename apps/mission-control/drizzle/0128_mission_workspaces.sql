@@ -72,13 +72,17 @@ UPDATE "mission_note" SET "workspace_id" = COALESCE(
 		WHERE "workspace_member"."user_id" = "mission_note"."owner_user_id"
 		ORDER BY "workspace_id" = 'd5d2a959-7b8d-51b2-bbb7-30fe41aca000' DESC, "created_at", "workspace_id"
 		LIMIT 1
-	),
-	(
-		SELECT "id" FROM "workspace"
-		ORDER BY "id" = 'd5d2a959-7b8d-51b2-bbb7-30fe41aca000' DESC, "created_at", "id"
-		LIMIT 1
 	)
 );--> statement-breakpoint
+DO $$
+DECLARE
+	"unplaced" integer;
+BEGIN
+	SELECT count(*) INTO "unplaced" FROM "mission_note" WHERE "workspace_id" IS NULL;
+	IF "unplaced" > 0 THEN
+		RAISE EXCEPTION 'Mission notes with no workspace to go to: %. Make each note''s owner a member of a workspace, then run the upgrade again.', "unplaced";
+	END IF;
+END $$;--> statement-breakpoint
 UPDATE "mission_note" SET "replaced_by" = NULL
 FROM "mission_note" AS "replacing"
 WHERE "replacing"."id" = "mission_note"."replaced_by" AND "replacing"."workspace_id" <> "mission_note"."workspace_id";--> statement-breakpoint
@@ -113,13 +117,9 @@ UPDATE "mission_note_mark" SET "workspace_id" = COALESCE(
 		WHERE "workspace_member"."user_id" = "mission_note_mark"."owner_user_id"
 		ORDER BY "workspace_id" = 'd5d2a959-7b8d-51b2-bbb7-30fe41aca000' DESC, "created_at", "workspace_id"
 		LIMIT 1
-	),
-	(
-		SELECT "id" FROM "workspace"
-		ORDER BY "id" = 'd5d2a959-7b8d-51b2-bbb7-30fe41aca000' DESC, "created_at", "id"
-		LIMIT 1
 	)
 );--> statement-breakpoint
+DELETE FROM "mission_note_mark" WHERE "workspace_id" IS NULL;--> statement-breakpoint
 INSERT INTO "mission_note_resume" ("workspace_id", "repository", "scope_kind", "scope_id", "resumed_at")
 SELECT "workspace_id", "repository", "scope_kind", "scope_id", max("resumed_at")
 FROM "mission_note_mark"

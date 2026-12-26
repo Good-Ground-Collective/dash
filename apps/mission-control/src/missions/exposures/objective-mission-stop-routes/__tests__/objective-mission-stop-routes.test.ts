@@ -131,6 +131,33 @@ describe('POST /objectives/:id/mission/stop with mission tasks of the workspace'
   });
 });
 
+describe('POST /objectives/:id/mission/stop when the workspace’s mission is complete', () => {
+  it('stops the person’s own elsewhere when the workspace’s mission is complete', async () => {
+    const world = await MissionTasksServer.start();
+    const away = await MissionTasksServer.queue(world, {
+      workspaceId: elsewhere,
+      ownerUserId: served.ownerId(),
+    });
+    await served.keepStatus({ changes: { complete: true } });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response).id).toBe(away.id);
+  });
+
+  it('answers that the workspace’s mission is complete when the person has none elsewhere', async () => {
+    await MissionTasksServer.start();
+    await served.keepStatus({ changes: { complete: true } });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body).toMatchObject({ code: 'MISSION_COMPLETE' });
+    expect(served.stops.all()).toEqual([]);
+  });
+});
+
 describe('POST /objectives/:id/mission/stop from a workspace the person has left', () => {
   it('answers 409 and queues and announces nothing', async () => {
     served = await MissionsHarness.start();

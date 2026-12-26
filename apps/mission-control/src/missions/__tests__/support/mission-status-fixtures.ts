@@ -39,6 +39,7 @@ export class MissionStatusFixtures {
       sessionId?: string;
       scopeKind?: 'epic' | 'initiative';
       title?: string;
+      complete?: boolean;
     } = {},
   ): MissionStatus {
     const scopeId = changes.scopeId ?? '662';
@@ -65,7 +66,7 @@ export class MissionStatusFixtures {
             title: changes.title ?? 'Mission Control',
           },
           epicInFlight: scopeId,
-          complete: false,
+          complete: changes.complete ?? false,
           next: ['start'],
           counts: {
             startable: 1,

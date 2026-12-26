@@ -179,7 +179,7 @@ describe('POST /objectives/:id/mission/start refusals', () => {
 });
 
 /** A mission open on the epic before the test starts one. */
-class OpenMissionElsewhere {
+class AlreadyOpenMission {
   static queue(workspaceId: string, ownerUserId: string) {
     return TaskQueueing.queue(missions.harness.world, {
       workspaceId,
@@ -197,14 +197,14 @@ class OpenMissionElsewhere {
 describe('POST /objectives/:id/mission/start across workspaces', () => {
   it('starts beside the person’s mission open in another workspace', async () => {
     const starter = missions.harness.ownerId();
-    await OpenMissionElsewhere.queue(taskIds.otherWorkspace, starter);
+    await AlreadyOpenMission.queue(taskIds.otherWorkspace, starter);
 
     expect((await missions.begin()).statusCode).toBe(201);
   });
 
   it('answers a colleague’s open mission in the active workspace', async () => {
     const here = foundingWorkspaceId;
-    const running = await OpenMissionElsewhere.queue(here, taskIds.grace);
+    const running = await AlreadyOpenMission.queue(here, taskIds.grace);
     const refused = await missions.begin();
 
     expect(refused.statusCode).toBe(409);

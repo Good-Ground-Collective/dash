@@ -14,7 +14,7 @@ import type {
   QuestionDecisionDraft,
 } from '#src/memory/contracts/mission-note.ts';
 import { MissionNoteInsertError } from '#src/memory/errors.ts';
-import { DrizzleMissionNoteOwnerChanges } from '#src/memory/repositories/mission-notes/mission-note-owner-changes.ts';
+import { DrizzleMissionNoteMemberChanges } from '#src/memory/repositories/mission-notes/mission-note-member-changes.ts';
 import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-note-rows.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import type {
@@ -68,12 +68,12 @@ export interface MissionNoteRepository {
 
 export class DrizzleMissionNoteRepository implements MissionNoteRepository {
   private readonly database: Database;
-  private readonly ownerChanges: DrizzleMissionNoteOwnerChanges;
+  private readonly memberChanges: DrizzleMissionNoteMemberChanges;
 
   constructor(props: z.input<typeof drizzleMissionNoteRepositoryPropsSchema>) {
     this.database =
       drizzleMissionNoteRepositoryPropsSchema.parse(props).database;
-    this.ownerChanges = new DrizzleMissionNoteOwnerChanges({
+    this.memberChanges = new DrizzleMissionNoteMemberChanges({
       database: this.database,
     });
   }
@@ -181,11 +181,11 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     fields: MissionNoteFields;
     editedAt: Date;
   }): Promise<MissionNoteRecord | null> {
-    return this.ownerChanges.edit(props);
+    return this.memberChanges.edit(props);
   }
 
   async delete(props: { workspaceId: string; id: string }): Promise<boolean> {
-    return this.ownerChanges.delete(props);
+    return this.memberChanges.delete(props);
   }
 
   async currentFor(props: {
