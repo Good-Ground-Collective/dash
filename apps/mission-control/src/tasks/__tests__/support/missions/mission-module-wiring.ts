@@ -1,5 +1,7 @@
+import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
@@ -96,6 +98,8 @@ export class MissionModuleWiring {
       chats: new StoredMissionChats({
         missions: new InMemoryMissionTasks({ world }),
         agents,
+        tokens: new InMemoryClaudeTokens(),
+        hues: characterHues,
       }),
     });
   }
