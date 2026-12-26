@@ -58,7 +58,7 @@ test('a mission shows its state, session, waves, buckets and next actions on the
   await expect(region).toContainText('Claude Code');
   await expect(region).toContainText(/reported 1 minute ago/u);
 
-  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
+  const waves = mission.waves().locator('> li');
   await expect(waves).toHaveCount(3);
   await expect(waves.nth(0)).toContainText('Done');
   await expect(waves.nth(0)).toContainText('2 tickets');

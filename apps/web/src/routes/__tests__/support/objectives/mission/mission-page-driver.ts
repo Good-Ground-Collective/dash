@@ -20,13 +20,33 @@ export class MissionPageDriver {
     return this.page.locator('[data-part="objective-mission"]');
   }
 
+  /** The column beside the chat: progress, waves and the run's facts. */
+  sidebar(): Locator {
+    return this.page.locator('[data-part="mission-sidebar"]');
+  }
+
+  /** The sidebar's list of waves. */
+  waves(): Locator {
+    return this.sidebar().getByRole('list', { name: 'Waves' });
+  }
+
+  /** The line above the chat saying who runs the mission and what they are doing. */
+  strip(): Locator {
+    return this.page.locator('[data-part="mission-strip"]');
+  }
+
+  /** The sidebar's facts about the mission chat's run. */
+  runFacts(): Locator {
+    return this.page.locator('[data-part="mission-run-facts"]');
+  }
+
   /** The mission controls in the page header. */
   headerControls(): Locator {
     return this.page.locator('[data-part="objective-actions"]');
   }
 
   region(): Locator {
-    return this.page.getByRole('region', { name: 'Mission' });
+    return this.page.getByRole('region', { name: 'Mission', exact: true });
   }
 
   async setMission(name: string): Promise<void> {

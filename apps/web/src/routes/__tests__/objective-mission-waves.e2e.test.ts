@@ -31,10 +31,7 @@ test('planned waves list finished tickets in the wave they were planned in', asy
   await mission.setMission('planned');
   await page.goto(missionEpicPath);
 
-  const waves = mission
-    .region()
-    .getByRole('list', { name: 'Waves' })
-    .locator('> li');
+  const waves = mission.waves().locator('> li');
   await expect(waves).toHaveCount(3);
   await expect(waves.nth(0)).toContainText('Wave 1');
   await expect(waves.nth(0)).toContainText('Done · 2 of 2');
@@ -47,7 +44,7 @@ test('planned waves list finished tickets in the wave they were planned in', asy
 test('the waves fit a 20rem column', async () => {
   await mission.setMission('unlisted');
   await page.goto(missionEpicPath);
-  const waves = mission.region().getByRole('list', { name: 'Waves' });
+  const waves = mission.waves();
 
   const overflow = await waves.evaluate((list) => {
     const column = list.parentElement;

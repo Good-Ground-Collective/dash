@@ -21,7 +21,7 @@ export class CoveredMissionCapture {
         name: `objective-mission-${view}-${props.name}.png`,
         testInfo,
       });
-    const panel = page.getByRole('region', { name: 'Mission' });
+    const panel = page.getByRole('region', { name: 'Mission', exact: true });
 
     for (const [size, view] of [
       [desktop, 'desktop'],
@@ -51,7 +51,9 @@ export class CoveredMissionCapture {
       await post('/objectives/__stub/scenario?name=with-jira');
       await post('/objectives/__stub/mission?name=standalone');
       await page.goto('/objectives/10012?tab=mission');
-      await expect(panel).toContainText('DL-24');
+      await expect(page.getByRole('list', { name: 'Waves' })).toContainText(
+        'DL-24',
+      );
       await page.evaluate(() => window.scrollTo(0, 0));
       await shoot(`standalone-${view}`);
       await post('/objectives/__stub/scenario?name=populated');

@@ -87,7 +87,7 @@ export class MissionChatStub {
       claudeTokenId: 'd0000000-0000-4000-8000-000000000005',
       claudeTokenLabel: 'Personal',
       spendUsd: 1.25,
-      trustedLogins: [],
+      trustedLogins: ['octocat', 'hubot'],
       baseBranch: 'main',
       ticketsInFlight: 2,
       pausedAt: this.scenario === 'paused' ? at : null,
