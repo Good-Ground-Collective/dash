@@ -18,6 +18,7 @@
     draft,
     closing = null,
     attachment,
+    keys = true,
   }: {
     question: OpenQuestion;
     now: Date;
@@ -26,12 +27,17 @@
     closing?: QuestionClosingLine | null;
     /** Room under the context for what the agent attached, told whether the answer can still change. Nothing is drawn when it is not given. */
     attachment?: Snippet<[{ locked: boolean }]> | undefined;
+    /**
+     * Whether the keys 1 to 4 pick on this card. Only one card on a page should.
+     */
+    keys?: boolean;
   } = $props();
 
   let actions = $derived(QuestionActions.of(question.ask));
   let locked = $derived(closing !== null || draft.sendState !== 'idle');
 
   function onOptionKey(event: KeyboardEvent): void {
+    if (!keys) return;
     QuestionDraftControls.pickByKey({ event, draft, locked });
   }
 </script>

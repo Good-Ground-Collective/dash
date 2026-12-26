@@ -6,6 +6,7 @@
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+  import { QuestionLiveEvents } from '#lib/questions/answering/closing/question-live-events.ts';
   import PageTitle from '#lib/shell/PageTitle.svelte';
   import TaskChat from '#lib/tasks-ui/TaskChat.svelte';
   import FollowUpBox from '#lib/tasks-ui/FollowUpBox.svelte';
@@ -26,12 +27,20 @@
     return data.thread.status === 'loaded' ? data.thread.thread.id : null;
   }
 
+  /** The questions of the chat the page shows, or `null` while that chat failed to load. */
+  function shownQuestionIds(): string[] | null {
+    if (!chatting) return [];
+    if (data.chat?.status !== 'loaded') return null;
+    return data.chat.task.questions.map(({ questionId }) => questionId);
+  }
+
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
       definitions: [
         TasksLiveEvents.updatedIn(openThreadId),
         TasksLiveEvents.threadChangedIn(openThreadId),
+        QuestionLiveEvents.closedAmong(shownQuestionIds),
       ],
       refresh: () => TaskThreadRefresh.reload(),
     }).start(),

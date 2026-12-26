@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { StubChatQuestions } from '#support/tasks/chat/stub-chat-questions.ts';
 import { StubWaitingMessages } from '#support/tasks/chat/stub-waiting-messages.ts';
 import {
   StubChatRecords,
@@ -9,9 +10,6 @@ import { imagePath, StubChatImages } from '#support/tasks/stub-chat-images.ts';
 
 export const chatThreadId = '20000000-0000-4000-8000-0000000000c1';
 export const chatTaskId = '10000000-0000-4000-8000-0000000000c1';
-export const chatQuestionId = 'c0000000-0000-4000-8000-000000000012';
-/** The question of the `ask-banner` item, which the chat lists ahead of `chatQuestionId` when it asks two. */
-export const chatNewerQuestionId = 'c0000000-0000-4000-8000-000000000013';
 
 interface ChatAnswer {
   status: number;
@@ -46,8 +44,10 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * `task.text-delta`, `says?text=&silent=` stores an agent line, or with `by=` an owner line
  * written by that other person, and publishes
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
- * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload answer 422, `ask?two=`
- * opens a question on the task (two, newest first, with `two=1`) and `ask?answered=1` closes them, `refuse-next` makes the next message answer 409, and
+ * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload
+ * answer 422, `ask?two=` opens a question on the task (a newer second one with `two=1`),
+ * `ask?answered=1` closes them, `close?question=&answer=` answers one, `refuse-next` makes the
+ * next message answer 409, and
  * `received` lists what was taken: message texts and the bodies posted with them, their images
  * and uploads, with `edits`, the bodies patched onto waiting lines, and `wholeReads`, how often the
  * transcript was read from its start. A posted message waits until `deliver?seq=` marks it taken in
@@ -62,7 +62,7 @@ export class StubTaskChat {
   private started = false;
   private state = 'running';
   private entries: StubEntry[] = [];
-  private questionIds: string[] = [];
+  private readonly questions = new StubChatQuestions();
   private sent: string[] = [];
   private posted: z.infer<typeof messageBodySchema>[] = [];
   private refuseNext = false;
@@ -80,7 +80,7 @@ export class StubTaskChat {
     this.started = false;
     this.state = 'running';
     this.entries = [];
-    this.questionIds = [];
+    this.questions.reset();
     this.sent = [];
     this.images.reset();
     this.posted = [];
@@ -192,8 +192,9 @@ export class StubTaskChat {
     else if (action === 'says') {
       this.says(text, query);
     } else if (action === 'state') this.moveTo(query.get('state') ?? 'running');
-    else if (action === 'ask') this.ask(query);
-    else if (action === 'refuse-next') this.refuseNext = true;
+    else if (action === 'ask' || action === 'close') {
+      this.moveTo(this.questions[action]({ query, now: () => this.tick() }));
+    } else if (action === 'refuse-next') this.refuseNext = true;
     else if (action === 'take-next') this.waiting.takeNext();
     else if (action === 'deliver') this.deliver(query);
     else if (action === 'edits') this.editElsewhere(query);
@@ -260,17 +261,6 @@ export class StubTaskChat {
     });
   }
 
-  /** Opens the layout question, or with `two` the banner question as well, listed first as the newer one. With `answered` none stays open. */
-  private ask(query: URLSearchParams): void {
-    const answered = query.get('answered') === '1';
-    const opened =
-      query.get('two') === '1'
-        ? [chatNewerQuestionId, chatQuestionId]
-        : [chatQuestionId];
-    this.questionIds = answered ? [] : opened;
-    this.moveTo(answered ? 'running' : 'waiting_on_you');
-  }
-
   private publishDelta(text: string): void {
     this.publish({
       type: 'task.text-delta',
@@ -335,7 +325,7 @@ export class StubTaskChat {
       ...StubChatRecords.task(this.state),
       interruptRequestedAt: null,
       imagesAvailable: this.images.imagesAvailable,
-      openQuestions: this.questionIds.map((questionId) => ({ questionId })),
+      ...this.questions.view(),
     };
   }
 

@@ -3,7 +3,10 @@ import { ChatArtifactItems } from '#lib/tasks/chat/__tests__/support/chat-artifa
 import { ChatArtifactCards } from '#lib/tasks/chat/chat-artifact-cards.ts';
 import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
 
-/** A transcript of three lines, stored a minute apart from 09:01, with cards published among them. */
+/**
+ * A transcript of three lines, stored a minute apart from 09:01, with cards published and questions
+ * asked among them.
+ */
 export class ChatTranscriptDrawing {
   static readonly LINES: readonly TranscriptEntry[] = [1, 2, 3].map((seq) => ({
     id: `a0000000-0000-4000-8000-00000000000${String(seq)}`,
@@ -16,10 +19,14 @@ export class ChatTranscriptDrawing {
     deliveredAt: null,
   }));
 
-  /** What is drawn, in order, lines as `L<seq>` and cards as `A<n>`, for cards published at `times`, numbered as given. */
+  /**
+   * What is drawn, in order, lines as `L<seq>`, cards as `A<n>` and questions as `Q<n>`, for cards
+   * published at `times` and questions asked at `asked`, each numbered as given.
+   */
   static order(
     times: readonly string[],
     lines: readonly TranscriptEntry[] = ChatTranscriptDrawing.LINES,
+    asked: readonly string[] = [],
   ): string[] {
     return ChatTranscriptItems.of({
       entries: lines,
@@ -29,10 +36,17 @@ export class ChatTranscriptDrawing {
           detail: null,
         }),
       ),
-    }).map((item) =>
-      item.kind === 'line'
-        ? `L${String(item.entry.seq)}`
-        : item.card.title.replace('Artifact ', 'A'),
-    );
+      questions: asked.map((askedAt, index) => ({
+        questionId: `Q${String(index + 1)}`,
+        askedAt,
+        status: 'open',
+        header: 'Cache',
+        answer: null,
+      })),
+    }).map((item) => {
+      if (item.kind === 'line') return `L${String(item.entry.seq)}`;
+      if (item.kind === 'question') return item.question.questionId;
+      return item.card.title.replace('Artifact ', 'A');
+    });
   }
 }

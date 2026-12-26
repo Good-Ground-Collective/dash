@@ -16,6 +16,9 @@ const day = 24 * hour;
 
 /** The words a question card shows. */
 export class QuestionWording {
+  static readonly SOMETHING_ELSE = 'Something else…';
+  static readonly SOMETHING_ELSE_FIELD = 'Something else';
+
   /** “asked 4m ago”, “asked 3h ago”, “asked 2d ago”, or “asked just now” under a minute. */
   static asked(props: { openedAt: Date; now: Date }): string {
     const elapsed = Math.max(0, props.now.getTime() - props.openedAt.getTime());

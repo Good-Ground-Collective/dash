@@ -1,10 +1,14 @@
 import { expect } from 'vitest';
 
-import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import {
+  AgentQuestionFixtures,
+  questionIds,
+} from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import {
   AgentQuestionCaseSuite,
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
+import { agentQuestionSessionListLimit } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
 /** Listing the open questions a Needs you item asks. */
 export class ItemLookupCases {
@@ -12,6 +16,8 @@ export class ItemLookupCases {
     ItemLookupCases.listsOpenQuestionsNewestFirst(subject);
     ItemLookupCases.listsNothingForUnlinkedItem(subject);
     ItemLookupCases.listsOpenQuestionsOfASession(subject);
+    ItemLookupCases.listsEveryQuestionOfASession(subject);
+    ItemLookupCases.keepsTheNewestQuestionsOfASession(subject);
   }
 
   private static listsOpenQuestionsNewestFirst(
@@ -93,6 +99,63 @@ export class ItemLookupCases {
             })
           ).map(({ id }) => id),
         ).toEqual([elsewhere.id]);
+      },
+    );
+  }
+
+  private static listsEveryQuestionOfASession(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      "lists all of a session's questions, open and closed, oldest first",
+      subject,
+      async (repository) => {
+        const closed = AgentQuestionFixtures.recording();
+        await repository().record(closed);
+        await repository().close(closed.id, 'withdrawn', 'terminal');
+        const open = AgentQuestionFixtures.recording({
+          sessionId: closed.sessionId,
+        });
+        await repository().record(open);
+        await repository().record(
+          AgentQuestionFixtures.recording({ sessionId: 'another-session' }),
+        );
+
+        const listed = await repository().listForSession({
+          principalId: closed.principalId,
+          sessionId: closed.sessionId,
+        });
+
+        expect(listed.map(({ id, status }) => ({ id, status }))).toEqual([
+          { id: closed.id, status: 'withdrawn' },
+          { id: open.id, status: 'open' },
+        ]);
+      },
+    );
+  }
+
+  private static keepsTheNewestQuestionsOfASession(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      "keeps a session's newest questions past the limit, oldest first",
+      subject,
+      async (repository) => {
+        const asked = Array.from(
+          { length: agentQuestionSessionListLimit + 1 },
+          () => AgentQuestionFixtures.recording(),
+        );
+        for (const question of asked) await repository().record(question);
+
+        const listed = await repository().listForSession({
+          principalId: questionIds.studioMac,
+          sessionId: AgentQuestionFixtures.SESSION,
+        });
+
+        expect(listed).toHaveLength(agentQuestionSessionListLimit);
+        expect(listed.map(({ id }) => id)).toEqual(
+          asked.slice(1).map(({ id }) => id),
+        );
       },
     );
   }

@@ -21,8 +21,14 @@
     draft: QuestionDraft;
     closing: QuestionClosingLine | null;
     onSend: () => void;
-    onLater: () => void;
-    onMoveOn: () => void;
+    /**
+     * `null` where the card stays put, which leaves Later out.
+     */
+    onLater: (() => void) | null;
+    /**
+     * `null` where there is no next card to move on to.
+     */
+    onMoveOn: (() => void) | null;
     /** Whether no other card remains, so moving on closes the stack. */
     lastCard?: boolean;
     /** Whether the viewer may decide the ask. When not, the bar offers no way to answer it. */
@@ -59,20 +65,24 @@
   <footer class="bar" data-tone={closing.tone} data-part="permission-bar">
     <span class="dot" aria-hidden="true"></span>
     <p class="status" role="status">{closing.line}</p>
-    <button
-      type="button"
-      class="move-on"
-      data-part="question-move-on"
-      onclick={onMoveOn}
-    >
-      {lastCard
-        ? QuestionClosingWording.CLOSE_STACK
-        : QuestionClosingWording.MOVE_ON}
-    </button>
+    {#if onMoveOn !== null}
+      <button
+        type="button"
+        class="move-on"
+        data-part="question-move-on"
+        onclick={onMoveOn}
+      >
+        {lastCard
+          ? QuestionClosingWording.CLOSE_STACK
+          : QuestionClosingWording.MOVE_ON}
+      </button>
+    {/if}
   </footer>
 {:else if !answerable}
   <footer class="bar" data-part="permission-bar">
-    <button type="button" class="plain later" onclick={onLater}>Later</button>
+    {#if onLater !== null}
+      <button type="button" class="plain later" onclick={onLater}>Later</button>
+    {/if}
   </footer>
 {:else if failed}
   <footer class="bar" data-tone="bad" data-part="permission-bar">
@@ -87,7 +97,9 @@
     >
       Retry
     </button>
-    <button type="button" class="plain" onclick={onLater}>Later</button>
+    {#if onLater !== null}
+      <button type="button" class="plain" onclick={onLater}>Later</button>
+    {/if}
   </footer>
 {:else if denying}
   <footer class="bar" data-part="permission-bar">
@@ -122,7 +134,9 @@
   </footer>
 {:else}
   <footer class="bar" data-part="permission-bar">
-    <button type="button" class="plain later" onclick={onLater}>Later</button>
+    {#if onLater !== null}
+      <button type="button" class="plain later" onclick={onLater}>Later</button>
+    {/if}
     <button
       type="button"
       class="deny"

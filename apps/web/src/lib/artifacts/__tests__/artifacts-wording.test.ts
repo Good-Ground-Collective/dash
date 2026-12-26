@@ -207,7 +207,7 @@ describe('ArtifactThumbnails on wide-only artifacts and the Open button', () => 
 
     expect(html).toContain('t/B-wide.png');
     expect(html).toContain('Open on desktop');
-    expect(html).toContain('Other…');
+    expect(html).toContain('Something else…');
     expect(html).toContain('Send');
     expect(html).not.toContain('data-part="question-open"');
   });

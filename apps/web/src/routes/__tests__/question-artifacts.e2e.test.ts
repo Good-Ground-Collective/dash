@@ -138,7 +138,7 @@ test('keys pressed with an option focused answer its own question, not the next 
 test('Other and Later still answer without opening anything', async () => {
   await stack.open('ok', 'mockups');
 
-  await stack.dialog().getByRole('button', { name: 'Other…' }).click();
+  await stack.dialog().getByRole('button', { name: 'Something else…' }).click();
   await page.keyboard.type('a third one');
   await stack.send().click();
 
@@ -168,7 +168,7 @@ test('a wide-only artifact on a phone shows its thumbnail, the answers and Open 
     stack.dialog().getByRole('img', { name: /Preview of Dense table/u }),
   ).toBeVisible();
   await expect(
-    stack.dialog().getByRole('button', { name: 'Other…' }),
+    stack.dialog().getByRole('button', { name: 'Something else…' }),
   ).toBeVisible();
   await expect(
     stack.dialog().getByRole('button', { name: 'Open', exact: true }),
@@ -244,7 +244,7 @@ for (const look of looks) {
     await stack.option(/^1 A Dense table/u).click();
     await stack
       .dialog()
-      .getByRole('button', { name: 'Other…' })
+      .getByRole('button', { name: 'Something else…' })
       .first()
       .click();
 
