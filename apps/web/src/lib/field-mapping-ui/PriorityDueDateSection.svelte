@@ -11,7 +11,7 @@
   } from '#lib/field-mapping/field-mapping-flow.ts';
   import { FieldMappingWording } from '#lib/field-mapping/field-mapping-wording.ts';
   import { MappableFieldOptions } from '#lib/field-mapping/mappable-field-options.ts';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
   import MappingRow from '#lib/field-mapping-ui/MappingRow.svelte';
   import PriorityValueRow from '#lib/field-mapping-ui/PriorityValueRow.svelte';
 
