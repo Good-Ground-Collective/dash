@@ -26,16 +26,17 @@ const openItemLimit = 100;
 
 /** The open items a person is shown. */
 export class NeedsYouItemListing {
-  /** The 100 newest open items that are neither lost agents nor artifacts to look at, the 100 newest lost agents, and the 100 newest artifacts to look at, newest first together, ordered by the database to the microsecond `opened_at` keeps: every agent item, and only `userId`'s own major break, mention and artifact to look at items, and none that `userId` dismissed unless an open mailbox question is linked to it. Lost agents and artifacts to look at are limited on their own so a flood of them, which Needs you does not show or shows quietly, can't push a question, a major break or a mention out of the list. */
+  /** Of the workspace's items, the 100 newest open ones that are neither lost agents nor artifacts to look at, the 100 newest lost agents, and the 100 newest artifacts to look at, newest first together, ordered by the database to the microsecond `opened_at` keeps: every agent item, and only `userId`'s own major break, mention and artifact to look at items, and none that `userId` dismissed unless an open mailbox question is linked to it. Lost agents and artifacts to look at are limited on their own so a flood of them, which Needs you does not show or shows quietly, can't push a question, a major break or a mention out of the list. */
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
+    workspaceId: string;
     thumbnailOrigin: string | null;
   }): Promise<NeedsYouItem[]> {
-    const { executor } = props;
+    const { executor, userId, workspaceId } = props;
+    const member = { executor, userId, workspaceId };
     const rows = await NeedsYouItemListing.newestOpen({
-      executor,
-      userId: props.userId,
+      ...member,
       kind: inArray(needsYouItemTable.kind, [
         'needs_input',
         'major_break',
@@ -44,15 +45,13 @@ export class NeedsYouItemListing {
     })
       .unionAll(
         NeedsYouItemListing.newestOpen({
-          executor,
-          userId: props.userId,
+          ...member,
           kind: eq(needsYouItemTable.kind, 'stopped_responding'),
         }),
       )
       .unionAll(
         NeedsYouItemListing.newestOpen({
-          executor,
-          userId: props.userId,
+          ...member,
           kind: eq(needsYouItemTable.kind, 'artifact_to_look_at'),
         }),
       )
@@ -60,6 +59,7 @@ export class NeedsYouItemListing {
 
     const agentItems = await NeedsYouItemAsks.attach({
       executor,
+      workspaceId,
       thumbnailOrigin: props.thumbnailOrigin,
       items: await NeedsYouItemSessions.itemsOf({
         executor,
@@ -92,6 +92,7 @@ export class NeedsYouItemListing {
   private static newestOpen(props: {
     executor: DatabaseExecutor;
     userId: string;
+    workspaceId: string;
     kind: SQL;
   }) {
     return props.executor
@@ -99,6 +100,7 @@ export class NeedsYouItemListing {
       .from(needsYouItemTable)
       .where(
         and(
+          eq(needsYouItemTable.workspaceId, props.workspaceId),
           isNull(needsYouItemTable.resolvedAt),
           props.kind,
           or(

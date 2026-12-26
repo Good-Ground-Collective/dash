@@ -179,7 +179,12 @@ describe('StoringMentionCollection taking a forgotten mention back from Needs yo
 
     expect(collecting.attention.open).toEqual([]);
     expect(collecting.attention.closed).toEqual([
-      { userId: ada.userId, provider: 'github', externalId: 'IC_default' },
+      {
+        userId: ada.userId,
+        workspaceId: recipient.workspaceId,
+        provider: 'github',
+        externalId: 'IC_default',
+      },
     ]);
   });
 

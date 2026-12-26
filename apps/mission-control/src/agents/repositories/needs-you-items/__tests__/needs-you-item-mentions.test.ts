@@ -20,6 +20,7 @@ import {
   graceId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -43,7 +44,10 @@ class Held {
   }
 
   static open(userId: string) {
-    return GithubRecordsDatabase.required(store).needsYou.listOpen({ userId });
+    return GithubRecordsDatabase.required(store).needsYou.listOpen({
+      workspaceId: foundingWorkspaceId,
+      userId,
+    });
   }
 }
 
@@ -71,7 +75,11 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null)('Mention items opened', () => {
   it('opens an item that shows the author, excerpt, link and urgency', async () => {
-    const change = await Held.items().raise({ userId: adaId, mention });
+    const change = await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
 
     expect(change).toMatchObject({
       isNew: true,
@@ -91,7 +99,11 @@ describe.skipIf(databaseUrl === null)('Mention items opened', () => {
   });
 
   it('lists it for its person only, with the other Needs you items', async () => {
-    await Held.items().raise({ userId: adaId, mention });
+    await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
 
     expect((await Held.open(adaId)).map(({ kind }) => kind)).toEqual([
       'mention',
@@ -100,8 +112,16 @@ describe.skipIf(databaseUrl === null)('Mention items opened', () => {
   });
 
   it('opens the same mention separately for two people', async () => {
-    await Held.items().raise({ userId: adaId, mention });
-    await Held.items().raise({ userId: graceId, mention });
+    await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
+    await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: graceId,
+      mention,
+    });
 
     expect(await Held.open(adaId)).toHaveLength(1);
     expect(await Held.open(graceId)).toHaveLength(1);
@@ -110,10 +130,19 @@ describe.skipIf(databaseUrl === null)('Mention items opened', () => {
 
 describe.skipIf(databaseUrl === null)('Mention items kept up to date', () => {
   it('keeps one open item per person and mention, updating it when what it shows changed', async () => {
-    const first = await Held.items().raise({ userId: adaId, mention });
+    const first = await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
 
-    const same = await Held.items().raise({ userId: adaId, mention });
+    const same = await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
     const updated = await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       mention: { ...mention, urgency: 5, excerpt: 'Urgent: @ada-example?' },
     });
@@ -132,14 +161,27 @@ describe.skipIf(databaseUrl === null)('Mention items kept up to date', () => {
 
 describe.skipIf(databaseUrl === null)('Mention items resolved', () => {
   it('resolves the item, and opens a new one if the mention is raised again', async () => {
-    const opened = await Held.items().raise({ userId: adaId, mention });
+    const opened = await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
 
     const resolved = await Held.items().resolve({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       ...mentionKey,
     });
-    const none = await Held.items().resolve({ userId: adaId, ...mentionKey });
-    const reopened = await Held.items().raise({ userId: adaId, mention });
+    const none = await Held.items().resolve({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      ...mentionKey,
+    });
+    const reopened = await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
 
     expect(resolved).toMatchObject([
       { id: opened?.item.id, resolvedAt: expect.any(String) },
@@ -150,10 +192,22 @@ describe.skipIf(databaseUrl === null)('Mention items resolved', () => {
   });
 
   it('resolves only the person’s own item', async () => {
-    await Held.items().raise({ userId: adaId, mention });
-    await Held.items().raise({ userId: graceId, mention });
+    await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      mention,
+    });
+    await Held.items().raise({
+      workspaceId: foundingWorkspaceId,
+      userId: graceId,
+      mention,
+    });
 
-    await Held.items().resolve({ userId: adaId, ...mentionKey });
+    await Held.items().resolve({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      ...mentionKey,
+    });
 
     expect(await Held.open(adaId)).toEqual([]);
     expect(await Held.open(graceId)).toHaveLength(1);

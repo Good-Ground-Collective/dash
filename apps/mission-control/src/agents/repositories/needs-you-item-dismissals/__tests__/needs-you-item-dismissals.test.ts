@@ -70,7 +70,12 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     const [row] = await database.orm
       .insert(needsYouItemTable)
-      .values({ kind: 'needs_input', reportedBy, sessionId: 'asking' })
+      .values({
+        workspaceId: foundingWorkspaceId,
+        kind: 'needs_input',
+        reportedBy,
+        sessionId: 'asking',
+      })
       .returning();
 
     const fresh = await needsYou.dismissFor({
@@ -83,17 +88,32 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
     });
 
     expect([fresh, again]).toEqual(['recorded', 'already']);
-    expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
-    expect(await needsYou.listOpen({ userId: graceId })).toMatchObject([
-      { id: row?.id, resolvedAt: null },
-    ]);
+    expect(
+      await needsYou.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: adaId,
+      }),
+    ).toEqual([]);
+    expect(
+      await needsYou.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: graceId,
+      }),
+    ).toMatchObject([{ id: row?.id, resolvedAt: null }]);
   });
+});
 
+describe.skipIf(databaseUrl === null)('A dismissed request asked again', () => {
   it('lists a dismissed request to its owner while an open mailbox question is linked to it, and not once that question closed', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     const [row] = await database.orm
       .insert(needsYouItemTable)
-      .values({ kind: 'needs_input', reportedBy, sessionId: 'asking' })
+      .values({
+        workspaceId: foundingWorkspaceId,
+        kind: 'needs_input',
+        reportedBy,
+        sessionId: 'asking',
+      })
       .returning();
     const dismissed = await needsYou.dismissFor({
       id: row?.id ?? '',
@@ -109,16 +129,24 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
     });
 
     expect(dismissed).toBe('recorded');
-    expect(await needsYou.listOpen({ userId: adaId })).toMatchObject([
-      { id: row?.id, asks: [{ questionId }] },
-    ]);
+    expect(
+      await needsYou.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: adaId,
+      }),
+    ).toMatchObject([{ id: row?.id, asks: [{ questionId }] }]);
 
     await database.orm
       .update(agentQuestionTable)
       .set({ status: 'withdrawn', closedAt: new Date() })
       .where(eq(agentQuestionTable.id, questionId));
 
-    expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
+    expect(
+      await needsYou.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: adaId,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -127,7 +155,12 @@ describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     const [row] = await database.orm
       .insert(needsYouItemTable)
-      .values({ kind: 'needs_input', reportedBy, sessionId: 'asking' })
+      .values({
+        workspaceId: foundingWorkspaceId,
+        kind: 'needs_input',
+        reportedBy,
+        sessionId: 'asking',
+      })
       .returning();
     const id = row?.id ?? '';
     const questionId = randomUUID();
@@ -165,6 +198,7 @@ describe.skipIf(databaseUrl === null)(
       const [row] = await database.orm
         .insert(needsYouItemTable)
         .values({
+          workspaceId: foundingWorkspaceId,
           kind: 'needs_input',
           reportedBy,
           sessionId: 'asking',
@@ -185,6 +219,7 @@ describe.skipIf(databaseUrl === null)(
         userId: adaId,
       });
       const opened = await needsYou.open({
+        workspaceId: foundingWorkspaceId,
         ...target,
         question: { text: 'Allow git push?' },
         kind: 'needs_input',
@@ -205,7 +240,12 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(resolved).toEqual([]);
-      expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
+      expect(
+        await needsYou.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: adaId,
+        }),
+      ).toEqual([]);
     });
   },
 );
@@ -218,6 +258,7 @@ describe.skipIf(databaseUrl === null)(
       const [row] = await database.orm
         .insert(needsYouItemTable)
         .values({
+          workspaceId: foundingWorkspaceId,
           kind: 'needs_input',
           reportedBy,
           sessionId: 'asking',

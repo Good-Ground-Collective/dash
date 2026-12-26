@@ -91,7 +91,11 @@ export class AgentQuestionsDatabase {
   async needsYouItemId(): Promise<string> {
     const [item] = await this.database.orm
       .insert(needsYouItemTable)
-      .values({ reportedBy: questionIds.studioMac, sessionId: 'session-cache' })
+      .values({
+        workspaceId: foundingWorkspaceId,
+        reportedBy: questionIds.studioMac,
+        sessionId: 'session-cache',
+      })
       .returning({ id: needsYouItemTable.id });
     if (item === undefined) {
       throw new TypeError('The Needs you item was not stored');

@@ -4,6 +4,7 @@ import {
   questionIds,
 } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import type { AgentQuestionIntakeWorld } from '#src/questions/__tests__/support/agent-question-intake-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** An item whose only question is answered, so it is the one a settlement would resolve. */
 export class AnsweredItemWorld {
@@ -12,6 +13,7 @@ export class AnsweredItemWorld {
   ): Promise<AgentNeedsYouItem> {
     const first = AgentQuestionFixtures.message();
     const result = await world.intake.intake({
+      workspaceId: foundingWorkspaceId,
       principalId: questionIds.studioMac,
       message: first,
     });

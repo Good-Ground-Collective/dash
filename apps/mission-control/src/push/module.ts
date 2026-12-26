@@ -34,6 +34,10 @@ import {
 } from '#src/push/services/push-sender/apns-sender.ts';
 import type { PushSender } from '#src/push/services/push-sender/push-sender.ts';
 import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
+import {
+  DrizzleWorkspaceRepository,
+  type WorkspaceRepository,
+} from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const pushModulePropsSchema = z.object({
   subscriptions: z.custom<PushSubscriptionRepository>(),
@@ -41,6 +45,7 @@ const pushModulePropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   devices: z.custom<DeviceAuthentication>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   webOrigin: z.url(),
   webPush: z
     .object({ publicKey: z.string(), sender: z.custom<PushSender>() })
@@ -58,8 +63,8 @@ const pushModulePropsSchema = z.object({
  * Push notifications: each browser's subscription (`/api/push/*` for signed-in
  * people), each phone's APNs registration (`/api/push/apns` for a device token)
  * and a durable push to every browser (Web Push subscription) and iPhone (APNs
- * registration) of the person a Needs you item is opened for, forgetting each
- * one its push service reports gone. With no `webPush` the browser routes
+ * registration) of the person a Needs you item is opened for, while they are in
+ * the item's workspace, forgetting each one its push service reports gone. With no `webPush` the browser routes
  * answer 409 and no browser is pushed to; the APNs routes work either way, and
  * with no `apns` no iPhone is pushed to. With neither nothing is sent.
  */
@@ -78,6 +83,7 @@ export class PushModule implements HttpModule, WorkflowModule {
             apnsRegistrations: props.apnsRegistrations,
             webPushSender: props.webPush?.sender ?? null,
             apnsSender: props.apns?.sender ?? null,
+            workspaces: props.workspaces,
           });
     this.bridge =
       this.delivery === null
@@ -133,6 +139,7 @@ export class PushModule implements HttpModule, WorkflowModule {
       liveEvents: props.liveEvents,
       identity: props.auth.identity,
       devices: props.auth.deviceAuthentication,
+      workspaces: new DrizzleWorkspaceRepository({ database: props.database }),
       webOrigin: props.webOrigin,
       webPush:
         webPush === null

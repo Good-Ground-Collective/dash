@@ -28,6 +28,9 @@ export class OpenFailingNeedsYouItems implements NeedsYouItemRepository {
     this.real.resolveStopped(props);
   findAgentItem: NeedsYouItemRepository['findAgentItem'] = (props) =>
     this.real.findAgentItem(props);
+
+  findAgentItemInAnyWorkspace: NeedsYouItemRepository['findAgentItemInAnyWorkspace'] =
+    (props) => this.real.findAgentItemInAnyWorkspace(props);
   dismissStopped: NeedsYouItemRepository['dismissStopped'] = (props) =>
     this.real.dismissStopped(props);
   dismissFor: NeedsYouItemRepository['dismissFor'] = (props) =>

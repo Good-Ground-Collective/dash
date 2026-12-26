@@ -23,9 +23,10 @@ export interface RetiredItemCounts {
 
 /** What Needs you held and why, read for the page that explains an empty Needs you. */
 export class NeedsYouItemDiagnostics {
-  /** Every agent question opened since `since` or still open, newest first, at most 200, as Needs you lists agent items: for everyone. */
+  /** Every agent question of the workspace opened since `since` or still open, newest first, at most 200, as Needs you lists agent items: for everyone in it. */
   static async questionsSince(props: {
     executor: DatabaseExecutor;
+    workspaceId: string;
     since: Date;
   }): Promise<AgentQuestionRecord[]> {
     const rows = await props.executor
@@ -33,6 +34,7 @@ export class NeedsYouItemDiagnostics {
       .from(needsYouItemTable)
       .where(
         and(
+          eq(needsYouItemTable.workspaceId, props.workspaceId),
           eq(needsYouItemTable.kind, 'needs_input'),
           or(
             gte(needsYouItemTable.openedAt, props.since),
@@ -56,10 +58,11 @@ export class NeedsYouItemDiagnostics {
     });
   }
 
-  /** The lost agents opened since `since`, which Needs you lists for everyone, and the person's own Jira due issues opened since then. */
+  /** The workspace's lost agents opened since `since`, which Needs you lists for everyone in it, and the person's own Jira due issues there opened since then. */
   static async retiredSince(props: {
     executor: DatabaseExecutor;
     userId: string;
+    workspaceId: string;
     since: Date;
   }): Promise<RetiredItemCounts> {
     const [[lost], [due]] = await Promise.all([
@@ -68,6 +71,7 @@ export class NeedsYouItemDiagnostics {
         .from(needsYouItemTable)
         .where(
           and(
+            eq(needsYouItemTable.workspaceId, props.workspaceId),
             eq(needsYouItemTable.kind, 'stopped_responding'),
             gte(needsYouItemTable.openedAt, props.since),
           ),
@@ -77,6 +81,7 @@ export class NeedsYouItemDiagnostics {
         .from(needsYouItemTable)
         .where(
           and(
+            eq(needsYouItemTable.workspaceId, props.workspaceId),
             eq(needsYouItemTable.kind, 'jira_due_issue'),
             eq(needsYouItemTable.ownerUserId, props.userId),
             gte(needsYouItemTable.openedAt, props.since),

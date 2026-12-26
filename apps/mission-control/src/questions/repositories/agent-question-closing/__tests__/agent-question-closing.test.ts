@@ -16,6 +16,7 @@ import type { AgentQuestionClosingResult } from '#src/questions/contracts/agent-
 import type { MailboxAnswer } from '#src/questions/contracts/mailbox-batch.ts';
 import { AgentQuestionClosing } from '#src/questions/repositories/agent-question-closing/agent-question-closing.ts';
 import { DrizzleAgentQuestionClosingRepository } from '#src/questions/repositories/agent-question-closing/agent-question-closing-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -163,7 +164,11 @@ describe.skipIf(databaseUrl === null)('Postgres concurrent closes', () => {
 
     const held = await race.holdClose(closing.id);
     const message = AgentQuestionFixtures.message();
-    const intake = race.intake.intake({ principalId, message });
+    const intake = race.intake.intake({
+      workspaceId: foundingWorkspaceId,
+      principalId,
+      message,
+    });
     const waited = await ClosingRace.isBlocked(intake);
     const closeResult = await held.finish();
     const intakeResult = await intake;

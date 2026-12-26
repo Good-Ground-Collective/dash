@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { ArtifactToLookAtNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
   DrizzleNeedsYouItemArtifactCards,
@@ -12,14 +16,14 @@ import type {
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { ArtifactVerdicts } from '#src/artifacts/services/artifact-verdicts/artifact-verdicts.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const publishingNeedsYouArtifactAttentionPropsSchema = z.object({
   cards: z.custom<NeedsYouItemArtifactCards>(),
   artifacts: z.custom<Pick<Artifacts, 'questionIdsOf'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<NeedsYouLiveEvent>>(),
 });
 
 /** Raises the artifacts agents make for their owner without asking anything about them as quiet cards in Needs you, and closes a card once a question shows its artifact. */
@@ -42,7 +46,7 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
   private readonly cards: NeedsYouItemArtifactCards;
   private readonly artifacts: Pick<Artifacts, 'questionIdsOf'>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
 
   constructor(
     props: z.input<typeof publishingNeedsYouArtifactAttentionPropsSchema>,
@@ -73,16 +77,12 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
       return;
     }
 
-    const item = await this.cards.raise({
+    const raised = await this.cards.raise({
       artifactId: artifact.id,
       userId: principal.ownerUserId,
     });
-    if (item !== null) {
-      this.publish({
-        type: 'needs-you.opened',
-        userId: principal.ownerUserId,
-        item,
-      });
+    if (raised !== null) {
+      this.publish({ type: 'needs-you.opened', ...raised });
     }
 
     if (await this.isAsked(artifact.id)) {
@@ -92,8 +92,8 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
 
   async close(props: { artifactIds: string[] }): Promise<void> {
     const closings = await this.cards.closeForArtifacts(props);
-    for (const { userId, item } of closings) {
-      this.publish({ type: 'needs-you.resolved', userId, item });
+    for (const closing of closings) {
+      this.publish({ type: 'needs-you.resolved', ...closing });
     }
   }
 
@@ -105,13 +105,10 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
   private publish(props: {
     type: 'needs-you.opened' | 'needs-you.resolved';
     userId: string;
+    workspaceId: string;
     item: ArtifactToLookAtNeedsYouItem;
   }): void {
-    this.liveEvents.publish({
-      type: props.type,
-      audience: { kind: 'person', userId: props.userId },
-      data: z.json().parse(props.item),
-    });
+    this.liveEvents.publish(NeedsYouEvent.of(props));
   }
 
   /** Wires the attention from what the composition root already holds. Thumbnails on the cards are served from `thumbnailOrigin`. */
@@ -119,7 +116,7 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
     database: Database;
     artifacts: Pick<Artifacts, 'questionIdsOf'>;
     principals: Pick<ServicePrincipalRepository, 'find'>;
-    liveEvents: LiveEvents;
+    liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
     thumbnailOrigin: string | null;
   }): PublishingNeedsYouArtifactAttention {
     return new PublishingNeedsYouArtifactAttention({

@@ -239,14 +239,14 @@ export class InMemoryArtifacts implements Artifacts {
     return this.links.questionIdsOf(props.artifactId);
   }
 
-  async historiesForQuestions(props: {
-    questionIds: string[];
-  }): Promise<ArtifactHistory[]> {
+  async historiesForQuestions(
+    props: Parameters<Artifacts['historiesForQuestions']>[0],
+  ): Promise<ArtifactHistory[]> {
     const artifacts = this.all()
-      .filter((artifact) =>
-        this.links
-          .questionIdsOf(artifact.id)
-          .some((id) => props.questionIds.includes(id)),
+      .filter(
+        (artifact) =>
+          this.workspaces.of(artifact.id) === props.workspaceId &&
+          this.links.anyOf(artifact.id, props.questionIds),
       )
       .sort(ArtifactOrder.oldestFirst);
     return this.historiesOf(artifacts, props.questionIds);
