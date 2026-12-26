@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { missionRunControlSchema } from '#src/tasks/contracts/task-mission.ts';
-import { taskViewSchema } from '#src/tasks/contracts/task-routes.ts';
+import {
+  taskParamsSchema,
+  taskViewSchema,
+} from '#src/tasks/contracts/task-routes.ts';
 import {
   transcriptBatchMax,
   transcriptPageMax,
@@ -34,6 +37,21 @@ export const chatMessageBodySchema = z.object({
     .describe(
       'Asks the agent to read the message at once, not after its current step.',
     ),
+});
+
+export const chatMessageEditBodySchema = chatMessageBodySchema
+  .pick({ text: true, sendNow: true })
+  .describe(
+    'The new text of a message no bench has fetched. `sendNow` also has it read at once; leaving it out changes nothing about when it is read.',
+  );
+
+export const chatMessageParamsSchema = taskParamsSchema.extend({
+  seq: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(2_147_483_647)
+    .describe("The number of the owner's line in the transcript."),
 });
 
 export const transcriptQuerySchema = z.object({
@@ -75,6 +93,11 @@ export const transcriptEntryViewSchema = z.object({
     .nullable()
     .describe(
       'When the agent was handed the owner message. An owner message is pending while this is `null`; it is always `null` for any other line.',
+    ),
+  deliveredAt: timestampSchema
+    .nullable()
+    .describe(
+      'When the session took the owner message in, or `null` while it waits, and for any other line.',
     ),
 });
 

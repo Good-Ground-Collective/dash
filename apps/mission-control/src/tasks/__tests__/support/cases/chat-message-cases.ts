@@ -77,7 +77,9 @@ export class ChatMessageCases {
         now: TaskFixtures.after(4),
       });
 
-      expect([wrongTask, acknowledged, again]).toEqual([0, 1, 0]);
+      expect(wrongTask).toEqual([]);
+      expect(acknowledged).toMatchObject([{ id: first.id, seq: first.seq }]);
+      expect(again).toEqual([]);
       expect(
         (await world().chatMessages.pending(chat.id)).map(
           (message) => message.id,
@@ -206,7 +208,12 @@ export class ChatMessageCases {
         });
 
       const before = await serveUrgent(2);
-      await world().markSendNow(message.id);
+      await world().chatMessages.editWaiting({
+        taskId,
+        seq: message.seq,
+        text: 'Later',
+        sendNow: true,
+      });
       const after = await serveUrgent(3);
 
       expect(before).toEqual([]);

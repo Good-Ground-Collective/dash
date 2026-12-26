@@ -49,6 +49,34 @@ export type TaskTranscriptUpdatedEvent = z.infer<
   typeof taskTranscriptUpdatedEventSchema
 >;
 
+/** Sent to the chat's owner when its bench hands messages to the agent, so an open page reads their delivery times. It carries ids and line numbers only. */
+export const taskMessageDeliveredEventType = 'task.message-delivered';
+
+export const taskMessageDeliveredEventSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  seqs: z
+    .array(z.int())
+    .describe('The numbers of the owner lines just delivered, ascending.'),
+});
+
+export type TaskMessageDeliveredEvent = z.infer<
+  typeof taskMessageDeliveredEventSchema
+>;
+
+/** Sent to the chat's owner when a waiting message is edited, so an open page reads the line again. It carries ids and the line's number only, never the text. */
+export const taskMessageEditedEventType = 'task.message-edited';
+
+export const taskMessageEditedEventSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  seq: z.int().describe('The number of the edited owner line.'),
+});
+
+export type TaskMessageEditedEvent = z.infer<
+  typeof taskMessageEditedEventSchema
+>;
+
 /** Sent to the chat's owner as the agent writes, so the page shows text before the agent has finished it. The one task event that carries content: it goes to the owner alone and is never stored, so a page that opens late reads the finished text from the transcript instead. */
 export const taskTextDeltaEventType = 'task.text-delta';
 

@@ -5,6 +5,8 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import {
   TaskAlreadyEndedError,
+  TaskMessageAlreadyTakenError,
+  TaskMessageNotFoundError,
   TaskNotChatError,
   TaskNotFoundError,
 } from '#src/tasks/errors.ts';
@@ -249,5 +251,73 @@ describe('StoredOwnedTaskChats reads', () => {
     expect(view.openQuestions).toEqual([
       { questionId: asked.id, needsYouItemId: null },
     ]);
+  });
+});
+
+describe('StoredOwnedTaskChats edits', () => {
+  it.each([false, true])(
+    'changes a waiting message and tells the owner, with sendNow %s',
+    async (sendNow) => {
+      const { task, claimId } = await services.chatClaimed();
+      await services.said(task.id, 'Old');
+
+      const entry = await services.edited({ taskId: task.id, sendNow });
+
+      expect(entry).toMatchObject({ seq: 1, text: 'New', sendNow });
+      expect(services.chatEvents.edits).toEqual([{ taskId: task.id, seq: 1 }]);
+      const served = await services.benchChat.serve({
+        benchId: taskIds.deskBench,
+        taskId: task.id,
+        claimId,
+        take: sendNow ? 'urgent' : 'all',
+      });
+      expect(served.messages).toMatchObject([{ text: 'New', sendNow }]);
+    },
+  );
+});
+
+describe('StoredOwnedTaskChats edit refusals', () => {
+  it('refuses a fetched message, a line that is not the owner’s and someone else’s chat', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    const claim = { benchId: taskIds.deskBench, taskId: task.id, claimId };
+    await services.said(task.id, 'Old');
+    await services.benchChat.storeEntries({
+      ...claim,
+      entries: [{ seq: 1, role: 'agent', text: 'Hi' }],
+    });
+    await services.benchChat.serve({ ...claim, take: 'all' });
+
+    await expect(services.edited({ taskId: task.id })).rejects.toThrow(
+      TaskMessageAlreadyTakenError,
+    );
+    await expect(services.edited({ taskId: task.id, seq: 2 })).rejects.toThrow(
+      TaskMessageNotFoundError,
+    );
+    await expect(services.edited({ taskId: task.id, seq: 3 })).rejects.toThrow(
+      TaskMessageNotFoundError,
+    );
+    await expect(
+      services.edited({ taskId: task.id, ownerUserId: taskIds.grace }),
+    ).rejects.toThrow(TaskNotFoundError);
+    expect(services.chatEvents.edits).toEqual([]);
+  });
+
+  it('refuses an ended chat and a task that is not a chat', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    await services.said(task.id, 'Old');
+    const research = await services.asked();
+    await services.benchQueue.finish({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      outcome: 'done',
+    });
+
+    await expect(services.edited({ taskId: task.id })).rejects.toThrow(
+      TaskAlreadyEndedError,
+    );
+    await expect(services.edited({ taskId: research.id })).rejects.toThrow(
+      TaskNotChatError,
+    );
   });
 });

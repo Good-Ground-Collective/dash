@@ -22,6 +22,12 @@ export const transcriptEntrySchema = z.object({
     .array(z.string())
     .describe('The images the owner attached, each the sha256 of its bytes.'),
   createdAt: timestampSchema,
+  deliveredAt: timestampSchema
+    .nullable()
+    .default(null)
+    .describe(
+      'When the session took the owner message in, `null` while it waits and for any other line.',
+    ),
 });
 
 export const transcriptPageSchema = z.object({

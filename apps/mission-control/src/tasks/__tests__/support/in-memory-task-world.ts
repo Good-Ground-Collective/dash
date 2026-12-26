@@ -146,14 +146,6 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
   }
 
-  async markSendNow(messageId: string): Promise<void> {
-    for (const message of this.messageRows) {
-      if (message.id === messageId) {
-        message.sendNow = true;
-      }
-    }
-  }
-
   async removeBench(benchId: string): Promise<void> {
     this.benchOwners.delete(benchId);
     this.benchWorkspaces.delete(benchId);

@@ -55,6 +55,25 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
     return this.entryOf(line);
   }
 
+  /** Gives the owner's line numbered `seq` new text, as editing a waiting message does. */
+  rewriteOwner(props: {
+    taskId: string;
+    seq: number;
+    text: string;
+  }): TranscriptEntry | null {
+    const line = this.stored.find(
+      (held) =>
+        held.taskId === props.taskId &&
+        held.seq === props.seq &&
+        held.role === 'owner',
+    );
+    if (line === undefined) {
+      return null;
+    }
+    line.text = props.text;
+    return this.entryOf(line);
+  }
+
   async store(props: {
     taskId: string;
     claimId: string;

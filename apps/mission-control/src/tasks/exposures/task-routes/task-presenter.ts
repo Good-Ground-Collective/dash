@@ -110,6 +110,7 @@ export class TaskPresenter {
       sendNow: entry.sendNow,
       servedAt: entry.servedAt?.toISOString() ?? null,
       ackedAt: entry.ackedAt?.toISOString() ?? null,
+      deliveredAt: entry.ackedAt?.toISOString() ?? null,
     };
   }
 }

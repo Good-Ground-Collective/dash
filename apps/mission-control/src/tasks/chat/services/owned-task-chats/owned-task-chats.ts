@@ -3,7 +3,11 @@ import { z } from 'zod';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
-import { TaskNotFoundError } from '#src/tasks/errors.ts';
+import {
+  TaskMessageAlreadyTakenError,
+  TaskMessageNotFoundError,
+  TaskNotFoundError,
+} from '#src/tasks/errors.ts';
 import {
   type OpenTaskChatLookup,
   RepositoryOpenTaskChatLookup,
@@ -26,7 +30,10 @@ const storedOwnedTaskChatsPropsSchema = z.object({
   chatTasks:
     z.custom<Pick<ChatTaskRepository, 'resume' | 'requestInterrupt'>>(),
   transcript: z.custom<Pick<TaskTranscriptRepository, 'page'>>(),
-  messages: z.custom<Pick<TaskChatMessageRepository, 'recordOwnerMessage'>>(),
+  messages:
+    z.custom<
+      Pick<TaskChatMessageRepository, 'recordOwnerMessage' | 'editWaiting'>
+    >(),
   announcements: z.custom<TaskAnnouncements>(),
   events: z.custom<TaskChatEvents>(),
   questions: z.custom<TaskQuestions>(),
@@ -40,6 +47,15 @@ export interface OwnedTaskChats {
       taskId: string;
       text: string;
       imageIds: string[];
+      sendNow: boolean;
+    },
+  ): Promise<TranscriptEntry>;
+  /** Changes a message of the owner's chat that its bench has not fetched, and with `sendNow` has it served at once. Rejects with `TaskMessageNotFoundError` for a `seq` that is not an owner line, with `TaskMessageAlreadyTakenError` once a bench has fetched the message, and otherwise as `send` does. */
+  edit(
+    props: TaskRequester & {
+      taskId: string;
+      seq: number;
+      text: string;
       sendNow: boolean;
     },
   ): Promise<TranscriptEntry>;
@@ -70,7 +86,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
   private readonly lines: Pick<TaskTranscriptRepository, 'page'>;
   private readonly messages: Pick<
     TaskChatMessageRepository,
-    'recordOwnerMessage'
+    'recordOwnerMessage' | 'editWaiting'
   >;
   private readonly announcements: TaskAnnouncements;
   private readonly events: TaskChatEvents;
@@ -125,6 +141,33 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     return entry;
   }
 
+  async edit(
+    props: TaskRequester & {
+      taskId: string;
+      seq: number;
+      text: string;
+      sendNow: boolean;
+    },
+  ): Promise<TranscriptEntry> {
+    const task = await this.openChats.find(props);
+    const message = { taskId: task.id, seq: props.seq };
+
+    const entry = await this.messages.editWaiting({
+      ...message,
+      text: props.text,
+      sendNow: props.sendNow,
+    });
+    if (entry === null) {
+      if (!(await this.isOwnerLine(message))) {
+        throw new TaskMessageNotFoundError(message);
+      }
+      throw new TaskMessageAlreadyTakenError(message);
+    }
+
+    this.events.messageEdited({ task, seq: entry.seq });
+    return entry;
+  }
+
   async interrupt(props: {
     ownerUserId: string;
     taskId: string;
@@ -158,6 +201,18 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
   ): Promise<{ task: Task; openQuestions: TaskOpenQuestion[] }> {
     const task = await this.owned(props);
     return { task, openQuestions: await this.questions.openFor(task) };
+  }
+
+  private async isOwnerLine(props: {
+    taskId: string;
+    seq: number;
+  }): Promise<boolean> {
+    const [line] = await this.lines.page({
+      taskId: props.taskId,
+      afterSeq: props.seq - 1,
+      limit: 1,
+    });
+    return line?.seq === props.seq && line.role === 'owner';
   }
 
   private async owned(

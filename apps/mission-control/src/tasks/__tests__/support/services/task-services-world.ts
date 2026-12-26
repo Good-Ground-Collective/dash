@@ -224,6 +224,23 @@ export class TaskServicesWorld {
     });
   }
 
+  /** Ada changes the message on line `seq` of the chat, the first unless said, to "New". */
+  async edited(props: {
+    taskId: string;
+    seq?: number;
+    sendNow?: boolean;
+    ownerUserId?: string;
+  }) {
+    return this.chats.edit({
+      ownerUserId: props.ownerUserId ?? taskIds.ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: props.taskId,
+      seq: props.seq ?? 1,
+      text: 'New',
+      sendNow: props.sendNow ?? false,
+    });
+  }
+
   /** Ada uploads a new image for the chat and answers its id. */
   async uploaded(taskId: string, shade = 0): Promise<string> {
     const result = await this.upload(

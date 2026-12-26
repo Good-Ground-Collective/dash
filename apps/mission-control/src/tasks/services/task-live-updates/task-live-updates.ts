@@ -3,6 +3,10 @@ import { z } from 'zod';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import {
+  type TaskMessageDeliveredEvent,
+  taskMessageDeliveredEventType,
+  type TaskMessageEditedEvent,
+  taskMessageEditedEventType,
   type TaskTextDeltaEvent,
   taskTextDeltaEventType,
   type TaskThreadUpdatedEvent,
@@ -22,6 +26,10 @@ const publishedTaskLiveUpdatesPropsSchema = z.object({
 export interface TaskChatEvents {
   /** Tells the task's owner that lines up to `seq` are in the transcript. Ids and the number only. */
   transcriptUpdated(props: { task: Task; seq: number }): void;
+  /** Tells the task's owner that the owner lines numbered `seqs` reached the agent. */
+  messagesDelivered(props: { task: Task; seqs: number[] }): void;
+  /** Tells the task's owner that the owner line numbered `seq` has new text. */
+  messageEdited(props: { task: Task; seq: number }): void;
   /** Tells the task's owner, and no one else, the text the agent just wrote. Nothing is stored. */
   textDelta(props: { task: Task; text: string }): void;
 }
@@ -73,6 +81,32 @@ export class PublishedTaskLiveUpdates
     };
     this.liveEvents.publish({
       type: taskTranscriptUpdatedEventType,
+      audience: { kind: 'person', userId: props.task.ownerUserId },
+      data: event,
+    });
+  }
+
+  messagesDelivered(props: { task: Task; seqs: number[] }): void {
+    const event: TaskMessageDeliveredEvent = {
+      taskId: props.task.id,
+      threadId: props.task.threadId,
+      seqs: props.seqs,
+    };
+    this.liveEvents.publish({
+      type: taskMessageDeliveredEventType,
+      audience: { kind: 'person', userId: props.task.ownerUserId },
+      data: event,
+    });
+  }
+
+  messageEdited(props: { task: Task; seq: number }): void {
+    const event: TaskMessageEditedEvent = {
+      taskId: props.task.id,
+      threadId: props.task.threadId,
+      seq: props.seq,
+    };
+    this.liveEvents.publish({
+      type: taskMessageEditedEventType,
       audience: { kind: 'person', userId: props.task.ownerUserId },
       data: event,
     });

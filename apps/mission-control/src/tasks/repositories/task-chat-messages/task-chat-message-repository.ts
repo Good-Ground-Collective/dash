@@ -42,12 +42,24 @@ export interface TaskChatMessageRepository {
     take: ChatMessageTake;
     now: Date;
   }): Promise<ChatMessage[]>;
-  /** Marks the task's messages among `ids` as delivered, and answers how many were newly marked. Ids of another task, and ones already marked, count for nothing. */
+  /** Marks the task's messages among `ids` as delivered, and answers those newly marked. Ids of another task, and ones already marked, count for nothing. */
   acknowledge(props: {
     taskId: string;
     ids: readonly string[];
     now: Date;
-  }): Promise<number>;
+  }): Promise<ChatMessage[]>;
+  /**
+   * Changes the text of the message a bench has neither fetched nor acknowledged and of its line in
+   * the transcript, in one transaction, and answers the line. `sendNow` also marks the message to be
+   * read at once; false leaves the mark as it was. Answers `null`, changing nothing, when the task
+   * has no such message still waiting.
+   */
+  editWaiting(props: {
+    taskId: string;
+    seq: number;
+    text: string;
+    sendNow: boolean;
+  }): Promise<TranscriptEntry | null>;
 }
 
 export class DrizzleTaskChatMessageRepository implements TaskChatMessageRepository {
@@ -154,11 +166,11 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     taskId: string;
     ids: readonly string[];
     now: Date;
-  }): Promise<number> {
+  }): Promise<ChatMessage[]> {
     if (props.ids.length === 0) {
-      return 0;
+      return [];
     }
-    const rows = await this.database.orm
+    return this.database.orm
       .update(taskChatMessageTable)
       .set({ ackedAt: props.now })
       .where(
@@ -168,7 +180,50 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           isNull(taskChatMessageTable.ackedAt),
         ),
       )
-      .returning({ id: taskChatMessageTable.id });
-    return rows.length;
+      .returning();
+  }
+
+  async editWaiting(props: {
+    taskId: string;
+    seq: number;
+    text: string;
+    sendNow: boolean;
+  }): Promise<TranscriptEntry | null> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [message] = await transaction
+        .update(taskChatMessageTable)
+        .set({
+          text: props.text,
+          sendNow: props.sendNow ? true : undefined,
+        })
+        .where(
+          and(
+            eq(taskChatMessageTable.taskId, props.taskId),
+            eq(taskChatMessageTable.seq, props.seq),
+            isNull(taskChatMessageTable.servedAt),
+            isNull(taskChatMessageTable.ackedAt),
+          ),
+        )
+        .returning();
+      if (message === undefined) {
+        return null;
+      }
+
+      const [entryRow] = await transaction
+        .update(taskTranscriptEntryTable)
+        .set({ text: props.text })
+        .where(
+          and(
+            eq(taskTranscriptEntryTable.taskId, props.taskId),
+            eq(taskTranscriptEntryTable.seq, props.seq),
+            eq(taskTranscriptEntryTable.role, 'owner'),
+          ),
+        )
+        .returning();
+      if (entryRow === undefined) {
+        throw new TaskStoreWriteError({ record: 'transcript entry' });
+      }
+      return TranscriptRows.entryOf(entryRow, message);
+    });
   }
 }
