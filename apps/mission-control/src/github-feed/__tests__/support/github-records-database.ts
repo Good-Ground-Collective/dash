@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
+import { z } from 'zod';
 
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -22,6 +23,8 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
+const githubRecordsDatabasePropsSchema = z.object({ url: z.string() });
+
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
  * never reset each other's rows. It holds Ada, her owned acme connection and a guest
@@ -33,9 +36,10 @@ export class GithubRecordsDatabase {
   readonly writer: DrizzleGithubRecordWriter;
   readonly needsYou: DrizzleNeedsYouItemRepository;
 
-  private constructor(props: { url: string }) {
+  private constructor(props: z.input<typeof githubRecordsDatabasePropsSchema>) {
+    const { url } = githubRecordsDatabasePropsSchema.parse(props);
     this.database = new PostgresDatabase({
-      url: props.url,
+      url,
       queryTimeoutMilliseconds: 0,
     });
     this.reader = new DrizzleGithubRecordReader({ database: this.database });

@@ -11,7 +11,7 @@ import type { Database } from '#src/platform/services/database/database.ts';
 import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 export interface PullDetailsRepository {
-  /** Where `userId` reads pull request `nodeId`, through an unsuspended connection of the workspace that reaches it. A connection the person made comes before anyone else's, then an owned one before a guest one, then the one synced last. With `skipsDepartedGuests`, a guest connection whose maker is not in the workspace is passed over, so their token is not used. `null` when none does. */
+  /** Where `userId` reads pull request `nodeId`, through an unsuspended connection of the workspace that reaches it. A connection the person made comes before anyone else's, then an owned one before a guest one, then the one synced last. A guest connection belongs to the workspace, so it keeps serving members who open a pull request after its maker has left. `skipsDepartedGuests` passes over such a connection, for a read that runs in the background. `null` when none does. */
   pullRequestFor(props: {
     workspaceId: string;
     userId: string;

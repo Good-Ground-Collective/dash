@@ -121,7 +121,10 @@ export class DecidingMentionClassification implements MentionClassification {
         now: props.now,
       }),
     });
-    if (judgment.status === 'classified' && (await this.isHeld(mention))) {
+    if (
+      judgment.status === 'classified' &&
+      (await this.isStillMember(mention))
+    ) {
       await this.mentions.markClassified({
         id: mention.id,
         text: props.judged.text,
@@ -136,7 +139,7 @@ export class DecidingMentionClassification implements MentionClassification {
     verdict: MentionVerdict;
   }): Promise<void> {
     const { mention, verdict } = props;
-    if (!(await this.isHeld(mention))) {
+    if (!(await this.isStillMember(mention))) {
       return;
     }
     if (!MentionVerdictRule.shown(verdict)) {
@@ -163,8 +166,7 @@ export class DecidingMentionClassification implements MentionClassification {
     });
   }
 
-  /** Whether the person mentioned is still in the mention's workspace. */
-  private async isHeld(mention: StoredMention): Promise<boolean> {
+  private async isStillMember(mention: StoredMention): Promise<boolean> {
     const member = await this.workspaces.membership({
       userId: mention.userId,
       workspaceId: mention.workspaceId,

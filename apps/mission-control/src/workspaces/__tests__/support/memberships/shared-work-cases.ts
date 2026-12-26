@@ -46,10 +46,19 @@ export class SharedWorkCases {
               join task_chat_message on task_chat_message.task_id = task.id`,
         );
 
+      await orm.delete(userTable).where(eq(userTable.kind, 'service'));
+      for (const [table, column] of sharedColumns) {
+        if (table !== 'research_thread') {
+          await orm.execute(
+            sql`update ${sql.identifier(table)} set ${sql.identifier(column)} = ${colleagueId}`,
+          );
+        }
+      }
+
       await expect(
         SharedWorkCases.deletePerson(deployment(), ownerId),
       ).rejects.toMatchObject({
-        cause: { constraint: 'service_profile_owner_user_id_user_id_fk' },
+        cause: { constraint: 'research_thread_owner_user_id_user_id_fk' },
       });
 
       await expect(held()).resolves.toMatchObject({

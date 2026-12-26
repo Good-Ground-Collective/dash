@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
 import { passkeyWebOrigin } from '#src/auth/__tests__/support/passkey-identity.ts';
@@ -16,7 +17,7 @@ import { BetterAuthIdentity } from '#src/auth/services/identity/identity.ts';
 import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { HeldRowsRace } from '#src/workspaces/__tests__/support/deployment/held-rows-race.ts';
 import { NeedsYouReading } from '#src/workspaces/__tests__/support/deployment/needs-you-reading.ts';
 import {
@@ -44,6 +45,11 @@ export interface Ceremony {
   finish(): Promise<Answer>;
 }
 
+const inviteDeploymentPropsSchema = z.object({
+  database: z.instanceof(PostgresDatabase),
+  serverUrl: z.string(),
+});
+
 /**
  * Dash's own identity and workspaces module over a migrated Postgres database, so invites are
  * redeemed in real transactions. After each reset Ada has run setup and owns one workspace.
@@ -59,14 +65,12 @@ export class InviteDeployment {
   private owner: PasskeyBrowser | undefined;
   private module: WorkspacesModule | undefined;
 
-  private constructor(props: {
-    database: PostgresDatabase;
-    serverUrl: string;
-  }) {
-    this.database = props.database;
-    this.serverUrl = props.serverUrl;
-    this.workspaces = new DrizzleWorkspaceRepository(props);
-    this.devices = StoredDeviceRegistry.on(props);
+  private constructor(props: z.input<typeof inviteDeploymentPropsSchema>) {
+    const parsed = inviteDeploymentPropsSchema.parse(props);
+    this.database = parsed.database;
+    this.serverUrl = parsed.serverUrl;
+    this.workspaces = new DrizzleWorkspaceRepository(parsed);
+    this.devices = StoredDeviceRegistry.on(parsed);
   }
 
   get ada(): PasskeyBrowser {
@@ -160,16 +164,8 @@ export class InviteDeployment {
     body: object;
     browser?: PasskeyBrowser;
   }): Promise<Answer> {
-    const response = await this.app!.inject({
-      method: 'POST',
-      url: `/api/workspaces/invites${props.path}`,
-      headers: {
-        origin: passkeyWebOrigin,
-        cookie: props.browser?.cookieHeader() ?? '',
-      },
-      payload: props.body,
-    });
-    return { statusCode: response.statusCode, body: response.json() };
+    const url = `/api/workspaces/invites${props.path}`;
+    return this.call({ ...props, method: 'POST', url });
   }
 
   /** Sends a request to the workspaces module as whoever `browser` is signed in as, or with `headers` alone. */

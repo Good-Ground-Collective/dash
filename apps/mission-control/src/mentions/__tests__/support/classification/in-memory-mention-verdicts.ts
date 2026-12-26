@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   MentionVerdict,
   MentionVerdictOverride,
@@ -11,18 +13,21 @@ import type {
 } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
+const inMemoryMentionVerdictsPropsSchema = z.object({
+  mentions: z.custom<InMemoryMentions>(),
+  members: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+});
+
 /** Verdicts in memory, one per mention, keeping the person's override when a mention is judged again as the database does. */
 export class InMemoryMentionVerdicts implements MentionVerdictRepository {
   readonly kept = new Map<string, MentionVerdict>();
   private readonly mentions: InMemoryMentions;
   private readonly members: Pick<WorkspaceRepository, 'membership'>;
 
-  constructor(props: {
-    mentions: InMemoryMentions;
-    members: Pick<WorkspaceRepository, 'membership'>;
-  }) {
-    this.mentions = props.mentions;
-    this.members = props.members;
+  constructor(props: z.input<typeof inMemoryMentionVerdictsPropsSchema>) {
+    const parsed = inMemoryMentionVerdictsPropsSchema.parse(props);
+    this.mentions = parsed.mentions;
+    this.members = parsed.members;
   }
 
   async pending(props: {

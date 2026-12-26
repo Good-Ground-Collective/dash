@@ -16,7 +16,7 @@ import type { WorkspaceRepository } from '#src/workspaces/repositories/workspace
 import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 /** Builds, on the database, the sweep that ends tasks nothing else will, and has the work of people who left its workspace stopped as they leave. */
-export class DrizzleTaskSweepModule {
+export class DepartureAwareTaskSweeps {
   static on(props: {
     database: Database;
     tasks: DrizzleTaskRepository;

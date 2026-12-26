@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   PullDiffRead,
   PullDiffReader,
@@ -23,6 +25,12 @@ const settings = {
   maxOutputTokens: 1_000,
   maxInputBytes: 120_000,
 };
+
+const budgetedPickingRigPropsSchema = z.object({
+  workspaces: z
+    .custom<Pick<WorkspaceRepository, 'membership'>>()
+    .default(() => new DepartableMembers()),
+});
 
 class SmallPullDiffs implements PullDiffReader {
   count = 0;
@@ -54,12 +62,8 @@ export class BudgetedPickingRig {
   readonly diffs = new SmallPullDiffs();
   readonly picking: BudgetedReviewPicking;
 
-  constructor(
-    workspaces: Pick<
-      WorkspaceRepository,
-      'membership'
-    > = new DepartableMembers(),
-  ) {
+  constructor(props: z.input<typeof budgetedPickingRigPropsSchema> = {}) {
+    const { workspaces } = budgetedPickingRigPropsSchema.parse(props);
     const picker = new OpenAiReviewPicker({
       client: this.openai.client({ timeoutMs: 200 }),
       settings,

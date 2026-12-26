@@ -1,5 +1,6 @@
 import type { PullRequestDiff } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type {
   PullDiffRead,
@@ -34,6 +35,17 @@ const settings = {
   maxInputBytes: 120_000,
 };
 
+const fakePullDiffsPropsSchema = z.object({
+  diff: z.custom<PullRequestDiff>(),
+});
+
+const rigPropsSchema = z.object({
+  openai: z.custom<FakeOpenAi>(),
+  diff: z.custom<PullRequestDiff>().default(() => ReviewPickDiffs.twoFiles()),
+  configured: z.boolean().default(true),
+  monthlyBudgetUsd: z.number().default(10),
+});
+
 class FakePullDiffs implements PullDiffReader {
   readonly reads: {
     workspaceId: string;
@@ -44,8 +56,8 @@ class FakePullDiffs implements PullDiffReader {
 
   private readonly diff: PullRequestDiff;
 
-  constructor(diff: PullRequestDiff) {
-    this.diff = diff;
+  constructor(props: z.input<typeof fakePullDiffsPropsSchema>) {
+    this.diff = fakePullDiffsPropsSchema.parse(props).diff;
   }
 
   async read(props: {
@@ -77,31 +89,26 @@ class Rig {
   readonly members = new DepartableMembers();
   readonly picking: ReviewPicking;
 
-  constructor(props: {
-    openai: FakeOpenAi;
-    diff?: PullRequestDiff;
-    configured?: boolean;
-    monthlyBudgetUsd?: number;
-  }) {
-    this.diffs = new FakePullDiffs(props.diff ?? ReviewPickDiffs.twoFiles());
+  constructor(props: z.input<typeof rigPropsSchema>) {
+    const parsed = rigPropsSchema.parse(props);
+    this.diffs = new FakePullDiffs({ diff: parsed.diff });
     const picker = new OpenAiReviewPicker({
-      client: props.openai.client({ timeoutMs: 200 }),
+      client: parsed.openai.client({ timeoutMs: 200 }),
       settings,
     });
     const budget = new SpendReviewPickBudget({
       spend: this.spend,
       ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
-      settings: { monthlyBudgetUsd: props.monthlyBudgetUsd ?? 10 },
+      settings: { monthlyBudgetUsd: parsed.monthlyBudgetUsd },
       worstCaseMicroUsd: picker.worstCaseCostMicroUsd(),
     });
-    const configured = props.configured ?? true;
     this.picking = new BudgetedReviewPicking({
       diffs: this.diffs,
       workspaces: this.members,
       pickSets: this.pickSets,
       spend: this.spend,
-      picker: configured ? picker : null,
-      budget: configured ? budget : null,
+      picker: parsed.configured ? picker : null,
+      budget: parsed.configured ? budget : null,
       maxInputBytes: settings.maxInputBytes,
     });
   }

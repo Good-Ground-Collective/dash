@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
@@ -10,6 +12,16 @@ import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
 import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
+const namedWorkspaceSchema = z.object({ id: z.string(), name: z.string() });
+
+const servedWorkspacesPropsSchema = z.object({
+  accounts: z.instanceof(ServiceAccountHarness),
+  app: z.custom<ZodFastifyInstance>(),
+  ada: z.object({ id: z.string(), cookie: z.string() }),
+  other: namedWorkspaceSchema,
+  graces: namedWorkspaceSchema,
+});
+
 /**
  * The workspaces routes over the auth harness, with Ada in two workspaces: the harness's shared
  * one, which she joined first, and `other`. Grace has a workspace of her own, `graces`.
@@ -21,18 +33,13 @@ export class ServedWorkspaces {
   readonly other: { id: string; name: string };
   readonly graces: { id: string; name: string };
 
-  private constructor(props: {
-    accounts: ServiceAccountHarness;
-    app: ZodFastifyInstance;
-    ada: { id: string; cookie: string };
-    other: { id: string; name: string };
-    graces: { id: string; name: string };
-  }) {
-    this.accounts = props.accounts;
-    this.app = props.app;
-    this.ada = props.ada;
-    this.other = props.other;
-    this.graces = props.graces;
+  private constructor(props: z.input<typeof servedWorkspacesPropsSchema>) {
+    const parsed = servedWorkspacesPropsSchema.parse(props);
+    this.accounts = parsed.accounts;
+    this.app = parsed.app;
+    this.ada = parsed.ada;
+    this.other = parsed.other;
+    this.graces = parsed.graces;
   }
 
   static async start(): Promise<ServedWorkspaces> {

@@ -75,9 +75,9 @@ import {
   OwnedTaskQueue,
   type TaskQueue,
 } from '#src/tasks/services/task-queue/task-queue.ts';
+import { DepartureAwareTaskSweeps } from '#src/tasks/services/task-sweep/departure-aware-task-sweeps.ts';
 import type { TaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows/task-sweep-workflows.ts';
-import { DrizzleTaskSweepModule } from '#src/tasks/sweep/module.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
@@ -288,7 +288,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
         tokenWaits,
         tokenRunReports: props.tokenRunReports,
       }),
-      ...DrizzleTaskSweepModule.on(props),
+      ...DepartureAwareTaskSweeps.on(props),
     };
   }
 

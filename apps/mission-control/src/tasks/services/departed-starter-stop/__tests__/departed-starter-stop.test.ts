@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
@@ -7,14 +8,18 @@ import type { Task } from '#src/tasks/contracts/task.ts';
 import { StoredDepartedStarterStop } from '#src/tasks/services/departed-starter-stop/departed-starter-stop.ts';
 import { DepartureStoppingTaskSweep } from '#src/tasks/services/task-sweep/departure-stopping-task-sweep.ts';
 
+const oneFailingStopPropsSchema = z.object({
+  tasks: z.array(z.custom<Task>()),
+});
+
 /** A stop over two queued tasks of a departed person, where cancelling the first always fails. */
 class OneFailingStop {
   readonly announced: string[] = [];
 
   private readonly tasks: Task[];
 
-  private constructor(tasks: Task[]) {
-    this.tasks = tasks;
+  private constructor(props: z.input<typeof oneFailingStopPropsSchema>) {
+    this.tasks = oneFailingStopPropsSchema.parse(props).tasks;
   }
 
   get second(): Task {
@@ -48,10 +53,12 @@ class OneFailingStop {
     const world = new InMemoryTaskWorld();
     const first = await TaskQueueing.queue(world);
     const second = await TaskQueueing.queue(world);
-    return new OneFailingStop([
-      { ...first, ownerUserId: taskIds.ada },
-      { ...second, ownerUserId: taskIds.ada },
-    ]);
+    return new OneFailingStop({
+      tasks: [
+        { ...first, ownerUserId: taskIds.ada },
+        { ...second, ownerUserId: taskIds.ada },
+      ],
+    });
   }
 }
 

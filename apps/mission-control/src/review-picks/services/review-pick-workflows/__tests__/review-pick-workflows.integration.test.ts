@@ -25,7 +25,7 @@ const workflowDatabase = 'dash_test_review_pick_workflows';
 
 const picking = new ScriptedReviewPicking();
 const members = new DepartableMembers();
-const budgeted = new BudgetedPickingRig(members);
+const budgeted = new BudgetedPickingRig({ workspaces: members });
 const liveEvents = new InProcessLiveEvents();
 const heard = ReviewPickRuntime.readyEvents(liveEvents);
 const workflows = new DbosReviewPickWorkflows({

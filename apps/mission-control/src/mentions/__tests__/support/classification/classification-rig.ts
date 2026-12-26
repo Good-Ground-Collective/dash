@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { FixedMentionBudget } from '#src/mentions/__tests__/support/classification/fixed-mention-budget.ts';
 import { ScriptedMentionClassifier } from '#src/mentions/__tests__/support/classification/scripted-mention-classifier.ts';
 import { InMemoryMentionVerdicts } from '#src/mentions/__tests__/support/classification/in-memory-mention-verdicts.ts';
@@ -16,6 +18,10 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 export const classifiedAt = new Date('2026-12-02T10:00:00.000Z');
 
+const classificationRigPropsSchema = z.object({
+  configured: z.boolean().default(true),
+});
+
 /** Mentions, verdicts and Needs you in memory, with the classifier and budget under the test's control. */
 export class ClassificationRig {
   readonly mentions = new InMemoryMentions();
@@ -31,8 +37,8 @@ export class ClassificationRig {
   readonly classification: DecidingMentionClassification;
   readonly review: CheckingMentionVerdictReview;
 
-  constructor(props: { configured?: boolean } = {}) {
-    const configured = props.configured ?? true;
+  constructor(props: z.input<typeof classificationRigPropsSchema> = {}) {
+    const { configured } = classificationRigPropsSchema.parse(props);
     this.classification = new DecidingMentionClassification({
       mentions: this.mentions,
       verdicts: this.verdicts,
