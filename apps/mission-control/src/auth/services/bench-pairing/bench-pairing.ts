@@ -67,7 +67,7 @@ export interface BenchPairing {
   }): Promise<void>;
   /** Clears the requests whose code has expired, whether or not a bench ever polled them. */
   clearExpired(props: { context: AuthContext }): Promise<void>;
-  /** Collects the key for an approved code, once: the code is spent, the bench is paired into the workspace it was approved for, the bench's old keys are revoked and a new key is issued. Failures answer in the OAuth device flow's error shape, such as `authorization_pending`, and `access_denied` once the person who approved the code has left that workspace. */
+  /** Collects the key for an approved code, once: the code is spent, the bench is paired into the workspace it was approved for, the bench's old keys are revoked and a new key is issued. Failures answer in the OAuth device flow's error shape, such as `authorization_pending`. No key is issued once the person who approved the code has left that workspace: leaving deletes the code, which then answers `invalid_grant`, and a code whose approval was stored after they left answers `access_denied`. */
   redeem(props: {
     endpoint: GenericEndpointContext;
     deviceCode: string;

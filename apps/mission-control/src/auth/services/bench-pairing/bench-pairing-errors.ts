@@ -130,7 +130,7 @@ export class BenchPairingIdTakenError extends DeviceFlowError {
   }
 }
 
-/** The person who approved the code has since left the workspace they approved it for. */
+/** The person who approved the code is not in the workspace they approved it for. Leaving deletes their approved codes, so this answers a code whose approval was stored after they left. */
 export class BenchPairingApproverLeftError extends DeviceFlowError {
   override name = 'BenchPairingApproverLeftError';
 
