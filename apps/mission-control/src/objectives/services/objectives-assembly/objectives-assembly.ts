@@ -10,7 +10,10 @@ import { ObjectiveRollup } from '#src/objectives/services/objective-rollup/objec
 
 type Ordered = Pick<EpicObjective, 'id' | 'title' | 'priority' | 'dueDate'>;
 
-/** A connection's objectives with the overlays of its workspace, which only they may use. */
+/**
+ * A connection's objectives with the overlays of its own workspace, so an objective never takes
+ * another workspace's overlay.
+ */
 export type OverlaidConnection = ConnectionObjectives & {
   overlays: ReadonlyMap<string, Overlay>;
 };
