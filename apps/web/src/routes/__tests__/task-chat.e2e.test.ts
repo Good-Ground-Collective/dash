@@ -41,7 +41,23 @@ class Chat {
   }
 
   static question(): Locator {
-    return page.locator('[data-part="chat-question"]');
+    return page.locator('[data-part="chat-decision"][data-state="open"]');
+  }
+
+  /** Every question card in the stream, oldest first. */
+  static decisions(): Locator {
+    return Chat.transcript().locator('[data-part="chat-decision"]');
+  }
+
+  /** Opens the chat with two open questions, the layout one asked first, and both on Needs you. */
+  static async askTwo() {
+    await Chat.open();
+    await stack.post('scenario?name=empty');
+    await Chat.control('ask?two=1');
+    await stack.post('open?item=ask-layout');
+    await stack.post('open?item=ask-banner');
+    await expect(Chat.question()).toHaveCount(2);
+    return { older: Chat.decisions().first(), newer: Chat.decisions().last() };
   }
 
   static async control(path: string): Promise<void> {
@@ -252,7 +268,7 @@ test('a chat that ended takes no more messages', async () => {
   await expect(Chat.composer()).toHaveCount(0);
 });
 
-test('a question the agent asks shows inline, and answering it there closes it in Needs you', async () => {
+test('a question the agent asks shows where it was asked, and answering it there folds it and closes it in Needs you', async () => {
   await Chat.open();
   await stack.post('scenario?name=empty');
   await Chat.control('ask');
@@ -266,6 +282,7 @@ test('a question the agent asks shows inline, and answering it there closes it i
   await Chat.question().getByRole('button', { name: /^Send/u }).click();
 
   await expect(Chat.question()).toHaveCount(0);
+  await expect(Chat.decisions()).toHaveText([/Layout\s*Dense table · Tool/u]);
   expect((await stack.received()).map(({ body }) => body.questionId)).toEqual([
     'c0000000-0000-4000-8000-000000000012',
   ]);
@@ -275,31 +292,35 @@ test('a question the agent asks shows inline, and answering it there closes it i
   ).toEqual({ items: [] });
 });
 
-test('answering the question in Needs you closes the inline one', async () => {
+test('a question answered somewhere else folds its card to the answer', async () => {
   await Chat.open();
   await stack.post('scenario?name=empty');
   await Chat.control('ask');
   await stack.post('open?item=ask-layout');
   await expect(Chat.question()).toContainText('Which layout');
 
+  await stack.close('outcome=answered&answeredIn=terminal');
+  await expect(Chat.question()).toHaveCount(0);
+  await Chat.control('close?answer=Dense%20table');
   await stack.resolve('ask-layout');
 
   await expect(Chat.question()).toHaveCount(0);
+  await expect(Chat.decisions()).toHaveText([/Layout\s*Dense table/u]);
 });
 
-test('with two questions open the newest shows inline, and answering it closes only it in Needs you', async () => {
-  await Chat.open();
-  await stack.post('scenario?name=empty');
-  await Chat.control('ask?two=1');
-  await stack.post('open?item=ask-layout');
-  await stack.post('open?item=ask-banner');
+test('with two questions open only the newest takes the 1 key, and answering it settles only it', async () => {
+  const { older, newer } = await Chat.askTwo();
+  await expect(older).toContainText('Which layout');
+  await expect(newer).toContainText('merge-policy');
 
-  await expect(Chat.question()).toContainText('merge-policy');
-  await expect(Chat.question()).not.toContainText('Which layout');
-  await Chat.question().getByRole('button', { name: /Yes/u }).click();
-  await Chat.question().getByRole('button', { name: /^Send/u }).click();
+  await page.keyboard.press('1');
 
-  await expect(Chat.question()).toContainText('Which layout');
+  await expect(newer.getByRole('button', { pressed: true })).toHaveCount(1);
+  await expect(older.getByRole('button', { pressed: true })).toHaveCount(0);
+  await newer.getByRole('button', { name: /^Send/u }).click();
+
+  await expect(newer).toHaveAttribute('data-state', 'answered');
+  await expect(older).toHaveAttribute('data-state', 'open');
   expect((await stack.received()).map(({ body }) => body.questionId)).toEqual([
     'c0000000-0000-4000-8000-000000000013',
   ]);
@@ -307,6 +328,22 @@ test('with two questions open the newest shows inline, and answering it closes o
   expect(
     z.object({ items: z.array(z.unknown()) }).parse(await listed.json()).items,
   ).toHaveLength(1);
+});
+
+test('with focus in the older of two open cards the 1 key picks on it, until focus leaves', async () => {
+  const { older, newer } = await Chat.askTwo();
+  const option = older.locator('button[aria-pressed]').nth(1);
+
+  await option.focus();
+  await page.keyboard.press('1');
+
+  await expect(older.getByRole('button', { pressed: true })).toHaveCount(1);
+  await expect(newer.getByRole('button', { pressed: true })).toHaveCount(0);
+
+  await option.blur();
+  await page.keyboard.press('1');
+
+  await expect(newer.getByRole('button', { pressed: true })).toHaveCount(1);
 });
 
 test('on a phone the chat fits without scrolling sideways and its buttons are touch size', async () => {

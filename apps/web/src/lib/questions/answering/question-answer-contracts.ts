@@ -40,6 +40,15 @@ export const questionOutcomeSchema = z
     '`answered` by a person, `withdrawn` by the agent, `cancelled` when the session ended.',
   );
 
+/** Where a question stands, as the closed-question read and the chat's questions both name it. */
+export const questionStatusSchema = z.enum([
+  'open',
+  'answered',
+  'delivered',
+  'withdrawn',
+  'cancelled',
+]);
+
 /** Shared with the closed-question read; `null` covers endings no person answered, such as withdrawn or cancelled. */
 export const questionAnsweredInSchema = z
   .enum(['dash', 'terminal'])

@@ -14,6 +14,11 @@ import type {
 /** The most answers one claim hands a forwarder. */
 export const agentQuestionClaimLimit = 100;
 
+/**
+ * The most questions one session's history holds, the newest ones.
+ */
+export const agentQuestionSessionListLimit = 200;
+
 export interface AgentQuestionRepository {
   /** Stores a question the principal's agent asked. Recording an id that is already stored changes nothing and answers the stored question, unless another principal holds that id. */
   record(props: {
@@ -43,6 +48,14 @@ export interface AgentQuestionRepository {
   ): Promise<AgentQuestionRecord[]>;
   /** The open questions the principal's session asked, newest first. */
   listOpenForSession(props: {
+    principalId: string;
+    sessionId: string;
+  }): Promise<AgentQuestionRecord[]>;
+  /**
+   * Every question the principal's session asked, open or not, oldest first. At most
+   * `agentQuestionSessionListLimit`, the newest ones when there are more.
+   */
+  listForSession(props: {
     principalId: string;
     sessionId: string;
   }): Promise<AgentQuestionRecord[]>;

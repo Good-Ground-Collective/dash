@@ -4,6 +4,7 @@ import type {
 } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
 import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
+import { QuestionWording } from '#lib/questions/question-wording.ts';
 
 /** What a person is being asked to do with the artifact in the sheet. */
 export type ArtifactSheetMode = 'Review' | 'Choose' | 'Comment';
@@ -15,7 +16,7 @@ export class ArtifactSheetWording {
   static readonly HIDE_CONTEXT = 'Hide context';
   static readonly CLOSE = 'Close';
   static readonly WIDTH = 'compact';
-  static readonly OTHER = 'Other…';
+  static readonly OTHER = QuestionWording.SOMETHING_ELSE;
   static readonly REPLY = 'Reply';
 
   /** “Sheet: Which layout should the Benches page use?”, which keeps the sheet apart from the Questions stack. */

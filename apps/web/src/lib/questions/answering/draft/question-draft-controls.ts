@@ -15,7 +15,10 @@ export interface OptionKeyPress {
 
 const optionKeys = ['1', '2', '3', '4'];
 
-/** What every place that answers a question with a draft does the same way: the keys 1 to 4, "Other…" taking focus, and which question holds focus. */
+/**
+ * What every place that answers a question with a draft does the same way: the keys 1 to 4, the
+ * free-text field taking focus, and which question holds focus.
+ */
 export class QuestionDraftControls {
   /** Whether the key press belongs to the page or the field it came from, not to picking an option: it carries a modifier, or it was typed in a field. */
   static keepsKeysForItself(event: OptionKeyPress): boolean {
@@ -50,7 +53,9 @@ export class QuestionDraftControls {
     return true;
   }
 
-  /** Opens or closes "Other…" for the question, moving focus to its field once it is open. */
+  /**
+   * Opens or closes free text for the question, moving focus to its field once it is open.
+   */
   static async toggleOther(props: {
     draft: QuestionDraft;
     block: number;

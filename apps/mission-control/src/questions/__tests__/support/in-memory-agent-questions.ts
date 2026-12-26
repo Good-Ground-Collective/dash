@@ -20,6 +20,7 @@ import type {
 } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import type { AgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
+import { InMemorySessionHistory } from '#src/questions/__tests__/support/history/in-memory-session-history.ts';
 import {
   agentQuestionClaimLimit,
   type AgentQuestionRepository,
@@ -117,20 +118,20 @@ export class InMemoryAgentQuestions
       .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
   }
 
-  async listOpenForSession(props: {
-    principalId: string;
-    sessionId: string;
-  }): Promise<AgentQuestionRecord[]> {
-    return [...this.stored.values()]
-      .filter(
-        (question) =>
-          question.principalId === props.principalId &&
-          question.sessionId === props.sessionId &&
-          question.status === 'open',
-      )
-      .reverse()
-      .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
-  }
+  readonly listForSession: AgentQuestionRepository['listForSession'] = async (
+    props,
+  ) =>
+    InMemorySessionHistory.allQuestions({
+      stored: this.stored.values(),
+      ...props,
+    });
+
+  readonly listOpenForSession: AgentQuestionRepository['listOpenForSession'] =
+    async (props) =>
+      InMemorySessionHistory.openQuestions({
+        stored: this.stored.values(),
+        ...props,
+      });
 
   async findLinked(props: {
     id: string;

@@ -283,10 +283,8 @@ describe('GET /api/tasks/:taskId', () => {
       sessionId: 'session-1',
       now: new Date(),
     });
-    const asked = AgentQuestionFixtures.recording({
-      principalId: deskId,
-      sessionId: 'session-1',
-    });
+    const mine = { principalId: deskId, sessionId: 'session-1' };
+    const asked = AgentQuestionFixtures.recording(mine);
     await harness.questions.record(asked);
     await harness.questions.record(
       AgentQuestionFixtures.recording({
@@ -294,6 +292,9 @@ describe('GET /api/tasks/:taskId', () => {
         sessionId: 'other-session',
       }),
     );
+    const closed = AgentQuestionFixtures.recording(mine);
+    await harness.questions.record(closed);
+    await harness.questions.close(closed.id, 'withdrawn', 'terminal');
     const before = harness.eventsOf('task.updated').length;
 
     harness.liveEvents.publish({
@@ -313,6 +314,10 @@ describe('GET /api/tasks/:taskId', () => {
       id: taskId,
       kind: 'chat',
       openQuestions: [{ questionId: asked.id, needsYouItemId: null }],
+      questions: [
+        { questionId: asked.id, status: 'open', header: 'Cache' },
+        { questionId: closed.id, status: 'withdrawn', answer: null },
+      ],
     });
   });
 

@@ -22,7 +22,10 @@
     draft: QuestionDraft;
     closing: QuestionClosingLine | null;
     onSend: () => void;
-    onLater: () => void;
+    /**
+     * Leaves the card for later. `null` where the card stays put, which leaves Later out.
+     */
+    onLater: (() => void) | null;
     /** Leaves the closed card behind. `null` where the bar is not in the stack, which leaves the line alone. */
     onMoveOn?: (() => void) | null;
     /** Whether no other card remains, so moving on closes the stack. */
@@ -57,7 +60,9 @@
     <span class="dot" aria-hidden="true"></span>
     <p class="status" role="status">{QuestionAnswerWording.SEND_FAILED}</p>
     <button type="button" class="retry" onclick={onSend}>Retry</button>
-    <button type="button" class="later" onclick={onLater}>Later</button>
+    {#if onLater !== null}
+      <button type="button" class="later" onclick={onLater}>Later</button>
+    {/if}
   </footer>
 {:else}
   <footer class="bar">
@@ -75,7 +80,9 @@
         </svg>
       </button>
     {/if}
-    <button type="button" class="later" onclick={onLater}>Later</button>
+    {#if onLater !== null}
+      <button type="button" class="later" onclick={onLater}>Later</button>
+    {/if}
     <button
       type="button"
       class="send"

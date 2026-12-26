@@ -50,7 +50,10 @@ export class InMemoryChatServices {
       announcements,
       events,
       questions: new SessionTaskQuestions({
-        questions: parsed.questions ?? { listOpenForSession: async () => [] },
+        questions: parsed.questions ?? {
+          listOpenForSession: async () => [],
+          listForSession: async () => [],
+        },
       }),
       images: parsed.images,
       workspaces: world.workspaces,

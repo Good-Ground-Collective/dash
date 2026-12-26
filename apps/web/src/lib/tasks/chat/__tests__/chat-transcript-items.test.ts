@@ -51,4 +51,18 @@ describe('ChatTranscriptItems', () => {
       'A1',
     ]);
   });
+
+  it('puts each question after the line it was asked after, among the artifacts by time', () => {
+    expect(
+      ChatTranscriptDrawing.order(
+        ['2026-12-06T09:01:40Z'],
+        ChatTranscriptDrawing.LINES,
+        [
+          '2026-12-06T09:09:00Z',
+          '2026-12-06T09:01:30Z',
+          '2026-12-06T09:00:00Z',
+        ],
+      ),
+    ).toEqual(['Q3', 'L1', 'Q2', 'A1', 'L2', 'L3', 'Q1']);
+  });
 });
