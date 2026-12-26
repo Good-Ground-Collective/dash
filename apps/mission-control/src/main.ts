@@ -196,8 +196,7 @@ const briefing = new BriefingModule({
             writer: OpenAiBriefingWriter.fromSettings(config.briefing),
           },
   }),
-  identity: auth.identity,
-  workspaces: workspaces.workspaces,
+  ...workspaces.guards(),
   settings: config.briefing,
 });
 
