@@ -30,7 +30,7 @@
   const saved: SubmitFunction =
     () =>
     async ({ result, update }) => {
-      await ObjectivePageRefresh.show(update, { reset: false });
+      await ObjectivePageRefresh.updateThenReload(update, { reset: false });
       if (result.type === 'success' && editor !== undefined)
         editor.open = false;
     };
