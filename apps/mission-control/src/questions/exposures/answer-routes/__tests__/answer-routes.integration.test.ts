@@ -163,3 +163,46 @@ describe('POST /api/needs-you/:id/answer keeping decisions', () => {
     expect(served.missionNotes.size()).toBe(0);
   });
 });
+
+describe('POST /api/needs-you/:id/answer a second member', () => {
+  it('takes their answer, records it as theirs, and says so to them and the owner', async () => {
+    const grace = await served.accounts.signIn({ email: 'grace@example.com' });
+    const graceId = served.accounts.personIdOf({ email: 'grace@example.com' });
+
+    const response = await served.answer({
+      itemId,
+      payload: AgentQuestionFixtures.answerBody(questionId),
+      headers: { cookie: grace },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(await served.questions.find(questionId)).toMatchObject({
+      answeredByUserId: graceId,
+    });
+    expect(
+      served.eventsOf('question.closed').map(({ audience }) => audience),
+    ).toEqual(
+      [served.ownerId(), graceId].map((userId) => ({
+        kind: 'person',
+        userId,
+        workspaceId: foundingWorkspaceId,
+      })),
+    );
+  });
+
+  it('answers 404 to a member of another workspace', async () => {
+    const grace = await served.accounts.memberOfAnotherWorkspace();
+
+    const response = await served.answer({
+      itemId,
+      payload: AgentQuestionFixtures.answerBody(questionId),
+      headers: { cookie: grace },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 404,
+      body: { code: 'QUESTION_NOT_FOUND' },
+    });
+    expect((await served.questions.find(questionId))?.status).toBe('open');
+  });
+});

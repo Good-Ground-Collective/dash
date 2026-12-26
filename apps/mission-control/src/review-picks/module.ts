@@ -102,6 +102,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     this.runs = new DbosReviewPickWorkflows({
       picking: props.picking,
       liveEvents: props.liveEvents,
+      workspaces: props.workspaces,
     });
     this.workflows = this.runs;
     this.requests =
@@ -110,6 +111,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
         : new ReviewPickRequests({
             triggers: props.triggers,
             workflows: this.runs,
+            workspaces: props.workspaces,
           });
     this.retention = new DbosReviewPickSpendRetention({
       spend: props.spend,
@@ -209,6 +211,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
       budget,
       picking: new BudgetedReviewPicking({
         diffs,
+        workspaces: props.workspaces,
         pickSets,
         spend,
         picker,

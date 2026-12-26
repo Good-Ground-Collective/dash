@@ -130,6 +130,20 @@ export class BenchPairingIdTakenError extends DeviceFlowError {
   }
 }
 
+/** The person who approved the code is not in the workspace they approved it for. Leaving deletes their approved codes, so this answers a code whose approval was stored after they left. */
+export class BenchPairingApproverLeftError extends DeviceFlowError {
+  override name = 'BenchPairingApproverLeftError';
+
+  constructor() {
+    super({
+      status: 'BAD_REQUEST',
+      error: 'access_denied',
+      errorDescription:
+        'The person who approved this bench is no longer in the workspace. Run pair again.',
+    });
+  }
+}
+
 /** Better Auth's own device endpoints would let a person approve a code without the fresh passkey sign-in, so Dash answers them as if they didn't exist. */
 export class DeviceEndpointClosedError extends APIError {
   override name = 'DeviceEndpointClosedError';

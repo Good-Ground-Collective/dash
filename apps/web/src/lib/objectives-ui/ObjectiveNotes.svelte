@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import { page } from '$app/state';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
   import type { ObjectiveNoteResult } from '#lib/objectives/notes/objective-note-result.ts';
@@ -62,6 +63,7 @@
           })),
           area,
           now,
+          viewerId: page.data['viewer']?.id ?? null,
         })
       : [],
   );

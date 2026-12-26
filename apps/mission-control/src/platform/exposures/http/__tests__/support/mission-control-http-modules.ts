@@ -32,6 +32,7 @@ import { AttentionHttpModules } from '#src/platform/exposures/http/__tests__/sup
 import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { MissionControlHttpSources } from '#src/platform/exposures/http/__tests__/support/mission-control-http-sources.ts';
+import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
 
 /**
  * Every HTTP module `apps/mission-control/src/main.ts` serves, listed by `MissionControlModules`, with
@@ -129,6 +130,7 @@ export class MissionControlHttpModules {
     principals: this.sources.servicePrincipals,
     summaries: this.summaries.requests,
     sessionQuestions: this.sources.sessionQuestions,
+    starters: new DrizzleSessionStarters({ database: this.sources.database }),
   });
   private readonly benches = new BenchesModule({
     authentication: this.sources.auth.agentAuthentication,
@@ -157,13 +159,14 @@ export class MissionControlHttpModules {
         github: this.sources.githubRecords,
         sessions: this.sources.agentSessions,
         principals: this.sources.servicePrincipals,
-        workspaces: this.sources.workspaces.workspaces,
         linkedAccounts: this.sources.linkedAccounts,
       }),
+      workspaces: this.sources.workspaces.workspaces,
       liveEvents: this.sources.liveEvents,
       generation: null,
     }),
     identity: this.sources.auth.identity,
+    workspaces: this.sources.workspaces.workspaces,
     settings: this.sources.config.briefing,
   });
   private readonly attention = new AttentionHttpModules({
@@ -199,6 +202,8 @@ export class MissionControlHttpModules {
     artifacts: this.artifacts,
     webOrigin: this.sources.config.webOrigin,
     memory: this.memory,
+    workspaces: this.sources.workspaces.workspaces,
+    starters: new DrizzleSessionStarters({ database: this.sources.database }),
   });
   private readonly agentProfiles = AgentProfilesModule.on({
     database: this.sources.database,
@@ -255,6 +260,7 @@ export class MissionControlHttpModules {
         auth: this.sources.auth,
         workspaces: this.sources.workspaces.workspaces,
         liveEvents: this.sources.liveEvents,
+        membershipChanges: this.sources.workspaces.membershipChanges,
         sessionQuestions: this.sources.sessionQuestions,
         store: this.artifacts.store,
         agents: this.agentProfiles.lookup,

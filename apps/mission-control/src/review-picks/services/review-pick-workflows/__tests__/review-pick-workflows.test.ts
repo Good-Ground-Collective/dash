@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ReviewPickWorkflowsNotRegisteredError } from '#src/review-picks/errors.ts';
 import { DbosReviewPickWorkflows } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const asAda = {
@@ -16,6 +17,7 @@ describe('DbosReviewPickWorkflows before registration', () => {
     const unregistered = new DbosReviewPickWorkflows({
       picking: null,
       liveEvents,
+      workspaces: new DepartableMembers(),
     });
 
     await expect(unregistered.activate()).rejects.toThrow(

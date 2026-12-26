@@ -11,6 +11,7 @@ import {
   fixedNow,
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: BriefingsHarness[] = [];
 
@@ -135,7 +136,11 @@ describe('GET /briefings with an unrecognised owner time zone', () => {
 describe('GET /briefings running', () => {
   it('shows the signed-in person’s run in progress and nobody else’s', async () => {
     const harness = Served.harness();
-    await harness.workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await harness.workflows.regenerate({
+      userId: adaId,
+      workspaceId: foundingWorkspaceId,
+      trigger: 'manual',
+    });
 
     const own = await Served.briefings(harness);
     const other = await Served.briefings(harness, '', graceId);
@@ -196,7 +201,7 @@ describe('POST /briefing/regenerate', () => {
     expect(response.statusCode).toBe(202);
     expect(response.json()).toEqual({ runId: 'run-1' });
     expect(harness.workflows.requests).toEqual([
-      { userId: adaId, trigger: 'manual' },
+      { userId: adaId, workspaceId: foundingWorkspaceId, trigger: 'manual' },
     ]);
   });
 

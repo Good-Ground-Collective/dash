@@ -1,4 +1,8 @@
-import type { AuthContext, GenericEndpointContext } from 'better-auth';
+import {
+  type AuthContext,
+  type GenericEndpointContext,
+  getCurrentAdapter,
+} from 'better-auth';
 import { redeemDeviceCode } from 'better-auth/plugins/device-authorization';
 import { z } from 'zod';
 
@@ -16,6 +20,7 @@ import { agentIdentifierSchema } from '#src/auth/contracts/service-account.ts';
 import { ServiceAccountTakenError } from '#src/auth/errors.ts';
 import {
   BenchPairingAlreadyDecidedError,
+  BenchPairingApproverLeftError,
   BenchPairingClientRejectedError,
   BenchPairingCodeExpiredError,
   BenchPairingCodeUnknownError,
@@ -62,7 +67,7 @@ export interface BenchPairing {
   }): Promise<void>;
   /** Clears the requests whose code has expired, whether or not a bench ever polled them. */
   clearExpired(props: { context: AuthContext }): Promise<void>;
-  /** Collects the key for an approved code, once: the code is spent, the bench is paired into the workspace it was approved for, the bench's old keys are revoked and a new key is issued. Failures answer in the OAuth device flow's error shape, such as `authorization_pending`. */
+  /** Collects the key for an approved code, once: the code is spent, the bench is paired into the workspace it was approved for, the bench's old keys are revoked and a new key is issued. Failures answer in the OAuth device flow's error shape, such as `authorization_pending`. No key is issued once the person who approved the code has left that workspace: leaving deletes the code, which then answers `invalid_grant`, and a code whose approval was stored after they left answers `access_denied`. */
   redeem(props: {
     endpoint: GenericEndpointContext;
     deviceCode: string;
@@ -161,6 +166,10 @@ export class OwnedBenchPairing implements BenchPairing {
         }
         const approvedRecord = approvedDeviceCodeSchema.safeParse(record);
         if (approvedRecord.success) {
+          await this.assertApproverIsMember({
+            context: props.endpoint.context,
+            ...approvedRecord.data,
+          });
           await this.assertBenchPairable(approvedRecord.data);
         }
         return {
@@ -196,6 +205,25 @@ export class OwnedBenchPairing implements BenchPairing {
       scopes: paired.scopes,
       rotated: paired.rotated,
     };
+  }
+
+  /** Refuses in the device flow's shape, before the code is spent, when the person who approved it is no longer in the workspace they approved it for. */
+  private async assertApproverIsMember(props: {
+    context: AuthContext;
+    userId: string;
+    workspaceId: string;
+  }): Promise<void> {
+    const adapter = await getCurrentAdapter(props.context.adapter);
+    const memberships = await adapter.count({
+      model: 'workspaceMember',
+      where: [
+        { field: 'userId', value: props.userId },
+        { field: 'workspaceId', value: props.workspaceId },
+      ],
+    });
+    if (memberships === 0) {
+      throw new BenchPairingApproverLeftError();
+    }
   }
 
   /** Refuses in the device flow's shape, before the code is spent, when the approved workspace has an account another person created for the bench id. */

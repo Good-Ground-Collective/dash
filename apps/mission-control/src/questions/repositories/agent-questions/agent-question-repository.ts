@@ -32,6 +32,11 @@ export interface AgentQuestionRepository {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<void>;
   find(id: string): Promise<AgentQuestionRecord | null>;
+  /** The question, or `null` when it does not exist or the account that asked it is not of `workspaceId`. */
+  findInWorkspace(props: {
+    id: string;
+    workspaceId: string;
+  }): Promise<AgentQuestionRecord | null>;
   /** The open questions linked to the Needs you item, newest first, as the item's `asks` show them. */
   listOpenForNeedsYouItem(
     needsYouItemId: string,

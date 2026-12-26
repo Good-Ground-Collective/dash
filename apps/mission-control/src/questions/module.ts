@@ -26,6 +26,10 @@ import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-yo
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import {
+  DrizzlePersonNames,
+  type PersonNames,
+} from '#src/auth/repositories/person-names/person-names.ts';
+import {
   DrizzleServicePrincipalRepository,
   type ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -35,10 +39,9 @@ import type { MemoryModule } from '#src/memory/module.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import { AnswerRoutes } from '#src/questions/exposures/answer-routes/answer-routes.ts';
 import { InboxRoutes } from '#src/questions/exposures/inbox-routes/inbox-routes.ts';
 import { MailboxRoutes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';
-import { QuestionRoutes } from '#src/questions/exposures/question-routes/question-routes.ts';
+import { PersonQuestionRoutes } from '#src/questions/exposures/person-question-routes/person-question-routes.ts';
 import {
   type AgentQuestionIntakeRepository,
   DrizzleAgentQuestionIntakeRepository,
@@ -57,14 +60,14 @@ import {
 } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
+import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import type { AgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import { PrincipalAgentInbox } from '#src/questions/services/agent-inbox/agent-inbox.ts';
 import { PrincipalAgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
-import { PublishingAgentQuestionAnswering } from '#src/questions/services/agent-question-answering/agent-question-answering.ts';
 import { PublishingAgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
-import { OwnerQuestionReading } from '#src/questions/services/question-reading/question-reading.ts';
 import { LiveQuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
 import { PublishingQuestionArtifactGate } from '#src/questions/services/question-artifact-gate/question-artifact-gate.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const questionsModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -81,12 +84,15 @@ const questionsModulePropsSchema = z.object({
         | 'markDelivered'
         | 'listOpenForNeedsYouItem'
         | 'findForPrincipal'
-        | 'find'
+        | 'findInWorkspace'
         | 'close'
       >
     >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
-  items: z.custom<Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>>(),
+  items: z.custom<Pick<AgentItemFinder, 'findAgentItem'>>(),
+  people: z.custom<PersonNames>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  starters: z.custom<SessionStarters>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   memory: z.custom<Pick<MemoryModule, 'notes' | 'decisions'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
@@ -123,7 +129,7 @@ const questionsModulePropsSchema = z.object({
  * question that names artifacts back from Needs you until all of them are accepted and rendered,
  * so the first announcement already carries their thumbnails. The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
  * withdrew the question, and closes the question and its item. A session that ends or is lost
- * cancels its open questions. `POST /api/needs-you/:id/answer` lets the signed-in owner answer it, and `GET /api/needs-you/:id/question` lets them read one question in any state,
+ * cancels its open questions. `POST /api/needs-you/:id/answer` lets any member of the agent's workspace answer it, though a permission ask only its agent's owner or whoever started the work, and `GET /api/needs-you/:id/question` lets them read one question in any state,
  * and the same forwarder key fetches the answer from `GET /api/agents/:reporterName/mailbox/answers`
  * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`. The same key also fetches
  * everything waiting for its agents, answers, `artifact.status` verdicts and `artifact.comment` comments, from
@@ -149,6 +155,7 @@ export class QuestionsModule implements HttpModule {
       questions: props.questions,
       intake: props.intake,
       items: props.items,
+      principals: props.principals,
       announcements,
       cards: props.artifactAttention,
     });
@@ -175,23 +182,14 @@ export class QuestionsModule implements HttpModule {
       }),
       handoff,
     });
-    const answerRoutes = new AnswerRoutes({
-      answering: new PublishingAgentQuestionAnswering({
-        questions: props.questions,
-        links: props.links,
-        items: props.items,
-        settlement: props.settlement,
-        principals: props.principals,
-        liveEvents: props.liveEvents,
-        decisions: props.memory.decisions,
-      }),
-      identity: props.identity,
+    const personRoutes = new PersonQuestionRoutes({
+      ...props,
+      decisions: props.memory.decisions,
     });
     this.plugin = async (app) => {
       routes.register(app);
       QuestionsModule.inboxRoutes({ props, handoff }).register(app);
-      answerRoutes.register(app);
-      QuestionsModule.questionRoutes(props).register(app);
+      personRoutes.register(app);
     };
   }
 
@@ -206,6 +204,8 @@ export class QuestionsModule implements HttpModule {
     >;
     webOrigin: string;
     memory: Pick<MemoryModule, 'notes' | 'decisions'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
+    starters: SessionStarters;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -231,6 +231,9 @@ export class QuestionsModule implements HttpModule {
       questions,
       links,
       items,
+      people: new DrizzlePersonNames({ database }),
+      workspaces: props.workspaces,
+      starters: props.starters,
       settlement: new DrizzleAgentQuestionSettlementRepository({
         database,
         questions: links,
@@ -278,18 +281,6 @@ export class QuestionsModule implements HttpModule {
       validation: new StaticArtifactValidation(),
       planning: props.artifactPlanning,
       verdicts: args.verdicts,
-    });
-  }
-
-  private static questionRoutes(
-    props: z.output<typeof questionsModulePropsSchema>,
-  ): QuestionRoutes {
-    return new QuestionRoutes({
-      reading: new OwnerQuestionReading({
-        questions: props.questions,
-        principals: props.principals,
-      }),
-      identity: props.identity,
     });
   }
 

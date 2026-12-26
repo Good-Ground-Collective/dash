@@ -4,6 +4,7 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import type { PersonNames } from '#src/auth/repositories/person-names/person-names.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type {
   MissionNoteFields,
@@ -64,6 +65,7 @@ const storedObjectiveNotesPropsSchema = z.object({
     >(),
   marks: z.custom<Pick<MissionNoteMarkRepository, 'find' | 'recordSeen'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  people: z.custom<PersonNames>(),
 });
 
 /** Reads and changes the notes of an objective by its URL, since objectives are replaced on every sync and notes carry no tracker id. */
@@ -78,6 +80,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     'find' | 'recordSeen'
   >;
   private readonly updates: MissionNoteUpdates;
+  private readonly people: PersonNames;
 
   constructor(props: z.input<typeof storedObjectiveNotesPropsSchema>) {
     const parsed = storedObjectiveNotesPropsSchema.parse(props);
@@ -85,6 +88,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     this.notes = parsed.notes;
     this.marks = parsed.marks;
     this.updates = new MissionNoteUpdates({ liveEvents: parsed.liveEvents });
+    this.people = parsed.people;
   }
 
   async list(props: {
@@ -167,6 +171,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     });
     this.updates.announceToReader({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       scope: StoredObjectiveNotes.scopeOf(key),
     });
   }
@@ -176,9 +181,14 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     userId: string;
   }): Promise<ObjectiveNote[]> {
     const { key, userId } = props;
+    const records = await this.notes.listNewestFirst(key);
+    const answererIds = records.flatMap(({ author, ownerUserId }) =>
+      author.kind === 'owner' && ownerUserId !== null ? [ownerUserId] : [],
+    );
     return ObjectiveNoteViews.of({
-      records: await this.notes.listNewestFirst(key),
+      records,
       mark: await this.marks.find({ key, ownerUserId: userId }),
+      people: await this.people.named([...new Set(answererIds)]),
     });
   }
 

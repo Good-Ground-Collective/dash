@@ -1,6 +1,7 @@
 import { WorkspaceSwitch } from '#src/auth/__tests__/support/workspaces/workspace-switch.ts';
 import { z } from 'zod';
 
+import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
@@ -129,6 +130,7 @@ export class MemoryHarness {
           principals: accounts.repository,
           identity: accounts.auth.identity,
           workspaces: accounts.workspaces,
+          people: new InMemoryPersonNames({ users: accounts.tables.user }),
           liveEvents: new InProcessLiveEvents(),
         }),
       ],

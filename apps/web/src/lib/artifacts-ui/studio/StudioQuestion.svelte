@@ -22,6 +22,7 @@
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import ArtifactSheet from '#lib/artifacts-ui/ArtifactSheet.svelte';
   import Studio from '#lib/artifacts-ui/studio/Studio.svelte';
+  import StudioPermissionAsk from '#lib/artifacts-ui/studio/StudioPermissionAsk.svelte';
 
   /** One open question on its own page. On a screen wide enough to compare it is Studio; below 40rem it is the artifact sheet's phone layout, so a Studio link opened on a phone works. Both answer from the shell's drafts, and both follow the live feed: a new version reloads the frames and a new comment joins the rail, keeping the draft and what was chosen. The question the page loaded with stays on show while the live feed catches up and once it has been answered. */
   let {
@@ -268,8 +269,11 @@
 </script>
 
 <div class="page" data-layout="full" data-part="studio-page">
+  {#if !card.ask.mayAnswer}
+    <StudioPermissionAsk {card} {draft} {now} onLeave={leave} />
+  {/if}
   <div class="desktop">
-    {#if !phone.current}
+    {#if !phone.current && card.ask.mayAnswer}
       {#key artifact?.artifactId}
         <Studio
           {card}
@@ -287,7 +291,7 @@
     {/if}
   </div>
   <div class="phone">
-    {#if phone.current}
+    {#if phone.current && card.ask.mayAnswer}
       {#if phoneArtifact !== null && phoneRequest !== null}
         {#key phoneArtifact.artifactId}
           <ArtifactSheet

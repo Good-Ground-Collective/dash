@@ -13,6 +13,12 @@ const iosFixtureGenerators = [
 const needsYouWorkspaceTest =
   'src/agents/__tests__/needs-you-workspaces.test.ts';
 
+/** Cover what a person in two workspaces reads and what their runs do in each, which is spread over several source files, so they are named for that behaviour and not after one of them. */
+const briefingWorkspaceTests = [
+  'src/briefing/__tests__/module-workspace-routes.test.ts',
+  'src/briefing/__tests__/module-workspace-runs.integration.test.ts',
+];
+
 export default [
   ...config,
   {
@@ -20,6 +26,12 @@ export default [
     rules: {
       'no-restricted-imports': 'off',
       'no-restricted-syntax': 'off',
+    },
+  },
+  {
+    files: briefingWorkspaceTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },
   },
   {
@@ -31,6 +43,7 @@ export default [
   {
     files: [
       'src/tasks/__tests__/bench-state-workspaces.integration.test.ts',
+      'src/tasks/__tests__/colleague-chat-questions.test.ts',
       'src/tasks/__tests__/colleague-task-access.test.ts',
       'src/tasks/__tests__/colleague-token-privacy.test.ts',
     ],

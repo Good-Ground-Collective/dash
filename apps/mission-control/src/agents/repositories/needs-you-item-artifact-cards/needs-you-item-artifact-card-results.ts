@@ -7,8 +7,7 @@ export interface ArtifactCardChange {
   item: ArtifactToLookAtNeedsYouItem;
 }
 
-/** What a person's dismissing a card did: it `closed` now, was `already` closed, is not the person's, or does not exist. */
+/** What a person's dismissing a card did: it `closed` now, was `already` closed, or does not exist for them. */
 export type ArtifactCardDismissal =
   | { outcome: 'closed' | 'already'; item: ArtifactToLookAtNeedsYouItem }
-  | { outcome: 'notYours' }
   | { outcome: 'notFound' };

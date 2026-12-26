@@ -62,6 +62,7 @@ export class IosAgentItemScenarios {
             reason: 'The command is not in the allow list.',
             expiresAt: '2026-11-27T09:55:00Z',
           },
+          mayAnswer: true,
         }),
       ],
     });

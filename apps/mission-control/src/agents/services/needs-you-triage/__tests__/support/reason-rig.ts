@@ -61,7 +61,7 @@ export class ReasonRig {
     const [item] = this.scenario.needsYouItems.items;
     await this.scenario.needsYouItems.dismissFor({
       id: item?.id ?? '',
-      userId: reporterOwnerId,
+      userIds: [reporterOwnerId],
     });
     return item?.id ?? '';
   }

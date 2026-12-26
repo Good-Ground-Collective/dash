@@ -40,9 +40,9 @@ const closings = [
     line: "otter's session ended before you answered.",
   },
   {
-    name: 'answered on another device',
+    name: 'answered in Dash',
     query: 'outcome=answered&answeredIn=dash',
-    line: 'Already answered on another device.',
+    line: 'Already answered in Dash.',
   },
   {
     name: 'I’m away switched off',

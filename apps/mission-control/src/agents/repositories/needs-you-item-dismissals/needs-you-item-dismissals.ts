@@ -26,11 +26,11 @@ export interface DismissedRequestScope {
 
 /** Clearing an item from one person's Needs you. */
 export class NeedsYouItemDismissals {
-  /** Records that `userId` cleared the item, and answers `recorded` when that is new, `already` when they had, and `asked` with nothing recorded when a mailbox question is open and linked to the item. The item row is locked `FOR UPDATE` first, as the question linker locks it, so a question being linked waits for this to finish and no question is linked between the check and the insert. `executor` must be a transaction for the lock to hold until the insert. */
+  /** Records that each of `userIds` cleared the item, and answers `recorded` when that is new for any of them, `already` when they all had, and `asked` with nothing recorded when a mailbox question is open and linked to the item. The item row is locked `FOR UPDATE` first, as the question linker locks it, so a question being linked waits for this to finish and no question is linked between the check and the insert. `executor` must be a transaction for the lock to hold until the insert. */
   static async record(props: {
     executor: DatabaseExecutor;
     id: string;
-    userId: string;
+    userIds: readonly string[];
   }): Promise<DismissalOutcome> {
     await props.executor
       .select({ id: needsYouItemTable.id })
@@ -42,7 +42,7 @@ export class NeedsYouItemDismissals {
     }
     const rows = await props.executor
       .insert(needsYouItemDismissalTable)
-      .values({ userId: props.userId, itemId: props.id })
+      .values(props.userIds.map((userId) => ({ userId, itemId: props.id })))
       .onConflictDoNothing()
       .returning({ itemId: needsYouItemDismissalTable.itemId });
     return rows.length > 0 ? 'recorded' : 'already';

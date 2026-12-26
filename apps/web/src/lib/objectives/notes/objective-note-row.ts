@@ -7,7 +7,7 @@ export interface ObjectiveNoteRow {
   id: string;
   kind: ObjectiveNote['kind'];
   fields: ObjectiveNoteFieldRow[];
-  /** “You” for an answer the owner gave, else “agent on juniper”. */
+  /** “You” or the person’s name for an answer someone gave, else “agent on juniper”. */
   author: string;
   place: string | null;
   ticket: string | null;

@@ -6,11 +6,13 @@ import { EventsRoutes } from '#src/live/exposures/events/events-routes.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 const liveModulePropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  membershipChanges: z.custom<Pick<MembershipChanges, 'onDeparture'>>(),
   sessionCheckMilliseconds: z.int().positive().optional(),
 });
 
@@ -24,6 +26,7 @@ export class LiveModule implements HttpModule {
       liveEvents: props.liveEvents,
       identity: props.identity,
       workspaces: props.workspaces,
+      membershipChanges: props.membershipChanges,
       sessionCheckMilliseconds: props.sessionCheckMilliseconds,
     });
     this.plugin = async (app) => {

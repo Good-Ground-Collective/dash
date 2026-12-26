@@ -23,6 +23,9 @@ const groupTitles = {
   handoff: 'Handoffs',
 } satisfies Record<NoteKind, string>;
 
+/** Who wrote a note, and where when that adds to the name. */
+type Authorship = Pick<ObjectiveNoteRow, 'author' | 'place'>;
+
 const kindOrder: readonly NoteKind[] = [
   'decision',
   'problem',
@@ -40,29 +43,49 @@ export class ObjectiveNoteRows {
     notes: readonly ObjectiveNote[];
     area: string | null;
     now: Date;
+    viewerId: string | null;
   }): ObjectiveNoteGroup[] {
     const shown = ObjectiveNoteArea.narrow(props);
     return kindOrder.flatMap((key) => {
       const rows = shown
         .filter((note) => note.kind === key)
-        .map((note) => ObjectiveNoteRows.rowOf({ note, now: props.now }));
+        .map((note) =>
+          ObjectiveNoteRows.rowOf({
+            note,
+            now: props.now,
+            viewerId: props.viewerId,
+          }),
+        );
       return rows.length === 0 ? [] : [{ key, title: groupTitles[key], rows }];
     });
   }
 
   /**
-   * The name of whoever wrote a note: “You” for the owner's answer, otherwise the agent as the
-   * shared rule words it.
+   * Who wrote a note and where. A person’s answer is “You” when the viewer gave it, otherwise the
+   * person’s name, and an agent is worded by the shared rule. When nobody is named, the place
+   * stands in for the person.
    */
-  static authorOf(author: MissionNoteAuthor): string {
-    return author.kind === 'owner'
-      ? StudioAnsweredWording.YOU
-      : MissionNoteAuthors.label(author);
+  static authorshipOf(props: {
+    note: Pick<ObjectiveNote, 'author' | 'answeredBy'>;
+    viewerId: string | null;
+  }): Authorship {
+    const { author, answeredBy } = props.note;
+    if (author.kind === 'agent') {
+      return { author: MissionNoteAuthors.label(author), place: null };
+    }
+    const place = ObjectiveNoteRows.placeOf(author);
+    const person = StudioAnsweredWording.person({
+      answeredBy,
+      viewerId: props.viewerId,
+    });
+    return person === null
+      ? { author: place, place: null }
+      : { author: person, place };
   }
 
-  /** Where the owner answered, `null` for an agent. */
-  static placeOf(author: MissionNoteAuthor): string | null {
-    if (author.kind === 'agent') return null;
+  private static placeOf(
+    author: Extract<MissionNoteAuthor, { kind: 'owner' }>,
+  ): string {
     return author.answeredIn === 'dash'
       ? StudioAnsweredWording.IN_DASH
       : StudioAnsweredWording.IN_TERMINAL;
@@ -71,14 +94,14 @@ export class ObjectiveNoteRows {
   private static rowOf(props: {
     note: ObjectiveNote;
     now: Date;
+    viewerId: string | null;
   }): ObjectiveNoteRow {
-    const { note, now } = props;
+    const { note, now, viewerId } = props;
     return {
       id: note.noteId,
       kind: note.kind,
       fields: ObjectiveNoteRows.fieldsOf(note),
-      author: ObjectiveNoteRows.authorOf(note.author),
-      place: ObjectiveNoteRows.placeOf(note.author),
+      ...ObjectiveNoteRows.authorshipOf({ note, viewerId }),
       ticket: note.ticket,
       writtenAt: RelativeTime.since(new Date(note.writtenAt), now),
       writtenAtIso: note.writtenAt,
@@ -91,6 +114,7 @@ export class ObjectiveNoteRows {
           : ObjectiveNoteRows.replacementOf({
               replacement: note.replacedBy,
               now,
+              viewerId,
             }),
     };
   }
@@ -98,12 +122,12 @@ export class ObjectiveNoteRows {
   private static replacementOf(props: {
     replacement: Replacement;
     now: Date;
+    viewerId: string | null;
   }): ObjectiveNoteReplacementRow {
-    const { replacement, now } = props;
+    const { replacement, now, viewerId } = props;
     return {
       headline: ObjectiveNoteRows.headlineOf(replacement),
-      author: ObjectiveNoteRows.authorOf(replacement.author),
-      place: ObjectiveNoteRows.placeOf(replacement.author),
+      ...ObjectiveNoteRows.authorshipOf({ note: replacement, viewerId }),
       writtenAt: RelativeTime.since(new Date(replacement.writtenAt), now),
     };
   }

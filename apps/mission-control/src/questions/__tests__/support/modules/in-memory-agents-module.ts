@@ -8,6 +8,7 @@ import type { InProcessLiveEvents } from '#src/live/services/live-events/live-ev
 import { InMemoryNeedsYouItemQuestions } from '#src/questions/__tests__/support/in-memory-needs-you-item-questions.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
+import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
 
 /** The agents module wired over in-memory records, which carries the Needs you items that questions open. */
 export class InMemoryAgentsModule {
@@ -38,6 +39,7 @@ export class InMemoryAgentsModule {
         }),
         liveEvents,
       }),
+      starters: new InMemorySessionStarters(),
     });
   }
 }

@@ -4,14 +4,18 @@ import type {
   Briefings,
   BriefingSections,
 } from '#lib/api/briefings/briefing-contracts.ts';
+import type { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { BriefingWording } from '#lib/briefing/briefing-wording.ts';
 
-/** What Home and Settings got from Mission Control: the briefings, or `failed` when it didn't answer. */
+/** What Home and Settings got from Mission Control: the briefings, `no-active-workspace` for a signed-in person who has none, or `failed` when it didn't answer. */
 export type BriefingState =
-  { status: 'loaded'; briefings: Briefings } | { status: 'failed' };
+  | { status: 'loaded'; briefings: Briefings }
+  | { status: 'no-active-workspace' }
+  | { status: 'failed' };
 
 /** `empty` is configured with no succeeded briefing yet. */
-export type BriefingCardStatus = 'failed' | 'unconfigured' | 'empty' | 'ready';
+export type BriefingCardStatus =
+  'failed' | 'no-active-workspace' | 'unconfigured' | 'empty' | 'ready';
 
 export const briefingViewPropsSchema = z.object({
   state: z.custom<BriefingState>(),
@@ -32,7 +36,7 @@ export class BriefingView {
   }
 
   get status(): BriefingCardStatus {
-    if (this.state.status === 'failed') return 'failed';
+    if (this.state.status !== 'loaded') return this.state.status;
     const { configured, latest } = this.state.briefings;
     if (!configured) return 'unconfigured';
     return latest === null ? 'empty' : 'ready';
@@ -85,6 +89,9 @@ export class BriefingView {
 
   get message(): string | null {
     if (this.status === 'failed') return BriefingWording.unavailable();
+    if (this.status === 'no-active-workspace') {
+      return BriefingWording.noActiveWorkspace();
+    }
     if (this.status === 'unconfigured') return BriefingWording.notConfigured();
     if (this.status === 'empty') return BriefingWording.empty();
     return null;
@@ -104,5 +111,10 @@ export class BriefingView {
 
   private get loaded(): Briefings | null {
     return this.state.status === 'loaded' ? this.state.briefings : null;
+  }
+
+  /** Whether Mission Control refused a briefing request because the person has no active workspace. */
+  static refusesForNoWorkspace(error: MissionControlError | null): boolean {
+    return error?.code === 'NO_ACTIVE_WORKSPACE';
   }
 }

@@ -66,7 +66,7 @@ import {
  * from what the last reconcile stored, `GET /objectives/:id`, which reads one of them,
  * `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside the tracker,
  * `GET /objectives/:id/activity`, which reads what the workspace's agents published and what
- * the person's agents ask for on its tickets, `GET /objectives/:id/detail`, which reads its description and Engineer,
+ * they ask for on its tickets, `GET /objectives/:id/detail`, which reads its description and Engineer,
  * and the workspace's orphaned overlays with the route that settles each.
  */
 export class ObjectivesRoutes {

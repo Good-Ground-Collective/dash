@@ -7,13 +7,19 @@ import { DrizzlePersonTimeZoneReader } from '#src/briefing/repositories/people-t
 import {
   adaId,
   graceId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import {
+  workspaceMemberTable,
+  workspaceTable,
+} from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
- * never reset each other's rows. It holds Ada and Grace, reset before each test.
+ * never reset each other's rows. It holds Ada and Grace, who are members of the founding workspace and of `otherWorkspaceId`, reset before each test.
  */
 export class BriefingsDatabase {
   readonly database: PostgresDatabase;
@@ -35,6 +41,7 @@ export class BriefingsDatabase {
     const orm = this.database.orm;
     await orm.delete(briefingTable);
     await orm.delete(userTable);
+    await orm.delete(workspaceTable);
     await orm.insert(userTable).values([
       {
         id: adaId,
@@ -49,6 +56,19 @@ export class BriefingsDatabase {
         createdAt: new Date('2026-02-01T00:00:00Z'),
       },
     ]);
+    const workspaceIds = [foundingWorkspaceId, otherWorkspaceId];
+    await orm
+      .insert(workspaceTable)
+      .values(workspaceIds.map((id) => ({ id, name: 'Team' })));
+    await orm.insert(workspaceMemberTable).values(
+      workspaceIds.flatMap((workspaceId) =>
+        [adaId, graceId].map((userId) => ({
+          workspaceId,
+          userId,
+          role: 'member' as const,
+        })),
+      ),
+    );
   }
 
   async close(): Promise<void> {

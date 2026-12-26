@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   createServer,
   type IncomingMessage,
@@ -24,6 +23,7 @@ import {
   type StubPerson,
   type StubReply,
   StubRequest,
+  stubViewer,
 } from './stub-request.ts';
 import { StubSessions } from './stub-sessions.ts';
 import { TimeZoneStub } from './time-zone/time-zone-stub.ts';
@@ -243,11 +243,7 @@ export class MissionControlStub {
   /** Signs a person in without a passkey, for suites that test pages behind sign-in. */
   private signInDirectly(): StubReply {
     if (this.person === null) {
-      this.person = {
-        id: randomUUID(),
-        name: 'Ada Lovelace',
-        email: 'ada@example.com',
-      };
+      this.person = { ...stubViewer };
       this.recoveryCodes.seed();
     }
     return this.newSession();

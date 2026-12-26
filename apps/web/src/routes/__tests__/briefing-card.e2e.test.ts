@@ -1,9 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { desktop, phone } from './support/layout/tap-targets.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
+import { ScreenShot } from './support/visual/screen-shot.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
-const phone = { width: 390, height: 844 } as const;
 const touchTarget = 44;
 
 test.describe.configure({ mode: 'serial' });
@@ -101,3 +102,72 @@ test('the generated line stays inside the card beside the title on a phone', asy
     card.x + card.width,
   );
 });
+
+const noWorkspace = 'No active workspace';
+
+test('a re-read that finds no active workspace replaces the briefing with the notice', async () => {
+  await briefing.scenario('ready');
+  await page.goto('/');
+  await briefing.listening();
+  await expect(briefing.regenerate()).toBeVisible();
+
+  await briefing.scenario('no-active-workspace');
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  await briefing.expectOnly(noWorkspace);
+});
+
+test('Regenerate refused for having no active workspace lands on the notice', async () => {
+  await briefing.scenario('ready');
+  await page.goto('/');
+  await briefing.listening();
+
+  await briefing.scenario('no-active-workspace');
+  await briefing.regenerate().click();
+
+  await briefing.expectOnly(noWorkspace);
+});
+
+test('the spend panel says only that there is no active workspace', async () => {
+  await briefing.scenario('no-active-workspace');
+  await page.goto('/settings/briefings');
+
+  await expect(
+    page.getByRole('status').filter({ hasText: noWorkspace }),
+  ).toHaveText(noWorkspace);
+  await expect(
+    page.getByRole('region', { name: 'AI briefing spend' }),
+  ).toHaveCount(0);
+});
+
+for (const mode of ['light', 'dark']) {
+  for (const { name, viewport } of [
+    { name: 'desktop', viewport: desktop },
+    { name: '390', viewport: phone },
+  ]) {
+    test(`the briefing card says only that there is no active workspace, ${mode} ${name}`, async ({}, testInfo) => {
+      const { missionControlUrl } = projectSettingsSchema.parse(
+        testInfo.project.metadata,
+      );
+      await briefing.scenario('no-active-workspace');
+      await page.request.post(
+        `${missionControlUrl}/api/auth/appearance/update`,
+        { data: { theme: 'characters', mode } },
+      );
+      await page.setViewportSize(viewport);
+
+      await page.goto('/');
+
+      await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+      await briefing.expectOnly(noWorkspace);
+      await briefing.region().scrollIntoViewIfNeeded();
+      await ScreenShot.attachWindow({
+        page,
+        name: `briefing-no-active-workspace-${name}-${mode}.png`,
+        testInfo,
+      });
+    });
+  }
+}

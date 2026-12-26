@@ -4,6 +4,10 @@ import { z } from 'zod';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import {
+  DrizzlePersonNames,
+  type PersonNames,
+} from '#src/auth/repositories/person-names/person-names.ts';
+import {
   DrizzleServicePrincipalRepository,
   type ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -66,6 +70,7 @@ const memoryModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  people: z.custom<PersonNames>(),
 });
 
 /**
@@ -73,7 +78,7 @@ const memoryModulePropsSchema = z.object({
  * epic or initiative, filed by workspace and scope key. `notes` takes them in from the mailbox,
  * refusing a note over 500 characters, a fourth observation for one ticket, and a `replaces` that
  * names no current note. Notes stay when the key that wrote them is deleted. `decisions` keeps
- * what the owner decided by answering a question. `resumes` records that a mission resumed over
+ * what a person decided by answering a question. `resumes` records that a mission resumed over
  * a scope, which marks the notes received since as new. Members of the workspace read, edit and
  * delete notes, and mark them seen for themselves, at `/objectives/:id/notes`; every change is
  * announced to the workspace, and a sighting to its reader, as `mission.notes-changed`.
@@ -106,6 +111,7 @@ export class MemoryModule implements HttpModule {
         notes: props.notes,
         marks: props.marks,
         liveEvents: props.liveEvents,
+        people: props.people,
       }),
     });
     const missionMemoryRoutes = new MissionMemoryRoutes({
@@ -138,6 +144,7 @@ export class MemoryModule implements HttpModule {
       identity: props.auth.identity,
       workspaces: props.workspaces,
       liveEvents: props.liveEvents,
+      people: new DrizzlePersonNames({ database }),
     });
   }
 }

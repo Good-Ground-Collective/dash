@@ -12,7 +12,6 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const { envelope, version } = ArtifactFixtures;
 const workspaceId = foundingWorkspaceId;
-const reader = artifactPrincipals.owner;
 const first = ArtifactFixtures.ARTIFACT_ID;
 const second = ArtifactFixtures.OTHER_ARTIFACT_ID;
 
@@ -99,7 +98,7 @@ export class ArtifactLibraryWorkspaceCases {
   }
 
   private static reading(world: () => ArtifactWorld): void {
-    it('gives a member who does not own the asking account no open question', async () => {
+    it('names the open question for any member, whoever owns the asking account', async () => {
       await ArtifactLibraryWorkspaceCases.accept(world(), 1);
       const questionId = await world().question();
       await world().artifacts.linkQuestion({
@@ -110,12 +109,11 @@ export class ArtifactLibraryWorkspaceCases {
 
       const found = await world().library.find({
         workspaceId,
-        readerUserId: artifactPrincipals.colleague,
         artifactId: first,
       });
 
       expect(found).toMatchObject({
-        openQuestionId: null,
+        openQuestionId: questionId,
         history: { artifact: { id: first } },
       });
     });
@@ -130,17 +128,14 @@ export class ArtifactLibraryWorkspaceCases {
 
       const elsewhere = await world().library.find({
         workspaceId: otherArtifactWorkspaceId,
-        readerUserId: reader,
         artifactId: first,
       });
       const missing = await world().library.find({
         workspaceId,
-        readerUserId: reader,
         artifactId: randomUUID(),
       });
       const unaccepted = await world().library.find({
         workspaceId,
-        readerUserId: reader,
         artifactId: second,
       });
 

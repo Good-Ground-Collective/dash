@@ -8,7 +8,7 @@ import {
 import { IosFixtureWritingConfig } from '#src/agents/contracts/__tests__/support/ios-fixture-writing.config.ts';
 import { IosFixtureWriter } from '#src/agents/contracts/__tests__/support/ios-fixture-writer.ts';
 import { IosNeedsYouScenarios } from '#src/agents/contracts/__tests__/support/ios-needs-you-scenarios.ts';
-import { questionClosedResponseSchema } from '#src/questions/errors.ts';
+import { questionClosedResponseSchema } from '#src/questions/contracts/answer-responses/answer-responses.ts';
 
 type JsonValue = z.infer<ReturnType<typeof z.json>>;
 

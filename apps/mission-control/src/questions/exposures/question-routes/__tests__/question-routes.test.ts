@@ -35,7 +35,7 @@ class Reads {
   }
 }
 
-describe('GET /api/needs-you/:id/question a question the person owns', () => {
+describe('GET /api/needs-you/:id/question a question of the workspace', () => {
   it('tells how a question answered in Dash ended, with the chosen answer and when', async () => {
     await served.answer({
       itemId,
@@ -126,9 +126,20 @@ describe('GET /api/needs-you/:id/question a question handed to the agent', () =>
   });
 });
 
-describe('GET /api/needs-you/:id/question a question that is not the person', () => {
-  it('answers 404 to another person, open or closed, as it does for a question that does not exist', async () => {
+describe('GET /api/needs-you/:id/question someone else asking', () => {
+  it('lets a colleague read the question', async () => {
     const grace = await served.accounts.signIn({ email: 'grace@example.com' });
+
+    const response = await Reads.of(served, { questionId, cookie: grace });
+
+    expect(response).toMatchObject({
+      statusCode: 200,
+      body: { status: 'open', answeredBy: null },
+    });
+  });
+
+  it('answers 404 to another workspace, open or closed, as it does for a question that does not exist', async () => {
+    const grace = await served.accounts.memberOfAnotherWorkspace();
     const open = await Reads.of(served, { questionId, cookie: grace });
     await served.questions.close(questionId, 'withdrawn', 'terminal');
     const closed = await Reads.of(served, { questionId, cookie: grace });

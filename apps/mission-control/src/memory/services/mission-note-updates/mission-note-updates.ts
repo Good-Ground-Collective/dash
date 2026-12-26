@@ -2,7 +2,10 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { MissionScopeKeyValue } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-import type { LiveEventAudience } from '#src/live/contracts/live-event.ts';
+import type {
+  LiveEventAudience,
+  WorkspacePersonLiveEvent,
+} from '#src/live/contracts/live-event.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   missionNotesChangedEventSchema,
@@ -29,19 +32,26 @@ export class MissionNoteUpdates {
     });
   }
 
-  /** As `announce`, but to `userId` alone, for a change only their own view shows. */
+  /** As `announce`, but to `userId` alone, while they are a member of `workspaceId`, for a change only their own view shows. */
   announceToReader(props: {
     userId: string;
+    workspaceId: string;
     scope: MissionScopeKeyValue;
   }): void {
     this.publish({
-      audience: { kind: 'person', userId: props.userId },
+      audience: {
+        kind: 'person',
+        userId: props.userId,
+        workspaceId: props.workspaceId,
+      },
       scope: props.scope,
     });
   }
 
   private publish(props: {
-    audience: LiveEventAudience;
+    audience:
+      | Extract<LiveEventAudience, { kind: 'workspace' }>
+      | WorkspacePersonLiveEvent['audience'];
     scope: MissionScopeKeyValue;
   }): void {
     try {

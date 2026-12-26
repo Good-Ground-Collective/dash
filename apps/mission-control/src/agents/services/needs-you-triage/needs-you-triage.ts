@@ -226,6 +226,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     if (props.owner !== null && props.cancelled.length > 0) {
       this.questions.announce({
         ownerUserId: props.owner.userId,
+        workspaceId: props.owner.workspaceId,
         cancelled: props.cancelled,
       });
     }

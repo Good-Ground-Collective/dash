@@ -28,4 +28,5 @@ export interface StubNeedsYouAsk {
   permission?: StubAskPermission;
   questionId: string;
   openedAt: string;
+  mayAnswer?: boolean;
 }

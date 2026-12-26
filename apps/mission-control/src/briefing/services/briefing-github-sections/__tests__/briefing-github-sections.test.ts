@@ -6,6 +6,7 @@ import {
 } from '#src/briefing/__tests__/support/briefing-world.ts';
 import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('BriefingGithubSections review requests', () => {
   it('counts and lists only the review requests a person wrote', async () => {
@@ -27,9 +28,12 @@ describe('BriefingGithubSections review requests', () => {
       ],
     });
 
-    const digest = await world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    const digest = await world.snapshot().of({
+      userId: briefedPersonId,
+      workspaceId: foundingWorkspaceId,
+      now: fixedNow,
+      previousBriefingAt: null,
+    });
 
     expect(digest.counts.reviewRequests).toBe(1);
     expect(digest.github.reviewRequests.map((pull) => pull.number)).toEqual([

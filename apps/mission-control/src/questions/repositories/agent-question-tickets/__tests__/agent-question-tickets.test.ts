@@ -10,6 +10,7 @@ import {
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import type { AgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const ticketUrl = 'https://github.com/acme/app/issues/11';
 const refs = new Set(['acme/app#11']);
@@ -28,7 +29,7 @@ class StudioMacQuestions {
     const questions = new InMemoryAgentQuestions();
     questions.knowReporter({
       principalId: questionIds.studioMac,
-      ownerUserId: questionIds.ada,
+      workspaceId: foundingWorkspaceId,
       name: 'Studio Mac',
     });
     return questions;
@@ -105,7 +106,7 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
 
       const matches = await subject
         .tickets()
-        .openForTicketRefs({ ownerUserId: questionIds.ada, refs });
+        .openForTicketRefs({ workspaceId: foundingWorkspaceId, refs });
 
       expect(matches.map(({ question }) => question.id)).toEqual([
         newer,
@@ -119,7 +120,7 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
   );
 
   it.skipIf(subject.skip)(
-    'leaves out closed questions, other tickets, no ticket, and other people’s accounts',
+    'leaves out closed questions, other tickets, no ticket, and other workspaces’ accounts',
     async () => {
       await subject.reset();
       const item = await subject.needsYouItemId();
@@ -131,13 +132,13 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
 
       const mine = await subject
         .tickets()
-        .openForTicketRefs({ ownerUserId: questionIds.ada, refs });
-      const someoneElses = await subject
+        .openForTicketRefs({ workspaceId: foundingWorkspaceId, refs });
+      const elsewhere = await subject
         .tickets()
-        .openForTicketRefs({ ownerUserId: randomUUID(), refs });
+        .openForTicketRefs({ workspaceId: randomUUID(), refs });
 
       expect(mine).toHaveLength(1);
-      expect(someoneElses).toEqual([]);
+      expect(elsewhere).toEqual([]);
     },
   );
 });
@@ -166,7 +167,7 @@ describe.each(subjects)('questions near a ticket ($label)', (subject) => {
       );
 
       const matches = await subject.tickets().openForTicketRefs({
-        ownerUserId: questionIds.ada,
+        workspaceId: foundingWorkspaceId,
         refs: new Set(['acme/my_app#11']),
       });
 
@@ -186,7 +187,7 @@ describe.each(subjects)('questions under many tickets ($label)', (subject) => {
       const asked = await Asked.about(subject, 'acme/app#4999', item);
 
       const matches = await subject.tickets().openForTicketRefs({
-        ownerUserId: questionIds.ada,
+        workspaceId: foundingWorkspaceId,
         refs: new Set(
           Array.from({ length: 5000 }, (_, index) => `acme/app#${index}`),
         ),
@@ -213,7 +214,7 @@ describe.each(subjects)('questions under many tickets ($label)', (subject) => {
       );
 
       const matches = await subject.tickets().openForTicketRefs({
-        ownerUserId: questionIds.ada,
+        workspaceId: foundingWorkspaceId,
         refs: new Set(['acme.atlassian.net/browse/WEB-7']),
       });
 
@@ -235,7 +236,7 @@ describe.each(subjects)(
 
         const matches = await subject
           .tickets()
-          .openForTicketRefs({ ownerUserId: questionIds.ada, refs });
+          .openForTicketRefs({ workspaceId: foundingWorkspaceId, refs });
 
         expect(matches.map(({ question }) => question.id)).toEqual([released]);
       },
@@ -252,16 +253,16 @@ describe.each(subjects)(
         await subject.questions().close(answered, 'withdrawn', 'terminal');
 
         const found = await subject.tickets().openAmong({
-          ownerUserId: questionIds.ada,
+          workspaceId: foundingWorkspaceId,
           questionIds: [open, held, answered, randomUUID()],
         });
-        const someoneElses = await subject.tickets().openAmong({
-          ownerUserId: randomUUID(),
+        const elsewhere = await subject.tickets().openAmong({
+          workspaceId: randomUUID(),
           questionIds: [open],
         });
 
         expect([...found]).toEqual([open]);
-        expect(someoneElses.size).toBe(0);
+        expect(elsewhere.size).toBe(0);
       },
     );
   },

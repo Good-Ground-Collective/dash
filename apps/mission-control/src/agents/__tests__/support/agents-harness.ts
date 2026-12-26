@@ -29,6 +29,7 @@ import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
@@ -317,6 +318,7 @@ export class AgentsHarness {
           principals: accounts.repository,
           summaries: new RecordedSessionSummaryRequests(),
           sessionQuestions: new RecordedSessionQuestions(),
+          starters: new InMemorySessionStarters(),
         }),
       ],
     }).build();

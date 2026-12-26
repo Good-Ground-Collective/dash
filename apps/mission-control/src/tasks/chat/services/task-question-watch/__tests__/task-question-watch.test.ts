@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import {
   taskIds,
@@ -38,7 +39,7 @@ class SessionChat {
 describe.each(['needs-you.opened', 'question.closed'])(
   'LiveTaskQuestionWatch on %s',
   (type) => {
-    it('announces the chat another member started on the bench of the person told, and none on someone else’s', async () => {
+    it('announces the chat another member started on the bench of the person told, and none on someone else’s, whatever workspace the event names', async () => {
       const world = new InMemoryTaskWorld();
       const gracesOnAdasBench = await SessionChat.on(world, {
         benchId: taskIds.deskBench,
@@ -63,7 +64,11 @@ describe.each(['needs-you.opened', 'question.closed'])(
 
       liveEvents.publish({
         type,
-        audience: { kind: 'person', userId: taskIds.ada },
+        audience: {
+          kind: 'person',
+          userId: taskIds.ada,
+          workspaceId: otherWorkspaceId,
+        },
         data: { sessionId: 'session-1' },
       });
 

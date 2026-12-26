@@ -110,11 +110,10 @@ export class ArtifactLibraryRoutes {
         },
       },
       async (request) => {
-        const { userId, workspaceId } = await this.signedInMember(request);
+        const { workspaceId } = await this.signedInMember(request);
         const { artifactId } = request.params;
         const detail = await this.library.find({
           workspaceId,
-          readerUserId: userId,
           artifactId,
         });
         if (detail === null) {

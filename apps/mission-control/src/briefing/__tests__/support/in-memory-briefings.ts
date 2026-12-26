@@ -1,4 +1,5 @@
 import type { BriefingRun } from '#src/briefing/contracts/briefings.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type {
   BriefingRepository,
   NewBriefingRun,
@@ -9,6 +10,7 @@ const microUsdPerUsd = 1_000_000;
 /** A run kept with the person it belongs to and its cost in micro-USD. */
 export interface StoredBriefing {
   userId: string | null;
+  workspaceId: string;
   startedAt: Date;
   costMicroUsd: number;
   run: BriefingRun;
@@ -40,6 +42,7 @@ export class InMemoryBriefingRepository implements BriefingRepository {
     };
     this.briefings.push({
       userId: run.userId,
+      workspaceId: run.workspaceId,
       startedAt: run.startedAt,
       costMicroUsd: run.costMicroUsd,
       run: stored,
@@ -54,26 +57,26 @@ export class InMemoryBriefingRepository implements BriefingRepository {
     }
   }
 
-  async latestSucceeded(props: {
-    userId: string;
-  }): Promise<BriefingRun | null> {
+  async latestSucceeded(props: BriefingOwner): Promise<BriefingRun | null> {
     const [latest] = (await this.history({ ...props, limit: 1000 })).filter(
       ({ status }) => status === 'succeeded',
     );
     return latest ?? null;
   }
 
-  async latestRun(props: { userId: string }): Promise<BriefingRun | null> {
+  async latestRun(props: BriefingOwner): Promise<BriefingRun | null> {
     const [latest] = await this.history({ ...props, limit: 1 });
     return latest ?? null;
   }
 
-  async history(props: {
-    userId: string;
-    limit: number;
-  }): Promise<BriefingRun[]> {
+  async history(
+    props: BriefingOwner & { limit: number },
+  ): Promise<BriefingRun[]> {
     return this.briefings
-      .filter(({ userId }) => userId === props.userId)
+      .filter(
+        ({ userId, workspaceId }) =>
+          userId === props.userId && workspaceId === props.workspaceId,
+      )
       .toSorted(
         (left, right) =>
           right.startedAt.getTime() - left.startedAt.getTime() ||

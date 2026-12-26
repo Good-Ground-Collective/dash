@@ -33,15 +33,14 @@ const trackedObjectiveActivityPropsSchema = z.object({
 });
 
 export interface ObjectiveActivity {
-  /** What the workspace's agents published for the objective's tickets, and what the agents `userId` owns wait on them for. Rejects with `ObjectiveNotFoundError` when `id` is no initiative or epic of the workspace's. */
+  /** What the workspace's agents published for the objective's tickets, and what they wait on a person for. Rejects with `ObjectiveNotFoundError` when `id` is no initiative or epic of the workspace's. */
   read(props: {
-    userId: string;
     workspaceId: string;
     id: string;
   }): Promise<ObjectiveActivityReport>;
 }
 
-/** The work on an objective, found by the tickets artifacts and questions link to: the artifacts of the whole workspace, and the open questions of the person's own agents. */
+/** The work on an objective, found by the tickets artifacts and questions link to: the artifacts and the open questions of the whole workspace. */
 export class TrackedObjectiveActivity implements ObjectiveActivity {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
   private readonly artifacts: ArtifactTickets;
@@ -59,7 +58,6 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
   }
 
   async read(props: {
-    userId: string;
     workspaceId: string;
     id: string;
   }): Promise<ObjectiveActivityReport> {
@@ -79,12 +77,15 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
         refs,
         limit: objectiveActivityArtifactLimit,
       }),
-      this.questions.openForTicketRefs({ ownerUserId: props.userId, refs }),
+      this.questions.openForTicketRefs({
+        workspaceId: props.workspaceId,
+        refs,
+      }),
     ]);
 
     return {
       artifacts: await this.artifactItems({
-        ownerUserId: props.userId,
+        workspaceId: props.workspaceId,
         matches,
         tickets,
       }),
@@ -93,7 +94,7 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
   }
 
   private async artifactItems(props: {
-    ownerUserId: string;
+    workspaceId: string;
     matches: readonly ArtifactTicketMatch[];
     tickets: ReadonlyMap<string, ObjectiveTicket>;
   }): Promise<ObjectiveActivityArtifact[]> {
@@ -102,7 +103,7 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
       artifactIds: histories.map(({ artifact }) => artifact.id),
     });
     const openQuestions = await this.questions.openAmong({
-      ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       questionIds: histories.flatMap(({ questionIds }) => questionIds),
     });
     const shown = NeedsYouItemAskArtifacts.of({

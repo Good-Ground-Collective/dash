@@ -1,5 +1,6 @@
 import { createSubscriber } from 'svelte/reactivity';
 import { z } from 'zod';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 import { ArtifactSeenWatches } from '#lib/needs-you/seen/artifact-seen-watches.ts';
@@ -70,7 +71,7 @@ export interface NeedsYouFeed {
   dismissArtifactCard(item: ArtifactToLookAtNeedsYouItem): Promise<void>;
   /** Marks the artifact as seen for as long as its page is open: each “to look at” card of the artifact, whether the list holds it now or receives it later (a live event, or a re-read), gets one dismiss request, which clears it the way Dismiss does. Only a page open in a browser calls it, never a `load` function, so prefetching and link previews leave the card alone. A request that fails leaves the card listed and is logged, and is not sent again while the page stays open. The returned function ends the watch. */
   watchArtifactOpen(props: { artifactId: string }): () => void;
-  /** Sends the answers to the question, one entry per question in order, with the decision when it is a permission ask, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. */
+  /** Sends the answers to the question, one entry per question in order, with the decision when it is a permission ask, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. A refusal of a permission ask that isn't the viewer's reads the list again, which then says so. */
   answer(props: {
     question: OpenQuestion;
     answers: readonly QuestionAnswerEntry[];
@@ -184,12 +185,22 @@ export class LiveNeedsYou implements NeedsYouFeed {
     decision?: QuestionDecision | undefined;
   }): Promise<void> {
     const { item, ask } = props.question;
-    await this.answers.answer({
-      itemId: item.id,
-      questionId: ask.questionId,
-      answers: props.answers,
-      decision: props.decision,
-    });
+    try {
+      await this.answers.answer({
+        itemId: item.id,
+        questionId: ask.questionId,
+        answers: props.answers,
+        decision: props.decision,
+      });
+    } catch (error) {
+      if (
+        error instanceof MissionControlError &&
+        error.code === 'PERMISSION_ASK_NOT_YOURS'
+      ) {
+        void this.resync();
+      }
+      throw error;
+    }
     const change = {
       type: 'answered',
       itemId: item.id,

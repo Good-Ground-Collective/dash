@@ -91,7 +91,7 @@ export class QuestionClosingWording {
       .map((entry) => QuestionAnswerWording.picked(entry))
       .filter((text) => text !== '');
     return winning.length === 0
-      ? 'Already answered on another device.'
-      : `Already answered on another device: ${winning.join(' · ')}.`;
+      ? 'Already answered in Dash.'
+      : `Already answered in Dash: ${winning.join(' · ')}.`;
   }
 }

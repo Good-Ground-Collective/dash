@@ -49,6 +49,7 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
   async replace(replacement: LoanReplacement): Promise<string[]> {
     const { agentProfileId, lenderUserId, loans } = replacement;
     return this.database.orm.transaction(async (transaction) => {
+      await this.lockLender(transaction, replacement);
       await this.lockProfile(transaction, replacement);
       await this.lockOwnedTokens(transaction, replacement);
 
@@ -107,6 +108,23 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
       loans.set(claudeTokenId, [...(loans.get(claudeTokenId) ?? []), loan]);
     }
     return loans;
+  }
+
+  /** Holds the lender's membership to the end of the transaction, so a lender who is leaving has their new loans taken back with the others. */
+  private async lockLender(
+    transaction: Transaction,
+    replacement: LoanReplacement,
+  ): Promise<void> {
+    await transaction
+      .select({ userId: workspaceMemberTable.userId })
+      .from(workspaceMemberTable)
+      .where(
+        and(
+          eq(workspaceMemberTable.workspaceId, replacement.workspaceId),
+          eq(workspaceMemberTable.userId, replacement.lenderUserId),
+        ),
+      )
+      .for('share');
   }
 
   /** Holds the profile's row to the end of the transaction, so two replacements of its loans run one after the other. */

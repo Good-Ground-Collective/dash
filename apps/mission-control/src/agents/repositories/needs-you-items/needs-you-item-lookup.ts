@@ -13,10 +13,6 @@ export interface AgentItemFinder {
     id: string;
     workspaceId: string;
   }): Promise<AgentNeedsYouItem | null>;
-  /** The agent item with this id in whichever workspace holds it, open or resolved, or `null` when there is none or it is not an agent item. Not scoped: the caller must have established by other means that the item is one the asker may act on. */
-  findAgentItemInAnyWorkspace(props: {
-    id: string;
-  }): Promise<AgentNeedsYouItem | null>;
 }
 
 /** Finding Needs you items by their id. */
@@ -27,34 +23,15 @@ export class NeedsYouItemLookup {
     id: string;
     workspaceId: string;
   }): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemLookup.first({
-      executor: props.executor,
-      matching: and(
-        NeedsYouItemResolving.agentItem(props),
-        eq(needsYouItemTable.workspaceId, props.workspaceId),
-      ),
-    });
-  }
-
-  /** The agent item with this id in whichever workspace holds it, open or resolved, or `null` when there is none or it is not an agent item. */
-  static async agentItemInAnyWorkspace(props: {
-    executor: DatabaseExecutor;
-    id: string;
-  }): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemLookup.first({
-      executor: props.executor,
-      matching: NeedsYouItemResolving.agentItem(props),
-    });
-  }
-
-  private static async first(props: {
-    executor: DatabaseExecutor;
-    matching: ReturnType<typeof and>;
-  }): Promise<AgentNeedsYouItem | null> {
     const rows = await props.executor
       .select()
       .from(needsYouItemTable)
-      .where(props.matching);
+      .where(
+        and(
+          NeedsYouItemResolving.agentItem(props),
+          eq(needsYouItemTable.workspaceId, props.workspaceId),
+        ),
+      );
     const [item] = await NeedsYouItemSessions.itemsOf({
       executor: props.executor,
       rows,

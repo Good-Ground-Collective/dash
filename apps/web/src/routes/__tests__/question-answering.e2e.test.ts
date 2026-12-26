@@ -211,7 +211,7 @@ test('a send that loses the race shows the winning answer from the 409, then the
   await stack.send().click();
 
   await expect(stack.status()).toHaveText(
-    'Already answered on another device: Tool, Started.',
+    'Already answered in Dash: Tool, Started.',
   );
   await expect(stack.counter()).toHaveText('1 of 1', { timeout: 8000 });
 });
