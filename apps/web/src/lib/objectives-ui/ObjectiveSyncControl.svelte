@@ -34,10 +34,10 @@
   const replySchema = z.object({ objectiveSync: objectiveSyncAnswerSchema });
   const liveEvents = getLiveEventStream();
 
-  const opening = (): ObjectiveSyncOpening =>
+  const openedFromInitialProps = (): ObjectiveSyncOpening =>
     ObjectiveSyncButtonState.opened({ objectiveId, answer });
 
-  const opened = opening();
+  const opened = openedFromInitialProps();
   let now = $state(opened.now);
   let sync = $state.raw(opened.state);
   let scripted = $state(false);

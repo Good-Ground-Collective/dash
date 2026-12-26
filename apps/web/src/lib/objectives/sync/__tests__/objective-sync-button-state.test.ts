@@ -20,12 +20,12 @@ class Moments {
   }
 }
 
-const clockReads: Date[] = [];
+let clockReadCount = 0;
 /** A clock that has moved a millisecond on every time it is read. */
 class TickingDate extends Date {
   constructor(value?: number | Date) {
-    super(value ?? Moments.later((clockReads.length + 1) / 1000));
-    if (value === undefined) clockReads.push(this);
+    super(value ?? Moments.later((clockReadCount + 1) / 1000));
+    if (value === undefined) clockReadCount += 1;
   }
 }
 
@@ -227,6 +227,7 @@ describe('ObjectiveSyncButtonState when Mission Control refuses', () => {
 describe('ObjectiveSyncButtonState as the page renders without JavaScript', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    clockReadCount = 0;
   });
 
   it('shows the whole seconds Mission Control answered with', () => {

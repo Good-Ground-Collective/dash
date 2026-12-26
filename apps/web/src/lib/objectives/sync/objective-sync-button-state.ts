@@ -204,9 +204,9 @@ export class ObjectiveSyncButtonState {
   }
 
   /**
-   * How the button stands as the page renders, from the answer to a post made without
-   * JavaScript. The clock is read once, so a cooldown's first count is the seconds Mission
-   * Control answered with.
+   * How the button stands as the page renders: idle when there is no answer, and otherwise taking
+   * the answer to a post made without JavaScript. The clock is read once, so a cooldown's first
+   * count is the seconds Mission Control answered with.
    */
   static opened(props: {
     objectiveId: string;
