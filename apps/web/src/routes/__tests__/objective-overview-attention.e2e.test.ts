@@ -10,7 +10,7 @@ const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
 const overview = '/objectives/PVT_launch';
 const statusPage = 'A status page anyone can read during an outage';
-const elsewhere =
+const crossRepositoryBlockedLabel =
   'Blocked by acme-platform-engineering/identity-and-access-gateway-service#1228 and 2 more';
 
 test.describe.configure({ mode: 'serial' });
@@ -73,7 +73,7 @@ test('Needs attention lists each stuck ticket with a pill per reason and Open, u
   await expect(list.locator('.reasons .pill')).toHaveText([
     'Blocked by #1228',
     '3 days overdue',
-    elsewhere,
+    crossRepositoryBlockedLabel,
     '1 day overdue',
     'Idle 4 working days',
   ]);
@@ -109,14 +109,14 @@ test('at 390 px a long reason pill wraps inside its row, clear of Open', async (
   await page.goto(overview);
 
   const row = view.attention().getByRole('listitem').nth(1);
-  const long = row.getByText(elsewhere);
-  await expect(long).toBeVisible();
+  const crossRepositoryPill = row.getByText(crossRepositoryBlockedLabel);
+  await expect(crossRepositoryPill).toBeVisible();
   expect(await view.sideways()).toBeLessThanOrEqual(0);
-  const around = await view.boxOf(row);
-  const pill = await view.boxOf(long);
+  const rowBox = await view.boxOf(row);
+  const pill = await view.boxOf(crossRepositoryPill);
   const open = await view.boxOf(row.getByRole('link', { name: /^Open #312/u }));
-  expect(pill.x).toBeGreaterThanOrEqual(around.x);
-  expect(pill.x + pill.width).toBeLessThanOrEqual(around.x + around.width);
+  expect(pill.x).toBeGreaterThanOrEqual(rowBox.x);
+  expect(pill.x + pill.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
   expect(pill.x + pill.width).toBeLessThanOrEqual(open.x);
   await page.setViewportSize(desktop);
 });
