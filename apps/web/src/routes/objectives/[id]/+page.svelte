@@ -28,6 +28,7 @@
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
   import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
+  import { ChatSpeakers } from '#lib/tasks/chat/stream/chat-speakers.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
   import type { PageProps } from './$types';
@@ -193,6 +194,7 @@
           chat={missionChat}
           transcriptFailed={data.missionTranscript?.status === 'failed'}
           viewerId={data.viewer?.id ?? null}
+          speaker={ChatSpeakers.of(data.missionChat)}
         />
       {/if}
       {#if data.mission !== null || data.missionChat !== null}

@@ -1,7 +1,14 @@
 <script lang="ts">
   import type { TranscriptRole } from '#lib/api/tasks/task-chat-contracts.ts';
+  import ContextBody from '#lib/questions-ui/ContextBody.svelte';
+  import { ChatWording } from '#lib/tasks/chat/stream/chat-wording.ts';
+  import ChatIcon from '#lib/tasks-ui/ChatIcon.svelte';
 
-  /** One line of a chat: what a person said, what the agent wrote, or a tool the agent ran. A tool line shows its name and folds its input away, and never shows what the tool printed. The agent wrote all of it, so none of it is read as markup. */
+  /**
+   * One line of a chat: what a person said, what the agent wrote, or a tool the agent ran. A tool
+   * line shows its name and folds its input away, and never shows what the tool printed. The
+   * agent's text is read as Markdown into components, so no markup it writes reaches the page.
+   */
   let {
     role,
     text,
@@ -25,7 +32,10 @@
 {#if role === 'tool'}
   <li class="line tool" data-part="chat-tool">
     <details>
-      <summary>{toolName ?? 'Tool'}</summary>
+      <summary>
+        <ChatIcon name="disclosure" />
+        <span class="tool-name">{toolName ?? ChatWording.UNNAMED_TOOL}</span>
+      </summary>
       <pre>{text}</pre>
     </details>
   </li>
@@ -47,7 +57,13 @@
           {/each}
         </ul>
       {/if}
-      <p>{text}</p>
+      {#if role === 'agent'}
+        <div class="said">
+          <ContextBody source={text} plain linked />
+        </div>
+      {:else}
+        <p>{text}</p>
+      {/if}
     </div>
   </li>
 {/if}
@@ -68,6 +84,7 @@
 
   .owner .body {
     justify-items: end;
+    max-width: 85%;
   }
 
   .images {
@@ -129,16 +146,27 @@
     color: var(--ink-muted);
   }
 
-  .agent[data-pending='true'] p {
+  .agent,
+  .tool {
+    padding-inline-start: var(--chat-indent, 0);
+  }
+
+  .said :global(.context) {
+    font-size: var(--font-size-md);
+  }
+
+  .agent[data-pending='true'] .said {
     color: var(--ink-muted);
   }
 
   .tool {
-    font-size: var(--font-size-sm);
+    margin-block-start: calc(var(--space-2) * -1);
+    font-size: var(--font-size-2xs);
     color: var(--ink-muted);
   }
 
   details {
+    flex: 1;
     min-width: 0;
     max-width: 100%;
   }
@@ -146,9 +174,30 @@
   summary {
     display: flex;
     align-items: center;
+    gap: var(--space-2);
     min-height: var(--touch-target);
+    border-block-start: var(--border-divider) dashed var(--line);
     font-family: var(--font-mono);
+    list-style: none;
     cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary :global(svg) {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+
+  details[open] summary :global(svg) {
+    transform: rotate(90deg);
+  }
+
+  .tool-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   pre {

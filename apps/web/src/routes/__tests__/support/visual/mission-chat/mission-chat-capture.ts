@@ -2,8 +2,25 @@ import { expect } from '@playwright/test';
 import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from '#support/visual/capture-props.ts';
 import { ScreenShot } from '#support/visual/screen-shot.ts';
+import { chatThreadId } from '#support/tasks/stub-task-chat.ts';
 
-/** The Mission tab of an epic with a running mission chat, on desktop and a phone. */
+const reply = [
+  'The importer reads **one row at a time**, so it is *slow*:',
+  '',
+  '- it opens a transaction per row',
+  '- it never batches `insert`',
+  '',
+  '```',
+  'for (const row of rows) await insert(row);',
+  '```',
+  '',
+  'See [the batching guide](https://example.com/batching).',
+].join('\n');
+
+/**
+ * The stream of a running mission chat, on an epic's Mission tab and on its task page, on desktop
+ * and a phone.
+ */
 export class MissionChatCapture {
   static async capture(props: CaptureProps): Promise<void> {
     const { page, testInfo, missionControl } = props;
@@ -13,6 +30,9 @@ export class MissionChatCapture {
     await post('/objectives/__stub/scenario?name=populated');
     await post('/objectives/__stub/mission?name=running');
     await post('/api/tasks/__stub/chat/start?state=running');
+    await post(
+      `/api/tasks/__stub/chat/says?text=${encodeURIComponent(reply)}&silent=1`,
+    );
     await post('/objectives/__stub/mission-chat?state=running&chat=stub');
     for (const [size, view] of [
       [desktop, 'desktop'],
@@ -27,6 +47,24 @@ export class MissionChatCapture {
       await ScreenShot.attachWindow({
         page,
         name: `objective-mission-chat-${view}-${props.name}.png`,
+        testInfo,
+      });
+      await page
+        .getByRole('list', { name: 'Transcript' })
+        .evaluate((list) => (list.scrollTop = 0));
+      await ScreenShot.attachWindow({
+        page,
+        name: `objective-mission-chat-top-${view}-${props.name}.png`,
+        testInfo,
+      });
+
+      await page.goto(`/tasks/${chatThreadId}`);
+      await expect(
+        page.getByRole('list', { name: 'Transcript' }),
+      ).toContainText('the batching guide');
+      await ScreenShot.attachWindow({
+        page,
+        name: `task-chat-stream-${view}-${props.name}.png`,
         testInfo,
       });
     }

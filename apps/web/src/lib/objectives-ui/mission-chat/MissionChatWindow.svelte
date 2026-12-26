@@ -1,5 +1,6 @@
 <script lang="ts">
   import TaskChat from '#lib/tasks-ui/TaskChat.svelte';
+  import type { ChatSpeaker } from '#lib/tasks/chat/stream/chat-speakers.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
   import { TaskStateView } from '#lib/tasks/task-state-view.ts';
   import type { TaskChatState } from '#lib/server/tasks/task-chat-reader.ts';
@@ -10,12 +11,14 @@
     chat,
     transcriptFailed,
     viewerId,
+    speaker,
   }: {
     task: TaskChatState | null;
     /** The page's state of the chat, `null` until its transcript is read. */
     chat: TaskChatSvelte | null;
     transcriptFailed: boolean;
     viewerId: string | null;
+    speaker: ChatSpeaker;
   } = $props();
 
   let chatState = $derived(
@@ -32,10 +35,10 @@
       {chat}
       layout="window"
       {viewerId}
+      {speaker}
       ended={chatState === 'done' ||
         chatState === 'failed' ||
         chatState === 'cancelled'}
-      paused={chatState === 'resumable'}
     />
   {/key}
 {:else if task?.status !== 'failed' && !transcriptFailed}
