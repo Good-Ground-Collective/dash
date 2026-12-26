@@ -1,7 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type {
   Database,
   Transaction,
@@ -23,7 +22,7 @@ export interface BenchSlotUsage {
 
 export interface BenchSlotRepository {
   /**
-   * The slots the bench's owner chose, or the default, and the summed weight of the tasks the bench
+   * The slots chosen for the bench, or the default, and the summed weight of the tasks the bench
    * holds. Pass `transaction` to read inside it.
    */
   usage(benchId: string, transaction?: Transaction): Promise<BenchSlotUsage>;
@@ -44,16 +43,6 @@ export class DrizzleBenchSlotRepository implements BenchSlotRepository {
     const [chosen] = await reader
       .select({ maxSlots: taskBenchSettingsTable.maxSlots })
       .from(taskBenchSettingsTable)
-      .innerJoin(
-        serviceProfileTable,
-        and(
-          eq(serviceProfileTable.principalId, taskBenchSettingsTable.benchId),
-          eq(
-            serviceProfileTable.ownerUserId,
-            taskBenchSettingsTable.ownerUserId,
-          ),
-        ),
-      )
       .where(eq(taskBenchSettingsTable.benchId, benchId));
     const [held] = await reader
       .select({

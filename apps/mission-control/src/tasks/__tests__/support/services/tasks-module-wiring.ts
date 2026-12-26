@@ -174,6 +174,7 @@ export class TasksModuleWiring {
       }),
       capabilities: props.capabilities,
       agents: props.agents,
+      workspaces: accounts.workspaces,
     });
   }
 }

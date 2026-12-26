@@ -17,7 +17,7 @@ import {
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * One row per question the owner asked, holding every run made to answer it. A thread is `open` until the owner marks it `answered`, and a follow-up reopens it. It may be linked to an initiative or epic and to a repository. It belongs to `workspace_id`; `owner_user_id` is who started it. It is deleted with its workspace. Colleagues write in it too, so deleting a person who started work there is refused.
+ * One row per question a person asked, holding every run made to answer it. `owner_user_id` is who started it, and any member of its workspace may follow it up or mark it `answered`. A thread is `open` until then, and a follow-up reopens it. It may be linked to an initiative or epic and to a repository. It belongs to `workspace_id`, and is deleted with its workspace. Colleagues write in it too, so deleting a person who started work there is refused.
  */
 export const researchThreadTable = pgTable(
   'research_thread',

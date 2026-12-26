@@ -160,6 +160,7 @@ beforeEach(async () => {
       tasks: world.tasks,
       controls: world.missionRunControls,
       chatTasks: world.chatTasks,
+      workspaces: world.workspaces,
       announcements: new ThreadedTaskAnnouncements({
         threads: world.threads,
         changes,

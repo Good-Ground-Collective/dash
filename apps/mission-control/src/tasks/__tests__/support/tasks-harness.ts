@@ -19,6 +19,7 @@ import { MissionModuleWiring } from '#src/tasks/__tests__/support/missions/missi
 import { TasksModuleWiring } from '#src/tasks/__tests__/support/services/tasks-module-wiring.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { taskImageStoredSchema } from '#src/tasks/images/contracts/task-image-routes.ts';
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
@@ -284,8 +285,8 @@ export class TasksHarness {
   ): Promise<TasksHarness> {
     const accounts = new ServiceAccountHarness();
     const benchOwners = new Map<string, string>();
-    const { workspaces } = accounts;
-    const world = new InMemoryTaskWorld({ benchOwners, workspaces });
+    const people = new Map<string, string>();
+    const world = new InMemoryTaskWorld({ benchOwners, people, ...accounts });
     const records = new InMemoryBenchRecords();
     const questions = new InMemoryAgentQuestions();
     const agents = new InMemoryTaskAgents();
@@ -332,8 +333,7 @@ export class TasksHarness {
       published,
       liveEvents,
       app,
-      cookie: await accounts.signIn(),
-      otherCookie: await accounts.signIn({ email: 'grace@example.com' }),
+      ...(await HarnessPeople.signIn({ accounts, people })),
     });
   }
 }

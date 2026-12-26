@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, it } from 'vitest';
 
-import { TaskFixtures } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  TaskFixtures,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
@@ -28,7 +31,8 @@ export class ChatMessageCases {
       const chat = await ChatMessageCases.chat(world());
       const other = await ChatMessageCases.chat(world());
       const first = (
-        await world().chatMessages.recordOwnerMessage({
+        await world().chatMessages.recordMessage({
+          authorUserId: taskIds.ada,
           taskId: chat.id,
           text: 'One',
           imageIds: [],
@@ -37,7 +41,8 @@ export class ChatMessageCases {
         })
       ).message;
       const second = (
-        await world().chatMessages.recordOwnerMessage({
+        await world().chatMessages.recordMessage({
+          authorUserId: taskIds.ada,
           taskId: chat.id,
           text: 'Two',
           imageIds: ['image-1'],
@@ -92,7 +97,8 @@ export class ChatMessageCases {
         now: TaskFixtures.after(1),
       });
 
-      const recorded = await world().chatMessages.recordOwnerMessage({
+      const recorded = await world().chatMessages.recordMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: ['image-1'],
@@ -121,7 +127,8 @@ export class ChatMessageCases {
     world: TaskWorld,
     props: { taskId: string; text: string; sendNow: boolean },
   ) {
-    const recorded = await world.chatMessages.recordOwnerMessage({
+    const recorded = await world.chatMessages.recordMessage({
+      authorUserId: taskIds.ada,
       ...props,
       imageIds: [],
       now: TaskFixtures.after(1),

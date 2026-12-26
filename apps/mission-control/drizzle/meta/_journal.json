@@ -890,6 +890,20 @@
       "when": 1798254615432,
       "tag": "0129_needs_you_item_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798255955497,
+      "tag": "0130_member_task_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798257967912,
+      "tag": "0131_restrict_shared_work_owners",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { TaskBenchNotPairedForTasksError } from '#src/tasks/errors.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const ada = taskIds.ada;
-const requester = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
+const requester = { userId: ada, workspaceId: foundingWorkspaceId };
 const untouched = { ...defaultTaskBenchLimits, maxSlots: 2 };
 const chosen = {
   taskTimeLimitMinutes: 90,
@@ -17,7 +17,7 @@ const chosen = {
 };
 
 describe('StoredOwnedTaskSettings read', () => {
-  it('answers the defaults for each owned bench, and the chosen limits once saved', async () => {
+  it('answers the defaults for each bench of the workspace, and the chosen limits once saved', async () => {
     const services = new TaskServicesWorld();
 
     expect(await services.settings.read(requester)).toEqual({
@@ -25,6 +25,7 @@ describe('StoredOwnedTaskSettings read', () => {
       benches: [
         { benchId: taskIds.deskBench, ...untouched },
         { benchId: taskIds.spareBench, ...untouched },
+        { benchId: taskIds.graceBench, ...untouched },
       ],
     });
 
@@ -39,6 +40,7 @@ describe('StoredOwnedTaskSettings read', () => {
       benches: [
         { benchId: taskIds.deskBench, ...untouched },
         { benchId: taskIds.spareBench, ...chosen, maxSlots: 2 },
+        { benchId: taskIds.graceBench, ...untouched },
       ],
     });
   });
@@ -61,8 +63,10 @@ describe('StoredOwnedTaskSettings save', () => {
     expect(cleared.defaultBenchId).toBeNull();
   });
 
-  it('answers "bench not found" and stores nothing for a foreign bench, as the default or among the limits', async () => {
-    const services = new TaskServicesWorld();
+  it('answers "bench not found" and stores nothing for a bench of another workspace, as the default or among the limits', async () => {
+    const services = new TaskServicesWorld({
+      benchesElsewhere: new Set([taskIds.graceBench]),
+    });
     await services.settings.save({
       ...requester,
       defaultBenchId: taskIds.deskBench,

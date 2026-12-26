@@ -15,14 +15,14 @@ const drizzleTaskLimitRepositoryPropsSchema = z.object({
 });
 
 /**
- * The tasks that ran past what their bench's owner allows. A bench whose owner chose no limits is held to the defaults.
+ * The tasks that ran past what their bench allows, whoever started them. A bench with no chosen limits is held to the defaults.
  */
 export interface TaskLimitRepository {
   /** The held research tasks that started more than their bench's task time limit and one lease before `now`. */
   overTime(now: Date): Promise<Task[]>;
   /**
    * The `running` chats whose bench last reported progress for them more than the bench's silence
-   * limit before `now`. A chat waiting on the owner is never listed, and neither is a mission.
+   * limit before `now`. A chat waiting on a person is never listed, and neither is a mission.
    */
   silent(now: Date): Promise<Task[]>;
 }
@@ -44,7 +44,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
       .from(taskTable)
       .leftJoin(
         taskBenchSettingsTable,
-        DrizzleTaskLimitRepository.ownBenchSettingsJoin(),
+        DrizzleTaskLimitRepository.benchSettingsJoin(),
       )
       .where(
         and(
@@ -67,7 +67,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
       .from(taskTable)
       .leftJoin(
         taskBenchSettingsTable,
-        DrizzleTaskLimitRepository.ownBenchSettingsJoin(),
+        DrizzleTaskLimitRepository.benchSettingsJoin(),
       )
       .where(
         and(
@@ -81,11 +81,8 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
     return rows.map((row) => TaskRows.task(row.task));
   }
 
-  private static ownBenchSettingsJoin() {
-    return and(
-      eq(taskBenchSettingsTable.ownerUserId, taskTable.ownerUserId),
-      eq(taskBenchSettingsTable.benchId, taskTable.serviceProfileId),
-    );
+  private static benchSettingsJoin() {
+    return eq(taskBenchSettingsTable.benchId, taskTable.serviceProfileId);
   }
 
   /** The bench's chosen limit as an interval, or the default when the bench has no row. */

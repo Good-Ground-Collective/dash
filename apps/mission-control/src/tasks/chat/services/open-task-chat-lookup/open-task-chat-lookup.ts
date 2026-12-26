@@ -8,41 +8,44 @@ import {
   TaskNotChatError,
   TaskNotFoundError,
 } from '#src/tasks/errors.ts';
-import { StartedWork } from '#src/tasks/services/started-work/started-work.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import {
+  RepositoryStoppableTaskLookup,
+  type StoppableTaskLookup,
+} from '#src/tasks/services/stoppable-task-lookup/stoppable-task-lookup.ts';
+import type { SignedInViewer } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const repositoryOpenTaskChatLookupPropsSchema = z.object({
   tasks: z.custom<Pick<TaskRepository, 'find' | 'findStartedBy'>>(),
 });
 
 export interface OpenTaskChatLookup {
-  /** The person's chat in the workspace that can still be talked to. Rejects with `TaskNotFoundError` for a task that is not the person's there, with `TaskNotChatError` for one that is not a chat, and with `TaskAlreadyEndedError` for a chat that ended. */
+  /** The workspace's chat that can still be talked to, whoever started it. Rejects with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, and with `TaskAlreadyEndedError` for a chat that ended. */
   find(props: TaskRequester & { taskId: string }): Promise<Task>;
-  /** As `find`, in whichever workspace the chat is. Only for a person stopping their own work. */
-  findStartedBy(props: { ownerUserId: string; taskId: string }): Promise<Task>;
+  /** As `find`, over the tasks `StoppableTaskLookup` gives the person. Only for stopping work. */
+  findStoppable(props: SignedInViewer & { taskId: string }): Promise<Task>;
 }
 
 /** Finds the chats a person can still send to, so every way of sending to a chat refuses the same tasks for the same reasons. */
 export class RepositoryOpenTaskChatLookup implements OpenTaskChatLookup {
-  private readonly tasks: Pick<TaskRepository, 'find' | 'findStartedBy'>;
+  private readonly tasks: Pick<TaskRepository, 'find'>;
+  private readonly stoppable: StoppableTaskLookup;
 
   constructor(props: z.input<typeof repositoryOpenTaskChatLookupPropsSchema>) {
-    this.tasks = repositoryOpenTaskChatLookupPropsSchema.parse(props).tasks;
+    const parsed = repositoryOpenTaskChatLookupPropsSchema.parse(props);
+    this.tasks = parsed.tasks;
+    this.stoppable = new RepositoryStoppableTaskLookup(parsed);
   }
 
   async find(props: TaskRequester & { taskId: string }): Promise<Task> {
-    const task = StartedWork.by(
-      props.ownerUserId,
-      await this.tasks.find(props),
-    );
+    const task = await this.tasks.find(props);
     return RepositoryOpenTaskChatLookup.openChat(task, props.taskId);
   }
 
-  async findStartedBy(props: {
-    ownerUserId: string;
-    taskId: string;
-  }): Promise<Task> {
-    const task = await this.tasks.findStartedBy(props);
+  async findStoppable(
+    props: SignedInViewer & { taskId: string },
+  ): Promise<Task> {
+    const task = await this.stoppable.find(props);
     return RepositoryOpenTaskChatLookup.openChat(task, props.taskId);
   }
 

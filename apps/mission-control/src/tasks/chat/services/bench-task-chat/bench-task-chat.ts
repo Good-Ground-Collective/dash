@@ -42,7 +42,7 @@ export interface ServedChat {
 
 export interface BenchTaskChat {
   /**
-   * The owner's messages the bench has not acknowledged, in order and only those to be read at once
+   * The messages the bench has not acknowledged, in order and only those to be read at once
    * when `take` is `urgent`, each marked as served, whether the owner asked the chat to stop what
    * it is doing, and the pause, resume or stop of a mission, under either `take`. The interrupt and
    * the control are told once; the messages are told again until acknowledged.
@@ -60,7 +60,7 @@ export interface BenchTaskChat {
   publishDelta(props: ChatClaim & { text: string }): Promise<void>;
 }
 
-/** The bench's side of a chat. Every call is fenced by the claim id, so a bench whose claim lapsed cannot read the owner's messages or write to the transcript. */
+/** The bench's side of a chat. Every call is fenced by the claim id, so a bench whose claim lapsed cannot read the chat's messages or write to the transcript. */
 export class FencedBenchTaskChat implements BenchTaskChat {
   private readonly tasks: Pick<TaskRepository, 'held'>;
   private readonly chatTasks: Pick<ChatTaskRepository, 'takeInterrupt'>;

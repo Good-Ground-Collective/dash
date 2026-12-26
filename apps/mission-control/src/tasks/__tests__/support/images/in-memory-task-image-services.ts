@@ -30,6 +30,7 @@ export class InMemoryTaskImageServices {
       tasks,
       images,
       store: this.store,
+      workspaces: world.workspaces,
     });
     this.bench = new FencedBenchTaskImages({
       tasks,

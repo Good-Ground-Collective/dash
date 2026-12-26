@@ -106,7 +106,7 @@ const tasksModulePropsSchema = z.object({
 });
 
 /**
- * Research tasks: questions a person queues to one of their own benches, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Only the person who paired a bench may queue to it, from that bench's workspace, and only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while the owner talks to it: the owner's messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches only the owner's open page. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the owner's next message. The owner may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. Work whose starter left its workspace is stopped as they leave, and again by the sweep. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
+ * Research tasks: questions a person queues to a bench of their workspace, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Any member of the workspace may queue to any of its benches, and may read, follow up, retry and stop any of its tasks; a run draws on the Claude token of whoever started the work. Only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while members talk to it: their messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches the open pages of the workspace's members. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the next message. A member may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. Work whose starter left its workspace is stopped as they leave, and again by the sweep. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
  */
 export class TasksModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -150,12 +150,12 @@ export class TasksModule implements HttpModule, WorkflowModule {
 
   /**
    * Wires the module from what the composition root already holds. Tasks are stored in `database`,
-   * benches are read from their service accounts and call with keys `auth` checks, owners are known
-   * by `auth`'s identity, `workspaces` says which workspace they are acting in, `liveEvents` carries task changes to the web client, `agents` reads the
-   * agent a task runs as, `tokenSelection` picks the Claude token its run draws on,
-   * `runCredentialIssuer` hands the bench holding a run what it works with, `tokenRunReports` takes
-   * what the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and
-   * images are kept in `store`, which is null while artifact storage is not configured.
+   * benches are read from their service accounts and call with keys `auth` checks, people are known
+   * by `auth`'s identity, `workspaces` says which workspace they are in and whether a starter is
+   * still a member, `liveEvents` carries changes to the web client, `agents` reads the agent a task
+   * runs as, `tokenSelection` picks its Claude token, `runCredentialIssuer` arms the bench holding
+   * a run, `tokenRunReports` takes what the run reports, `sessionQuestions` closes the prompts of an
+   * ended task, and images are kept in `store`, null while artifact storage is not configured.
    */
   static on(props: {
     database: Database;
@@ -175,7 +175,9 @@ export class TasksModule implements HttpModule, WorkflowModule {
       TasksModule.repositoriesOn(props);
     const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
-    changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
+    changes.listen(
+      new TaskQuestionCloser({ questions: sessionQuestions, principals }),
+    );
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const { images, chat } = TasksModule.conversationsOn({
       ...props,
@@ -224,6 +226,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     principals: DrizzleServicePrincipalRepository;
     tasks: DrizzleTaskRepository;
     announcements: ThreadedTaskAnnouncements;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }) {
     const images = DrizzleTaskImagesModule.on(props);
     const chat = DrizzleTaskChatModule.on({ ...props, images: images.images });
@@ -247,6 +250,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
   }
 
   private static benchSideOn(props: {
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
     tasks: DrizzleTaskRepository;
     benchSettings: DrizzleTaskBenchSettingsRepository;
@@ -307,19 +311,15 @@ export class TasksModule implements HttpModule, WorkflowModule {
     announcements: ThreadedTaskAnnouncements;
     capabilities: BenchCapabilities;
     agents: AgentProfileLookup;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): TaskQueue {
     return new OwnedTaskQueue({
-      benches: props.benches,
-      threads: props.threads,
-      tasks: props.tasks,
-      announcements: props.announcements,
+      ...props,
       objectives: new StoredObjectiveLinks({
         objectives: new DrizzleObjectiveLinkReader({
           database: props.database,
         }),
       }),
-      capabilities: props.capabilities,
-      agents: props.agents,
     });
   }
 }

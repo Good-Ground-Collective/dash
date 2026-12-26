@@ -6,7 +6,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import { taskParamsSchema } from '#src/tasks/contracts/task-routes.ts';
 import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
-import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
+import { TaskViewer } from '#src/tasks/exposures/task-routes/task-viewer.ts';
 import type { MissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
@@ -17,23 +17,24 @@ const missionRunControlRoutesPropsSchema = z.object({
 });
 
 /**
- * `POST /api/tasks/:taskId/pause`, `/resume` and `/stop`, for the signed-in owner of a mission.
+ * `POST /api/tasks/:taskId/pause`, `/resume` and `/stop`, for a member of a mission's workspace.
  * Each answers 202: a mission on a bench takes the control up when its bench next reads its
- * messages. It answers 404 for a task that is not the person's, and 409 for one that runs no
- * mission or has ended. Pause and resume are also scoped to their active workspace, so a task of
- * another one answers 404, and a person with no active workspace gets 409. A stop is scoped to the
- * person alone, so they can always stop their own work. A pause or resume of a mission already
- * asked to stop answers 202 and records nothing.
+ * messages. It answers 404 for a task the person can't reach, and 409 for one that runs no mission
+ * or has ended. Pause and resume are scoped to their active workspace, so a task of another one
+ * answers 404, and a person with no active workspace gets 409. A stop also reaches a mission the
+ * person started, from any workspace and with none, so they can always stop their own work. A pause
+ * or resume of a mission already asked to stop answers 202 and records nothing. A resume by someone
+ * else after the starter left the workspace answers 409 `TASK_STARTER_LEFT`.
  */
 export class MissionRunControlRoutes {
   private readonly controls: MissionRunControls;
-  private readonly owner: TaskOwner;
+  private readonly viewer: TaskViewer;
   private readonly member: TaskMember;
 
   constructor(props: z.input<typeof missionRunControlRoutesPropsSchema>) {
     const parsed = missionRunControlRoutesPropsSchema.parse(props);
     this.controls = parsed.controls;
-    this.owner = new TaskOwner({ identity: parsed.identity });
+    this.viewer = new TaskViewer(parsed);
     this.member = new TaskMember(parsed);
   }
 
@@ -48,7 +49,7 @@ export class MissionRunControlRoutes {
     }
     this.route(app, 'stop', async (request, taskId) =>
       this.controls.stop({
-        ownerUserId: await this.owner.of(request),
+        ...(await this.viewer.of(request)),
         taskId,
       }),
     );

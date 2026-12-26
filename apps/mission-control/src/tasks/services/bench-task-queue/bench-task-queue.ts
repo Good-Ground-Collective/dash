@@ -160,10 +160,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     const message = TaskAssignment.message({
       task: result.task,
       earlier: EarlierTurns.before({ task: result.task, thread }),
-      limits: await this.benchSettings.get(
-        result.task.ownerUserId,
-        props.benchId,
-      ),
+      limits: await this.benchSettings.get(props.benchId),
       now,
     });
     await this.announcements.announce({ task: result.task, now });

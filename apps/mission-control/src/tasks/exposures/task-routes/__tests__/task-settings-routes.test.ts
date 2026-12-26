@@ -1,3 +1,5 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
@@ -42,16 +44,16 @@ describe('/api/tasks/settings', () => {
     expect(cleared.body).toMatchObject({ defaultBenchId: null });
   });
 
-  it("answers 404 for a bench that is not the caller's", async () => {
-    const graceBench = await harness.pairBench({
-      benchId: 'grace-desk',
-      cookie: harness.otherCookie,
-    });
+  it('answers 404 for a bench of another workspace', async () => {
+    const theirBench = await HarnessPeople.pairOutsiderBench(
+      harness,
+      'eve-desk',
+    );
 
     const refused = await harness.request({
       method: 'PUT',
       url: '/api/tasks/settings',
-      payload: { defaultBenchId: graceBench },
+      payload: { defaultBenchId: theirBench },
     });
 
     expect(refused.statusCode).toBe(404);
@@ -59,12 +61,9 @@ describe('/api/tasks/settings', () => {
 });
 
 describe('/api/tasks/settings bench limits', () => {
-  it('reads thirty, sixty and fifteen minutes for each of the caller’s benches until they choose', async () => {
+  it('reads thirty, sixty and fifteen minutes for each of the workspace’s benches until someone chooses', async () => {
     const spareId = await harness.pairBench({ benchId: 'spare' });
-    await harness.pairBench({
-      benchId: 'grace-desk',
-      cookie: harness.otherCookie,
-    });
+    await HarnessPeople.pairOutsiderBench(harness, 'eve-desk');
 
     const answer = await harness.request({
       method: 'GET',
@@ -166,11 +165,11 @@ describe('/api/tasks/settings refused limits', () => {
     });
   });
 
-  it("answers 404 and saves nothing for another person's bench in the limits", async () => {
-    const graceBench = await harness.pairBench({
-      benchId: 'grace-desk',
-      cookie: harness.otherCookie,
-    });
+  it('answers 404 and saves nothing for a bench of another workspace in the limits', async () => {
+    const theirBench = await HarnessPeople.pairOutsiderBench(
+      harness,
+      'eve-desk',
+    );
 
     const refused = await harness.request({
       method: 'PUT',
@@ -179,7 +178,7 @@ describe('/api/tasks/settings refused limits', () => {
         defaultBenchId: null,
         benches: [
           { benchId: deskId, ...defaultLimits, taskTimeLimitMinutes: 99 },
-          { benchId: graceBench, ...defaultLimits },
+          { benchId: theirBench, ...defaultLimits },
         ],
       },
     });
@@ -221,12 +220,9 @@ describe('/api/tasks/settings refused slots', () => {
 });
 
 describe('GET /api/tasks/benches', () => {
-  it("lists only the caller's benches with presence, permission and readiness", async () => {
+  it("lists only the workspace's benches with presence, permission and readiness", async () => {
     const bare = await harness.pairBench({ benchId: 'bare', tasks: false });
-    await harness.pairBench({
-      benchId: 'grace-desk',
-      cookie: harness.otherCookie,
-    });
+    await HarnessPeople.pairOutsiderBench(harness, 'eve-desk');
     await harness.report({
       benchPrincipalId: deskId,
       payload: { tasks: { ready: false, reason: 'Node is missing' } },
@@ -298,11 +294,16 @@ describe('GET /api/tasks/benches readiness', () => {
 
 describe('GET /api/tasks/benches slots', () => {
   it('reads the chosen slots and the weight the bench holds', async () => {
-    await harness.world.benchSettings.put(harness.ownerId(), deskId, {
-      taskTimeLimitMinutes: 30,
-      chatSilenceLimitMinutes: 60,
-      chatIdleTimeoutMinutes: 15,
-      maxSlots: 5,
+    await harness.world.benchSettings.put({
+      updatedBy: harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+      benchId: deskId,
+      settings: {
+        taskTimeLimitMinutes: 30,
+        chatSilenceLimitMinutes: 60,
+        chatIdleTimeoutMinutes: 15,
+        maxSlots: 5,
+      },
     });
     const { taskId } = await harness.startedTask({
       question: 'Which queue suits a long run?',

@@ -53,6 +53,7 @@ export class InMemoryChatServices {
         questions: parsed.questions ?? { listOpenForSession: async () => [] },
       }),
       images: parsed.images,
+      workspaces: world.workspaces,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,

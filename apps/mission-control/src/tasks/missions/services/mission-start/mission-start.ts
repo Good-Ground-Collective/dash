@@ -102,7 +102,7 @@ export class StoredMissionStart implements MissionStart {
       claudeTokenId !== undefined &&
       !(await this.props.tokenLoans.isLent({
         agentProfileId: agentId,
-        starterUserId: request.ownerUserId,
+        starterUserId: request.userId,
         claudeTokenId,
       }))
     ) {
@@ -152,11 +152,11 @@ export class StoredMissionStart implements MissionStart {
     now: Date;
   }): NewMission {
     const { request, objective, mission, route, now } = props;
-    const { ownerUserId, workspaceId, claudeTokenId } = request;
+    const { userId, workspaceId, claudeTokenId } = request;
     return {
       thread: {
         workspaceId,
-        ownerUserId,
+        ownerUserId: userId,
         title: MissionPrompt.title(mission),
         scopeKind: objective.scopeKind,
         scopeId: objective.scopeId,
@@ -167,7 +167,7 @@ export class StoredMissionStart implements MissionStart {
         workspaceId,
         parentTaskId: null,
         origin: 'new',
-        ownerUserId,
+        ownerUserId: userId,
         benchId: route.bench.id,
         benchName: route.bench.name,
         agentId: route.agentId,

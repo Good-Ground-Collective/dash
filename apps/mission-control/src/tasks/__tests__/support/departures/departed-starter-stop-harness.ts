@@ -12,6 +12,7 @@ import { DrizzleDepartedStarterTaskRepository } from '#src/tasks/repositories/de
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 import { StoredDepartedStarterStop } from '#src/tasks/services/departed-starter-stop/departed-starter-stop.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 /** The stop over a database of its own, reset before each case. */
 export class DepartedStarterStopHarness {
@@ -49,6 +50,9 @@ export class DepartedStarterStopHarness {
         tasks: store.tasks,
         controls: store.missionRunControls,
         chatTasks: store.chatTasks,
+        workspaces: new DrizzleWorkspaceRepository({
+          database: store.database,
+        }),
         announcements,
       }),
       announcements,

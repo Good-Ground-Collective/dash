@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   afterAll,
   afterEach,
@@ -101,24 +102,24 @@ describe('the live events of the task routes', () => {
     await harness.stop();
   });
 
-  it('tells Ada, and not Grace, of a new task and of her thread being answered', async () => {
+  it('tells the task’s workspace of a new task and of its thread being answered', async () => {
     const { threadId, taskId } = await harness.startedTask({
       question: 'Which queue?',
       benchId: deskId,
     });
-    const ada = { kind: 'person', userId: harness.ownerId() };
+    const audience = { kind: 'workspace', workspaceId: foundingWorkspaceId };
 
     expect(harness.eventsOf('task.updated')).toEqual([
       {
         type: 'task.updated',
-        audience: ada,
+        audience,
         data: { taskId, threadId, state: 'queued' },
       },
     ]);
     expect(harness.eventsOf('task.thread-updated')).toEqual([
       {
         type: 'task.thread-updated',
-        audience: ada,
+        audience,
         data: { threadId, status: 'open', objectiveId: null },
       },
     ]);
@@ -130,15 +131,11 @@ describe('the live events of the task routes', () => {
 
     expect(harness.eventsOf('task.thread-updated')).toContainEqual({
       type: 'task.thread-updated',
-      audience: ada,
+      audience,
       data: { threadId, status: 'answered', objectiveId: null },
     });
     expect(
-      harness.published.filter(
-        (event) =>
-          event.audience.kind === 'person' &&
-          event.audience.userId === harness.otherId(),
-      ),
+      harness.published.filter((event) => event.audience.kind === 'person'),
     ).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 
 const unknownId = '00000000-0000-4000-8000-00000000dead';
@@ -69,13 +70,18 @@ describe('POST /api/tasks', () => {
     expect(answer.body).toMatchObject({ code: 'TASK_BENCH_NOT_PAIRED' });
   });
 
-  it("answers 404 for another person's bench, and 401 without a sign-in", async () => {
-    const graceBench = await harness.pairBench({
-      benchId: 'grace-desk',
-      cookie: harness.otherCookie,
+  it('answers 404 for a bench of another workspace, and 401 without a sign-in', async () => {
+    const outsider = await HarnessPeople.outsider(harness);
+    const theirBench = await harness.pairBench({
+      benchId: 'eve-desk',
+      cookie: outsider.cookie,
+    });
+    await harness.world.moveBench({
+      benchId: theirBench,
+      workspaceId: outsider.workspaceId,
     });
 
-    const foreign = await harness.createTask({ question, benchId: graceBench });
+    const foreign = await harness.createTask({ question, benchId: theirBench });
     const anonymous = await harness.createTask({ question, cookie: null });
 
     expect(foreign.statusCode).toBe(404);
@@ -112,18 +118,19 @@ describe('GET /api/tasks/threads', () => {
     });
   });
 
-  it("shows only the caller's threads and answers 404 for another person's", async () => {
+  it('shows none of its threads to another workspace and answers 404 for one', async () => {
+    const { cookie } = await HarnessPeople.outsider(harness);
     const mine = await harness.startedTask({ question, benchId: deskId });
 
     const theirs = await harness.request({
       method: 'GET',
       url: `/api/tasks/threads/${mine.threadId}`,
-      cookie: harness.otherCookie,
+      cookie,
     });
     const list = await harness.request({
       method: 'GET',
       url: '/api/tasks/threads',
-      cookie: harness.otherCookie,
+      cookie,
     });
 
     expect(theirs.statusCode).toBe(404);
@@ -160,7 +167,8 @@ describe('POST /api/tasks/threads/:threadId/follow-ups', () => {
     });
   });
 
-  it("answers 404 to another person's thread for a follow-up and for marking answered", async () => {
+  it('answers 404 to another workspace for a follow-up and for marking answered', async () => {
+    const { cookie } = await HarnessPeople.outsider(harness);
     const { threadId } = await harness.startedTask({
       question,
       benchId: deskId,
@@ -171,7 +179,7 @@ describe('POST /api/tasks/threads/:threadId/follow-ups', () => {
         method: 'POST',
         url: `/api/tasks/threads/${threadId}/${action}`,
         payload: { question: 'And then?', benchId: deskId },
-        cookie: harness.otherCookie,
+        cookie,
       });
       expect(answer.statusCode, action).toBe(404);
     }
@@ -219,14 +227,15 @@ describe('the task routes', () => {
     });
   });
 
-  it("answers 404 to another person's task and an unknown one for cancel and retry", async () => {
+  it("answers 404 to another workspace's task and an unknown one for cancel and retry", async () => {
+    const outsider = await HarnessPeople.outsider(harness);
     const { taskId } = await harness.startedTask({
       question,
       benchId: deskId,
     });
 
     for (const [id, cookie] of [
-      [taskId, harness.otherCookie],
+      [taskId, outsider.cookie],
       [unknownId, harness.cookie],
     ] as const) {
       for (const action of ['cancel', 'retry']) {

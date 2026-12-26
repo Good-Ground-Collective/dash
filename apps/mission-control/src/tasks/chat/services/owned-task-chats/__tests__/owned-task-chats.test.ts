@@ -20,8 +20,8 @@ afterEach(() => {
 });
 
 const ada = taskIds.ada;
-const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
-const asGrace = { ...asAda, ownerUserId: taskIds.grace };
+const asAda = { userId: ada, workspaceId: foundingWorkspaceId };
+const elsewhere = { ...asAda, workspaceId: taskIds.otherWorkspace };
 
 describe('StoredOwnedTaskChats messages', () => {
   it('adds the owner’s line to the transcript, keeps a message for the bench and tells the owner', async () => {
@@ -63,13 +63,13 @@ describe('StoredOwnedTaskChats messages', () => {
     ]);
   });
 
-  it('answers not found for another person’s task and for none, and refuses a research task or an ended chat', async () => {
+  it('answers not found for another workspace’s task, and refuses a research task or an ended chat', async () => {
     const { task, claimId } = await services.chatClaimed();
     const research = await services.asked();
 
     await expect(
       services.chats.send({
-        ...asGrace,
+        ...elsewhere,
         taskId: task.id,
         text: 'Hi',
         imageIds: [],
@@ -121,12 +121,12 @@ describe('StoredOwnedTaskChats in another workspace', () => {
 describe('StoredOwnedTaskChats messages written while the chat changes state', () => {
   it('queues a chat again that became resumable after the owner’s message was read but before it was written', async () => {
     const { task, claimId } = await services.chatClaimed();
-    const record = services.world.chatMessages.recordOwnerMessage.bind(
+    const record = services.world.chatMessages.recordMessage.bind(
       services.world.chatMessages,
     );
     vi.spyOn(
       services.world.chatMessages,
-      'recordOwnerMessage',
+      'recordMessage',
     ).mockImplementationOnce(async (props) => {
       await services.benchQueue.update({
         benchId: taskIds.deskBench,
@@ -156,7 +156,8 @@ describe('StoredOwnedTaskChats interrupts', () => {
     const { task, claimId } = await services.chatClaimed();
 
     const interrupted = await services.chats.interrupt({
-      ownerUserId: ada,
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
     });
 
@@ -181,7 +182,8 @@ describe('StoredOwnedTaskChats interrupts', () => {
     });
 
     const idle = await services.chats.interrupt({
-      ownerUserId: ada,
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
     });
 
@@ -189,15 +191,23 @@ describe('StoredOwnedTaskChats interrupts', () => {
       state: 'resumable',
       interruptRequestedAt: null,
     });
-    await services.queue.cancel({ ownerUserId: ada, taskId: task.id });
+    await services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    });
     await expect(
-      services.chats.interrupt({ ownerUserId: ada, taskId: task.id }),
+      services.chats.interrupt({
+        userId: ada,
+        workspaceId: foundingWorkspaceId,
+        taskId: task.id,
+      }),
     ).rejects.toThrow(TaskAlreadyEndedError);
   });
 });
 
 describe('StoredOwnedTaskChats reads', () => {
-  it('pages the transcript for its owner only', async () => {
+  it('pages the transcript for its workspace only', async () => {
     const { task } = await services.chatClaimed();
     await services.said(task.id, 'One');
     await services.said(task.id, 'Two');
@@ -212,7 +222,7 @@ describe('StoredOwnedTaskChats reads', () => {
     expect(page.map((entry) => entry.text)).toEqual(['Two']);
     await expect(
       services.chats.transcript({
-        ...asGrace,
+        ...elsewhere,
         taskId: task.id,
         afterSeq: 0,
         limit: 10,

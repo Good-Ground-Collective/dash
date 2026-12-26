@@ -45,11 +45,11 @@ export class AgentTaskRouting implements TaskRouting {
       previousBenchId?: string | null | undefined;
     },
   ): Promise<TaskRoute> {
-    const { ownerUserId, workspaceId, agentId, benchId } = props;
+    const { userId, workspaceId, agentId, benchId } = props;
     const previous = props.previousBenchId ?? undefined;
     if (agentId === null) {
       const bench = await this.benches.choose({
-        ownerUserId,
+        userId,
         workspaceId,
         benchId: benchId ?? previous,
       });
@@ -58,7 +58,7 @@ export class AgentTaskRouting implements TaskRouting {
 
     const agent = await this.usableAgent({ workspaceId, agentId });
     const bench = await this.benches.choose({
-      ownerUserId,
+      userId,
       workspaceId,
       benchId: benchId ?? AgentTaskRouting.preferred({ agent, previous }),
     });

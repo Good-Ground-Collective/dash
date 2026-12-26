@@ -12,6 +12,7 @@ import {
   EndingTaskSweep,
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 /** Builds, on the database, the sweep that ends tasks nothing else will, and has the work of people who left its workspace stopped as they leave. */
@@ -22,6 +23,7 @@ export class DrizzleTaskSweepModule {
     announcements: ThreadedTaskAnnouncements;
     chat: Pick<TaskChatModule, 'chatTasks' | 'messages'>;
     principals: DrizzleServicePrincipalRepository;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
   }) {
     const { database, chat } = props;

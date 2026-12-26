@@ -29,7 +29,11 @@ export default [
     },
   },
   {
-    files: ['src/tasks/__tests__/bench-state-workspaces.integration.test.ts'],
+    files: [
+      'src/tasks/__tests__/bench-state-workspaces.integration.test.ts',
+      'src/tasks/__tests__/colleague-task-access.test.ts',
+      'src/tasks/__tests__/colleague-token-privacy.test.ts',
+    ],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },
