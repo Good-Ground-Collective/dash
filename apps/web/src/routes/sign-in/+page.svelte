@@ -9,6 +9,7 @@
   import { passkeyWording } from '#lib/auth/passkey-wording.ts';
   import AuthCard from '#lib/auth-ui/AuthCard.svelte';
   import KeyIcon from '#lib/auth-ui/KeyIcon.svelte';
+  import { workspaceQuery } from '#lib/workspaces/workspace-query.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -16,7 +17,13 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
 
+  /** A link naming a workspace opens as a full page load, since only that switches workspace. */
   const finish = async (): Promise<void> => {
+    const target = new URL(data.returnTo, window.location.origin);
+    if (workspaceQuery.requestedBy(target) !== null) {
+      window.location.assign(data.returnTo);
+      return;
+    }
     await goto(data.returnTo, { invalidateAll: true });
   };
 
