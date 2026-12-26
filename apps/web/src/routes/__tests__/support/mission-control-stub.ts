@@ -30,14 +30,13 @@ import { TimeZoneStub } from './time-zone/time-zone-stub.ts';
 import { WebAuthnOptions } from './webauthn-options.ts';
 
 /**
- * Stands in for Mission Control's `/api/auth` in the web e2e tests, which run without Postgres.
- * It speaks the same paths and error codes but trusts every WebAuthn response: the real checks
- * are Mission Control's own tests. `POST /__stub/reset` forgets everyone, `POST /__stub/sign-in`
- * signs a person straight in, and `POST /__stub/age-session` makes changes that need a fresh
- * sign-in answer `SESSION_NOT_FRESH` until the next passkey sign-in. Every other path belongs
- * to the stub named for it, such as `RecoveryStub`, `GithubStub`, `LiveStubs` (which also
- * answers `/summaries`), `ApiStubs` (`/api/push` and `/api/benches`), `JiraSitesStub` or
- * `ViewerPhotoStub` (`POST /__stub/viewer-photo?mode=` sets the viewer's photo).
+ * Stands in for Mission Control's `/api/auth` in the web e2e tests, which run without Postgres,
+ * with the same paths and error codes but trusting every WebAuthn response: the real checks are
+ * Mission Control's own tests. `POST /__stub/reset` forgets everyone, `/__stub/sign-in` signs a
+ * person in, and `/__stub/age-session` makes changes that need a fresh sign-in answer
+ * `SESSION_NOT_FRESH` until the next passkey sign-in. Every other path belongs to the stub named
+ * for it, such as `GithubStub`, `LiveStubs` (also `/summaries`), `ApiStubs` (`/api/push`,
+ * `/api/benches`) or `ViewerPhotoStub` (`POST /__stub/viewer-photo?mode=` sets the photo).
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -47,8 +46,11 @@ export class MissionControlStub {
   private sessionStale = false;
   private readonly appearance = new AppearanceStub();
   private readonly timeZone = new TimeZoneStub();
-  private readonly api = new ApiStubs({ live: () => this.live });
-  private readonly serviceAccounts = this.api.serviceAccounts;
+  private readonly api = new ApiStubs({
+    live: () => this.live,
+    account: () => this.person,
+    stale: () => this.sessionStale,
+  });
   private readonly deviceRegistry = new DeviceRegistryStub({
     stale: () => this.sessionStale,
   });
@@ -153,7 +155,7 @@ export class MissionControlStub {
   }): StubReply {
     const { path, session, body } = props;
     if (BenchPairingStub.serves(path)) {
-      return this.serviceAccounts.route(props);
+      return this.api.serviceAccounts.route(props);
     }
     switch (path) {
       case '/__stub/reset':
@@ -184,7 +186,7 @@ export class MissionControlStub {
       case '/sign-out':
         return this.signOut(session);
       case '/__stub/bench-pairings':
-        return this.serviceAccounts.route(props);
+        return this.api.serviceAccounts.route(props);
       case '/__stub/device-tokens':
         return this.deviceRegistry.seed(props) ?? this.fail(404, 'NOT_FOUND');
       default:
@@ -212,11 +214,11 @@ export class MissionControlStub {
       case '/service-accounts/list':
       case '/bench-pairing/claim':
       case '/bench-pairing/deny':
-        return this.serviceAccounts.route(props);
+        return this.api.serviceAccounts.route(props);
       default:
         return this.sessionStale
           ? this.fail(403, 'SESSION_NOT_FRESH')
-          : this.serviceAccounts.route(props);
+          : this.api.serviceAccounts.route(props);
     }
   }
 
@@ -229,7 +231,6 @@ export class MissionControlStub {
     this.appearance.reset();
     this.timeZone.reset();
     this.api.reset();
-    this.serviceAccounts.reset();
     this.recovery.reset();
     this.recoveryCodes.reset();
     this.deviceRegistry.reset();

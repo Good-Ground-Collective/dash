@@ -14,6 +14,7 @@
     type GithubGuestOutcome,
   } from '#lib/connections/github-guest-flow.ts';
   import { GithubFeedView } from '#lib/github-feed/feed-view.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let { connections }: { connections: readonly GithubFeedConnection[] } =
     $props();
@@ -21,6 +22,8 @@
   const flow = new GithubGuestFlow({
     guests: HttpGithubGuests.inBrowser({ baseUrl: API_BASE_URL }),
   });
+
+  const management = getConnectionManagement();
 
   let guests = $state<GithubGuest[] | null>(null);
   let organization = $state('');
@@ -88,14 +91,16 @@
 <section class="guests" aria-labelledby="github-guests-title">
   <header>
     <h3 id="github-guests-title">Guest access</h3>
-    <p class="muted">
-      For organizations you can’t install the app on. Add a classic personal
-      access token of yours, one per organization. Dash reads what you’re
-      involved in there (review requests, your pull requests, assigned issues
-      and their checks), the default-branch checks and workflow runs of the
-      repositories your watch rules cover, and posts the reviews you submit.
-      Dash keeps each token encrypted and never shows it again.
-    </p>
+    {#if management.allowed}
+      <p class="muted">
+        For organizations you can’t install the app on. Add a classic personal
+        access token of yours, one per organization. Dash reads what you’re
+        involved in there (review requests, your pull requests, assigned issues
+        and their checks), the default-branch checks and workflow runs of the
+        repositories your watch rules cover, and posts the reviews you submit.
+        Dash keeps each token encrypted and never shows it again.
+      </p>
+    {/if}
   </header>
 
   {#if guests === null}
@@ -126,24 +131,34 @@
             {#if expiryWarning !== null}
               <span class="problem expiry" data-expiry={expiryWarning.kind}>
                 {expiryWarning.message}
+                {#if management.allowed}
+                  {expiryWarning.remedy}
+                {/if}
               </span>
             {/if}
             {#if guest.token.fineGrained}
               <span class="problem" data-replace-token>
-                Replace with a classic token to see checks.
+                {#if management.allowed}
+                  Replace with a classic token to see checks.
+                {:else}
+                  Checks can’t be read with this token.
+                {/if}
                 {#if guest.reviewAccess !== 'granted'}
                   This token can’t post reviews either.
                 {/if}
               </span>
             {:else if guest.reviewAccess === 'missing'}
               <span class="problem" data-review-access-missing>
-                This token can’t post reviews. Check it has the repo scope and
-                is authorized for {guest.organization} single sign-on, then remove
-                it here and add it again.
+                This token can’t post reviews.
+                {#if management.allowed}
+                  Check it has the repo scope and is authorized for
+                  {guest.organization} single sign-on, then remove it here and add
+                  it again.
+                {/if}
               </span>
             {/if}
           </div>
-          {#if confirming === guest.id}
+          {#if management.allowed && confirming === guest.id}
             <div
               class="confirm"
               role="group"
@@ -173,7 +188,7 @@
                 Keep<span class="visually-hidden"> {guest.organization}</span>
               </button>
             </div>
-          {:else}
+          {:else if management.allowed}
             <button
               class="auth-button quiet"
               type="button"
@@ -192,83 +207,85 @@
     </ul>
   {/if}
 
-  <form
-    class="form"
-    aria-labelledby="github-guest-add-title"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void run(async () => flow.add({ organization, token }));
-    }}
-  >
-    <h4 id="github-guest-add-title">Add a token</h4>
-    <a
-      class="quiet-link"
-      href={githubClassicTokenPageUrl}
-      target="_blank"
-      rel="noreferrer"
+  {#if management.allowed}
+    <form
+      class="form"
+      aria-labelledby="github-guest-add-title"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void run(async () => flow.add({ organization, token }));
+      }}
     >
-      Create a classic token on GitHub<span class="visually-hidden">
-        (opens GitHub)
-      </span>
-    </a>
-    <ul class="scopes" aria-label="Scopes the token needs">
-      <li>
-        <code>repo</code>: reads private repositories, their pull requests and
-        their checks, and the checks and workflow runs on the default branch of
-        each repository a watch rule covers.
-      </li>
-      <li>
-        <code>read:org</code>: reads team membership, for review requests made
-        to your teams.
-      </li>
-    </ul>
-    <p class="detail">
-      If the organization uses single sign-on, authorize the token for it on
-      GitHub after creating it. Without that, Watched checks shows a repository
-      as “Can’t read” instead of passing.
-    </p>
+      <h4 id="github-guest-add-title">Add a token</h4>
+      <a
+        class="quiet-link"
+        href={githubClassicTokenPageUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        Create a classic token on GitHub<span class="visually-hidden">
+          (opens GitHub)
+        </span>
+      </a>
+      <ul class="scopes" aria-label="Scopes the token needs">
+        <li>
+          <code>repo</code>: reads private repositories, their pull requests and
+          their checks, and the checks and workflow runs on the default branch
+          of each repository a watch rule covers.
+        </li>
+        <li>
+          <code>read:org</code>: reads team membership, for review requests made
+          to your teams.
+        </li>
+      </ul>
+      <p class="detail">
+        If the organization uses single sign-on, authorize the token for it on
+        GitHub after creating it. Without that, Watched checks shows a
+        repository as “Can’t read” instead of passing.
+      </p>
 
-    <div class="auth-field">
-      <label for="github-guest-organization">Organization</label>
-      <input
-        id="github-guest-organization"
-        type="text"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        placeholder="acme-widgets"
-        aria-invalid={inputRefused}
-        aria-describedby="github-guest-organization-hint"
-        bind:value={organization}
-      />
-      <span class="hint" id="github-guest-organization-hint">
-        The name in github.com/&lt;name&gt;.
-      </span>
-    </div>
-    <div class="auth-field">
-      <label for="github-guest-token">Token</label>
-      <input
-        id="github-guest-token"
-        type="password"
-        class="mono"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        aria-invalid={inputRefused}
-        aria-describedby="github-guest-token-hint"
-        bind:value={token}
-      />
-      <span class="hint" id="github-guest-token-hint">
-        A classic token with only the repo and read:org scopes, from an account
-        that is a member of the organization.
-      </span>
-    </div>
-    <div class="actions">
-      <button class="auth-button" type="submit" disabled={busy || !mounted}>
-        Add token
-      </button>
-    </div>
-  </form>
+      <div class="auth-field">
+        <label for="github-guest-organization">Organization</label>
+        <input
+          id="github-guest-organization"
+          type="text"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="acme-widgets"
+          aria-invalid={inputRefused}
+          aria-describedby="github-guest-organization-hint"
+          bind:value={organization}
+        />
+        <span class="hint" id="github-guest-organization-hint">
+          The name in github.com/&lt;name&gt;.
+        </span>
+      </div>
+      <div class="auth-field">
+        <label for="github-guest-token">Token</label>
+        <input
+          id="github-guest-token"
+          type="password"
+          class="mono"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-invalid={inputRefused}
+          aria-describedby="github-guest-token-hint"
+          bind:value={token}
+        />
+        <span class="hint" id="github-guest-token-hint">
+          A classic token with only the repo and read:org scopes, from an
+          account that is a member of the organization.
+        </span>
+      </div>
+      <div class="actions">
+        <button class="auth-button" type="submit" disabled={busy || !mounted}>
+          Add token
+        </button>
+      </div>
+    </form>
+  {/if}
 
   <div role="alert" class="region">
     {#if problem !== null}

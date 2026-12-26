@@ -15,7 +15,7 @@ describe('settingsGroups', () => {
       ]),
     ).toEqual([
       ['Account', ['Profile', 'Security']],
-      ['Workspace', ['Invites']],
+      ['Workspace', ['General', 'Members', 'Invites']],
       [
         'GitHub',
         ['Connections', 'Watched checks', 'Review bots', 'Ticket links'],
@@ -80,6 +80,15 @@ describe('SettingsSections', () => {
     expect(SettingsSections.current('/elsewhere')).toBeUndefined();
   });
 
+  it.each([
+    ['/settings/workspace', 'General'],
+    ['/settings/workspace/new', 'General'],
+    ['/settings/workspace/members', 'Members'],
+    ['/settings/workspace/invites', 'Invites'],
+  ])('puts %s under %s', (pathname, label) => {
+    expect(SettingsSections.current(pathname)?.label).toBe(label);
+  });
+
   it('recognises a section by its URL, trailing slash aside', () => {
     expect(
       SettingsSections.isCurrent({
@@ -101,21 +110,24 @@ describe('SettingsSections.visible', () => {
     workspaces: [{ id: 'w1', name: 'Engines', role: 'member', permissions }],
     activeWorkspaceId,
   });
-  const labels = (workspaces: MyWorkspaces | null) =>
-    SettingsSections.visible(workspaces).map((group) => group.label);
+  const listed = (workspaces: MyWorkspaces | null) =>
+    SettingsSections.visible(workspaces)
+      .find((group) => group.label === 'Workspace')
+      ?.sections.map((section) => section.label);
 
   it('shows Invites when the active workspace grants managing them', () => {
-    expect(labels(acting(['invites:manage']))).toEqual(
-      settingsGroups.map((group) => group.label),
-    );
+    expect(listed(acting(['invites:manage']))).toEqual([
+      'General',
+      'Members',
+      'Invites',
+    ]);
   });
 
   it.each([
     ['the permission is missing', acting(['settings:edit'])],
     ['another workspace is active', acting(['invites:manage'], 'w2')],
     ['the workspaces are unknown', null],
-  ])('leaves the whole group out when %s', (_why, workspaces) => {
-    expect(labels(workspaces)).not.toContain('Workspace');
-    expect(labels(workspaces)).toContain('Account');
+  ])('leaves Invites out when %s', (_why, workspaces) => {
+    expect(listed(workspaces)).toEqual(['General', 'Members']);
   });
 });

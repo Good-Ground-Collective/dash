@@ -69,7 +69,7 @@
     <div class="sidebar" bind:this={sidebar}>
       <header class="topbar">
         <div class="topbar-inner">
-          {#if viewer && workspaces && workspaces.workspaces.length > 0}
+          {#if viewer && workspaces}
             <WorkspaceMenu {workspaces} {iconOnly} />
           {:else}
             <SidebarName name="Dash" tooltip={iconOnly}>

@@ -61,10 +61,16 @@ export class SetupChecklist {
     return this.doneCount < this.rows.length;
   }
 
-  /** The card for a report, or `null` when there's nothing left to do or Mission Control couldn't say. */
-  static from(report: SetupChecklistReport | null): SetupChecklist | null {
+  /** The card for a report, or `null` when there's nothing left to do or Mission Control couldn't say. Without `manageConnections` the person isn't asked to connect anything. */
+  static from(
+    report: SetupChecklistReport | null,
+    props: { manageConnections: boolean },
+  ): SetupChecklist | null {
     if (report === null) return null;
-    const checklist = new SetupChecklist({ report });
+    const items = report.items.filter(
+      ({ id }) => props.manageConnections || id !== 'connectGitHub',
+    );
+    const checklist = new SetupChecklist({ report: { ...report, items } });
     return checklist.visible ? checklist : null;
   }
 }

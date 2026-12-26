@@ -6,6 +6,7 @@
   let { workspaces }: { workspaces: MyWorkspaces | null } = $props();
 
   const groups = $derived(SettingsSections.visible(workspaces));
+  const current = $derived(SettingsSections.current(page.url.pathname));
   const uid = $props.id();
 </script>
 
@@ -17,12 +18,7 @@
         <a
           class="item"
           href={section.href}
-          aria-current={SettingsSections.isCurrent({
-            pathname: page.url.pathname,
-            href: section.href,
-          })
-            ? 'page'
-            : undefined}
+          aria-current={section.href === current?.href ? 'page' : undefined}
         >
           {section.label}
         </a>

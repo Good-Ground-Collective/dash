@@ -8,8 +8,10 @@
   import type { ConnectResult } from '#lib/connections/connect-results.ts';
   import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
   import ConnectGitHub from '#lib/connections-ui/ConnectGitHub.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   const accounts = HttpGithubAccounts.inBrowser({ baseUrl: API_BASE_URL });
+  const management = getConnectionManagement();
 
   let card = $state<AuthCard>();
   let result = $state<ConnectResult | null>(null);
@@ -32,7 +34,11 @@
   wide
   step="Connect · optional"
   title="Connect GitHub"
-  lede="Choose which accounts Dash can read. Dash reads through the app and posts the reviews you submit, and you pick the repositories on GitHub."
+  {...management.allowed
+    ? {
+        lede: 'Choose which accounts Dash can read. Dash reads through the app and posts the reviews you submit, and you pick the repositories on GitHub.',
+      }
+    : {}}
 >
   <ConnectGitHub {accounts} returnTo="/setup/github" {result} />
   <div class="actions">

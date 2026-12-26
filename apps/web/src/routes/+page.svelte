@@ -17,6 +17,7 @@
   import { GithubFeedLiveEvents } from '#lib/github-feed/github-feed-live-events.ts';
   import { SetupChecklist } from '#lib/onboarding/setup-checklist.ts';
   import SetupChecklistCard from '#lib/onboarding-ui/SetupChecklistCard.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
   import BriefingCard from '#lib/briefing-ui/BriefingCard.svelte';
   import AgentsNowSection from '#lib/home-ui/AgentsNowSection.svelte';
   import BenchesNowSection from '#lib/home-ui/BenchesNowSection.svelte';
@@ -56,7 +57,8 @@
   });
 
   let noActiveWorkspace = $derived(
-    data.agents?.status === 'no-active-workspace',
+    data.agents?.status === 'no-active-workspace' ||
+      data.benches?.status === 'no-active-workspace',
   );
 
   let now = $state(new Date());
@@ -91,7 +93,12 @@
     }).start(),
   );
 
-  let checklist = $derived(SetupChecklist.from(data.checklist));
+  const management = getConnectionManagement();
+  let checklist = $derived(
+    SetupChecklist.from(data.checklist, {
+      manageConnections: management.allowed,
+    }),
+  );
   let greeting = $derived(
     new HomeGreeting({ now, name: data.viewer?.name ?? null }),
   );
@@ -139,6 +146,8 @@
           sessions={agents.sessions.list}
           sessionsLoaded={agents.loaded}
           {noActiveWorkspace}
+          benchesWithoutWorkspace={data.benches?.status ===
+            'no-active-workspace'}
           {now}
         />
         <SinceYesterdaySection {feed} />

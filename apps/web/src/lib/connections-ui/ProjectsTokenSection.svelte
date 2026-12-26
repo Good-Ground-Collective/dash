@@ -15,10 +15,13 @@
     connectionId,
     login,
     tokens,
+    canManage,
   }: {
     connectionId: string;
     login: string;
     tokens: ProjectsTokenChanges;
+    /** Without it the section only says whether a token is set. */
+    canManage: boolean;
   } = $props();
 
   let flow = $derived(new ProjectsTokenFlow({ tokens, connectionId }));
@@ -38,7 +41,9 @@
   let replaceButton = $state<HTMLButtonElement | null>(null);
 
   let holdsToken = $derived(status?.set === true);
-  let showInput = $derived(loadFailed || replacing || status?.set === false);
+  let showInput = $derived(
+    canManage && (loadFailed || replacing || status?.set === false),
+  );
   let scopeNote = $derived(
     status?.set === true && status.scopes.length > 0
       ? `, with ${status.scopes.join(', ')}`
@@ -120,22 +125,28 @@
 </script>
 
 <section class="token" aria-labelledby={titleId}>
-  <h3 id={titleId}>Read my personal Projects</h3>
-  <p class="hint">
-    GitHub doesn’t let apps read the Projects of a personal account, so Dash
-    reads {login}’s with a classic token of yours. Give it only the
-    <code>read:project</code>
-    scope: it can then see your Projects but none of your code. Dash keeps the token
-    encrypted and never shows it again.
-  </p>
-  <a
-    class="quiet-link"
-    href={projectsTokenPageUrl}
-    target="_blank"
-    rel="noreferrer"
-  >
-    Create a token on GitHub<span class="visually-hidden"> (opens GitHub)</span>
-  </a>
+  <h3 id={titleId}>
+    {canManage ? 'Read my personal Projects' : 'Projects token'}
+  </h3>
+  {#if canManage}
+    <p class="hint">
+      GitHub doesn’t let apps read the Projects of a personal account, so Dash
+      reads {login}’s with a classic token of yours. Give it only the
+      <code>read:project</code>
+      scope: it can then see your Projects but none of your code. Dash keeps the token
+      encrypted and never shows it again.
+    </p>
+    <a
+      class="quiet-link"
+      href={projectsTokenPageUrl}
+      target="_blank"
+      rel="noreferrer"
+    >
+      Create a token on GitHub<span class="visually-hidden">
+        (opens GitHub)
+      </span>
+    </a>
+  {/if}
 
   <p class="visually-hidden" role="status">{announcement}</p>
 
@@ -145,7 +156,7 @@
         <p class="set-title">Classic token set</p>
         <p class="state">{endingSentence}</p>
       </div>
-      {#if !replacing}
+      {#if !replacing && canManage}
         <div class="actions">
           <button
             class="auth-button"

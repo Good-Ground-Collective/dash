@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { HttpBenchSettings } from '#lib/api/benches/bench-settings.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type { BenchSettingsState } from '#lib/benches/bench-settings-view.ts';
 import type { AuthPageLoadEvent } from '#lib/server/auth-page-loader.ts';
 
@@ -34,6 +35,12 @@ export class MissionControlBenchSettingsLoader implements BenchSettingsLoader {
       }).list();
       return { status: 'loaded', benches };
     } catch (error) {
+      if (
+        error instanceof MissionControlError &&
+        error.code === 'NO_ACTIVE_WORKSPACE'
+      ) {
+        return { status: 'no-active-workspace' };
+      }
       console.warn(
         `Mission Control did not send the bench settings: ${String(error)}`,
       );
