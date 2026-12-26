@@ -99,8 +99,7 @@ export class ObjectivesRoutes {
           this.overlayRepository.listFor({ workspaceId }),
         ]);
         return ObjectivesAssembly.assemble({
-          connections,
-          overlays,
+          connections: ObjectivesAssembly.overlaid({ connections, overlays }),
           statuses: request.query.status,
           now: new Date(),
         });

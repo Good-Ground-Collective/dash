@@ -21,7 +21,9 @@ export interface ObjectiveOrphanRepository {
    * Deletes the overlay and the orphan of every orphan recorded before `orphanedBefore` that
    * nobody kept and whose node is still held by no connection of its workspace, together. Waits
    * while a connection of that workspace Dash reads, or has tried to, has never been read,
-   * because it may hold the node. Answers the workspaces and nodes it removed.
+   * because it may hold the node. That wait has no limit: removal waits for as long as such a
+   * connection is unread, though a member can still discard the orphan themselves. Answers the
+   * workspaces and nodes it removed.
    */
   removeUnkept(props: {
     orphanedBefore: Date;
@@ -60,7 +62,7 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
 
   async recordMissingNodes(): Promise<OrphanedOverlay[]> {
     const overlay = objectiveOverlayTable;
-    const heldNowhere = OrphanConditions.heldNowhere({
+    const heldNowhereInWorkspace = OrphanConditions.heldNowhereInWorkspace({
       database: this.database,
       row: overlay,
     });
@@ -80,7 +82,10 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
         ),
       )
       .where(
-        and(isNull(objectiveOverlayOrphanTable.workspaceId), ...heldNowhere),
+        and(
+          isNull(objectiveOverlayOrphanTable.workspaceId),
+          ...heldNowhereInWorkspace,
+        ),
       );
     if (missing.length === 0) {
       return [];
@@ -107,7 +112,7 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
           and(
             isNull(objectiveOverlayOrphanTable.keptAt),
             lt(objectiveOverlayOrphanTable.orphanedAt, props.orphanedBefore),
-            ...OrphanConditions.heldNowhere({
+            ...OrphanConditions.heldNowhereInWorkspace({
               database: this.database,
               row: objectiveOverlayOrphanTable,
             }),

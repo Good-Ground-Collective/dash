@@ -10,19 +10,30 @@ import { ObjectiveRollup } from '#src/objectives/services/objective-rollup/objec
 
 type Ordered = Pick<EpicObjective, 'id' | 'title' | 'priority' | 'dueDate'>;
 
+/** A connection's objectives with the overlays of its workspace, which only they may use. */
+export type OverlaidConnection = ConnectionObjectives & {
+  overlays: ReadonlyMap<string, Overlay>;
+};
+
 /**
  * Home's objectives from stored rows: initiatives with the statuses asked for, each with
  * its epics of those statuses, both ordered by priority (P1 first), then due date (soonest
  * first, none last). An initiative's next ticket is the first listed epic's.
  */
 export class ObjectivesAssembly {
-  static assemble(props: {
-    connections: readonly (ConnectionObjectives & {
-      /** The overlays of the connection's own workspace, given by a reader of several workspaces. */
-      overlays?: ReadonlyMap<string, Overlay>;
-    })[];
-    /** The overlays of every connection that carries none of its own. */
+  /** One workspace's connections, each given that workspace's overlays. */
+  static overlaid(props: {
+    connections: readonly ConnectionObjectives[];
     overlays: ReadonlyMap<string, Overlay>;
+  }): OverlaidConnection[] {
+    return props.connections.map((connection) => ({
+      ...connection,
+      overlays: props.overlays,
+    }));
+  }
+
+  static assemble(props: {
+    connections: readonly OverlaidConnection[];
     statuses: readonly ObjectiveStatus[];
     now: Date;
   }): Objectives {
@@ -31,7 +42,7 @@ export class ObjectivesAssembly {
       .flatMap((connection) =>
         ObjectiveRollup.initiatives({
           connection,
-          overlays: connection.overlays ?? props.overlays,
+          overlays: connection.overlays,
           now: props.now,
         }),
       )

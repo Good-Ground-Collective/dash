@@ -47,8 +47,10 @@ export class StoredObjectiveLookup implements ObjectiveLookup {
       this.overlayRepository.listFor({ workspaceId: props.workspaceId }),
     ]);
     const { initiatives, connections } = ObjectivesAssembly.assemble({
-      connections: records,
-      overlays,
+      connections: ObjectivesAssembly.overlaid({
+        connections: records,
+        overlays,
+      }),
       statuses: objectiveStatusSchema.options,
       now: new Date(),
     });

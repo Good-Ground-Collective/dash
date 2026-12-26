@@ -102,13 +102,15 @@ export class ObjectiveRecordsDatabase {
     workspaceId: string;
     installationId?: string;
   }): Promise<void> {
+    const installationId = props.installationId ?? '44';
+
     await SeededConnection.in(this.database, {
       id: props.id,
       workspaceId: props.workspaceId,
       provider: 'github',
       kind: 'owned',
-      installationId: props.installationId ?? '44',
-      accountExternalId: `99${props.installationId ?? '21'}`,
+      installationId,
+      accountExternalId: `99${installationId}`,
       accountLogin: 'beta',
       accountKind: 'organization',
       accountUrl: 'https://github.com/beta',

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { DatabaseBeforeMigration } from '#src/platform/__tests__/support/database-before-migration.ts';
@@ -41,13 +42,13 @@ export class DeploymentBeforeOverlayWorkspaces {
 
   async addPerson(userId: string): Promise<void> {
     await this.run(
-      `insert into "user" (id, name, email, kind) values ('${userId}', 'Person', '${userId}@example.com', 'user')`,
+      sql`insert into "user" (id, name, email, kind) values (${userId}, 'Person', ${`${userId}@example.com`}, 'user')`,
     );
   }
 
   async addWorkspace(props: { id: string; createdAt: string }): Promise<void> {
     await this.run(
-      `insert into workspace (id, name, created_at) values ('${props.id}', 'Team', '${props.createdAt}')`,
+      sql`insert into workspace (id, name, created_at) values (${props.id}, 'Team', ${props.createdAt})`,
     );
   }
 
@@ -57,7 +58,7 @@ export class DeploymentBeforeOverlayWorkspaces {
     createdAt?: string;
   }): Promise<void> {
     await this.run(
-      `insert into workspace_member (workspace_id, user_id, role, created_at) values ('${props.workspaceId}', '${props.userId}', 'member', '${props.createdAt ?? '2026-01-01'}')`,
+      sql`insert into workspace_member (workspace_id, user_id, role, created_at) values (${props.workspaceId}, ${props.userId}, 'member', ${props.createdAt ?? '2026-01-01'})`,
     );
   }
 
@@ -70,27 +71,28 @@ export class DeploymentBeforeOverlayWorkspaces {
   }): Promise<void> {
     const connectionId = randomUUID();
     await this.run(
-      `insert into connection (id, workspace_id, provider, kind, account_external_id, account_login, account_kind, account_url, connected_by) values ('${connectionId}', '${props.workspaceId}', 'jira', 'guest', '${connectionId}', 'acme', 'organization', 'https://example.com', '${props.connectedBy}')`,
+      sql`insert into connection (id, workspace_id, provider, kind, account_external_id, account_login, account_kind, account_url, connected_by) values (${connectionId}, ${props.workspaceId}, 'jira', 'guest', ${connectionId}, 'acme', 'organization', 'https://example.com', ${props.connectedBy})`,
     );
+    const table = sql.raw(`objective_${props.level}`);
     const [columns, values] =
       props.level === 'ticket'
-        ? [', epic_node_id, position', ", 'epic', 0"]
-        : ['', ''];
+        ? [sql`, epic_node_id, position`, sql`, 'epic', 0`]
+        : [sql``, sql``];
     await this.run(
-      `insert into objective_${props.level} (connection_id, node_id, title, url, state, status_name, stage, last_activity_at, synced_at${columns}) values ('${connectionId}', '${props.nodeId}', 'Held', 'https://example.com', 'open', 'To do', 'todo', now(), now()${values})`,
+      sql`insert into ${table} (connection_id, node_id, title, url, state, status_name, stage, last_activity_at, synced_at${columns}) values (${connectionId}, ${props.nodeId}, 'Held', 'https://example.com', 'open', 'To do', 'todo', now(), now()${values})`,
     );
   }
 
   async addOverlay(overlay: PersonalOverlay): Promise<void> {
     const { userId, nodeId, updatedAt = '2026-06-01' } = overlay;
     await this.run(
-      `insert into objective_overlay (user_id, node_id, parked, priority, due_date, updated_at) values ('${userId}', '${nodeId}', true, ${DeploymentBeforeOverlayWorkspaces.literal(overlay.priority)}, ${DeploymentBeforeOverlayWorkspaces.literal(overlay.dueDate)}, '${updatedAt}')`,
+      sql`insert into objective_overlay (user_id, node_id, parked, priority, due_date, updated_at) values (${userId}, ${nodeId}, true, ${overlay.priority ?? null}, ${overlay.dueDate ?? null}, ${updatedAt})`,
     );
   }
 
   async addOrphan(orphan: PersonalOrphan): Promise<void> {
     await this.run(
-      `insert into objective_overlay_orphan (user_id, node_id, title, orphaned_at, kept_at) values ('${orphan.userId}', '${orphan.nodeId}', '${orphan.title}', '${orphan.orphanedAt}', ${DeploymentBeforeOverlayWorkspaces.literal(orphan.keptAt)})`,
+      sql`insert into objective_overlay_orphan (user_id, node_id, title, orphaned_at, kept_at) values (${orphan.userId}, ${orphan.nodeId}, ${orphan.title}, ${orphan.orphanedAt}, ${orphan.keptAt ?? null})`,
     );
   }
 
@@ -117,7 +119,7 @@ export class DeploymentBeforeOverlayWorkspaces {
     );
   }
 
-  private async run(statement: string): Promise<void> {
+  private async run(statement: SQL): Promise<void> {
     await this.database.orm.execute(statement);
   }
 
@@ -131,9 +133,5 @@ export class DeploymentBeforeOverlayWorkspaces {
         migration: 'objective_overlay_workspaces',
       }),
     });
-  }
-
-  private static literal(value: string | undefined): string {
-    return value === undefined ? 'null' : `'${value}'`;
   }
 }

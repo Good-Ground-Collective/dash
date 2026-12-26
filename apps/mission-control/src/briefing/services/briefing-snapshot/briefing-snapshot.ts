@@ -26,13 +26,12 @@ import type {
 } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 import { DistinctObjectives } from '#src/objectives/definitions/distinct-objectives/distinct-objectives.ts';
-import type { Overlay } from '#src/objectives/contracts/objectives.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
-import type {
-  ConnectionObjectives,
-  ObjectiveRecordReader,
-} from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
-import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
+import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import {
+  ObjectivesAssembly,
+  type OverlaidConnection,
+} from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const sourcedBriefingSnapshotPropsSchema = z.object({
@@ -60,11 +59,6 @@ interface ConnectionRead {
   lastSyncedAt: string | null;
   lastError: string | null;
 }
-
-/** A connection's objectives with the overlays of its workspace, which only they may use. */
-type OverlaidObjectives = ConnectionObjectives & {
-  overlays: ReadonlyMap<string, Overlay>;
-};
 
 /**
  * The snapshot the briefing writer reads, built from the same readers and assemblies the
@@ -118,7 +112,6 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
 
     const objectives = ObjectivesAssembly.assemble({
       connections: objectiveRecords,
-      overlays: new Map(),
       statuses: ['active'],
       now,
     });
@@ -159,14 +152,14 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
   /** Connections whose last read worked go first, so another workspace's stale copy of an epic never hides a fresh one. */
   private async objectivesOf(
     workspaceIds: readonly string[],
-  ): Promise<OverlaidObjectives[]> {
+  ): Promise<OverlaidConnection[]> {
     const read = await Promise.all(
       workspaceIds.map(async (workspaceId) => {
         const [connections, overlays] = await Promise.all([
           this.objectives.recordsFor({ workspaceId }),
           this.overlays.listFor({ workspaceId }),
         ]);
-        return connections.map((connection) => ({ ...connection, overlays }));
+        return ObjectivesAssembly.overlaid({ connections, overlays });
       }),
     );
     return DistinctObjectives.of(
@@ -222,7 +215,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
   }
 
   private static changesSince(props: {
-    connections: readonly OverlaidObjectives[];
+    connections: readonly OverlaidConnection[];
     now: Date;
     previousBriefingAt: Date | null;
   }): BriefingDraft['sinceLastBriefing'] {
@@ -231,7 +224,6 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
       connections: props.connections,
       objectives: ObjectivesAssembly.assemble({
         connections: props.connections,
-        overlays: new Map(),
         statuses: ['active', 'parked', 'done'],
         now,
       }),

@@ -11,20 +11,22 @@ import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker
 
 describe('BriefingObjectiveSections Jira work', () => {
   const objectives = ObjectivesAssembly.assemble({
-    connections: [
-      {
-        connectionId: jiraSiteId,
-        provider: 'jira',
-        accountLogin: 'Ada Example',
-        site: 'acme.atlassian.net',
-        lastSyncedAt: fixedNow.toISOString(),
-        lastError: null,
-        truncated: false,
-        droppedKeys: [],
-        records: TrackerRecords.from(JiraReconciling.snapshot()),
-      },
-    ],
-    overlays: new Map(),
+    connections: ObjectivesAssembly.overlaid({
+      connections: [
+        {
+          connectionId: jiraSiteId,
+          provider: 'jira',
+          accountLogin: 'Ada Example',
+          site: 'acme.atlassian.net',
+          lastSyncedAt: fixedNow.toISOString(),
+          lastError: null,
+          truncated: false,
+          droppedKeys: [],
+          records: TrackerRecords.from(JiraReconciling.snapshot()),
+        },
+      ],
+      overlays: new Map(),
+    }),
     statuses: ['active'],
     now: fixedNow,
   });

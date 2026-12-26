@@ -23,19 +23,19 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 const databaseUrl = inject('databaseUrl');
 let store: ObjectiveRecordsDatabase | undefined;
 
-class Waiting {
+class OrphanRemoval {
   static get database(): ObjectiveRecordsDatabase {
     return ObjectiveRecordsDatabase.required(store);
   }
 
   static async addOrphan(): Promise<void> {
-    await Waiting.database.overlays.save({
+    await OrphanRemoval.database.overlays.save({
       workspaceId: foundingWorkspaceId,
       userId: adaId,
       id: 'gone',
       changes: { parked: true },
     });
-    await Waiting.database.database.orm
+    await OrphanRemoval.database.database.orm
       .insert(objectiveOverlayOrphanTable)
       .values({
         workspaceId: foundingWorkspaceId,
@@ -45,7 +45,7 @@ class Waiting {
   }
 
   static async read(connectionId: string): Promise<void> {
-    await Waiting.database.writer.replace({
+    await OrphanRemoval.database.writer.replace({
       connectionId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
@@ -55,7 +55,7 @@ class Waiting {
   }
 
   static async removed(): Promise<string[]> {
-    const removed = await Waiting.database.orphans.removeUnkept({
+    const removed = await OrphanRemoval.database.orphans.removeUnkept({
       orphanedBefore: fixedNow,
     });
     return removed.map(({ nodeId }) => nodeId);
@@ -81,29 +81,29 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null)('OrphanConditions', () => {
   it('waits for a connection Dash can read and has not tried yet', async () => {
-    await Waiting.addOrphan();
+    await OrphanRemoval.addOrphan();
 
-    expect(await Waiting.removed()).toEqual([]);
+    expect(await OrphanRemoval.removed()).toEqual([]);
   });
 
   it('does not wait for a connection Dash cannot read and never tried', async () => {
-    await Waiting.read(ownedId);
-    await Waiting.database.addPersonalConnection();
-    await Waiting.addOrphan();
+    await OrphanRemoval.read(ownedId);
+    await OrphanRemoval.database.addPersonalConnection();
+    await OrphanRemoval.addOrphan();
 
-    expect(await Waiting.removed()).toEqual(['gone']);
+    expect(await OrphanRemoval.removed()).toEqual(['gone']);
   });
 
   it('waits for a connection Dash tried and never read, though it cannot read it now', async () => {
-    await Waiting.read(ownedId);
-    await Waiting.database.addPersonalConnection();
-    await Waiting.database.writer.recordFailure({
+    await OrphanRemoval.read(ownedId);
+    await OrphanRemoval.database.addPersonalConnection();
+    await OrphanRemoval.database.writer.recordFailure({
       connectionId: personalId,
       error: 'Reading the tracker failed.',
       attemptedAt: fixedNow,
     });
-    await Waiting.addOrphan();
+    await OrphanRemoval.addOrphan();
 
-    expect(await Waiting.removed()).toEqual([]);
+    expect(await OrphanRemoval.removed()).toEqual([]);
   });
 });

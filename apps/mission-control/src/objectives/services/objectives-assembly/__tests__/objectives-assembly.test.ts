@@ -23,8 +23,10 @@ const jiraConnection: ConnectionObjectives = {
 
 describe('ObjectivesAssembly', () => {
   const assembled = ObjectivesAssembly.assemble({
-    connections: [jiraConnection],
-    overlays: new Map(),
+    connections: ObjectivesAssembly.overlaid({
+      connections: [jiraConnection],
+      overlays: new Map(),
+    }),
     statuses: ['active', 'parked', 'done'],
     now: fixedNow,
   });

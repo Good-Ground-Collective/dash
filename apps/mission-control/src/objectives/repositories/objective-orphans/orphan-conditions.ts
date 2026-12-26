@@ -22,8 +22,8 @@ import type { Database } from '#src/platform/services/database/database.ts';
 
 /** What a row keyed on a workspace and a node must meet to be orphaned, or removed as one. */
 export class OrphanConditions {
-  /** Hold when no connection of the row's workspace has its node in the initiative, epic or ticket tables, however that connection's last read went. */
-  static heldNowhere(props: {
+  /** Conditions that together hold when no connection of the row's workspace has its node in the initiative, epic or ticket tables, however that connection's last read went. */
+  static heldNowhereInWorkspace(props: {
     database: Database;
     row: { workspaceId: AnyColumn; nodeId: AnyColumn };
   }): SQL[] {
@@ -55,7 +55,8 @@ export class OrphanConditions {
    * Holds when the workspace has no connection still waiting for its first good read of
    * objectives. A connection is waiting when Dash has tried it and never managed, or can read
    * it and hasn't tried yet. One Dash can't read and never tried will not be read, so it is
-   * not waited for.
+   * not waited for. The wait has no limit: a connection that stays unread may hold the node, so
+   * it holds back removal for as long as it is unread. A member can still discard the orphan.
    */
   static everyConnectionRead(props: {
     database: Database;
