@@ -140,6 +140,7 @@ export class ObjectivesHarness {
       ...this.signedIn(),
       reader: this.records,
       writer: this.records,
+      syncStates: this.records,
       dependencies: this.records,
       overlays: this.overlays,
       orphans: this.orphans,

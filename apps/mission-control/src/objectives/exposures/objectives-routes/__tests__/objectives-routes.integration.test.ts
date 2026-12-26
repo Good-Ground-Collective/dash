@@ -8,6 +8,26 @@ import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
 
 Served.install();
 
+describe('GET /objectives connections', () => {
+  it('says how the last read of each connection went', async () => {
+    const objectives = await Served.objectives(await Served.synced());
+
+    expect(objectives.connections).toEqual([
+      {
+        id: expect.any(String),
+        provider: 'github',
+        accountLogin: 'acme',
+        site: null,
+        lastSyncedAt: fixedNow.toISOString(),
+        lastAttemptedAt: fixedNow.toISOString(),
+        lastError: null,
+        truncated: false,
+        droppedKeys: [],
+      },
+    ]);
+  });
+});
+
 describe('GET /objectives/orphans', () => {
   it('needs a signed-in person', async () => {
     const harness = await Served.synced();
