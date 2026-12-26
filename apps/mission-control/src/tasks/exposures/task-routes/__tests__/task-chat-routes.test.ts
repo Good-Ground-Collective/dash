@@ -275,14 +275,7 @@ describe('GET /api/tasks/:taskId/transcript', () => {
 
 describe('GET /api/tasks/:taskId', () => {
   it('shows the open questions whose bench and session are the chat’s, and a change to them publishes a task change', async () => {
-    const { taskId, claimId } = await ChatScenarios.held(harness, deskId);
-    await harness.world.tasks.applyUpdate({
-      taskId,
-      claimId,
-      state: 'running',
-      sessionId: 'session-1',
-      now: new Date(),
-    });
+    const taskId = await ChatScenarios.running(harness, deskId, 'session-1');
     const mine = { principalId: deskId, sessionId: 'session-1' };
     const asked = AgentQuestionFixtures.recording(mine);
     await harness.questions.record(asked);
@@ -315,7 +308,12 @@ describe('GET /api/tasks/:taskId', () => {
       kind: 'chat',
       openQuestions: [{ questionId: asked.id, needsYouItemId: null }],
       questions: [
-        { questionId: asked.id, status: 'open', header: 'Cache' },
+        {
+          questionId: asked.id,
+          status: 'open',
+          header: 'Cache',
+          text: 'Which approach should the widget cache use?',
+        },
         { questionId: closed.id, status: 'withdrawn', answer: null },
       ],
     });

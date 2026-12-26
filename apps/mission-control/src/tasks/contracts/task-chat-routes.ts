@@ -127,6 +127,7 @@ export const chatQuestionViewSchema = z.object({
   askedAt: timestampSchema,
   status: z.enum(agentQuestionStatuses),
   header: z.string().describe('The header of the first question asked.'),
+  text: z.string().describe('What the first question asked says, as markdown.'),
   closedAt: timestampSchema
     .nullable()
     .describe(

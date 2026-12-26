@@ -8,6 +8,7 @@
   import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
   import { PermissionWording } from '#lib/questions/permission/permission-wording.ts';
   import OpenChatDecision from '#lib/tasks-ui/chat-decisions/OpenChatDecision.svelte';
+  import { ChatDecisionAnchor } from '#lib/tasks/chat/decisions/chat-decision-anchor.ts';
   import { ChatDecisions } from '#lib/tasks/chat/decisions/chat-decisions.ts';
 
   /**
@@ -84,6 +85,7 @@
 </script>
 
 <div
+  id={ChatDecisionAnchor.id(question.questionId)}
   class="decision"
   class:open
   data-part="chat-decision"
