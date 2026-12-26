@@ -269,7 +269,7 @@ describe('EndingTaskSweep resumable chats', () => {
     services.clock.advance(taskLimits.chatResumableMs - 60_000);
     const woken = await resumable();
     await services.chats.send({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       taskId: woken.id,
       text: 'Still there?',

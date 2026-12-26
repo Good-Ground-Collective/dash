@@ -201,12 +201,12 @@ describe('someone in another workspace', () => {
   });
 });
 
-describe('work whose starter left the workspace', () => {
-  const starterLeft = {
-    statusCode: 409,
-    body: { code: 'TASK_STARTER_LEFT' },
-  };
+const starterLeft = {
+  statusCode: 409,
+  body: { code: 'TASK_STARTER_LEFT' },
+};
 
+describe('work whose starter left the workspace', () => {
   it('takes no message, retry or follow-up, and can still be cancelled', async () => {
     const { taskId } = await ChatScenarios.held(harness, deskId);
     const research = await harness.startedTask({
@@ -250,5 +250,28 @@ describe('work whose starter left the workspace', () => {
     await expect(
       colleague.post(`/api/tasks/${taskId}/stop`),
     ).resolves.toMatchObject({ statusCode: 202 });
+  });
+});
+
+describe('an upload to a chat whose starter left the workspace', () => {
+  it('takes no image from a colleague, and stores nothing', async () => {
+    const { taskId } = await ChatScenarios.held(harness, deskId);
+    const body = await TaskImageFixtures.png();
+    colleague.remove(harness.ownerId());
+
+    const uploaded = await harness.putImage({
+      taskId,
+      body,
+      cookie: harness.otherCookie,
+    });
+
+    expect(uploaded).toMatchObject(starterLeft);
+    expect(harness.images.store?.objects.size).toBe(0);
+    await expect(
+      harness.world.images.find({
+        taskId,
+        sha256: TaskImageFixtures.sha256(body),
+      }),
+    ).resolves.toBeNull();
   });
 });

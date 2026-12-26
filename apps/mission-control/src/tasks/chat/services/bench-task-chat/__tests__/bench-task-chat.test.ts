@@ -136,7 +136,7 @@ describe('FencedBenchTaskChat transcript', () => {
     expect(
       (
         await services.chats.transcript({
-          ownerUserId: taskIds.ada,
+          userId: taskIds.ada,
           workspaceId: foundingWorkspaceId,
           taskId: task.id,
           afterSeq: 0,

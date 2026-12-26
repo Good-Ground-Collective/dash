@@ -160,7 +160,7 @@ export class TaskServicesWorld {
   ): Promise<Task> {
     const question = props.question ?? 'Which queue suits a long run?';
     const request = {
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       question,
       benchId: taskIds.deskBench,
@@ -175,7 +175,7 @@ export class TaskServicesWorld {
   async chatAsked(props: { question?: string } = {}): Promise<Task> {
     this.capableBenches.allowChat(taskIds.deskBench);
     const { task } = await this.queue.create({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       kind: 'chat',
       question: props.question ?? 'Can you look at the build?',
@@ -222,7 +222,7 @@ export class TaskServicesWorld {
   /** Ada says `text` in the chat. */
   async said(taskId: string, text: string, imageIds: string[] = []) {
     return this.chats.send({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       taskId,
       text,
@@ -246,7 +246,7 @@ export class TaskServicesWorld {
   /** Ada sends `body` for the chat, named by its own digest. */
   async upload(taskId: string, body: Buffer): Promise<TaskImageUploadResult> {
     return this.images.owned.upload({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       taskId,
       sha256: TaskImageFixtures.sha256(body),

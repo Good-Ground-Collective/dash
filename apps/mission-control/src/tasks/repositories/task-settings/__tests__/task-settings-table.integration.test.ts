@@ -8,7 +8,7 @@ import {
   forge,
   grace,
   home,
-} from '#src/tasks/repositories/task-settings/__tests__/support/deployment-before-member-task-access.ts';
+} from '#src/tasks/__tests__/support/migrations/deployment-before-member-task-access.ts';
 
 let deployment: DeploymentBeforeMemberTaskAccess;
 afterEach(async () => {
@@ -37,6 +37,14 @@ describe.skipIf(inject('databaseUrl') === null)(
       await deployment.run([
         `insert into task_settings (owner_user_id, workspace_id, default_bench_id) values ('${ada}', '${home}', '${forge}')`,
       ]);
+      const stored = await deployment.rows(defaults);
+      expect(stored).toHaveLength(2);
+      expect(stored).toEqual(
+        expect.arrayContaining([
+          { ownerUserId: ada, workspaceId: away, defaultBenchId: anvil },
+          { ownerUserId: ada, workspaceId: home, defaultBenchId: forge },
+        ]),
+      );
     });
   },
 );

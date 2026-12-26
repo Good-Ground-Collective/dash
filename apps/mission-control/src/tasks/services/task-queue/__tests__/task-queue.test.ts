@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 const ada = taskIds.ada;
-const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
+const asAda = { userId: ada, workspaceId: foundingWorkspaceId };
 const question = 'Which queue suits a long run?';
 
 describe('OwnedTaskQueue bench ownership', () => {
@@ -265,7 +265,7 @@ describe('OwnedTaskQueue linked research', () => {
   it('answers "objective not found" for one the person cannot see, and stores nothing', async () => {
     await expect(
       services.queue.create({
-        ownerUserId: taskIds.grace,
+        userId: taskIds.grace,
         workspaceId: taskIds.otherWorkspace,
         question,
         benchId: taskIds.graceBench,

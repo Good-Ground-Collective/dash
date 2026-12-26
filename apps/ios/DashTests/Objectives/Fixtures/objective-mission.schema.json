@@ -1475,7 +1475,7 @@
                 },
                 { "type": "null" }
               ],
-              "description": "The Claude token the owner chose for the mission, or null when they chose none."
+              "description": "The Claude token the reader chose for the mission, or null when they chose none or someone else started it. Tokens are personal."
             },
             "coveredBy": {
               "additionalProperties": false,
@@ -1500,7 +1500,7 @@
                 },
                 { "type": "null" }
               ],
-              "description": "When the owner asked for a pause its bench has not heard of yet, or null."
+              "description": "When a pause its bench has not heard of yet was asked for, or null."
             },
             "pausedAt": {
               "anyOf": [
@@ -1534,7 +1534,7 @@
                 },
                 { "type": "null" }
               ],
-              "description": "When the owner asked the mission to stop, or null."
+              "description": "When the mission was asked to stop, or null."
             },
             "taskId": {
               "description": "The task, which the pause, resume and stop routes take.",

@@ -23,7 +23,7 @@ export const transcriptEntrySchema = z.object({
     .describe('The images the owner attached, each the sha256 of its bytes.'),
   createdAt: timestampSchema,
   author: z
-    .object({ userId: z.string(), name: z.string() })
+    .object({ userId: z.uuid(), name: z.string() })
     .nullable()
     .optional()
     .describe('Who wrote an `owner` line, when Mission Control knows.'),

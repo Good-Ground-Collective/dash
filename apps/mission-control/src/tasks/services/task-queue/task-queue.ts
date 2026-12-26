@@ -57,7 +57,7 @@ const threadTitleMax = 200;
 export interface TaskQueue {
   /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. */
   create(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     kind?: TaskKind | undefined;
     question: string;
@@ -75,7 +75,7 @@ export interface TaskQueue {
    * when someone else asks after the starter left, and as `create` does for the bench.
    */
   followUp(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
     question: string;
@@ -92,7 +92,7 @@ export interface TaskQueue {
    * mission, and with `TaskStarterLeftError` when someone else asks after the starter left.
    */
   retry(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     taskId: string;
     benchId?: string | undefined;
@@ -102,7 +102,7 @@ export interface TaskQueue {
   cancel(props: SignedInViewer & { taskId: string }): Promise<Task>;
   /** Closes a thread of the workspace as answered. Rejects with `ThreadNotFoundError` for a thread that is not of the workspace. */
   markAnswered(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
   }): Promise<ResearchThread>;
@@ -136,7 +136,7 @@ export class OwnedTaskQueue implements TaskQueue {
   }
 
   async create(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     kind?: TaskKind | undefined;
     question: string;
@@ -168,7 +168,7 @@ export class OwnedTaskQueue implements TaskQueue {
     const thread = await this.threads.insert({
       thread: {
         workspaceId: props.workspaceId,
-        ownerUserId: props.ownerUserId,
+        ownerUserId: props.userId,
         title: question.slice(0, threadTitleMax).trim(),
         scopeKind: objective?.scopeKind ?? null,
         scopeId: objective?.scopeId ?? null,
@@ -182,7 +182,7 @@ export class OwnedTaskQueue implements TaskQueue {
       threadId: thread.id,
       parentTaskId: null,
       origin: 'new',
-      ownerUserId: props.ownerUserId,
+      ownerUserId: props.userId,
       benchId: bench.id,
       benchName: bench.name,
       agentId,
@@ -197,7 +197,7 @@ export class OwnedTaskQueue implements TaskQueue {
   }
 
   async followUp(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
     question: string;
@@ -212,7 +212,7 @@ export class OwnedTaskQueue implements TaskQueue {
     }
     await this.starter.require({
       starterUserId: thread.ownerUserId,
-      askingUserId: props.ownerUserId,
+      askingUserId: props.userId,
       workspaceId: thread.workspaceId,
     });
     const parent = await this.tasks.latestDone(thread.id);
@@ -233,7 +233,7 @@ export class OwnedTaskQueue implements TaskQueue {
       parentTaskId: parent?.id ?? null,
       origin: 'follow_up',
       ownerUserId: thread.ownerUserId,
-      authorUserId: props.ownerUserId,
+      authorUserId: props.userId,
       benchId: bench.id,
       benchName: bench.name,
       agentId,
@@ -248,7 +248,7 @@ export class OwnedTaskQueue implements TaskQueue {
   }
 
   async retry(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     taskId: string;
     benchId?: string | undefined;
@@ -271,11 +271,11 @@ export class OwnedTaskQueue implements TaskQueue {
     });
     await this.starter.require({
       starterUserId: failed.ownerUserId,
-      askingUserId: props.ownerUserId,
+      askingUserId: props.userId,
       workspaceId: failed.workspaceId,
     });
     const { bench, agentId } = await this.routing.route({
-      ownerUserId: props.ownerUserId,
+      userId: props.userId,
       workspaceId: props.workspaceId,
       benchId: props.benchId,
       ...this.succession.forRetry({ failed, agentId: props.agentId }),
@@ -289,7 +289,7 @@ export class OwnedTaskQueue implements TaskQueue {
       parentTaskId: failed.parentTaskId,
       origin: 'retry',
       ownerUserId: failed.ownerUserId,
-      authorUserId: props.ownerUserId,
+      authorUserId: props.userId,
       benchId: bench.id,
       benchName: bench.name,
       agentId,
@@ -308,7 +308,7 @@ export class OwnedTaskQueue implements TaskQueue {
   }
 
   async markAnswered(props: {
-    ownerUserId: string;
+    userId: string;
     workspaceId: string;
     threadId: string;
   }): Promise<ResearchThread> {

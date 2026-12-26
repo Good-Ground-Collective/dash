@@ -60,7 +60,10 @@ export class StoredOwnedTaskSettings implements OwnedTaskSettings {
   async read(props: TaskRequester): Promise<TaskSettingsView> {
     const benches = await this.benches.list(props);
     const chosen = await this.benchSettings.list(props);
-    const settings = await this.settings.get(props);
+    const settings = await this.settings.get({
+      ownerUserId: props.userId,
+      workspaceId: props.workspaceId,
+    });
     return {
       defaultBenchId:
         benches.find((bench) => bench.id === settings?.defaultBenchId)?.id ??
@@ -82,8 +85,8 @@ export class StoredOwnedTaskSettings implements OwnedTaskSettings {
       benches?: readonly TaskBenchSettingsChangeEntry[] | undefined;
     },
   ): Promise<TaskSettingsView> {
-    const { ownerUserId, workspaceId, defaultBenchId } = props;
-    const benches = await this.benches.list({ ownerUserId, workspaceId });
+    const { userId, workspaceId, defaultBenchId } = props;
+    const benches = await this.benches.list({ userId, workspaceId });
     const named = [
       ...(defaultBenchId === null ? [] : [defaultBenchId]),
       ...(props.benches ?? []).map((entry) => entry.benchId),
@@ -95,21 +98,25 @@ export class StoredOwnedTaskSettings implements OwnedTaskSettings {
     }
     if (defaultBenchId !== null) {
       await this.benches.require({
-        ownerUserId,
+        userId,
         workspaceId,
         benchId: defaultBenchId,
       });
     }
 
-    await this.settings.put({ ownerUserId, workspaceId, defaultBenchId });
+    await this.settings.put({
+      ownerUserId: userId,
+      workspaceId,
+      defaultBenchId,
+    });
     for (const { benchId, ...settings } of props.benches ?? []) {
       await this.benchSettings.put({
-        updatedBy: ownerUserId,
+        updatedBy: userId,
         workspaceId,
         benchId,
         settings,
       });
     }
-    return this.read({ ownerUserId, workspaceId });
+    return this.read({ userId, workspaceId });
   }
 }

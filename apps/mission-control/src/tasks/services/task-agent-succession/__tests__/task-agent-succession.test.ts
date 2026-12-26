@@ -25,7 +25,7 @@ class AdaThread {
 
   static async started(agentId?: string): Promise<Task> {
     const request = {
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question,
       benchId: spareBench,
@@ -48,7 +48,7 @@ class AdaThread {
   ): Promise<Task> {
     services.clock.advance(1000);
     return services.queue.followUp({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       threadId: previous.threadId,
       question,
@@ -130,7 +130,7 @@ describe('ThreadTaskAgentSuccession for a retry', () => {
     const failed = await AdaThread.cancelled(await AdaThread.started(agentId));
     const other = AdaThread.agent();
     const retry = {
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       taskId: failed.id,
     };
@@ -155,7 +155,7 @@ describe('ThreadTaskAgentSuccession for a retry', () => {
 
     await expect(
       services.queue.retry({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         taskId: failed.id,
         agentId: null,

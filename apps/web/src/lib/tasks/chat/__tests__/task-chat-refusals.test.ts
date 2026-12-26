@@ -20,6 +20,17 @@ describe('TaskChatRefusals', () => {
     ).toContain('This chat has ended');
   });
 
+  it('says the starter left for a refused image upload too', () => {
+    expect(
+      TaskChatRefusals.ofImage(Refused.with(409, 'TASK_STARTER_LEFT')),
+    ).toBe(
+      'The person who started this is no longer in the workspace, so it can’t run.',
+    );
+    expect(
+      TaskChatRefusals.ofImage(Refused.with(409, 'TASK_ALREADY_ENDED')),
+    ).toContain('This chat has ended');
+  });
+
   it('says a chat that is not found is gone', () => {
     expect(TaskChatRefusals.of(Refused.with(404))).toBe('That chat is gone.');
     expect(TaskChatRefusals.ofImage(Refused.with(404))).toBe(

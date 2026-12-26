@@ -26,7 +26,7 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
     this.transcript = parsed.transcript;
   }
 
-  async recordOwnerMessage(props: {
+  async recordMessage(props: {
     taskId: string;
     authorUserId: string;
     text: string;

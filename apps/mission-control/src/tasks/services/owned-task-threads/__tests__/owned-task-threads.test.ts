@@ -10,7 +10,7 @@ import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threa
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const asAda = {
-  ownerUserId: taskIds.ada,
+  userId: taskIds.ada,
   workspaceId: foundingWorkspaceId,
 };
 
@@ -62,7 +62,7 @@ describe('RepositoryOwnedTaskThreads', () => {
   it('gives a colleague the thread, and another workspace none of it', async () => {
     const { world, reads } = start();
     const task = await world.asked();
-    const asGrace = { ...asAda, ownerUserId: taskIds.grace };
+    const asGrace = { ...asAda, userId: taskIds.grace };
     const elsewhere = { ...asAda, workspaceId: taskIds.otherWorkspace };
 
     await expect(

@@ -26,7 +26,7 @@ describe('PublishedTaskLiveUpdates', () => {
     const audience = { kind: 'workspace', workspaceId: foundingWorkspaceId };
 
     const { thread, task } = await world.queue.create({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       question: 'A private question',
       benchId: taskIds.deskBench,
@@ -78,7 +78,7 @@ describe('the event streams of a task’s changes', () => {
     });
     const services = new TaskServicesWorld();
     const { task, thread } = await services.queue.create({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       question: 'Which queue?',
       benchId: taskIds.deskBench,

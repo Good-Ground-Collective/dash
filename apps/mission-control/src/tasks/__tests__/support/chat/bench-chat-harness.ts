@@ -65,7 +65,7 @@ export class BenchChatHarness {
     text: string;
     sendNow?: boolean;
   }): Promise<void> {
-    await this.harness.world.chatMessages.recordOwnerMessage({
+    await this.harness.world.chatMessages.recordMessage({
       authorUserId: this.harness.ownerUserId,
       taskId: props.taskId,
       text: props.text,
@@ -82,7 +82,7 @@ export class BenchChatHarness {
   }): Promise<string> {
     const sha256 = TaskImageFixtures.sha256(props.body);
     const result = await this.harness.images.owned.upload({
-      ownerUserId: this.harness.ownerUserId,
+      userId: this.harness.ownerUserId,
       workspaceId: foundingWorkspaceId,
       taskId: props.taskId,
       sha256,

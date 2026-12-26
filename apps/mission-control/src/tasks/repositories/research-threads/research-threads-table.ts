@@ -17,7 +17,7 @@ import {
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * One row per question a person asked, holding every run made to answer it. `owner_user_id` is who started it, and any member of its workspace may follow it up or mark it `answered`. A thread is `open` until then, and a follow-up reopens it. It may be linked to an initiative or epic and to a repository. It belongs to `workspace_id`; `owner_user_id` is who started it. It is deleted with its owner or its workspace.
+ * One row per question a person asked, holding every run made to answer it. `owner_user_id` is who started it, and any member of its workspace may follow it up or mark it `answered`. A thread is `open` until then, and a follow-up reopens it. It may be linked to an initiative or epic and to a repository. It belongs to `workspace_id`, and is deleted with its owner or its workspace. So deleting the starter's account still deletes the thread and its tasks, with colleagues' follow-ups and messages in them, until #1373.
  */
 export const researchThreadTable = pgTable(
   'research_thread',

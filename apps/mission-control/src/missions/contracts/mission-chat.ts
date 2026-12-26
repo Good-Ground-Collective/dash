@@ -29,7 +29,7 @@ export const missionChatSchema = missionSettingsSchema.extend({
     .uuid()
     .nullable()
     .describe(
-      'The Claude token the starter chose for the mission, or null when they chose none.',
+      'The Claude token the reader chose for the mission, or null when they chose none or someone else started it. Tokens are personal.',
     ),
   pausedAt: z.iso
     .datetime({ offset: true })

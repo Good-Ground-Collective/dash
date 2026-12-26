@@ -74,7 +74,10 @@ export class PrincipalOwnedTaskBenches implements OwnedTaskBenches {
   }
 
   private async defaultIn(props: TaskRequester): Promise<string | undefined> {
-    const settings = await this.settings.get(props);
+    const settings = await this.settings.get({
+      ownerUserId: props.userId,
+      workspaceId: props.workspaceId,
+    });
     const benches = await this.list(props);
     return benches.find((bench) => bench.id === settings?.defaultBenchId)?.id;
   }

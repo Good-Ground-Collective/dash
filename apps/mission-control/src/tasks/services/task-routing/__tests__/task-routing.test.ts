@@ -11,7 +11,7 @@ import {
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, deskBench, spareBench, graceBench } = taskIds;
-const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
+const asAda = { userId: ada, workspaceId: foundingWorkspaceId };
 const question = 'Which queue suits a long run?';
 
 let services: TaskServicesWorld;

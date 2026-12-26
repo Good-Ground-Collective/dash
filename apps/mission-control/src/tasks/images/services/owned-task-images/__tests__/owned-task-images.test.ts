@@ -93,7 +93,7 @@ describe('StoredOwnedTaskImages refusals', () => {
     const png = await TaskImageFixtures.png();
 
     const result = await services.images.owned.upload({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       taskId: chat.id,
       sha256: TaskImageFixtures.sha256(await TaskImageFixtures.png(9)),
@@ -132,7 +132,7 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
 
     await expect(
       services.images.owned.upload({
-        ownerUserId: taskIds.grace,
+        userId: taskIds.grace,
         workspaceId: taskIds.otherWorkspace,
         taskId: chat.id,
         sha256: TaskImageFixtures.sha256(png),
@@ -175,7 +175,7 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
 
     await expect(
       unconfigured.owned.upload({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         sha256: TaskImageFixtures.sha256(png),

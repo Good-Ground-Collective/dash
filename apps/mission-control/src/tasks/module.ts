@@ -175,7 +175,9 @@ export class TasksModule implements HttpModule, WorkflowModule {
       TasksModule.repositoriesOn(props);
     const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
-    changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
+    changes.listen(
+      new TaskQuestionCloser({ questions: sessionQuestions, principals }),
+    );
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const { images, chat } = TasksModule.conversationsOn({
       ...props,

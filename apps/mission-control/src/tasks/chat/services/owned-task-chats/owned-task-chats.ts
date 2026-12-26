@@ -31,7 +31,7 @@ const storedOwnedTaskChatsPropsSchema = z.object({
   chatTasks:
     z.custom<Pick<ChatTaskRepository, 'resume' | 'requestInterrupt'>>(),
   transcript: z.custom<Pick<TaskTranscriptRepository, 'page'>>(),
-  messages: z.custom<Pick<TaskChatMessageRepository, 'recordOwnerMessage'>>(),
+  messages: z.custom<Pick<TaskChatMessageRepository, 'recordMessage'>>(),
   announcements: z.custom<TaskAnnouncements>(),
   events: z.custom<TaskChatEvents>(),
   questions: z.custom<TaskQuestions>(),
@@ -74,10 +74,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     'resume' | 'requestInterrupt'
   >;
   private readonly lines: Pick<TaskTranscriptRepository, 'page'>;
-  private readonly messages: Pick<
-    TaskChatMessageRepository,
-    'recordOwnerMessage'
-  >;
+  private readonly messages: Pick<TaskChatMessageRepository, 'recordMessage'>;
   private readonly announcements: TaskAnnouncements;
   private readonly events: TaskChatEvents;
   private readonly questions: TaskQuestions;
@@ -109,7 +106,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     const task = await this.openChats.find(props);
     await this.starter.require({
       starterUserId: task.ownerUserId,
-      askingUserId: props.ownerUserId,
+      askingUserId: props.userId,
       workspaceId: task.workspaceId,
     });
     await this.images.check({
@@ -118,9 +115,9 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     });
     const now = new Date();
 
-    const { entry } = await this.messages.recordOwnerMessage({
+    const { entry } = await this.messages.recordMessage({
       taskId: task.id,
-      authorUserId: props.ownerUserId,
+      authorUserId: props.userId,
       text: props.text,
       imageIds: props.imageIds,
       sendNow: props.sendNow,

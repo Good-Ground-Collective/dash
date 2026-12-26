@@ -196,7 +196,7 @@ describe('GET /objectives/:id/tasks for someone else', () => {
     });
 
     expect(colleague.body).toMatchObject({ threads: [{ title: question }] });
-    expect(elsewhere.statusCode).toBeGreaterThanOrEqual(200);
+    expect(elsewhere).toEqual({ statusCode: 200, body: { threads: [] } });
     expect(JSON.stringify(elsewhere.body)).not.toContain(question);
     expect(anonymous.statusCode).toBe(401);
   });

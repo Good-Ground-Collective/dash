@@ -44,7 +44,7 @@ class HeldMissions {
   static async paused() {
     const { task, claimId } = await services.missionClaimed();
     const request = {
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       taskId: task.id,
     };
@@ -121,7 +121,7 @@ describe('a paused mission its bench reports resumable', () => {
   it('stays resumable on a pause its bench never took, until resumed', async () => {
     const { task, claimId } = await services.missionClaimed();
     const request = {
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       taskId: task.id,
     };

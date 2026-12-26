@@ -96,7 +96,7 @@ export class StoredMissionRunControls implements MissionRunControls {
     const before = await this.memberMission(request);
     await this.starter.require({
       starterUserId: before.ownerUserId,
-      askingUserId: request.ownerUserId,
+      askingUserId: request.userId,
       workspaceId: before.workspaceId,
     });
     const now = new Date();

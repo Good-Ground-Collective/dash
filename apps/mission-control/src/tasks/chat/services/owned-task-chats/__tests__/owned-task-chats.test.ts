@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 const ada = taskIds.ada;
-const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
+const asAda = { userId: ada, workspaceId: foundingWorkspaceId };
 const elsewhere = { ...asAda, workspaceId: taskIds.otherWorkspace };
 
 describe('StoredOwnedTaskChats messages', () => {
@@ -121,12 +121,12 @@ describe('StoredOwnedTaskChats in another workspace', () => {
 describe('StoredOwnedTaskChats messages written while the chat changes state', () => {
   it('queues a chat again that became resumable after the owner’s message was read but before it was written', async () => {
     const { task, claimId } = await services.chatClaimed();
-    const record = services.world.chatMessages.recordOwnerMessage.bind(
+    const record = services.world.chatMessages.recordMessage.bind(
       services.world.chatMessages,
     );
     vi.spyOn(
       services.world.chatMessages,
-      'recordOwnerMessage',
+      'recordMessage',
     ).mockImplementationOnce(async (props) => {
       await services.benchQueue.update({
         benchId: taskIds.deskBench,

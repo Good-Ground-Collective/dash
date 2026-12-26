@@ -61,7 +61,7 @@ describe('TaskAssignment agent', () => {
     await services.world.claudeTokens.lend({ agentId });
     const own = await services.asked();
     const { task } = await services.queue.create({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       question: 'As the researcher?',
       benchId: bench,

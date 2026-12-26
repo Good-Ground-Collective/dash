@@ -194,7 +194,7 @@ export class StubTaskChat {
     }
     this.store('owner', text, {
       silent,
-      author: { userId: 'another-person', name: by },
+      author: { userId: '00000000-0000-4000-8000-0000000000e1', name: by },
     });
   }
 

@@ -129,7 +129,9 @@ describe.each([
 
 /** A mission Grace started on the tracked epic, and the stop routes over the task world that holds it. */
 class ColleaguesMission {
-  static async start(changes: { workspaceId?: string } = {}) {
+  static async start(
+    changes: { workspaceId?: string; objectiveId?: string } = {},
+  ) {
     const world = new InMemoryTaskWorld();
     if (changes.workspaceId !== undefined) {
       await world.moveBench({
@@ -137,12 +139,13 @@ class ColleaguesMission {
         workspaceId: changes.workspaceId,
       });
     }
+    const { objectiveId = 'epicNode', ...placed } = changes;
     const mission = await TaskQueueing.queue(world, {
       kind: 'chat',
       ownerUserId: taskIds.grace,
       benchId: taskIds.graceBench,
       mission: {
-        objectiveId: 'epicNode',
+        objectiveId,
         scopeKind: 'epic',
         scopeId: '662',
         settings: {
@@ -151,7 +154,7 @@ class ColleaguesMission {
           ticketsInFlight: 1,
         },
       },
-      ...changes,
+      ...placed,
     });
     served = await MissionsHarness.start({
       missionTasks: new StoredMissionRunControls({
@@ -186,6 +189,42 @@ class ColleaguesMission {
 describe('POST /objectives/:id/mission/stop on a colleague’s mission', () => {
   it('stops the workspace’s open mission, whoever started it', async () => {
     const { mission, stored } = await ColleaguesMission.start();
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response).id).toBe(mission.id);
+    await expect(stored()).resolves.toMatchObject({ state: 'cancelled' });
+    expect(served.stops.all()).toEqual([]);
+  });
+
+  it('stops it on the initiative that covers the epic asked about', async () => {
+    const { mission, stored } = await ColleaguesMission.start({
+      objectiveId: 'roadmapNode',
+    });
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [
+        {
+          nodeId: 'epicNode',
+          url: 'https://github.com/example/widgets/issues/662',
+        },
+      ],
+      initiatives: [
+        {
+          nodeId: 'roadmapNode',
+          url: 'https://github.com/orgs/example/projects/4',
+        },
+      ],
+      placements: [{ initiativeNodeId: 'roadmapNode', epicNodeId: 'epicNode' }],
+    });
+    await served.keepStatus({
+      changes: {
+        repository: 'example/widgets',
+        scopeKind: 'initiative',
+        scopeId: '4',
+      },
+    });
 
     const response = await served.requestStop({ id: 'epicNode' });
 

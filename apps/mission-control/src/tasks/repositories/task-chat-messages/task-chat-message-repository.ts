@@ -19,7 +19,7 @@ const drizzleTaskChatMessageRepositoryPropsSchema = z.object({
 
 export interface TaskChatMessageRepository {
   /** Records what `authorUserId` said: one line after the task's last in the transcript, and the message that waits for the bench to acknowledge it, in one transaction. Both carry the same `seq`, whichever lines the bench stored before. */
-  recordOwnerMessage(props: {
+  recordMessage(props: {
     taskId: string;
     authorUserId: string;
     text: string;
@@ -62,7 +62,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       drizzleTaskChatMessageRepositoryPropsSchema.parse(props).database;
   }
 
-  async recordOwnerMessage(props: {
+  async recordMessage(props: {
     taskId: string;
     authorUserId: string;
     text: string;

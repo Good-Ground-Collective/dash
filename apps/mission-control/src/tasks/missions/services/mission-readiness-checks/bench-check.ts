@@ -40,7 +40,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
 
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
     const benches = await this.benches.list({
-      ownerUserId: mission.ownerUserId,
+      userId: mission.ownerUserId,
       workspaceId: mission.workspaceId,
     });
     const benchId = await this.routedBenchId(mission, benches);

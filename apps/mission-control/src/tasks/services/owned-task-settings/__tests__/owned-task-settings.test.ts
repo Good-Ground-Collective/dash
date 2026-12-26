@@ -8,7 +8,7 @@ import { TaskBenchNotPairedForTasksError } from '#src/tasks/errors.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const ada = taskIds.ada;
-const requester = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
+const requester = { userId: ada, workspaceId: foundingWorkspaceId };
 const untouched = { ...defaultTaskBenchLimits, maxSlots: 2 };
 const chosen = {
   taskTimeLimitMinutes: 90,

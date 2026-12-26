@@ -6,7 +6,7 @@ import {
   DeploymentBeforeMemberTaskAccess,
   forge,
   grace,
-} from '#src/tasks/repositories/task-settings/__tests__/support/deployment-before-member-task-access.ts';
+} from '#src/tasks/__tests__/support/migrations/deployment-before-member-task-access.ts';
 
 let deployment: DeploymentBeforeMemberTaskAccess;
 afterEach(async () => {

@@ -23,6 +23,11 @@ import { TaskImageMedia } from '#src/tasks/images/services/owned-task-images/tas
 import { chatMessageImagesMax } from '#src/tasks/definitions/task-transcript/task-transcript.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import {
+  type TaskStarterPresence,
+  WorkspaceTaskStarterPresence,
+} from '#src/tasks/services/task-starter-presence/task-starter-presence.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const storedOwnedTaskImagesPropsSchema = z.object({
   tasks: z.custom<Pick<TaskRepository, 'find' | 'findStartedBy'>>(),
@@ -33,12 +38,13 @@ const storedOwnedTaskImagesPropsSchema = z.object({
     .describe(
       'Where the images are kept. Null while artifact storage is not configured.',
     ),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 export interface OwnedTaskImages {
   /** Whether images can be sent, which is when artifact storage is configured. */
   readonly available: boolean;
-  /** Keeps one image for a chat of the workspace when it is a PNG, JPEG or WebP image within 5 MiB that hashes to `sha256`. An image the task already holds is a `duplicate` and is not written again. Rejects with `TaskImagesUnavailableError` without artifact storage, with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, and with `TaskAlreadyEndedError` for a chat that ended, all before anything is stored. */
+  /** Keeps one image for a chat of the workspace when it is a PNG, JPEG or WebP image within 5 MiB that hashes to `sha256`. An image the task already holds is a `duplicate` and is not written again. Rejects with `TaskImagesUnavailableError` without artifact storage, with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, and with `TaskStarterLeftError` when someone else uploads after the starter left, all before anything is stored. */
   upload(
     props: TaskRequester & {
       taskId: string;
@@ -63,6 +69,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     'record' | 'find' | 'findMany'
   >;
   private readonly store: ObjectStore | null;
+  private readonly starter: TaskStarterPresence;
 
   constructor(props: z.input<typeof storedOwnedTaskImagesPropsSchema>) {
     const parsed = storedOwnedTaskImagesPropsSchema.parse(props);
@@ -70,6 +77,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     this.openChats = new RepositoryOpenTaskChatLookup({ tasks: parsed.tasks });
     this.images = parsed.images;
     this.store = parsed.store;
+    this.starter = new WorkspaceTaskStarterPresence(parsed);
   }
 
   get available(): boolean {
@@ -87,6 +95,11 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
       throw new TaskImagesUnavailableError();
     }
     const task = await this.openChats.find(props);
+    await this.starter.require({
+      starterUserId: task.ownerUserId,
+      askingUserId: props.userId,
+      workspaceId: task.workspaceId,
+    });
 
     const { sha256, body } = props;
     const inspected = await this.inspect({ sha256, body });

@@ -29,6 +29,7 @@ export class TaskChatRefusals {
     }
     if (error.status === 401) return 'Sign in again to send images.';
     if (error.status === 404) return 'That chat is gone.';
+    if (error.code === 'TASK_STARTER_LEFT') return starterLeft;
     if (error.status === 409) {
       return 'This chat has ended, so it can’t take images.';
     }

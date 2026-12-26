@@ -76,6 +76,18 @@ describe('StoredMissionChats', () => {
     });
   });
 
+  it('names the token the starter chose to the starter alone', async () => {
+    const claudeTokenPinId = '00000000-0000-4000-8000-0000000000c1';
+    await Missions.start({ agentId, claudeTokenPinId });
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+      claudeTokenId: claudeTokenPinId,
+    });
+    await expect(
+      chats.forObjective({ ...asked, readerUserId: taskIds.grace }),
+    ).resolves.toMatchObject({ claudeTokenId: null });
+  });
+
   it('finds no mission for the same person in another workspace', async () => {
     await Missions.start({ agentId });
 
