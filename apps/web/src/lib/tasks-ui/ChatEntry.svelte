@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { TranscriptRole } from '#lib/api/tasks/task-chat-contracts.ts';
+  import ChatOwnerMessage from '#lib/tasks-ui/ChatOwnerMessage.svelte';
+  import type { WaitingMessageChanges } from '#lib/tasks/chat/waiting/chat-waiting-messages.svelte.ts';
 
   /** One line of a chat: what a person said, what the agent wrote, or a tool the agent ran. A tool line shows its name and folds its input away, and never shows what the tool printed. The agent wrote all of it, so none of it is read as markup. */
   let {
@@ -9,6 +11,9 @@
     imageUrls = [],
     pending = false,
     author = null,
+    waiting = false,
+    changes = null,
+    refusal = null,
   }: {
     role: TranscriptRole;
     text: string;
@@ -19,6 +24,12 @@
     pending?: boolean;
     /** The name of the person who wrote an `owner` line, when it was someone other than the one reading. */
     author?: string | null;
+    /** Whether the agent has yet to take this owner line in. */
+    waiting?: boolean;
+    /** What the reader can do with their own line while it waits, `null` when nothing. */
+    changes?: WaitingMessageChanges | null;
+    /** Why the reader's last change to this waiting line was not made, or `null`. */
+    refusal?: string | null;
   } = $props();
 </script>
 
@@ -35,6 +46,7 @@
     class:theirs={author !== null}
     data-part={`chat-${role}`}
     data-pending={pending}
+    data-state={waiting ? 'waiting' : null}
   >
     <div class="body">
       {#if author !== null}
@@ -47,7 +59,11 @@
           {/each}
         </ul>
       {/if}
-      <p>{text}</p>
+      {#if role === 'owner'}
+        <ChatOwnerMessage {text} {pending} {waiting} {changes} {refusal} />
+      {:else}
+        <p>{text}</p>
+      {/if}
     </div>
   </li>
 {/if}
@@ -116,17 +132,6 @@
     font-size: var(--font-size-sm);
     color: var(--ink-muted);
     overflow-wrap: anywhere;
-  }
-
-  .owner p {
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-panel);
-    background: var(--surface);
-    border: var(--border-hairline) solid var(--line);
-  }
-
-  .owner[data-pending='true'] p {
-    color: var(--ink-muted);
   }
 
   .agent[data-pending='true'] p {

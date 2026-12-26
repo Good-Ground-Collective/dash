@@ -5,6 +5,8 @@ import type {
 } from '#lib/api/tasks/http-task-chat.ts';
 import type { TranscriptEntry } from '#lib/api/tasks/task-chat-contracts.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
+import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
+import { ChatWaitingMessagesSvelte } from '#lib/tasks/chat/waiting/chat-waiting-messages.svelte.ts';
 import { ImageUploadError } from '#lib/tasks/chat/task-chat-errors.ts';
 import { TaskChatLiveEvents } from '#lib/tasks/chat/task-chat-live-events.ts';
 import { TaskChatRefusals } from '#lib/tasks/chat/task-chat-refusals.ts';
@@ -39,7 +41,8 @@ export class TaskChatSvelte {
   private readonly taskId: string;
   private readonly reads: TaskChatReads;
   private readonly writes: TaskChatWrites;
-  private held = $state.raw<readonly TranscriptEntry[]>([]);
+  private readonly lines: ChatLineStoreSvelte;
+  private readonly waiting: ChatWaitingMessagesSvelte;
   private streamedText = $state('');
   private unsentMessages = $state.raw<readonly UnsentMessage[]>([]);
   private refusedWith = $state<string | null>(null);
@@ -53,13 +56,19 @@ export class TaskChatSvelte {
     this.taskId = valid.taskId;
     this.reads = valid.reads;
     this.writes = valid.writes;
-    this.held = TaskChatSvelte.inOrder(valid.initial);
-    this.readThrough = this.held.at(-1)?.seq ?? 0;
+    this.lines = new ChatLineStoreSvelte({ initial: valid.initial });
+    this.waiting = new ChatWaitingMessagesSvelte({
+      taskId: valid.taskId,
+      lines: this.lines,
+      reads: valid.reads,
+      writes: valid.writes,
+    });
+    this.readThrough = this.lines.all.at(-1)?.seq ?? 0;
   }
 
   /** The stored lines, oldest first. */
   get entries(): readonly TranscriptEntry[] {
-    return this.held;
+    return this.lines.all;
   }
 
   /** The agent's text so far in the line it is still writing, or an empty string. */
@@ -75,6 +84,32 @@ export class TaskChatSvelte {
   /** Why the last message was not taken, or `null`. */
   get refusal(): string | null {
     return this.refusedWith;
+  }
+
+  /**
+   * Why the last change to the waiting line `seq` was not made, or `null`.
+   */
+  refusalOf(seq: number): string | null {
+    return this.waiting.refusalOf(seq);
+  }
+
+  /**
+   * Has the agent read the waiting line `seq` at once.
+   */
+  sendWaitingNow(seq: number): Promise<void> {
+    return this.waiting.sendNow(seq);
+  }
+
+  /**
+   * Changes what the waiting line `seq` says. Resolves whether there is nothing left to edit: the
+   * change was made, or the agent already had the message.
+   */
+  edit(
+    seq: number,
+    text: string,
+    options: { sendNow?: boolean } = {},
+  ): Promise<boolean> {
+    return this.waiting.edit(seq, text, options);
   }
 
   /** Where the image `imageId` is drawn from: the copy this page sent while it is held, else Mission Control's owner route, which also serves it after a reload and to another device. */
@@ -97,7 +132,12 @@ export class TaskChatSvelte {
     this.spareImageUrls.length = 0;
   }
 
-  /** Follows the chat's live events, and reads the transcript whenever the stream opens, the first time included: the stream does not replay, so a line stored between the page's read and the subscription would otherwise go unseen. Returns the function that stops following. */
+  /**
+   * Follows the chat's live events, and reads the transcript whenever the stream opens, the first
+   * time included: the stream does not replay, so a line stored, delivered or edited between the
+   * page's read and the subscription would otherwise go unseen. Returns the function that stops
+   * following.
+   */
   follow(stream: LiveEventStream): () => void {
     const stops = [
       stream.subscribe({
@@ -113,7 +153,21 @@ export class TaskChatSvelte {
         },
         onOpen: ({ reconnected }) => {
           if (reconnected) this.streamedText = '';
-          void this.refresh();
+          void this.refresh({ fromWaiting: true });
+        },
+      }),
+      stream.subscribe({
+        definition: TaskChatLiveEvents.MESSAGE_DELIVERED,
+        onEvent: ({ taskId, seqs }) => {
+          if (taskId !== this.taskId) return;
+          this.lines.deliver({ seqs, at: new Date().toISOString() });
+        },
+      }),
+      stream.subscribe({
+        definition: TaskChatLiveEvents.MESSAGE_EDITED,
+        onEvent: ({ taskId, seq }) => {
+          if (taskId !== this.taskId || this.lines.at(seq) === null) return;
+          void this.waiting.reread(seq);
         },
       }),
     ];
@@ -122,21 +176,29 @@ export class TaskChatSvelte {
     };
   }
 
-  /** Reads the lines stored since the last read. A line that arrives with a finished agent text replaces the text streamed before the read began; text that arrived during the read stays. A read that fails leaves the chat as it was. */
-  async refresh(): Promise<void> {
+  /**
+   * Reads the lines stored since the last read, and with `fromWaiting` the lines from the oldest
+   * message still waiting too. A line that arrives with a finished agent text replaces the text
+   * streamed before the read began; text that arrived during the read stays. A read that fails
+   * leaves the chat as it was.
+   */
+  async refresh(options: { fromWaiting?: boolean } = {}): Promise<void> {
     const streamedBefore = this.streamedText.length;
+    const newest = this.readThrough;
+    const waitingSeq = options.fromWaiting ? this.lines.firstWaitingSeq : null;
     try {
-      const added = await this.reads.transcriptAfter({
+      const read = await this.reads.transcriptAfter({
         taskId: this.taskId,
-        afterSeq: this.readThrough,
+        afterSeq:
+          waitingSeq === null ? newest : Math.min(newest, waitingSeq - 1),
       });
-      if (added.length === 0) return;
+      if (read.length === 0) return;
       this.readThrough = Math.max(
         this.readThrough,
-        ...added.map(({ seq }) => seq),
+        ...read.map(({ seq }) => seq),
       );
-      this.held = TaskChatSvelte.inOrder([...this.held, ...added]);
-      if (added.some(({ role }) => role === 'agent')) {
+      this.lines.keep(read);
+      if (read.some(({ role, seq }) => role === 'agent' && seq > newest)) {
         this.streamedText = this.streamedText.slice(streamedBefore);
       }
     } catch {
@@ -169,7 +231,7 @@ export class TaskChatSvelte {
         imageIds,
         sendNow: options.sendNow ?? false,
       });
-      this.held = TaskChatSvelte.inOrder([...this.held, stored]);
+      this.lines.keep([stored]);
       this.keepImages({ imageIds, imageUrls });
       kept = true;
       return true;
@@ -213,12 +275,5 @@ export class TaskChatSvelte {
       else sent.set(imageId, url);
     });
     this.sentImageUrls = sent;
-  }
-
-  private static inOrder(
-    entries: readonly TranscriptEntry[],
-  ): readonly TranscriptEntry[] {
-    const byId = new Map(entries.map((entry) => [entry.id, entry]));
-    return [...byId.values()].toSorted((a, b) => a.seq - b.seq);
   }
 }

@@ -10,6 +10,7 @@ export interface ChatEventPayload {
   threadId: string;
   text?: string;
   seq?: number;
+  seqs?: number[];
 }
 
 /** A stream the test opens and publishes on by hand, routing each event by its name. */

@@ -67,6 +67,32 @@ describe('HttpTaskChat.transcriptAfter', () => {
   });
 });
 
+describe('HttpTaskChat.line', () => {
+  it('asks for the one line after the one before it and returns it', async () => {
+    const paged = new Paged({
+      pageAt: () => ({ entries: [ChatSamples.entry(3)], nextAfterSeq: 3 }),
+    });
+
+    const line = await paged.client.line({ taskId, seq: 3 });
+
+    expect(paged.asked).toEqual([
+      `https://api.example.test/api/tasks/${taskId}/transcript?afterSeq=2&limit=1`,
+    ]);
+    expect(line).toEqual(ChatSamples.entry(3));
+  });
+
+  it.each([
+    { held: 'no line', entries: [] },
+    { held: 'a later line', entries: [ChatSamples.entry(4)] },
+  ])('returns null when the page holds $held', async ({ entries }) => {
+    const paged = new Paged({
+      pageAt: () => ({ entries, nextAfterSeq: null }),
+    });
+
+    expect(await paged.client.line({ taskId, seq: 3 })).toBeNull();
+  });
+});
+
 describe('HttpTaskChat.send', () => {
   it.each([
     { sendNow: true, posted: true },
@@ -89,6 +115,41 @@ describe('HttpTaskChat.send', () => {
 
     expect(bodies).toEqual([
       { text: 'Hello', imageIds: [], sendNow: given.posted },
+    ]);
+  });
+});
+
+describe('HttpTaskChat.edit', () => {
+  it.each([
+    { sendNow: true, body: { text: 'Hello', sendNow: true } },
+    { sendNow: undefined, body: { text: 'Hello' } },
+  ])('patches the line with $body', async (given) => {
+    const asked: unknown[] = [];
+    const client = new HttpTaskChat({
+      baseUrl: 'https://api.example.test',
+      fetch: async (input, init) => {
+        asked.push({
+          url: String(input),
+          method: init?.method,
+          body: JSON.parse(String(init?.body)),
+        });
+        return Response.json(ChatSamples.entry(3, 'owner'));
+      },
+    });
+
+    await client.edit({
+      taskId,
+      seq: 3,
+      text: 'Hello',
+      ...(given.sendNow !== undefined && { sendNow: given.sendNow }),
+    });
+
+    expect(asked).toEqual([
+      {
+        url: `https://api.example.test/api/tasks/${taskId}/messages/3`,
+        method: 'PATCH',
+        body: given.body,
+      },
     ]);
   });
 });
