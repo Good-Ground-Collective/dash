@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
-import pg from 'pg';
-import { vi } from 'vitest';
-
+import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
+import { HeldRowsRace } from '#src/workspaces/__tests__/support/invites/held-rows-race.ts';
 import { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
 import { passkeyWebOrigin } from '#src/auth/__tests__/support/passkey-identity.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
@@ -12,6 +11,8 @@ import {
   userTable,
   verificationTable,
 } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { StoredDeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import { BetterAuthIdentity } from '#src/auth/services/identity/identity.ts';
 import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -48,10 +49,13 @@ export interface Ceremony {
 export class InviteDeployment {
   readonly database: PostgresDatabase;
   readonly workspaces: DrizzleWorkspaceRepository;
+  /** Phones signed in to the deployment. */
+  readonly devices: StoredDeviceRegistry;
   private readonly serverUrl: string;
   private identity: BetterAuthIdentity | undefined;
   private app: ZodFastifyInstance | undefined;
   private owner: PasskeyBrowser | undefined;
+  private module: WorkspacesModule | undefined;
 
   private constructor(props: {
     database: PostgresDatabase;
@@ -60,14 +64,21 @@ export class InviteDeployment {
     this.database = props.database;
     this.serverUrl = props.serverUrl;
     this.workspaces = new DrizzleWorkspaceRepository(props);
+    this.devices = StoredDeviceRegistry.on(props);
   }
 
   get ada(): PasskeyBrowser {
     return this.owner!;
   }
 
+  /** Where the deployment tells of departures. */
+  get changes(): MembershipChanges {
+    return this.module!.membershipChanges;
+  }
+
   async reset(): Promise<void> {
     await this.app?.close();
+    await this.database.orm.delete(serviceProfileTable);
     await this.database.orm.delete(workspaceTable);
     await this.database.orm.delete(userTable);
     await this.database.orm.delete(setupTokenTable);
@@ -81,6 +92,11 @@ export class InviteDeployment {
       trustedOrigins: [passkeyWebOrigin],
       secureCookies: false,
       rateLimitMax: 10_000,
+      deviceRegistry: this.devices,
+    });
+    this.module = WorkspacesModule.on({
+      database: this.database,
+      auth: { identity: this.identity },
     });
     this.app = await new HttpServer({
       config: {
@@ -88,12 +104,7 @@ export class InviteDeployment {
         environment: 'test',
         logLevel: 'silent',
       },
-      modules: [
-        WorkspacesModule.on({
-          database: this.database,
-          auth: { identity: this.identity },
-        }),
-      ],
+      modules: [this.module],
       carriesNativeCredential: () => false,
     }).build();
 
@@ -159,6 +170,30 @@ export class InviteDeployment {
     return { statusCode: response.statusCode, body: response.json() };
   }
 
+  /** Sends a request to the workspaces module as whoever `browser` is signed in as, or with `headers` alone. */
+  async call(props: {
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    url: string;
+    browser?: PasskeyBrowser | undefined;
+    headers?: Record<string, string>;
+    body?: object | undefined;
+  }): Promise<Answer> {
+    const response = await this.app!.inject({
+      method: props.method,
+      url: props.url,
+      headers: {
+        origin: passkeyWebOrigin,
+        cookie: props.browser?.cookieHeader() ?? '',
+        ...props.headers,
+      },
+      ...(props.body !== undefined && { payload: props.body }),
+    });
+    return {
+      statusCode: response.statusCode,
+      body: response.body === '' ? null : response.json(),
+    };
+  }
+
   async begin(props: {
     browser: PasskeyBrowser;
     token: string;
@@ -194,8 +229,11 @@ export class InviteDeployment {
   }
 
   /** A second person with an account, signed in, who joined Ada's first workspace by invite. */
-  async member(email: string): Promise<PasskeyBrowser> {
-    const { token } = await this.invite();
+  async member(
+    email: string,
+    role: WorkspaceRole = 'member',
+  ): Promise<PasskeyBrowser> {
+    const { token } = await this.invite(role);
     const browser = this.browser();
     const begun = await this.begin({ browser, token, email });
     const { enrolment } = inviteEnrolmentSchema.parse(await begun.json());
@@ -278,36 +316,18 @@ export class InviteDeployment {
   }
 
   /**
-   * Runs the redemptions at once: the invite's row is held locked until each is waiting on a lock,
-   * so all of them have passed their checks before any can spend it.
+   * Runs the requests at once: the rows `lock` selects, the invite's by default, are held locked
+   * until each is waiting on a lock, so none can have finished before all have started.
    */
-  async together(redemptions: (() => Promise<Answer>)[]): Promise<Answer[]> {
-    const holder = new pg.Client({ connectionString: this.serverUrl });
-    await holder.connect();
-    try {
-      await holder.query('begin');
-      await holder.query(
-        'select 1 from workspace_invite where used_at is null for update',
-      );
-      const answers = Promise.all(redemptions.map((redeem) => redeem()));
-
-      await vi.waitFor(
-        async () => {
-          await holder.query('select pg_stat_clear_snapshot()');
-          const waiting = await holder.query(
-            "select 1 from pg_stat_activity where datname = current_database() and state = 'active' and wait_event_type = 'Lock'",
-          );
-          if (waiting.rowCount !== redemptions.length) {
-            throw new Error('Not every redemption is waiting yet');
-          }
-        },
-        { timeout: 4000 },
-      );
-      await holder.query('commit');
-      return await answers;
-    } finally {
-      await holder.end();
-    }
+  async together(
+    redemptions: (() => Promise<Answer>)[],
+    lock = 'select 1 from workspace_invite where used_at is null for update',
+  ): Promise<Answer[]> {
+    return HeldRowsRace.run({
+      serverUrl: this.serverUrl,
+      requests: redemptions,
+      lock,
+    });
   }
 
   static async open(props: {

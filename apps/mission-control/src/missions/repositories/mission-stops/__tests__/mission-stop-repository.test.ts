@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { missionStopTable } from '#src/missions/repositories/mission-stops/mission-stops-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import {
   MissionStopCases,
@@ -56,7 +57,7 @@ for (const subject of [postgres, inMemory]) {
 }
 
 it.skipIf(databaseUrl === null)(
-  'postgres: deletes a stop with the service account it is addressed to or the person who asked',
+  'postgres: deletes a stop with the service account it is addressed to, and keeps who asked for one',
   async () => {
     const opened = MissionStatusesDatabase.required(store);
     await opened.reset();
@@ -74,11 +75,16 @@ it.skipIf(databaseUrl === null)(
     await opened.database.orm
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.ownerUserId, missionIds.grace));
-    await opened.database.orm
-      .delete(userTable)
-      .where(eq(userTable.id, missionIds.grace));
+    await expect(
+      opened.database.orm
+        .delete(userTable)
+        .where(eq(userTable.id, missionIds.grace)),
+    ).rejects.toThrow();
 
-    expect(await opened.stops.claimPending(missionIds.deskBench)).toEqual([]);
-    expect(await opened.stops.claimPending(missionIds.spareBench)).toEqual([]);
+    await expect(
+      opened.database.orm
+        .select({ reportedBy: missionStopTable.reportedBy })
+        .from(missionStopTable),
+    ).resolves.toEqual([{ reportedBy: missionIds.spareBench }]);
   },
 );

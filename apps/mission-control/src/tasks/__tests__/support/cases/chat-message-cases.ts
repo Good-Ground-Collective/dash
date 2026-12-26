@@ -2,10 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, it } from 'vitest';
 
-import {
-  TaskFixtures,
-  taskIds,
-} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskFixtures } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
@@ -14,7 +11,6 @@ export class ChatMessageCases {
   static define(world: () => TaskWorld): void {
     ChatMessageCases.keepsMessagesPendingUntilAcknowledged(world);
     ChatMessageCases.recordsLineAndMessageTogether(world);
-    ChatMessageCases.deletesMessagesWithTheirTask(world);
     ChatMessageCases.servesByUrgency(world);
     ChatMessageCases.readsSendNowAtFetch(world);
     ChatMessageCases.marksServedOnce(world);
@@ -118,23 +114,6 @@ export class ChatMessageCases {
         text: 'Hello',
         imageIds: ['image-1'],
       });
-    });
-  }
-
-  private static deletesMessagesWithTheirTask(world: () => TaskWorld): void {
-    it('keeps no message of a chat once its owner is deleted', async () => {
-      const chat = await ChatMessageCases.chat(world());
-      await world().chatMessages.recordOwnerMessage({
-        taskId: chat.id,
-        text: 'Hello',
-        imageIds: [],
-        sendNow: false,
-        now: TaskFixtures.after(1),
-      });
-
-      await world().removeUser(taskIds.ada);
-
-      expect(await world().chatMessages.pending(chat.id)).toEqual([]);
     });
   }
 

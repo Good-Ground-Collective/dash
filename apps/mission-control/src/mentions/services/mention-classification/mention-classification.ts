@@ -14,6 +14,7 @@ import type {
 import type { MentionAttention } from '#src/mentions/services/mention-attention/mention-attention.ts';
 import type { MentionBudget } from '#src/mentions/services/mention-budget/mention-budget.ts';
 import type { MentionClassifier } from '#src/mentions/services/mention-classifier/mention-classifier.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
   ClassifierMentionJudge,
   type JudgedText,
@@ -29,6 +30,7 @@ const decidingMentionClassificationPropsSchema = z.object({
     z.custom<Pick<MentionVerdictRepository, 'pending' | 'settle' | 'find'>>(),
   spend: z.custom<Pick<MentionSpendRepository, 'record'>>(),
   attention: z.custom<MentionAttention>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   classifier: z
     .custom<MentionClassifier>()
     .nullable()
@@ -50,7 +52,7 @@ export interface MentionClassification {
     judged: JudgedText;
     now: Date;
   }): Promise<void>;
-  /** Raises or takes away the mention's Needs you item as its verdict says, which is also how the person's override takes effect. */
+  /** Raises or takes away the mention's Needs you item as its verdict says, which is also how the person's override takes effect. Does nothing for someone who is no longer in the mention's workspace; the mention stays. */
   reconcile(props: {
     mention: StoredMention;
     verdict: MentionVerdict;
@@ -67,6 +69,7 @@ export class DecidingMentionClassification implements MentionClassification {
   >['verdicts'];
   private readonly spend: Pick<MentionSpendRepository, 'record'>;
   private readonly attention: MentionAttention;
+  private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
   private readonly judging: MentionJudge;
 
   constructor(props: z.input<typeof decidingMentionClassificationPropsSchema>) {
@@ -75,6 +78,7 @@ export class DecidingMentionClassification implements MentionClassification {
     this.verdicts = parsed.verdicts;
     this.spend = parsed.spend;
     this.attention = parsed.attention;
+    this.workspaces = parsed.workspaces;
     this.judging = new ClassifierMentionJudge({
       mentions: parsed.mentions,
       classifier: parsed.classifier,
@@ -132,6 +136,13 @@ export class DecidingMentionClassification implements MentionClassification {
     verdict: MentionVerdict;
   }): Promise<void> {
     const { mention, verdict } = props;
+    const member = await this.workspaces.membership({
+      userId: mention.userId,
+      workspaceId: mention.workspaceId,
+    });
+    if (member === null) {
+      return;
+    }
     if (!MentionVerdictRule.shown(verdict)) {
       await this.attention.close({
         userId: mention.userId,

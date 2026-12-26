@@ -10,6 +10,7 @@ import { BudgetedReviewPicking } from '#src/review-picks/services/review-picking
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 
 const settings = {
   model: 'gpt-test',
@@ -55,6 +56,7 @@ export class BudgetedPickingRig {
     });
     this.picking = new BudgetedReviewPicking({
       diffs: new SmallPullDiffs(),
+      workspaces: new DepartableMembers(),
       pickSets: this.pickSets,
       spend: this.spend,
       picker,

@@ -138,6 +138,8 @@ export class LastPasskeyError extends APIError {
 
 export class SessionNotFreshError extends APIError {
   override name = 'SessionNotFreshError';
+  /** Where a Fastify route reads the code, as Better Auth reads it from the body. */
+  readonly code = 'SESSION_NOT_FRESH';
 
   constructor(props: { freshMinutes: number }) {
     super('FORBIDDEN', {

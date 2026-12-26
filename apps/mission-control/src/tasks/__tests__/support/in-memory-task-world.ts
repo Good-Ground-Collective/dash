@@ -175,19 +175,16 @@ export class InMemoryTaskWorld implements TaskWorld {
   }
 
   async removeUser(userId: string): Promise<void> {
+    if (
+      [...this.threadRows.values()].some(
+        (thread) => thread.ownerUserId === userId,
+      )
+    ) {
+      throw new TypeError('A person who started a thread cannot be deleted.');
+    }
     for (const [benchId, ownerId] of this.benchOwners) {
       if (ownerId === userId) {
         this.benchOwners.delete(benchId);
-      }
-    }
-    for (const [id, thread] of this.threadRows) {
-      if (thread.ownerUserId === userId) {
-        this.threadRows.delete(id);
-      }
-    }
-    for (const [id, task] of this.taskRows) {
-      if (task.ownerUserId === userId || !this.threadRows.has(task.threadId)) {
-        this.taskRows.delete(id);
       }
     }
     this.settingRows.delete(userId);
@@ -196,21 +193,5 @@ export class InMemoryTaskWorld implements TaskWorld {
         this.benchSettingRows.delete(key);
       }
     }
-    this.dropRowsOfEndedTasks();
-  }
-
-  private dropRowsOfEndedTasks(): void {
-    const transcript = this.transcriptRows.filter((row) =>
-      this.taskRows.has(row.taskId),
-    );
-    this.transcriptRows.splice(0, this.transcriptRows.length, ...transcript);
-    const messages = this.messageRows.filter((row) =>
-      this.taskRows.has(row.taskId),
-    );
-    this.messageRows.splice(0, this.messageRows.length, ...messages);
-    const images = this.imageRows.filter((row) =>
-      this.taskRows.has(row.taskId),
-    );
-    this.imageRows.splice(0, this.imageRows.length, ...images);
   }
 }

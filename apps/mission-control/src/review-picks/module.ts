@@ -110,6 +110,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
         : new ReviewPickRequests({
             triggers: props.triggers,
             workflows: this.runs,
+            workspaces: props.workspaces,
           });
     this.retention = new DbosReviewPickSpendRetention({
       spend: props.spend,
@@ -209,6 +210,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
       budget,
       picking: new BudgetedReviewPicking({
         diffs,
+        workspaces: props.workspaces,
         pickSets,
         spend,
         picker,

@@ -5,6 +5,7 @@ import type {
   PullDiffRead,
   PullDiffReader,
 } from '#src/github-feed/services/pull-diff-reader/pull-diff-reader.ts';
+import { ReviewPickRequesterLeftError } from '#src/review-picks/errors.ts';
 import { InMemoryReviewPickSets } from '#src/review-picks/__tests__/support/in-memory-review-pick-sets.ts';
 import { InMemoryReviewPickSpend } from '#src/review-picks/__tests__/support/in-memory-review-pick-spend.ts';
 import { ReviewPickDiffs } from '#src/review-picks/__tests__/support/review-pick-diffs.ts';
@@ -16,6 +17,7 @@ import {
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const graceId = '00000000-0000-4000-8000-00000000000a';
@@ -72,6 +74,7 @@ class Rig {
   readonly spend = new InMemoryReviewPickSpend();
   readonly pickSets = new InMemoryReviewPickSets();
   readonly diffs: FakePullDiffs;
+  readonly members = new DepartableMembers();
   readonly picking: ReviewPicking;
 
   constructor(props: {
@@ -94,6 +97,7 @@ class Rig {
     const configured = props.configured ?? true;
     this.picking = new BudgetedReviewPicking({
       diffs: this.diffs,
+      workspaces: this.members,
       pickSets: this.pickSets,
       spend: this.spend,
       picker: configured ? picker : null,
@@ -174,6 +178,19 @@ describe('BudgetedReviewPicking judging', () => {
         maxBytes: 120_000,
       },
     ]);
+  });
+});
+
+describe('BudgetedReviewPicking for someone who left', () => {
+  it('reads no diff and makes no call once the person is no longer in the workspace', async () => {
+    const openai = new FakeOpenAi();
+    const rig = new Rig({ openai });
+    rig.members.leave({ userId: graceId, workspaceId: foundingWorkspaceId });
+
+    await expect(rig.run()).rejects.toThrow(ReviewPickRequesterLeftError);
+
+    expect(rig.diffs.reads).toEqual([]);
+    expect(openai.requests).toEqual([]);
   });
 });
 

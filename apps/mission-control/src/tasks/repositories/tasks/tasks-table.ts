@@ -37,7 +37,7 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * outlives its bench: removing the bench's service account nulls `service_profile_id` and
  * `bench_name` keeps the name. It belongs to `workspace_id`, the same workspace as its thread, and
  * runs only on a bench of that workspace; `owner_user_id` is who started it. It is deleted with its
- * thread, its owner or its workspace.
+ * thread or its workspace, and deleting a person who started work there is refused.
  *
  * A `chat` task is held only while its runner is alive. When the runner exits it becomes
  * `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot.
@@ -77,7 +77,7 @@ export const taskTable = pgTable(
     origin: text('origin', { enum: taskOrigins }).notNull(),
     ownerUserId: uuid('owner_user_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => userTable.id, { onDelete: 'restrict' }),
     serviceProfileId: uuid('service_profile_id').references(
       () => serviceProfileTable.principalId,
       { onDelete: 'set null' },

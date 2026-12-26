@@ -110,3 +110,12 @@ export class ReviewPicksRateLimitedError extends Error {
     this.retryAfterSeconds = props.retryAfterSeconds;
   }
 }
+
+/** The person a run was queued for has left the workspace whose connections it would read. */
+export class ReviewPickRequesterLeftError extends Error {
+  override name = 'ReviewPickRequesterLeftError';
+
+  constructor() {
+    super('The person who asked is no longer in the workspace.');
+  }
+}

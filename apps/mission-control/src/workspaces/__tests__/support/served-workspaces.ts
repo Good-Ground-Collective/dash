@@ -1,3 +1,6 @@
+import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
+import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
@@ -60,6 +63,10 @@ export class ServedWorkspaces {
           workspaces: accounts.workspaces,
           invites: accounts.invites,
           identity: accounts.auth.identity,
+          administration: new DrizzleWorkspaceAdministrationRepository({
+            database: new UnconnectedDatabase(),
+          }),
+          changes: new InProcessMembershipChanges(),
         }),
       ],
       carriesNativeCredential: (authorization) =>

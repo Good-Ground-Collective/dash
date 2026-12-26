@@ -10,6 +10,7 @@ import {
   vi,
 } from 'vitest';
 
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -60,6 +61,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       auth: new ServiceAccountHarness().auth,
       workspaces: new InMemoryWorkspaces(),
       liveEvents: new InProcessLiveEvents(),
+      membershipChanges: new InProcessMembershipChanges(),
       sessionQuestions,
       store: null,
       agents: {

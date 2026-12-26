@@ -255,6 +255,7 @@ export class MissionControlHttpModules {
         auth: this.sources.auth,
         workspaces: this.sources.workspaces.workspaces,
         liveEvents: this.sources.liveEvents,
+        membershipChanges: this.sources.workspaces.membershipChanges,
         sessionQuestions: this.sources.sessionQuestions,
         store: this.artifacts.store,
         agents: this.agentProfiles.lookup,

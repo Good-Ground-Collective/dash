@@ -11,6 +11,7 @@ import { RoutedReviewPicking } from '#src/review-picks/__tests__/support/routed-
 import { ScriptedReviewPicking } from '#src/review-picks/__tests__/support/scripted-review-picking.ts';
 import { ReviewPickRequests } from '#src/review-picks/services/review-pick-requests/review-pick-requests.ts';
 import { DbosReviewPickWorkflows } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -32,9 +33,11 @@ const workflows = new DbosReviewPickWorkflows({
   }),
   liveEvents,
 });
+const members = new DepartableMembers();
 const requests = new ReviewPickRequests({
   triggers: new InMemoryReviewPickTriggers(),
   workflows,
+  workspaces: members,
 });
 let runtime: DbosWorkflowRuntime | undefined;
 let startsFirstRuns: ((nodeId: string) => Promise<void>) | undefined;
@@ -105,6 +108,19 @@ describe.skipIf(databaseUrl === null)('review pick runs on DBOS', () => {
       adaId,
       graceId,
     ]);
+  });
+
+  it('neither records nor runs a request of someone who left, so a rejoin still gets a first run', async () => {
+    picking.answer(emptyJudgment);
+    members.leave(asAda);
+
+    await requests.seen({ ...asAda, pullRequestNodeIds: ['PR_left'] });
+
+    expect(await ReviewPickRuntime.runsOf('PR_left')).toEqual([]);
+    members.rejoin(asAda);
+    await requests.seen({ ...asAda, pullRequestNodeIds: ['PR_left'] });
+    await ReviewPickRuntime.settled('PR_left');
+    expect(picking.judgedOf('PR_left')).toHaveLength(1);
   });
 
   it('runs the same first workflow only once however often it is started', async () => {

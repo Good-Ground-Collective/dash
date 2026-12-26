@@ -47,9 +47,7 @@ export class GithubRecordsDatabase {
 
   async reset(): Promise<void> {
     const orm = this.database.orm;
-    await orm
-      .delete(connectionTable)
-      .where(eq(connectionTable.provider, 'github'));
+    await orm.delete(connectionTable);
     await orm.delete(userTable).where(eq(userTable.id, adaId));
     await orm
       .insert(userTable)

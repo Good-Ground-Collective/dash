@@ -75,12 +75,11 @@ import {
   OwnedTaskQueue,
   type TaskQueue,
 } from '#src/tasks/services/task-queue/task-queue.ts';
-import {
-  EndingTaskSweep,
-  type TaskSweep,
-} from '#src/tasks/services/task-sweep/task-sweep.ts';
+import type { TaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import { DrizzleTaskSweepModule } from '#src/tasks/sweep/module.ts';
 import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows/task-sweep-workflows.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 const tasksModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -107,7 +106,7 @@ const tasksModulePropsSchema = z.object({
 });
 
 /**
- * Research tasks: questions a person queues to one of their own benches, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Only the person who paired a bench may queue to it, from that bench's workspace, and only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while the owner talks to it: the owner's messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches only the owner's open page. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the owner's next message. The owner may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
+ * Research tasks: questions a person queues to one of their own benches, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Only the person who paired a bench may queue to it, from that bench's workspace, and only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while the owner talks to it: the owner's messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches only the owner's open page. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the owner's next message. The owner may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. Work whose starter left its workspace is stopped as they leave, and again by the sweep. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
  */
 export class TasksModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -163,6 +162,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
     liveEvents: LiveEvents;
+    membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
     sessionQuestions: SessionQuestions;
     store: ObjectStore | null;
     agents: AgentProfileLookup;
@@ -184,7 +184,6 @@ export class TasksModule implements HttpModule, WorkflowModule {
       announcements,
     });
     const benches = new PrincipalOwnedTaskBenches({ principals, settings });
-
     return new TasksModule({
       ...props,
       authentication: props.auth.agentAuthentication,
@@ -248,6 +247,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
   }
 
   private static benchSideOn(props: {
+    membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
     tasks: DrizzleTaskRepository;
     benchSettings: DrizzleTaskBenchSettingsRepository;
     announcements: ThreadedTaskAnnouncements;
@@ -283,13 +283,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
         tokenWaits,
         tokenRunReports: props.tokenRunReports,
       }),
-      sweep: new EndingTaskSweep({
-        tasks,
-        chatTasks: chat.chatTasks,
-        messages: chat.messages,
-        principals: props.principals,
-        announcements,
-      }),
+      ...DrizzleTaskSweepModule.on(props),
     };
   }
 

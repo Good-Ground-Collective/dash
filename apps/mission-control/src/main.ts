@@ -259,6 +259,7 @@ const agentProfiles = AgentProfilesModule.on({
 
 const tasks = TasksModule.on({
   ...signedIn,
+  membershipChanges: workspaces.membershipChanges,
   liveEvents,
   sessionQuestions,
   store: artifacts.store,

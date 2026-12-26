@@ -10,12 +10,14 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { CapturedWorkspaceAudience } from '#src/live/services/workspace-audience/workspace-audience.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const eventsRoutesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  membershipChanges: z.custom<Pick<MembershipChanges, 'onDeparture'>>(),
   sessionCheckMilliseconds: z.int().positive().default(60_000),
 });
 
@@ -29,7 +31,8 @@ const maxBufferedBytes = 1024 * 1024;
  * were acting in when it opened; a person acting in no workspace receives only their own. The
  * audience is never written into a frame.
  *
- * The session is checked again every `sessionCheckMilliseconds` while the stream is open, and the
+ * The session is checked again every `sessionCheckMilliseconds` while the stream is open, and at
+ * once when `membershipChanges` says its person left a workspace, and the
  * stream ends once the person is no longer signed in, acts in another workspace than at open, has
  * left it, or can't be checked. `EventSource` then reconnects, into a 401 when signed out and into
  * a stream for the workspace they act in now otherwise. A client that falls more than
@@ -37,6 +40,7 @@ const maxBufferedBytes = 1024 * 1024;
  */
 export class EventsRoutes {
   private readonly closers = new Set<() => void>();
+  private readonly rechecks = new Map<string, Set<() => Promise<void>>>();
   private readonly liveEvents: LiveEvents;
   private readonly members: SignedInMember;
   private readonly sessionCheckMilliseconds: number;
@@ -49,6 +53,13 @@ export class EventsRoutes {
       workspaces: parsed.workspaces,
     });
     this.sessionCheckMilliseconds = parsed.sessionCheckMilliseconds;
+    parsed.membershipChanges.onDeparture(async ({ userIds }) => {
+      await Promise.all(
+        userIds
+          .flatMap((userId) => [...(this.rechecks.get(userId) ?? [])])
+          .map((recheck) => recheck()),
+      );
+    });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -66,6 +77,7 @@ export class EventsRoutes {
       return this.stream({
         request,
         reply,
+        userId: viewer.userId,
         audience: new CapturedWorkspaceAudience(viewer),
       });
     });
@@ -74,9 +86,10 @@ export class EventsRoutes {
   private stream(props: {
     request: FastifyRequest;
     reply: FastifyReply;
+    userId: string;
     audience: CapturedWorkspaceAudience;
   }): FastifyReply {
-    const { request, reply, audience } = props;
+    const { request, reply, userId, audience } = props;
     const stream = new PassThrough();
     stream.write('retry: 5000\n\n');
 
@@ -88,18 +101,25 @@ export class EventsRoutes {
     const keepAlive = setInterval(() => {
       this.send(stream, ': keep-alive\n\n');
     }, keepAliveMilliseconds);
+    const recheck = (): Promise<void> =>
+      this.endUnlessSameWorkspace({ request, audience, close });
     const sessionCheck = setInterval(() => {
-      void this.endUnlessSameWorkspace({ request, audience, close });
+      void recheck();
     }, this.sessionCheckMilliseconds);
 
     const close = (): void => {
       this.closers.delete(close);
+      this.forget({ userId, recheck });
       clearInterval(keepAlive);
       clearInterval(sessionCheck);
       unsubscribe();
       stream.end();
     };
     this.closers.add(close);
+    this.rechecks.set(
+      userId,
+      (this.rechecks.get(userId) ?? new Set()).add(recheck),
+    );
     request.raw.once('close', close);
     stream.once('close', close);
 
@@ -110,6 +130,17 @@ export class EventsRoutes {
         'x-accel-buffering': 'no',
       })
       .send(stream);
+  }
+
+  private forget(props: {
+    userId: string;
+    recheck: () => Promise<void>;
+  }): void {
+    const open = this.rechecks.get(props.userId);
+    open?.delete(props.recheck);
+    if (open?.size === 0) {
+      this.rechecks.delete(props.userId);
+    }
   }
 
   /** Calls `close` when the request's session no longer belongs to a signed-in person acting in the workspace of `audience`, or can't be checked. */
