@@ -28,7 +28,12 @@ export const baseStubProjects: {
   { name: 'objective-mission-waves', port: 4560 },
   { name: 'objective-mission-initiative', port: 4521 },
   { name: 'objective-mission-start', port: 4374 },
-  { name: 'objective-mission-chat', port: 4537 },
+  {
+    name: 'objective-mission-chat',
+    port: 4537,
+    testMatch: '**/objective-mission-{chat,decisions}.e2e.test.ts',
+    workers: 1,
+  },
   { name: 'objective-mission-window', port: 4533 },
   { name: 'objective-mission-decision', port: 4538 },
   { name: 'objective-activity', port: 4413 },

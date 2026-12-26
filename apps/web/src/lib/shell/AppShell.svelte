@@ -39,6 +39,7 @@
     sidebarChoiceStore.write(choice);
   }
 
+  let topbarHeight = $state(0);
   let sidebar: HTMLDivElement;
   let content: HTMLElement;
   let needsYou: HTMLDivElement;
@@ -65,9 +66,13 @@
 </script>
 
 <Tooltip.Provider delayDuration={100} ignoreNonKeyboardFocus>
-  <div class="shell" data-sidebar={choice}>
+  <div
+    class="shell"
+    data-sidebar={choice}
+    style:--shell-topbar-height="{topbarHeight}px"
+  >
     <div class="sidebar" bind:this={sidebar}>
-      <header class="topbar">
+      <header class="topbar" bind:clientHeight={topbarHeight}>
         <div class="topbar-inner">
           {#if viewer && workspaces}
             <WorkspaceMenu {workspaces} {iconOnly} />
@@ -104,7 +109,10 @@
 </Tooltip.Provider>
 
 <style>
+  /** `--shell-sticky-top` is what the sticky top bar covers, for a scroll margin to clear. */
   .shell {
+    --shell-sticky-top: var(--shell-topbar-height, 0px);
+
     min-height: 100dvh;
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     display: flex;
@@ -185,6 +193,7 @@
   @media (width >= 73rem) {
     .shell {
       --sidebar-width: 4.25rem;
+      --shell-sticky-top: 0px;
 
       display: grid;
       grid-template-columns: var(--sidebar-width) minmax(0, 1fr);

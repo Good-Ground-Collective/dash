@@ -85,6 +85,7 @@
           <button
             type="button"
             class="pick"
+            data-part="question-option"
             aria-pressed={picked.includes(optionIndex)}
             disabled={locked}
             onclick={() => draft.pick(index, optionIndex)}

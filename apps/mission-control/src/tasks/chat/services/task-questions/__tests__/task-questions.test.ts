@@ -48,6 +48,7 @@ describe('SessionTaskQuestions', () => {
         questionId: answered.id,
         status: 'answered',
         header: 'Cache',
+        text: 'Which approach should the widget cache use?',
         answer: [{ selected: ['In memory'] }],
       },
       { questionId: open.id, status: 'open', closedAt: null, answer: null },

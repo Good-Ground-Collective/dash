@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 
@@ -170,31 +169,6 @@ describe('ObjectiveMission shared pull request', () => {
       new ObjectiveMission({ report }).pulls.find(({ number }) => number === 63)
         ?.href,
     ).toBeNull();
-  });
-});
-
-describe('ObjectiveMission open question', () => {
-  const question = (sessionId: string) => {
-    const item = SampleNeedsYouItems.question({
-      id: 'aaaaaaaa-0000-4000-8000-000000000001',
-      openedAt: '2026-12-05T10:01:00.000Z',
-      sessionId,
-    });
-    const [ask] = item.asks;
-    if (ask === undefined) throw new Error('The sample item asks a question');
-    return { item, ask };
-  };
-
-  it('finds the question from the session running the mission', () => {
-    const mine = question('3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b');
-
-    expect(Missions.running().openQuestion([question('other'), mine])).toBe(
-      mine,
-    );
-  });
-
-  it('finds none when the viewer holds no question from that session', () => {
-    expect(Missions.running().openQuestion([question('other')])).toBeNull();
   });
 });
 

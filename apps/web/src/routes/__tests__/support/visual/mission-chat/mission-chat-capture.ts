@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { desktop, phone } from '#support/layout/tap-targets.ts';
 import { chatNewerQuestionId } from '#support/tasks/chat/stub-chat-questions.ts';
 import type { CaptureProps } from '#support/visual/capture-props.ts';
+import { MissionDecisionsCapture } from '#support/visual/mission-chat/mission-decisions-capture.ts';
 import { StudioDialogCapture } from '#support/visual/mission-chat/studio-dialog-capture.ts';
 import { ScreenShot } from '#support/visual/screen-shot.ts';
 import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
@@ -22,7 +23,7 @@ const reply = [
 /**
  * The stream of a running mission chat, with a message waiting for the agent and its decision
  * cards, on an epic's Mission tab and on its task page, on desktop and a phone. Then the dialog
- * opened from a card.
+ * opened from a card, and the Decisions panel.
  */
 export class MissionChatCapture {
   static async capture(props: CaptureProps): Promise<void> {
@@ -60,6 +61,7 @@ export class MissionChatCapture {
     await post('/objectives/__stub/mission?name=none');
     await page.setViewportSize(desktop);
     await StudioDialogCapture.capture(props);
+    await MissionDecisionsCapture.capture(props);
   }
 
   /**

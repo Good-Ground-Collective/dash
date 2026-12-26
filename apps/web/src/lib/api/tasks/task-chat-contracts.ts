@@ -52,6 +52,10 @@ export const chatQuestionSchema = z.object({
   askedAt: timestampSchema,
   status: questionStatusSchema,
   header: z.string(),
+  text: z
+    .string()
+    .default('')
+    .describe('What the first question asked says, as markdown.'),
   answer: z
     .array(questionAnswerEntrySchema)
     .nullable()

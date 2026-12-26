@@ -1,8 +1,4 @@
 <script lang="ts">
-  import { PageStudioDialogSvelte } from '#lib/artifacts/studio/dialog/page-studio-dialog.svelte.ts';
-  import { StudioDialogContext } from '#lib/artifacts/studio/dialog/studio-dialog-context.ts';
-  import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
-  import StudioDialog from '#lib/artifacts-ui/studio/StudioDialog.svelte';
   import TaskChat from '#lib/tasks-ui/TaskChat.svelte';
   import type { ChatSpeaker } from '#lib/tasks/chat/stream/chat-speakers.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
@@ -24,10 +20,6 @@
     viewerId: string | null;
     speaker: ChatSpeaker;
   } = $props();
-
-  const deck = getQuestionDeck();
-  const studioDialog = new PageStudioDialogSvelte({ cards: () => deck.cards });
-  StudioDialogContext.provide(studioDialog);
 
   let chatState = $derived(
     task?.status === 'loaded'
@@ -59,8 +51,6 @@
     <p class="body">Mission Control didn’t send it. Reload to try again.</p>
   </div>
 {/if}
-
-<StudioDialog dialog={studioDialog} />
 
 <style>
   .loading {

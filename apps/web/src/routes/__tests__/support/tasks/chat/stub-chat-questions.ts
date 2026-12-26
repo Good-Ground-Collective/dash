@@ -13,6 +13,7 @@ interface StubQuestion {
   askedAt: string;
   status: 'open' | 'answered';
   header: string;
+  text: string;
   closedAt: string | null;
   answer: { selected: string[] }[] | null;
 }
@@ -41,12 +42,14 @@ export class StubChatQuestions {
     this.open({
       questionId: query.get('question') ?? chatQuestionId,
       header: 'Layout',
+      text: 'Which layout should the Benches page use for sessions?',
       askedAt: now(),
     });
     if (query.get('two') === '1') {
       this.open({
         questionId: chatNewerQuestionId,
         header: 'Policy file',
+        text: 'Call it .github/merge-policy.yml?\n\n- **Yes** works',
         askedAt: now(),
       });
     }
@@ -79,6 +82,7 @@ export class StubChatQuestions {
   private open(props: {
     questionId: string;
     header: string;
+    text: string;
     askedAt: string;
   }): void {
     this.asked.push({

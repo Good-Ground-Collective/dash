@@ -15,6 +15,7 @@ const open: ChatQuestion = {
   askedAt: '2026-12-06T09:00:00Z',
   status: 'open',
   header: 'Layout',
+  text: 'Which layout?',
   answer: null,
 };
 const cards = NeedsYouItemKinds.openQuestions(

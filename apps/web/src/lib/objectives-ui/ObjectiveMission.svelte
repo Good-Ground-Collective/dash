@@ -4,7 +4,6 @@
     MissionChat,
     ObjectiveMissionReport,
   } from '#lib/api/objective-missions/objective-mission-contracts.ts';
-  import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { MissionCoverWording } from '#lib/objectives/mission/covered/mission-cover-wording.ts';
   import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
   import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
@@ -38,8 +37,6 @@
     stopMessage?: string | null;
   } = $props();
 
-  const needsYou = getNeedsYouSelection();
-
   let mission = $derived(
     report === null
       ? null
@@ -47,9 +44,6 @@
   );
   let chatView = $derived(
     chat === null ? null : new MissionChatState({ chat }),
-  );
-  let question = $derived(
-    mission?.openQuestion(needsYou.current.questions) ?? null,
   );
   let now = $state(new Date());
   let health = $derived(mission?.health.stateAt(now) ?? null);
@@ -111,7 +105,7 @@
           {/if}
         </p>
 
-        <MissionWaitingOnYou waiting={mission.waiting} {question} />
+        <MissionWaitingOnYou waiting={mission.waiting} />
 
         {#if mission.epicOrder.length > 0}
           <section class="part" aria-labelledby="mission-epic-order">

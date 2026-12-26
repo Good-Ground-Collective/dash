@@ -17,6 +17,7 @@ class Asked {
       askedAt: '2026-12-06T09:00:00Z',
       status: 'open',
       header: 'Layout',
+      text: 'Which layout?',
       answer: null,
       ...changes,
     };

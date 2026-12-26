@@ -32,4 +32,21 @@ export class ChatScenarios {
     }
     return { taskId, claimId: claimed.task.claimId };
   }
+
+  /** The bench takes the owner's chat and runs it in the session, and answers its id. */
+  static async running(
+    harness: TasksHarness,
+    benchId: string,
+    sessionId: string,
+  ): Promise<string> {
+    const { taskId, claimId } = await ChatScenarios.held(harness, benchId);
+    await harness.world.tasks.applyUpdate({
+      taskId,
+      claimId,
+      state: 'running',
+      sessionId,
+      now: new Date(),
+    });
+    return taskId;
+  }
 }
