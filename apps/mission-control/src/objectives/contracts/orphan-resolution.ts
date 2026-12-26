@@ -24,9 +24,7 @@ export const orphanedObjectiveSchema = z.object({
   orphanedAt: z.iso.datetime({ offset: true }),
   kept: z
     .boolean()
-    .describe(
-      'True once the person chose to leave it, so it is never removed.',
-    ),
+    .describe('True once a member chose to leave it, so it is never removed.'),
   overlay: z.object({
     parked: z.boolean(),
     manualProgress: z.int().min(0).max(100).nullable(),
@@ -35,7 +33,7 @@ export const orphanedObjectiveSchema = z.object({
   }),
 });
 
-/** `GET /objectives/orphans`: the signed-in person's overlays whose objective left their trackers. */
+/** `GET /objectives/orphans`: the active workspace's overlays whose objective left its trackers. */
 export const orphanedObjectivesSchema = z.object({
   orphans: z.array(orphanedObjectiveSchema),
 });
@@ -46,7 +44,7 @@ export const orphanResolutionSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('reparent'),
     targetNodeId: nodeIdSchema.describe(
-      'An initiative or epic of the person’s that has no overlay of its own.',
+      'An initiative or epic of the workspace’s that has no overlay of its own.',
     ),
   }),
 ]);

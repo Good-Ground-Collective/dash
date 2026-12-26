@@ -20,12 +20,6 @@ const throughArtifact: TableScope = {
   parent: 'artifact',
 };
 
-/** Parking, progress, priority and due dates stop being one person's view and become the same for every member. */
-const objectiveOverlays: TableScope = {
-  kind: 'pending',
-  owner: 'Objective overlays',
-};
-
 /** What a bench reports and what is asked of it belongs to the workspace of its service account. */
 const benchRecords: TableScope = {
   kind: 'inherits',
@@ -152,8 +146,8 @@ export const tableScopes = {
     parent: 'mention',
   },
 
-  objective_overlay: objectiveOverlays,
-  objective_overlay_orphan: objectiveOverlays,
+  objective_overlay: { kind: 'workspace' },
+  objective_overlay_orphan: { kind: 'workspace' },
 
   apikey: {
     kind: 'inherits',

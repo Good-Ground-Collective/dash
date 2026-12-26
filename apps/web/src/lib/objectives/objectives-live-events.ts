@@ -12,7 +12,7 @@ export type ObjectiveSyncFinished = z.infer<typeof syncFinishedSchema>;
 
 /**
  * The objectives events on Mission Control's `/events`: a read stored a connection's objectives,
- * or a read of a connection ended, stored or not.
+ * a read of a connection ended, stored or not, or a member changed an overlay.
  */
 export class ObjectivesLiveEvents {
   static readonly SYNCED: LiveEventDefinition<{ connectionId: string }> = {
@@ -23,5 +23,10 @@ export class ObjectivesLiveEvents {
   static readonly SYNC_FINISHED: LiveEventDefinition<ObjectiveSyncFinished> = {
     name: 'objectives.sync.finished',
     schema: syncFinishedSchema,
+  };
+
+  static readonly OVERLAY_CHANGED: LiveEventDefinition<{ nodeId: string }> = {
+    name: 'objectives.overlay-changed',
+    schema: z.object({ nodeId: z.string().min(1) }),
   };
 }

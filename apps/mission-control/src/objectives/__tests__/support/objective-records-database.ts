@@ -11,6 +11,10 @@ import {
   ownedId,
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import {
+  objectiveOverlayOrphanTable,
+  objectiveOverlayTable,
+} from '#src/objectives/repositories/objective-overlays/objective-overlays-table.ts';
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
@@ -52,6 +56,8 @@ export class ObjectiveRecordsDatabase {
     await orm
       .delete(connectionTable)
       .where(inArray(connectionTable.provider, ['github', 'jira']));
+    await orm.delete(objectiveOverlayOrphanTable);
+    await orm.delete(objectiveOverlayTable);
     await orm.delete(userTable).where(inArray(userTable.id, [adaId, graceId]));
     await orm.insert(userTable).values([
       { id: adaId, name: 'Ada', email: 'ada@example.com' },
@@ -90,18 +96,21 @@ export class ObjectiveRecordsDatabase {
     });
   }
 
-  /** Installs the app on the `beta` organisation for Grace, in `workspaceId`. */
+  /** Installs the app on the `beta` organisation for Grace, in `workspaceId`. A second one needs an `installationId` of its own. */
   async addGracesConnection(props: {
     id: string;
     workspaceId: string;
+    installationId?: string;
   }): Promise<void> {
+    const installationId = props.installationId ?? '44';
+
     await SeededConnection.in(this.database, {
       id: props.id,
       workspaceId: props.workspaceId,
       provider: 'github',
       kind: 'owned',
-      installationId: '44',
-      accountExternalId: '9921',
+      installationId,
+      accountExternalId: `99${installationId}`,
       accountLogin: 'beta',
       accountKind: 'organization',
       accountUrl: 'https://github.com/beta',

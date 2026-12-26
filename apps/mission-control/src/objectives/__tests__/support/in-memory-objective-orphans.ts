@@ -3,9 +3,10 @@ import type { OrphanedObjective } from '#src/objectives/contracts/orphan-resolut
 import type { Overlay } from '#src/objectives/contracts/objectives.ts';
 import { InMemoryObjectiveOverlays } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 interface StoredOrphan {
-  userId: string;
+  workspaceId: string;
   nodeId: string;
   title: string | null;
   url: string | null;
@@ -30,20 +31,24 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
     this.overlays = props.overlays;
   }
 
+  /** Stores an overlay and its orphan, in the founding workspace unless another is named. */
   async add(props: {
+    workspaceId?: string;
     userId: string;
     nodeId: string;
     title?: string | null;
     orphanedAt: Date;
     overlay: Partial<Omit<Overlay, 'id'>>;
   }): Promise<void> {
+    const workspaceId = props.workspaceId ?? foundingWorkspaceId;
     await this.overlays.save({
+      workspaceId,
       userId: props.userId,
       id: props.nodeId,
       changes: props.overlay,
     });
     this.orphans.push({
-      userId: props.userId,
+      workspaceId,
       nodeId: props.nodeId,
       title: props.title ?? null,
       url: props.title === undefined ? null : 'https://github.com/acme/app',
@@ -57,14 +62,14 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
     return [];
   }
 
-  async removeUnkept(): Promise<{ userId: string; nodeId: string }[]> {
+  async removeUnkept(): Promise<{ workspaceId: string; nodeId: string }[]> {
     return [];
   }
 
-  async listFor(props: { userId: string }): Promise<OrphanedObjective[]> {
+  async listFor(props: { workspaceId: string }): Promise<OrphanedObjective[]> {
     const overlays = await this.overlays.listFor(props);
     return this.orphans
-      .filter(({ userId }) => userId === props.userId)
+      .filter(({ workspaceId }) => workspaceId === props.workspaceId)
       .toSorted(
         (left, right) => right.orphanedAt.getTime() - left.orphanedAt.getTime(),
       )
@@ -91,7 +96,7 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
       });
   }
 
-  async keep(props: { userId: string; nodeId: string }): Promise<boolean> {
+  async keep(props: { workspaceId: string; nodeId: string }): Promise<boolean> {
     const orphan = this.find(props);
     if (orphan === undefined) {
       return false;
@@ -100,17 +105,21 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
     return true;
   }
 
-  async discard(props: { userId: string; nodeId: string }): Promise<boolean> {
+  async discard(props: {
+    workspaceId: string;
+    nodeId: string;
+  }): Promise<boolean> {
     const orphan = this.find(props);
     if (orphan === undefined) {
       return false;
     }
     this.orphans.splice(this.orphans.indexOf(orphan), 1);
-    this.overlays.stored.delete(`${props.userId}/${props.nodeId}`);
+    this.overlays.stored.delete(`${props.workspaceId}/${props.nodeId}`);
     return true;
   }
 
   async moveOverlay(props: {
+    workspaceId: string;
     userId: string;
     nodeId: string;
     targetNodeId: string;
@@ -119,10 +128,13 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
     if (this.find(props) === undefined) {
       return 'gone';
     }
-    if (this.overlays.stored.has(`${props.userId}/${props.targetNodeId}`)) {
+    if (
+      this.overlays.stored.has(`${props.workspaceId}/${props.targetNodeId}`)
+    ) {
       return 'occupied';
     }
     const moved = await this.overlays.save({
+      workspaceId: props.workspaceId,
       userId: props.userId,
       id: props.targetNodeId,
       changes: props.fields,
@@ -132,7 +144,7 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
   }
 
   /** Removes the orphan's row alone, as if another request resolved it after the list was read. */
-  vanish(props: { userId: string; nodeId: string }): void {
+  vanish(props: { workspaceId: string; nodeId: string }): void {
     const orphan = this.find(props);
     if (orphan !== undefined) {
       this.orphans.splice(this.orphans.indexOf(orphan), 1);
@@ -140,12 +152,12 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
   }
 
   private find(props: {
-    userId: string;
+    workspaceId: string;
     nodeId: string;
   }): StoredOrphan | undefined {
     return this.orphans.find(
-      ({ userId, nodeId }) =>
-        userId === props.userId && nodeId === props.nodeId,
+      ({ workspaceId, nodeId }) =>
+        workspaceId === props.workspaceId && nodeId === props.nodeId,
     );
   }
 }

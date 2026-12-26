@@ -39,6 +39,7 @@ export class StoredRecords {
 
   async saveParked(nodeId: string) {
     await this.database.overlays.save({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       id: nodeId,
       changes: { parked: true },

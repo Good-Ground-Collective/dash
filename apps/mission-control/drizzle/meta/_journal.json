@@ -862,6 +862,13 @@
       "when": 1798238427800,
       "tag": "0125_claude_token_loan_lender",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798245727650,
+      "tag": "0126_objective_overlay_workspaces",
+      "breakpoints": true
     }
   ]
 }

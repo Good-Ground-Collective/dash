@@ -21,8 +21,10 @@ class ChangeWorld {
       workspaceId: foundingWorkspaceId,
     });
     const objectives = ObjectivesAssembly.assemble({
-      connections,
-      overlays: new Map(),
+      connections: ObjectivesAssembly.overlaid({
+        connections,
+        overlays: new Map(),
+      }),
       statuses: ['active', 'parked', 'done'],
       now: fixedNow,
     });
@@ -235,8 +237,10 @@ describe('BriefingChangeSections over connections', () => {
         ? []
         : [connection, { ...connection, connectionId: 'another' }];
     const objectives = ObjectivesAssembly.assemble({
-      connections,
-      overlays: new Map(),
+      connections: ObjectivesAssembly.overlaid({
+        connections,
+        overlays: new Map(),
+      }),
       statuses: ['active', 'parked', 'done'],
       now: fixedNow,
     });
