@@ -11,6 +11,19 @@ export const objectivesSyncedEventSchema = z.object({
 });
 
 /**
+ * Sent to every open browser once a workspace's overlay or orphan has changed, so the other
+ * members' pages show it without a reload.
+ */
+export const objectivesOverlayChangedEventType = 'objectives.overlay-changed';
+
+export const objectivesOverlayChangedEventSchema = z.object({
+  nodeId: z
+    .string()
+    .min(1)
+    .describe('The initiative or epic whose overlay or orphan changed'),
+});
+
+/**
  * Sent to a connection's workspace when any read of it ends, so a member who asked for one
  * learns how it went.
  */

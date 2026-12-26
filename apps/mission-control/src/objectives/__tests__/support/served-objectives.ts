@@ -78,12 +78,13 @@ export class Served {
     harness: ObjectivesHarness,
     id: string,
     payload: SentBody,
+    userId = adaId,
   ) {
     return (await harness.start()).inject({
       method: 'PATCH',
       url: `/objectives/${id}/overlay`,
       headers: {
-        ...ObjectivesHarness.cookie(adaId),
+        ...ObjectivesHarness.cookie(userId),
         'content-type': 'application/json',
       },
       payload: JSON.stringify(payload),

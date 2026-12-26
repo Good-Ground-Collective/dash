@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt, ne, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
   objectiveOverlayOrphanTable,
   objectiveOverlayTable,
@@ -15,8 +16,9 @@ import type { Transaction } from '#src/platform/services/database/database.ts';
 /** The orphan bookkeeping of a replace: runs inside its transaction, around the prune. */
 export class ObjectiveOrphanRecorder {
   /**
-   * Records an orphan, with its last title and link, for each overlay on an initiative or epic
-   * this read prunes, unless another connection still holds that node.
+   * Records an orphan, with its last title and link, for each overlay of the connection's
+   * workspace on an initiative or epic this read prunes, unless another connection of that
+   * workspace still holds the node.
    */
   static async record(props: {
     transaction: Transaction;
@@ -43,7 +45,7 @@ export class ObjectiveOrphanRecorder {
     }
   }
 
-  /** Deletes the orphans of nodes this connection reports again. */
+  /** Deletes the orphans, in the connection's workspace, of nodes this connection reports again. */
   static async clearRestored(props: {
     transaction: Transaction;
     connectionId: string;
@@ -62,19 +64,26 @@ export class ObjectiveOrphanRecorder {
             eq(table.syncedAt, syncedAt),
           ),
         );
+    const ownWorkspace = transaction
+      .select({ workspaceId: connectionTable.workspaceId })
+      .from(connectionTable)
+      .where(eq(connectionTable.id, connectionId));
     await transaction
       .delete(objectiveOverlayOrphanTable)
       .where(
-        inArray(
-          objectiveOverlayOrphanTable.nodeId,
-          reported(objectiveInitiativeTable).union(
-            reported(objectiveEpicTable),
+        and(
+          inArray(objectiveOverlayOrphanTable.workspaceId, ownWorkspace),
+          inArray(
+            objectiveOverlayOrphanTable.nodeId,
+            reported(objectiveInitiativeTable).union(
+              reported(objectiveEpicTable),
+            ),
           ),
         ),
       );
   }
 
-  /** The overlaid nodes of `table` this read prunes that no other connection holds. */
+  /** The nodes of `table` overlaid in the connection's workspace that this read prunes and no other connection of that workspace holds. */
   private static async prunedOverlays(props: {
     transaction: Transaction;
     connectionId: string;
@@ -82,6 +91,7 @@ export class ObjectiveOrphanRecorder {
     table: typeof objectiveInitiativeTable | typeof objectiveEpicTable;
   }) {
     const { transaction, connectionId, syncedAt, table } = props;
+    const heldConnection = alias(connectionTable, 'held_connection');
     const heldElsewhere = [
       alias(objectiveInitiativeTable, 'held_initiative'),
       alias(objectiveEpicTable, 'held_epic'),
@@ -91,8 +101,10 @@ export class ObjectiveOrphanRecorder {
         transaction
           .select({ one: sql`1` })
           .from(held)
+          .innerJoin(heldConnection, eq(heldConnection.id, held.connectionId))
           .where(
             and(
+              eq(heldConnection.workspaceId, connectionTable.workspaceId),
               eq(held.nodeId, table.nodeId),
               ne(held.connectionId, connectionId),
             ),
@@ -101,15 +113,20 @@ export class ObjectiveOrphanRecorder {
     );
     return transaction
       .select({
-        userId: objectiveOverlayTable.userId,
+        workspaceId: objectiveOverlayTable.workspaceId,
+        updatedBy: objectiveOverlayTable.updatedBy,
         nodeId: table.nodeId,
         title: table.title,
         url: table.url,
       })
       .from(table)
+      .innerJoin(connectionTable, eq(connectionTable.id, table.connectionId))
       .innerJoin(
         objectiveOverlayTable,
-        eq(objectiveOverlayTable.nodeId, table.nodeId),
+        and(
+          eq(objectiveOverlayTable.workspaceId, connectionTable.workspaceId),
+          eq(objectiveOverlayTable.nodeId, table.nodeId),
+        ),
       )
       .where(
         and(

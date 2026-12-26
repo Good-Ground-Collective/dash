@@ -37,6 +37,7 @@
       stream: liveEvents,
       definitions: [
         ObjectivesLiveEvents.SYNCED,
+        ObjectivesLiveEvents.OVERLAY_CHANGED,
         MissionLiveEvents.UPDATED,
         NotesLiveEvents.changedIn(() =>
           data.notes.status === 'loaded' ? data.notes.scope : null,
