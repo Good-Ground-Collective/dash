@@ -1,8 +1,14 @@
-/** The Playwright projects that each own a web server and a Mission Control stub, with the web server's port. The stub listens a hundred above it. A project runs the spec named for it unless `testMatch` says otherwise. */
+/**
+ * The Playwright projects that each own a web server and a Mission Control stub, with the web
+ * server's port. The stub listens a hundred above it. A project runs the spec named for it unless
+ * `testMatch` says otherwise. `workers: 1` runs a project's tests one at a time, for specs that
+ * change state held by the project's one stub and shared by everyone using it.
+ */
 export const baseStubProjects: {
   name: string;
   port: number;
   testMatch?: string;
+  workers?: number;
 }[] = [
   { name: 'connect-github-settings', port: 4341 },
   { name: 'jira-settings', port: 4347 },
@@ -119,6 +125,7 @@ export const baseStubProjects: {
     name: 'invite',
     port: 4555,
     testMatch: '**/invite{,-session}.e2e.test.ts',
+    workers: 1,
   },
   { name: 'workspace-invites', port: 4554 },
   { name: 'artifact-live', port: 4556 },

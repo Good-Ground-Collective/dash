@@ -195,11 +195,10 @@ export default defineConfig({
         baseURL: `http://localhost:${secondPasskeyPort}`,
       },
     },
-    ...stubProjects.map(({ name, port, testMatch }) =>
-      testMatch === undefined
-        ? StubProjects.of(name, port)
-        : { ...StubProjects.of(name, port), testMatch },
-    ),
+    ...stubProjects.map(({ name, port, ...overrides }) => ({
+      ...StubProjects.of(name, port),
+      ...overrides,
+    })),
   ],
   webServer: [
     {
