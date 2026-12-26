@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ObjectiveSyncButtonState,
   objectiveSyncWaitMilliseconds,
@@ -17,6 +17,15 @@ class Moments {
     message: string | null = null,
   ): ObjectiveSyncFinished {
     return { connectionId: 'c-acme', status, message, finishedAt: now };
+  }
+}
+
+const clockReads: Date[] = [];
+/** A clock that has moved a millisecond on every time it is read. */
+class TickingDate extends Date {
+  constructor(value?: number | Date) {
+    super(value ?? Moments.later((clockReads.length + 1) / 1000));
+    if (value === undefined) clockReads.push(this);
   }
 }
 
@@ -212,5 +221,24 @@ describe('ObjectiveSyncButtonState when Mission Control refuses', () => {
     expect(
       refused.view({ ...page, objectiveId: 'E_billing' }).notice,
     ).toBeNull();
+  });
+});
+
+describe('ObjectiveSyncButtonState as the page renders without JavaScript', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the whole seconds Mission Control answered with', () => {
+    vi.stubGlobal('Date', TickingDate);
+
+    const opened = ObjectiveSyncButtonState.opened({
+      objectiveId,
+      answer: { message: 'x', retryAfterSeconds: 42 },
+    });
+
+    expect(opened.state.view({ ...page, now: opened.now }).notice?.text).toBe(
+      'Try again in 42 s',
+    );
   });
 });

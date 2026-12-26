@@ -60,6 +60,12 @@ export type ObjectiveSyncButtonStateProps = z.input<
   typeof objectiveSyncButtonStatePropsSchema
 >;
 
+export interface ObjectiveSyncOpening {
+  /** The moment the state was taken at, which its first view counts from. */
+  now: Date;
+  state: ObjectiveSyncButtonState;
+}
+
 /** Where the header's Sync now stands: idle, syncing, showing how a read ended, or cooling down. */
 export class ObjectiveSyncButtonState {
   private readonly props: z.output<typeof objectiveSyncButtonStatePropsSchema>;
@@ -195,5 +201,21 @@ export class ObjectiveSyncButtonState {
     changes: ObjectiveSyncButtonStateProps,
   ): ObjectiveSyncButtonState {
     return new ObjectiveSyncButtonState({ ...this.props, ...changes });
+  }
+
+  /**
+   * How the button stands as the page renders, from the answer to a post made without
+   * JavaScript. The clock is read once, so a cooldown's first count is the seconds Mission
+   * Control answered with.
+   */
+  static opened(props: {
+    objectiveId: string;
+    answer: ObjectiveSyncAnswer | null;
+  }): ObjectiveSyncOpening {
+    const { objectiveId, answer } = props;
+    const now = new Date();
+    const idle = new ObjectiveSyncButtonState({ askedOn: objectiveId });
+    const state = answer === null ? idle : idle.answered(answer, now);
+    return { now, state };
   }
 }
