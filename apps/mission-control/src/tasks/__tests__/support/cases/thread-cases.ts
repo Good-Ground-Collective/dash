@@ -15,7 +15,7 @@ export class ThreadCases {
     ThreadCases.answersAndReopens(world);
     ThreadCases.keepsThreadsApart(world);
     ThreadCases.listsAWholeWorkspace(world);
-    ThreadCases.deletesThreadsWithTheirOwner(world);
+    ThreadCases.refusesToDeleteAThreadStarter(world);
   }
 
   private static listsOwnThreadsNewestFirst(world: () => TaskWorld): void {
@@ -193,28 +193,23 @@ export class ThreadCases {
     });
   }
 
-  private static deletesThreadsWithTheirOwner(world: () => TaskWorld): void {
-    it("deletes a person's threads with them, and no one else's", async () => {
+  private static refusesToDeleteAThreadStarter(world: () => TaskWorld): void {
+    it('refuses to delete a person who started a thread, and keeps it', async () => {
       const mine = await world().threads.insert({
         thread: TaskFixtures.thread(),
         now: TaskFixtures.after(0),
       });
-      const theirs = await world().threads.insert({
-        thread: TaskFixtures.thread({ ownerUserId: taskIds.grace }),
-        now: TaskFixtures.after(0),
+
+      await expect(world().removeUser(taskIds.ada)).rejects.toMatchObject({
+        cause: { constraint: 'research_thread_owner_user_id_user_id_fk' },
       });
 
-      await world().removeUser(taskIds.ada);
-
-      expect(
-        await world().threads.find({
+      await expect(
+        world().threads.find({
           workspaceId: foundingWorkspaceId,
           threadId: mine.id,
         }),
-      ).toBeNull();
-      expect(
-        await world().threads.list({ workspaceId: foundingWorkspaceId }),
-      ).toEqual([theirs]);
+      ).resolves.toEqual(mine);
     });
   }
 }

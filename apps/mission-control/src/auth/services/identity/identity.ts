@@ -13,6 +13,11 @@ import {
   freshSessionSeconds,
   MaxAgeFreshSession,
 } from '#src/auth/services/fresh-session/fresh-session.ts';
+import {
+  FreshSessionOwner,
+  type SessionOwner,
+} from '#src/auth/services/session-owner/session-owner.ts';
+import { SessionNotFreshError } from '#src/auth/errors.ts';
 import { WebAuthnPasskeys } from '#src/auth/services/passkeys/passkeys.ts';
 import {
   KindPrincipalGuard,
@@ -124,6 +129,8 @@ export interface Identity {
     headers: Headers;
     workspaceId: string;
   }): Promise<boolean>;
+  /** Resolves when the caller is a person whose cookie session started recently enough to change something that can't be undone. Rejects with `SessionNotFreshError` for an older session, without one, and for a device token, which carries no sign-in time. `action` completes “Only a person can …”. */
+  assertFreshSignIn(props: { headers: Headers; action: string }): Promise<void>;
 }
 
 /** Endpoints limited by their own throttle rather than Better Auth's per-address one: a process-wide one for setup and recovery, and the device flow's `slow_down` for a bench's key poll. */
@@ -160,6 +167,11 @@ export class BetterAuthIdentity implements Identity {
   readonly recovery: Recovery;
   private readonly invites: InviteEnrolment = new LinkInviteEnrolment();
   private readonly deviceRegistry: IdentityDevices | undefined;
+  private readonly freshOwner: SessionOwner = new FreshSessionOwner({
+    freshSession: new MaxAgeFreshSession({
+      maxAgeSeconds: freshSessionSeconds,
+    }),
+  });
 
   constructor(
     props: {
@@ -286,6 +298,26 @@ export class BetterAuthIdentity implements Identity {
       activeWorkspaceId: props.workspaceId,
     });
     return true;
+  }
+
+  async assertFreshSignIn(props: {
+    headers: Headers;
+    action: string;
+  }): Promise<void> {
+    const found =
+      this.deviceBearer(props) === undefined
+        ? await this.auth.api.getSession({
+            headers: props.headers,
+            query: { disableRefresh: true },
+          })
+        : null;
+    if (found === null) {
+      throw new SessionNotFreshError({
+        freshMinutes: freshSessionSeconds / 60,
+      });
+    }
+
+    this.freshOwner.freshPerson({ session: found, action: props.action });
   }
 
   private deviceBearer(props: { headers: Headers }): string | undefined {

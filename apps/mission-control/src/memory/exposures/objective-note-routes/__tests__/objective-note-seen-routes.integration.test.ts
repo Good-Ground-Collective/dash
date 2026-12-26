@@ -58,7 +58,11 @@ describe('POST /objectives/:id/notes/seen', () => {
     expect(served.eventsOf('mission.notes-changed')).toEqual([
       {
         type: 'mission.notes-changed',
-        audience: { kind: 'person', userId: served.ownerId() },
+        audience: {
+          kind: 'person',
+          userId: served.ownerId(),
+          workspaceId: foundingWorkspaceId,
+        },
         data: widgetsEpic,
       },
     ]);

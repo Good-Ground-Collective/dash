@@ -1,3 +1,4 @@
+import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
@@ -56,6 +57,7 @@ export class AgentProfilesDatabase {
   /** Deleting the people takes their profiles with them. Service accounts go first, since a person who owns one cannot be deleted. */
   async reset(): Promise<void> {
     await this.database.orm.delete(serviceProfileTable);
+    await this.database.orm.delete(agentProfileTable);
     await this.database.orm.delete(userTable);
     await SeededFoundingWorkspace.in(this.database);
     await this.database.orm

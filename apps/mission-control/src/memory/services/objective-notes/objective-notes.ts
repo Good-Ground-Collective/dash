@@ -171,6 +171,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     });
     this.updates.announceToReader({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       scope: StoredObjectiveNotes.scopeOf(key),
     });
   }

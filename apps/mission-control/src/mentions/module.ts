@@ -135,6 +135,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
       verdicts: props.verdicts,
       spend: props.spend,
       attention: props.attention,
+      workspaces: props.workspaces,
       classifier: props.classifier,
       budget: props.budget,
     });

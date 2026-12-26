@@ -1,11 +1,26 @@
+import { z } from 'zod';
+
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
+import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
+
+const namedWorkspaceSchema = z.object({ id: z.string(), name: z.string() });
+
+const servedWorkspacesPropsSchema = z.object({
+  accounts: z.instanceof(ServiceAccountHarness),
+  app: z.custom<ZodFastifyInstance>(),
+  ada: z.object({ id: z.string(), cookie: z.string() }),
+  other: namedWorkspaceSchema,
+  graces: namedWorkspaceSchema,
+});
 
 /**
  * The workspaces routes over the auth harness, with Ada in two workspaces: the harness's shared
@@ -18,18 +33,13 @@ export class ServedWorkspaces {
   readonly other: { id: string; name: string };
   readonly graces: { id: string; name: string };
 
-  private constructor(props: {
-    accounts: ServiceAccountHarness;
-    app: ZodFastifyInstance;
-    ada: { id: string; cookie: string };
-    other: { id: string; name: string };
-    graces: { id: string; name: string };
-  }) {
-    this.accounts = props.accounts;
-    this.app = props.app;
-    this.ada = props.ada;
-    this.other = props.other;
-    this.graces = props.graces;
+  private constructor(props: z.input<typeof servedWorkspacesPropsSchema>) {
+    const parsed = servedWorkspacesPropsSchema.parse(props);
+    this.accounts = parsed.accounts;
+    this.app = parsed.app;
+    this.ada = parsed.ada;
+    this.other = parsed.other;
+    this.graces = parsed.graces;
   }
 
   static async start(): Promise<ServedWorkspaces> {
@@ -60,6 +70,10 @@ export class ServedWorkspaces {
           workspaces: accounts.workspaces,
           invites: accounts.invites,
           identity: accounts.auth.identity,
+          administration: new DrizzleWorkspaceAdministrationRepository({
+            database: new UnconnectedDatabase(),
+          }),
+          changes: new InProcessMembershipChanges(),
         }),
       ],
       carriesNativeCredential: (authorization) =>

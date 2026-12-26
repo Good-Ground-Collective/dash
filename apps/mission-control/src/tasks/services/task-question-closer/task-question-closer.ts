@@ -42,7 +42,7 @@ export class TaskQuestionCloser implements TaskChangeListener {
     if (bench !== null) {
       this.questions.announce({
         ownerUserId: bench.ownerUserId,
-        workspaceId: bench.workspaceId,
+        workspaceId: task.workspaceId,
         cancelled,
       });
     }

@@ -17,6 +17,7 @@ import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-qu
 import type { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
 import { SharedQuestionsApp } from '#src/questions/__tests__/support/members/shared-questions-app.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
+import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   workspaceMemberTable,
@@ -248,8 +249,9 @@ export class SharedQuestionsWorld {
   }
 
   private static async seed(store: AgentQuestionsDatabase): Promise<void> {
-    await store.reset();
     const orm = store.database.orm;
+    await orm.delete(researchThreadTable);
+    await store.reset();
     await orm.delete(missionNoteTable);
     await orm
       .insert(workspaceTable)

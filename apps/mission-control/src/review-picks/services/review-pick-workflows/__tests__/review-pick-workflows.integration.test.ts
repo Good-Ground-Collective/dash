@@ -5,12 +5,15 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { InMemoryReviewPickTriggers } from '#src/review-picks/__tests__/support/in-memory-review-pick-triggers.ts';
 import { BudgetedPickingRig } from '#src/review-picks/__tests__/support/budgeted-picking-rig.ts';
+import { ReviewPickDepartureCases } from '#src/review-picks/__tests__/support/review-pick-departure-cases.ts';
 import { HeldReruns } from '#src/review-picks/__tests__/support/held-reruns.ts';
+import { ReviewPickReplayCases } from '#src/review-picks/__tests__/support/review-pick-replay-cases.ts';
 import { ReviewPickRuntime } from '#src/review-picks/__tests__/support/review-pick-runtime.ts';
 import { RoutedReviewPicking } from '#src/review-picks/__tests__/support/routed-review-picking.ts';
 import { ScriptedReviewPicking } from '#src/review-picks/__tests__/support/scripted-review-picking.ts';
 import { ReviewPickRequests } from '#src/review-picks/services/review-pick-requests/review-pick-requests.ts';
 import { DbosReviewPickWorkflows } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -21,7 +24,8 @@ const settle = { timeout: 15_000, interval: 100 };
 const workflowDatabase = 'dash_test_review_pick_workflows';
 
 const picking = new ScriptedReviewPicking();
-const budgeted = new BudgetedPickingRig();
+const members = new DepartableMembers();
+const budgeted = new BudgetedPickingRig({ workspaces: members });
 const liveEvents = new InProcessLiveEvents();
 const heard = ReviewPickRuntime.readyEvents(liveEvents);
 const workflows = new DbosReviewPickWorkflows({
@@ -31,10 +35,12 @@ const workflows = new DbosReviewPickWorkflows({
     otherwise: picking,
   }),
   liveEvents,
+  workspaces: members,
 });
 const requests = new ReviewPickRequests({
   triggers: new InMemoryReviewPickTriggers(),
   workflows,
+  workspaces: members,
 });
 let runtime: DbosWorkflowRuntime | undefined;
 let startsFirstRuns: ((nodeId: string) => Promise<void>) | undefined;
@@ -81,7 +87,7 @@ describe.skipIf(databaseUrl === null)('review pick runs on DBOS', () => {
     expect(ReviewPickRuntime.eventsOf(heard, 'PR_first')).toEqual([
       {
         type: 'review-picks.ready',
-        audience: { kind: 'person', userId: adaId },
+        audience: { kind: 'person', ...asAda },
         data: { pullRequestNodeId: 'PR_first', outcome: 'empty' },
       },
     ]);
@@ -107,6 +113,19 @@ describe.skipIf(databaseUrl === null)('review pick runs on DBOS', () => {
     ]);
   });
 
+  it('neither records nor runs a request of someone who left, so a rejoin still gets a first run', async () => {
+    picking.answer(emptyJudgment);
+    members.leave(asAda);
+
+    await requests.seen({ ...asAda, pullRequestNodeIds: ['PR_left'] });
+
+    expect(await ReviewPickRuntime.runsOf('PR_left')).toEqual([]);
+    members.rejoin(asAda);
+    await requests.seen({ ...asAda, pullRequestNodeIds: ['PR_left'] });
+    await ReviewPickRuntime.settled('PR_left');
+    expect(picking.judgedOf('PR_left')).toHaveLength(1);
+  });
+
   it('runs the same first workflow only once however often it is started', async () => {
     picking.answer(emptyJudgment);
 
@@ -122,43 +141,7 @@ describe.skipIf(databaseUrl === null)('review pick runs on DBOS', () => {
 describe.skipIf(databaseUrl === null)(
   'review pick runs replayed on DBOS',
   () => {
-    it('does not judge again when settling is replayed, and settles with the moment it judged at', async () => {
-      picking.answer(emptyJudgment);
-      await workflows.first({ ...asAda, nodeIds: ['PR_settle'] });
-      await ReviewPickRuntime.settled('PR_settle');
-      const [first] = await ReviewPickRuntime.runsOf('PR_settle');
-
-      const fork = await DBOS.forkWorkflow(first?.workflowID ?? '', 2, {
-        queueName: 'review-picks',
-      });
-      await fork.getResult();
-
-      expect(picking.judgedOf('PR_settle')).toHaveLength(1);
-      const settled = picking.settled.filter(
-        ({ nodeId }) => nodeId === 'PR_settle',
-      );
-      expect(settled).toHaveLength(2);
-      expect(settled[1]?.now).toEqual(settled[0]?.now);
-      expect(settled[0]?.now).toEqual(picking.judgedOf('PR_settle')[0]?.now);
-    });
-
-    it('settles again after a failed settle without judging again', async () => {
-      picking
-        .answer({ status: 'budget_reached' })
-        .failSettlingOnce(new Error('Database went away'));
-
-      await workflows.first({ ...asAda, nodeIds: ['PR_retry'] });
-      await ReviewPickRuntime.settled('PR_retry');
-
-      expect(picking.judgedOf('PR_retry')).toHaveLength(1);
-      expect(
-        picking.settled.filter(({ nodeId }) => nodeId === 'PR_retry'),
-      ).toHaveLength(2);
-      expect(ReviewPickRuntime.eventsOf(heard, 'PR_retry')[0]?.data).toEqual({
-        pullRequestNodeId: 'PR_retry',
-        outcome: 'budget_reached',
-      });
-    });
+    ReviewPickReplayCases.define({ picking, workflows, heard });
   },
 );
 
@@ -249,8 +232,8 @@ describe.skipIf(databaseUrl === null)('review pick reruns on DBOS', () => {
         .map(({ audience }) => audience)
         .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
     ).toEqual([
-      { kind: 'person', userId: adaId },
-      { kind: 'person', userId: graceId },
+      { kind: 'person', ...asAda },
+      { kind: 'person', ...asAda, userId: graceId },
     ]);
   }, 30_000);
 
@@ -266,6 +249,19 @@ describe.skipIf(databaseUrl === null)('review pick reruns on DBOS', () => {
     await ReviewPickRuntime.settled('PR_head');
   }, 30_000);
 });
+
+describe.skipIf(databaseUrl === null)(
+  'review pick reruns of someone who left on DBOS',
+  () => {
+    ReviewPickDepartureCases.define({
+      picking,
+      reruns,
+      members,
+      budgeted,
+      heard,
+    });
+  },
+);
 
 describe.skipIf(databaseUrl === null)(
   'review pick runs sharing one budget on DBOS',

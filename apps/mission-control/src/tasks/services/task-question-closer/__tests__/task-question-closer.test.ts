@@ -64,7 +64,7 @@ describe('TaskQuestionCloser', () => {
     expect(questions.announced).toEqual([
       {
         ownerUserId: taskIds.ada,
-        workspaceId: foundingWorkspaceId,
+        workspaceId: task.workspaceId,
         cancelled: [open],
       },
     ]);

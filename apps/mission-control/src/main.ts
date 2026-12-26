@@ -233,13 +233,12 @@ const renderer = RendererModule.on({
 });
 
 const mentions = MentionsModule.on({
-  database,
+  ...signedIn,
   integrations,
   vaults,
   connections: connectionRepository,
   webhookEvents,
   attention: NeedsYouMentionAttention.on({ database, liveEvents }),
-  ...workspaces.guards(),
   settings: config.mentions,
 });
 
@@ -260,6 +259,7 @@ const agentProfiles = AgentProfilesModule.on({
 
 const tasks = TasksModule.on({
   ...signedIn,
+  membershipChanges: workspaces.membershipChanges,
   liveEvents,
   sessionQuestions,
   store: artifacts.store,

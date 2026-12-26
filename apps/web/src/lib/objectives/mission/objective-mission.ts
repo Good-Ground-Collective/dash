@@ -5,10 +5,12 @@ import {
 import { z } from 'zod';
 import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
 import type {
+  MissionChat,
   MissionCover,
   ObjectiveMissionReport,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { AgentWording } from '#lib/agents/agent-wording.ts';
+import { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import type {
   BucketedItem,
@@ -37,6 +39,13 @@ const listedActions = new Set<string>([...missionAgentActions, 'wait']);
 
 export const objectiveMissionPropsSchema = z.object({
   report: z.custom<ObjectiveMissionReport>(),
+  chat: z
+    .custom<MissionChat>()
+    .nullable()
+    .default(null)
+    .describe(
+      'The mission chat, which names who runs the mission and its cost.',
+    ),
   initiative: z
     .custom<InitiativeObjective>()
     .nullable()
@@ -77,14 +86,14 @@ export class ObjectiveMission {
   /** Items whose action Dash does not know, outside `next` and `waiting`. */
   readonly unlisted: MissionUnlistedItem[];
   readonly pulls: MissionPullRow[];
+  private readonly chatFacts: MissionChatFacts;
 
   constructor(props: ObjectiveMissionProps) {
     const parsed = objectiveMissionPropsSchema.parse(props);
     const { initiative } = parsed;
     const report = CoveredEpicReport.of(parsed);
     const coveredBy = parsed.epic === null ? null : report.coveredBy;
-    const { status } = report;
-    const { repository } = report;
+    const { status, repository } = report;
     const items = missionBuckets.flatMap((bucket) =>
       status[bucket].map((item) => ({ bucket, item })),
     );
@@ -138,6 +147,31 @@ export class ObjectiveMission {
     });
     this.unlisted = MissionUnlistedActions.of({ items, repository });
     this.pulls = ObjectiveMission.pullsOf({ items, repository });
+    this.chatFacts = new MissionChatFacts({ chat: parsed.chat });
+  }
+
+  get agent(): MissionChatFacts['agent'] {
+    return this.chatFacts.agent;
+  }
+
+  get bench(): MissionChatFacts['bench'] {
+    return this.chatFacts.bench;
+  }
+
+  get token(): MissionChatFacts['token'] {
+    return this.chatFacts.token;
+  }
+
+  get spendUsd(): MissionChatFacts['spendUsd'] {
+    return this.chatFacts.spendUsd;
+  }
+
+  get reviewers(): MissionChatFacts['reviewers'] {
+    return this.chatFacts.reviewers;
+  }
+
+  get pausedAt(): MissionChatFacts['pausedAt'] {
+    return this.chatFacts.pausedAt;
   }
 
   /** The open question the viewer holds from the session running this mission, the one an Answer button opens. */

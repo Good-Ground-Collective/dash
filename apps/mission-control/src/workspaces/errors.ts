@@ -53,6 +53,37 @@ export class WorkspaceNotFoundError extends Error {
   }
 }
 
+/** The workspace has no member with that id. */
+export class WorkspaceMemberNotFoundError extends Error {
+  override name = 'WorkspaceMemberNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'WORKSPACE_MEMBER_NOT_FOUND';
+
+  constructor() {
+    super('This workspace has no member with that id.');
+  }
+}
+
+/** The change would leave the workspace without an owner. */
+export class WorkspaceLastOwnerError extends Error {
+  override name = 'WorkspaceLastOwnerError';
+  readonly statusCode = 409;
+  readonly code = 'WORKSPACE_LAST_OWNER';
+
+  constructor() {
+    super('A workspace needs an owner. Make someone else an owner first.');
+  }
+}
+
+/** A committed membership change that one or more of its listeners failed to act on. */
+export class MembershipListenersFailedError extends AggregateError {
+  override name = 'MembershipListenersFailedError';
+
+  constructor(failures: unknown[]) {
+    super(failures, 'Not every listener acted on the membership change.');
+  }
+}
+
 /** The person's role in their workspace doesn't hold the permission. Fastify answers with `statusCode` and `code`. */
 export class WorkspacePermissionDeniedError extends Error {
   override name = 'WorkspacePermissionDeniedError';

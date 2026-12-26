@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { characterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
 import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
 
@@ -18,6 +19,9 @@ export const missionChatSchema = missionSettingsSchema.extend({
     .string()
     .nullable()
     .describe('The agent’s name as it is now, or null once it was removed.'),
+  agentHue: characterHueSchema.describe(
+    'The colour the agent is drawn in, picked from its name, so it changes if the agent is renamed. It is `neutral` when there is no agent or its profile is gone.',
+  ),
   benchId: z
     .uuid()
     .nullable()
@@ -30,6 +34,18 @@ export const missionChatSchema = missionSettingsSchema.extend({
     .nullable()
     .describe(
       'The Claude token the reader chose for the mission, or null when they chose none or someone else started it. Tokens are personal.',
+    ),
+  claudeTokenLabel: z
+    .string()
+    .nullable()
+    .describe(
+      'What the reader calls the token `claudeTokenId` names, or null when there is none or it was removed.',
+    ),
+  spendUsd: z
+    .number()
+    .nonnegative()
+    .describe(
+      'The cost in US dollars the bench reported when the chat’s run ended. It is 0 until then, including while it is queued, running, waiting or idle, and when it ended with no reported result.',
     ),
   pausedAt: z.iso
     .datetime({ offset: true })
@@ -52,8 +68,8 @@ export type MissionChat = z.infer<typeof missionChatSchema>;
 export interface MissionChats {
   /**
    * The workspace's unended mission on the objective with tracker node id `objectiveId`, else the
-   * one that ended last, else `null`, whoever started it. `claudeTokenId` is null unless
-   * `readerUserId` started it.
+   * one that ended last, else `null`, whoever started it. `claudeTokenId` and `claudeTokenLabel`
+   * are null unless `readerUserId` started it.
    */
   forObjective(props: {
     readerUserId: string;

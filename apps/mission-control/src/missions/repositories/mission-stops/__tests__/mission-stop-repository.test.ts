@@ -13,6 +13,7 @@ import { MissionStopFixtures } from '#src/missions/__tests__/support/mission-sto
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { MissionStatusesDatabase } from '#src/missions/__tests__/support/mission-statuses-database.ts';
+import { missionStopTable } from '#src/missions/repositories/mission-stops/mission-stops-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: MissionStatusesDatabase | undefined;
@@ -56,7 +57,7 @@ for (const subject of [postgres, inMemory]) {
 }
 
 it.skipIf(databaseUrl === null)(
-  'postgres: deletes a stop with the service account it is addressed to or the person who asked',
+  'postgres: deletes a stop with the service account it is addressed to, and keeps who asked for one',
   async () => {
     const opened = MissionStatusesDatabase.required(store);
     await opened.reset();
@@ -74,11 +75,18 @@ it.skipIf(databaseUrl === null)(
     await opened.database.orm
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.ownerUserId, missionIds.grace));
-    await opened.database.orm
-      .delete(userTable)
-      .where(eq(userTable.id, missionIds.grace));
+    await expect(
+      opened.database.orm
+        .delete(userTable)
+        .where(eq(userTable.id, missionIds.grace)),
+    ).rejects.toMatchObject({
+      cause: { constraint: 'mission_stop_requested_by_user_id_user_id_fk' },
+    });
 
-    expect(await opened.stops.claimPending(missionIds.deskBench)).toEqual([]);
-    expect(await opened.stops.claimPending(missionIds.spareBench)).toEqual([]);
+    await expect(
+      opened.database.orm
+        .select({ reportedBy: missionStopTable.reportedBy })
+        .from(missionStopTable),
+    ).resolves.toEqual([{ reportedBy: missionIds.spareBench }]);
   },
 );

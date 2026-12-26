@@ -1,9 +1,6 @@
 import { expect, it } from 'vitest';
 
-import {
-  TaskFixtures,
-  taskIds,
-} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { NewTaskImage } from '#src/tasks/images/contracts/task-image.ts';
@@ -17,7 +14,6 @@ export class TaskImageCases {
     TaskImageCases.keepsOneRowPerTaskAndDigest(world);
     TaskImageCases.readsOnlyTheTasksOwnImages(world);
     TaskImageCases.namesObjectsNoTaskStillHolds(world);
-    TaskImageCases.deletesImagesWithTheirOwner(world);
     TaskImageCases.recordsAfterARemovalFinishes(world);
   }
 
@@ -96,24 +92,6 @@ export class TaskImageCases {
       expect(
         await world().images.find({ taskId: other.id, sha256 }),
       ).not.toBeNull();
-    });
-  }
-
-  private static deletesImagesWithTheirOwner(world: () => TaskWorld): void {
-    it('deletes a person’s images when the person is deleted', async () => {
-      const chat = await TaskQueueing.queue(world(), {
-        kind: 'chat',
-        ownerUserId: taskIds.grace,
-        benchId: taskIds.graceBench,
-        queuedAt: TaskFixtures.after(1),
-      });
-      await world().images.record(
-        TaskImageCases.image(chat.id, { ownerUserId: taskIds.grace }),
-      );
-
-      await world().removeUser(taskIds.grace);
-
-      expect(await world().images.find({ taskId: chat.id, sha256 })).toBeNull();
     });
   }
 

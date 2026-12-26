@@ -27,11 +27,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const announced = {
-  ownerUserId: reporterOwnerId,
-  workspaceId: foundingWorkspaceId,
-};
-
 describe('Needs you owner lookup', () => {
   it('looks up the owner only after a heartbeat changes an item', async () => {
     const owners = await ReporterOwners.of([reportedBy]);
@@ -205,6 +200,12 @@ const askedQuestion = {
   needsYouItemId: '00000000-0000-4000-8000-0000000000d1',
 };
 
+const announcedToReporter = {
+  ownerUserId: reporterOwnerId,
+  workspaceId: foundingWorkspaceId,
+  cancelled: [askedQuestion],
+};
+
 describe('Needs you triage session questions', () => {
   it.each(['complete', 'failed', 'error'] as const)(
     'cancels the session’s open questions in the same transaction when the session ends %s, and announces them to the owner',
@@ -227,9 +228,7 @@ describe('Needs you triage session questions', () => {
       expect(sessionQuestions.cancelCalls).toEqual([
         { principalId: reportedBy, sessionId, transaction },
       ]);
-      expect(sessionQuestions.announced).toEqual([
-        { ...announced, cancelled: [askedQuestion] },
-      ]);
+      expect(sessionQuestions.announced).toEqual([announcedToReporter]);
     },
   );
 
@@ -259,9 +258,7 @@ describe('Needs you triage session questions', () => {
     expect(sessionQuestions.cancelCalls).toMatchObject([
       { principalId: reportedBy, sessionId },
     ]);
-    expect(sessionQuestions.announced).toEqual([
-      { ...announced, cancelled: [askedQuestion] },
-    ]);
+    expect(sessionQuestions.announced).toEqual([announcedToReporter]);
   });
 
   it('announces no question close for a lost session that had no open questions', async () => {

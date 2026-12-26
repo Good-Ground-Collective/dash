@@ -49,7 +49,8 @@ const registryPullDiffReaderPropsSchema = z.object({
 /**
  * A pull request's diff, read from GitHub on demand. Only pull requests one of the workspace's
  * unsuspended connections reaches are read, through the reader's own connection when one
- * reaches it and otherwise an owned one first. Nothing is held between reads, since a picker
+ * reaches it and otherwise an owned one first. The token of a guest connection whose maker
+ * has left the workspace is never used. Nothing is held between reads, since a picker
  * reads each pull request once per run; callers pin the diff to its own
  * `headSha`, the provider's, and not to the stored `headSha` of the target they get back.
  */
@@ -80,6 +81,7 @@ export class RegistryPullDiffReader implements PullDiffReader {
       workspaceId: props.workspaceId,
       userId: props.userId,
       nodeId: props.nodeId,
+      skipsDepartedGuests: true,
     });
     if (target === null) {
       throw new PullRequestUnknownError({ id: props.nodeId });

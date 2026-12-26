@@ -1,12 +1,12 @@
 import type { AgentAnswer } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import type { WorkspacePersonLiveEvent } from '#src/live/contracts/live-event.ts';
 import type { AgentQuestionAnsweredIn } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 
 /** The `question.closed` event as its publishers may send it, so a publisher typed with it can send nothing else. */
-export interface QuestionClosedLiveEvent extends LiveEvent {
+export interface QuestionClosedLiveEvent extends WorkspacePersonLiveEvent {
   type: 'question.closed';
   audience: { kind: 'person'; userId: string; workspaceId: string };
 }

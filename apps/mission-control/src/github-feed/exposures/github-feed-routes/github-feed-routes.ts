@@ -66,6 +66,7 @@ export class GithubFeedRoutes {
         snoozes: props.reviewSnoozes,
         liveEvents: props.liveEvents,
         identity: props.identity,
+        workspaces: props.workspaces,
       }),
       CheckJobRoutes.fromRegistry({
         registry: props.registry,

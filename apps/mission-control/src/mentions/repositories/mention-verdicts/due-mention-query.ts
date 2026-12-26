@@ -4,10 +4,11 @@ import { MentionRetryRule } from '#src/mentions/definitions/mention-retry-rule/m
 import { mentionTable } from '#src/mentions/repositories/mentions/mentions-table.ts';
 import { mentionVerdictTable } from '#src/mentions/repositories/mention-verdicts/mention-verdicts-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** Which mentions are still to judge, and when each is due to be tried again. */
 export class DueMentionQuery {
-  /** The ids of mentions still to judge, at most `limit`: those never judged or edited since being judged first, then the ones tried longest ago. A mention that failed waits twice as long after each failure, starting at 10 minutes, and is given up on after `maxFailedAttempts`. One shown unjudged for want of a key or budget waits 30 minutes. With `retryUnjudged` off, every mention that already has a verdict is left alone, except one edited since it was judged. */
+  /** The ids of mentions still to judge, at most `limit`: those never judged or edited since being judged first, then the ones tried longest ago. A mention that failed waits twice as long after each failure, starting at 10 minutes, and is given up on after `maxFailedAttempts`. One shown unjudged for want of a key or budget waits 30 minutes. With `retryUnjudged` off, every mention that already has a verdict is left alone, except one edited since it was judged. A mention of someone who is not in its workspace waits until they are. */
   static async ids(props: {
     database: Database;
     limit: number;
@@ -27,6 +28,13 @@ export class DueMentionQuery {
     const rows = await props.database.orm
       .select({ id: mentionTable.id })
       .from(mentionTable)
+      .innerJoin(
+        workspaceMemberTable,
+        and(
+          eq(workspaceMemberTable.workspaceId, mentionTable.workspaceId),
+          eq(workspaceMemberTable.userId, mentionTable.userId),
+        ),
+      )
       .leftJoin(verdict, eq(verdict.mentionId, mentionTable.id))
       .where(
         and(

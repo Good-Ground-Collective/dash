@@ -88,6 +88,9 @@ describe('objectiveMissionResponseSchema missionChat', () => {
     expect(mission).toBeNull();
     expect(missionChat).toEqual({
       ...chat,
+      agentHue: 'neutral',
+      claudeTokenLabel: null,
+      spendUsd: 0,
       pausedAt: new Date('2026-12-05T10:00:00Z'),
     });
   });

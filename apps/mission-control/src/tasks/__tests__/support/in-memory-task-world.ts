@@ -34,6 +34,7 @@ import type { TaskImage } from '#src/tasks/images/contracts/task-image.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { ThreadStarterKeptError } from '#src/tasks/__tests__/support/people/thread-starter-kept-error.ts';
 
 const inMemoryTaskWorldPropsSchema = z.object({
   benchOwners: z
@@ -191,19 +192,16 @@ export class InMemoryTaskWorld implements TaskWorld {
   }
 
   async removeUser(userId: string): Promise<void> {
+    if (
+      [...this.threadRows.values()].some(
+        (thread) => thread.ownerUserId === userId,
+      )
+    ) {
+      throw new ThreadStarterKeptError();
+    }
     for (const [benchId, ownerId] of this.benchOwners) {
       if (ownerId === userId) {
         this.benchOwners.delete(benchId);
-      }
-    }
-    for (const [id, thread] of this.threadRows) {
-      if (thread.ownerUserId === userId) {
-        this.threadRows.delete(id);
-      }
-    }
-    for (const [id, task] of this.taskRows) {
-      if (task.ownerUserId === userId || !this.threadRows.has(task.threadId)) {
-        this.taskRows.delete(id);
       }
     }
     for (const [key, settings] of this.settingRows) {
@@ -211,7 +209,6 @@ export class InMemoryTaskWorld implements TaskWorld {
         this.settingRows.delete(key);
       }
     }
-    this.dropRowsOfEndedTasks();
     this.forgetAuthor(userId);
   }
 
@@ -227,20 +224,5 @@ export class InMemoryTaskWorld implements TaskWorld {
         row.updatedBy = null;
       }
     }
-  }
-
-  private dropRowsOfEndedTasks(): void {
-    const transcript = this.transcriptRows.filter((row) =>
-      this.taskRows.has(row.taskId),
-    );
-    this.transcriptRows.splice(0, this.transcriptRows.length, ...transcript);
-    const messages = this.messageRows.filter((row) =>
-      this.taskRows.has(row.taskId),
-    );
-    this.messageRows.splice(0, this.messageRows.length, ...messages);
-    const images = this.imageRows.filter((row) =>
-      this.taskRows.has(row.taskId),
-    );
-    this.imageRows.splice(0, this.imageRows.length, ...images);
   }
 }
