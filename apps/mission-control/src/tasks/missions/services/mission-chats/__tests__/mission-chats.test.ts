@@ -42,7 +42,6 @@ beforeEach(async () => {
   chats = new StoredMissionChats({
     missions,
     tokens,
-    hues: characterHues,
     agents: {
       namesFor: async ({ workspaceId, agentProfileIds }) =>
         new Map(

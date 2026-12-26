@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
-import type { CharacterHueRegistry } from '#src/auth/definitions/character-hues/character-hues.ts';
+import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   MissionChat,
   MissionChats,
@@ -13,21 +13,18 @@ const storedMissionChatsPropsSchema = z.object({
   missions: z.custom<Pick<MissionTaskRepository, 'latestForObjective'>>(),
   agents: z.custom<Pick<AgentProfileLookup, 'namesFor'>>(),
   tokens: z.custom<Pick<ClaudeTokenRepository, 'get'>>(),
-  hues: z.custom<Pick<CharacterHueRegistry, 'forIdentifier'>>(),
 });
 
 export class StoredMissionChats implements MissionChats {
   private readonly missions: Pick<MissionTaskRepository, 'latestForObjective'>;
   private readonly agents: Pick<AgentProfileLookup, 'namesFor'>;
   private readonly tokens: Pick<ClaudeTokenRepository, 'get'>;
-  private readonly hues: Pick<CharacterHueRegistry, 'forIdentifier'>;
 
   constructor(props: z.input<typeof storedMissionChatsPropsSchema>) {
     const parsed = storedMissionChatsPropsSchema.parse(props);
     this.missions = parsed.missions;
     this.agents = parsed.agents;
     this.tokens = parsed.tokens;
-    this.hues = parsed.hues;
   }
 
   async forObjective(props: {
@@ -64,7 +61,7 @@ export class StoredMissionChats implements MissionChats {
       agentId,
       agentName,
       agentHue:
-        agentName === null ? 'neutral' : this.hues.forIdentifier(agentName),
+        agentName === null ? 'neutral' : characterHues.forIdentifier(agentName),
       benchId: task.benchId,
       benchName: task.benchName,
       claudeTokenId,
