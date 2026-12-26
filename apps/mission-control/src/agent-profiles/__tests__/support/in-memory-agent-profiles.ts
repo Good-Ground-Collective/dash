@@ -105,11 +105,9 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
     return structuredClone(row);
   }
 
-  /** Whether `ownerUserId` created the profile, which is what lending it a token takes. */
-  isCreatedBy(props: { id: string; ownerUserId: string }): boolean {
-    return this.rows.some(
-      (row) => row.id === props.id && row.ownerUserId === props.ownerUserId,
-    );
+  /** The workspace of the profile, or `null` when it is not held here. */
+  workspaceOf(id: string): string | null {
+    return this.rows.find((row) => row.id === id)?.workspaceId ?? null;
   }
 
   private row(key: AgentProfileKey): AgentProfile | undefined {

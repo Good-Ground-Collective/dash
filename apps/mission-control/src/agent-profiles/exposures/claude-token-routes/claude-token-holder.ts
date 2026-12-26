@@ -8,7 +8,7 @@ const claudeTokenHolderPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** The person a route over Claude tokens and their loans answers to. */
+/** The person a route over their own Claude tokens answers to. */
 export class ClaudeTokenHolder {
   private readonly person: SignedInPerson;
 

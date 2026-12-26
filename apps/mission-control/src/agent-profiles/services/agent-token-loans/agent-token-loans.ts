@@ -11,9 +11,9 @@ const storedAgentTokenLoansPropsSchema = z.object({
   updates: z.custom<ClaudeTokenUpdates>(),
 });
 
-/** The tokens an owner lends their own agents. Tokens are never shared: a person lends only their own, to their own agent profiles. */
+/** The tokens a person lends the agents of a workspace they belong to. Tokens are never shared or pooled: a person lends only their own, sees only their own loans, and only the runs they start draw on them. */
 export interface AgentTokenLoans {
-  /** Replaces the tokens lent to the profile and announces every token that was or now is lent to it. Throws `AgentProfileNotFoundError` or `ClaudeTokenNotFoundError` for what is not the owner's, and `ClaudeTokensUnavailableError` without a secret to seal with. Nothing is written when it throws. */
+  /** Replaces the lender's tokens lent to the profile and announces to them every one of theirs that was or now is lent to it. Throws `AgentProfileNotFoundError` for a profile outside the workspace, `ClaudeTokenNotFoundError` for a token that is not the lender's, and `ClaudeTokensUnavailableError` without a secret to seal with. Nothing is written when it throws. */
   replace(replacement: LoanReplacement): Promise<void>;
 }
 
@@ -34,7 +34,7 @@ export class StoredAgentTokenLoans implements AgentTokenLoans {
     const changed = await this.loans.replace(replacement);
     for (const claudeTokenId of changed) {
       this.updates.announce({
-        userId: replacement.ownerUserId,
+        userId: replacement.lenderUserId,
         claudeTokenId,
       });
     }

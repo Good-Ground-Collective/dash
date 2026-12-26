@@ -1,5 +1,5 @@
 {
-  "id": "d3e7aff5-6d62-47b7-8291-18035da2f442",
+  "id": "54441f4c-e78a-40bb-bce5-0eca22b7de38",
   "prevId": "de77fb12-35bc-461c-8d43-0bae4664f705",
   "version": "7",
   "dialect": "postgresql",
@@ -331,6 +331,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "lender_user_id": {
+          "name": "lender_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "agent_profile_id": {
           "name": "agent_profile_id",
           "type": "uuid",
@@ -346,11 +352,17 @@
         }
       },
       "indexes": {
-        "claude_token_loan_pinned_unique": {
-          "name": "claude_token_loan_pinned_unique",
+        "claude_token_loan_lender_pinned_unique": {
+          "name": "claude_token_loan_lender_pinned_unique",
           "columns": [
             {
               "expression": "agent_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lender_user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -364,12 +376,12 @@
         }
       },
       "foreignKeys": {
-        "claude_token_loan_claude_token_id_claude_token_id_fk": {
-          "name": "claude_token_loan_claude_token_id_claude_token_id_fk",
+        "claude_token_loan_lender_user_id_user_id_fk": {
+          "name": "claude_token_loan_lender_user_id_user_id_fk",
           "tableFrom": "claude_token_loan",
-          "tableTo": "claude_token",
+          "tableTo": "user",
           "columnsFrom": [
-            "claude_token_id"
+            "lender_user_id"
           ],
           "columnsTo": [
             "id"
@@ -386,6 +398,21 @@
           ],
           "columnsTo": [
             "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "claude_token_loan_token_lender_fk": {
+          "name": "claude_token_loan_token_lender_fk",
+          "tableFrom": "claude_token_loan",
+          "tableTo": "claude_token",
+          "columnsFrom": [
+            "claude_token_id",
+            "lender_user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "owner_user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -519,7 +546,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "claude_token_id_owner_user_id_unique": {
+          "name": "claude_token_id_owner_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "owner_user_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "claude_token_five_hour_utilization_check": {
@@ -9056,17 +9092,11 @@
       "name": "objective_overlay_orphan",
       "schema": "",
       "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "node_id": {
           "name": "node_id",
@@ -9108,38 +9138,25 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "objective_overlay_orphan_workspace_id_workspace_id_fk": {
-          "name": "objective_overlay_orphan_workspace_id_workspace_id_fk",
+        "objective_overlay_orphan_user_id_user_id_fk": {
+          "name": "objective_overlay_orphan_user_id_user_id_fk",
           "tableFrom": "objective_overlay_orphan",
-          "tableTo": "workspace",
+          "tableTo": "user",
           "columnsFrom": [
-            "workspace_id"
+            "user_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "objective_overlay_orphan_updated_by_user_id_fk": {
-          "name": "objective_overlay_orphan_updated_by_user_id_fk",
-          "tableFrom": "objective_overlay_orphan",
-          "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "objective_overlay_orphan_workspace_id_node_id_pk": {
-          "name": "objective_overlay_orphan_workspace_id_node_id_pk",
+        "objective_overlay_orphan_user_id_node_id_pk": {
+          "name": "objective_overlay_orphan_user_id_node_id_pk",
           "columns": [
-            "workspace_id",
+            "user_id",
             "node_id"
           ]
         }
@@ -9158,17 +9175,11 @@
       "name": "objective_overlay",
       "schema": "",
       "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "node_id": {
           "name": "node_id",
@@ -9211,38 +9222,25 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "objective_overlay_workspace_id_workspace_id_fk": {
-          "name": "objective_overlay_workspace_id_workspace_id_fk",
+        "objective_overlay_user_id_user_id_fk": {
+          "name": "objective_overlay_user_id_user_id_fk",
           "tableFrom": "objective_overlay",
-          "tableTo": "workspace",
+          "tableTo": "user",
           "columnsFrom": [
-            "workspace_id"
+            "user_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "objective_overlay_updated_by_user_id_fk": {
-          "name": "objective_overlay_updated_by_user_id_fk",
-          "tableFrom": "objective_overlay",
-          "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "objective_overlay_workspace_id_node_id_pk": {
-          "name": "objective_overlay_workspace_id_node_id_pk",
+        "objective_overlay_user_id_node_id_pk": {
+          "name": "objective_overlay_user_id_node_id_pk",
           "columns": [
-            "workspace_id",
+            "user_id",
             "node_id"
           ]
         }

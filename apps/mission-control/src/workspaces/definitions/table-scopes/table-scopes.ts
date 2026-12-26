@@ -27,17 +27,11 @@ const benchRecords: TableScope = {
   parent: 'service_profile',
 };
 
-/** An agent's benches and GitHub App belong to the workspace of the agent. */
+/** An agent's benches, GitHub App and lent Claude tokens belong to the workspace of the agent. A lent token stays its owner's, and a run may use only those its starter lent. */
 const throughAgentProfile: TableScope = {
   kind: 'inherits',
   through: 'agent_profile_id',
   parent: 'agent_profile',
-};
-
-/** The token stays its owner's, and a run may use only those its starter lent to the agent. */
-const tokenLoans: TableScope = {
-  kind: 'pending',
-  owner: 'Claude token loans',
 };
 
 /** Work becomes the workspace's while still recording who started it, and runs only on that workspace's benches. */
@@ -174,7 +168,7 @@ export const tableScopes = {
   agent_profile_bench: throughAgentProfile,
   agent_github_app: throughAgentProfile,
 
-  claude_token_loan: tokenLoans,
+  claude_token_loan: throughAgentProfile,
 
   task: tasks,
   research_thread: tasks,

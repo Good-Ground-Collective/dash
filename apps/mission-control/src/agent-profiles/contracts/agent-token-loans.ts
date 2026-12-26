@@ -25,6 +25,6 @@ export const agentTokenLoansSchema = z.object({
       'at most one token is pinned',
     )
     .describe(
-      "Every Claude token lent to the agent, each the owner's and listed once. It replaces the tokens lent before; an empty list takes them all back.",
+      "Every Claude token the signed-in person lends the agent, each theirs and listed once. It replaces the tokens they lent before and leaves other people's loans; an empty list takes all of theirs back.",
     ),
 });
