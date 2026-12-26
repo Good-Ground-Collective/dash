@@ -2,7 +2,13 @@
   import type { ContextBlock } from '#lib/questions/context-markdown-types.ts';
   import ContextInline from '#lib/questions-ui/ContextInline.svelte';
 
-  /** An agent's paragraphs, headings, lists and code blocks, spaced apart. Headings are styled paragraphs with no heading role, so text from outside never joins the page's own heading outline. The `context-blocks` data-part marks the block list; the objective profile e2e driver measures its children, so keep that hook. */
+  /**
+   * An agent's paragraphs, headings, lists and code blocks, spaced apart. Headings are styled
+   * paragraphs with no heading role, so text from outside never joins the page's own heading
+   * outline. `linked` makes web addresses in the blocks open when pressed. The `context-blocks`
+   * data-part marks the block list; the objective profile e2e driver measures its children, so keep
+   * that hook.
+   */
   let {
     blocks,
     linked = false,
