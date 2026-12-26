@@ -63,9 +63,24 @@ export class SyncPageDriver {
     return requestsSchema.parse(await reply.json()).requests;
   }
 
-  /** Presses Sync now and waits for Mission Control to hear it. */
+  /**
+   * Presses Sync now, then waits for Mission Control to hear it and for the action's response to
+   * finish loading, followed by one round trip to the page. Nothing orders the page applying the
+   * answer before that, so these waits only narrow the race with a clock moved next. A late answer
+   * to an accepted read leaves the cooldown's end alone, as the page counts it from the press.
+   */
   async press(): Promise<void> {
+    const { page } = this.props;
+    const answer = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().includes('/syncNow'),
+    );
+
     await this.button().click();
+
+    await (await answer).finished();
+    await page.evaluate(() => Promise.resolve());
     await expect.poll(() => this.requests()).toHaveLength(1);
   }
 }
