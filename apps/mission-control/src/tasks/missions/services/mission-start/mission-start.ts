@@ -152,9 +152,10 @@ export class StoredMissionStart implements MissionStart {
     now: Date;
   }): NewMission {
     const { request, objective, mission, route, now } = props;
-    const { ownerUserId, claudeTokenId } = request;
+    const { ownerUserId, workspaceId, claudeTokenId } = request;
     return {
       thread: {
+        workspaceId,
         ownerUserId,
         title: MissionPrompt.title(mission),
         scopeKind: objective.scopeKind,
@@ -163,6 +164,7 @@ export class StoredMissionStart implements MissionStart {
         repository: objective.repository,
       },
       task: {
+        workspaceId,
         parentTaskId: null,
         origin: 'new',
         ownerUserId,

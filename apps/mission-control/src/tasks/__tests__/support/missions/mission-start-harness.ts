@@ -7,6 +7,7 @@ import {
   TasksHarness,
 } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import type { MissionStartBody } from '#src/tasks/missions/contracts/mission-start-routes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const missionStartHarnessPropsSchema = z.object({
   harness: z.custom<TasksHarness>(),
@@ -49,7 +50,8 @@ export class MissionStartHarness {
 
   async threadCount(): Promise<number> {
     const { world } = this.harness;
-    return (await world.threads.list(this.harness.ownerId())).length;
+    return (await world.threads.list({ workspaceId: foundingWorkspaceId }))
+      .length;
   }
 
   /** Expects the start to have been refused as `expected`, with nothing stored. */

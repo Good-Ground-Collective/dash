@@ -54,10 +54,15 @@ const drizzleTaskRepositoryPropsSchema = z.object({
 
 export interface TaskRepository
   extends TaskClaimRepository, TaskLimitRepository, TaskOfferQuery {
-  /** Queues a task at its `queuedAt`. Throws `TaskOwnershipError` and stores nothing when the task's bench or thread is not its owner's. A task with no bench is allowed. */
+  /** Queues a task at its `queuedAt`. Throws `TaskOwnershipError` and stores nothing when the task's bench or thread is not of its workspace. A task with no bench is allowed. */
   insert(task: NewTask): Promise<Task>;
-  /** The owner's task, or `null` when the owner has none with that id. */
-  find(ownerUserId: string, taskId: string): Promise<Task | null>;
+  /** The workspace's task, or `null` when the workspace has none with that id. */
+  find(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
+  /** The task the person started, in whichever workspace it is, or `null`. Only for a person stopping their own work, which spends their Claude token wherever they are acting. */
+  findStartedBy(props: {
+    ownerUserId: string;
+    taskId: string;
+  }): Promise<Task | null>;
   /** The thread's tasks, oldest first. */
   listForThread(threadId: string): Promise<Task[]>;
   /** The links of the thread's oldest task, or `{}` when the thread has no task. */
@@ -68,9 +73,9 @@ export interface TaskRepository
   latestDone(threadId: string): Promise<Task | null>;
   /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. A `resumable` chat is not held. */
   held(benchId: string): Promise<Task[]>;
-  /** Notes that the owner asked their held task to stop, or returns `null` when it is not the owner's or not held. Asking again keeps the first time. */
+  /** Notes that the held task was asked to stop, or returns `null` when it is not the workspace's or not held. Asking again keeps the first time. */
   requestCancel(props: TaskCancelProps): Promise<Task | null>;
-  /** Cancels the owner's task that no bench holds, or returns `null` when it is not the owner's or not `queued` or `resumable`. */
+  /** Cancels the task that no bench holds, or returns `null` when it is not the workspace's or not `queued` or `resumable`. */
   cancelQueued(props: TaskCancelProps): Promise<Task | null>;
   /** The held tasks whose lease ran out before `now`. */
   lapsed(now: Date): Promise<Task[]>;
@@ -108,12 +113,34 @@ export class DrizzleTaskRepository implements TaskRepository {
     return TaskRows.task(row);
   }
 
-  async find(ownerUserId: string, taskId: string): Promise<Task | null> {
+  async find(props: {
+    workspaceId: string;
+    taskId: string;
+  }): Promise<Task | null> {
     const [row] = await this.database.orm
       .select()
       .from(taskTable)
       .where(
-        and(eq(taskTable.id, taskId), eq(taskTable.ownerUserId, ownerUserId)),
+        and(
+          eq(taskTable.id, props.taskId),
+          eq(taskTable.workspaceId, props.workspaceId),
+        ),
+      );
+    return row === undefined ? null : TaskRows.task(row);
+  }
+
+  async findStartedBy(props: {
+    ownerUserId: string;
+    taskId: string;
+  }): Promise<Task | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.id, props.taskId),
+          eq(taskTable.ownerUserId, props.ownerUserId),
+        ),
       );
     return row === undefined ? null : TaskRows.task(row);
   }
@@ -208,7 +235,7 @@ export class DrizzleTaskRepository implements TaskRepository {
       .where(
         and(
           eq(taskTable.id, props.taskId),
-          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(taskTable.workspaceId, props.workspaceId),
           inArray(taskTable.state, heldTaskStates),
         ),
       )
@@ -223,7 +250,7 @@ export class DrizzleTaskRepository implements TaskRepository {
       .where(
         and(
           eq(taskTable.id, props.taskId),
-          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(taskTable.workspaceId, props.workspaceId),
           inArray(taskTable.state, unheldTaskStates),
         ),
       )

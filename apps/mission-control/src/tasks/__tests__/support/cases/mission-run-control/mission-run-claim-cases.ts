@@ -5,6 +5,7 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskClaimResult } from '#src/tasks/contracts/task-operations.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Whether a bench is given a mission its owner paused. */
 export class MissionRunClaimCases {
@@ -88,6 +89,7 @@ export class MissionRunClaimCases {
         const task = await MissionRunClaimCases.paused(world());
 
         await world().missionRunControls.resume({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(1),
         });
@@ -104,7 +106,11 @@ export class MissionRunClaimCases {
         const task = await MissionRunFixtures.queued(world());
         const claimId = await MissionRunFixtures.claim(world(), task);
         const controls = world().missionRunControls;
-        const request = { taskId: task.id, now: MissionRunFixtures.at(2) };
+        const request = {
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+          now: MissionRunFixtures.at(2),
+        };
         await controls.pause(request);
         await controls.take({ ...request, claimId });
         await controls.resume(request);
@@ -115,7 +121,7 @@ export class MissionRunClaimCases {
         });
 
         await world().chatTasks.resume({
-          ownerUserId: taskIds.ada,
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
         });
 
@@ -137,6 +143,7 @@ export class MissionRunClaimCases {
   private static async paused(world: TaskWorld): Promise<Task> {
     const task = await MissionRunFixtures.queued(world);
     await world.missionRunControls.pause({
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       now: MissionRunFixtures.at(0),
     });

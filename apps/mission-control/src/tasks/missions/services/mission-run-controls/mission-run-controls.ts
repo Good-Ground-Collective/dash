@@ -5,6 +5,7 @@ import type {
   StoppedMissionTask,
 } from '#src/missions/contracts/mission-stop.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskNotFoundError } from '#src/tasks/errors.ts';
 import {
@@ -14,20 +15,25 @@ import {
 import type { MissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import { StartedWork } from '#src/tasks/services/started-work/started-work.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const storedMissionRunControlsPropsSchema = z.object({
-  tasks: z.custom<Pick<TaskRepository, 'find' | 'cancelQueued'>>(),
+  tasks:
+    z.custom<Pick<TaskRepository, 'find' | 'findStartedBy' | 'cancelQueued'>>(),
   controls: z.custom<Omit<MissionRunControlRepository, 'take' | 'allOpen'>>(),
   chatTasks: z.custom<Pick<ChatTaskRepository, 'resume'>>(),
   announcements: z.custom<TaskAnnouncements>(),
 });
 
-/** The owner's mission task named in a control. */
+/** The person's own mission task named in a stop, which needs no workspace. */
 export interface MissionTaskRequest {
   ownerUserId: string;
   taskId: string;
 }
+
+/** A mission task named in a control by a person working in a workspace. */
+export type MemberMissionTaskRequest = TaskRequester & { taskId: string };
 
 /**
  * The owner's pause, resume and stop of a mission. Each rejects with `TaskNotFoundError` for a task
@@ -39,14 +45,16 @@ export interface MissionRunControls extends MissionTaskStops {
    * Pauses the mission: at once when no bench holds it, else when its bench next hears. On a
    * mission already asked to stop it records nothing, and does not reject.
    */
-  pause(request: MissionTaskRequest): Promise<void>;
+  pause(request: MemberMissionTaskRequest): Promise<void>;
   /**
    * Resumes the mission, and queues a `resumable` one again. On a mission already asked to stop it
    * records nothing, and does not reject.
    */
-  resume(request: MissionTaskRequest): Promise<void>;
+  resume(request: MemberMissionTaskRequest): Promise<void>;
   /** Cancels a mission no bench holds, and asks the bench of a held one to stop it. */
   stop(request: MissionTaskRequest): Promise<void>;
+  /** Stops that very mission task, as `stop` does. `null` when it had ended. */
+  stopOpenMission(mission: Task): Promise<StoppedMissionTask | null>;
 }
 
 export class StoredMissionRunControls implements MissionRunControls {
@@ -56,38 +64,49 @@ export class StoredMissionRunControls implements MissionRunControls {
     this.props = storedMissionRunControlsPropsSchema.parse(props);
   }
 
-  async pause(request: MissionTaskRequest): Promise<void> {
-    const before = await this.openMission(request);
+  async pause(request: MemberMissionTaskRequest): Promise<void> {
+    const before = await this.memberMission(request);
     const now = new Date();
-    const paused = await this.props.controls.pause({ taskId: before.id, now });
+    const paused = await this.props.controls.pause({
+      workspaceId: before.workspaceId,
+      taskId: before.id,
+      now,
+    });
     if (paused === null) {
-      await this.openMission(request);
+      await this.memberMission(request);
       return;
     }
     await this.announceChange({ before, after: paused, now });
   }
 
-  async resume(request: MissionTaskRequest): Promise<void> {
-    const before = await this.openMission(request);
+  async resume(request: MemberMissionTaskRequest): Promise<void> {
+    const before = await this.memberMission(request);
     const now = new Date();
     const resumed = await this.props.controls.resume({
+      workspaceId: before.workspaceId,
       taskId: before.id,
       now,
     });
     if (resumed === null) {
-      await this.openMission(request);
+      await this.memberMission(request);
       return;
     }
 
     const queued =
       resumed.state === 'resumable'
-        ? await this.props.chatTasks.resume(request)
+        ? await this.props.chatTasks.resume({
+            workspaceId: resumed.workspaceId,
+            taskId: resumed.id,
+          })
         : null;
     await this.announceChange({ before, after: queued ?? resumed, now });
   }
 
   async stop(request: MissionTaskRequest): Promise<void> {
-    const mission = await this.openMission(request);
+    const mission = StoredMissionRunControls.openMission(
+      await this.props.tasks.findStartedBy(request),
+      request.taskId,
+    );
     if ((await this.stopOpenMission(mission)) === null) {
       throw new MissionTaskEndedError({ taskId: request.taskId });
     }
@@ -108,11 +127,10 @@ export class StoredMissionRunControls implements MissionRunControls {
    * Records the request first, then cancels the mission if no bench holds it, so one claimed in
    * between is still told to stop. `null` when the mission ended meanwhile.
    */
-  private async stopOpenMission(
-    before: Task,
-  ): Promise<StoppedMissionTask | null> {
+  async stopOpenMission(before: Task): Promise<StoppedMissionTask | null> {
     const now = new Date();
     const requested = await this.props.controls.requestStop({
+      workspaceId: before.workspaceId,
       taskId: before.id,
       now,
     });
@@ -121,7 +139,7 @@ export class StoredMissionRunControls implements MissionRunControls {
     }
 
     const cancelled = await this.props.tasks.cancelQueued({
-      ownerUserId: before.ownerUserId,
+      workspaceId: before.workspaceId,
       taskId: before.id,
       now,
     });
@@ -129,19 +147,14 @@ export class StoredMissionRunControls implements MissionRunControls {
     return { taskId: before.id, requestedAt: requested.stopRequestedAt };
   }
 
-  private async openMission(request: MissionTaskRequest): Promise<Task> {
-    const { ownerUserId, taskId } = request;
-    const task = await this.props.tasks.find(ownerUserId, taskId);
-    if (task === null) {
-      throw new TaskNotFoundError({ taskId });
-    }
-    if (task.mission === null) {
-      throw new TaskNotMissionError({ taskId });
-    }
-    if (!openTaskStates.some((state) => state === task.state)) {
-      throw new MissionTaskEndedError({ taskId });
-    }
-    return task;
+  private async memberMission(
+    request: MemberMissionTaskRequest,
+  ): Promise<Task> {
+    const task = StartedWork.by(
+      request.ownerUserId,
+      await this.props.tasks.find(request),
+    );
+    return StoredMissionRunControls.openMission(task, request.taskId);
   }
 
   private async announceChange(props: {
@@ -163,5 +176,18 @@ export class StoredMissionRunControls implements MissionRunControls {
     if (changed) {
       await this.props.announcements.announce({ task: after, now });
     }
+  }
+
+  private static openMission(task: Task | null, taskId: string): Task {
+    if (task === null) {
+      throw new TaskNotFoundError({ taskId });
+    }
+    if (task.mission === null) {
+      throw new TaskNotMissionError({ taskId });
+    }
+    if (!openTaskStates.some((state) => state === task.state)) {
+      throw new MissionTaskEndedError({ taskId });
+    }
+    return task;
   }
 }

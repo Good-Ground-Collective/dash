@@ -46,10 +46,11 @@ const tokenLoans: TableScope = {
   owner: 'Claude token loans',
 };
 
-/** Work becomes the workspace's while still recording who started it, and runs only on that workspace's benches. */
-const tasks: TableScope = {
-  kind: 'pending',
-  owner: 'Tasks and research threads',
+/** A task's transcript, chat messages and images belong to the task's workspace. */
+const throughTask: TableScope = {
+  kind: 'inherits',
+  through: 'task_id',
+  parent: 'task',
 };
 
 /** A default bench will be chosen per person in each workspace, and a bench's limit will bind every member's work on it. */
@@ -182,11 +183,11 @@ export const tableScopes = {
 
   claude_token_loan: tokenLoans,
 
-  task: tasks,
-  research_thread: tasks,
-  task_transcript_entry: tasks,
-  task_chat_message: tasks,
-  task_image: tasks,
+  task: { kind: 'workspace' },
+  research_thread: { kind: 'workspace' },
+  task_transcript_entry: throughTask,
+  task_chat_message: throughTask,
+  task_image: throughTask,
 
   task_settings: taskSettings,
   task_bench_settings: taskSettings,

@@ -1,11 +1,61 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
+import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
+import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
+import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: MissionsHarness;
 
 afterEach(async () => {
   await served.stop();
+});
+
+describe('POST /objectives/:id/mission/stop beside another member’s mission task', () => {
+  it('answers 404 for an objective outside the workspace, stopping and queuing nothing', async () => {
+    const world = new InMemoryTaskWorld();
+    const mission = await TaskQueueing.queue(world, {
+      kind: 'chat',
+      ownerUserId: taskIds.grace,
+      benchId: taskIds.graceBench,
+      mission: {
+        objectiveId: 'unknownNode',
+        scopeKind: 'epic',
+        scopeId: '12',
+        settings: {
+          trustedLogins: ['octocat'],
+          baseBranch: 'main',
+          ticketsInFlight: 1,
+        },
+      },
+    });
+    served = await MissionsHarness.start({
+      missionTasks: new StoredMissionRunControls({
+        tasks: world.tasks,
+        controls: world.missionRunControls,
+        chatTasks: world.chatTasks,
+        announcements: new ThreadedTaskAnnouncements({
+          threads: world.threads,
+          changes: new ListenedTaskChanges(),
+        }),
+      }),
+    });
+
+    const response = await served.requestStop({ id: 'unknownNode' });
+
+    expect(response.statusCode).toBe(404);
+    expect(served.stops.all()).toEqual([]);
+    await expect(
+      world.tasks.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: mission.id,
+      }),
+    ).resolves.toEqual(mission);
+  });
 });
 
 describe('POST /objectives/:id/mission/stop from a workspace the person has left', () => {
@@ -30,5 +80,25 @@ describe('POST /objectives/:id/mission/stop from a workspace the person has left
     expect(response.body).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
     expect(served.stops.all()).toEqual([]);
     expect(served.eventsOf('mission.updated')).toHaveLength(announced);
+  });
+});
+
+describe('POST /objectives/:id/mission/stop by someone who has left the workspace', () => {
+  it('still stops their own mission task', async () => {
+    const taskId = '00000000-0000-4000-8000-0000000000aa';
+    served = await MissionsHarness.start({
+      missionTasks: {
+        stopForObjective: async () => ({
+          taskId,
+          requestedAt: new Date('2026-03-01T10:00:00.000Z'),
+        }),
+      },
+    });
+    served.accounts.tables.workspaceMember.splice(0);
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response).id).toBe(taskId);
   });
 });

@@ -29,14 +29,16 @@ export class TaskLeases {
 
   /**
    * Decides both whether the bench may be offered the task and whether it may claim it: the task is
-   * queued for that bench, is not a chat or an agent task for a bench that does not run them, and
+   * queued for that bench and of the bench's workspace, is not a chat or an agent task for a bench that does not run them, and
    * is not paused without an unacknowledged owner message among `messages`. The weight limit
    * applies only when `maxSlotWeight` is given.
    */
   static isClaimableBy(
     task: Task,
     claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents'> &
-      Pick<TaskOfferOptions, 'maxSlotWeight'>,
+      Pick<TaskOfferOptions, 'maxSlotWeight'> & {
+        benchWorkspaceId: string | null;
+      },
     messages: readonly ChatMessage[],
   ): boolean {
     const keptPaused =
@@ -50,6 +52,7 @@ export class TaskLeases {
       task.slotWeight <= (claim.maxSlotWeight ?? Infinity) &&
       task.state === 'queued' &&
       task.benchId === claim.benchId &&
+      task.workspaceId === claim.benchWorkspaceId &&
       !(claim.chat === false && task.kind === 'chat') &&
       !(claim.agents === false && task.agentId !== null) &&
       !keptPaused

@@ -67,7 +67,7 @@ export interface TaskSweepFailureProps {
 }
 
 export interface TaskCancelProps {
-  ownerUserId: string;
+  workspaceId: string;
   taskId: string;
   now: Date;
 }

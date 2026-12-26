@@ -1,5 +1,6 @@
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -33,7 +34,7 @@ import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 const tasksDatabasePropsSchema = z.object({ url: z.url() });
 
 /**
- * A migrated database of its own on the test Postgres, so test files running side by side never reset each other's rows. After each reset it holds Ada with two benches and Grace with one, and no threads, tasks or settings.
+ * A migrated database of its own on the test Postgres, so test files running side by side never reset each other's rows. After each reset it holds Ada with two benches and Grace with one, all in the founding workspace, a second workspace with nothing in it, and no threads, tasks or settings.
  */
 export class TasksDatabase implements TaskWorld {
   readonly database: PostgresDatabase;
@@ -96,6 +97,16 @@ export class TasksDatabase implements TaskWorld {
       .where(eq(taskChatMessageTable.id, messageId));
   }
 
+  async moveBench(props: {
+    benchId: string;
+    workspaceId: string;
+  }): Promise<void> {
+    await this.database.orm
+      .update(serviceProfileTable)
+      .set({ workspaceId: props.workspaceId })
+      .where(eq(serviceProfileTable.principalId, props.benchId));
+  }
+
   async removeBench(benchId: string): Promise<void> {
     await this.database.orm
       .delete(serviceProfileTable)
@@ -141,6 +152,10 @@ export class TasksDatabase implements TaskWorld {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
+    await orm
+      .insert(workspaceTable)
+      .values({ id: taskIds.otherWorkspace, name: 'Another team' })
+      .onConflictDoNothing();
     await orm.insert(serviceProfileTable).values([
       {
         principalId: taskIds.deskBench,

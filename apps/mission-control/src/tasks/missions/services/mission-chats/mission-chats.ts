@@ -34,7 +34,7 @@ export class StoredMissionChats implements MissionChats {
 
     const { agentId } = task;
     const names = await this.agents.namesFor({
-      workspaceId: props.workspaceId,
+      workspaceId: task.workspaceId,
       agentProfileIds: agentId === null ? [] : [agentId],
     });
 

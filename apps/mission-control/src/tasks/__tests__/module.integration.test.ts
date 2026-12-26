@@ -5,6 +5,7 @@ import {
   BenchTasksHarness,
   type PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let harness: BenchTasksHarness;
 let desk: PairedBench;
@@ -88,7 +89,7 @@ describe('the bench offers route for chats', () => {
     });
     const resumable = await harness.offers({ bench: desk });
     await harness.world.tasks.cancelQueued({
-      ownerUserId: harness.ownerUserId,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       now: new Date(),
     });
@@ -141,7 +142,7 @@ describe('a bench claim that is refused', () => {
   it('answers 409 TASK_NOT_CLAIMABLE for a task that was cancelled', async () => {
     const task = await harness.queued({ bench: desk });
     await harness.world.tasks.cancelQueued({
-      ownerUserId: harness.ownerUserId,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       now: new Date(),
     });
@@ -203,7 +204,7 @@ describe('the bench lease route', () => {
       claimId,
     });
     await harness.world.tasks.requestCancel({
-      ownerUserId: harness.ownerUserId,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       now: new Date(),
     });

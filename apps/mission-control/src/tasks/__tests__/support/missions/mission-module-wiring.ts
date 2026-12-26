@@ -41,6 +41,7 @@ export class MissionModuleWiring {
     });
     const controls = new MissionRunControlRoutes({
       identity: accounts.auth.identity,
+      workspaces: accounts.workspaces,
       controls: new StoredMissionRunControls({
         tasks: world.tasks,
         controls: world.missionRunControls,

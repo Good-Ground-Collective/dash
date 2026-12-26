@@ -48,10 +48,10 @@ export class BenchTaskCredentialRoutes {
       },
       async (request, reply) => {
         const credential = await this.release.issue({
-          ...AuthorizedBench.of({
+          benchId: AuthorizedBench.of({
             authentication: this.authentication,
             request,
-          }),
+          }).benchId,
           taskId: request.params.taskId,
           claimId: request.body.claimId,
         });

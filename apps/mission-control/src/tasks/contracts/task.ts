@@ -22,6 +22,7 @@ export type TaskLinks = z.infer<typeof taskLinksSchema>;
 
 export const researchThreadSchema = z.object({
   id: z.uuid(),
+  workspaceId: z.uuid(),
   ownerUserId: z.uuid(),
   title: z
     .string()
@@ -57,6 +58,7 @@ export const researchThreadSchema = z.object({
 export type ResearchThread = z.infer<typeof researchThreadSchema>;
 
 export const newResearchThreadSchema = researchThreadSchema.pick({
+  workspaceId: true,
   ownerUserId: true,
   title: true,
   scopeKind: true,
@@ -69,6 +71,11 @@ export type NewResearchThread = z.infer<typeof newResearchThreadSchema>;
 
 export const taskSchema = z.object({
   id: z.uuid(),
+  workspaceId: z
+    .uuid()
+    .describe(
+      'Whose work it is. Its thread and its bench are of the same one.',
+    ),
   threadId: z.uuid(),
   parentTaskId: z
     .uuid()
@@ -178,6 +185,7 @@ export const taskSlotWeightRange = { min: 1, max: 21 } as const;
 
 export const newTaskSchema = taskSchema
   .pick({
+    workspaceId: true,
     threadId: true,
     parentTaskId: true,
     origin: true,

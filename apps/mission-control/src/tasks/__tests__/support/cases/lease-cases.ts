@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const strangerClaim = '00000000-0000-4000-8000-00000000ffff';
 
@@ -46,7 +47,6 @@ export class LeaseCases {
       const task = await TaskQueueing.claimed(world(), {
         now: TaskFixtures.after(0),
       });
-      const owner = task.ownerUserId;
 
       const results = [
         await world().tasks.renew({
@@ -77,7 +77,12 @@ export class LeaseCases {
         { kind: 'lease_lost' },
         { kind: 'lease_lost' },
       ]);
-      expect(await world().tasks.find(owner, task.id)).toEqual(task);
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+        }),
+      ).toEqual(task);
     });
   }
 
@@ -169,7 +174,12 @@ export class LeaseCases {
       });
 
       expect(result).toEqual({ kind: 'lease_lost' });
-      expect(await world().tasks.find(task.ownerUserId, task.id)).toEqual(task);
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+        }),
+      ).toEqual(task);
     });
   }
 

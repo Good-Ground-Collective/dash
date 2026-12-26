@@ -7,7 +7,7 @@ import {
   RawBodyScope,
   rawBodySchema,
 } from '#src/platform/exposures/http/raw-body-scope.ts';
-import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
+import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
 import {
   taskImageParamsSchema,
   taskImageRefusedSchema,
@@ -18,25 +18,27 @@ import {
   taskImageUploadHeadroomBytes,
 } from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const taskImageRoutesPropsSchema = z.object({
   images: z.custom<OwnedTaskImages>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 const uploadBodyLimitBytes = taskImageMaxBytes + taskImageUploadHeadroomBytes;
 
 /**
- * `GET /api/tasks/:taskId/images/:sha256` gives a signed-in person back the bytes of an image they sent a chat of theirs, with the image's own content type; another person's task, an unknown image and an image of another of their chats all answer 404. `PUT` on the same path, for the signed-in person: one raw PNG, JPEG or WebP image of at most 5 MiB for a chat of theirs, whatever content type the request carries, since the image's own bytes say what it is. New images answer 201 and an image the task already holds answers 200, with the id a message names to attach it. An image that is too large, is not one of those types, or does not hash to the path answers 422 with the issue, and a request without a body reaches the handler as an empty buffer, which is refused the same way. Without artifact storage the route answers 503, another person's task answers 404, and a task that is not a chat or a chat that ended answers 409, as the chat routes do. Nothing is stored for any refusal.
+ * `GET /api/tasks/:taskId/images/:sha256` gives a signed-in person back the bytes of an image they sent a chat of theirs, with the image's own content type; another person's task, a task of another workspace than their active one, an unknown image and an image of another of their chats all answer 404. Both answer 409 for a person with no active workspace. `PUT` on the same path, for the signed-in person: one raw PNG, JPEG or WebP image of at most 5 MiB for a chat of theirs, whatever content type the request carries, since the image's own bytes say what it is. New images answer 201 and an image the task already holds answers 200, with the id a message names to attach it. An image that is too large, is not one of those types, or does not hash to the path answers 422 with the issue, and a request without a body reaches the handler as an empty buffer, which is refused the same way. Without artifact storage the route answers 503, another person's task answers 404, and a task that is not a chat or a chat that ended answers 409, as the chat routes do. Nothing is stored for any refusal.
  */
 export class TaskImageRoutes {
   private readonly images: OwnedTaskImages;
-  private readonly owner: TaskOwner;
+  private readonly member: TaskMember;
 
   constructor(props: z.input<typeof taskImageRoutesPropsSchema>) {
     const parsed = taskImageRoutesPropsSchema.parse(props);
     this.images = parsed.images;
-    this.owner = new TaskOwner({ identity: parsed.identity });
+    this.member = new TaskMember(parsed);
   }
 
   /** Registers the `GET` on `app` itself, and the `PUT` in its own scope, whose only body parser keeps the bytes as a `Buffer` up to the cap and a little more, so an image slightly too large is refused with a reason instead of a bare 413. */
@@ -58,7 +60,7 @@ export class TaskImageRoutes {
       { schema: { params: taskImageParamsSchema } },
       async (request, reply) => {
         const image = await this.images.read({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.member.of(request)),
           taskId: request.params.taskId,
           sha256: request.params.sha256,
         });
@@ -88,7 +90,7 @@ export class TaskImageRoutes {
       },
       async (request, reply) => {
         const result = await this.images.upload({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.member.of(request)),
           taskId: request.params.taskId,
           sha256: request.params.sha256,
           body: request.body,

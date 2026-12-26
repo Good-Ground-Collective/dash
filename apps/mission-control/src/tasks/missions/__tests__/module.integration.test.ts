@@ -160,6 +160,8 @@ describe.skipIf(databaseUrl === null)('TaskMissionsModule', () => {
       code: 'MISSION_ALREADY_RUNNING',
       ...won?.json(),
     });
-    await expect(store.threads.list(ada)).resolves.toHaveLength(1);
+    await expect(
+      store.threads.list({ workspaceId: foundingWorkspaceId }),
+    ).resolves.toHaveLength(1);
   });
 });

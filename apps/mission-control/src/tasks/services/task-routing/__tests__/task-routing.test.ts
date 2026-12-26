@@ -102,7 +102,7 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
       TaskBenchNotAssignedError,
     );
     expect(services.heard.changes).toEqual([]);
-    await expect(services.world.threads.list(ada)).resolves.toEqual([]);
+    await expect(services.world.threads.list(asAda)).resolves.toEqual([]);
   });
 
   it("takes the owner's default for an agent with no default that is assigned there", async () => {

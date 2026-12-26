@@ -18,6 +18,7 @@ import { StoredMissionDoneSweep } from '#src/tasks/missions/services/mission-don
 import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let world: InMemoryTaskWorld;
 let records: InMemoryObjectiveRecords;
@@ -80,7 +81,7 @@ class SyncedObjectives {
       droppedKeys: [],
       syncedAt: fixedNow,
     });
-    world.moveBench({
+    await world.moveBench({
       benchId: taskIds.spareBench,
       workspaceId: otherWorkspaceId,
     });
@@ -117,11 +118,11 @@ class SyncedObjectives {
   static mission(
     objectiveId: string,
     scopeKind: 'epic' | 'initiative',
-    benchId: string = taskIds.deskBench,
+    placed: { benchId?: string; workspaceId?: string } = {},
   ) {
     return TaskQueueing.queue(world, {
       kind: 'chat',
-      benchId,
+      ...placed,
       mission: {
         objectiveId,
         scopeKind,
@@ -135,8 +136,8 @@ class SyncedObjectives {
     });
   }
 
-  static stored(taskId: string) {
-    return world.tasks.find(taskIds.ada, taskId);
+  static stored(taskId: string, workspaceId: string = foundingWorkspaceId) {
+    return world.tasks.find({ workspaceId, taskId });
   }
 }
 
@@ -199,34 +200,39 @@ describe.each([
 });
 
 describe('StoredMissionDoneSweep over two workspaces', () => {
-  it('judges each mission by the objectives of its bench’s workspace', async () => {
+  it('judges each mission by the objectives of its own workspace', async () => {
     await SyncedObjectives.elsewhere(['E1', 'E2']);
-    const there = await SyncedObjectives.mission(
-      'E1',
-      'epic',
-      taskIds.spareBench,
-    );
+    const there = await SyncedObjectives.mission('E1', 'epic', {
+      benchId: taskIds.spareBench,
+      workspaceId: otherWorkspaceId,
+    });
     const here = await SyncedObjectives.mission('E2', 'epic');
 
     expect(await sweep.run()).toBe(1);
 
-    expect(await SyncedObjectives.stored(there.id)).toMatchObject({
-      state: 'cancelled',
-    });
+    expect(
+      await SyncedObjectives.stored(there.id, otherWorkspaceId),
+    ).toMatchObject({ state: 'cancelled' });
     expect(await SyncedObjectives.stored(here.id)).toMatchObject({
       state: 'queued',
       stopRequestedAt: null,
     });
   });
 
-  it('leaves a mission whose bench was removed to the task sweep', async () => {
-    const task = await SyncedObjectives.mission('E1', 'epic');
+  it('judges a mission whose bench was removed by its own workspace', async () => {
+    await SyncedObjectives.elsewhere(['E2']);
+    const finished = await SyncedObjectives.mission('E1', 'epic');
+    const unfinished = await SyncedObjectives.mission('E2', 'epic');
     await SyncedObjectives.synced('E1', { state: 'closed' });
     await world.removeBench(taskIds.deskBench);
 
-    expect(await sweep.run()).toBe(0);
+    expect(await sweep.run()).toBe(1);
 
-    expect(await SyncedObjectives.stored(task.id)).toMatchObject({
+    expect(await SyncedObjectives.stored(finished.id)).toMatchObject({
+      state: 'cancelled',
+    });
+    expect(await SyncedObjectives.stored(unfinished.id)).toMatchObject({
+      state: 'queued',
       stopRequestedAt: null,
     });
   });

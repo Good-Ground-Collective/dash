@@ -4,6 +4,7 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {
@@ -41,7 +42,11 @@ class HeldMissions {
   /** Ada pauses the held mission and its bench hears of it. */
   static async paused() {
     const { task, claimId } = await services.missionClaimed();
-    const request = { ownerUserId: taskIds.ada, taskId: task.id };
+    const request = {
+      ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    };
     await HeldMissions.controls().pause(request);
     await services.world.missionRunControls.take({
       taskId: task.id,
@@ -82,7 +87,7 @@ describe('a mission its bench reports resumable', () => {
   it('is cancelled, not queued or left resumable, when a cancel waits', async () => {
     const { task, claimId } = await services.missionClaimed();
     await services.world.tasks.requestCancel({
-      ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       now: services.clock.now(),
     });
@@ -113,7 +118,11 @@ describe('a paused mission its bench reports resumable', () => {
 
   it('stays resumable on a pause its bench never took, until resumed', async () => {
     const { task, claimId } = await services.missionClaimed();
-    const request = { ownerUserId: taskIds.ada, taskId: task.id };
+    const request = {
+      ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    };
     await HeldMissions.controls().pause(request);
 
     expect(

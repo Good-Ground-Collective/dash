@@ -63,7 +63,7 @@ export class OwnerTaskRoutes {
         workspaces,
         factsLookup,
       }),
-      new TaskImageRoutes({ images, identity }),
+      new TaskImageRoutes({ images, identity, workspaces }),
       new TaskSettingsRoutes({
         settings: parsed.settings,
         benchPicker: parsed.benchPicker,

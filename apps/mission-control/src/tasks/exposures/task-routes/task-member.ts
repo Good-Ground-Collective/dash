@@ -11,7 +11,7 @@ const taskMemberPropsSchema = z.object({
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
-/** The person a task route answers to, in their active workspace, for routes that pick benches or name agents. */
+/** The person a task route answers to, in their active workspace, for routes over a workspace's tasks. */
 export class TaskMember {
   private readonly members: SignedInMember;
 
@@ -28,13 +28,5 @@ export class TaskMember {
       throw new TasksSignInRequiredError();
     }
     return { ownerUserId: member.userId, workspaceId: member.workspaceId };
-  }
-
-  /** The person's active workspace, or `null` when they aren't in one, for a route that must answer them either way. */
-  async workspaceOf(
-    request: Parameters<SignedInMember['of']>[0],
-  ): Promise<string | null> {
-    const member = await this.members.of(request);
-    return member?.workspaceId ?? null;
   }
 }

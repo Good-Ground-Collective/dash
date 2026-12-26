@@ -8,9 +8,8 @@ const lookedUpTaskAgentNamesPropsSchema = z.object({
 });
 
 export interface TaskAgentNames {
-  /** The names of the workspace's agents that the tasks run as, by agent id, archived agents included. */
+  /** The names of the agents that the tasks run as, each from its task's workspace, by agent id, archived agents included. */
   of(props: {
-    workspaceId: string;
     tasks: readonly (Task | null)[];
   }): Promise<ReadonlyMap<string, string>>;
 }
@@ -23,14 +22,27 @@ export class LookedUpTaskAgentNames implements TaskAgentNames {
   }
 
   async of(props: {
-    workspaceId: string;
     tasks: readonly (Task | null)[];
   }): Promise<ReadonlyMap<string, string>> {
-    const agentIds = new Set(
-      props.tasks.flatMap((task) => task?.agentId ?? []),
+    const byWorkspace = Map.groupBy(
+      props.tasks.filter((task) => task !== null),
+      (task) => task.workspaceId,
     );
+    const names = await Promise.all(
+      [...byWorkspace].map(([workspaceId, tasks]) =>
+        this.namesIn(workspaceId, tasks),
+      ),
+    );
+    return new Map(names.flatMap((named) => [...named]));
+  }
+
+  private namesIn(
+    workspaceId: string,
+    tasks: readonly Task[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const agentIds = new Set(tasks.flatMap((task) => task.agentId ?? []));
     return this.agents.namesFor({
-      workspaceId: props.workspaceId,
+      workspaceId,
       agentProfileIds: [...agentIds],
     });
   }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
 import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let missions: MissionStartHarness;
 beforeEach(async () => {
@@ -273,7 +274,10 @@ describe('a mission thread afterwards', () => {
     await expectNothingAdded(threadId);
     expect(missions.harness.published).toHaveLength(announced);
     await expect(
-      missions.harness.world.threads.find(missions.harness.ownerId(), threadId),
+      missions.harness.world.threads.find({
+        workspaceId: foundingWorkspaceId,
+        threadId: threadId,
+      }),
     ).resolves.toMatchObject({ status: 'answered' });
   });
 });

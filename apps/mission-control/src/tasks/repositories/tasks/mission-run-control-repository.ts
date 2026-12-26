@@ -11,7 +11,6 @@ import {
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { MissionRunControl } from '#src/tasks/contracts/task-mission.ts';
@@ -32,10 +31,11 @@ export interface ServedMissionRunControl {
   task: Task;
 }
 
-/** An unended mission and the workspace of the bench it runs on, null when the bench was removed. */
-export interface OpenMission {
-  task: Task;
-  workspaceId: string | null;
+/** The mission task a control is written to. */
+export interface MissionControlProps {
+  workspaceId: string;
+  taskId: string;
+  now: Date;
 }
 
 /**
@@ -50,22 +50,22 @@ export interface MissionRunControlRepository {
     objectiveId: string;
   }): Promise<Task | null>;
   /** Everyone's unended missions, oldest first. */
-  allOpen(): Promise<OpenMission[]>;
+  allOpen(): Promise<Task[]>;
   /**
    * Pauses a mission no bench holds, and asks the bench of a held one to pause. Drops a resume not
    * yet told. Returns `null` for a mission asked to stop.
    */
-  pause(props: { taskId: string; now: Date }): Promise<Task | null>;
+  pause(props: MissionControlProps): Promise<Task | null>;
   /**
    * Resumes a mission no bench holds, and asks the bench of a held, paused one to resume. Drops a
    * pause not yet told. Returns `null` for a mission asked to stop.
    */
-  resume(props: { taskId: string; now: Date }): Promise<Task | null>;
+  resume(props: MissionControlProps): Promise<Task | null>;
   /**
    * Records that the owner asked the mission to stop, keeping the first time, and drops any pause
    * or resume not yet told.
    */
-  requestStop(props: { taskId: string; now: Date }): Promise<Task | null>;
+  requestStop(props: MissionControlProps): Promise<Task | null>;
   /**
    * The control the bench holding `claimId` has not heard, marked as told, or `null` when none
    * waits. `stop` wins over the others. Telling `pause` marks the mission paused and telling
@@ -105,15 +105,10 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  /** A task has no workspace of its own yet, so this is its bench's, which never changes and is the one the mission was asked for in. */
-  async allOpen(): Promise<OpenMission[]> {
+  async allOpen(): Promise<Task[]> {
     const rows = await this.database.orm
-      .select({ task: taskTable, workspaceId: serviceProfileTable.workspaceId })
+      .select()
       .from(taskTable)
-      .leftJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, taskTable.serviceProfileId),
-      )
       .where(
         and(
           isNotNull(taskTable.missionObjectiveId),
@@ -121,13 +116,10 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         ),
       )
       .orderBy(asc(taskTable.queuedAt));
-    return rows.map(({ task, workspaceId }) => ({
-      task: TaskRows.task(task),
-      workspaceId,
-    }));
+    return rows.map((row) => TaskRows.task(row));
   }
 
-  pause(props: { taskId: string; now: Date }): Promise<Task | null> {
+  pause(props: MissionControlProps): Promise<Task | null> {
     const held = DrizzleMissionRunControlRepository.isHeld();
     const now = DrizzleMissionRunControlRepository.at(props.now);
     return this.write(
@@ -136,11 +128,14 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         pauseRequestedAt: sql`case when not ${held} then null when ${taskTable.pausedAt} is null then coalesce(${taskTable.pauseRequestedAt}, ${now}) else ${taskTable.pauseRequestedAt} end`,
         resumeRequestedAt: null,
       },
-      and(eq(taskTable.id, props.taskId), isNull(taskTable.stopRequestedAt)),
+      and(
+        DrizzleMissionRunControlRepository.named(props),
+        isNull(taskTable.stopRequestedAt),
+      ),
     );
   }
 
-  resume(props: { taskId: string; now: Date }): Promise<Task | null> {
+  resume(props: MissionControlProps): Promise<Task | null> {
     const held = DrizzleMissionRunControlRepository.isHeld();
     const now = DrizzleMissionRunControlRepository.at(props.now);
     return this.write(
@@ -149,11 +144,14 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         pauseRequestedAt: null,
         resumeRequestedAt: sql`case when ${held} and ${taskTable.pausedAt} is not null then coalesce(${taskTable.resumeRequestedAt}, ${now}) end`,
       },
-      and(eq(taskTable.id, props.taskId), isNull(taskTable.stopRequestedAt)),
+      and(
+        DrizzleMissionRunControlRepository.named(props),
+        isNull(taskTable.stopRequestedAt),
+      ),
     );
   }
 
-  requestStop(props: { taskId: string; now: Date }): Promise<Task | null> {
+  requestStop(props: MissionControlProps): Promise<Task | null> {
     const now = DrizzleMissionRunControlRepository.at(props.now);
     return this.write(
       {
@@ -161,7 +159,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         pauseRequestedAt: null,
         resumeRequestedAt: null,
       },
-      eq(taskTable.id, props.taskId),
+      DrizzleMissionRunControlRepository.named(props),
     );
   }
 
@@ -216,6 +214,13 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
       .where(and(where, inArray(taskTable.state, openTaskStates)))
       .returning();
     return row === undefined ? null : TaskRows.task(row);
+  }
+
+  private static named(props: MissionControlProps): SQL | undefined {
+    return and(
+      eq(taskTable.id, props.taskId),
+      eq(taskTable.workspaceId, props.workspaceId),
+    );
   }
 
   private static isHeld(): SQL {

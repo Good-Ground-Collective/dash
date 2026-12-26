@@ -2,6 +2,7 @@ import {
   TaskFixtures,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
 import type { NewMission } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 
@@ -27,6 +28,7 @@ export class MissionFixtures {
         scopeId: MissionFixtures.ASKED.objectiveId,
       }),
       task: {
+        workspaceId: foundingWorkspaceId,
         parentTaskId: null,
         origin: 'new',
         ownerUserId: taskIds.ada,
