@@ -77,11 +77,18 @@ export class ObjectiveSyncStatus {
     return {
       id: connection.id,
       name: ObjectiveSources.connectionName(connection),
-      synced:
-        connection.lastSyncedAt === null
-          ? 'Not synced yet'
-          : `Synced ${RelativeTime.since(connection.lastSyncedAt, this.now)}`,
+      synced: ObjectiveSyncStatus.synced({
+        lastSyncedAt: connection.lastSyncedAt,
+        now: this.now,
+      }),
       notice: ObjectivesView.noticeFor(connection),
     };
+  }
+
+  /** “Synced 6 minutes ago”, or “Not synced yet” before a first read finishes. */
+  static synced(props: { lastSyncedAt: Date | null; now: Date }): string {
+    return props.lastSyncedAt === null
+      ? 'Not synced yet'
+      : `Synced ${RelativeTime.since(props.lastSyncedAt, props.now)}`;
   }
 }
