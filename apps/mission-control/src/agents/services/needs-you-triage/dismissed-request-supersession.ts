@@ -14,7 +14,7 @@ const dismissedRequestSupersessionPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });
 
-/** Opening the item for a question heartbeat when the owner may have dismissed the session's earlier request. */
+/** Opening the item for a question heartbeat when the session's earlier request may have been dismissed from the owner's Needs you. */
 export class DismissedRequestSupersession {
   private readonly repository: NeedsYouItemRepository;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
@@ -25,7 +25,7 @@ export class DismissedRequestSupersession {
     this.principals = parsed.principals;
   }
 
-  /** Opens the item for a question heartbeat into `outcome`. When the session or subagent's item is still open because the owner dismissed it, and this heartbeat asks something else, the dismissed item is resolved, unless a mailbox question is still open on it, and a new item opens in its place. */
+  /** Opens the item for a question heartbeat into `outcome`. When the session or subagent's item is still open because it was dismissed from the owner's Needs you, and this heartbeat asks something else, the dismissed item is resolved, unless a mailbox question is still open on it, and a new item opens in its place. */
   async open(props: {
     state: AgentSessionState;
     decision: Extract<NeedsYouDecision, { action: 'open' }>;

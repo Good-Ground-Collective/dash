@@ -78,7 +78,7 @@ const memoryModulePropsSchema = z.object({
  * epic or initiative, filed by workspace and scope key. `notes` takes them in from the mailbox,
  * refusing a note over 500 characters, a fourth observation for one ticket, and a `replaces` that
  * names no current note. Notes stay when the key that wrote them is deleted. `decisions` keeps
- * what the owner decided by answering a question. `resumes` records that a mission resumed over
+ * what a person decided by answering a question. `resumes` records that a mission resumed over
  * a scope, which marks the notes received since as new. Members of the workspace read, edit and
  * delete notes, and mark them seen for themselves, at `/objectives/:id/notes`; every change is
  * announced to the workspace, and a sighting to its reader, as `mission.notes-changed`.

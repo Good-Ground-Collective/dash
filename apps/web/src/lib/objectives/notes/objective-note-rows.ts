@@ -61,7 +61,7 @@ export class ObjectiveNoteRows {
   }
 
   /**
-   * Who wrote a note and where. An owner’s answer is “You” when the viewer gave it, otherwise the
+   * Who wrote a note and where. A person’s answer is “You” when the viewer gave it, otherwise the
    * person’s name, and an agent is worded by the shared rule. When nobody is named, the place
    * stands in for the person.
    */

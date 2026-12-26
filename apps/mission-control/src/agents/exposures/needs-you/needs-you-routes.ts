@@ -31,7 +31,7 @@ const needsYouRoutesPropsSchema = z.object({
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
-/** For a signed-in person in their active workspace, `GET /api/needs-you`: the workspace's 100 newest open items of each group, newest first: every agent item and the person's own major breaks, mentions and artifacts to look at. A lost agent's item is listed for the Agents page, which the web app leaves out of its Needs you count; `POST /api/needs-you/:id/dismiss` clears one of their lost agents' items for good, and clears a request their agent is waiting on from their own list, without answering it. The same route closes one of their artifact to look at cards and answers it as a JSON body. An item of another workspace is not found. */
+/** For a signed-in person in their active workspace, `GET /api/needs-you`: the workspace's 100 newest open items of each group, newest first: every agent item and the person's own major breaks, mentions and artifacts to look at. A lost agent's item is listed for the Agents page, which the web app leaves out of its Needs you count; `POST /api/needs-you/:id/dismiss` lets any member clear a lost agent's item for good, for everyone, or clear a request an agent of the workspace is waiting on from their own list and the agent owner's, without answering it. The same route closes one of their artifact to look at cards and answers it as a JSON body. An item of another workspace is not found. */
 export class NeedsYouRoutes {
   private readonly items: NeedsYouItemRepository;
   private readonly dismissal: NeedsYouDismissal;

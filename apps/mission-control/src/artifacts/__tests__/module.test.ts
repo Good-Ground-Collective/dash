@@ -14,7 +14,6 @@ const listSchema = z.object({
 
 let served: ArtifactCommentsHarness;
 let commentId: string;
-/** The rows the harness's memberships are read from, taken before a request can have Better Auth's memory adapter replace the table. */
 
 beforeEach(async () => {
   served = await ArtifactCommentsHarness.start();
