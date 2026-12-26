@@ -261,6 +261,17 @@ export class PushDeliveryFixture {
     }, settle);
   }
 
+  /** Waits until the delivery queued for the item has run to its end, whether or not it pushed anything, and nothing else is queued. */
+  async untilDeliveryRan(itemId: string): Promise<void> {
+    await vi.waitFor(async () => {
+      const [delivery] = await DBOS.listWorkflows({
+        workflowIDs: [`push:${itemId}`],
+      });
+      expect(delivery?.status).toBe('SUCCESS');
+    }, settle);
+    await this.untilSettled();
+  }
+
   async started() {
     return DBOS.listWorkflows({ workflowName: 'pushDeliver' });
   }

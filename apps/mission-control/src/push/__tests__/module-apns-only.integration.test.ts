@@ -182,7 +182,7 @@ describe.skipIf(databaseUrl === null)(
     it('still clears a push delivered to them while they were a member', async () => {
       fixture.begin();
       await fixture.registerApns({ userId: fixture.owner, apnsToken: phone });
-      await fixture.openQuestion('Ship it?');
+      const item = await fixture.openQuestion('Ship it?');
       await fixture.untilApnsPushed(1);
       await fixture.untilSettled();
 
@@ -190,10 +190,12 @@ describe.skipIf(databaseUrl === null)(
         userId: fixture.owner,
         workspaceId: foundingWorkspaceId,
       });
-      fixture.closeQuestion(crypto.randomUUID());
+      await fixture.resolveQuestions();
       await fixture.untilApnsCleared(1);
 
-      expect(fixture.apnsSender.cleared).toMatchObject([{ apnsToken: phone }]);
+      expect(fixture.apnsSender.cleared).toEqual([
+        { apnsToken: phone, collapseIds: [item.id] },
+      ]);
     });
   },
 );

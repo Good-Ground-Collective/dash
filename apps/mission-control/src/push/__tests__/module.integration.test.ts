@@ -299,34 +299,39 @@ describe.skipIf(databaseUrl === null)('Push delivery by workspace', () => {
   const joined = 'e0000000-0000-4000-8000-0000000000a1';
   const stranger = 'e0000000-0000-4000-8000-0000000000a2';
 
-  function opened(workspaceId: string) {
+  function opened(workspaceId: string, itemId: string = crypto.randomUUID()) {
     return NeedsYouEvents.opened({
       userId: fixture.owner,
-      data: NeedsYouEvents.needsInput(),
+      data: NeedsYouEvents.needsInput({ id: itemId }),
       workspaceId,
     });
   }
 
   it('pushes nothing for an item of a workspace its person is not a member of', async () => {
     await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+    const itemId = crypto.randomUUID();
 
-    fixture.liveEvents.publish(opened(stranger));
-    await fixture.untilSettled();
+    fixture.liveEvents.publish(opened(stranger, itemId));
+    await fixture.untilDeliveryRan(itemId);
 
     expect(fixture.sender.attempts).toEqual([]);
   });
 
   it('pushes nothing for an item naming no workspace, since it cannot tell who may see it', async () => {
     await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+    const laterItemId = crypto.randomUUID();
 
     fixture.liveEvents.publish({
       type: 'needs-you.opened',
       audience: { kind: 'person', userId: fixture.owner },
       data: NeedsYouEvents.needsInput(),
     });
-    await fixture.untilSettled();
+    fixture.liveEvents.publish(opened(foundingWorkspaceId, laterItemId));
+    await fixture.untilDeliveryRan(laterItemId);
 
-    expect(fixture.sender.attempts).toEqual([]);
+    expect(
+      fixture.sender.sent.map(({ notification }) => notification.itemId),
+    ).toEqual([laterItemId]);
   });
 
   it('pushes the items of both workspaces to a member of two', async () => {
