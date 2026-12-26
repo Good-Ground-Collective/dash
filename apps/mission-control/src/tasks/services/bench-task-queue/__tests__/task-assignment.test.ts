@@ -55,7 +55,7 @@ describe('TaskAssignment limits', () => {
 });
 
 describe('TaskAssignment agent', () => {
-  it('names the agent in a 1.3 message, and no agent for its owner’s own task', async () => {
+  it('names the agent in a 1.4 message, and no agent for its owner’s own task', async () => {
     const agentId = services.agents.add({});
     services.capableBenches.allowAgents(bench);
     await services.world.claudeTokens.lend({ agentId });
@@ -77,14 +77,14 @@ describe('TaskAssignment agent', () => {
       taskId: task.id,
     });
 
-    expect(agentMessage.schemaVersion).toBe('1.3');
+    expect(agentMessage.schemaVersion).toBe('1.4');
     expect(agentMessage.payload.agentId).toBe(agentId);
     expect(ownMessage.payload.agentId).toBeUndefined();
   });
 });
 
 describe('TaskAssignment mission', () => {
-  it('names the mission and its slots in a 1.3 message', async () => {
+  it('names the mission and its slots in a 1.4 message', async () => {
     services.capableBenches.allowChat(bench);
     const chat = await TaskQueueing.queue(services.world, {
       kind: 'chat',
@@ -117,7 +117,7 @@ describe('TaskAssignment mission', () => {
       taskId: plain.id,
     });
 
-    expect(message.schemaVersion).toBe('1.3');
+    expect(message.schemaVersion).toBe('1.4');
     expect(message.payload.mission).toEqual({
       scope: 'epic',
       id: '1197',

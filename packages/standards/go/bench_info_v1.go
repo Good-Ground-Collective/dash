@@ -211,6 +211,11 @@ type BenchInfoV1PayloadTasks struct {
 	// The Node.js the runner uses.
 	Node *BenchInfoV1PayloadTasksNode `json:"node,omitempty,omitzero"`
 
+	// Whether the daemon can run personal work on credentials it fetches. Absent from
+	// a daemon that predates personal work: Mission Control offers it no personal
+	// work.
+	Personal *bool `json:"personal,omitempty,omitzero"`
+
 	// Whether the bench can run tasks.
 	Ready bool `json:"ready"`
 

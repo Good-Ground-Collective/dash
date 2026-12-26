@@ -1,6 +1,9 @@
 /** The kinds of task a bench runs today. The wire accepts any other kind, and a daemon refuses one it does not know. */
 export const knownTaskKinds = ['research', 'chat'] as const;
 
+/** Whose work a task is, which decides the credentials its run uses. The wire accepts any other value, and a daemon refuses one it does not know. */
+export const knownTaskWorkTypes = ['agent', 'personal'] as const;
+
 /** The states a running task reports. The wire accepts any other state, so a newer bench never breaks an older reader. */
 export const knownTaskStates = [
   'starting',
@@ -24,6 +27,7 @@ export const knownTaskFailureCodes = [
   'unknown_kind',
   'claude_auth_failed',
   'credentials_unavailable',
+  'credentials_revoked',
 ] as const;
 
 /** What Claude says about a token's rate limit today. The wire accepts any other status. */
@@ -61,7 +65,7 @@ export const taskSummaryMax = 500;
 /** The longest failure message, in characters. */
 export const taskFailureMessageMax = 2000;
 
-/** The longest open string for a kind, state, failure code, rate-limit status or rate-limit type, in characters. */
+/** The longest open string for a kind, work type, state, failure code, rate-limit status or rate-limit type, in characters. */
 export const taskOpenStringMax = 64;
 
 /** The most tickets a mission has in flight at once. */

@@ -5,6 +5,7 @@ import { TaskMessages } from '#src/messages/task/__tests__/support/task-messages
 import { taskAssigned } from '#src/messages/task/task-messages.js';
 import {
   taskMissionTicketsInFlightMax,
+  knownTaskWorkTypes,
   taskSlotsMax,
 } from '#src/messages/task/task-vocabulary.js';
 
@@ -77,4 +78,16 @@ describe('task.assigned mission and slots', () => {
     expect(payload).not.toHaveProperty('mission');
     expect(payload).not.toHaveProperty('slots');
   });
+});
+
+describe('task.assigned work', () => {
+  it.each([...knownTaskWorkTypes, 'other'])(
+    'parses %s work, in Zod and in the JSON Schema',
+    (work) => {
+      expect(Assignment.verdicts({ work })).toEqual({
+        zod: true,
+        jsonSchema: true,
+      });
+    },
+  );
 });
