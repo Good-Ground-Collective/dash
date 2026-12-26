@@ -39,7 +39,8 @@ const maxBufferedBytes = 1024 * 1024;
  * stream ends once the person is no longer signed in, acts in another workspace than at open, has
  * left it, or can't be checked. `EventSource` then reconnects, into a 401 when signed out and into
  * a stream for the workspace they act in now otherwise. A client that falls more than
- * `maxBufferedBytes` behind is disconnected, and reconnects the same way.
+ * `maxBufferedBytes` behind, counting what still waits on a membership check, is disconnected, and
+ * reconnects the same way.
  */
 export class EventsRoutes {
   private readonly closers = new Set<() => void>();
@@ -101,7 +102,11 @@ export class EventsRoutes {
     const delivery = new MembershipCheckedDelivery({
       userId,
       workspaces: this.workspaces,
-      write: (event) => this.send(stream, this.format(event)),
+      format: (event) => this.format(event),
+      write: (frame) => this.send(stream, frame),
+      unreadBytes: () => stream.writableLength,
+      maxBufferedBytes,
+      overflow: () => stream.destroy(),
       fail: (error) => {
         request.log.error(
           { err: error },
@@ -134,10 +139,7 @@ export class EventsRoutes {
       stream.end();
     };
     this.closers.add(close);
-    this.rechecks.set(
-      userId,
-      (this.rechecks.get(userId) ?? new Set()).add(recheck),
-    );
+    this.remember({ userId, recheck });
     request.raw.once('close', close);
     stream.once('close', close);
 
@@ -148,6 +150,14 @@ export class EventsRoutes {
         'x-accel-buffering': 'no',
       })
       .send(stream);
+  }
+
+  private remember(props: {
+    userId: string;
+    recheck: () => Promise<void>;
+  }): void {
+    const open = this.rechecks.get(props.userId) ?? new Set();
+    this.rechecks.set(props.userId, open.add(props.recheck));
   }
 
   private forget(props: {

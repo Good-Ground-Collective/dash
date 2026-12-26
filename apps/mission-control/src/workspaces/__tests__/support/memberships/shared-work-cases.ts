@@ -38,12 +38,9 @@ export class SharedWorkCases {
   private static refusedForAStarter(deployment: () => InviteDeployment): void {
     it('is refused for a starter whose thread holds a colleague’s message, and loses nothing', async () => {
       const { orm, ownerId } = await SharedWorkCases.seeded(deployment());
-      await orm.execute(
-        sql`update task set owner_user_id = ${colleagueId}, bench_name = 'colleague'`,
-      );
       const held = () =>
         orm.execute(
-          sql`select research_thread.owner_user_id as "starterId", task.owner_user_id as "authorId", task_chat_message.text
+          sql`select research_thread.owner_user_id as "starterId", task_chat_message.author_user_id as "writerId", task_chat_message.text
               from research_thread
               join task on task.thread_id = research_thread.id
               join task_chat_message on task_chat_message.task_id = task.id`,
@@ -54,7 +51,7 @@ export class SharedWorkCases {
       ).rejects.toThrow();
 
       await expect(held()).resolves.toMatchObject({
-        rows: [{ starterId: ownerId, authorId: colleagueId, text: 'Go on' }],
+        rows: [{ starterId: ownerId, writerId: colleagueId, text: 'Go on' }],
       });
     });
   }

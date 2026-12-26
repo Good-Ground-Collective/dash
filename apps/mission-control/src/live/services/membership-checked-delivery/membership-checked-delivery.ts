@@ -6,7 +6,17 @@ import type { WorkspaceRepository } from '#src/workspaces/repositories/workspace
 const membershipCheckedDeliveryPropsSchema = z.object({
   userId: z.uuid().describe('Whose stream the events go to'),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
-  write: z.custom<(event: LiveEvent) => void>(),
+  format: z
+    .custom<(event: LiveEvent) => string>()
+    .describe('The frame an event is written as'),
+  write: z.custom<(frame: string) => void>(),
+  unreadBytes: z
+    .custom<() => number>()
+    .describe('How much of what was written the client has yet to read'),
+  maxBufferedBytes: z.int().positive(),
+  overflow: z
+    .custom<() => void>()
+    .describe('Called once, when the client is too far behind to keep'),
   fail: z
     .custom<(error: Error) => void>()
     .describe('Called once, when a membership could not be read'),
@@ -17,12 +27,14 @@ const membershipCheckedDeliveryPropsSchema = z.object({
  * workspace is written only if the person is a member of it when its turn comes, so nothing of a
  * workspace reaches someone who has left it. Every other event is written without a check, at once
  * unless an earlier one is still waiting. When a membership can't be read, nothing more is written
- * and `fail` is called, so the stream can end and the client read again.
+ * and `fail` is called, so the stream can end and the client read again. Frames that wait count,
+ * with the unread ones, towards `maxBufferedBytes`, so a slow membership read can't hold events
+ * without limit: past it nothing more is written and `overflow` is called.
  */
 export class MembershipCheckedDelivery {
   private readonly props: z.output<typeof membershipCheckedDeliveryPropsSchema>;
   private turn = Promise.resolve();
-  private waiting = 0;
+  private waitingBytes = 0;
   private stopped = false;
 
   constructor(props: z.input<typeof membershipCheckedDeliveryPropsSchema>) {
@@ -30,15 +42,19 @@ export class MembershipCheckedDelivery {
   }
 
   deliver(event: LiveEvent): void {
-    const workspaceId =
-      event.audience.kind === 'person' ? event.audience.workspaceId : undefined;
-    if (workspaceId === undefined && this.waiting === 0) {
-      this.write(event);
+    if (this.stopped) {
       return;
     }
 
-    this.waiting += 1;
-    this.turn = this.turn.then(() => this.writeInTurn({ event, workspaceId }));
+    const workspaceId =
+      event.audience.kind === 'person' ? event.audience.workspaceId : undefined;
+    const frame = this.props.format(event);
+    if (workspaceId === undefined && this.waitingBytes === 0) {
+      this.write(frame);
+      return;
+    }
+
+    this.wait({ frame, workspaceId });
   }
 
   /** Nothing is written after this, not even an event whose check is under way. */
@@ -46,13 +62,32 @@ export class MembershipCheckedDelivery {
     this.stopped = true;
   }
 
+  private wait(props: {
+    frame: string;
+    workspaceId: string | undefined;
+  }): void {
+    const bytes = Buffer.byteLength(props.frame);
+    this.waitingBytes += bytes;
+    if (
+      this.waitingBytes + this.props.unreadBytes() >
+      this.props.maxBufferedBytes
+    ) {
+      this.stop();
+      this.props.overflow();
+      return;
+    }
+
+    this.turn = this.turn.then(() => this.writeInTurn({ ...props, bytes }));
+  }
+
   private async writeInTurn(props: {
-    event: LiveEvent;
+    frame: string;
+    bytes: number;
     workspaceId: string | undefined;
   }): Promise<void> {
     try {
       if (!this.stopped && (await this.reaches(props.workspaceId))) {
-        this.write(props.event);
+        this.write(props.frame);
       }
     } catch (error) {
       if (!this.stopped) {
@@ -64,7 +99,7 @@ export class MembershipCheckedDelivery {
         );
       }
     } finally {
-      this.waiting -= 1;
+      this.waitingBytes -= props.bytes;
     }
   }
 
@@ -80,9 +115,9 @@ export class MembershipCheckedDelivery {
     return membership !== null;
   }
 
-  private write(event: LiveEvent): void {
+  private write(frame: string): void {
     if (!this.stopped) {
-      this.props.write(event);
+      this.props.write(frame);
     }
   }
 }

@@ -90,7 +90,7 @@ export class SeededAgentData {
   }
 
   private static tasks(rows: SeededRows): string[] {
-    const { workspaceId, ownerId, tag } = rows;
+    const { workspaceId, ownerId, memberId, tag } = rows;
     const threadId = rows.id(31);
     const taskId = rows.id(32);
     return [
@@ -105,6 +105,7 @@ export class SeededAgentData {
         thread_id: threadId,
         origin: 'new',
         owner_user_id: ownerId,
+        author_user_id: memberId,
         bench_name: 'studio',
         service_profile_id: rows.id(10),
         kind: 'chat',
@@ -121,6 +122,7 @@ export class SeededAgentData {
         task_id: taskId,
         seq: 1,
         text: 'Go on',
+        author_user_id: memberId,
       }),
       rows.insert('task_image', {
         owner_user_id: ownerId,
@@ -130,9 +132,14 @@ export class SeededAgentData {
         bytes: 1,
         object_key: `image-${tag}`,
       }),
-      rows.insert('task_bench_settings', {
+      rows.insert('task_settings', {
         owner_user_id: ownerId,
+        workspace_id: workspaceId,
+        default_bench_id: rows.id(10),
+      }),
+      rows.insert('task_bench_settings', {
         bench_id: rows.id(10),
+        updated_by: memberId,
         task_time_limit_minutes: 30,
         chat_silence_limit_minutes: 30,
         chat_idle_timeout_minutes: 30,

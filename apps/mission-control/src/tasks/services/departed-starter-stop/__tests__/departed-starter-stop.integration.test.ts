@@ -148,3 +148,60 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'work a departed person did not start, in Postgres',
+  () => {
+    const harness = DepartedStarterStopHarness.use(
+      'dash_test_departed_starter_stop',
+    );
+    const { now, departure } = harness;
+
+    it.each(['at the departure', 'in the sweep'] as const)(
+      'is left running or queued %s, on their bench or naming them as author',
+      async (when) => {
+        const grace = { ownerUserId: taskIds.grace };
+        const heldOnTheirBench = await TaskQueueing.claimed(harness.store, {
+          ...grace,
+          now,
+        });
+        const queuedOnTheirBench = await TaskQueueing.queue(harness.store, {
+          ...grace,
+          benchId: taskIds.deskBench,
+        });
+        const askedByThem = await TaskQueueing.queue(harness.store, {
+          ...grace,
+          authorUserId: taskIds.ada,
+          benchId: taskIds.graceBench,
+        });
+        const startedByThem = await TaskQueueing.queue(harness.store, {
+          authorUserId: taskIds.grace,
+          benchId: taskIds.graceBench,
+        });
+        await harness.store.leaveWorkspace(taskIds.ada);
+        const sweep = new DepartureStoppingTaskSweep({
+          departures: harness.stopping(),
+          sweep: { run: async () => 0 },
+        });
+
+        const ended =
+          when === 'in the sweep'
+            ? await sweep.run({ now })
+            : await harness.stopping().stop({ now, departure });
+
+        expect(ended).toBe(1);
+        expect(harness.announced).toEqual([startedByThem.id]);
+        await expect(harness.stored(heldOnTheirBench)).resolves.toMatchObject({
+          state: 'running',
+          cancelRequestedAt: null,
+        });
+        for (const task of [queuedOnTheirBench, askedByThem]) {
+          await expect(harness.stored(task)).resolves.toMatchObject({
+            state: 'queued',
+            cancelRequestedAt: null,
+          });
+        }
+      },
+    );
+  },
+);

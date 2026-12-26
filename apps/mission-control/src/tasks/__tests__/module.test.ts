@@ -86,7 +86,11 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       },
     ]);
     expect(sessionQuestions.announced).toEqual([
-      { ownerUserId: taskIds.ada, cancelled: [] },
+      {
+        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
+        cancelled: [],
+      },
     ]);
   });
 });

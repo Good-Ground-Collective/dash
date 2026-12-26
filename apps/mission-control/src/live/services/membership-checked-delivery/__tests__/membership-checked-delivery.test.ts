@@ -24,14 +24,19 @@ class HeldMemberships {
     return read.promise;
   };
 
-  async answer(found: WorkspaceMembership | null): Promise<void> {
+  /** Waits until a read is under way. */
+  async asked(): Promise<void> {
     await vi.waitFor(() => expect(this.held).not.toHaveLength(0));
+  }
+
+  async answer(found: WorkspaceMembership | null): Promise<void> {
+    await this.asked();
     this.held.shift()?.resolve(found);
     await HeldMemberships.settle();
   }
 
   async break(error: Error): Promise<void> {
-    await vi.waitFor(() => expect(this.held).not.toHaveLength(0));
+    await this.asked();
     this.held.shift()?.reject(error);
     await HeldMemberships.settle();
   }
@@ -44,16 +49,28 @@ class HeldMemberships {
 let reads: HeldMemberships;
 let written: string[];
 let failures: unknown[];
+let overflows: number;
+let unreadBytes: number;
 let delivery: MembershipCheckedDelivery;
+
+const maxBufferedBytes = 20;
 
 beforeEach(() => {
   reads = new HeldMemberships();
   written = [];
   failures = [];
+  overflows = 0;
+  unreadBytes = 0;
   delivery = new MembershipCheckedDelivery({
     userId,
     workspaces: reads,
-    write: (event) => written.push(event.type),
+    format: (event) => event.type,
+    write: (frame) => written.push(frame),
+    unreadBytes: () => unreadBytes,
+    maxBufferedBytes,
+    overflow: () => {
+      overflows += 1;
+    },
     fail: (error) => failures.push(error),
   });
 });
@@ -116,5 +133,47 @@ describe('MembershipCheckedDelivery', () => {
 
     expect(written).toEqual([]);
     expect(failures).toEqual([]);
+  });
+});
+
+describe('MembershipCheckedDelivery behind a slow membership read', () => {
+  it('overflows, once, when the waiting frames pass the limit, and writes nothing more', async () => {
+    delivery.deliver(PersonEvents.ofWorkspace('twelve-bytes'));
+    delivery.deliver(PersonEvents.ofNone('eight-by'));
+    const atTheLimit = overflows;
+    await reads.asked();
+
+    delivery.deliver(PersonEvents.ofNone('x'));
+    delivery.deliver(PersonEvents.ofNone('after'));
+    await reads.answer(membership);
+
+    expect(atTheLimit).toBe(0);
+    expect(overflows).toBe(1);
+    expect(written).toEqual([]);
+    expect(failures).toEqual([]);
+  });
+
+  it('counts what the client has yet to read towards the same limit', () => {
+    unreadBytes = 15;
+
+    delivery.deliver(PersonEvents.ofWorkspace('six-by'));
+
+    expect(overflows).toBe(1);
+  });
+
+  it('measures a frame in bytes, not characters', () => {
+    delivery.deliver(PersonEvents.ofWorkspace('é'.repeat(11)));
+
+    expect(overflows).toBe(1);
+  });
+
+  it('stops counting a frame once its turn has passed', async () => {
+    for (const found of [membership, null, membership]) {
+      delivery.deliver(PersonEvents.ofWorkspace('twelve-bytes'));
+      await reads.answer(found);
+    }
+
+    expect(overflows).toBe(0);
+    expect(written).toEqual(['twelve-bytes', 'twelve-bytes']);
   });
 });

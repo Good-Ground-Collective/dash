@@ -8,16 +8,13 @@ import { tableScopes } from '#src/workspaces/definitions/table-scopes/table-scop
 
 const memberId = '00000000-0000-4000-8000-00000000000b';
 
-/**
- * Workspace tables the seed leaves out. A person has one `task_settings` row in the whole
- * deployment until it is kept per workspace; deleting a workspace only clears its bench from it.
- */
-const unseeded = ['task_settings'];
-
 /** A person's own rows outlive a workspace: their Claude tokens, and their sessions and phones, which then point at none. */
 const survivors = ['claude_token', 'session', 'device_token'];
 
-/** Deleting a workspace over Postgres, with every workspace table filled. */
+/**
+ * Deleting a workspace over Postgres, with every workspace table filled. A workspace table added to
+ * `tableScopes` fails the case until `SeededWorkspaceData` writes a row in it.
+ */
 export class WorkspaceDeletionCases {
   static define(deployment: () => InviteDeployment): void {
     describe('deleting a workspace', () => {
@@ -46,7 +43,7 @@ export class WorkspaceDeletionCases {
           scoped.filter(
             (table) => filled[table]!.length === before[table]!.length,
           ),
-        ).toEqual(unseeded);
+        ).toEqual([]);
 
         const answer = await deployment().call({
           method: 'DELETE',

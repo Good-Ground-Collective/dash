@@ -107,7 +107,11 @@ describe('TaskQuestionCloser on a bench and a task of different people', () => {
     }).ended(task);
 
     expect(questions.announced).toEqual([
-      { ownerUserId: taskIds.ada, cancelled: [open] },
+      {
+        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
+        cancelled: [open],
+      },
     ]);
   });
 
