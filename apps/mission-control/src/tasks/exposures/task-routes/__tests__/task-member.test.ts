@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
@@ -157,18 +158,72 @@ describe('stopping your own work after leaving the workspace', () => {
     },
   );
 
-  it('still answers 404 for another person’s task', async () => {
+  it('still answers 404 for a task of another workspace', async () => {
     const { taskId } = await harness.startedTask({
       question: 'Which queue?',
       benchId: deskId,
     });
 
+    const { cookie } = await HarnessPeople.outsider(harness);
+
     await expect(
       harness.request({
         method: 'POST',
         url: `/api/tasks/${taskId}/cancel`,
-        cookie: harness.otherCookie,
+        cookie,
       }),
     ).resolves.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('a colleague removed from the workspace', () => {
+  it('is refused at every route at once, and still stops their own work', async () => {
+    const { taskId } = await ChatScenarios.held(harness, deskId);
+    const own = harness.createdTaskId(
+      await harness.request({
+        method: 'POST',
+        url: '/api/tasks',
+        payload: { kind: 'chat', question: 'Mine?', benchId: deskId },
+        cookie: harness.otherCookie,
+      }),
+    );
+    await harness.world.tasks.claim({
+      benchId: deskId,
+      taskId: own,
+      now: new Date(),
+    });
+    harness.accounts.workspaces.removeMember({
+      userId: harness.otherId(),
+      workspaceId: foundingWorkspaceId,
+    });
+    const ask = (method: 'GET' | 'POST', url: string) =>
+      harness.request({
+        method,
+        url,
+        payload: method === 'GET' ? {} : { text: 'Hi' },
+        cookie: harness.otherCookie,
+      });
+
+    const refused = await Promise.all([
+      ask('GET', `/api/tasks/${taskId}`),
+      ask('GET', `/api/tasks/${taskId}/transcript`),
+      ask('GET', '/api/tasks/threads'),
+      ask('GET', '/api/tasks/settings'),
+      ask('POST', `/api/tasks/${taskId}/messages`),
+      ask('POST', `/api/tasks/${taskId}/retry`),
+    ]);
+    const othersStop = await ask('POST', `/api/tasks/${taskId}/cancel`);
+    const interrupted = await ask('POST', `/api/tasks/${own}/interrupt`);
+    const cancelled = await ask('POST', `/api/tasks/${own}/cancel`);
+
+    for (const answer of refused) {
+      expect(answer).toMatchObject({
+        statusCode: 409,
+        body: { code: 'NO_ACTIVE_WORKSPACE' },
+      });
+    }
+    expect(othersStop.statusCode).toBe(404);
+    expect([interrupted.statusCode, cancelled.statusCode]).toEqual([200, 200]);
+    expect((await harness.storedTask(taskId))?.cancelRequestedAt).toBeNull();
   });
 });

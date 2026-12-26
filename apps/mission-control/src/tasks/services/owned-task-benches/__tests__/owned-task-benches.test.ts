@@ -23,7 +23,7 @@ describe('PrincipalOwnedTaskBenches creating', () => {
     services.startClock();
 
     const named = services.queue.create({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question,
       benchId: taskIds.spareBench,
@@ -33,10 +33,14 @@ describe('PrincipalOwnedTaskBenches creating', () => {
       statusCode: 422,
       code: 'TASK_BENCH_NOT_PAIRED',
     });
-    await services.world.settings.put(ada, taskIds.spareBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: taskIds.spareBench,
+    });
     await expect(
       services.queue.create({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         question,
       }),
@@ -55,7 +59,7 @@ describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
 
     await expect(
       services.queue.followUp({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         threadId: failed.threadId,
         question,
@@ -64,7 +68,7 @@ describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
     ).rejects.toThrow(TaskBenchNotPairedForTasksError);
     await expect(
       services.queue.retry({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         taskId: failed.id,
         benchId: taskIds.spareBench,
@@ -79,15 +83,16 @@ describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
 });
 
 describe('PrincipalOwnedTaskBenches ownership', () => {
-  it('answers "bench not found" before the scope check for a bench the person does not own', async () => {
+  it('answers "bench not found" before the scope check for a bench of another workspace', async () => {
     const services = new TaskServicesWorld({
       unpairedBenches: new Set([taskIds.graceBench]),
+      benchesElsewhere: new Set([taskIds.graceBench]),
     });
     services.startClock();
 
     await expect(
       services.queue.create({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         question,
         benchId: taskIds.graceBench,
@@ -100,7 +105,7 @@ describe('PrincipalOwnedTaskBenches ownership', () => {
     services.startClock();
 
     const { task } = await services.queue.create({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question,
       benchId: taskIds.deskBench,
@@ -112,14 +117,18 @@ describe('PrincipalOwnedTaskBenches ownership', () => {
 
 describe('PrincipalOwnedTaskBenches in another workspace of the same person', () => {
   const elsewhere = {
-    ownerUserId: ada,
+    userId: ada,
     workspaceId: '00000000-0000-4000-8000-00000000000c',
   };
 
   it('neither takes a bench of the first workspace by name nor as the default', async () => {
     const services = new TaskServicesWorld();
     services.startClock();
-    await services.world.settings.put(ada, taskIds.deskBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: taskIds.deskBench,
+    });
 
     await expect(
       services.queue.create({

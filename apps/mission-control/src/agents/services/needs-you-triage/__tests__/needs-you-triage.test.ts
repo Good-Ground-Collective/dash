@@ -19,6 +19,7 @@ import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -118,6 +119,7 @@ describe('Needs you triage resolved reasons', () => {
     const rig = await ReasonRig.open();
     await rig.hear({ seq: 1 });
     await rig.scenario.needsYouItems.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy,
       sessionId,
       agentId: null,
@@ -139,6 +141,7 @@ describe('Needs you triage items that still ask a question', () => {
   async function askedItem(rig: ReasonRig): Promise<string> {
     await rig.hear({ seq: 1 });
     const item = await rig.scenario.needsYouItems.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy,
       sessionId,
       agentId: null,

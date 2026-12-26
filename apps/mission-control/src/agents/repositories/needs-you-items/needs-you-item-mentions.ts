@@ -30,16 +30,18 @@ export interface MentionItemChange {
   isNew: boolean;
 }
 
-/** The `mention` items: a mention judged to need a person, held open once per person and mention. They are listed with every other item by `NeedsYouItemRepository.listOpen`. */
+/** The `mention` items: a mention judged to need a person, held open once per workspace, person and mention. They are listed with every other item by `NeedsYouItemRepository.listOpen`. */
 export interface NeedsYouItemMentions {
-  /** Opens the item, or brings the person's open item for the mention up to date when its excerpt, author, link, subject or urgency changed. Answers `null` when an open item already said the same. */
+  /** Opens the item in the workspace the mention was read in, or brings the person's open item for the mention there up to date when its excerpt, author, link, subject or urgency changed. Answers `null` when an open item already said the same. */
   raise(props: {
     userId: string;
+    workspaceId: string;
     mention: MentionItemSubject;
   }): Promise<MentionItemChange | null>;
-  /** Resolves the person's open item for the provider's id, and answers it, or nothing when it had none. */
+  /** Resolves the person's open item of the workspace for the provider's id, and answers it, or nothing when it had none. */
   resolve(props: {
     userId: string;
+    workspaceId: string;
     provider: string;
     externalId: string;
   }): Promise<MentionNeedsYouItem[]>;
@@ -55,6 +57,7 @@ export class DrizzleNeedsYouItemMentions implements NeedsYouItemMentions {
 
   async raise(props: {
     userId: string;
+    workspaceId: string;
     mention: MentionItemSubject;
   }): Promise<MentionItemChange | null> {
     const { mention } = props;
@@ -69,6 +72,7 @@ export class DrizzleNeedsYouItemMentions implements NeedsYouItemMentions {
       .insert(needsYouItemTable)
       .values({
         kind: 'mention',
+        workspaceId: props.workspaceId,
         ownerUserId: props.userId,
         mentionProvider: mention.provider,
         mentionExternalId: mention.externalId,
@@ -76,6 +80,7 @@ export class DrizzleNeedsYouItemMentions implements NeedsYouItemMentions {
       })
       .onConflictDoUpdate({
         target: [
+          needsYouItemTable.workspaceId,
           needsYouItemTable.ownerUserId,
           needsYouItemTable.mentionProvider,
           needsYouItemTable.mentionExternalId,
@@ -96,6 +101,7 @@ export class DrizzleNeedsYouItemMentions implements NeedsYouItemMentions {
 
   async resolve(props: {
     userId: string;
+    workspaceId: string;
     provider: string;
     externalId: string;
   }): Promise<MentionNeedsYouItem[]> {
@@ -105,6 +111,7 @@ export class DrizzleNeedsYouItemMentions implements NeedsYouItemMentions {
       .where(
         and(
           openMentionItem,
+          eq(needsYouItemTable.workspaceId, props.workspaceId),
           eq(needsYouItemTable.ownerUserId, props.userId),
           eq(needsYouItemTable.mentionProvider, props.provider),
           eq(needsYouItemTable.mentionExternalId, props.externalId),

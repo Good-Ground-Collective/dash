@@ -27,6 +27,7 @@ class Served {
     },
   ];
   private app: ZodFastifyInstance | undefined;
+  private activeWorkspaceId: string | null = foundingWorkspaceId;
 
   async start(): Promise<ZodFastifyInstance> {
     const routes = new NeedsYouDiagnosticsRoutes({
@@ -43,7 +44,7 @@ class Served {
                 principalId: match.groups['id'] ?? '',
                 kind: match.groups['kind'] === 'session' ? 'user' : 'service',
                 expiresAt: now,
-                workspaceId: foundingWorkspaceId,
+                workspaceId: this.activeWorkspaceId,
               };
         },
       },
@@ -64,6 +65,11 @@ class Served {
   /** Takes Ada out of the workspace her session names. */
   removeAda(): void {
     this.members.length = 0;
+  }
+
+  /** Makes Ada's session name no workspace. */
+  leaveWorkspaceUnset(): void {
+    this.activeWorkspaceId = null;
   }
 
   async stop(): Promise<void> {
@@ -105,21 +111,6 @@ describe('needs you diagnostics route', () => {
     expect(service.statusCode).toBe(401);
   });
 
-  it('answers 409 to a session in a workspace the person has left', async () => {
-    const served = Setups.served();
-    served.removeAda();
-
-    const response = await (
-      await served.start()
-    ).inject({
-      url: '/needs-you/diagnostics',
-      headers: { cookie: `session=${ada.userId}` },
-    });
-
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
-  });
-
   it('answers what was considered for the signed-in person, newest decision first, in the shape its schema gives', async () => {
     const served = Setups.served();
     await served.rig.judge({
@@ -153,6 +144,38 @@ describe('needs you diagnostics route', () => {
     ]);
     expect(body.summary.mentions).toEqual({ considered: 2, raised: 1 });
     expect(body.retired).toHaveLength(5);
+  });
+});
+
+describe('needs you diagnostics route without an active workspace', () => {
+  it('answers 409 to a session in a workspace the person has left', async () => {
+    const served = Setups.served();
+    served.removeAda();
+
+    const response = await (
+      await served.start()
+    ).inject({
+      url: '/needs-you/diagnostics',
+      headers: { cookie: `session=${ada.userId}` },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+  });
+
+  it('answers 409 to a session with no active workspace', async () => {
+    const served = Setups.served();
+    served.leaveWorkspaceUnset();
+
+    const response = await (
+      await served.start()
+    ).inject({
+      url: '/needs-you/diagnostics',
+      headers: { cookie: `session=${ada.userId}` },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
   });
 });
 

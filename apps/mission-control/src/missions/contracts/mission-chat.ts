@@ -55,7 +55,7 @@ export const missionChatSchema = missionSettingsSchema.extend({
     .datetime({ offset: true })
     .nullable()
     .describe(
-      'When its starter asked for a pause its bench has not heard of yet, or null.',
+      'When a pause its bench has not heard of yet was asked for, or null.',
     ),
   stopRequestedAt: z.iso
     .datetime({ offset: true })

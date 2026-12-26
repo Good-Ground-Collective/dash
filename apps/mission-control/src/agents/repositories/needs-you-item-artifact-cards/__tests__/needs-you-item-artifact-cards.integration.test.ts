@@ -13,6 +13,7 @@ import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/need
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -59,7 +60,11 @@ describe.skipIf(databaseUrl === null)(
         userId: questionIds.ada,
       });
 
-      expect(first).toMatchObject({ kind: 'artifact_to_look_at', artifactId });
+      expect(first).toMatchObject({
+        userId: questionIds.ada,
+        workspaceId: foundingWorkspaceId,
+        item: { kind: 'artifact_to_look_at', artifactId },
+      });
       expect(whileOpen).toBeNull();
       expect(afterClosing).toBeNull();
     });
@@ -87,6 +92,7 @@ describe.skipIf(databaseUrl === null)(
 
     it('answers a card that is not there as not found', async () => {
       const dismissal = await cards.dismiss({
+        workspaceId: foundingWorkspaceId,
         id: crypto.randomUUID(),
         userId: questionIds.ada,
       });
@@ -104,10 +110,13 @@ describe.skipIf(databaseUrl === null)(
       if (store === undefined) throw new TypeError('The database is open');
       const { orm } = store.database;
 
-      const withoutArtifact = orm
-        .insert(needsYouItemTable)
-        .values({ kind: 'artifact_to_look_at', ownerUserId: questionIds.ada });
+      const withoutArtifact = orm.insert(needsYouItemTable).values({
+        workspaceId: foundingWorkspaceId,
+        kind: 'artifact_to_look_at',
+        ownerUserId: questionIds.ada,
+      });
       const agentWithArtifact = orm.insert(needsYouItemTable).values({
+        workspaceId: foundingWorkspaceId,
         kind: 'needs_input',
         reportedBy: questionIds.studioMac,
         sessionId: 'session-cache',

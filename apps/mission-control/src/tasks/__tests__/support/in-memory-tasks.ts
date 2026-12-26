@@ -81,6 +81,7 @@ export class InMemoryTasks implements TaskRepository {
 
     const created: Task = {
       ...structuredClone(task),
+      authorUserId: task.authorUserId ?? task.ownerUserId,
       slotWeight: task.slotWeight ?? 1,
       mission: task.mission ?? null,
       claudeTokenPinId: task.claudeTokenPinId ?? null,

@@ -1,8 +1,9 @@
 import type { ArtifactToLookAtNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 
-/** A card that closed, and the person it was for. */
-export interface ArtifactCardClosing {
+/** A card that opened or closed, the person it is for and the workspace it belongs to. */
+export interface ArtifactCardChange {
   userId: string;
+  workspaceId: string;
   item: ArtifactToLookAtNeedsYouItem;
 }
 

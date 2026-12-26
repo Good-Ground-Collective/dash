@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
 import type {
-  ArtifactCardClosing,
+  ArtifactCardChange,
   ArtifactCardDismissal,
 } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-results.ts';
 import type { NeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
-import type { ArtifactToLookAtNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 
 const linkingAfterRaisePropsSchema = z.object({
   real: z.custom<NeedsYouItemArtifactCards>(),
@@ -26,21 +25,22 @@ export class LinkingAfterRaise implements NeedsYouItemArtifactCards {
   async raise(props: {
     artifactId: string;
     userId: string;
-  }): Promise<ArtifactToLookAtNeedsYouItem | null> {
-    const item = await this.real.raise(props);
+  }): Promise<ArtifactCardChange | null> {
+    const raised = await this.real.raise(props);
     await this.link();
-    return item;
+    return raised;
   }
 
   closeForArtifacts(props: {
     artifactIds: string[];
-  }): Promise<ArtifactCardClosing[]> {
+  }): Promise<ArtifactCardChange[]> {
     return this.real.closeForArtifacts(props);
   }
 
   dismiss(props: {
     id: string;
     userId: string;
+    workspaceId: string;
   }): Promise<ArtifactCardDismissal> {
     return this.real.dismiss(props);
   }

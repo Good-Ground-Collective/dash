@@ -21,10 +21,8 @@ import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/ob
 import { StaticArtifactValidation } from '#src/artifacts/services/artifact-validation/artifact-validation.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import { DrizzleNeedsYouItemQuestions } from '#src/agents/repositories/needs-you-items/needs-you-item-questions.ts';
-import {
-  DrizzleNeedsYouItemRepository,
-  type NeedsYouItemRepository,
-} from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { AgentItemFinder } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
+import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import {
@@ -88,7 +86,7 @@ const questionsModulePropsSchema = z.object({
       >
     >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
-  items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
+  items: z.custom<Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   memory: z.custom<Pick<MemoryModule, 'notes' | 'decisions'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),

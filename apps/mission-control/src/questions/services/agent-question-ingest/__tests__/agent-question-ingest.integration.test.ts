@@ -6,6 +6,7 @@ import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifa
 import { OwnerArtifactCards } from '#src/questions/__tests__/support/artifacts/owner-artifact-cards.ts';
 import { ArtifactScenario } from '#src/questions/__tests__/support/artifacts/artifact-scenario.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: QuestionsHarness;
 let scenario: ArtifactScenario;
@@ -31,6 +32,7 @@ const fixtures = ArtifactMailboxFixtures;
 describe('POST /api/agents/:reporterName/mailbox for a lost session', () => {
   async function lose(): Promise<string> {
     const lost = await served.needsYouItems.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy: served.benchPrincipal(),
       sessionId: session,
       agentId: null,

@@ -30,13 +30,14 @@ import {
   LiveTaskQuestionWatch,
   type TaskQuestionWatch,
 } from '#src/tasks/chat/services/task-question-watch/task-question-watch.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import { SessionTaskQuestions } from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 
 /** Everything the chat part of tasks adds to the tasks module, built over one database. */
 export interface TaskChatModule {
   chatTasks: ChatTaskRepository;
-  /** The owner's messages waiting for their bench. */
+  /** The messages sent to chats, waiting for their bench. */
   messages: TaskChatMessageRepository;
   /** What a bench's daemon says it runs. */
   capabilities: BenchCapabilities;
@@ -45,7 +46,7 @@ export interface TaskChatModule {
   questionWatch: TaskQuestionWatch;
 }
 
-/** Builds the chat services on the database: the transcript and the waiting messages are stored there, and the owner is told over `liveEvents`. */
+/** Builds the chat services on the database: the transcript and the waiting messages are stored there, and the workspace is told over `liveEvents`. */
 export class DrizzleTaskChatModule {
   static on(props: {
     database: Database;
@@ -54,6 +55,7 @@ export class DrizzleTaskChatModule {
     tasks: TaskRepository;
     announcements: TaskAnnouncements;
     images: Pick<OwnedTaskImages, 'check'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): TaskChatModule {
     const { database, tasks, announcements } = props;
     const chatTasks = new DrizzleChatTaskRepository({ database });
@@ -81,6 +83,7 @@ export class DrizzleTaskChatModule {
           questions: new DrizzleAgentQuestionRepository({ database }),
         }),
         images: props.images,
+        workspaces: props.workspaces,
       }),
       benchChat: new FencedBenchTaskChat({
         tasks,

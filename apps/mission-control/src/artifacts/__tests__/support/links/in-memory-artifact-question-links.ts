@@ -17,6 +17,12 @@ export class InMemoryArtifactQuestionLinks {
       .map((link) => link.questionId);
   }
 
+  anyOf(artifactId: string, questionIds: readonly string[]): boolean {
+    return this.questionIdsOf(artifactId).some((id) =>
+      questionIds.includes(id),
+    );
+  }
+
   open(questionId: string): void {
     this.opened.push(questionId);
   }

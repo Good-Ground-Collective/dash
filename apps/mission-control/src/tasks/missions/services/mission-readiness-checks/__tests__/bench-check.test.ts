@@ -83,12 +83,12 @@ describe('AgentBenchCheck choosing the bench', () => {
     });
   });
 
-  it('fails a bench that is not the person’s', async () => {
+  it('fails a bench that is not in the workspace', async () => {
     const proposed = mission({ benchId: missionFixtureIds.laptop });
 
     await expect(BenchRun.of({ proposed })).resolves.toEqual({
       status: 'fail',
-      detail: 'That bench is not one of yours.',
+      detail: 'That bench is not in this workspace.',
     });
   });
 

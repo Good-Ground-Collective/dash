@@ -6,6 +6,7 @@ import {
   everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: AgentsHarness;
 
@@ -74,6 +75,7 @@ describe('POST /api/agents/:reporterName/heartbeats stopped item rollback', () =
       everyFoundingSessionFilter,
     );
     await served.needsYouItems.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy: state?.reportedBy ?? '',
       sessionId: state?.sessionId ?? '',
       agentId: null,

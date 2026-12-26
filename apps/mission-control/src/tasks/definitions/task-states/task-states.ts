@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Where a task stands. "Waiting for a bench" is not a state: it is a `queued` task whose bench is offline. `resumable` is a chat whose runner has exited: no bench holds it, and the owner's next message queues it again. */
+/** Where a task stands. "Waiting for a bench" is not a state: it is a `queued` task whose bench is offline. `resumable` is a chat whose runner has exited: no bench holds it, and the next message queues it again. */
 export const taskStates = [
   'queued',
   'running',

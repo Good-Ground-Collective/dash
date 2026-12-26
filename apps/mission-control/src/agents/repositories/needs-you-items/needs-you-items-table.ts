@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   date,
+  foreignKey,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -18,12 +20,18 @@ import { parentAgentId } from '#src/agents/repositories/agent-sessions/agent-ses
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
-/** One row per thing waiting on a person: a question an agent raised, a session that stopped responding, an objective setting that lost its node, a Jira issue due this week, a watched workflow failing on its default branch, a mention the classifier judged to need them, or an artifact an agent made for them without a question. A session or subagent has at most one open row, and so does an objective of a person, an issue of a connection, a workflow of a repository and a mention of a person; resolved rows stay. An artifact has one `artifact_to_look_at` row for good, open or resolved, so closing it or a new version of the artifact never brings it back. An agent row says in `resolved_reason` why it closed, and has none when it closed before that was recorded. `orphaned_objective` and `jira_due_issue` rows are no longer opened and every open one is closed; they remain only as history. `reported_by` has no foreign key, like `agent_session`. Agent rows carry `reported_by` and `session_id`; `orphaned_objective` rows carry `owner_user_id` and `node_id` instead; `jira_due_issue` rows carry `owner_user_id`, the `connection_id` it was read through, and the issue's key, summary, link and due date; `major_break` rows carry `owner_user_id`, the `connection_id` the repository was read through, and the repository, workflow, branch and failing run; `mention` rows carry `owner_user_id`, the provider and id of the mention, its author, excerpt, link, subject and urgency, and no connection, so closing them follows the mention and not a connection read; `artifact_to_look_at` rows carry `owner_user_id` and `artifact_id`, and are deleted with the artifact. */
+/** One row per thing waiting on a person: a question an agent raised, a session that stopped responding, an objective setting that lost its node, a Jira issue due this week, a watched workflow failing on its default branch, a mention the classifier judged to need them, or an artifact an agent made for them without a question. A session or subagent has at most one open row, and so does an objective of a person, an issue of a connection, a workflow of a repository and a mention of a person; resolved rows stay. An artifact has one `artifact_to_look_at` row for good, open or resolved, so closing it or a new version of the artifact never brings it back. An agent row says in `resolved_reason` why it closed, and has none when it closed before that was recorded. `orphaned_objective` and `jira_due_issue` rows are no longer opened and every open one is closed; they remain only as history. `reported_by` has no foreign key, like `agent_session`. Agent rows carry `reported_by` and `session_id`; `orphaned_objective` rows carry `owner_user_id` and `node_id` instead; `jira_due_issue` rows carry `owner_user_id`, the `connection_id` it was read through, and the issue's key, summary, link and due date; `major_break` rows carry `owner_user_id`, the `connection_id` the repository was read through, and the repository, workflow, branch and failing run; `mention` rows carry `owner_user_id`, the provider and id of the mention, its author, excerpt, link, subject and urgency, and no connection, so closing them follows the mention and not a connection read; `artifact_to_look_at` rows carry `owner_user_id` and `artifact_id`, and are deleted with the artifact.
+ *
+ * `workspace_id` is the workspace the item belongs to, and it is deleted with it: an agent item's is its reporting account's, a `major_break` or `jira_due_issue` row's its connection's, an `artifact_to_look_at` row's its artifact's, and a `mention` row's the workspace the mention was read in. The database refuses a row whose workspace differs from its connection's or its artifact's. A mention item has no foreign key to `mention`, because items outlive their mention: retention and forgetting delete the mention first and close the item afterwards. An agent row's workspace is not checked against its account, because `reported_by` has none. A person's own items stay when they leave the workspace, unseen while they are out. */
 export const needsYouItemTable = pgTable(
   'needs_you_item',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     reportedBy: uuid('reported_by'),
     sessionId: text('session_id'),
     agentId: text('agent_id').notNull().default(parentAgentId),
@@ -36,9 +44,7 @@ export const needsYouItemTable = pgTable(
     }),
     nodeId: text('node_id'),
     objectiveTitle: text('objective_title'),
-    connectionId: uuid('connection_id').references(() => connectionTable.id, {
-      onDelete: 'cascade',
-    }),
+    connectionId: uuid('connection_id'),
     issueKey: text('issue_key'),
     issueSummary: text('issue_summary'),
     issueUrl: text('issue_url'),
@@ -56,9 +62,7 @@ export const needsYouItemTable = pgTable(
     mentionUrl: text('mention_url'),
     mentionSubject: text('mention_subject'),
     mentionUrgency: integer('mention_urgency'),
-    artifactId: uuid('artifact_id').references(() => artifactTable.id, {
-      onDelete: 'cascade',
-    }),
+    artifactId: uuid('artifact_id'),
     openedAt: timestamp('opened_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -66,6 +70,21 @@ export const needsYouItemTable = pgTable(
     resolvedReason: text('resolved_reason', { enum: needsYouResolvedReasons }),
   },
   (table) => [
+    foreignKey({
+      name: 'needs_you_item_connection_workspace_fk',
+      columns: [table.connectionId, table.workspaceId],
+      foreignColumns: [connectionTable.id, connectionTable.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'needs_you_item_artifact_workspace_fk',
+      columns: [table.artifactId, table.workspaceId],
+      foreignColumns: [artifactTable.id, artifactTable.workspaceId],
+    }).onDelete('cascade'),
+    index('needs_you_item_workspace_kind_resolved_idx').on(
+      table.workspaceId,
+      table.kind,
+      table.resolvedAt,
+    ),
     uniqueIndex('needs_you_item_open_idx')
       .on(table.reportedBy, table.sessionId, table.agentId)
       .where(
@@ -87,7 +106,12 @@ export const needsYouItemTable = pgTable(
         sql`${table.resolvedAt} is null and ${table.kind} = 'major_break'`,
       ),
     uniqueIndex('needs_you_item_open_mention_idx')
-      .on(table.ownerUserId, table.mentionProvider, table.mentionExternalId)
+      .on(
+        table.workspaceId,
+        table.ownerUserId,
+        table.mentionProvider,
+        table.mentionExternalId,
+      )
       .where(sql`${table.resolvedAt} is null and ${table.kind} = 'mention'`),
     uniqueIndex('needs_you_item_artifact_idx').on(table.artifactId),
     check(

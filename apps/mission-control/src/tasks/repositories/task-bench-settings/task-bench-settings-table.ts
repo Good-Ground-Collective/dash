@@ -1,30 +1,21 @@
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  integer,
-  pgTable,
-  primaryKey,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, integer, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { taskBenchLimitRanges } from '#src/tasks/contracts/task.ts';
 
 /**
- * One row per bench whose owner chose its task limits, in minutes, and its slots. A bench with no
- * row keeps the defaults, and so do the slots while `max_slots` is null. Removing the bench or the
- * person removes the row.
+ * One row per bench a member chose task limits, in minutes, and slots for. The bench is shared by
+ * its workspace, so they bind every member's tasks on it. A bench with no row keeps the defaults,
+ * and so do the slots while `max_slots` is null. `updated_by` is who saved them last, or null once
+ * their account is deleted. Removing the bench removes the row.
  */
 export const taskBenchSettingsTable = pgTable(
   'task_bench_settings',
   {
-    ownerUserId: uuid('owner_user_id')
-      .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
     benchId: uuid('bench_id')
-      .notNull()
+      .primaryKey()
       .references(() => serviceProfileTable.principalId, {
         onDelete: 'cascade',
       }),
@@ -32,12 +23,14 @@ export const taskBenchSettingsTable = pgTable(
     chatSilenceLimitMinutes: integer('chat_silence_limit_minutes').notNull(),
     chatIdleTimeoutMinutes: integer('chat_idle_timeout_minutes').notNull(),
     maxSlots: integer('max_slots'),
+    updatedBy: uuid('updated_by').references(() => userTable.id, {
+      onDelete: 'set null',
+    }),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.ownerUserId, table.benchId] }),
     check(
       'task_bench_settings_task_time_check',
       sql`${table.taskTimeLimitMinutes} between ${sql.raw(String(taskBenchLimitRanges.taskTimeLimitMinutes.min))} and ${sql.raw(String(taskBenchLimitRanges.taskTimeLimitMinutes.max))}`,

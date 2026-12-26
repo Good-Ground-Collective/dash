@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { MajorBreakNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
   DrizzleNeedsYouItemRepository,
@@ -11,12 +15,12 @@ import type {
   WatchedWorkflow,
 } from '#src/github-feed/contracts/major-break.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const needsYouMajorBreakAttentionPropsSchema = z.object({
   items: z.custom<NeedsYouItemRepository>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<NeedsYouLiveEvent>>(),
 });
 
 /**
@@ -26,7 +30,7 @@ const needsYouMajorBreakAttentionPropsSchema = z.object({
  */
 export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
   private readonly items: NeedsYouItemRepository;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
 
   constructor(props: z.input<typeof needsYouMajorBreakAttentionPropsSchema>) {
     const parsed = needsYouMajorBreakAttentionPropsSchema.parse(props);
@@ -37,6 +41,7 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
   async replace(props: {
     userId: string;
     connectionId: string;
+    workspaceId: string;
     broken: readonly BrokenWorkflow[];
     isOver: (workflow: WatchedWorkflow) => boolean;
     idleBefore: Date;
@@ -44,10 +49,10 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
     const { opened, resolved } = await this.items.replaceMajorBreaks(props);
 
     for (const item of opened) {
-      this.publish({ type: 'needs-you.opened', userId: props.userId, item });
+      this.publish({ ...props, type: 'needs-you.opened', item });
     }
     for (const item of resolved) {
-      this.publish({ type: 'needs-you.resolved', userId: props.userId, item });
+      this.publish({ ...props, type: 'needs-you.resolved', item });
     }
   }
 
@@ -68,19 +73,23 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
   private publish(props: {
     type: 'needs-you.opened' | 'needs-you.resolved';
     userId: string;
+    workspaceId: string;
     item: MajorBreakNeedsYouItem;
   }): void {
-    this.liveEvents.publish({
-      type: props.type,
-      audience: { kind: 'person', userId: props.userId },
-      data: z.json().parse(props.item),
-    });
+    this.liveEvents.publish(
+      NeedsYouEvent.of({
+        type: props.type,
+        userId: props.userId,
+        workspaceId: props.workspaceId,
+        item: props.item,
+      }),
+    );
   }
 
   /** Wires the attention from what the composition root already holds. */
   static on(props: {
     database: Database;
-    liveEvents: LiveEvents;
+    liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
   }): NeedsYouMajorBreakAttention {
     return new NeedsYouMajorBreakAttention({
       items: new DrizzleNeedsYouItemRepository({ database: props.database }),

@@ -15,7 +15,7 @@ describe('SelectionClaudeTokenWaits', () => {
       defaultBenchId: deskBench,
     });
     const { task } = await services.queue.create({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question: 'What broke?',
       agentId,
@@ -49,7 +49,7 @@ describe('SelectionClaudeTokenWaits', () => {
       defaultBenchId: deskBench,
     });
     const { task } = await services.queue.create({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question: 'What broke?',
       agentId,
@@ -79,7 +79,7 @@ describe('SelectionClaudeTokenWaits for a starter who left', () => {
       defaultBenchId: deskBench,
     });
     const { task } = await services.queue.create({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question: 'What broke?',
       agentId,

@@ -15,6 +15,7 @@ import {
 } from '#src/agents/__tests__/support/agent-records-database.ts';
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentRecordsDatabase | undefined;
@@ -44,6 +45,7 @@ afterAll(async () => {
 class Items {
   static async ask(agentId: string, sessionId = session.sessionId) {
     const item = await AgentRecordsDatabase.required(store).needsYou.open({
+      workspaceId: foundingWorkspaceId,
       ...session,
       sessionId,
       agentId,
@@ -56,6 +58,7 @@ class Items {
 
   static async lose(sessionId: string) {
     const item = await AgentRecordsDatabase.required(store).needsYou.open({
+      workspaceId: foundingWorkspaceId,
       ...session,
       sessionId,
       agentId: null,
@@ -159,7 +162,10 @@ describe.skipIf(databaseUrl === null)(
       await Items.openedAt({ id: olderOpen.id, at: dayBeforeWindow });
       await Items.openedAt({ id: olderClosed.id, at: dayBeforeWindow });
 
-      const listed = await needsYou.agentQuestionsSince({ since });
+      const listed = await needsYou.agentQuestionsSince({
+        workspaceId: foundingWorkspaceId,
+        since,
+      });
 
       expect(
         listed.map(({ item, resolvedReason }) => [
@@ -182,6 +188,7 @@ describe.skipIf(databaseUrl === null)(
       const { needsYou } = AgentRecordsDatabase.required(store);
       await Items.ask('mine');
       await needsYou.open({
+        workspaceId: foundingWorkspaceId,
         reportedBy: reporterIds.other,
         sessionId: 'elsewhere',
         agentId: null,
@@ -190,7 +197,10 @@ describe.skipIf(databaseUrl === null)(
       });
       await Items.lose('lost');
 
-      const listed = await needsYou.agentQuestionsSince({ since });
+      const listed = await needsYou.agentQuestionsSince({
+        workspaceId: foundingWorkspaceId,
+        since,
+      });
 
       expect(listed.map(({ item }) => item.reportedBy).toSorted()).toEqual(
         [reporterIds.bench, reporterIds.other].toSorted(),
@@ -215,7 +225,11 @@ describe.skipIf(databaseUrl === null)(
       await Items.openedAt({ id: recent.id, at: now });
 
       expect(
-        await needsYou.retiredSince({ userId: reporterIds.bench, since }),
+        await needsYou.retiredSince({
+          workspaceId: foundingWorkspaceId,
+          userId: reporterIds.bench,
+          since,
+        }),
       ).toEqual({ lostAgents: 1, jiraDue: 0 });
     });
   },

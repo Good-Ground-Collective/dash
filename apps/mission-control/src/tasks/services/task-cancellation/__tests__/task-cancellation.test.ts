@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -20,13 +21,18 @@ describe('StoredTaskCancellation', () => {
     const queued = await services.asked();
 
     const cancelled = await services.queue.cancel({
-      ownerUserId: ada,
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
       taskId: queued.id,
     });
 
     expect(cancelled.state).toBe('cancelled');
     await expect(
-      services.queue.cancel({ ownerUserId: ada, taskId: queued.id }),
+      services.queue.cancel({
+        userId: ada,
+        workspaceId: foundingWorkspaceId,
+        taskId: queued.id,
+      }),
     ).rejects.toThrow(TaskAlreadyEndedError);
   });
 
@@ -38,7 +44,8 @@ describe('StoredTaskCancellation', () => {
     });
 
     const requested = await services.queue.cancel({
-      ownerUserId: ada,
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
     });
 

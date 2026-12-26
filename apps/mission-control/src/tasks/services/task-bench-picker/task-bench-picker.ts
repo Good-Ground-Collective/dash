@@ -23,7 +23,7 @@ const intervalMultiple = 2.5;
 const unreadyReason = "This bench's daemon does not run tasks yet";
 
 export interface TaskBenchPicker {
-  /** The benches the person paired in the workspace and whether each can take a task now. A colleague's bench is left out, because tasks are still written only to their owner's own benches. */
+  /** The benches of the workspace, whoever paired them, and whether each can take a task now. */
   list(props: TaskRequester): Promise<TaskBenchView[]>;
 }
 
@@ -55,9 +55,7 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
       workspaceId: props.workspaceId,
     });
     const benches = principals.filter(
-      (principal) =>
-        principal.benchId !== null &&
-        principal.ownerUserId === props.ownerUserId,
+      (principal) => principal.benchId !== null,
     );
     const configs = await this.configs.findAll({
       principalIds: benches.map((bench) => bench.id),

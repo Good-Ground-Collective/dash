@@ -5,6 +5,7 @@ import {
   type ArtifactWorld,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { envelope, version } = ArtifactFixtures;
 
@@ -62,9 +63,8 @@ export class ArtifactQuestionCases {
       const secondLink = await link(second);
       const again = await link(first);
 
-      expect(firstLink).toEqual([ArtifactFixtures.ARTIFACT_ID]);
-      expect(secondLink).toEqual([ArtifactFixtures.ARTIFACT_ID]);
-      expect(again).toEqual([ArtifactFixtures.ARTIFACT_ID]);
+      const linked = [ArtifactFixtures.ARTIFACT_ID];
+      expect([firstLink, secondLink, again]).toEqual([linked, linked, linked]);
       expect(
         (await artifacts.forQuestion({ questionId: second })).map(
           ({ id }) => id,
@@ -91,6 +91,7 @@ export class ArtifactQuestionCases {
       }
 
       const histories = await artifacts.historiesForQuestions({
+        workspaceId: foundingWorkspaceId,
         questionIds: [first, second],
       });
 
@@ -138,6 +139,7 @@ export class ArtifactQuestionCases {
       });
 
       const histories = await artifacts.historiesForQuestions({
+        workspaceId: foundingWorkspaceId,
         questionIds: [questionId],
       });
 
@@ -152,7 +154,10 @@ export class ArtifactQuestionCases {
       const { artifacts } = world();
 
       expect(
-        await artifacts.historiesForQuestions({ questionIds: [] }),
+        await artifacts.historiesForQuestions({
+          workspaceId: foundingWorkspaceId,
+          questionIds: [],
+        }),
       ).toEqual([]);
     });
   }
@@ -172,6 +177,7 @@ export class ArtifactQuestionCases {
       });
 
       const [history] = await artifacts.historiesForQuestions({
+        workspaceId: foundingWorkspaceId,
         questionIds: [questionId],
       });
 

@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { expect, it } from 'vitest';
 
 import {
@@ -66,7 +67,12 @@ export class BenchSlotCases {
   private static keepsSlotsLeftOut(world: () => TaskWorld): void {
     it('keeps the slots a later save leaves out, and clears them with null', async () => {
       await BenchSlotCases.chooseSlots(world(), 8);
-      await world().benchSettings.put(taskIds.ada, taskIds.deskBench, limits);
+      await world().benchSettings.put({
+        updatedBy: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
+        benchId: taskIds.deskBench,
+        settings: limits,
+      });
       const kept = await world().benchSlots.usage(taskIds.deskBench);
       await BenchSlotCases.chooseSlots(world(), null);
       const cleared = await world().benchSlots.usage(taskIds.deskBench);
@@ -80,9 +86,14 @@ export class BenchSlotCases {
     world: TaskWorld,
     maxSlots: number | null,
   ): Promise<void> {
-    await world.benchSettings.put(taskIds.ada, taskIds.deskBench, {
-      ...limits,
-      maxSlots,
+    await world.benchSettings.put({
+      updatedBy: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
+      benchId: taskIds.deskBench,
+      settings: {
+        ...limits,
+        maxSlots,
+      },
     });
   }
 

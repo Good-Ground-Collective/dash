@@ -65,6 +65,11 @@ export class BenchTasksHarness {
   readonly cookie: string;
   readonly ownerUserId: string;
   readonly chat: BenchChatHarness;
+  /** Who a task's live events are addressed to. */
+  readonly workspaceAudience = {
+    kind: 'workspace',
+    workspaceId: foundingWorkspaceId,
+  } as const;
 
   private constructor(props: z.input<typeof benchTasksHarnessPropsSchema>) {
     const parsed = benchTasksHarnessPropsSchema.parse(props);

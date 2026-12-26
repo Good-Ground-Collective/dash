@@ -40,7 +40,7 @@ export interface MissionControlProps {
 }
 
 /**
- * The owner's pause, resume and stop on the mission's task row. Each write is one statement, so a
+ * Pause, resume and stop on the mission's task row. Each write is one statement, so a
  * bench taking or releasing the mission meanwhile cannot leave it half applied. Every write leaves
  * an ended task as it is and returns `null`.
  */
@@ -71,7 +71,7 @@ export interface MissionRunControlRepository {
    */
   resume(props: MissionControlProps): Promise<Task | null>;
   /**
-   * Records that the owner asked the mission to stop, keeping the first time, and drops any pause
+   * Records that the mission was asked to stop, keeping the first time, and drops any pause
    * or resume not yet told.
    */
   requestStop(props: MissionControlProps): Promise<Task | null>;

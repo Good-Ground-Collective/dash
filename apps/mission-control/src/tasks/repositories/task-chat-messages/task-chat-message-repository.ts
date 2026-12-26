@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type {
   ChatMessage,
@@ -17,9 +18,10 @@ const drizzleTaskChatMessageRepositoryPropsSchema = z.object({
 });
 
 export interface TaskChatMessageRepository {
-  /** Records what the owner said: one line after the task's last in the transcript, and the message that waits for the bench to acknowledge it, in one transaction. Both carry the same `seq`, whichever lines the bench stored before. */
-  recordOwnerMessage(props: {
+  /** Records what `authorUserId` said: one line after the task's last in the transcript, and the message that waits for the bench to acknowledge it, in one transaction. Both carry the same `seq`, whichever lines the bench stored before. */
+  recordMessage(props: {
     taskId: string;
+    authorUserId: string;
     text: string;
     imageIds: string[];
     sendNow: boolean;
@@ -60,8 +62,9 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       drizzleTaskChatMessageRepositoryPropsSchema.parse(props).database;
   }
 
-  async recordOwnerMessage(props: {
+  async recordMessage(props: {
     taskId: string;
+    authorUserId: string;
     text: string;
     imageIds: string[];
     sendNow: boolean;
@@ -89,6 +92,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           taskId: props.taskId,
           seq,
           text: props.text,
+          authorUserId: props.authorUserId,
           imageIds: props.imageIds,
           sendNow: props.sendNow,
           createdAt: props.now,
@@ -100,7 +104,14 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       if (message === undefined) {
         throw new TaskStoreWriteError({ record: 'chat message' });
       }
-      return { entry: TranscriptRows.entryOf(entryRow, message), message };
+      const [author] = await transaction
+        .select({ userId: userTable.id, name: userTable.name })
+        .from(userTable)
+        .where(eq(userTable.id, props.authorUserId));
+      return {
+        entry: TranscriptRows.entryOf(entryRow, message, author ?? null),
+        message,
+      };
     });
   }
 

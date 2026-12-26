@@ -6,6 +6,7 @@ import {
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
 import { serviceAccountListSchema } from '#src/auth/contracts/service-account.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: AgentsHarness;
 
@@ -191,6 +192,7 @@ describe('GET /api/needs-you with many lost agents', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
     const owner = served.accounts.personIdOf({ email: 'ada@example.com' });
     await served.needsYouItems.replaceMajorBreaks({
+      workspaceId: foundingWorkspaceId,
       userId: owner,
       connectionId: crypto.randomUUID(),
       broken: [
@@ -209,6 +211,7 @@ describe('GET /api/needs-you with many lost agents', () => {
     for (let index = 0; index < 130; index += 1) {
       vi.setSystemTime(Date.now() + 1000);
       await served.needsYouItems.open({
+        workspaceId: foundingWorkspaceId,
         reportedBy: crypto.randomUUID(),
         sessionId: `lost-${String(index)}`,
         agentId: null,

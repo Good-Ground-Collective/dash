@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
@@ -104,14 +105,15 @@ describe('POST /api/tasks/:taskId/messages', () => {
 });
 
 describe('POST /api/tasks/:taskId/messages refusals', () => {
-  it('answers 404 for another person’s task and for none', async () => {
+  it('answers 404 for another workspace’s task and for none', async () => {
+    const { cookie: outsiderCookie } = await HarnessPeople.outsider(harness);
     const { taskId } = await ChatScenarios.held(harness, deskId);
 
     const foreign = await harness.request({
       method: 'POST',
       url: `/api/tasks/${taskId}/messages`,
       payload: { text: 'Hi' },
-      cookie: harness.otherCookie,
+      cookie: outsiderCookie,
     });
     const unknown = await harness.request({
       method: 'POST',
@@ -195,7 +197,8 @@ describe('POST /api/tasks/:taskId/interrupt', () => {
     ).toBe(true);
   });
 
-  it('answers 404 for another person’s chat and 409 for an ended one', async () => {
+  it('answers 404 for another workspace’s chat and 409 for an ended one', async () => {
+    const { cookie: outsiderCookie } = await HarnessPeople.outsider(harness);
     const { taskId } = await ChatScenarios.held(harness, deskId);
     await harness.request({
       method: 'POST',
@@ -211,7 +214,7 @@ describe('POST /api/tasks/:taskId/interrupt', () => {
     const foreign = await harness.request({
       method: 'POST',
       url: `/api/tasks/${taskId}/interrupt`,
-      cookie: harness.otherCookie,
+      cookie: outsiderCookie,
     });
     const ended = await harness.request({
       method: 'POST',
@@ -256,13 +259,14 @@ describe('GET /api/tasks/:taskId/transcript', () => {
     });
   });
 
-  it('answers 404 for another person’s task', async () => {
+  it('answers 404 for another workspace’s task', async () => {
+    const { cookie: outsiderCookie } = await HarnessPeople.outsider(harness);
     const { taskId } = await ChatScenarios.held(harness, deskId);
 
     const answer = await harness.request({
       method: 'GET',
       url: `/api/tasks/${taskId}/transcript`,
-      cookie: harness.otherCookie,
+      cookie: outsiderCookie,
     });
 
     expect(answer.statusCode).toBe(404);
@@ -312,13 +316,14 @@ describe('GET /api/tasks/:taskId', () => {
     });
   });
 
-  it('answers 404 for another person’s task', async () => {
+  it('answers 404 for another workspace’s task', async () => {
+    const { cookie: outsiderCookie } = await HarnessPeople.outsider(harness);
     const { taskId } = await ChatScenarios.held(harness, deskId);
 
     const answer = await harness.request({
       method: 'GET',
       url: `/api/tasks/${taskId}`,
-      cookie: harness.otherCookie,
+      cookie: outsiderCookie,
     });
 
     expect(answer.statusCode).toBe(404);

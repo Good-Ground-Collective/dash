@@ -64,7 +64,7 @@ export class LiveTaskQuestionWatch implements TaskQuestionWatch {
     }
 
     const tasks = await this.chatTasks.openForSession({
-      ownerUserId: event.audience.userId,
+      benchOwnerUserId: event.audience.userId,
       sessionId: session.data.sessionId,
     });
     for (const task of tasks.filter((candidate) => candidate.kind === 'chat')) {

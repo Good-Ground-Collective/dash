@@ -15,6 +15,7 @@ export interface MajorBreakAttention {
   replace(props: {
     userId: string;
     connectionId: string;
+    workspaceId: string;
     broken: readonly BrokenWorkflow[];
     isOver: (workflow: WatchedWorkflow) => boolean;
     idleBefore: Date;
