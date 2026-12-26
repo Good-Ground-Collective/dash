@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ObjectiveNotesHarness } from '#src/memory/__tests__/support/objective-notes-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: ObjectiveNotesHarness;
 
@@ -26,7 +27,7 @@ describe('POST /objectives/:id/notes/seen', () => {
     vi.setSystemTime(new Date('2026-12-05T10:00:00Z'));
     await served.marks.recordResume({
       key: {
-        ownerUserId: served.ownerId(),
+        workspaceId: foundingWorkspaceId,
         repository: 'example/widgets',
         scopeKind: 'epic',
         scopeId: '979',
@@ -70,7 +71,7 @@ describe('POST /objectives/:id/notes/seen read time', () => {
     vi.setSystemTime(new Date('2026-12-05T10:00:00Z'));
     await served.marks.recordResume({
       key: {
-        ownerUserId: served.ownerId(),
+        workspaceId: foundingWorkspaceId,
         repository: 'example/widgets',
         scopeKind: 'epic',
         scopeId: '979',
@@ -116,7 +117,7 @@ describe('POST /objectives/:id/notes/seen with an older read time', () => {
     vi.setSystemTime(new Date('2026-12-05T10:00:00Z'));
     await served.marks.recordResume({
       key: {
-        ownerUserId: served.ownerId(),
+        workspaceId: foundingWorkspaceId,
         repository: 'example/widgets',
         scopeKind: 'epic',
         scopeId: '979',

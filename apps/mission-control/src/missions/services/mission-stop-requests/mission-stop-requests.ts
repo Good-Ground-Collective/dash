@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type {
   MissionStopRequestResponse,
   MissionTaskStops,
+  StoppedMissionTask,
 } from '#src/missions/contracts/mission-stop.ts';
 import {
   MissionCompleteError,
@@ -17,6 +18,7 @@ import {
 import type { MissionStopRepository } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
 import type { MissionUpdates } from '#src/missions/services/mission-updates/mission-updates.ts';
 import type { ObjectiveMissions } from '#src/missions/services/objective-missions/objective-missions.ts';
+import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 
 const storedMissionStopRequestsPropsSchema = z.object({
   missions: z.custom<Pick<ObjectiveMissions, 'latestKept'>>(),
@@ -37,13 +39,15 @@ export interface MissionStopRequests {
   }): Promise<MissionStopRequestResponse | null>;
 
   /**
-   * For a person with no open mission task on the objective. Queues an `agent.stop` for the
-   * session of the person's latest mission over the workspace's objective `objectiveId`, addressed
-   * to the key that reported it, and answers it; while one is pending for that key and session,
-   * answers that one and queues nothing. An epic shown its initiative's mission stops the person's
-   * open task on that initiative instead, so the whole initiative mission stops. Throws
-   * `ObjectiveNotFoundError` for an objective the workspace has not got, `MissionNotFoundError`
-   * when no mission has reported over it, and `MissionCompleteError` when the mission is complete.
+   * Stops what the workspace runs on the objective. Its open mission task, whoever started it, is
+   * stopped first. Otherwise this queues an `agent.stop` for the session of the workspace's latest
+   * mission over its objective `objectiveId`, addressed to the key that reported it, and answers it;
+   * while one is pending for that key and session, answers that one and queues nothing. An epic
+   * shown its initiative's mission stops the workspace's open task on that initiative instead, so
+   * the whole initiative mission stops. When the workspace has nothing to stop, the person's own
+   * open task in another workspace is stopped. Otherwise throws `ObjectiveNotFoundError` for an
+   * objective the workspace has not got, `MissionNotFoundError` when no mission has reported over
+   * it, and `MissionCompleteError` when the mission is complete.
    */
   request(props: {
     userId: string;
@@ -52,7 +56,7 @@ export interface MissionStopRequests {
   }): Promise<MissionStopRequestResponse>;
 }
 
-/** Stores stop requests and, once a new one has committed, announces `mission.updated` to the person who asked. */
+/** Stores stop requests and, once a new one has committed, announces `mission.updated` to the workspace. */
 export class StoredMissionStopRequests implements MissionStopRequests {
   private readonly missions: Pick<ObjectiveMissions, 'latestKept'>;
   private readonly stops: Pick<MissionStopRepository, 'request'>;
@@ -72,6 +76,50 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     workspaceId: string;
     objectiveId: string;
   }): Promise<MissionStopRequestResponse> {
+    const open = await this.stopWorkspaceTask(props);
+    if (open !== null) {
+      return open;
+    }
+
+    try {
+      return await this.stopReportedMission(props);
+    } catch (error) {
+      const nothingToStop =
+        error instanceof ObjectiveNotFoundError ||
+        error instanceof MissionNotFoundError ||
+        error instanceof MissionCompleteError;
+      const own = nothingToStop ? await this.stopOwnTask(props) : null;
+      if (own === null) {
+        throw error;
+      }
+      return own;
+    }
+  }
+
+  async stopOwnTask(props: {
+    userId: string;
+    objectiveId: string;
+  }): Promise<MissionStopRequestResponse | null> {
+    return StoredMissionStopRequests.taskStop(
+      await this.missionTasks.stopOwnForObjective(props),
+    );
+  }
+
+  private async stopWorkspaceTask(props: {
+    workspaceId: string;
+    objectiveId: string;
+  }): Promise<MissionStopRequestResponse | null> {
+    return StoredMissionStopRequests.taskStop(
+      await this.missionTasks.stopForObjective(props),
+    );
+  }
+
+  private async stopReportedMission(props: {
+    userId: string;
+    workspaceId: string;
+    objectiveId: string;
+  }): Promise<MissionStopRequestResponse> {
+    const { userId, workspaceId } = props;
     const kept = await this.missions.latestKept(props);
     if (kept === null) {
       throw new MissionNotFoundError();
@@ -80,8 +128,8 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     const covering =
       coveredBy === null
         ? null
-        : await this.stopOwnTask({
-            userId: props.userId,
+        : await this.stopWorkspaceTask({
+            workspaceId,
             objectiveId: coveredBy.id,
           });
     if (covering !== null) {
@@ -98,7 +146,7 @@ export class StoredMissionStopRequests implements MissionStopRequests {
       id: message.id,
       sessionId: mission.sessionId,
       reportedBy: mission.reportedBy,
-      requestedByUserId: props.userId,
+      requestedByUserId: userId,
       repository: mission.repository,
       scopeKind: mission.scopeKind,
       scopeId: mission.scopeId,
@@ -107,7 +155,7 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     });
     if (result.kind === 'requested') {
       this.updates.announce({
-        userId: props.userId,
+        workspaceId,
         repository: mission.repository,
         scopeKind: mission.scopeKind,
         scopeId: mission.scopeId,
@@ -122,11 +170,9 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     };
   }
 
-  async stopOwnTask(props: {
-    userId: string;
-    objectiveId: string;
-  }): Promise<MissionStopRequestResponse | null> {
-    const stopped = await this.missionTasks.stopForObjective(props);
+  private static taskStop(
+    stopped: StoppedMissionTask | null,
+  ): MissionStopRequestResponse | null {
     return stopped === null
       ? null
       : {

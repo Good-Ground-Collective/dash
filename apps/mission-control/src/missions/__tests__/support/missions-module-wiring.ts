@@ -41,11 +41,11 @@ export class MissionsModuleWiring {
       resumes: new MarkedMissionResumes({ marks }),
       stops,
       objectives: records,
-      principals: accounts.repository,
       liveEvents:
         props.failingLiveEvents === true ? new FailingLiveEvents() : liveEvents,
       missionTasks: props.missionTasks ?? {
         stopForObjective: async () => null,
+        stopOwnForObjective: async () => null,
       },
       missionChats: props.missionChats ?? { forObjective: async () => null },
     });

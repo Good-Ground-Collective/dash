@@ -46,6 +46,7 @@ export class StoredTerminalAnswerDecisions implements TerminalAnswerDecisions {
         questionId: props.question.id,
         message: props.question.message,
         answers: props.answer.payload.answers,
+        workspaceId: principal.workspaceId,
         ownerUserId: principal.ownerUserId,
         answeredIn: 'terminal',
       });

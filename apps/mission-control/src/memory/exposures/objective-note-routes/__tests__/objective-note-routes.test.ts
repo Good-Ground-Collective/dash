@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ObjectiveNotesHarness } from '#src/memory/__tests__/support/objective-notes-harness.ts';
 import type { MissionNoteRecord } from '#src/memory/contracts/mission-note.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: ObjectiveNotesHarness;
 let note: MissionNoteRecord;
@@ -46,14 +47,17 @@ describe('objective note routes from a workspace the person has left', () => {
       expect(response.statusCode).toBe(409);
       expect(response.body).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
       await expect(
-        served.notes.find({ ownerUserId: served.ownerId(), id: note.id }),
+        served.notes.find({ workspaceId: foundingWorkspaceId, id: note.id }),
       ).resolves.toEqual(note);
       await expect(
         served.marks.find({
+          key: {
+            workspaceId: foundingWorkspaceId,
+            repository: note.repository,
+            scopeKind: note.scopeKind,
+            scopeId: note.scopeId,
+          },
           ownerUserId: served.ownerId(),
-          repository: note.repository,
-          scopeKind: note.scopeKind,
-          scopeId: note.scopeId,
         }),
       ).resolves.toBeNull();
       expect(served.published).toEqual([]);

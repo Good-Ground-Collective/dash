@@ -20,11 +20,13 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { MissionNoteFields } from '#src/memory/contracts/mission-note.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * The notes kept for each epic and initiative: decisions, problems, observations and handoffs.
- * They are deleted with the person who owns them, and stay when the key that wrote them is
- * deleted. `id` is the envelope id of an agent's note.
+ * They belong to `workspace_id` and are deleted with it. `owner_user_id` is whose key or answer
+ * wrote the note, and is null once that person is removed. Notes stay when the key that wrote them
+ * is deleted. `id` is the envelope id of an agent's note.
  *
  * `repository`, `scope_kind` and `scope_id` are the key of the epic or initiative, with an empty
  * repository when there is none. There is no foreign key to the objectives: they are replaced on
@@ -37,9 +39,12 @@ export const missionNoteTable = pgTable(
   'mission_note',
   {
     id: uuid('id').primaryKey(),
-    ownerUserId: uuid('owner_user_id')
+    workspaceId: uuid('workspace_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id').references(() => userTable.id, {
+      onDelete: 'set null',
+    }),
     reportedBy: uuid('reported_by').references(
       () => serviceProfileTable.principalId,
       { onDelete: 'set null' },
@@ -65,13 +70,13 @@ export const missionNoteTable = pgTable(
   },
   (table) => [
     index('mission_note_scope_idx').on(
-      table.ownerUserId,
+      table.workspaceId,
       table.repository,
       table.scopeKind,
       table.scopeId,
     ),
     uniqueIndex('mission_note_current_handoff_idx')
-      .on(table.ownerUserId, table.repository, table.scopeKind, table.scopeId)
+      .on(table.workspaceId, table.repository, table.scopeKind, table.scopeId)
       .where(sql`${table.kind} = 'handoff' and ${table.replacedBy} is null`),
     uniqueIndex('mission_note_question_idx')
       .on(table.questionId, table.questionIndex)

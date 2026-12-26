@@ -35,7 +35,7 @@ export class ObjectiveNoteViews {
     });
   }
 
-  /** Whether Mission Control received the note at or after the mission's last resume and after the owner last saw the notes. The agent's own clock plays no part. A mission that never resumed has no new notes. */
+  /** Whether Mission Control received the note at or after the mission's last resume and after the reader last saw the notes. The agent's own clock plays no part. A mission that never resumed has no new notes. */
   static isNew(props: {
     record: MissionNoteRecord;
     mark: MissionNoteMarkRecord | null;

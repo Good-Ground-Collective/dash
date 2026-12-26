@@ -73,7 +73,7 @@ it.skipIf(databaseUrl === null)(
       .where(eq(serviceProfileTable.principalId, missionIds.deskBench));
     await opened.database.orm
       .delete(serviceProfileTable)
-      .where(eq(serviceProfileTable.principalId, missionIds.graceBench));
+      .where(eq(serviceProfileTable.ownerUserId, missionIds.grace));
     await opened.database.orm
       .delete(userTable)
       .where(eq(userTable.id, missionIds.grace));

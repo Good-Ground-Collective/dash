@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
-import {
-  missionIds,
-  MissionStatusFixtures,
-} from '#src/missions/__tests__/support/mission-status-fixtures.ts';
+import { MissionStatusFixtures } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { missionStopExpiryMilliseconds } from '#src/missions/contracts/mission-stop.ts';
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 let served: MissionsHarness;
 let benchKey: string;
@@ -60,7 +59,7 @@ describe('POST /objectives/:id/mission/stop access', () => {
 
 describe('POST /objectives/:id/mission/stop refusals', () => {
   it('answers 404 when no mission has reported over the objective', async () => {
-    await served.keepStatus({ ownerUserId: missionIds.grace });
+    await served.keepStatus({ workspaceId: otherWorkspaceId });
 
     const response = await served.requestStop({ id: 'epicNode' });
 
@@ -112,7 +111,7 @@ describe('POST /objectives/:id/mission/stop queuing', () => {
     expect(served.eventsOf('mission.updated').slice(reported)).toEqual([
       {
         type: 'mission.updated',
-        audience: { kind: 'person', userId: served.ownerId() },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { repository: 'example/widgets', kind: 'epic', id: '662' },
       },
     ]);
@@ -198,6 +197,7 @@ describe('POST /objectives/:id/mission/stop with a mission task', () => {
           asked.push(props);
           return { taskId, requestedAt };
         },
+        stopOwnForObjective: async () => null,
       },
     });
 
@@ -208,8 +208,8 @@ describe('POST /objectives/:id/mission/stop with a mission task', () => {
       id: taskId,
       requestedAt: requestedAt.toISOString(),
     });
-    expect(asked).toEqual([
-      { userId: served.ownerId(), objectiveId: 'epicNode' },
+    expect(asked).toMatchObject([
+      { workspaceId: foundingWorkspaceId, objectiveId: 'epicNode' },
     ]);
     expect(served.stops.all()).toEqual([]);
   });
@@ -262,6 +262,7 @@ describe('POST /objectives/:id/mission/stop on an epic covered by an initiative'
           objectiveId === 'roadmap'
             ? { taskId, requestedAt: new Date('2026-03-01T10:00:00.000Z') }
             : null,
+        stopOwnForObjective: async () => null,
       },
     });
     await trackCovered();

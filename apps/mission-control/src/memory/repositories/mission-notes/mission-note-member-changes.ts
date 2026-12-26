@@ -9,23 +9,23 @@ import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
-const drizzleMissionNoteOwnerChangesPropsSchema = z.object({
+const drizzleMissionNoteMemberChangesPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** The changes an owner makes to a note already stored: editing its fields and deleting it. */
-export class DrizzleMissionNoteOwnerChanges {
+/** The changes a member makes to a note of their workspace: editing its fields and deleting it. */
+export class DrizzleMissionNoteMemberChanges {
   private readonly database: Database;
 
   constructor(
-    props: z.input<typeof drizzleMissionNoteOwnerChangesPropsSchema>,
+    props: z.input<typeof drizzleMissionNoteMemberChangesPropsSchema>,
   ) {
     this.database =
-      drizzleMissionNoteOwnerChangesPropsSchema.parse(props).database;
+      drizzleMissionNoteMemberChangesPropsSchema.parse(props).database;
   }
 
   async edit(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
     fields: MissionNoteFields;
     editedAt: Date;
@@ -38,7 +38,7 @@ export class DrizzleMissionNoteOwnerChanges {
       })
       .where(
         and(
-          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          eq(missionNoteTable.workspaceId, props.workspaceId),
           eq(missionNoteTable.id, props.id),
         ),
       )
@@ -46,14 +46,14 @@ export class DrizzleMissionNoteOwnerChanges {
     return row === undefined ? null : MissionNoteRows.record(row);
   }
 
-  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+  async delete(props: { workspaceId: string; id: string }): Promise<boolean> {
     return this.database.orm.transaction(async (transaction) => {
       const [note] = await transaction
         .select({ replacedBy: missionNoteTable.replacedBy })
         .from(missionNoteTable)
         .where(
           and(
-            eq(missionNoteTable.ownerUserId, props.ownerUserId),
+            eq(missionNoteTable.workspaceId, props.workspaceId),
             eq(missionNoteTable.id, props.id),
           ),
         )

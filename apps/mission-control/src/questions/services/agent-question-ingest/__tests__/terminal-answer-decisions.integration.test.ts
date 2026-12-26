@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: QuestionsHarness;
 
@@ -32,7 +33,7 @@ class TerminalAsk {
 
   static async decisions() {
     const notes = await served.missionNotes.listForScope({
-      ownerUserId: served.ownerId(),
+      workspaceId: foundingWorkspaceId,
       repository: 'acme/widgets',
       scopeKind: 'epic',
       scopeId: '978',

@@ -6,12 +6,12 @@ import type {
 } from '#src/missions/contracts/mission-chat.ts';
 
 const stubMissionChatsPropsSchema = z.object({
-  ownerOf: z.custom<() => string>(),
+  workspaceId: z.string(),
   objectiveId: z.string(),
   chat: z.custom<MissionChat>(),
 });
 
-/** Answers one mission chat, to its owner and for its objective alone. */
+/** Answers one mission chat, in its workspace and for its objective alone. */
 export class StubMissionChats implements MissionChats {
   private readonly props: z.output<typeof stubMissionChatsPropsSchema>;
 
@@ -20,10 +20,10 @@ export class StubMissionChats implements MissionChats {
   }
 
   async forObjective(props: {
-    ownerUserId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<MissionChat | null> {
-    return props.ownerUserId === this.props.ownerOf() &&
+    return props.workspaceId === this.props.workspaceId &&
       props.objectiveId === this.props.objectiveId
       ? this.props.chat
       : null;

@@ -43,11 +43,11 @@ const listedFields = {
   isNew: z
     .boolean()
     .describe(
-      "Whether Mission Control received the note since the mission last resumed and after the owner last saw the notes, whatever the agent's clock said.",
+      "Whether Mission Control received the note since the mission last resumed and after the reader last saw the notes, whatever the agent's clock said.",
     ),
 };
 
-/** A `mission-memory` note with the note that replaced it and whether it is new to the owner. */
+/** A `mission-memory` note with the note that replaced it and whether it is new to the reader. */
 export const objectiveNoteSchema = z.discriminatedUnion('kind', [
   decisionNote.extend(listedFields),
   problemNote.extend(listedFields),
@@ -72,7 +72,7 @@ export const objectiveNotesResponseSchema = z.object({
 export const objectiveNotesSeenBodySchema = z.strictObject({
   readAt: z.iso
     .datetime({ offset: true })
-    .describe('The `readAt` of the notes the owner was shown.'),
+    .describe('The `readAt` of the notes the reader was shown.'),
 });
 
 /** The fields a `PATCH` may change, each as the note kind keeps it. Which of them a note takes depends on its kind. */
@@ -86,7 +86,7 @@ export type ObjectiveNotesResponse = z.infer<
   typeof objectiveNotesResponseSchema
 >;
 
-/** What each kind of note lets the owner change, built from the fields agents write it with. */
+/** What each kind of note lets a member change, built from the fields agents write it with. */
 export const objectiveNoteEditableFields = {
   decision: z
     .strictObject({

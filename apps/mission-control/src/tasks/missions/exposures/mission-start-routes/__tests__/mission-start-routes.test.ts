@@ -178,34 +178,41 @@ describe('POST /objectives/:id/mission/start refusals', () => {
   });
 });
 
-describe('POST /objectives/:id/mission/start across workspaces', () => {
-  it('answers with the person’s mission open in another workspace, which they can stop from here to start', async () => {
-    const { harness } = missions;
-    const running = await TaskQueueing.queue(harness.world, {
-      workspaceId: taskIds.otherWorkspace,
+/** A mission open on the epic before the test starts one. */
+class AlreadyOpenMission {
+  static queue(workspaceId: string, ownerUserId: string) {
+    return TaskQueueing.queue(missions.harness.world, {
+      workspaceId,
       kind: 'chat',
-      ownerUserId: harness.ownerId(),
+      ownerUserId,
       benchId: null,
       mission: {
         ...MissionFixtures.ASKED,
         objectiveId: taskObjectives.githubEpic,
       },
     });
+  }
+}
 
+describe('POST /objectives/:id/mission/start across workspaces', () => {
+  it('starts beside the person’s mission open in another workspace', async () => {
+    const starter = missions.harness.ownerId();
+    await AlreadyOpenMission.queue(taskIds.otherWorkspace, starter);
+
+    expect((await missions.begin()).statusCode).toBe(201);
+  });
+
+  it('answers a colleague’s open mission in the active workspace', async () => {
+    const here = foundingWorkspaceId;
+    const running = await AlreadyOpenMission.queue(here, taskIds.grace);
     const refused = await missions.begin();
+
+    expect(refused.statusCode).toBe(409);
     expect(refused.body).toMatchObject({
       code: 'MISSION_ALREADY_RUNNING',
       threadId: running.threadId,
       taskId: running.id,
     });
-    expect(refused.statusCode).toBe(409);
-
-    const stopped = await harness.request({
-      method: 'POST',
-      url: `/api/tasks/${running.id}/stop`,
-    });
-    expect(stopped.statusCode).toBe(202);
-    expect((await missions.begin()).statusCode).toBe(201);
   });
 
   it('refuses a bench of another workspace the agent is assigned to', async () => {

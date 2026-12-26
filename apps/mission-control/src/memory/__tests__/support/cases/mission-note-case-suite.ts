@@ -9,6 +9,7 @@ export interface MissionNoteRepositorySubject {
   repository(): MissionNoteRepository;
   reset(): Promise<void>;
   deleteKey(principalId: string): Promise<void>;
+  removePerson(userId: string): Promise<void>;
 }
 
 /** Registers a behavioural case that starts from an empty store, and is skipped when the subject has no database. */

@@ -82,7 +82,7 @@ export class ObjectiveNotesHarness {
     );
   }
 
-  /** Stores a note of `kind` filed under the tracked epic for the owner, with `changes` laid over. */
+  /** Stores a note of `kind` the owner wrote, filed under the tracked epic in the founding workspace, with `changes` laid over. */
   async seed(
     kind: MissionNoteDraft['kind'],
     changes: Partial<MissionNoteDraft> = {},

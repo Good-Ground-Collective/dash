@@ -12,7 +12,7 @@ const missionUpdatesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** Tells one person's open Objective pages that a mission changed, so they read it again. */
+/** Tells the open Objective pages of a workspace that a mission changed, so they read it again. */
 export class MissionUpdates {
   private readonly liveEvents: LiveEvents;
 
@@ -20,9 +20,9 @@ export class MissionUpdates {
     this.liveEvents = missionUpdatesPropsSchema.parse(props).liveEvents;
   }
 
-  /** Publishes `mission.updated` to `userId` for the mission in `repository` (an empty string for none) over `scopeKind` `scopeId`. Call it after the change has committed. A failed publish is logged with `what` and never thrown. */
+  /** Publishes `mission.updated` to the members acting in `workspaceId` for the mission in `repository` (an empty string for none) over `scopeKind` `scopeId`. Call it after the change has committed. A failed publish is logged with `what` and never thrown. */
   announce(props: {
-    userId: string;
+    workspaceId: string;
     repository: string;
     scopeKind: MissionScopeKind;
     scopeId: string;
@@ -31,7 +31,7 @@ export class MissionUpdates {
     try {
       this.liveEvents.publish({
         type: missionUpdatedEventType,
-        audience: { kind: 'person', userId: props.userId },
+        audience: { kind: 'workspace', workspaceId: props.workspaceId },
         data: missionUpdatedEventSchema.parse({
           repository: props.repository,
           kind: props.scopeKind,

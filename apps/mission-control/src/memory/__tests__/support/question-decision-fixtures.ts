@@ -6,6 +6,7 @@ import type {
 } from '@good-ground-collective/agentic-communication-standards';
 
 import { noteIds } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 type Links = NonNullable<AgentQuestion['payload']['links']>;
 
@@ -84,6 +85,7 @@ export class QuestionDecisionFixtures {
       questionId: message.id,
       message,
       answers,
+      workspaceId: foundingWorkspaceId,
       ownerUserId: noteIds.ada,
       answeredIn: 'dash',
     } as const;

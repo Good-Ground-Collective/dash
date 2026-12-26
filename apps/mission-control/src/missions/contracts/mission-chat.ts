@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
 import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
 
-/** The chat running, or that last ran, a mission the person started on an objective. */
+/** The chat running, or that last ran, a mission the workspace started on an objective. */
 export const missionChatSchema = missionSettingsSchema.extend({
   threadId: z.uuid().describe('The chat’s thread, which `/tasks/:id` opens.'),
   taskId: z
@@ -29,7 +29,7 @@ export const missionChatSchema = missionSettingsSchema.extend({
     .uuid()
     .nullable()
     .describe(
-      'The Claude token the owner chose for the mission, or null when they chose none.',
+      'The Claude token the reader chose for the mission, or null when they chose none or someone else started it. Tokens are personal.',
     ),
   pausedAt: z.iso
     .datetime({ offset: true })
@@ -39,23 +39,24 @@ export const missionChatSchema = missionSettingsSchema.extend({
     .datetime({ offset: true })
     .nullable()
     .describe(
-      'When the owner asked for a pause its bench has not heard of yet, or null.',
+      'When its starter asked for a pause its bench has not heard of yet, or null.',
     ),
   stopRequestedAt: z.iso
     .datetime({ offset: true })
     .nullable()
-    .describe('When the owner asked the mission to stop, or null.'),
+    .describe('When a member asked the mission to stop, or null.'),
 });
 
 export type MissionChat = z.infer<typeof missionChatSchema>;
 
 export interface MissionChats {
   /**
-   * The person's unended mission in the workspace on the objective with tracker node id
-   * `objectiveId`, else the one that ended last, else `null`. Never another person's.
+   * The workspace's unended mission on the objective with tracker node id `objectiveId`, else the
+   * one that ended last, else `null`, whoever started it. `claudeTokenId` is null unless
+   * `readerUserId` started it.
    */
   forObjective(props: {
-    ownerUserId: string;
+    readerUserId: string;
     workspaceId: string;
     objectiveId: string;
   }): Promise<MissionChat | null>;

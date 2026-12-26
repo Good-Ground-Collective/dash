@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ObjectiveNotesHarness } from '#src/memory/__tests__/support/objective-notes-harness.ts';
 import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: ObjectiveNotesHarness;
 
@@ -103,7 +104,7 @@ describe('PATCH /objectives/:id/notes/:noteId', () => {
     expect(served.eventsOf('mission.notes-changed')).toEqual([
       {
         type: 'mission.notes-changed',
-        audience: { kind: 'person', userId: served.ownerId() },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: widgetsEpic,
       },
     ]);
@@ -176,9 +177,9 @@ describe('PATCH /objectives/:id/notes/:noteId refusals', () => {
 });
 
 describe('PATCH /objectives/:id/notes/:noteId not found', () => {
-  it('answers 404 for a note of another person', async () => {
+  it('answers 404 for a note of another workspace', async () => {
     const note = await served.seed('decision', {
-      ownerUserId: '00000000-0000-4000-8000-0000000000e1',
+      workspaceId: otherWorkspaceId,
     });
 
     const response = await served.request({
@@ -216,7 +217,7 @@ describe('DELETE /objectives/:id/notes/:noteId', () => {
     expect(response).toEqual({ statusCode: 204, body: null });
     expect(
       await served.notes.find({
-        ownerUserId: served.ownerId(),
+        workspaceId: foundingWorkspaceId,
         id: earlier.id,
       }),
     ).toMatchObject({ replacedBy: null });
