@@ -14,7 +14,12 @@
   import StudioVersionMenu from '#lib/artifacts-ui/studio/StudioVersionMenu.svelte';
   import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
-  /** The bar across the top of Studio: the way Home on a desktop, where Studio stands in for the main bar, the way back to Needs you, who asked what and when, then the switches for the view, the width and the version. Without an artifact to switch, only the first half shows. In a dialog, Close at the end stands in for both ways back. */
+  /**
+   * The bar across the top of Studio: the way Home on a desktop, where Studio stands in for the
+   * main bar, the way back to Needs you, who asked what and when, then the switches for the view,
+   * the width and the version. Without an artifact to switch, only the first half shows. In a
+   * dialog, Close at the end stands in for both ways back.
+   */
   let {
     card,
     now,

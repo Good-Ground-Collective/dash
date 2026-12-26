@@ -120,7 +120,8 @@
         previous: proposedNote,
       });
       if (!filled) return false;
-      if (note.trim() === '' || note === proposedNote) note = text;
+      const noteFree = note.trim() === '' || note === proposedNote;
+      if (footer !== undefined && noteFree) note = text;
       proposedNote = text;
       return true;
     });
@@ -257,6 +258,7 @@
       {onsend}
       {onlater}
       footer={footer === undefined ? undefined : railFooter}
+      inDialog={backHref === null}
       bind:note
     />
   </div>

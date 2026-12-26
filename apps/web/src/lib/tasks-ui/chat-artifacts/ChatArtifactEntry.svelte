@@ -6,7 +6,11 @@
   import { getArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import type { ChatArtifactCard } from '#lib/tasks/chat/chat-artifact-cards.ts';
 
-  /** An artifact the chat's agent published, as a card in the transcript. When an open question shows it, it opens in the page's dialog on a wide screen and in the sheet on a phone it fits, and on its own page otherwise. */
+  /**
+   * An artifact the chat's agent published, as a card in the transcript. When an open question
+   * shows it, it opens in the page's dialog on a wide screen and in the sheet on a phone it fits,
+   * and on its own page otherwise.
+   */
   let { card }: { card: ChatArtifactCard } = $props();
 
   const sheet = getArtifactSheet();

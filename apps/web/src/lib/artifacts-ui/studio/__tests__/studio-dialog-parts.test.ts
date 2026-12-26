@@ -4,10 +4,11 @@ import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { QuestionDraftSvelte } from '#lib/questions/answering/draft/question-draft.svelte.ts';
+import { MissingStudioSampleError } from '#lib/artifacts-ui/studio/__tests__/support/missing-studio-sample-error.ts';
 import StudioDecisionBar from '#lib/artifacts-ui/studio/StudioDecisionBar.svelte';
 import StudioTopBar from '#lib/artifacts-ui/studio/StudioTopBar.svelte';
 
-const [card] = NeedsYouItemKinds.openQuestions(
+const cards = NeedsYouItemKinds.openQuestions(
   SampleNeedsYouItems.question({
     id: 'aaaaaaaa-0000-4000-8000-000000000001',
     openedAt: '2026-12-06T09:00:00Z',
@@ -22,7 +23,12 @@ const [card] = NeedsYouItemKinds.openQuestions(
     ],
   }),
 );
-if (card === undefined) throw new Error('The sample item asks no question.');
+const [card] = cards;
+if (card === undefined) {
+  throw new MissingStudioSampleError(
+    `Got ${cards.length} questions from the sample item, wanted one.`,
+  );
+}
 
 class Drawing {
   static readonly ignore = (): void => {};

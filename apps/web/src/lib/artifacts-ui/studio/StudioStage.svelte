@@ -17,7 +17,7 @@
   import ArtifactSelectionBar from '#lib/artifacts-ui/ArtifactSelectionBar.svelte';
   import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
-  /** The artifact itself: every variant in its own frame, side by side or one alone, each labelled with what it is and what runs it, and each able to propose itself as the choice. The frames are the sandboxed ones the sheet uses, so the agent's HTML can only propose; Dash's rail sends. `onclosedialog` is set in a dialog, which Escape in a frame with nothing to end closes. */
+  /** Sandboxed variant frames, which only propose. `onclosedialog` is set only in a dialog. */
   let {
     model,
     artifactId,

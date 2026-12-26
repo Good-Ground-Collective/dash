@@ -10,6 +10,7 @@ import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-nee
 import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
 import { LiveQuestionClosings } from '#lib/questions/answering/closing/live-question-closings.ts';
+import { MissingStudioSampleError } from '#lib/artifacts-ui/studio/__tests__/support/missing-studio-sample-error.ts';
 import StudioDialogBodyHarness from '#lib/artifacts-ui/studio/__tests__/support/StudioDialogBodyHarness.svelte';
 import StudioStage from '#lib/artifacts-ui/studio/StudioStage.svelte';
 
@@ -22,7 +23,7 @@ const cards = NeedsYouItemKinds.openQuestions(
 const [card] = cards;
 const artifact = card?.ask.artifacts?.[0];
 if (card === undefined || artifact === undefined) {
-  throw new Error(
+  throw new MissingStudioSampleError(
     `Got ${cards.length} questions with no artifact, wanted one that shows an artifact.`,
   );
 }

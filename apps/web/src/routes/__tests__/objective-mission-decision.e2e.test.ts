@@ -111,6 +111,60 @@ test('a passage of a document takes a comment, and an answer from the terminal c
   ).toHaveCount(0);
 });
 
+test('a note from a frame goes with the pressed option as the answer’s own text', async () => {
+  await decision.show();
+  await decision.open();
+  const { studio } = decision;
+  await studio.expectFrames();
+
+  await studio
+    .frame('A')
+    .getByRole('button', { name: 'Propose a note' })
+    .click();
+
+  await expect(
+    studio.rail().getByLabel('General note for juniper'),
+  ).toHaveValue('Tighten the rows');
+  await expect(studio.status()).toHaveCount(0);
+  await decision.option('Dense table').click();
+  await expect(decision.dialog()).toHaveCount(0);
+  expect(await decision.answersReceived()).toEqual([
+    [{ selected: ['Dense table'], other: 'Tighten the rows' }],
+  ]);
+});
+
+test('on Studio’s own page a note from a frame fills the answer and not the general note', async () => {
+  const { studio } = decision;
+  await studio.open();
+  await studio.expectFrames();
+
+  await studio
+    .frame('A')
+    .getByRole('button', { name: 'Propose a note' })
+    .click();
+
+  await expect(
+    studio.rail().locator('[data-part="question-other"] textarea'),
+  ).toHaveValue('Tighten the rows');
+  await expect(
+    studio.rail().getByLabel('General note for juniper'),
+  ).toHaveValue('');
+});
+
+test('a stream artifact card opens the dialog over the tab, and Escape returns focus to it', async () => {
+  await decision.showArtifactCard();
+  const link = decision.artifactLink();
+  await expect(link).toHaveAttribute('href', /^\/questions\//u);
+
+  await link.click();
+
+  await expect(decision.dialog()).toBeVisible();
+  await expect(page).toHaveURL(/\/objectives\/E_passkeys\?tab=mission$/u);
+  await page.keyboard.press('Escape');
+  await expect(decision.dialog()).toHaveCount(0);
+  await expect(link).toBeFocused();
+});
+
 test('a phone opens the artifact sheet instead of the dialog', async () => {
   await decision.show();
   await page.setViewportSize(phone);

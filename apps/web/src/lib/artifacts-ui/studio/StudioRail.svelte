@@ -15,7 +15,12 @@
   import StudioNoteField from '#lib/artifacts-ui/studio/StudioNoteField.svelte';
   import StudioThreadList from '#lib/artifacts-ui/studio/StudioThreadList.svelte';
 
-  /** The column at Studio's right edge, where the person answers: the agent's context, the question with its options as large buttons, the comments with a field for a general note, and Later and Send. A pick proposed from a frame fills the buttons in and says nothing is sent until Send. */
+  /**
+   * The column at Studio's right edge, where the person answers: the agent's context, the question
+   * with its options as large buttons, the comments with a field for a general note, and Later and
+   * Send. A pick proposed from a frame fills the buttons in, and on Studio's own page the rail says
+   * nothing is sent until Send.
+   */
   let {
     card,
     draft,
@@ -36,6 +41,7 @@
     onsend,
     onlater,
     footer,
+    inDialog,
     note = $bindable(''),
   }: {
     card: OpenQuestion;
@@ -61,6 +67,8 @@
     onlater: () => void;
     /** Buttons that answer with one press, in place of the option pickers, Later and Send. */
     footer?: Snippet | undefined;
+    /** A dialog shows no line about what a frame proposed. */
+    inDialog: boolean;
     /** What is typed in the general note field. */
     note?: string;
   } = $props();
@@ -96,11 +104,11 @@
           />
         {/each}
         <div role="status">
-          {#if proposal === 'pick'}
+          {#if !inDialog && proposal === 'pick'}
             <p class="proposal" data-part="studio-proposal">
               {ArtifactSheetWording.proposedPick(agent)}
             </p>
-          {:else if proposal === 'note'}
+          {:else if !inDialog && proposal === 'note'}
             <p class="proposal" data-part="studio-proposal">
               {ArtifactSheetWording.proposedNote(agent)}
             </p>
