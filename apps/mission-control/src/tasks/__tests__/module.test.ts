@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   afterAll,
   afterEach,
@@ -22,6 +21,7 @@ import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 const databaseUrl = inject('databaseUrl');

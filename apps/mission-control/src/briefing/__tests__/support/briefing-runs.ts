@@ -1,5 +1,6 @@
 import type { NewBriefingRun } from '#src/briefing/repositories/briefings/briefing-repository.ts';
 import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Briefing runs with the fields a test cares about set and the rest plausible. */
 export class BriefingRuns {
@@ -7,6 +8,7 @@ export class BriefingRuns {
     const startedAt = overrides.startedAt ?? new Date('2026-11-26T11:00:00Z');
     return {
       userId: adaId,
+      workspaceId: foundingWorkspaceId,
       trigger: 'scheduled',
       status: 'succeeded',
       startedAt,

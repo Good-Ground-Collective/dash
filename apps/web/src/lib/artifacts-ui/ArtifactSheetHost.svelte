@@ -31,7 +31,9 @@
       ? -1
       : cards.findIndex((card) => card.ask.questionId === request.questionId),
   );
-  let card = $derived(found === -1 ? undefined : cards[found]);
+  let card = $derived(
+    cards[found]?.ask.mayAnswer === false ? undefined : cards[found],
+  );
   let artifact = $derived(
     card?.ask.artifacts?.find(
       (candidate) => candidate.artifactId === request?.artifactId,

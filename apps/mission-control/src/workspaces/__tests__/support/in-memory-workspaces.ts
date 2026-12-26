@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   PersonWorkspace,
   WorkspaceMembership,
@@ -18,19 +20,41 @@ export interface MemoryWorkspaceRow {
 /** A `workspaceMember` row as Better Auth's memory adapter holds it. */
 export type MemoryMemberRow = WorkspaceMembership & { createdAt: Date };
 
+/** The two tables, named as Better Auth names them. */
+export interface MemoryWorkspaceTables {
+  workspace: MemoryWorkspaceRow[];
+  workspaceMember: MemoryMemberRow[];
+}
+
+const inMemoryWorkspacesPropsSchema = z.object({
+  workspaces: z
+    .custom<MemoryWorkspaceRow[]>((value) => Array.isArray(value))
+    .optional(),
+  members: z
+    .custom<MemoryMemberRow[]>((value) => Array.isArray(value))
+    .optional(),
+  tables: z.custom<MemoryWorkspaceTables>().optional(),
+});
+
 /** The workspaces and memberships held in memory, listed in the order they were created. Given Better Auth's memory tables, it reads and writes those, as the Drizzle repository shares Postgres with it. */
 export class InMemoryWorkspaces implements WorkspaceRepository {
-  private readonly workspaces: MemoryWorkspaceRow[];
-  private readonly members: MemoryMemberRow[];
+  private readonly tables: MemoryWorkspaceTables;
 
-  constructor(
-    props: {
-      workspaces?: MemoryWorkspaceRow[];
-      members?: MemoryMemberRow[];
-    } = {},
-  ) {
-    this.workspaces = props.workspaces ?? [];
-    this.members = props.members ?? [];
+  constructor(props: z.input<typeof inMemoryWorkspacesPropsSchema> = {}) {
+    const parsed = inMemoryWorkspacesPropsSchema.parse(props);
+    this.tables = parsed.tables ?? {
+      workspace: parsed.workspaces ?? [],
+      workspaceMember: parsed.members ?? [],
+    };
+  }
+
+  /** Read through `tables` each time: Better Auth's memory adapter swaps a table's array when it commits a transaction. */
+  private get workspaces(): MemoryWorkspaceRow[] {
+    return this.tables.workspace;
+  }
+
+  private get members(): MemoryMemberRow[] {
+    return this.tables.workspaceMember;
   }
 
   async listForPerson(props: { userId: string }): Promise<PersonWorkspace[]> {

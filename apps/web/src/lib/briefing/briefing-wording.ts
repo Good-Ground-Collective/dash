@@ -53,6 +53,10 @@ const unknownFailureSentence = 'Something went wrong while writing it.';
 
 /** The sentences the Briefing card and the Settings spend readout show for times, sources, stages, refusals and spend. */
 export class BriefingWording {
+  static noActiveWorkspace(): string {
+    return 'No active workspace';
+  }
+
   static generated(props: { when: Date; now: Date }): string {
     return `Generated ${RelativeTime.since(props.when, props.now)}`;
   }

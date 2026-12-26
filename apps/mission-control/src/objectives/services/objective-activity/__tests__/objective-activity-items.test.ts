@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   adaId,
+  linusId,
   fixedNow,
-  graceId,
+  otherWorkspaceId,
   thumbnailOrigin,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/activity/objective-activity-world.ts';
@@ -184,7 +185,7 @@ describe('GET /objectives/:id/activity waiting', () => {
     ]);
   });
 
-  it('leaves out a question that is answered, and one asked by someone else’s agent', async () => {
+  it('leaves out a question that is answered, and one asked by another workspace’s agent', async () => {
     const harness = await ObjectiveActivitySeeded.harness();
     const answered = await World.ask(harness, { ticket: World.TICKET_URL });
     await harness.agentQuestions.answer(
@@ -195,7 +196,7 @@ describe('GET /objectives/:id/activity waiting', () => {
     const strangerAgent = randomUUID();
     harness.agentQuestions.knowReporter({
       principalId: strangerAgent,
-      ownerUserId: graceId,
+      workspaceId: otherWorkspaceId,
       name: 'Other agent',
     });
     await World.ask(harness, {
@@ -206,6 +207,17 @@ describe('GET /objectives/:id/activity waiting', () => {
     const { waiting } = await World.read(harness, World.LAUNCH);
 
     expect(waiting).toEqual([]);
+  });
+});
+
+describe('GET /objectives/:id/activity questions of the workspace', () => {
+  it('shows a colleague the question an agent they did not pair asks', async () => {
+    const harness = await ObjectiveActivitySeeded.harness();
+    await World.ask(harness, { ticket: World.TICKET_URL });
+
+    const { waiting } = await World.read(harness, World.LAUNCH, linusId);
+
+    expect(waiting).toMatchObject([{ agent: 'Juniper' }]);
   });
 });
 

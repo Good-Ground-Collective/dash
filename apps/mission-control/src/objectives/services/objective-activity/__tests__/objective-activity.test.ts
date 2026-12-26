@@ -160,7 +160,7 @@ describe('GET /objectives/:id/activity artifact cap', () => {
 });
 
 describe('GET /objectives/:id/activity', () => {
-  it('shows a second member the artifact of a colleague’s agent, and none of the questions it waits on', async () => {
+  it('shows a second member the artifact of a colleague’s agent and the question it waits on', async () => {
     const harness = await ObjectiveActivitySeeded.harness();
     const questionId = await World.ask(harness, { ticket: World.TICKET_URL });
     const artifactId = await World.publish(harness, {
@@ -173,7 +173,7 @@ describe('GET /objectives/:id/activity', () => {
     expect(report.artifacts.map((artifact) => artifact.artifactId)).toEqual([
       artifactId,
     ]);
-    expect(report.waiting).toEqual([]);
+    expect(report.waiting).toHaveLength(1);
   });
 
   it('answers 404 for an id that is no objective of the person’s', async () => {

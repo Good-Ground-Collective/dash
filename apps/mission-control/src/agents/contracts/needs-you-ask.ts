@@ -89,6 +89,12 @@ export const needsYouAskSchema = agentQuestion.payload
     openedAt: z.iso
       .datetime({ offset: true })
       .describe('When the agent asked this question.'),
+    mayAnswer: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether the person listing may answer a permission ask. Absent on any other question, and on events, which reach only the agent’s owner: a missing value means they may.',
+      ),
     artifacts: z
       .array(needsYouAskArtifactSchema)
       .optional()

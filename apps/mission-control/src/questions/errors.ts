@@ -1,20 +1,6 @@
-import { z } from 'zod';
-
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
-import {
-  type QuestionClosedState,
-  questionClosedStateSchema,
-} from '#src/questions/contracts/question-closed-state.ts';
+import type { QuestionClosedState } from '#src/questions/contracts/question-closed-state.ts';
 import { QuestionClosedStates } from '#src/questions/contracts/question-closed-states/question-closed-states.ts';
-
-/** The body of a 409 for a question that is no longer open. */
-export const questionClosedResponseSchema = z.object({
-  statusCode: z.literal(409),
-  code: z.literal('QUESTION_CLOSED'),
-  error: z.string(),
-  message: z.string(),
-  closed: questionClosedStateSchema,
-});
 
 /** Fastify answers with `statusCode` and `code`. */
 export class QuestionSignInRequiredError extends Error {
@@ -39,13 +25,15 @@ export class QuestionNotFoundError extends Error {
 }
 
 /** Fastify answers with `statusCode` and `code`. */
-export class QuestionNotYoursError extends Error {
-  override name = 'QuestionNotYoursError';
+export class PermissionAskNotYoursError extends Error {
+  override name = 'PermissionAskNotYoursError';
   readonly statusCode = 403;
-  readonly code = 'QUESTION_NOT_YOURS';
+  readonly code = 'PERMISSION_ASK_NOT_YOURS';
 
   constructor() {
-    super('Only the person whose agent asked can answer.');
+    super(
+      'Only the agent’s owner or whoever started this work can answer this permission ask.',
+    );
   }
 }
 

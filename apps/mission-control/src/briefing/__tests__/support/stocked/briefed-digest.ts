@@ -15,6 +15,7 @@ import type {
 } from '#src/briefing/contracts/briefing-snapshot.ts';
 import { briefingLimits } from '#src/briefing/definitions/briefing-limits/briefing-limits.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export class Briefed {
   static async with(props: {
@@ -70,9 +71,12 @@ export class Briefed {
         }),
       );
     }
-    return world
-      .snapshot()
-      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+    return world.snapshot().of({
+      userId: briefedPersonId,
+      workspaceId: foundingWorkspaceId,
+      now: fixedNow,
+      previousBriefingAt: null,
+    });
   }
 
   /** The digest's sections back as a draft whose changes since the last briefing are titled `change-1`, `change-2` and so on. */

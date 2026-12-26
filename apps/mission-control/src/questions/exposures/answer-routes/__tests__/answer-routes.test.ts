@@ -240,19 +240,6 @@ describe('POST /api/needs-you/:id/answer who may answer', () => {
     ]);
     expect((await served.questions.find(questionId))?.status).toBe('open');
   });
-
-  it('answers 403 to a person who does not own the reporting key', async () => {
-    const grace = await served.accounts.signIn({ email: 'grace@example.com' });
-
-    const response = await served.answer({
-      itemId,
-      payload: dashChoice,
-      headers: { cookie: grace },
-    });
-
-    expect(response.statusCode).toBe(403);
-    expect((await served.questions.find(questionId))?.status).toBe('open');
-  });
 });
 
 describe('POST /api/needs-you/:id/answer browser writes', () => {

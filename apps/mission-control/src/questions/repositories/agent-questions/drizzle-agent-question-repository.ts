@@ -17,6 +17,7 @@ import type {
   RecordQuestionResult,
 } from '#src/questions/contracts/agent-question-results.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import { AgentQuestionLookup } from '#src/questions/repositories/agent-questions/agent-question-lookup.ts';
 import {
   agentQuestionClaimLimit,
   type AgentQuestionRepository,
@@ -38,6 +39,11 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     this.database =
       drizzleAgentQuestionRepositoryPropsSchema.parse(props).database;
   }
+
+  readonly findInWorkspace: AgentQuestionRepository['findInWorkspace'] = (
+    props,
+  ) =>
+    AgentQuestionLookup.inWorkspace({ executor: this.database.orm, ...props });
 
   async record(props: {
     id: string;
@@ -65,7 +71,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       return { kind: 'recorded', question: AgentQuestionRows.record(created) };
     }
 
-    const existing = await this.findOn(executor, props.id);
+    const existing = await AgentQuestionLookup.byId(executor, props.id);
     if (existing === null || existing.principalId !== props.principalId) {
       return { kind: 'held_by_other_principal' };
     }
@@ -83,8 +89,8 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       .where(eq(agentQuestionTable.id, props.id));
   }
 
-  async find(id: string): Promise<AgentQuestionRecord | null> {
-    return this.findOn(this.database.orm, id);
+  find(id: string): Promise<AgentQuestionRecord | null> {
+    return AgentQuestionLookup.byId(this.database.orm, id);
   }
 
   async listOpenForNeedsYouItem(
@@ -126,7 +132,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     principalId: string,
     transaction?: DatabaseExecutor | undefined,
   ): Promise<AgentQuestionRecord | null> {
-    const found = await this.findOn(transaction ?? this.database.orm, id);
+    const found = await AgentQuestionLookup.byId(
+      transaction ?? this.database.orm,
+      id,
+    );
     return found?.principalId === principalId ? found : null;
   }
 
@@ -290,17 +299,6 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     };
   }
 
-  private async findOn(
-    executor: DatabaseExecutor,
-    id: string,
-  ): Promise<AgentQuestionRecord | null> {
-    const [row] = await executor
-      .select()
-      .from(agentQuestionTable)
-      .where(eq(agentQuestionTable.id, id));
-    return row === undefined ? null : AgentQuestionRows.record(row);
-  }
-
   private async transitionResult(
     executor: DatabaseExecutor,
     id: string,
@@ -310,7 +308,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       return { kind: 'changed', question: AgentQuestionRows.record(changed) };
     }
 
-    const current = await this.findOn(executor, id);
+    const current = await AgentQuestionLookup.byId(executor, id);
     if (current === null) {
       return { kind: 'not_found' };
     }

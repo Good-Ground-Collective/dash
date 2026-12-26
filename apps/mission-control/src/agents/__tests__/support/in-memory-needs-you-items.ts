@@ -171,10 +171,6 @@ export class InMemoryNeedsYouItems
     return this.agentItemAmong(this.itemsIn(props.workspaceId), props.id);
   }
 
-  async findAgentItemInAnyWorkspace(props: { id: string }) {
-    return this.agentItemAmong(this.items, props.id);
-  }
-
   async resolveItem(props: {
     id: string;
     reason: NeedsYouResolvedReason;
@@ -191,7 +187,7 @@ export class InMemoryNeedsYouItems
 
   async dismissFor(props: {
     id: string;
-    userId: string;
+    userIds: readonly string[];
   }): Promise<DismissalOutcome> {
     return this.dismissals.record(props, this.asks);
   }

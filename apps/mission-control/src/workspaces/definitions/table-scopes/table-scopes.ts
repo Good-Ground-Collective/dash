@@ -41,12 +41,6 @@ const throughTask: TableScope = {
   parent: 'task',
 };
 
-/** Any member of the asking agent's workspace may read and answer, and nobody outside it. */
-const agentQuestions: TableScope = {
-  kind: 'pending',
-  owner: 'Agent questions',
-};
-
 /** The scope of every table in the database's `public` schema. A new table is classed here when it is added. */
 export const tableScopes = {
   user: personal,
@@ -182,7 +176,11 @@ export const tableScopes = {
 
   needs_you_item: { kind: 'workspace' },
 
-  agent_question: agentQuestions,
+  agent_question: {
+    kind: 'inherits',
+    through: 'reported_by',
+    parent: 'service_profile',
+  },
 
   artifact: { kind: 'workspace' },
   artifact_object: {

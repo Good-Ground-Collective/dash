@@ -4,57 +4,29 @@ import { expect, vi } from 'vitest';
 
 import { InMemoryBriefingRepository } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { prices } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
+import { ScriptedWriter } from '#src/briefing/__tests__/support/workflows/scripted-writer.ts';
 import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
-import type { BriefingWritten } from '#src/briefing/contracts/briefing-written.ts';
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { PersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import type { BriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import { DbosBriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
-import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   adaId,
   graceId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 
 export const settle = { timeout: 15_000, interval: 100 };
-export const worstCaseMicroUsd = 400_000;
-export const prices = {
-  inputUsdPerMTok: 0.1,
-  cachedInputUsdPerMTok: 0.01,
-  outputUsdPerMTok: 0.5,
-};
-
-export const written: BriefingWritten = {
-  opening: {
-    segments: [{ text: 'Work continues on the card. It is close.', url: null }],
-  },
-  actions: [
-    {
-      segments: [
-        { text: 'Review ', url: null },
-        { text: 'the pull request', url: 'https://github.com/acme/web/pull/7' },
-        { text: '.', url: null },
-      ],
-    },
-  ],
-  closing: {
-    segments: [
-      {
-        text: 'At this rate the card should reach verification by the next update.',
-        url: null,
-      },
-    ],
-  },
-  unknownRefs: 0,
-  model: 'gpt-test',
-  tokens: { input: 1000, cachedInput: 0, output: 200, reasoning: 0 },
-  costMicroUsd: 250,
-  prices,
-};
-
 export const writtenSections = {
   opening: [{ text: 'Work continues on the card. It is close.', href: null }],
   actions: [
@@ -74,55 +46,14 @@ export const writtenSections = {
 
 class RecordedSnapshot implements BriefingSnapshot {
   readonly previousBriefingAts: (Date | null)[] = [];
+  readonly workspaceIds: string[] = [];
 
-  async of(props: {
-    previousBriefingAt: Date | null;
-  }): Promise<BriefingSnapshotDigest> {
+  async of(
+    props: BriefingOwner & { previousBriefingAt: Date | null },
+  ): Promise<BriefingSnapshotDigest> {
     this.previousBriefingAts.push(props.previousBriefingAt);
+    this.workspaceIds.push(props.workspaceId);
     return SampleSnapshot.build();
-  }
-}
-
-/** Writes what the test queued, and while held each write waits for the test to release it. */
-export class ScriptedWriter implements BriefingWriter {
-  calls = 0;
-  held = false;
-  private readonly outcomes: (BriefingWritten | Error)[] = [];
-  private readonly holds: PromiseWithResolvers<undefined>[] = [];
-
-  async write(): Promise<BriefingWritten> {
-    this.calls += 1;
-    if (this.held) {
-      const hold = Promise.withResolvers<undefined>();
-      this.holds.push(hold);
-      await hold.promise;
-    }
-    const outcome = this.outcomes.shift() ?? written;
-    if (outcome instanceof Error) {
-      throw outcome;
-    }
-    return outcome;
-  }
-
-  worstCaseCostMicroUsd(): number {
-    return worstCaseMicroUsd;
-  }
-
-  queue(outcome: BriefingWritten | Error): void {
-    this.outcomes.push(outcome);
-  }
-
-  release(): void {
-    this.held = false;
-    for (const hold of this.holds.splice(0)) {
-      hold.resolve(undefined);
-    }
-  }
-
-  reset(): void {
-    this.release();
-    this.calls = 0;
-    this.outcomes.length = 0;
   }
 }
 
@@ -144,11 +75,21 @@ export class BriefingWorkflowsFixture {
   readonly people = new PeopleAt();
   readonly liveEvents = new InProcessLiveEvents();
   readonly snapshot = new RecordedSnapshot();
+  /** Ada and Grace's memberships, both in the founding workspace after `begin`. The older workspace is listed first. */
+  readonly members: MemoryMemberRow[] = [];
+  readonly workspaces = new InMemoryWorkspaces({
+    workspaces: [
+      { id: foundingWorkspaceId, name: 'Good Ground Collective' },
+      { id: otherWorkspaceId, name: 'Somewhere else' },
+    ],
+    members: this.members,
+  });
   readonly workflows = new DbosBriefingWorkflows({
     briefings: this.briefings,
     ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
     people: this.people,
     snapshot: this.snapshot,
+    workspaces: this.workspaces,
     liveEvents: this.liveEvents,
     generation: {
       settings: { monthlyBudgetUsd: 1, prices },
@@ -156,6 +97,7 @@ export class BriefingWorkflowsFixture {
     },
   });
   events: LiveEvent[] = [];
+  databaseUrl = '';
   private runtime: DbosWorkflowRuntime | undefined;
   private unsubscribe: (() => void) | undefined;
 
@@ -171,6 +113,7 @@ export class BriefingWorkflowsFixture {
       await server.end();
     }
     url.pathname = `/${props.database}`;
+    this.databaseUrl = url.toString();
     this.workflows.registerWorkflows();
     this.runtime = new DbosWorkflowRuntime({
       databaseUrl: url.toString(),
@@ -186,8 +129,22 @@ export class BriefingWorkflowsFixture {
       this.events.push(event),
     );
     this.people.zones = {};
+    this.members.length = 0;
+    this.join(adaId);
+    this.join(graceId);
     this.snapshot.previousBriefingAts.length = 0;
+    this.snapshot.workspaceIds.length = 0;
     this.briefings.briefings.length = 0;
+  }
+
+  join(userId: string, workspaceId: string = foundingWorkspaceId): void {
+    this.members.push({
+      workspaceId,
+      userId,
+      role: 'member',
+      lastUsedAt: null,
+      createdAt: new Date(),
+    });
   }
 
   end(): void {
@@ -200,12 +157,9 @@ export class BriefingWorkflowsFixture {
     await this.runtime?.shutdown();
   }
 
-  /** Whether every event published so far is addressed to `userId` alone. */
-  onlyForPerson(userId: string): boolean {
-    return this.events.every(
-      ({ audience }) =>
-        audience.kind === 'person' && audience.userId === userId,
-    );
+  /** Who each event published so far is addressed to. */
+  audiences() {
+    return this.events.map(({ audience }) => audience);
   }
 
   eventTypes(): string[] {
@@ -221,6 +175,7 @@ export class BriefingWorkflowsFixture {
     this.writer.held = true;
     const running = await this.workflows.regenerate({
       userId: adaId,
+      workspaceId: foundingWorkspaceId,
       trigger: 'manual',
     });
     await vi.waitFor(() => {
@@ -228,6 +183,7 @@ export class BriefingWorkflowsFixture {
     }, settle);
     const queued = await this.workflows.regenerate({
       userId: graceId,
+      workspaceId: foundingWorkspaceId,
       trigger: 'manual',
     });
     return [running.runId, queued.runId];
@@ -292,6 +248,7 @@ export class BriefingWorkflowsFixture {
       ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
       people: new PeopleAt(),
       snapshot: new RecordedSnapshot(),
+      workspaces: new InMemoryWorkspaces(),
       liveEvents: new InProcessLiveEvents(),
       generation: props.configured
         ? { settings: { monthlyBudgetUsd: 1, prices }, writer }

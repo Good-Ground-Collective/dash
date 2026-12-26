@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { BriefingCounts } from '#src/briefing/contracts/briefing-snapshot.ts';
 import type {
   BriefingFailureReason,
@@ -20,8 +21,7 @@ const repositoryPropsSchema = z.object({
 const microUsdPerUsd = 1_000_000;
 
 /** A run as the generation workflow records it. */
-export interface NewBriefingRun {
-  userId: string;
+export interface NewBriefingRun extends BriefingOwner {
   trigger: BriefingRun['trigger'];
   status: BriefingRun['status'];
   startedAt: Date;
@@ -42,12 +42,12 @@ export interface NewBriefingRun {
 export interface BriefingRepository {
   /** Stores the run and returns it as it was read back. */
   record(run: NewBriefingRun): Promise<BriefingRun>;
-  /** The person's newest run that produced a briefing. */
-  latestSucceeded(props: { userId: string }): Promise<BriefingRun | null>;
-  /** The person's newest run of any status. */
-  latestRun(props: { userId: string }): Promise<BriefingRun | null>;
-  /** The person's runs, newest first. */
-  history(props: { userId: string; limit: number }): Promise<BriefingRun[]>;
+  /** The person's newest run in the workspace that produced a briefing. */
+  latestSucceeded(props: BriefingOwner): Promise<BriefingRun | null>;
+  /** The person's newest run of any status in the workspace. */
+  latestRun(props: BriefingOwner): Promise<BriefingRun | null>;
+  /** The person's runs in the workspace, newest first. */
+  history(props: BriefingOwner & { limit: number }): Promise<BriefingRun[]>;
   /** Micro-USD spent by every person's runs started at or after `since`, failed runs included. */
   spentSince(props: { since: Date }): Promise<number>;
   /** How many runs started at or after `since` called the model, failed runs included; runs skipped over budget are not counted. */
@@ -70,6 +70,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
       .insert(briefingTable)
       .values({
         userId: run.userId,
+        workspaceId: run.workspaceId,
         trigger: run.trigger,
         status: run.status,
         startedAt: run.startedAt,
@@ -96,36 +97,32 @@ export class DrizzleBriefingRepository implements BriefingRepository {
     return this.toRun(row);
   }
 
-  async latestSucceeded(props: {
-    userId: string;
-  }): Promise<BriefingRun | null> {
+  async latestSucceeded(props: BriefingOwner): Promise<BriefingRun | null> {
     const [row] = await this.database.orm
       .select()
       .from(briefingTable)
-      .where(
-        and(
-          eq(briefingTable.userId, props.userId),
-          eq(briefingTable.status, 'succeeded'),
-        ),
-      )
+      .where(and(this.ownedBy(props), eq(briefingTable.status, 'succeeded')))
       .orderBy(desc(briefingTable.startedAt), desc(briefingTable.id))
       .limit(1);
     return row === undefined ? null : this.toRun(row);
   }
 
-  async latestRun(props: { userId: string }): Promise<BriefingRun | null> {
-    const [run] = await this.history({ userId: props.userId, limit: 1 });
+  async latestRun(props: BriefingOwner): Promise<BriefingRun | null> {
+    const [run] = await this.history({
+      userId: props.userId,
+      workspaceId: props.workspaceId,
+      limit: 1,
+    });
     return run ?? null;
   }
 
-  async history(props: {
-    userId: string;
-    limit: number;
-  }): Promise<BriefingRun[]> {
+  async history(
+    props: BriefingOwner & { limit: number },
+  ): Promise<BriefingRun[]> {
     const rows = await this.database.orm
       .select()
       .from(briefingTable)
-      .where(eq(briefingTable.userId, props.userId))
+      .where(this.ownedBy(props))
       .orderBy(desc(briefingTable.startedAt), desc(briefingTable.id))
       .limit(props.limit);
     return rows.map((row) => this.toRun(row));
@@ -160,6 +157,13 @@ export class DrizzleBriefingRepository implements BriefingRepository {
       .where(lt(briefingTable.startedAt, props.cutoff))
       .returning({ id: briefingTable.id });
     return deleted.length;
+  }
+
+  private ownedBy(owner: BriefingOwner) {
+    return and(
+      eq(briefingTable.userId, owner.userId),
+      eq(briefingTable.workspaceId, owner.workspaceId),
+    );
   }
 
   private toRun(row: BriefingRow): BriefingRun {

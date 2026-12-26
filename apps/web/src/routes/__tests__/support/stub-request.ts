@@ -12,6 +12,13 @@ export interface StubPerson {
   email: string;
 }
 
+/** The person `MissionControlStub` signs in without a passkey. Their id is fixed, so the stubs can say what they answered. */
+export const stubViewer: StubPerson = {
+  id: '10000000-0000-4000-8000-0000000000a0',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+};
+
 /** What `MissionControlStub` answers a `/api/auth` request with. */
 export interface StubReply {
   status: number;

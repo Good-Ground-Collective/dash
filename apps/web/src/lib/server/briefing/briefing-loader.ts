@@ -1,8 +1,12 @@
 import type { ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import { HttpBriefings } from '#lib/api/briefings/briefings.ts';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import type { BriefingState } from '#lib/briefing/briefing-view.ts';
+import {
+  type BriefingState,
+  BriefingView,
+} from '#lib/briefing/briefing-view.ts';
 
 export const briefingLoaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -32,6 +36,13 @@ export class MissionControlBriefingLoader implements BriefingLoader {
       }).latest();
       return { status: 'loaded', briefings };
     } catch (error) {
+      if (
+        BriefingView.refusesForNoWorkspace(
+          error instanceof MissionControlError ? error : null,
+        )
+      ) {
+        return { status: 'no-active-workspace' };
+      }
       console.warn(`Mission Control did not send briefings: ${String(error)}`);
       return { status: 'failed' };
     }

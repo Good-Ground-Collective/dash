@@ -26,15 +26,18 @@ export class InMemoryItemDismissals {
     return fresh;
   }
 
-  /** Records the clearing as `add` does, and answers `recorded` or `already`, or `asked` with nothing recorded when an open mailbox question in `asks` is linked to the item. */
+  /** Records each person's clearing as `add` does, and answers `recorded` or `already`, or `asked` with nothing recorded when an open mailbox question in `asks` is linked to the item. */
   async record(
-    props: { id: string; userId: string },
+    props: { id: string; userIds: readonly string[] },
     asks: ItemAskLookup | undefined,
   ): Promise<DismissalOutcome> {
     if (await InMemoryItemAsks.hasOpen(asks, props.id)) {
       return 'asked';
     }
-    return this.add(props) ? 'recorded' : 'already';
+    const added = props.userIds.map((userId) =>
+      this.add({ id: props.id, userId }),
+    );
+    return added.includes(true) ? 'recorded' : 'already';
   }
 
   has(props: { id: string; userId: string }): boolean {

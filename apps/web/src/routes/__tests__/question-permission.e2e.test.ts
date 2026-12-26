@@ -232,12 +232,12 @@ test('an ask cancelled with its session keeps that line', async () => {
   await expect(stack.status()).not.toContainText('Expired');
 });
 
-test('an ask answered on another device says so, with what was chosen', async () => {
+test('an ask answered in Dash says so, with what was chosen', async () => {
   await stack.open('ok', 'permission');
 
   await stack.close('outcome=answered&answeredIn=dash', askId);
 
-  await expect(stack.status()).toContainText('Already answered');
+  await expect(stack.status()).toContainText('Already answered in Dash');
   await expect(stack.allowOnce()).toHaveCount(0);
 });
 
@@ -310,4 +310,32 @@ test('at 390px the card and bar fit without sideways scrolling', async () => {
   await expect(stack.denialNote()).toBeVisible();
   expect(await stack.overflow()).toBeLessThanOrEqual(0);
   expect(await stack.footerBelowViewport()).toBeLessThanOrEqual(0);
+});
+
+test('a permission ask of someone else’s agent shows no way to answer it, in the stack or on its page', async () => {
+  const watchedId = 'c0000000-0000-4000-8000-000000000035';
+  const decisions = page.getByRole('button', { name: /^(Allow once|Deny)$/u });
+  await stack.open('ok', 'permission-watched');
+
+  await expect(stack.command()).toHaveText('pnpm db:migrate');
+  const scope = page.getByText('Allows this one run only.');
+  await expect(scope).toHaveCount(0);
+  await expect(
+    stack.dialog().getByRole('button', { name: 'Later' }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(decisions).toHaveCount(0);
+  await page.keyboard.press('1');
+  await page.keyboard.press('Enter');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/questions/${watchedId}`);
+  await expect(page.locator('[data-part="permission-command"]')).toHaveText(
+    'pnpm db:migrate',
+  );
+  await expect(scope).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(decisions).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Send' })).toHaveCount(0);
+  expect(await stack.received()).toEqual([]);
 });

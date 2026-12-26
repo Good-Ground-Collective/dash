@@ -1,6 +1,7 @@
 import { missionMemory } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
 import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import {
@@ -45,6 +46,7 @@ beforeEach(async () => {
     notes,
     marks,
     liveEvents: new InProcessLiveEvents(),
+    people: new InMemoryPersonNames(),
   });
 });
 

@@ -24,6 +24,8 @@
 {:else if answered !== null}
   <StudioAnswered
     closed={answered.closed}
+    answeredBy={answered.answeredBy}
+    viewerId={page.data['viewer']?.id ?? null}
     answeredAt={answered.answeredAt}
     closedAt={answered.closedAt}
   />

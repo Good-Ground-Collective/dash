@@ -180,10 +180,6 @@ export class ArtifactCommentsHarness {
         artifacts,
         comments,
         liveEvents,
-        owners: {
-          [artifactPrincipals.first]: ada,
-          [artifactPrincipals.second]: grace,
-        },
       }),
       cookie,
       colleagueCookie,
@@ -219,9 +215,8 @@ export class ArtifactCommentsHarness {
     artifacts: InMemoryArtifacts;
     comments: InMemoryArtifactComments;
     liveEvents: InProcessLiveEvents;
-    owners: Record<string, string>;
   }): Promise<ZodFastifyInstance> {
-    const { accounts, artifacts, comments, liveEvents, owners } = props;
+    const { accounts, artifacts, comments, liveEvents } = props;
     return new HttpServer({
       config: {
         corsOrigins: [harnessWebOrigin],
@@ -243,7 +238,7 @@ export class ArtifactCommentsHarness {
           identity: accounts.auth.identity,
           workspaces: accounts.workspaces,
           originVersions: new InMemoryArtifactOriginVersions(),
-          library: new InMemoryArtifactLibrary({ artifacts, owners }),
+          library: new InMemoryArtifactLibrary({ artifacts }),
           store: null,
           origin: null,
         }),

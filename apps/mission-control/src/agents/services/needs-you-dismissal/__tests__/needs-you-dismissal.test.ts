@@ -6,7 +6,6 @@ import {
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: AgentsHarness;
 
@@ -204,27 +203,44 @@ describe('Needs you dismissal repeated', () => {
 });
 
 describe('Needs you dismissal by someone else, or of another kind', () => {
-  it('refuses a person who does not own the agent, and leaves the item open', async () => {
+  it('lets a colleague dismiss the lost agent’s item, and tells the owner and them', async () => {
     await served.heartbeat({ seq: 1 });
     const id = await served.loseSession({ sessionId });
     const grace = await served.accounts.signIn({ email: 'grace@example.com' });
-    await served.accounts.workspaces.addMember({
-      workspaceId: foundingWorkspaceId,
-      userId: served.accounts.personIdOf({ email: 'grace@example.com' }),
-      role: 'member',
-    });
 
     const response = await served.dismissNeedsYou({
       id,
       headers: { cookie: grace },
     });
 
-    expect(response).toMatchObject({
-      statusCode: 403,
-      body: { code: 'NEEDS_YOU_ITEM_NOT_YOURS' },
+    expect(response).toMatchObject({ statusCode: 200, body: { id } });
+    expect(await served.openNeedsYou()).toEqual([]);
+    expect(served.publishedNeedsYouTypes()).toEqual([
+      'needs-you.resolved',
+      'needs-you.resolved',
+    ]);
+  });
+
+  it('opens the next, different request after a colleague dismissed one', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+    const [first] = await served.openNeedsYou();
+    const grace = await served.accounts.signIn({ email: 'grace@example.com' });
+    await served.dismissNeedsYou({
+      id: first?.id ?? '',
+      headers: { cookie: grace },
     });
-    expect(await served.openNeedsYou()).toMatchObject([{ id }]);
-    expect(served.publishedNeedsYouTypes()).toEqual([]);
+    const cleared = await served.openNeedsYou();
+
+    await served.heartbeat({
+      seq: 2,
+      status: 'question',
+      question: { text: 'Which cache?' },
+    });
+
+    expect(cleared).toEqual([]);
+    expect(await served.openNeedsYou()).toMatchObject([
+      { question: { text: 'Which cache?' }, resolvedAt: null },
+    ]);
   });
 
   it('answers 401 without a session', async () => {
@@ -294,7 +310,7 @@ describe('Needs you dismissal of an artifact to look at card', () => {
     expect(served.publishedNeedsYouTypes()).toEqual(['needs-you.resolved']);
   });
 
-  it('refuses anyone but the person it is for, and leaves the card open', async () => {
+  it('is not found for anyone but the person it is for, and stays open', async () => {
     const id = await openCard();
     const grace = await served.accounts.signIn({ email: 'grace@example.com' });
 
@@ -304,8 +320,8 @@ describe('Needs you dismissal of an artifact to look at card', () => {
     });
 
     expect(response).toMatchObject({
-      statusCode: 403,
-      body: { code: 'NEEDS_YOU_ITEM_NOT_YOURS' },
+      statusCode: 404,
+      body: { code: 'NEEDS_YOU_ITEM_NOT_FOUND' },
     });
     expect(await served.openNeedsYou()).toMatchObject([{ id }]);
   });

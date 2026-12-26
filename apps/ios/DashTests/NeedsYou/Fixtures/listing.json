@@ -115,6 +115,7 @@
         {
           "blocking": true,
           "context": "The agent wants to run a command.",
+          "mayAnswer": true,
           "openedAt": "2026-11-27T09:40:00.000Z",
           "permission": {
             "command": "pnpm test",

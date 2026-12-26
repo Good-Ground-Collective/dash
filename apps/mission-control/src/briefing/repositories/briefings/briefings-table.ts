@@ -20,6 +20,7 @@ import type {
   BriefingPrices,
   BriefingSections,
 } from '#src/briefing/contracts/briefings.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * One row per briefing run: written by a scheduled or manual run, or when a run was skipped
@@ -27,6 +28,8 @@ import type {
  * charged at are kept beside it. Rows are deleted after 30 days, or at the start of the
  * budget month if that is earlier, so pruning never lowers the month's spend.
  * Deleting a person keeps their runs with no owner, so their spend still counts toward the month.
+ * A run belongs to one workspace. Deleting the workspace deletes its runs, so their spend leaves
+ * the month's total.
  */
 export const briefingTable = pgTable(
   'briefing',
@@ -35,6 +38,9 @@ export const briefingTable = pgTable(
     userId: uuid('user_id').references(() => userTable.id, {
       onDelete: 'set null',
     }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     trigger: text('trigger', { enum: ['scheduled', 'manual'] }).notNull(),
     status: text('status', {
       enum: ['succeeded', 'failed', 'skipped_over_budget'],
@@ -65,7 +71,11 @@ export const briefingTable = pgTable(
     }),
   },
   (table) => [
-    index('briefing_user_id_started_at_idx').on(table.userId, table.startedAt),
+    index('briefing_user_id_workspace_id_started_at_idx').on(
+      table.userId,
+      table.workspaceId,
+      table.startedAt,
+    ),
     index('briefing_started_at_idx').on(table.startedAt),
     check(
       'briefing_trigger_check',

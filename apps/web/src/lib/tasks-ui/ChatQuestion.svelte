@@ -80,6 +80,7 @@
             onLater={() => (folded = true)}
             onMoveOn={() => (folded = true)}
             lastCard={true}
+            answerable={card.ask.mayAnswer}
           />
         {:else}
           <QuestionCard question={card} {now} {draft} {closing} />

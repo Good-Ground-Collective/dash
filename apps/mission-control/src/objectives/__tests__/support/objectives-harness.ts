@@ -112,7 +112,7 @@ export class ObjectivesHarness {
     const { fieldMapping } = objectivesHarnessPropsSchema.parse(props);
     const reporter = {
       principalId: agentId,
-      ownerUserId: adaId,
+      workspaceId: homeWorkspaces.get(adaId) ?? '',
       name: 'Juniper',
     };
     this.follows.rows.set(ownedId, [launchProject]);

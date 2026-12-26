@@ -218,6 +218,17 @@ describe('MissionControlSettingsLoader briefing and sign-in', () => {
     });
   });
 
+  it('says a person with no active workspace has none', async () => {
+    const event = Visit.of({
+      '/briefings': () =>
+        Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+    });
+
+    await expect(loader.briefing(event)).resolves.toEqual({
+      briefing: { status: 'no-active-workspace' },
+    });
+  });
+
   it('keeps the spend section when the briefing fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 

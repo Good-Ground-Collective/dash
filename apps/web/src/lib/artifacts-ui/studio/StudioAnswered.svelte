@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { PersonName } from '#lib/api/people/person-name-contracts.ts';
   import { StudioAnsweredWording } from '#lib/artifacts/studio/studio-answered-wording.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
@@ -8,10 +9,15 @@
   /** What a question's Studio link shows once the question has closed: how it ended, who answered it and when, what was chosen, and the way to Home. */
   let {
     closed,
+    answeredBy,
+    viewerId,
     answeredAt,
     closedAt,
   }: {
     closed: QuestionClosedState;
+    /** Who answered it in Dash, `null` when nobody is named. */
+    answeredBy: PersonName | null;
+    viewerId: string | null;
     /** When a person answered it, `null` when none did. */
     answeredAt: string | null;
     /** When it stopped waiting. */
@@ -20,7 +26,12 @@
 
   let now = $state(new Date());
 
-  let by = $derived(StudioAnsweredWording.answeredBy(closed));
+  let by = $derived(
+    StudioAnsweredWording.answeredBy({ closed, answeredBy, viewerId }),
+  );
+  let line = $derived(
+    StudioAnsweredWording.line({ closed, answeredBy, viewerId }),
+  );
   let when = $derived(
     StudioAnsweredWording.when({ answeredAt, closedAt, now }),
   );
@@ -37,7 +48,7 @@
 
 <section class="answered" data-part="studio-answered">
   <h1>{StudioAnsweredWording.heading(closed)}</h1>
-  <p class="line">{StudioAnsweredWording.line(closed)}</p>
+  <p class="line">{line}</p>
 
   {#if by !== null || when !== null || chosen !== ''}
     <dl>

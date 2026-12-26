@@ -78,6 +78,7 @@ export class SampleNeedsYouItems {
           blocking: true,
           questionId,
           openedAt: new Date(props.askedAt ?? props.openedAt),
+          mayAnswer: true,
         }),
       ),
     };

@@ -18,14 +18,14 @@ const drizzleAgentQuestionTicketsPropsSchema = z.object({
 
 /** The questions agents ask about tickets. */
 export interface AgentQuestionTickets {
-  /** The open questions asked by accounts `ownerUserId` owns whose `links.ticket` is one of `refs` (see `TicketRef`), newest first. A held question, which has no Needs you item until its artifact is released, is left out: nothing asks the person yet. */
+  /** The open questions asked by accounts of `workspaceId` whose `links.ticket` is one of `refs` (see `TicketRef`), newest first. A held question, which has no Needs you item until its artifact is released, is left out: nothing asks anyone yet. */
   openForTicketRefs(props: {
-    ownerUserId: string;
+    workspaceId: string;
     refs: ReadonlySet<string>;
   }): Promise<AgentQuestionTicketMatch[]>;
-  /** The ids among `questionIds` of open questions asked by accounts `ownerUserId` owns that a Needs you item asks the person, which are the ones Studio and the sheet can open. */
+  /** The ids among `questionIds` of open questions asked by accounts of `workspaceId` that a Needs you item asks, which are the ones Studio and the sheet can open. */
   openAmong(props: {
-    ownerUserId: string;
+    workspaceId: string;
     questionIds: readonly string[];
   }): Promise<Set<string>>;
 }
@@ -39,7 +39,7 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
   }
 
   async openForTicketRefs(props: {
-    ownerUserId: string;
+    workspaceId: string;
     refs: ReadonlySet<string>;
   }): Promise<AgentQuestionTicketMatch[]> {
     if (props.refs.size === 0) {
@@ -57,7 +57,7 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
       .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
       .where(
         and(
-          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          eq(serviceProfileTable.workspaceId, props.workspaceId),
           eq(agentQuestionTable.status, 'open'),
           isNotNull(agentQuestionTable.needsYouItemId),
           sql`regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike any(${sql.param(patterns)}::text[])`,
@@ -77,7 +77,7 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
   }
 
   async openAmong(props: {
-    ownerUserId: string;
+    workspaceId: string;
     questionIds: readonly string[];
   }): Promise<Set<string>> {
     if (props.questionIds.length === 0) {
@@ -92,7 +92,7 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
       )
       .where(
         and(
-          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          eq(serviceProfileTable.workspaceId, props.workspaceId),
           eq(agentQuestionTable.status, 'open'),
           isNotNull(agentQuestionTable.needsYouItemId),
           inArray(agentQuestionTable.id, [...props.questionIds]),
