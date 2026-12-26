@@ -162,11 +162,24 @@ export class PersonalTokenClaimCases {
           observedAt: TaskFixtures.after(1),
         },
       });
-      const task = await TaskQueueing.queue(world());
+      const task = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(5),
+      });
+      expect(task).toMatchObject({ claudeTokenId: rejected });
 
-      const result = await PersonalTokenClaimCases.claim(world(), task, 5);
+      await world().tasks.finish({
+        benchId: deskBench,
+        taskId: task.id,
+        claimId: TaskQueueing.claimIdOf(task),
+        outcome: 'done',
+        now: TaskFixtures.after(5),
+      });
+      const usable = await PersonalTokenClaimCases.usedUpBy(world(), 0.9);
+      const next = await TaskQueueing.queue(world());
 
-      expect(result).toMatchObject({ task: { claudeTokenId: rejected } });
+      await expect(
+        PersonalTokenClaimCases.claim(world(), next, 6),
+      ).resolves.toMatchObject({ task: { claudeTokenId: usable } });
     });
   }
 
