@@ -1,6 +1,6 @@
 import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
-import { StoredClaudeTokenLabels } from '#src/agent-profiles/services/owned-claude-tokens/claude-token-labels.ts';
+import { StoredClaudeTokenLabels } from '#src/agent-profiles/services/claude-token-labels/claude-token-labels.ts';
 import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';

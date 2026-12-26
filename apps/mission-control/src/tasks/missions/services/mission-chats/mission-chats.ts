@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
-import type { ClaudeTokenLabels } from '#src/agent-profiles/services/owned-claude-tokens/claude-token-labels.ts';
+import type { ClaudeTokenLabels } from '#src/agent-profiles/services/claude-token-labels/claude-token-labels.ts';
 import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   MissionChat,
