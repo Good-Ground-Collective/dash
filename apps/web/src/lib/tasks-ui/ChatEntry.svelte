@@ -101,6 +101,11 @@
     max-width: 85%;
   }
 
+  .owner .body:has(:global([data-part='chat-editor'])) {
+    flex: 1;
+    max-width: 100%;
+  }
+
   .images {
     display: flex;
     flex-wrap: wrap;

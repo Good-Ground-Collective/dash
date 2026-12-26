@@ -192,6 +192,16 @@ test('on a phone the waiting controls are touch size and nothing scrolls sideway
   await Chat.edit().click();
   await expect(Chat.editor()).toBeVisible();
   expect(
+    await Chat.transcript().evaluate(
+      (list) => list.scrollWidth - list.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  const list = await Chat.transcript().boundingBox();
+  const save = await page.getByRole('button', { name: 'Save' }).boundingBox();
+  expect((save?.x ?? 0) + (save?.width ?? 0)).toBeLessThanOrEqual(
+    (list?.x ?? 0) + (list?.width ?? 0),
+  );
+  expect(
     await page.evaluate(
       () =>
         document.documentElement.scrollWidth -
