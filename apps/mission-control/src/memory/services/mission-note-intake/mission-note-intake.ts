@@ -27,7 +27,7 @@ const storedMissionNoteIntakePropsSchema = z.object({
 });
 
 export interface MissionNoteIntake {
-  /** Files the note for the person who owns the caller's key, under the scope key of the epic or initiative it names, and answers `created`, or `duplicate` when that person already stored a note with its id. Answers `invalid` with `note-too-long` for text fields over the limit together, `observation-limit` for an observation past the limit for its scope and ticket (observations with no ticket, or one Dash cannot place, share one limit per scope), `unknown-replaces` when `replaces` names no current note of the same kind and scope, `id-in-use` when another person stored the id, and `malformed` when the scope names nothing. Throws `MissionNoteOwnerNotFoundError` when the key belongs to no person. */
+  /** Files the note for the caller's workspace, under the scope key of the epic or initiative it names, and answers `created`, or `duplicate` when that workspace already stored a note with its id. Answers `invalid` with `note-too-long` for text fields over the limit together, `observation-limit` for an observation past the limit for its scope and ticket (observations with no ticket, or one Dash cannot place, share one limit per scope), `unknown-replaces` when `replaces` names no current note of the same kind and scope, `id-in-use` when another workspace stored the id, and `malformed` when the scope names nothing. Throws `MissionNoteOwnerNotFoundError` when the key belongs to no person. */
   take(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -35,7 +35,7 @@ export interface MissionNoteIntake {
   }): Promise<MissionNoteIntakeResult>;
 }
 
-/** Keeps the notes agents write in the repository, once they are within the limits, and announces `mission.notes-changed` to the owner for each one stored. A failed announcement is logged and never fails the note. */
+/** Keeps the notes agents write in the repository, once they are within the limits, and announces `mission.notes-changed` to the workspace for each one stored. A failed announcement is logged and never fails the note. */
 export class StoredMissionNoteIntake implements MissionNoteIntake {
   private readonly notes: Pick<MissionNoteRepository, 'store'>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
@@ -84,6 +84,7 @@ export class StoredMissionNoteIntake implements MissionNoteIntake {
 
     const stored = await this.notes.store(
       MissionNoteDrafts.of({
+        workspaceId: props.caller.workspaceId,
         ownerUserId: principal.ownerUserId,
         principalId: props.caller.principalId,
         reporterName: props.reporterName,
@@ -92,7 +93,10 @@ export class StoredMissionNoteIntake implements MissionNoteIntake {
       }),
     );
     if (stored.kind === 'created') {
-      this.updates.announce({ userId: principal.ownerUserId, scope });
+      this.updates.announce({
+        workspaceId: props.caller.workspaceId,
+        scope,
+      });
     }
     return StoredMissionNoteIntake.result(stored, message);
   }
@@ -107,7 +111,7 @@ export class StoredMissionNoteIntake implements MissionNoteIntake {
     if (stored.kind === 'id-in-use') {
       return StoredMissionNoteIntake.invalid('id-in-use', {
         path: 'id',
-        message: 'Another person already stored a note with this id.',
+        message: 'Another workspace already stored a note with this id.',
       });
     }
     if (stored.kind === 'observation-limit') {

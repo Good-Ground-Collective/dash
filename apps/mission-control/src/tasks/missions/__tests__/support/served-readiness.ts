@@ -129,7 +129,7 @@ export class ServedReadiness {
       resume: unused,
       stop: unused,
       stopForObjective: unused,
-      stopInWorkspace: unused,
+      stopOwnForObjective: unused,
       stopOpenMission: unused,
     };
   }

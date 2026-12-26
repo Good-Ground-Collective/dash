@@ -25,19 +25,6 @@ export class MissionScopeMismatchError extends Error {
 }
 
 /** Fastify answers with `statusCode` and `code`. */
-export class MissionOwnerNotFoundError extends Error {
-  override name = 'MissionOwnerNotFoundError';
-  readonly statusCode = 403;
-  readonly code = 'MISSION_OWNER_NOT_FOUND';
-
-  constructor() {
-    super(
-      'This key belongs to no person, so there is no one to keep the mission for.',
-    );
-  }
-}
-
-/** Fastify answers with `statusCode` and `code`. */
 export class MissionNotFoundError extends Error {
   override name = 'MissionNotFoundError';
   readonly statusCode = 404;

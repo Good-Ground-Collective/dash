@@ -21,6 +21,15 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
     return this.stored.size;
   }
 
+  /** Forgets the person who wrote their notes, as removing the person does. */
+  removePerson(userId: string): void {
+    for (const note of this.stored.values()) {
+      if (note.ownerUserId === userId) {
+        note.ownerUserId = null;
+      }
+    }
+  }
+
   /** Forgets the key that wrote its notes, as deleting its service account does. */
   deleteKey(principalId: string): void {
     for (const note of this.stored.values()) {
@@ -33,7 +42,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
   async store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult> {
     const existing = this.stored.get(draft.id);
     if (existing !== undefined) {
-      return existing.ownerUserId === draft.ownerUserId
+      return existing.workspaceId === draft.workspaceId
         ? { kind: 'duplicate', note: structuredClone(existing) }
         : { kind: 'id-in-use' };
     }
@@ -65,6 +74,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
 
     const note: MissionNoteRecord = {
       id: draft.id,
+      workspaceId: draft.workspaceId,
       ownerUserId: draft.ownerUserId,
       reportedBy: draft.reportedBy,
       repository: draft.repository,
@@ -109,11 +119,11 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
   }
 
   async find(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
   }): Promise<MissionNoteRecord | null> {
     const note = this.stored.get(props.id);
-    return note?.ownerUserId === props.ownerUserId
+    return note?.workspaceId === props.workspaceId
       ? structuredClone(note)
       : null;
   }
@@ -133,13 +143,13 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
   }
 
   async edit(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
     fields: MissionNoteFields;
     editedAt: Date;
   }): Promise<MissionNoteRecord | null> {
     const note = this.stored.get(props.id);
-    if (note?.ownerUserId !== props.ownerUserId) {
+    if (note?.workspaceId !== props.workspaceId) {
       return null;
     }
     note.fields = { ...note.fields, ...structuredClone(props.fields) };
@@ -147,9 +157,9 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
     return structuredClone(note);
   }
 
-  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+  async delete(props: { workspaceId: string; id: string }): Promise<boolean> {
     const note = this.stored.get(props.id);
-    if (note?.ownerUserId !== props.ownerUserId) {
+    if (note?.workspaceId !== props.workspaceId) {
       return false;
     }
     for (const other of this.stored.values()) {
@@ -162,13 +172,13 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
   }
 
   async currentFor(props: {
-    ownerUserId: string;
+    workspaceId: string;
     scopes: readonly MissionScopeKeyValue[];
   }): Promise<MissionNoteRecord[]> {
     return [...this.stored.values()]
       .filter(
         (note) =>
-          note.ownerUserId === props.ownerUserId &&
+          note.workspaceId === props.workspaceId &&
           props.scopes.some(
             (scope) =>
               note.repository === scope.repository &&
@@ -189,7 +199,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
   private filed(key: MissionNoteKey): MissionNoteRecord[] {
     return [...this.stored.values()].filter(
       (note) =>
-        note.ownerUserId === key.ownerUserId &&
+        note.workspaceId === key.workspaceId &&
         note.repository === key.repository &&
         note.scopeKind === key.scopeKind &&
         note.scopeId === key.scopeId,

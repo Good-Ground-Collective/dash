@@ -45,14 +45,17 @@ export interface MissionControlProps {
  * an ended task as it is and returns `null`.
  */
 export interface MissionRunControlRepository {
-  /** The person's own unended mission on the objective, or `null` when there is none. */
+  /** The workspace's unended mission on the objective, whoever started it, or `null`. */
   openForObjective(props: {
-    ownerUserId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<Task | null>;
-  /** The workspace's unended mission on the objective, whoever started it, the latest queued when there are several, or `null` when there is none. */
-  openInWorkspace(props: {
-    workspaceId: string;
+  /**
+   * The person's own unended mission on the objective in whichever workspace, the last queued when
+   * several hold one, or `null`.
+   */
+  openStartedByForObjective(props: {
+    ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null>;
   /** Everyone's unended missions, oldest first. */
@@ -95,23 +98,6 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
   }
 
   async openForObjective(props: {
-    ownerUserId: string;
-    objectiveId: string;
-  }): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.ownerUserId, props.ownerUserId),
-          eq(taskTable.missionObjectiveId, props.objectiveId),
-          inArray(taskTable.state, openTaskStates),
-        ),
-      );
-    return row === undefined ? null : TaskRows.task(row);
-  }
-
-  async openInWorkspace(props: {
     workspaceId: string;
     objectiveId: string;
   }): Promise<Task | null> {
@@ -124,8 +110,25 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
           eq(taskTable.missionObjectiveId, props.objectiveId),
           inArray(taskTable.state, openTaskStates),
         ),
+      );
+    return row === undefined ? null : TaskRows.task(row);
+  }
+
+  async openStartedByForObjective(props: {
+    ownerUserId: string;
+    objectiveId: string;
+  }): Promise<Task | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(taskTable.missionObjectiveId, props.objectiveId),
+          inArray(taskTable.state, openTaskStates),
+        ),
       )
-      .orderBy(desc(taskTable.queuedAt))
+      .orderBy(desc(taskTable.queuedAt), asc(taskTable.id))
       .limit(1);
     return row === undefined ? null : TaskRows.task(row);
   }

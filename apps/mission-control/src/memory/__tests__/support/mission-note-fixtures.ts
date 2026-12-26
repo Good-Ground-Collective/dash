@@ -8,6 +8,7 @@ import type {
 } from '@good-ground-collective/agentic-communication-standards';
 
 import type { MissionNoteDraft } from '#src/memory/contracts/mission-note.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The people and service accounts in the note tests: Ada owns the desk bench, and Grace owns hers. */
 export const noteIds = {
@@ -15,6 +16,8 @@ export const noteIds = {
   grace: '00000000-0000-4000-8000-0000000000e1',
   deskBench: '00000000-0000-4000-8000-0000000000f1',
   graceBench: '00000000-0000-4000-8000-0000000000f2',
+  /** A workspace other than the founding one. */
+  otherWorkspace: '00000000-0000-4000-8000-0000000000d1',
 } as const;
 
 const writer = {
@@ -26,13 +29,14 @@ const writer = {
 
 /** Builds the note envelopes and stored drafts the note tests share. */
 export class MissionNoteFixtures {
-  /** A draft of `kind` for Ada, filed under `example/widgets` epic 979, with `changes` laid over. */
+  /** A draft of `kind` Ada wrote in the founding workspace, filed under `example/widgets` epic 979, with `changes` laid over. */
   static draft(
     kind: MissionNoteDraft['kind'],
     changes: Partial<MissionNoteDraft> = {},
   ): MissionNoteDraft {
     return {
       id: randomUUID(),
+      workspaceId: foundingWorkspaceId,
       ownerUserId: noteIds.ada,
       reportedBy: noteIds.deskBench,
       repository: 'example/widgets',

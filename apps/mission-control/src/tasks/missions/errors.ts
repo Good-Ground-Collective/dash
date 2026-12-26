@@ -74,7 +74,7 @@ export class MissionTaskEndedError extends Error {
   }
 }
 
-/** The person already has a mission on this objective that has not ended, perhaps in another workspace. The route answers with that mission. */
+/** The workspace already has a mission on this objective that has not ended, perhaps a colleague's. The route answers with that mission. */
 export class MissionAlreadyRunningError extends Error {
   override name = 'MissionAlreadyRunningError';
   readonly statusCode = 409;

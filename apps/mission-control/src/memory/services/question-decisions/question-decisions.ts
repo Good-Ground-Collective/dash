@@ -27,8 +27,9 @@ type GivenAnswer = AgentAnswer['payload']['answers'][number];
 
 export interface QuestionDecisions {
   /**
-   * Files a `decision` for each part the owner answered, under the epic the question links to, or
-   * its initiative when it names no epic, with the question's ticket.
+   * Files a `decision` for each part the owner answered, in the asking agent's workspace
+   * `workspaceId`, under the epic the question links to, or its initiative when it names no epic,
+   * with the question's ticket.
    * An answer given in Dash keeps the parts marked `keepDecision`.
    * An answer given in the terminal keeps every part, marked or not, when the question was a routed
    * `AskUserQuestion` (it has a `toolUseId`).
@@ -44,12 +45,13 @@ export interface QuestionDecisions {
     questionId: string;
     message: AgentQuestion;
     answers: AgentAnswer['payload']['answers'];
+    workspaceId: string;
     ownerUserId: string;
     answeredIn: 'dash' | 'terminal';
   }): Promise<void>;
 }
 
-/** Keeps the decisions the owner makes by answering questions in the notes of the mission, and announces `mission.notes-changed` to the owner for each one stored. A failed announcement is logged and never fails the decision. */
+/** Keeps the decisions the owner makes by answering questions in the notes of the mission, and announces `mission.notes-changed` to the workspace for each one stored. A failed announcement is logged and never fails the decision. */
 export class StoredQuestionDecisions implements QuestionDecisions {
   private readonly notes: Pick<MissionNoteRepository, 'insertFromQuestion'>;
 
@@ -65,6 +67,7 @@ export class StoredQuestionDecisions implements QuestionDecisions {
     questionId: string;
     message: AgentQuestion;
     answers: AgentAnswer['payload']['answers'];
+    workspaceId: string;
     ownerUserId: string;
     answeredIn: 'dash' | 'terminal';
   }): Promise<void> {
@@ -95,6 +98,7 @@ export class StoredQuestionDecisions implements QuestionDecisions {
 
       const draft: QuestionDecisionDraft = {
         id: randomUUID(),
+        workspaceId: props.workspaceId,
         ownerUserId: props.ownerUserId,
         reportedBy: null,
         repository: scope.repository,
@@ -114,7 +118,7 @@ export class StoredQuestionDecisions implements QuestionDecisions {
         writtenAt: new Date(),
       };
       if ((await this.notes.insertFromQuestion(draft)) !== null) {
-        this.updates.announce({ userId: props.ownerUserId, scope });
+        this.updates.announce({ workspaceId: props.workspaceId, scope });
       }
     }
   }

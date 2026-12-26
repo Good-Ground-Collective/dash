@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { Colleague } from '#src/tasks/__tests__/support/people/colleague.ts';
@@ -6,6 +7,13 @@ import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-imag
 import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
 import type { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+
+/** What a start answers when the workspace already runs a mission on the objective. */
+const runningMissionSchema = z.object({
+  code: z.literal('MISSION_ALREADY_RUNNING'),
+  threadId: z.uuid(),
+  taskId: z.uuid(),
+});
 
 let missions: MissionStartHarness;
 let harness: TasksHarness;
@@ -134,15 +142,25 @@ describe('a colleague and the bench Ada paired', () => {
   });
 });
 
-describe('a colleague controlling Ada’s mission', () => {
-  it('pauses, resumes and stops it', async () => {
+describe('a colleague starting a mission Ada already runs', () => {
+  it('is sent to its thread, and can open, pause, resume and stop it', async () => {
     const taskId = await colleague.adasMission();
 
+    const refused = await missions.begin({}, undefined, harness.otherCookie);
+    const running = runningMissionSchema.parse(refused.body);
+    const opened = await colleague.get(
+      `/api/tasks/threads/${running.threadId}`,
+    );
     const answers = [];
     for (const control of ['pause', 'resume', 'stop']) {
-      answers.push(await colleague.post(`/api/tasks/${taskId}/${control}`));
+      answers.push(
+        await colleague.post(`/api/tasks/${running.taskId}/${control}`),
+      );
     }
 
+    expect(refused.statusCode).toBe(409);
+    expect(running.taskId).toBe(taskId);
+    expect(opened.statusCode).toBe(200);
     expect(answers.map((answer) => answer.statusCode)).toEqual([202, 202, 202]);
     expect(await colleague.stored(taskId)).toMatchObject({
       state: 'cancelled',

@@ -2,6 +2,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { MissionScopeKeyValue } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import type { LiveEventAudience } from '#src/live/contracts/live-event.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   missionNotesChangedEventSchema,
@@ -12,7 +13,7 @@ const missionNoteUpdatesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** Tells one person's open Objective pages that the notes of an epic or initiative changed, so they read them again. */
+/** Tells open Objective pages that the notes of an epic or initiative changed, so they read them again. */
 export class MissionNoteUpdates {
   private readonly liveEvents: LiveEvents;
 
@@ -20,12 +21,33 @@ export class MissionNoteUpdates {
     this.liveEvents = missionNoteUpdatesPropsSchema.parse(props).liveEvents;
   }
 
-  /** Publishes `mission.notes-changed` to `userId` for `scope`. Call it after the change has committed. A failed publish is logged and never thrown. */
-  announce(props: { userId: string; scope: MissionScopeKeyValue }): void {
+  /** Publishes `mission.notes-changed` to the members acting in `workspaceId` for `scope`. Call it after the change has committed. A failed publish is logged and never thrown. */
+  announce(props: { workspaceId: string; scope: MissionScopeKeyValue }): void {
+    this.publish({
+      audience: { kind: 'workspace', workspaceId: props.workspaceId },
+      scope: props.scope,
+    });
+  }
+
+  /** As `announce`, but to `userId` alone, for a change only their own view shows. */
+  announceToReader(props: {
+    userId: string;
+    scope: MissionScopeKeyValue;
+  }): void {
+    this.publish({
+      audience: { kind: 'person', userId: props.userId },
+      scope: props.scope,
+    });
+  }
+
+  private publish(props: {
+    audience: LiveEventAudience;
+    scope: MissionScopeKeyValue;
+  }): void {
     try {
       this.liveEvents.publish({
         type: missionNotesChangedEventType,
-        audience: { kind: 'person', userId: props.userId },
+        audience: props.audience,
         data: missionNotesChangedEventSchema.parse(props.scope),
       });
     } catch (error) {

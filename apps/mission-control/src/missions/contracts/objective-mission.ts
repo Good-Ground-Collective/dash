@@ -57,7 +57,7 @@ export const objectiveMissionResponseSchema = z.object({
     })
     .nullable()
     .describe(
-      'The person’s unended mission task on the objective, else the one that ended last, or null when they have started none. It is answered whether or not a snapshot is. When `mission.coveredBy` is set and the objective has no unended mission task of its own, it is the initiative’s, when there is one.',
+      'The workspace’s unended mission task on the objective, whoever started it, else the one that ended last, or null when none was started. It is answered whether or not a snapshot is. When `mission.coveredBy` is set and the objective has no unended mission task of its own, it is the initiative’s, when there is one.',
     ),
 });
 

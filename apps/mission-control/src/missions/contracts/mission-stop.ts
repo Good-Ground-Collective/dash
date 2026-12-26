@@ -41,19 +41,19 @@ export interface StoppedMissionTask {
 
 export interface MissionTaskStops {
   /**
-   * Stops the person's own unended mission task on the objective, in whichever workspace it is, or
-   * answers `null` when there is none.
+   * Stops the workspace's unended mission task on the objective, whoever started it, or answers
+   * `null` when there is none.
    */
   stopForObjective(props: {
-    userId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<StoppedMissionTask | null>;
   /**
-   * Stops the workspace's unended mission task on the objective, whoever started it, or answers
-   * `null` when there is none. Only for a workspace already checked to hold the objective.
+   * Stops the person's own unended mission task on the objective, in whichever workspace it is, or
+   * answers `null` when there is none.
    */
-  stopInWorkspace(props: {
-    workspaceId: string;
+  stopOwnForObjective(props: {
+    userId: string;
     objectiveId: string;
   }): Promise<StoppedMissionTask | null>;
 }

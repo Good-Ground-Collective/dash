@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
@@ -15,24 +16,10 @@ afterEach(async () => {
   await served.stop();
 });
 
-describe('POST /objectives/:id/mission/stop beside another member’s mission task', () => {
-  it('answers 404 for an objective outside the workspace, stopping and queuing nothing', async () => {
+/** Mission Control whose stops act on real mission tasks held in memory. */
+class MissionTasksServer {
+  static async start(): Promise<InMemoryTaskWorld> {
     const world = new InMemoryTaskWorld();
-    const mission = await TaskQueueing.queue(world, {
-      kind: 'chat',
-      ownerUserId: taskIds.grace,
-      benchId: taskIds.graceBench,
-      mission: {
-        objectiveId: 'unknownNode',
-        scopeKind: 'epic',
-        scopeId: '12',
-        settings: {
-          trustedLogins: ['octocat'],
-          baseBranch: 'main',
-          ticketsInFlight: 1,
-        },
-      },
-    });
     served = await MissionsHarness.start({
       missionTasks: new StoredMissionRunControls({
         tasks: world.tasks,
@@ -45,17 +32,131 @@ describe('POST /objectives/:id/mission/stop beside another member’s mission ta
         }),
       }),
     });
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [
+        {
+          nodeId: 'epicNode',
+          url: 'https://github.com/example/widgets/issues/662',
+        },
+      ],
+    });
+    return world;
+  }
 
-    const response = await served.requestStop({ id: 'unknownNode' });
+  static queue(
+    world: InMemoryTaskWorld,
+    props: { workspaceId: string; ownerUserId: string; objectiveId?: string },
+  ) {
+    const { objectiveId = 'epicNode', ...placed } = props;
+    return TaskQueueing.queue(world, {
+      ...placed,
+      kind: 'chat',
+      benchId: null,
+      mission: {
+        objectiveId,
+        scopeKind: 'epic',
+        scopeId: '662',
+        settings: {
+          trustedLogins: ['octocat'],
+          baseBranch: 'main',
+          ticketsInFlight: 1,
+        },
+      },
+    });
+  }
+}
+
+const here = foundingWorkspaceId;
+const elsewhere = otherWorkspaceId;
+
+describe('POST /objectives/:id/mission/stop with mission tasks of the workspace', () => {
+  it('stops a colleague’s mission in the active workspace', async () => {
+    const world = await MissionTasksServer.start();
+    const theirs = await MissionTasksServer.queue(world, {
+      workspaceId: here,
+      ownerUserId: taskIds.grace,
+    });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(MissionsHarness.stopOf(response).id).toBe(theirs.id);
+  });
+
+  it('stops the active workspace’s mission first, then the person’s own elsewhere', async () => {
+    const world = await MissionTasksServer.start();
+    const away = await MissionTasksServer.queue(world, {
+      workspaceId: elsewhere,
+      ownerUserId: served.ownerId(),
+    });
+    const active = await MissionTasksServer.queue(world, {
+      workspaceId: here,
+      ownerUserId: served.ownerId(),
+    });
+
+    const first = await served.requestStop({ id: 'epicNode' });
+    const second = await served.requestStop({ id: 'epicNode' });
+
+    expect(MissionsHarness.stopOf(first).id).toBe(active.id);
+    expect(MissionsHarness.stopOf(second).id).toBe(away.id);
+  });
+
+  it('queues a stop for the active workspace’s session before touching one elsewhere', async () => {
+    const world = await MissionTasksServer.start();
+    const away = await MissionTasksServer.queue(world, {
+      workspaceId: elsewhere,
+      ownerUserId: served.ownerId(),
+    });
+    await served.keepStatus({});
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(MissionsHarness.stopOf(response).id).toBe(served.stops.all()[0]?.id);
+    await expect(
+      world.tasks.find({ workspaceId: elsewhere, taskId: away.id }),
+    ).resolves.toEqual(away);
+  });
+
+  it('leaves a colleague’s mission in another workspace alone', async () => {
+    const world = await MissionTasksServer.start();
+    const theirs = await MissionTasksServer.queue(world, {
+      workspaceId: elsewhere,
+      ownerUserId: taskIds.grace,
+    });
+
+    const response = await served.requestStop({ id: 'epicNode' });
 
     expect(response.statusCode).toBe(404);
-    expect(served.stops.all()).toEqual([]);
     await expect(
-      world.tasks.find({
-        workspaceId: foundingWorkspaceId,
-        taskId: mission.id,
-      }),
-    ).resolves.toEqual(mission);
+      world.tasks.find({ workspaceId: elsewhere, taskId: theirs.id }),
+    ).resolves.toEqual(theirs);
+  });
+});
+
+describe('POST /objectives/:id/mission/stop when the workspace’s mission is complete', () => {
+  it('stops the person’s own elsewhere when the workspace’s mission is complete', async () => {
+    const world = await MissionTasksServer.start();
+    const away = await MissionTasksServer.queue(world, {
+      workspaceId: elsewhere,
+      ownerUserId: served.ownerId(),
+    });
+    await served.keepStatus({ changes: { complete: true } });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response).id).toBe(away.id);
+  });
+
+  it('answers that the workspace’s mission is complete when the person has none elsewhere', async () => {
+    await MissionTasksServer.start();
+    await served.keepStatus({ changes: { complete: true } });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body).toMatchObject({ code: 'MISSION_COMPLETE' });
+    expect(served.stops.all()).toEqual([]);
   });
 });
 
@@ -111,11 +212,11 @@ describe.each([
     const taskId = '00000000-0000-4000-8000-0000000000aa';
     served = await MissionsHarness.start({
       missionTasks: {
-        stopForObjective: async () => ({
+        stopForObjective: async () => null,
+        stopOwnForObjective: async () => ({
           taskId,
           requestedAt: new Date('2026-03-01T10:00:00.000Z'),
         }),
-        stopInWorkspace: async () => null,
       },
     });
     await go();
@@ -127,79 +228,12 @@ describe.each([
   });
 });
 
-/** A mission Grace started on the tracked epic, and the stop routes over the task world that holds it. */
-class ColleaguesMission {
-  static async start(
-    changes: { workspaceId?: string; objectiveId?: string } = {},
-  ) {
-    const world = new InMemoryTaskWorld();
-    if (changes.workspaceId !== undefined) {
-      await world.moveBench({
-        benchId: taskIds.graceBench,
-        workspaceId: changes.workspaceId,
-      });
-    }
-    const { objectiveId = 'epicNode', ...placed } = changes;
-    const mission = await TaskQueueing.queue(world, {
-      kind: 'chat',
+describe('POST /objectives/:id/mission/stop on an epic of an initiative a colleague runs', () => {
+  it('stops a colleague’s mission on the initiative that covers the epic', async () => {
+    const world = await MissionTasksServer.start();
+    const theirs = await MissionTasksServer.queue(world, {
+      workspaceId: here,
       ownerUserId: taskIds.grace,
-      benchId: taskIds.graceBench,
-      mission: {
-        objectiveId,
-        scopeKind: 'epic',
-        scopeId: '662',
-        settings: {
-          trustedLogins: ['octocat'],
-          baseBranch: 'main',
-          ticketsInFlight: 1,
-        },
-      },
-      ...placed,
-    });
-    served = await MissionsHarness.start({
-      missionTasks: new StoredMissionRunControls({
-        tasks: world.tasks,
-        controls: world.missionRunControls,
-        chatTasks: world.chatTasks,
-        workspaces: world.workspaces,
-        announcements: new ThreadedTaskAnnouncements({
-          threads: world.threads,
-          changes: new ListenedTaskChanges(),
-        }),
-      }),
-    });
-    await served.trackObjectives({
-      provider: 'github',
-      epics: [
-        {
-          nodeId: 'epicNode',
-          url: 'https://github.com/example/widgets/issues/662',
-        },
-      ],
-    });
-    const stored = () =>
-      world.tasks.find({
-        workspaceId: mission.workspaceId,
-        taskId: mission.id,
-      });
-    return { mission, stored };
-  }
-}
-
-describe('POST /objectives/:id/mission/stop on a colleague’s mission', () => {
-  it('stops the workspace’s open mission, whoever started it', async () => {
-    const { mission, stored } = await ColleaguesMission.start();
-
-    const response = await served.requestStop({ id: 'epicNode' });
-
-    expect(response.statusCode).toBe(202);
-    expect(MissionsHarness.stopOf(response).id).toBe(mission.id);
-    await expect(stored()).resolves.toMatchObject({ state: 'cancelled' });
-    expect(served.stops.all()).toEqual([]);
-  });
-
-  it('stops it on the initiative that covers the epic asked about', async () => {
-    const { mission, stored } = await ColleaguesMission.start({
       objectiveId: 'roadmapNode',
     });
     await served.trackObjectives({
@@ -229,19 +263,10 @@ describe('POST /objectives/:id/mission/stop on a colleague’s mission', () => {
     const response = await served.requestStop({ id: 'epicNode' });
 
     expect(response.statusCode).toBe(202);
-    expect(MissionsHarness.stopOf(response).id).toBe(mission.id);
-    await expect(stored()).resolves.toMatchObject({ state: 'cancelled' });
+    expect(MissionsHarness.stopOf(response).id).toBe(theirs.id);
+    await expect(
+      world.tasks.find({ workspaceId: here, taskId: theirs.id }),
+    ).resolves.toMatchObject({ state: 'cancelled' });
     expect(served.stops.all()).toEqual([]);
-  });
-
-  it('leaves another workspace’s mission on the same objective id', async () => {
-    const { mission, stored } = await ColleaguesMission.start({
-      workspaceId: taskIds.otherWorkspace,
-    });
-
-    const response = await served.requestStop({ id: 'epicNode' });
-
-    expect(response.statusCode).toBe(404);
-    await expect(stored()).resolves.toEqual(mission);
   });
 });

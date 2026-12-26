@@ -76,19 +76,7 @@ describe('StoredMissionChats', () => {
     });
   });
 
-  it('names the token the starter chose to the starter alone', async () => {
-    const claudeTokenPinId = '00000000-0000-4000-8000-0000000000c1';
-    await Missions.start({ agentId, claudeTokenPinId });
-
-    await expect(chats.forObjective(asked)).resolves.toMatchObject({
-      claudeTokenId: claudeTokenPinId,
-    });
-    await expect(
-      chats.forObjective({ ...asked, readerUserId: taskIds.grace }),
-    ).resolves.toMatchObject({ claudeTokenId: null });
-  });
-
-  it('finds no mission for the same person in another workspace', async () => {
+  it('finds no mission in another workspace', async () => {
     await Missions.start({ agentId });
 
     await expect(
@@ -150,16 +138,28 @@ describe('StoredMissionChats with several missions or none', () => {
     await expect(chats.forObjective(asked)).resolves.toMatchObject(later);
   });
 
-  it('answers a colleague, and null for no mission or another objective', async () => {
+  it('answers null for no mission and for another objective', async () => {
     await expect(chats.forObjective(asked)).resolves.toBeNull();
 
-    const started = await Missions.start();
+    await Missions.start();
 
-    await expect(
-      chats.forObjective({ ...asked, readerUserId: taskIds.grace }),
-    ).resolves.toMatchObject(started);
     await expect(
       chats.forObjective({ ...asked, objectiveId: 'I_other' }),
     ).resolves.toBeNull();
+  });
+});
+
+describe('StoredMissionChats read by a colleague', () => {
+  const claudeTokenPinId = '00000000-0000-4000-8000-0000000000a9';
+
+  it('answers the workspace’s mission, with the token for its starter alone', async () => {
+    const started = await Missions.start({ claudeTokenPinId });
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+      claudeTokenId: claudeTokenPinId,
+    });
+    await expect(
+      chats.forObjective({ ...asked, readerUserId: taskIds.grace }),
+    ).resolves.toMatchObject({ ...started, claudeTokenId: null });
   });
 });

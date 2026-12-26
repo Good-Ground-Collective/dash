@@ -26,9 +26,8 @@ const kindOrder: readonly MissionNoteKind[] = [
 ];
 
 export interface MissionRecall {
-  /** The notes `ownerUserId`'s agents see for one mission in the workspace, as a `mission-memory`. An epic recalls its own notes of every kind and those of every open initiative it is placed in. An initiative recalls its own notes of every kind and the decisions and problems of every open epic placed in it. Replaced notes and fixed problems are left out, and a closed mission holds none. A mission Dash has no record of is open. Notes are ordered handoff, decision, problem, observation; within a kind the mission's own come first, newest first. */
+  /** The notes the workspace's agents see for one mission, as a `mission-memory`. An epic recalls its own notes of every kind and those of every open initiative it is placed in. An initiative recalls its own notes of every kind and the decisions and problems of every open epic placed in it. Replaced notes and fixed problems are left out, and a closed mission holds none. A mission Dash has no record of is open. Notes are ordered handoff, decision, problem, observation; within a kind the mission's own come first, newest first. */
   recall(props: {
-    ownerUserId: string;
     workspaceId: string;
     scope: MissionScopeKeyValue;
   }): Promise<MissionMemory>;
@@ -46,14 +45,13 @@ export class StoredMissionRecall implements MissionRecall {
   }
 
   async recall(props: {
-    ownerUserId: string;
     workspaceId: string;
     scope: MissionScopeKeyValue;
   }): Promise<MissionMemory> {
-    const { ownerUserId, scope } = props;
+    const { workspaceId, scope } = props;
     const placement = MissionPlacements.of({
       connections: await this.objectives.placementsFor({
-        workspaceId: props.workspaceId,
+        workspaceId,
       }),
       scope,
     });
@@ -63,7 +61,7 @@ export class StoredMissionRecall implements MissionRecall {
 
     const own = MissionPlacements.identity(scope);
     const current = await this.notes.currentFor({
-      ownerUserId,
+      workspaceId,
       scopes: [scope, ...placement.related],
     });
     const isOwn = (note: MissionNoteRecord) =>

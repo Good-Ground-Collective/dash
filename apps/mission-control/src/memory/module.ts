@@ -70,13 +70,13 @@ const memoryModulePropsSchema = z.object({
 
 /**
  * What a mission remembers: the decisions, problems, observations and handoffs agents write for an
- * epic or initiative, filed by owner and scope key. `notes` takes them in from the mailbox,
+ * epic or initiative, filed by workspace and scope key. `notes` takes them in from the mailbox,
  * refusing a note over 500 characters, a fourth observation for one ticket, and a `replaces` that
  * names no current note. Notes stay when the key that wrote them is deleted. `decisions` keeps
  * what the owner decided by answering a question. `resumes` records that a mission resumed over
- * a scope, which marks the notes received since as new. The owner reads, edits and deletes notes,
- * and marks them seen, at `/objectives/:id/notes`; every change is announced to the owner as
- * `mission.notes-changed`.
+ * a scope, which marks the notes received since as new. Members of the workspace read, edit and
+ * delete notes, and mark them seen for themselves, at `/objectives/:id/notes`; every change is
+ * announced to the workspace, and a sighting to its reader, as `mission.notes-changed`.
  * `GET /api/agents/:reporterName/missions/memory` answers a key with `heartbeat:write` the recall
  * set of one epic or initiative, which the bench keeps a copy of for its agents.
  */
@@ -110,7 +110,6 @@ export class MemoryModule implements HttpModule {
     });
     const missionMemoryRoutes = new MissionMemoryRoutes({
       authentication: props.authentication,
-      principals: props.principals,
       recall: new StoredMissionRecall({
         notes: props.notes,
         objectives: props.objectives,

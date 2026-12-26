@@ -1,7 +1,7 @@
 import { missionScopeKinds } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-/** Sent to the person whose key reported once a newer mission snapshot is stored, so an open Objective page reads it again. */
+/** Sent to the workspace of the reporting key once a newer mission snapshot is stored, so an open Objective page reads it again. */
 export const missionUpdatedEventType = 'mission.updated';
 
 export const missionUpdatedEventSchema = z.object({

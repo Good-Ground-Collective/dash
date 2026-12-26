@@ -12,7 +12,7 @@ class RowBuilder {
   static row(message: Row['message']): Row {
     return {
       id: '00000000-0000-4000-8000-000000000001',
-      ownerUserId: '00000000-0000-4000-8000-0000000000c0',
+      workspaceId: '00000000-0000-4000-8000-0000000000b1',
       reportedBy: 'desk-bench',
       repository: 'example/widgets',
       scopeKind: 'epic',

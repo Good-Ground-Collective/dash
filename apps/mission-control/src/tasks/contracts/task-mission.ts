@@ -13,7 +13,7 @@ const baseBranchSchema = z
   .max(255)
   .regex(/^[\w.][\w./+@-]*$/u, 'Not a branch name');
 
-/** How the owner asked a mission to run. */
+/** How a mission was asked to run. */
 export const missionSettingsSchema = z.object({
   trustedLogins: z
     .array(trustedLoginSchema)
@@ -54,7 +54,7 @@ export const missionRunControlFields = {
     .date()
     .nullable()
     .describe(
-      "When the owner asked a mission to pause, until the bench's next read of its messages takes the request, or `null` when none waits.",
+      "When a member asked a mission to pause, until the bench's next read of its messages takes the request, or `null` when none waits.",
     ),
   pausedAt: z
     .date()
@@ -64,13 +64,13 @@ export const missionRunControlFields = {
     .date()
     .nullable()
     .describe(
-      "When the owner asked a paused mission on a bench to resume, until the bench's next read of its messages takes the request, or `null` when none waits.",
+      "When a member asked a paused mission on a bench to resume, until the bench's next read of its messages takes the request, or `null` when none waits.",
     ),
   stopRequestedAt: z
     .date()
     .nullable()
     .describe(
-      'When the owner asked the mission to stop, or `null` when they have not.',
+      'When a member asked the mission to stop, or `null` when nobody has.',
     ),
   stopServedAt: z
     .date()

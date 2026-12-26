@@ -12,6 +12,10 @@ export const missionIds = {
   deskBench: '00000000-0000-4000-8000-0000000000d1',
   spareBench: '00000000-0000-4000-8000-0000000000d2',
   graceBench: '00000000-0000-4000-8000-0000000000d3',
+  /** A workspace other than the founding one. */
+  otherWorkspace: '00000000-0000-4000-8000-0000000000b1',
+  /** A bench of Grace's in the other workspace. */
+  elsewhereBench: '00000000-0000-4000-8000-0000000000d4',
 } as const;
 
 /** Builds the `mission.status` envelopes the mission tests share. */
@@ -35,6 +39,7 @@ export class MissionStatusFixtures {
       sessionId?: string;
       scopeKind?: 'epic' | 'initiative';
       title?: string;
+      complete?: boolean;
     } = {},
   ): MissionStatus {
     const scopeId = changes.scopeId ?? '662';
@@ -61,7 +66,7 @@ export class MissionStatusFixtures {
             title: changes.title ?? 'Mission Control',
           },
           epicInFlight: scopeId,
-          complete: false,
+          complete: changes.complete ?? false,
           next: ['start'],
           counts: {
             startable: 1,

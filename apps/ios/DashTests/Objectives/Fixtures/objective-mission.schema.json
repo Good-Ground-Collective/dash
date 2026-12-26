@@ -1534,7 +1534,7 @@
                 },
                 { "type": "null" }
               ],
-              "description": "When the mission was asked to stop, or null."
+              "description": "When a member asked the mission to stop, or null."
             },
             "taskId": {
               "description": "The task, which the pause, resume and stop routes take.",
@@ -1585,7 +1585,7 @@
         },
         { "type": "null" }
       ],
-      "description": "The person’s unended mission task on the objective, else the one that ended last, or null when they have started none. It is answered whether or not a snapshot is. When `mission.coveredBy` is set and the objective has no unended mission task of its own, it is the initiative’s, when there is one."
+      "description": "The workspace’s unended mission task on the objective, whoever started it, else the one that ended last, or null when none was started. It is answered whether or not a snapshot is. When `mission.coveredBy` is set and the objective has no unended mission task of its own, it is the initiative’s, when there is one."
     }
   },
   "required": ["mission", "missionChat"],

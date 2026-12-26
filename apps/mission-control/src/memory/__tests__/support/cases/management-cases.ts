@@ -9,25 +9,26 @@ import {
   noteIds,
 } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 import { ObjectiveNoteViews } from '#src/memory/services/objective-notes/objective-note-views.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const key = {
-  ownerUserId: noteIds.ada,
+  workspaceId: foundingWorkspaceId,
   repository: 'example/widgets',
   scopeKind: 'epic',
   scopeId: '979',
 } as const;
 
-/** What the owner's reading, editing and deleting of notes does. */
+/** What a member's reading, editing and deleting of notes does. */
 export class ManagementCases {
   static define(subject: MissionNoteRepositorySubject): void {
     ManagementCases.stampsReceivedAt(subject);
     ManagementCases.stampsFromOneClock(subject);
     ManagementCases.listsReplacedAndFixed(subject);
     ManagementCases.editsKeepingAuthor(subject);
-    ManagementCases.refusesEditOfAnotherOwnersNote(subject);
+    ManagementCases.refusesEditOfAnotherWorkspacesNote(subject);
     ManagementCases.deleteBringsBackReplaced(subject);
     ManagementCases.deleteHandsOverToLaterNote(subject);
-    ManagementCases.refusesDeleteOfAnotherOwnersNote(subject);
+    ManagementCases.refusesDeleteOfAnotherWorkspacesNote(subject);
   }
 
   private static stampsReceivedAt(subject: MissionNoteRepositorySubject): void {
@@ -56,7 +57,7 @@ export class ManagementCases {
         );
         const found = await subject
           .repository()
-          .find({ ownerUserId: noteIds.ada, id: draft.id });
+          .find({ workspaceId: foundingWorkspaceId, id: draft.id });
         expect(found?.receivedAt).toEqual(stored.note.receivedAt);
       },
     );
@@ -93,7 +94,7 @@ export class ManagementCases {
           for (const id of [second.id, fromQuestion.id]) {
             const record = await subject
               .repository()
-              .find({ ownerUserId: noteIds.ada, id });
+              .find({ workspaceId: foundingWorkspaceId, id });
             if (record === null) {
               throw new Error('The note was not stored');
             }
@@ -161,7 +162,7 @@ export class ManagementCases {
         const editedAt = new Date('2026-12-06T08:00:00Z');
 
         const edited = await subject.repository().edit({
-          ownerUserId: noteIds.ada,
+          workspaceId: foundingWorkspaceId,
           id: draft.id,
           fields: { choice: 'On disk' },
           editedAt,
@@ -178,24 +179,24 @@ export class ManagementCases {
         expect(
           await subject
             .repository()
-            .find({ ownerUserId: noteIds.ada, id: draft.id }),
+            .find({ workspaceId: foundingWorkspaceId, id: draft.id }),
         ).toMatchObject({ editedAt, fields: { choice: 'On disk' } });
       },
     );
   }
 
-  private static refusesEditOfAnotherOwnersNote(
+  private static refusesEditOfAnotherWorkspacesNote(
     subject: MissionNoteRepositorySubject,
   ): void {
     MissionNoteCaseSuite.case(
-      'edit answers null for a note of another owner',
+      'edit answers null for a note of another workspace',
       subject,
       async () => {
         const draft = MissionNoteFixtures.draft('decision');
         await subject.repository().store(draft);
 
         const edited = await subject.repository().edit({
-          ownerUserId: noteIds.grace,
+          workspaceId: noteIds.otherWorkspace,
           id: draft.id,
           fields: { choice: 'On disk' },
           editedAt: new Date(),
@@ -205,7 +206,7 @@ export class ManagementCases {
         expect(
           await subject
             .repository()
-            .find({ ownerUserId: noteIds.ada, id: draft.id }),
+            .find({ workspaceId: foundingWorkspaceId, id: draft.id }),
         ).toMatchObject({ editedAt: null, fields: { choice: 'In memory' } });
       },
     );
@@ -225,7 +226,7 @@ export class ManagementCases {
 
         const deleted = await subject
           .repository()
-          .delete({ ownerUserId: noteIds.ada, id: later.id });
+          .delete({ workspaceId: foundingWorkspaceId, id: later.id });
 
         expect(deleted).toBe(true);
         const listed = await subject.repository().listNewestFirst(key);
@@ -252,7 +253,7 @@ export class ManagementCases {
 
         await subject
           .repository()
-          .delete({ ownerUserId: noteIds.ada, id: second.id });
+          .delete({ workspaceId: foundingWorkspaceId, id: second.id });
 
         const listed = await subject.repository().listNewestFirst(key);
         expect(
@@ -267,11 +268,11 @@ export class ManagementCases {
     );
   }
 
-  private static refusesDeleteOfAnotherOwnersNote(
+  private static refusesDeleteOfAnotherWorkspacesNote(
     subject: MissionNoteRepositorySubject,
   ): void {
     MissionNoteCaseSuite.case(
-      'delete answers false for a note of another owner',
+      'delete answers false for a note of another workspace',
       subject,
       async () => {
         const draft = MissionNoteFixtures.draft('observation');
@@ -279,7 +280,7 @@ export class ManagementCases {
 
         const deleted = await subject
           .repository()
-          .delete({ ownerUserId: noteIds.grace, id: draft.id });
+          .delete({ workspaceId: noteIds.otherWorkspace, id: draft.id });
 
         expect(deleted).toBe(false);
         expect(await subject.repository().listNewestFirst(key)).toHaveLength(1);

@@ -6,17 +6,17 @@ import {
   bench,
   otherBench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { WorkspaceSwitch } from '#src/auth/__tests__/support/workspaces/workspace-switch.ts';
 import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: QuestionsHarness;
-let adaId: string;
 let graceKey: string;
 
 beforeEach(async () => {
   served = await QuestionsHarness.start();
   await served.useBenchKey(bench);
-  adaId = served.accounts.personIdOf({ email: 'ada@example.com' });
   const graceCookie = await served.accounts.signIn({
     email: 'grace@example.com',
   });
@@ -42,7 +42,7 @@ describe('POST /api/agents/:reporterName/mailbox storing mission notes', () => {
     });
     expect(
       await served.missionNotes.listForScope({
-        ownerUserId: adaId,
+        workspaceId: foundingWorkspaceId,
         repository: 'example/widgets',
         scopeKind: 'epic',
         scopeId: '979',
@@ -79,7 +79,10 @@ describe('POST /api/agents/:reporterName/mailbox storing mission notes', () => {
     await served.deliverAsBench([earlier, later]);
 
     expect(
-      await served.missionNotes.find({ ownerUserId: adaId, id: earlier.id }),
+      await served.missionNotes.find({
+        workspaceId: foundingWorkspaceId,
+        id: earlier.id,
+      }),
     ).toMatchObject({ replacedBy: later.id });
   });
 });
@@ -142,8 +145,8 @@ describe('POST /api/agents/:reporterName/mailbox refusing a replaces', () => {
   });
 });
 
-describe('POST /api/agents/:reporterName/mailbox mission notes of other owners', () => {
-  it('answers a note id another owner stored as id-in-use and keeps the first note', async () => {
+describe('POST /api/agents/:reporterName/mailbox mission notes of colleagues and other workspaces', () => {
+  it('answers a note a colleague’s key already stored as a duplicate', async () => {
     const note = MissionNoteFixtures.observation();
     await served.deliverAsBench([note]);
 
@@ -153,8 +156,53 @@ describe('POST /api/agents/:reporterName/mailbox mission notes of other owners',
       messages: [note],
     });
 
+    expect(response.body).toEqual({
+      results: [{ outcome: 'duplicate', noteId: note.id }],
+    });
+    expect(served.missionNotes.size()).toBe(1);
+  });
+
+  it('answers a note id another workspace stored as id-in-use and keeps the first note', async () => {
+    const note = MissionNoteFixtures.observation();
+    const linusCookie = await served.accounts.signIn({
+      email: 'linus@example.com',
+    });
+    await WorkspaceSwitch.toNew({
+      accounts: served.accounts,
+      userId: served.accounts.personIdOf({ email: 'linus@example.com' }),
+      cookie: linusCookie,
+    });
+    const elsewhere = await served.accounts.createAccount({
+      cookie: linusCookie,
+      account: {
+        kind: 'bench',
+        name: 'Elsewhere',
+        description: 'A desk in another workspace',
+        benchId: 'elsewhere',
+        scopes: ['heartbeat:write'],
+      },
+    });
+    await served.deliverAsBench([note]);
+
+    const response = await served.deliver({
+      reporterName: 'seth-laptop',
+      authorization: `Bearer ${elsewhere.apiKey.secret}`,
+      messages: [note],
+    });
+
     expect(response.body).toMatchObject({
-      results: [{ outcome: 'invalid', reason: 'id-in-use' }],
+      results: [
+        {
+          outcome: 'invalid',
+          reason: 'id-in-use',
+          issues: [
+            {
+              path: 'id',
+              message: 'Another workspace already stored a note with this id.',
+            },
+          ],
+        },
+      ],
     });
     expect(served.missionNotes.size()).toBe(1);
   });

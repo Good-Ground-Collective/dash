@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
 import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
 
-/** The chat running, or that last ran, a mission on an objective. */
+/** The chat running, or that last ran, a mission the workspace started on an objective. */
 export const missionChatSchema = missionSettingsSchema.extend({
   threadId: z.uuid().describe('The chat’s thread, which `/tasks/:id` opens.'),
   taskId: z
@@ -44,15 +44,16 @@ export const missionChatSchema = missionSettingsSchema.extend({
   stopRequestedAt: z.iso
     .datetime({ offset: true })
     .nullable()
-    .describe('When the mission was asked to stop, or null.'),
+    .describe('When a member asked the mission to stop, or null.'),
 });
 
 export type MissionChat = z.infer<typeof missionChatSchema>;
 
 export interface MissionChats {
   /**
-   * The workspace's unended mission on the objective with tracker node id `objectiveId`, the
-   * reader's own first when there are several, else the one that ended last, else `null`.
+   * The workspace's unended mission on the objective with tracker node id `objectiveId`, else the
+   * one that ended last, else `null`, whoever started it. `claudeTokenId` is null unless
+   * `readerUserId` started it.
    */
   forObjective(props: {
     readerUserId: string;

@@ -5,6 +5,7 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 let controls: StoredMissionRunControls;
@@ -28,7 +29,7 @@ afterEach(() => {
 });
 
 const benchId = taskIds.deskBench;
-const stop = { userId: taskIds.ada, objectiveId: 'I_epic' };
+const stop = { workspaceId: foundingWorkspaceId, objectiveId: 'I_epic' };
 
 describe('StoredMissionRunControls stopForObjective', () => {
   it('cancels a queued mission and announces it once', async () => {
@@ -64,6 +65,30 @@ describe('StoredMissionRunControls stopForObjective', () => {
   it('answers null for an objective with no open mission', async () => {
     await expect(controls.stopForObjective(stop)).resolves.toBeNull();
     expect(services.heard.changes).toHaveLength(0);
+  });
+});
+
+describe('StoredMissionRunControls stopOwnForObjective', () => {
+  const own = { userId: taskIds.ada, objectiveId: 'I_epic' };
+
+  it('stops the person’s mission in whichever workspace it is', async () => {
+    const task = await MissionRunFixtures.queued(services.world);
+
+    await expect(controls.stopOwnForObjective(own)).resolves.toMatchObject({
+      taskId: task.id,
+    });
+  });
+
+  it('leaves a colleague’s mission alone', async () => {
+    const task = await MissionRunFixtures.queued(services.world);
+
+    await expect(
+      controls.stopOwnForObjective({ ...own, userId: taskIds.grace }),
+    ).resolves.toBeNull();
+
+    expect(await services.stored(task.id)).toMatchObject({
+      stopRequestedAt: null,
+    });
   });
 });
 

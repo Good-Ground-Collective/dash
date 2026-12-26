@@ -159,14 +159,14 @@ export class MissionsHarness {
     });
   }
 
-  /** Keeps a snapshot as `ownerUserId`, by default the signed-in owner, would have reported it. */
+  /** Keeps a snapshot as a key of `workspaceId`, by default the founding workspace, would have reported it. */
   async keepStatus(props: {
     changes?: Parameters<typeof MissionStatusFixtures.message>[0];
-    ownerUserId?: string;
+    workspaceId?: string;
   }): Promise<MissionStatus> {
     const message = MissionStatusFixtures.message(props.changes);
     await this.statuses.upsert({
-      ownerUserId: props.ownerUserId ?? this.ownerId(),
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
       principalId: missionIds.deskBench,
       message,
     });

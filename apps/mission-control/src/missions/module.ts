@@ -3,10 +3,6 @@ import { z } from 'zod';
 
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
-import {
-  DrizzleServicePrincipalRepository,
-  type ServicePrincipalRepository,
-} from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MemoryModule } from '#src/memory/module.ts';
@@ -46,7 +42,6 @@ const missionsModulePropsSchema = z.object({
   resumes: z.custom<MemoryModule['resumes']>(),
   stops: z.custom<MissionStopRepository>(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
   missionTasks: z.custom<MissionTaskStops>(),
   missionChats: z.custom<MissionChats>(),
@@ -54,15 +49,16 @@ const missionsModulePropsSchema = z.object({
 
 /**
  * Where missions stand: `POST /api/agents/:reporterName/missions` takes the `mission.status`
- * snapshot a forwarder carries from an orchestrating session, keeps the newest one per owner,
- * repository and scope, and announces `mission.updated` to the owner when it changes. A report from
+ * snapshot a forwarder carries from an orchestrating session, keeps the newest one per workspace,
+ * repository and scope, and announces `mission.updated` to that workspace when it changes. A report from
  * another session than the kept one's also records a resume of its scope.
- * `GET /objectives/:id/mission` reads the person's latest snapshot over one of their active
- * workspace's objectives, an epic with none getting its initiative's, beside the chat of the
- * workspace's mission task on it, and `POST /objectives/:id/mission/stop` queues an `agent.stop`
- * for its session, which the forwarder of the key that reported the mission collects from `GET
- * /api/agents/:reporterName/mailbox/stops` and acknowledges. When the person has an open mission
- * task for the objective, or their workspace does, that route stops the task instead.
+ * `GET /objectives/:id/mission` reads the active workspace's latest snapshot over one of its
+ * objectives, an epic with none getting its initiative's, beside the chat of the workspace's
+ * mission task on it, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its
+ * session, which the forwarder of the key that reported the mission collects from `GET
+ * /api/agents/:reporterName/mailbox/stops` and acknowledges. When the workspace has an open mission
+ * task for the objective, that route stops the task instead, and a person can always stop their
+ * own.
  */
 export class MissionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -74,7 +70,6 @@ export class MissionsModule implements HttpModule {
       ingest: new PublishingMissionReportIngest({
         statuses: props.statuses,
         resumes: props.resumes,
-        principals: props.principals,
         liveEvents: props.liveEvents,
       }),
     });
@@ -134,7 +129,6 @@ export class MissionsModule implements HttpModule {
       resumes: props.memory.resumes,
       stops: new DrizzleMissionStopRepository({ database }),
       objectives: new DrizzleObjectiveRecordReader({ database }),
-      principals: new DrizzleServicePrincipalRepository({ database }),
       liveEvents: props.liveEvents,
       missionTasks: props.missionTasks,
       missionChats: props.missionChats,

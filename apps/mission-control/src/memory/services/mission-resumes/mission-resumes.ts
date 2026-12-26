@@ -12,8 +12,8 @@ const markedMissionResumesPropsSchema = z.object({
 });
 
 export interface MissionResumes {
-  /** Records that the mission resumed over the scope of `message` for `ownerUserId`, which marks the notes received since as new. Nothing is recorded for a scope that names no valid key. A failure to record it is logged and never thrown. */
-  record(props: { ownerUserId: string; message: MissionStatus }): Promise<void>;
+  /** Records that the mission of `workspaceId` resumed over the scope of `message`, which marks the notes received since as new. Nothing is recorded for a scope that names no valid key. A failure to record it is logged and never thrown. */
+  record(props: { workspaceId: string; message: MissionStatus }): Promise<void>;
 }
 
 /** Keeps the resumes of missions in the marks of their scopes. */
@@ -25,7 +25,7 @@ export class MarkedMissionResumes implements MissionResumes {
   }
 
   async record(props: {
-    ownerUserId: string;
+    workspaceId: string;
     message: MissionStatus;
   }): Promise<void> {
     const { payload } = props.message;
@@ -41,7 +41,7 @@ export class MarkedMissionResumes implements MissionResumes {
     try {
       await this.marks.recordResume({
         key: {
-          ownerUserId: props.ownerUserId,
+          workspaceId: props.workspaceId,
           repository: scope.repository,
           scopeKind: scope.kind,
           scopeId: scope.id,

@@ -27,11 +27,11 @@ const objectiveNoteRoutesPropsSchema = z.object({
 });
 
 /**
- * A signed-in person's notes on one of their active workspace's objectives: `GET /objectives/:id/notes` lists them,
+ * The notes of one of a signed-in person's active workspace's objectives: `GET /objectives/:id/notes` lists them,
  * `PATCH` and `DELETE /objectives/:id/notes/:noteId` change and remove one, and
  * `POST /objectives/:id/notes/seen` records that the person has seen the notes read at the
  * `readAt` the listing gave. Writes come from a Dash web origin only. Every address answers 401
- * without a session and 404 for an objective the workspace has not got and a note that is not the person's.
+ * without a session and 404 for an objective the workspace has not got and a note that is not the workspace's.
  */
 export class ObjectiveNoteRoutes {
   private readonly members: SignedInMember;

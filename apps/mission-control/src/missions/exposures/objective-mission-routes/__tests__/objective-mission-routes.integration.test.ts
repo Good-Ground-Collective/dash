@@ -81,9 +81,9 @@ describe('GET /objectives/:id/mission no snapshot', () => {
     });
   });
 
-  it('answers null for a snapshot another person owns', async () => {
+  it('answers null for another workspace’s snapshot', async () => {
     await served.trackObjectives({ provider: 'github', epics: [widgetsEpic] });
-    await served.keepStatus({ ownerUserId: missionIds.grace });
+    await served.keepStatus({ workspaceId: otherWorkspaceId });
 
     const response = await served.objectiveMission({ id: 'epicNode' });
 

@@ -18,7 +18,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 const key: MissionNoteKey = {
-  ownerUserId: noteIds.ada,
+  workspaceId: foundingWorkspaceId,
   repository: 'example/widgets',
   scopeKind: 'epic',
   scopeId: '979',
@@ -56,6 +56,10 @@ const listing = {
 
 const ada = {
   notes: async () => (await service.list(listing)).notes,
+};
+const grace = {
+  notes: async () =>
+    (await service.list({ ...listing, userId: noteIds.grace })).notes,
 };
 
 describe('StoredObjectiveNotes marking notes new', () => {
@@ -135,14 +139,22 @@ describe('StoredObjectiveNotes marking notes new at the edges', () => {
     await marks.recordResume({ key, at: resumedAt });
     vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
     await notes.store(MissionNoteFixtures.draft('decision'));
-    await marks.recordSeen({ key, at: new Date('2026-12-05T10:30:00Z') });
+    await marks.recordSeen({
+      key,
+      ownerUserId: noteIds.ada,
+      at: new Date('2026-12-05T10:30:00Z'),
+    });
 
     expect(await ada.notes()).toMatchObject([{ isNew: false }]);
   });
 
   it('a note delivered late, after the owner last saw the notes, is new again', async () => {
     await marks.recordResume({ key, at: resumedAt });
-    await marks.recordSeen({ key, at: new Date('2026-12-05T11:00:00Z') });
+    await marks.recordSeen({
+      key,
+      ownerUserId: noteIds.ada,
+      at: new Date('2026-12-05T11:00:00Z'),
+    });
     vi.setSystemTime(new Date('2026-12-05T11:30:00Z'));
     await notes.store(
       MissionNoteFixtures.draft('decision', {
@@ -219,6 +231,18 @@ describe('StoredObjectiveNotes marking notes seen by read time', () => {
     await notes.store(MissionNoteFixtures.draft('decision'));
 
     expect(await ada.notes()).toMatchObject([{ isNew: true }]);
+  });
+});
+
+describe('StoredObjectiveNotes marks of two members', () => {
+  it('shares the resume and keeps what each has seen to themselves', async () => {
+    await marks.recordResume({ key, at: resumedAt });
+    await notes.store(MissionNoteFixtures.draft('decision'));
+
+    await service.markSeen({ ...listing, readAt: new Date() });
+
+    expect(await ada.notes()).toMatchObject([{ isNew: false }]);
+    expect(await grace.notes()).toMatchObject([{ isNew: true }]);
   });
 });
 

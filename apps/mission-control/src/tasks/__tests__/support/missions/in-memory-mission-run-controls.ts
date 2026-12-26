@@ -25,33 +25,27 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
   }
 
   async openForObjective(props: {
-    ownerUserId: string;
+    workspaceId: string;
     objectiveId: string;
   }): Promise<Task | null> {
-    const found = [...this.stored.values()].find(
-      (task) =>
-        task.ownerUserId === props.ownerUserId &&
-        task.mission?.objectiveId === props.objectiveId &&
-        InMemoryMissionRunControls.isOpen(task),
+    const [found] = this.openOn(props.objectiveId).filter(
+      (task) => task.workspaceId === props.workspaceId,
     );
     return found === undefined ? null : structuredClone(found);
   }
 
-  async openInWorkspace(props: {
-    workspaceId: string;
+  async openStartedByForObjective(props: {
+    ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
-    const [latest] = [...this.stored.values()]
-      .filter(
-        (task) =>
-          task.workspaceId === props.workspaceId &&
-          task.mission?.objectiveId === props.objectiveId &&
-          InMemoryMissionRunControls.isOpen(task),
-      )
-      .sort(
-        (left, right) => right.queuedAt.getTime() - left.queuedAt.getTime(),
+    const [found] = this.openOn(props.objectiveId)
+      .filter((task) => task.ownerUserId === props.ownerUserId)
+      .toSorted(
+        (left, right) =>
+          right.queuedAt.getTime() - left.queuedAt.getTime() ||
+          left.id.localeCompare(right.id),
       );
-    return latest === undefined ? null : structuredClone(latest);
+    return found === undefined ? null : structuredClone(found);
   }
 
   async allOpen(): Promise<Task[]> {
@@ -118,6 +112,14 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
       return control !== null;
     });
     return task === null || control === null ? null : { control, task };
+  }
+
+  private openOn(objectiveId: string): Task[] {
+    return [...this.stored.values()].filter(
+      (task) =>
+        task.mission?.objectiveId === objectiveId &&
+        InMemoryMissionRunControls.isOpen(task),
+    );
   }
 
   private writeInWorkspace(
