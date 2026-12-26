@@ -30,6 +30,14 @@ const graceId = '33333333-3333-4333-8333-333333333333';
 const workspacePath =
   /^\/api\/workspaces\/([^/]+)(?:\/(members|leave)(?:\/([^/]+))?)?$/u;
 
+export const workspaceMembersStubPropsSchema = z.object({
+  memberships: z.custom<StubOwnMemberships>(),
+  account: z.custom<() => StubPerson | null>(
+    (value) => value instanceof Function,
+  ),
+  stale: z.custom<() => boolean>((value) => value instanceof Function),
+});
+
 /**
  * Stands in for `/api/workspaces/:id`: rename, delete, its members and leaving. Besides the
  * person, each workspace holds Grace Hopper. It refuses with the codes Mission Control does,
@@ -42,14 +50,12 @@ export class WorkspaceMembersStub {
   private readonly stale: () => boolean;
   private others = new Map<string, StubMember[]>();
 
-  constructor(props: {
-    memberships: StubOwnMemberships;
-    account: () => StubPerson | null;
-    stale: () => boolean;
-  }) {
-    this.memberships = props.memberships;
-    this.account = props.account;
-    this.stale = props.stale;
+  constructor(props: z.input<typeof workspaceMembersStubPropsSchema>) {
+    const { memberships, account, stale } =
+      workspaceMembersStubPropsSchema.parse(props);
+    this.memberships = memberships;
+    this.account = account;
+    this.stale = stale;
     this.reset('member');
   }
 

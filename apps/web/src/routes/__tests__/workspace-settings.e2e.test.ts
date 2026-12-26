@@ -258,6 +258,15 @@ test('on a phone the controls are tall enough and nothing scrolls sideways', asy
   await TapTargets.expectTallEnough(
     page.getByRole('button', { name: 'Rename' }),
   );
+  const remove = page.getByRole('button', { name: 'Delete workspace' });
+  await TapTargets.expectTallEnough(remove);
+  const card = await page.getByRole('region', { name: 'Name' }).boundingBox();
+  const button = await remove.boundingBox();
+  expect((button?.x ?? 0) + (button?.width ?? 0)).toBeCloseTo(
+    (card?.x ?? 0) + (card?.width ?? 0),
+    0,
+  );
+  expect(button?.y).toBeGreaterThan((card?.y ?? 0) + (card?.height ?? 0));
   expect(await ShellParts.scrollsSideways(page)).toBe(false);
 
   await pages.open(members);

@@ -22,8 +22,9 @@
   const management = getConnectionManagement();
 
   let accounts = $state<ConnectableAccount[]>([]);
-  /** Whether Dash has no GitHub account of the person's to offer them to link. */
+  /** Whether Dash holds no usable GitHub grant for the person, so they have an account to link. */
   let unlinked = $state(false);
+  let loadError = $state<string | null>(null);
   let addAccountUrl = $state<string | null>(null);
   let result = $state<ConnectResult | null>(null);
 
@@ -49,7 +50,8 @@
       returnTo: githubConnectionsSection.href,
     });
     void flow.load().then((loaded) => {
-      unlinked = loaded.state === 'authorize' || loaded.state === 'failed';
+      unlinked = loaded.state === 'authorize';
+      if (loaded.state === 'failed') loadError = loaded.error;
       if (loaded.state !== 'linked') return;
       accounts = loaded.accounts;
       addAccountUrl = loaded.addAccountUrl;
@@ -123,6 +125,8 @@
     <div class="actions">
       <a class="auth-button" href={connectGithubPath}>Connect GitHub</a>
     </div>
+  {:else if loadError !== null}
+    <p class="auth-error" role="alert">{loadError}</p>
   {/if}
 
   <GithubGuestsSection

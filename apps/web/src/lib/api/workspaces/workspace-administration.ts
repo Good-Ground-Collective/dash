@@ -82,7 +82,7 @@ export class HttpWorkspaceAdministration implements WorkspaceAdministration {
   }
 
   async delete(props: { workspaceId: string }): Promise<void> {
-    await this.sendForNothing({
+    await this.sendExpectingNoContent({
       path: this.path(props.workspaceId),
       method: 'DELETE',
     });
@@ -123,14 +123,14 @@ export class HttpWorkspaceAdministration implements WorkspaceAdministration {
     workspaceId: string;
     userId: string;
   }): Promise<void> {
-    await this.sendForNothing({
+    await this.sendExpectingNoContent({
       path: this.memberPath(props),
       method: 'DELETE',
     });
   }
 
   async leave(props: { workspaceId: string }): Promise<void> {
-    await this.sendForNothing({
+    await this.sendExpectingNoContent({
       path: `${this.path(props.workspaceId)}/leave`,
       method: 'POST',
     });
@@ -162,7 +162,7 @@ export class HttpWorkspaceAdministration implements WorkspaceAdministration {
     return this.fetcher(this.endpoint.url(props.path), init);
   }
 
-  private async sendForNothing(props: {
+  private async sendExpectingNoContent(props: {
     path: string;
     method: 'POST' | 'DELETE';
   }): Promise<void> {

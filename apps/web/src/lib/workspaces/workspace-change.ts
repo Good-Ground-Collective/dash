@@ -2,21 +2,11 @@ import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type { WorkspaceAdministration } from '#lib/api/workspaces/workspace-administration.ts';
 import type { WorkspaceRole } from '#lib/api/workspaces/workspace-invite-contracts.ts';
+import type { WorkspaceChangeOutcome } from '#lib/workspaces/workspace-change-outcome.ts';
 
 export const settingsWorkspaceChangePropsSchema = z.object({
   workspaces: z.custom<Omit<WorkspaceAdministration, 'create' | 'members'>>(),
 });
-
-/**
- * What a change to the active workspace came to. `stale` means the page no longer shows what
- * Mission Control holds, such as after the person's role changed, so it loads again. `not-fresh`
- * means the person must confirm with a passkey first.
- */
-export type WorkspaceChangeOutcome =
-  | { kind: 'done' }
-  | { kind: 'not-fresh' }
-  | { kind: 'stale'; message: string | null }
-  | { kind: 'failed'; message: string };
 
 /** Renaming and deleting a workspace, and changing who is in it. */
 export interface WorkspaceChange {

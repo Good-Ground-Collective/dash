@@ -1,17 +1,12 @@
 import { z } from 'zod';
 import type { WorkspaceAdministration } from '#lib/api/workspaces/workspace-administration.ts';
 import type { Workspaces } from '#lib/api/workspaces/workspaces.ts';
+import type { WorkspaceCreationOutcome } from '#lib/workspaces/workspace-creation-outcome.ts';
 
 export const newWorkspaceCreationPropsSchema = z.object({
   administration: z.custom<Pick<WorkspaceAdministration, 'create'>>(),
   workspaces: z.custom<Pick<Workspaces, 'switchTo'>>(),
 });
-
-/** `unswitched` means the workspace exists but the person still acts where they did. */
-export type WorkspaceCreationOutcome =
-  | { kind: 'switched' }
-  | { kind: 'unswitched'; workspaceId: string }
-  | { kind: 'failed' };
 
 /** Creating a workspace and moving the person into it. */
 export interface WorkspaceCreation {

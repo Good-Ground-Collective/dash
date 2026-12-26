@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   BenchMeasurements,
   hour,
@@ -18,7 +19,19 @@ interface StubFrame {
 }
 
 const reportNames = ['busy', 'harness-upgrade', 'refresh'] as const;
-const scenarioNames = ['seeded', 'empty', 'unreadable'] as const;
+const scenarioNames = [
+  'seeded',
+  'empty',
+  'unreadable',
+  'no-active-workspace',
+] as const;
+const benchesPath = /^\/api\/benches(\/|$)/u;
+
+export const benchReportsStubPropsSchema = z.object({
+  publish: z.custom<(frame: StubFrame) => void>(
+    (value) => value instanceof Function,
+  ),
+});
 
 /**
  * What benches report, as Mission Control's `GET /api/benches` and `GET /api/benches/:benchId/metrics`
@@ -27,20 +40,23 @@ const scenarioNames = ['seeded', 'empty', 'unreadable'] as const;
  * /api/benches/__stub/report?name=` makes `studio-mac` busy (`busy`), brings `linux-box` back with
  * a newer harness (`harness-upgrade`) or sends `studio-mac` again as it was (`refresh`), each as a
  * `bench.updated` event. `POST /api/benches/__stub/scenario?name=` sets the benches to `seeded`, `empty`
- * (none paired) or `unreadable` (listing them fails) without any event.
+ * (none paired), `unreadable` (listing them fails) or `no-active-workspace` (every `/api/benches` read
+ * answers 409 `NO_ACTIVE_WORKSPACE`, those `BenchesStub` answers included) without any event.
  */
 export class BenchReportsStub {
   private benches = BenchReportingSeed.benches();
   private unreadable = false;
+  private withoutWorkspace = false;
   private readonly publish: (frame: StubFrame) => void;
 
-  constructor(props: { publish: (frame: StubFrame) => void }) {
-    this.publish = props.publish;
+  constructor(props: z.input<typeof benchReportsStubPropsSchema>) {
+    this.publish = benchReportsStubPropsSchema.parse(props).publish;
   }
 
   reset(): void {
     this.benches = BenchReportingSeed.benches();
     this.unreadable = false;
+    this.withoutWorkspace = false;
   }
 
   /** `null` when the request is none of this stub's routes. */
@@ -62,6 +78,15 @@ export class BenchReportsStub {
       props.pathname === '/api/benches/__stub/scenario'
     ) {
       return this.setScenario(props.query.get('name'));
+    }
+
+    if (
+      this.withoutWorkspace &&
+      props.signedIn &&
+      props.method === 'GET' &&
+      benchesPath.test(props.pathname)
+    ) {
+      return { status: 409, body: { code: 'NO_ACTIVE_WORKSPACE' } };
     }
 
     const metricsOf = /^\/api\/benches\/([^/]+)\/metrics$/u.exec(
@@ -117,6 +142,7 @@ export class BenchReportsStub {
 
     this.benches = scenario === 'empty' ? [] : BenchReportingSeed.benches();
     this.unreadable = scenario === 'unreadable';
+    this.withoutWorkspace = scenario === 'no-active-workspace';
     return { status: 200, body: { scenario } };
   }
 

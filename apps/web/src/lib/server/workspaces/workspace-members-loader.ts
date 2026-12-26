@@ -4,11 +4,11 @@ import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpWorkspaceAdministration } from '#lib/api/workspaces/workspace-administration.ts';
 import { myWorkspacesSchema } from '#lib/api/workspaces/workspace-contracts.ts';
-import type { WorkspaceMember } from '#lib/api/workspaces/workspace-member-contracts.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
+import type { WorkspaceMembersState } from '#lib/workspaces/workspace-members-state.ts';
 
 export const workspaceMembersLoaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -17,11 +17,6 @@ export const workspaceMembersLoaderPropsSchema = z.object({
 export type WorkspaceMembersLoaderProps = z.input<
   typeof workspaceMembersLoaderPropsSchema
 >;
-
-export type WorkspaceMembersState =
-  | { status: 'loaded'; members: WorkspaceMember[] }
-  | { status: 'no-active-workspace' }
-  | { status: 'unavailable' };
 
 const shellWorkspacesSchema = shellDataSchema.extend({
   workspaces: myWorkspacesSchema.nullable(),

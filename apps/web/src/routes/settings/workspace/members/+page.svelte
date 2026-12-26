@@ -10,8 +10,8 @@
   import {
     SettingsWorkspaceChange,
     type WorkspaceChange,
-    type WorkspaceChangeOutcome,
   } from '#lib/workspaces/workspace-change.ts';
+  import type { WorkspaceChangeOutcome } from '#lib/workspaces/workspace-change-outcome.ts';
   import {
     NextWorkspaceDeparture,
     type WorkspaceDeparture,
@@ -35,7 +35,7 @@
   const listing = $derived(data.workspaceMembers);
   const active = $derived(ActiveWorkspace.of(data.workspaces));
   const listed = $derived(listing.status === 'loaded' ? listing.members : []);
-  const unlisted = $derived(
+  const unlistedMemberProblem = $derived(
     problem !== null && !listed.some(({ userId }) => userId === problem?.userId)
       ? problem.message
       : null,
@@ -98,8 +98,8 @@
 
 <SettingsPageTitle title="Members" />
 
-{#if unlisted !== null}
-  <p class="auth-error" role="alert">{unlisted}</p>
+{#if unlistedMemberProblem !== null}
+  <p class="auth-error" role="alert">{unlistedMemberProblem}</p>
 {/if}
 
 {#if listing.status === 'no-active-workspace'}

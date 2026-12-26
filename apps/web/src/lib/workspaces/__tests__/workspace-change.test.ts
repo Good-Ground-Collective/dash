@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { HttpWorkspaceAdministration } from '#lib/api/workspaces/workspace-administration.ts';
 import { SettingsWorkspaceChange } from '#lib/workspaces/workspace-change.ts';
 
 const workspaceId = 'w1';
 
+const answeringPropsSchema = z.object({
+  answer: z.custom<() => Response>((value) => value instanceof Function),
+});
+
 class Answering {
   readonly requests: { method: string; url: string; body: string | null }[] =
     [];
 
-  constructor(private readonly answer: () => Response) {}
+  private readonly answer: () => Response;
+
+  constructor(props: z.input<typeof answeringPropsSchema>) {
+    this.answer = answeringPropsSchema.parse(props).answer;
+  }
 
   change(): SettingsWorkspaceChange {
     return new SettingsWorkspaceChange({
@@ -27,24 +36,29 @@ class Answering {
   }
 
   static refused(status: number, code: string): Answering {
-    return new Answering(() => Response.json({ code }, { status }));
+    return new Answering({
+      answer: () => Response.json({ code }, { status }),
+    });
   }
 
   static done(): Answering {
-    return new Answering(() => new Response(null, { status: 204 }));
+    return new Answering({
+      answer: () => new Response(null, { status: 204 }),
+    });
   }
 }
 
 describe('SettingsWorkspaceChange requests', () => {
   it('asks Mission Control for each change', async () => {
-    const answering = new Answering(() =>
-      Response.json({
-        id: workspaceId,
-        name: 'Engines',
-        userId: 'u2',
-        role: 'owner',
-      }),
-    );
+    const answering = new Answering({
+      answer: () =>
+        Response.json({
+          id: workspaceId,
+          name: 'Engines',
+          userId: 'u2',
+          role: 'owner',
+        }),
+    });
     const changes = answering.change();
 
     await changes.rename({ workspaceId, name: 'Engines' });

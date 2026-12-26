@@ -1,13 +1,21 @@
 import type { Locator, Page } from '@playwright/test';
+import { z } from 'zod';
+
+export const workspaceSettingsPagesPropsSchema = z.object({
+  page: z.custom<Page>(),
+  missionControl: z.url(),
+});
 
 /** The General, New workspace and Members pages, against the stub's workspaces. */
 export class WorkspaceSettingsPages {
   private readonly page: Page;
   private readonly missionControl: string;
 
-  constructor(props: { page: Page; missionControl: string }) {
-    this.page = props.page;
-    this.missionControl = props.missionControl;
+  constructor(props: z.input<typeof workspaceSettingsPagesPropsSchema>) {
+    const { page, missionControl } =
+      workspaceSettingsPagesPropsSchema.parse(props);
+    this.page = page;
+    this.missionControl = missionControl;
   }
 
   async signIn(scenario: string): Promise<void> {

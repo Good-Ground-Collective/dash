@@ -78,7 +78,7 @@
 {/if}
 
 {#if canDelete || error}
-  <section class="panel" aria-label="Delete workspace">
+  <div class="standing">
     {#if canDelete}
       <ConfirmDialog
         triggerLabel="Delete workspace"
@@ -92,18 +92,13 @@
     {#if error}
       <p class="auth-error" role="alert">{error}</p>
     {/if}
-  </section>
+  </div>
 {/if}
 
 <style>
-  .panel {
+  .standing {
     display: grid;
     justify-items: end;
     gap: var(--space-3);
-    padding: var(--density-panel);
-    background: var(--surface);
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
   }
 </style>

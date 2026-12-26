@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { NewWorkspaceCreation } from '#lib/workspaces/workspace-creation.ts';
 
@@ -7,12 +8,18 @@ const refusal = new MissionControlError({
   status: 503,
 });
 
+const creatingPropsSchema = z.object({ switched: z.boolean() });
+
 class Creating {
   readonly switches: string[] = [];
   created = 0;
   switchRefused = false;
 
-  constructor(private readonly switched: boolean) {}
+  private readonly switched: boolean;
+
+  constructor(props: z.input<typeof creatingPropsSchema>) {
+    this.switched = creatingPropsSchema.parse(props).switched;
+  }
 
   creation(): NewWorkspaceCreation {
     return new NewWorkspaceCreation({
@@ -44,7 +51,7 @@ describe('NewWorkspaceCreation', () => {
   });
 
   it('needs no switch when Mission Control already moved the person', async () => {
-    const creating = new Creating(true);
+    const creating = new Creating({ switched: true });
 
     await expect(
       creating.creation().create({ name: 'Engines' }),
@@ -53,7 +60,7 @@ describe('NewWorkspaceCreation', () => {
   });
 
   it('tries the switch itself when the session didn’t move', async () => {
-    const creating = new Creating(false);
+    const creating = new Creating({ switched: false });
 
     await expect(
       creating.creation().create({ name: 'Engines' }),
@@ -62,7 +69,7 @@ describe('NewWorkspaceCreation', () => {
   });
 
   it('keeps the workspace it made when the switch is refused, and switches without making another', async () => {
-    const creating = new Creating(false);
+    const creating = new Creating({ switched: false });
     creating.switchRefused = true;
     const creation = creating.creation();
 

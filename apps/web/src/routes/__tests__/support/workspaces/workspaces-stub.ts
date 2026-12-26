@@ -32,6 +32,13 @@ interface WorkspacesAnswer {
   body: object | null;
 }
 
+export const workspacesStubPropsSchema = z.object({
+  account: z.custom<() => StubPerson | null>(
+    (value) => value instanceof Function,
+  ),
+  stale: z.custom<() => boolean>((value) => value instanceof Function),
+});
+
 /**
  * Stands in for `/api/workspaces`: `mine`, `active`, creating one, the invites
  * `WorkspaceInvitesStub` answers and the routes `WorkspaceMembersStub` answers. The person owns
@@ -48,14 +55,12 @@ export class WorkspacesStub implements StubMemberships, StubOwnMemberships {
   private joined: StubWorkspace[] = [StubWorkspaces.first()];
   private activeId: string | null = StubWorkspaces.FIRST_ID;
 
-  constructor(props: {
-    account: () => StubPerson | null;
-    stale: () => boolean;
-  }) {
+  constructor(props: z.input<typeof workspacesStubPropsSchema>) {
+    const { account, stale } = workspacesStubPropsSchema.parse(props);
     this.members = new WorkspaceMembersStub({
       memberships: this,
-      account: props.account,
-      stale: props.stale,
+      account,
+      stale,
     });
   }
 

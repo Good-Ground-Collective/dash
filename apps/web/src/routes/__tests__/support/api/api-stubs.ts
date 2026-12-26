@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { z } from 'zod';
 import { AgentProfilesStub } from '#support/agent-profiles/agent-profiles-stub.ts';
 import { ClaudeTokensStub } from '#support/agent-profiles/claude-tokens-stub.ts';
 import { ArtifactFrameStub } from '#support/artifacts/artifact-frame-stub.ts';
@@ -27,6 +28,16 @@ interface JsonStub {
   }): { status: number; body: object | null };
 }
 
+export const apiStubsPropsSchema = z.object({
+  live: z.custom<
+    () => { publish: (frame: { type: string; data: object }) => void }
+  >((value) => value instanceof Function),
+  account: z.custom<() => StubPerson | null>(
+    (value) => value instanceof Function,
+  ),
+  stale: z.custom<() => boolean>((value) => value instanceof Function),
+});
+
 /**
  * The Mission Control `/api` routes and artifact frame pages the e2e server fakes; each `*Stub`
  * documents its own.
@@ -48,24 +59,21 @@ export class ApiStubs {
     benchName: (benchId) => this.serviceAccounts.benchName(benchId),
   });
 
-  constructor(props: {
-    live: () => { publish: (frame: { type: string; data: object }) => void };
-    account: () => StubPerson | null;
-    stale: () => boolean;
-  }) {
-    this.workspaces = new WorkspacesStub(props);
+  constructor(props: z.input<typeof apiStubsPropsSchema>) {
+    const { live, account, stale } = apiStubsPropsSchema.parse(props);
+    this.workspaces = new WorkspacesStub({ account, stale });
     this.claudeTokens = new ClaudeTokensStub({
       addAgents: (agents) => this.agentProfiles.add(agents),
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
     this.benchReports = new BenchReportsStub({
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
     this.tasks = new TasksStub({
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
     this.taskChat = new StubTaskChat({
-      publish: (frame) => props.live().publish(frame),
+      publish: (frame) => live().publish(frame),
     });
   }
 
