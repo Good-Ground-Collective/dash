@@ -101,6 +101,12 @@
     min-width: 0;
   }
 
+  .reasons :global(.pill) {
+    border-radius: var(--radius-panel);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   .open {
     display: inline-flex;
     flex: none;

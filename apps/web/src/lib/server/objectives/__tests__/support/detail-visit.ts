@@ -79,8 +79,8 @@ export class DetailVisit {
         this.queries.push(
           `${init?.method ?? 'GET'} ${url.pathname}${url.search}`,
         );
-        const early = this.ownRead(url.pathname);
-        if (early !== null) return early;
+        const startOrAttention = this.startOrAttentionRead(url.pathname);
+        if (startOrAttention !== null) return startOrAttention;
         if (url.pathname.endsWith('/notes')) {
           return (
             this.props.notes ??
@@ -128,8 +128,8 @@ export class DetailVisit {
     };
   }
 
-  /** The reads answered apart from the objective's own records, `null` for any other path. */
-  private ownRead(pathname: string): Response | null {
+  /** The answer to a Start mission sheet read or the attention read, `null` for any other path. */
+  private startOrAttentionRead(pathname: string): Response | null {
     return this.startRead(pathname) ?? this.attentionRead(pathname);
   }
 

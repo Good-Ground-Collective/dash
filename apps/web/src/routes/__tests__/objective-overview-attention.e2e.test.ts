@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { desktop, phone } from './support/layout/tap-targets.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 import { ActivityDriver } from './support/objectives/activity/activity-driver.ts';
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
@@ -9,6 +10,8 @@ const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
 const overview = '/objectives/PVT_launch';
 const statusPage = 'A status page anyone can read during an outage';
+const elsewhere =
+  'Blocked by acme-platform-engineering/identity-and-access-gateway-service#1228 and 2 more';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -70,7 +73,7 @@ test('Needs attention lists each stuck ticket with a pill per reason and Open, u
   await expect(list.locator('.reasons .pill')).toHaveText([
     'Blocked by #1228',
     '3 days overdue',
-    'Blocked by #1228 and 2 more',
+    elsewhere,
     '1 day overdue',
     'Idle 4 working days',
   ]);
@@ -98,6 +101,24 @@ test('Needs attention lists each stuck ticket with a pill per reason and Open, u
   const pill = await view.boxOf(rows.first().locator('.pill').first());
   expect(pill.y).toBeGreaterThan(epic.y + epic.height - 1);
   expect(pill.x).toBeLessThan((await view.boxOf(open)).x);
+});
+
+test('at 390 px a long reason pill wraps inside its row, clear of Open', async () => {
+  await view.pickAttention('listed');
+  await page.setViewportSize(phone);
+  await page.goto(overview);
+
+  const row = view.attention().getByRole('listitem').nth(1);
+  const long = row.getByText(elsewhere);
+  await expect(long).toBeVisible();
+  expect(await view.sideways()).toBeLessThanOrEqual(0);
+  const around = await view.boxOf(row);
+  const pill = await view.boxOf(long);
+  const open = await view.boxOf(row.getByRole('link', { name: /^Open #312/u }));
+  expect(pill.x).toBeGreaterThanOrEqual(around.x);
+  expect(pill.x + pill.width).toBeLessThanOrEqual(around.x + around.width);
+  expect(pill.x + pill.width).toBeLessThanOrEqual(open.x);
+  await page.setViewportSize(desktop);
 });
 
 test('the incomplete notice sits under the list, and nowhere else', async () => {

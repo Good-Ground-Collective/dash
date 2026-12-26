@@ -15,7 +15,8 @@ export const httpObjectiveAttentionPropsSchema = z.object({
     .positive()
     .default(5000)
     .describe(
-      'The list is worked out from stored tickets, so it never waits on the tracker.',
+      'How long, in milliseconds, the attention request waits before timing out. ' +
+        'The list is worked out from stored tickets, so it never waits on the tracker.',
     ),
 });
 

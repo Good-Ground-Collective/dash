@@ -45,7 +45,9 @@ export class AttentionRows {
     return AttentionWording.idle(reason.workingDays);
   }
 
-  /** A blocker in another repository keeps its repository, as its number alone names another ticket. */
+  /**
+   * A blocker in another repository keeps its repository, as its number alone names another ticket.
+   */
   private static blockedLabel(
     reason: BlockedReason,
     ticketRef: string,

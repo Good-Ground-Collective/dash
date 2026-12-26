@@ -30,12 +30,11 @@ class StuckTicket {
     };
   }
 
-  static blockedBy(...issues: number[]) {
-    const by = issues.map((issue) => ({
-      id: `I_blocker_${String(issue)}`,
-      ref: `acme-labs/api#${String(issue)}`,
-      title: `Blocker ${String(issue)}`,
-    }));
+  static blockedBy(...refs: string[]) {
+    const by = refs.map((ref) => {
+      const issue = ref.slice(ref.indexOf('#') + 1);
+      return { id: `I_blocker_${issue}`, ref, title: `Blocker ${issue}` };
+    });
     return { kind: 'blocked', by };
   }
 
@@ -50,11 +49,15 @@ class StuckTicket {
 
 const items = [
   StuckTicket.of(310, 'Rate-limit sign-in attempts', [
-    StuckTicket.blockedBy(1228),
+    StuckTicket.blockedBy('acme-labs/api#1228'),
     StuckTicket.overdue(3),
   ]),
   StuckTicket.of(312, 'Explain a refused passkey', [
-    StuckTicket.blockedBy(1228, 1229, 1230),
+    StuckTicket.blockedBy(
+      'acme-platform-engineering/identity-and-access-gateway-service#1228',
+      'acme-labs/api#1229',
+      'acme-labs/api#1230',
+    ),
   ]),
   StuckTicket.of(313, 'Hash recovery codes', [StuckTicket.overdue(1)]),
   StuckTicket.of(311, 'Show a passkey nickname', [StuckTicket.idle(4)]),

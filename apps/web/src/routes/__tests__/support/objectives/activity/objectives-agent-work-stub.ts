@@ -35,8 +35,9 @@ export class ObjectivesAgentWorkStub {
     signedIn: boolean;
     publish: (frame: { type: string; data: object }) => void;
   }): { status: number; body: object } | null {
-    const early = this.starts.answer(props) ?? this.attention.answer(props);
-    if (early !== null) return early;
+    const startOrAttention =
+      this.starts.answer(props) ?? this.attention.answer(props);
+    if (startOrAttention !== null) return startOrAttention;
     const mission = this.missions.answer(props);
     return mission ?? this.activity.answer(props) ?? this.notes.answer(props);
   }

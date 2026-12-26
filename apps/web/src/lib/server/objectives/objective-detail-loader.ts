@@ -6,9 +6,6 @@ import type {
   Objectives,
 } from '#lib/api/objectives-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import type { ObjectiveAttentionReport } from '#lib/api/objective-attention/objective-attention-contracts.ts';
-import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
-import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import type {
   MissionChat,
   ObjectiveMissionRead,
@@ -17,7 +14,6 @@ import { HttpObjectives } from '#lib/api/objectives.ts';
 import { HttpTasks } from '#lib/api/tasks/http-tasks.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
 import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
-import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
 import { ObjectiveConnections } from '#lib/objectives/connections/objective-connections.ts';
@@ -34,6 +30,7 @@ import {
 import {
   MissionControlObjectiveRecordReads,
   type ObjectiveRecordReads,
+  type ObjectiveRecords,
 } from '#lib/server/objectives/detail-reads/objective-record-reads.ts';
 import { ObjectiveResearchReader } from '#lib/server/objectives/objective-research-reader.ts';
 import {
@@ -70,23 +67,13 @@ export type ObjectiveDetailState =
     }
   | { status: 'failed' };
 
-export interface ObjectiveDetailPageData extends ShownMission {
+export interface ObjectiveDetailPageData
+  extends ShownMission, ObjectiveRecords {
   detail: ObjectiveDetailState;
   /** The mission the person started on this objective from Dash. `null` as for `mission`. */
   missionChat: MissionChat | null;
   /** What the Start mission sheet is filled from, `null` when a mission can't be started here. */
   missionStart: MissionStartOffer | null;
-  /** What the person's agents published and wait on for the objective's tickets. Empty when the read failed. */
-  activity: ObjectiveActivity;
-  /** What is stuck in the objective. `null` when the read failed. */
-  attention: ObjectiveAttentionReport | null;
-  /** The engineer and description Mission Control stored for the objective. `null` when the read failed, so the page can tell an unknown engineer from none. */
-  profile: ObjectiveProfile | null;
-  /**
-   * What agents and the owner wrote down for the objective, `failed` when Mission Control didn't
-   * send it. Reading does not record the notes as seen; the Notes section does once it is shown.
-   */
-  notes: ObjectiveNotesState;
   /** The research threads linked to the objective and the benches a new question can go to. */
   research: ObjectiveResearchState;
   /** The area of problems the address asks to see, `null` for all of them. */

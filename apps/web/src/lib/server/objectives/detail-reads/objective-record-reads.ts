@@ -22,9 +22,22 @@ const noActivity: ObjectiveActivity = { artifacts: [], waiting: [] };
 
 /** The reads keyed by one objective alone. */
 export interface ObjectiveRecords {
+  /**
+   * What the person's agents published and wait on for the objective's tickets. Empty when the
+   * read failed.
+   */
   activity: ObjectiveActivity;
+  /** What is stuck in the objective. `null` when the read failed. */
   attention: ObjectiveAttentionReport | null;
+  /**
+   * The engineer and description Mission Control stored for the objective. `null` when the read
+   * failed, so the page can tell an unknown engineer from none.
+   */
   profile: ObjectiveProfile | null;
+  /**
+   * What agents and the owner wrote down for the objective, `failed` when Mission Control didn't
+   * send it. Reading does not record the notes as seen; the Notes section does once it is shown.
+   */
   notes: ObjectiveNotesState;
 }
 
