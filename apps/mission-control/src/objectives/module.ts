@@ -48,10 +48,6 @@ import { ObjectivesSettingsRoutes } from '#src/objectives/exposures/objectives-s
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { DrizzleObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
-import {
-  DrizzleStatusStageRepository,
-  type StatusStageRepository,
-} from '#src/objectives/repositories/status-stages/status-stage-repository.ts';
 import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
@@ -61,10 +57,8 @@ import {
 } from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
-import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
-import { TrackedStatusStageSettings } from '#src/objectives/services/status-stage-settings/status-stage-settings.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import {
   type ObjectiveReconcile,
@@ -101,11 +95,6 @@ const objectivesModulePropsSchema = z.object({
   timeZones: z.custom<ViewerTimeZoneReader>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
   settings: z.custom<ObjectivesSettingsRepository>(),
-  statusStages: z
-    .custom<StatusStageRepository>()
-    .describe(
-      'The statuses each tracker has reported and the stages the workspace chose for them.',
-    ),
   fieldMappingRepository: z
     .custom<FieldMappingRepository>()
     .describe(
@@ -140,8 +129,7 @@ const objectivesModulePropsSchema = z.object({
  * `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`,
  * `GET /objectives/:id/detail`, `GET /objectives/:id/attention`, the resolve route for orphaned
  * overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and
- * `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a workspace gives its trackers'
- * statuses, `GET`/`PUT`/
+ * `GET`/`PUT`/`DELETE /objectives/status-stages`, which lists no status, `GET`/`PUT`/
  * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
  * and Jira space, `GET /objectives/field-mapping/fields` for the fields a tracker offers to
  * map, and `POST /objectives/:id/sync`, which reads an objective's connection now.
@@ -169,9 +157,6 @@ export class ObjectivesModule
       pauses: props.tracking.pauses,
       reader: props.reader,
       writer: props.writer,
-      statusStageOverrides: new TrackedStatusStageOverrides({
-        statusStages: props.statusStages,
-      }),
       ticketPriorities: ObjectivesModule.ticketPriorities(props),
     });
     this.dependencyCycles = new StoredObjectiveDependencyCycles({
@@ -205,7 +190,7 @@ export class ObjectivesModule
         settings: props.settings,
         identity: props.identity,
       }),
-      ObjectivesModule.statusStageRoutes(props),
+      new StatusStageRoutes(props),
       FieldMappingRoutes.on(props),
       ObjectiveAttentionRoutes.on(props),
       ObjectiveSyncRoutes.on({ ...props, workflows: this.workflows }),
@@ -268,8 +253,8 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * each connection's sync state, each person's chosen filter, the stages chosen for statuses and
-   * the priority and due date mapping. It keeps the orphaned overlays there too, which
+   * each connection's sync state, each person's chosen filter and the priority and due date
+   * mapping. It keeps the orphaned overlays there too, which
    * needs-you-diagnostics also reads. It reads each person's time zone from auth's `user` table. It
    * reads the workspace's artifacts and their comments, and the questions of the person's agents,
    * from the same database, with thumbnails served from `config`'s artifact origin when there is
@@ -286,7 +271,6 @@ export class ObjectivesModule
       syncStates: new DrizzleObjectiveSyncStateReader({ database }),
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
-      statusStages: new DrizzleStatusStageRepository(props),
       fieldMappingRepository: new DrizzleFieldMappingRepository({ database }),
       artifacts: new DrizzleArtifactTickets({ database }),
       artifactComments: new DrizzleArtifactComments({ database }),
@@ -302,20 +286,6 @@ export class ObjectivesModule
     return new StoredTicketPriorityMapping({
       fieldMappings,
       resolver: new StoredFieldMappingResolver({ fieldMappings }),
-    });
-  }
-
-  private static statusStageRoutes(
-    props: z.output<typeof objectivesModulePropsSchema>,
-  ): StatusStageRoutes {
-    return new StatusStageRoutes({
-      settings: new TrackedStatusStageSettings({
-        statusStages: props.statusStages,
-        liveEvents: props.liveEvents,
-      }),
-      identity: props.identity,
-      workspaces: props.workspaces,
-      authorization: props.authorization,
     });
   }
 }

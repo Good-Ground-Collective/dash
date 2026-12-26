@@ -23,7 +23,6 @@ import type {
   ObjectiveRestage,
 } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ConnectionTracker } from '#src/objectives/services/connection-tracker/connection-tracker.ts';
-import type { StatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import type { TicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
@@ -72,7 +71,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly reader: ObjectiveRecordReader;
   private readonly writer: ObjectiveRecordWriter;
   private readonly pauses: RateLimitPauseRepository;
-  private readonly statusStageOverrides: StatusStageOverrides;
   private readonly ticketPriorities: TicketPriorityMapping;
 
   constructor(props: {
@@ -81,8 +79,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     writer: ObjectiveRecordWriter;
     /** The pause a rate limit puts on a connection, shared with the other reads made with its credential. */
     pauses: RateLimitPauseRepository;
-    /** Moves the statuses with a chosen stage to that stage before a read is stored. */
-    statusStageOverrides: StatusStageOverrides;
     /** Gives each ticket the priority its owner's mapping makes of the tracker's value. */
     ticketPriorities: TicketPriorityMapping;
   }) {
@@ -90,7 +86,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     this.reader = props.reader;
     this.writer = props.writer;
     this.pauses = props.pauses;
-    this.statusStageOverrides = props.statusStageOverrides;
     this.ticketPriorities = props.ticketPriorities;
   }
 
@@ -188,7 +183,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
   }
 
-  /** Puts the chosen status stages and the priorities the connection's owner mapped over what the read found. */
+  /** Puts the priorities the connection's owner mapped over what the read found. Each record keeps its default stage. */
   private restaging(props: {
     target: ObjectiveSyncTarget;
     snapshot: TrackerSnapshot;
@@ -198,12 +193,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
       this.ticketPriorities.apply({
         connectionId,
         provider,
-        records: await this.statusStageOverrides.apply({
-          connectionId,
-          provider,
-          records,
-          transaction,
-        }),
+        records,
         tickets: props.snapshot.tickets,
         transaction,
       });

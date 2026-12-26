@@ -194,6 +194,7 @@ export class MixedIdCases {
       {
         route: 'PUT /objectives/status-stages',
         detail: 'own status, another workspace’s connection',
+        closed: { status: 404, code: 'STATUS_NOT_FOUND' },
         call: (t, own) => ({
           url: '/objectives/status-stages',
           payload: { ...stage(t, own), stage: 'done' },
@@ -202,6 +203,7 @@ export class MixedIdCases {
       {
         route: 'DELETE /objectives/status-stages',
         detail: 'own status, another workspace’s connection',
+        closed: { status: 404, code: 'STATUS_NOT_FOUND' },
         call: (t, own) => ({
           url: `/objectives/status-stages?${new URLSearchParams(stage(t, own)).toString()}`,
         }),

@@ -60,17 +60,3 @@ export type StatusStage = z.infer<typeof statusStageSchema>;
 export type StatusStageList = z.infer<typeof statusStageListSchema>;
 export type StatusStageLists = z.infer<typeof statusStagesSchema>;
 export type StatusStageTarget = z.infer<typeof statusStageResetQuerySchema>;
-
-/** A status a read found, with the stage Dash's default rules gave it. */
-export interface SeenStatus {
-  scopeNodeId: string;
-  statusName: string;
-  defaultStage: StatusStage['defaultStage'];
-}
-
-/** The stage chosen in the workspace for one status of a Jira site or GitHub Project. */
-export interface StatusStageOverride {
-  scopeNodeId: string;
-  statusName: string;
-  stage: StatusStage['defaultStage'];
-}

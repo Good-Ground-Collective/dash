@@ -78,7 +78,7 @@ export class ObjectiveSyncCooldownError extends Error {
   }
 }
 
-/** The connection is not one of the workspace's, or its tracker has never reported that status. */
+/** The workspace holds no such status to move. */
 export class StatusStageNotFoundError extends Error {
   override name = 'StatusStageNotFoundError';
   readonly statusCode = 404;
@@ -86,6 +86,32 @@ export class StatusStageNotFoundError extends Error {
 
   constructor(props: { statusName: string }) {
     super(`No status ${props.statusName} in this workspace’s connections`);
+  }
+}
+
+/** A stage row reads its values from one source, so another's can't join them. */
+export class TrackerStageSourceConflictError extends Error {
+  override name = 'TrackerStageSourceConflictError';
+  readonly statusCode = 409;
+  readonly code = 'STAGE_SOURCE_CONFLICT';
+
+  constructor(props: { stage: string; source: string }) {
+    super(
+      `The ${props.stage} row reads from ${props.source}. Empty it before reading from another source.`,
+    );
+  }
+}
+
+/** A tracker value maps to one stage, and another row already holds it. */
+export class TrackerValueAlreadyMappedError extends Error {
+  override name = 'TrackerValueAlreadyMappedError';
+  readonly statusCode = 409;
+  readonly code = 'VALUE_ALREADY_MAPPED';
+
+  constructor(props: { cause?: unknown } = {}) {
+    super('That value is already mapped to another stage.', {
+      cause: props.cause,
+    });
   }
 }
 
