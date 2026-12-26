@@ -64,9 +64,10 @@ export class SyncPageDriver {
   }
 
   /**
-   * Presses Sync now, then waits for Mission Control to hear it and for the page to receive the
-   * action's answer, so a clock moved next can't run ahead of it. The page reads the answer as
-   * soon as its body arrives, which is before it runs the evaluation asked for afterwards.
+   * Presses Sync now, then waits for Mission Control to hear it and for the action's response to
+   * finish loading, followed by one round trip to the page. Nothing orders the page applying the
+   * answer before that, so these waits only narrow the race with a clock moved next. A late answer
+   * to an accepted read leaves the cooldown's end alone, as the page counts it from the press.
    */
   async press(): Promise<void> {
     const { page } = this.props;
