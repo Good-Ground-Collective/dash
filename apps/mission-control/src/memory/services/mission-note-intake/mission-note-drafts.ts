@@ -9,8 +9,9 @@ import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 
 /** Turns a note an agent sent into the draft that is stored. */
 export class MissionNoteDrafts {
-  /** The draft for `message`, filed for `ownerUserId` under `scope`, written by the agent that `principalId` and `reporterName` name. The ticket is kept in the form `TicketRef` matches by, or dropped when it names no ticket Dash can place. */
+  /** The draft for `message`, filed for `workspaceId` under `scope`, written by the agent that `principalId` and `reporterName` name. The ticket is kept in the form `TicketRef` matches by, or dropped when it names no ticket Dash can place. */
   static of(props: {
+    workspaceId: string;
     ownerUserId: string;
     principalId: string;
     reporterName: string;
@@ -23,6 +24,7 @@ export class MissionNoteDrafts {
 
     return {
       id: message.id,
+      workspaceId: props.workspaceId,
       ownerUserId: props.ownerUserId,
       reportedBy: props.principalId,
       repository: scope.repository,

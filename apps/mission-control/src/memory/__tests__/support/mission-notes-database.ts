@@ -1,5 +1,6 @@
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -8,16 +9,18 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 import { noteIds } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 import { DrizzleMissionNoteMarkRepository } from '#src/memory/repositories/mission-note-marks/mission-note-mark-repository.ts';
 import { DrizzleMissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
+import { missionNoteResumeTable } from '#src/memory/repositories/mission-note-marks/mission-note-resumes-table.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const missionNotesDatabasePropsSchema = z.object({ url: z.url() });
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side never
  * reset each other's rows. After each reset it holds Ada with the desk bench, Grace with hers,
- * and no notes.
+ * the founding workspace and another, and no notes.
  */
 export class MissionNotesDatabase {
   readonly database: PostgresDatabase;
@@ -39,6 +42,7 @@ export class MissionNotesDatabase {
   async reset(): Promise<void> {
     const orm = this.database.orm;
     await orm.delete(missionNoteTable);
+    await orm.delete(missionNoteResumeTable);
     await orm.delete(serviceProfileTable);
     await orm.delete(userTable);
     await orm.insert(userTable).values([
@@ -56,6 +60,10 @@ export class MissionNotesDatabase {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
+    await orm
+      .insert(workspaceTable)
+      .values({ id: noteIds.otherWorkspace, name: 'Elsewhere' })
+      .onConflictDoNothing();
     await orm.insert(serviceProfileTable).values([
       {
         principalId: noteIds.deskBench,
@@ -72,6 +80,15 @@ export class MissionNotesDatabase {
         description: 'Grace’s desk',
       },
     ]);
+  }
+
+  /** Removes the person and the bench they paired, as removing their account does. */
+  async removePerson(userId: string): Promise<void> {
+    const orm = this.database.orm;
+    await orm
+      .delete(serviceProfileTable)
+      .where(eq(serviceProfileTable.ownerUserId, userId));
+    await orm.delete(userTable).where(eq(userTable.id, userId));
   }
 
   async close(): Promise<void> {

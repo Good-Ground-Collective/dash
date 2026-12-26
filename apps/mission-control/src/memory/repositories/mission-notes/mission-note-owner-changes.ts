@@ -13,7 +13,7 @@ const drizzleMissionNoteOwnerChangesPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** The changes an owner makes to a note already stored: editing its fields and deleting it. */
+/** The changes a member makes to a note of their workspace: editing its fields and deleting it. */
 export class DrizzleMissionNoteOwnerChanges {
   private readonly database: Database;
 
@@ -25,7 +25,7 @@ export class DrizzleMissionNoteOwnerChanges {
   }
 
   async edit(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
     fields: MissionNoteFields;
     editedAt: Date;
@@ -38,7 +38,7 @@ export class DrizzleMissionNoteOwnerChanges {
       })
       .where(
         and(
-          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          eq(missionNoteTable.workspaceId, props.workspaceId),
           eq(missionNoteTable.id, props.id),
         ),
       )
@@ -46,14 +46,14 @@ export class DrizzleMissionNoteOwnerChanges {
     return row === undefined ? null : MissionNoteRows.record(row);
   }
 
-  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+  async delete(props: { workspaceId: string; id: string }): Promise<boolean> {
     return this.database.orm.transaction(async (transaction) => {
       const [note] = await transaction
         .select({ replacedBy: missionNoteTable.replacedBy })
         .from(missionNoteTable)
         .where(
           and(
-            eq(missionNoteTable.ownerUserId, props.ownerUserId),
+            eq(missionNoteTable.workspaceId, props.workspaceId),
             eq(missionNoteTable.id, props.id),
           ),
         )

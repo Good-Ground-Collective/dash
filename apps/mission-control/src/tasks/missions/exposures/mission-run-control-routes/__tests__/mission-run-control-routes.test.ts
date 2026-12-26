@@ -232,7 +232,7 @@ describe('mission control refusals', () => {
 
     await expect(
       started.harness.world.missionRunControls.openForObjective({
-        ownerUserId: started.harness.ownerId(),
+        workspaceId: foundingWorkspaceId,
         objectiveId: taskObjectives.githubEpic,
       }),
     ).resolves.toBeNull();

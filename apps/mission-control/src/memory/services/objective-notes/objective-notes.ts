@@ -29,7 +29,7 @@ export interface ObjectiveNotes {
     workspaceId: string;
     objectiveId: string;
   }): Promise<ObjectiveNotesResponse>;
-  /** Lays `changes` over the note's fields, keeping the author, and answers the changed note. Throws `ObjectiveNotFoundError` as `list` does, `MissionNoteNotFoundError` when the objective holds no such note of the person's, and `MissionNoteEditInvalidError` for changes its kind refuses. */
+  /** Lays `changes` over the note's fields, keeping the author, and answers the changed note. Throws `ObjectiveNotFoundError` as `list` does, `MissionNoteNotFoundError` when the objective holds no such note of the workspace's, and `MissionNoteEditInvalidError` for changes its kind refuses. */
   edit(props: {
     userId: string;
     workspaceId: string;
@@ -44,7 +44,7 @@ export interface ObjectiveNotes {
     objectiveId: string;
     noteId: string;
   }): Promise<void>;
-  /** Records that the owner has seen the notes Mission Control held at `readAt`, the time `list` answered, so none of those is new until the mission resumes again; a note received after `readAt` stays new. A `readAt` later than now counts as now. An earlier sighting is never moved back. Throws `ObjectiveNotFoundError` as `list` does. */
+  /** Records that the person has seen the notes Mission Control held at `readAt`, the time `list` answered, so none of those is new to them until the mission resumes again; a note received after `readAt` stays new. A `readAt` later than now counts as now. An earlier sighting is never moved back. Throws `ObjectiveNotFoundError` as `list` does. */
   markSeen(props: {
     userId: string;
     workspaceId: string;
@@ -96,7 +96,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     const readAt = new Date();
     return {
       scope: StoredObjectiveNotes.scopeOf(key),
-      notes: await this.read(key),
+      notes: await this.read({ key, userId: props.userId }),
       readAt: readAt.toISOString(),
     };
   }
@@ -112,7 +112,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     const note = await this.noteIn({ key, id: props.noteId });
 
     const changed = await this.notes.edit({
-      ownerUserId: props.userId,
+      workspaceId: props.workspaceId,
       id: props.noteId,
       fields: ObjectiveNoteEdits.checked({ note, changes: props.changes }),
       editedAt: new Date(),
@@ -122,10 +122,10 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     }
 
     this.updates.announce({
-      userId: props.userId,
+      workspaceId: props.workspaceId,
       scope: StoredObjectiveNotes.scopeOf(key),
     });
-    const read = await this.read(key);
+    const read = await this.read({ key, userId: props.userId });
     const view = read.find(({ noteId }) => noteId === props.noteId);
     if (view === undefined) {
       throw new MissionNoteNotFoundError({ id: props.noteId });
@@ -142,9 +142,12 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     const key = await this.keyOf(props);
     await this.noteIn({ key, id: props.noteId });
 
-    await this.notes.delete({ ownerUserId: props.userId, id: props.noteId });
+    await this.notes.delete({
+      workspaceId: props.workspaceId,
+      id: props.noteId,
+    });
     this.updates.announce({
-      userId: props.userId,
+      workspaceId: props.workspaceId,
       scope: StoredObjectiveNotes.scopeOf(key),
     });
   }
@@ -159,24 +162,29 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
 
     await this.marks.recordSeen({
       key,
+      ownerUserId: props.userId,
       at: new Date(Math.min(props.readAt.getTime(), Date.now())),
     });
-    this.updates.announce({
+    this.updates.announceToReader({
       userId: props.userId,
       scope: StoredObjectiveNotes.scopeOf(key),
     });
   }
 
-  private async read(key: MissionNoteKey): Promise<ObjectiveNote[]> {
+  private async read(props: {
+    key: MissionNoteKey;
+    userId: string;
+  }): Promise<ObjectiveNote[]> {
+    const { key, userId } = props;
     return ObjectiveNoteViews.of({
       records: await this.notes.listNewestFirst(key),
-      mark: await this.marks.find(key),
+      mark: await this.marks.find({ key, ownerUserId: userId }),
     });
   }
 
   private async noteIn(props: { key: MissionNoteKey; id: string }) {
     const note = await this.notes.find({
-      ownerUserId: props.key.ownerUserId,
+      workspaceId: props.key.workspaceId,
       id: props.id,
     });
     if (
@@ -190,7 +198,6 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
   }
 
   private async keyOf(props: {
-    userId: string;
     workspaceId: string;
     objectiveId: string;
   }): Promise<MissionNoteKey> {
@@ -213,7 +220,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
           : MissionScopeKey.of({ kind: 'initiative', id: initiative.url });
       if (scope !== null) {
         return {
-          ownerUserId: props.userId,
+          workspaceId: props.workspaceId,
           repository: scope.repository,
           scopeKind: scope.kind,
           scopeId: scope.id,

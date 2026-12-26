@@ -8,9 +8,10 @@ import {
   MissionNoteFixtures,
   noteIds,
 } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const key = {
-  ownerUserId: noteIds.ada,
+  workspaceId: foundingWorkspaceId,
   repository: 'example/widgets',
   scopeKind: 'epic',
   scopeId: '979',
@@ -51,7 +52,7 @@ export class StoreCases {
         expect(
           await subject
             .repository()
-            .listForScope({ ...key, ownerUserId: noteIds.grace }),
+            .listForScope({ ...key, workspaceId: noteIds.otherWorkspace }),
         ).toEqual([]);
       },
     );
@@ -78,7 +79,7 @@ export class StoreCases {
 
   private static answersIdInUse(subject: MissionNoteRepositorySubject): void {
     MissionNoteCaseSuite.case(
-      'answers id-in-use for an id another owner stored',
+      'answers id-in-use for an id another workspace stored',
       subject,
       async () => {
         const draft = MissionNoteFixtures.draft('problem');
@@ -86,7 +87,7 @@ export class StoreCases {
 
         const taken = await subject
           .repository()
-          .store({ ...draft, ownerUserId: noteIds.grace });
+          .store({ ...draft, workspaceId: noteIds.otherWorkspace });
 
         expect(taken).toEqual({ kind: 'id-in-use' });
       },
@@ -165,7 +166,7 @@ export class StoreCases {
         expect(
           await subject
             .repository()
-            .find({ ownerUserId: noteIds.ada, id: draft.id }),
+            .find({ workspaceId: foundingWorkspaceId, id: draft.id }),
         ).toMatchObject({ id: draft.id, reportedBy: null });
       },
     );

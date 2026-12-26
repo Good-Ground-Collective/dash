@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 import type { MissionStatusLookup } from '#src/missions/contracts/mission-status-record.ts';
 
-/** What identifies an objective's mission snapshots, without the person who owns them. */
-export type ObjectiveMissionMatch = Omit<MissionStatusLookup, 'ownerUserId'>;
+/** What identifies an objective's mission snapshots, without the workspace that keeps them. */
+export type ObjectiveMissionMatch = Omit<MissionStatusLookup, 'workspaceId'>;
 
 const githubPaths = {
   epic: /^\/(?<owner>[^/]+)\/(?<name>[^/]+)\/issues\/(?<number>\d+)\/?$/u,

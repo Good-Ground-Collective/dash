@@ -38,19 +38,18 @@ export type MissionTaskStart =
 export interface MissionTaskRepository {
   /**
    * Stores the mission's thread and queued task together, or neither. `already_running` names the
-   * owner's unended mission on the objective when there is one, in whichever workspace it is:
-   * a mission's status and handoff are kept per person and scope, so two missions of one person
+   * unended mission of the mission's workspace on the objective when there is one, whoever started
+   * it: a mission's status and handoff are kept per workspace and scope, so two of one workspace
    * would overwrite each other's. Throws `TaskOwnershipError` for a bench that is not of the
    * mission's workspace.
    */
   start(mission: NewMission): Promise<MissionTaskStart>;
   /**
-   * The owner's unended mission in the workspace on the objective, else the one that ended last,
-   * else `null`.
+   * The workspace's unended mission on the objective, else the one that ended last, else `null`,
+   * whoever started it.
    */
   latestForObjective(props: {
     workspaceId: string;
-    ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null>;
 }
@@ -82,7 +81,6 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
 
   async latestForObjective(props: {
     workspaceId: string;
-    ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
     const [row] = await this.database.orm
@@ -91,7 +89,6 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
       .where(
         and(
           eq(taskTable.workspaceId, props.workspaceId),
-          eq(taskTable.ownerUserId, props.ownerUserId),
           eq(taskTable.missionObjectiveId, props.objectiveId),
         ),
       )
@@ -142,7 +139,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
   }
 
   /**
-   * The person's unended mission on the objective in any workspace, as the index that blocked the
+   * The unended mission of the task's workspace on the objective, as the index that blocked the
    * insert counts them. `null` when it has ended since.
    */
   private async open(
@@ -153,7 +150,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
       .from(taskTable)
       .where(
         and(
-          eq(taskTable.ownerUserId, task.ownerUserId),
+          eq(taskTable.workspaceId, task.workspaceId),
           eq(taskTable.missionObjectiveId, task.mission.objectiveId),
           inArray(taskTable.state, openTaskStates),
         ),

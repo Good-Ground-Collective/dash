@@ -59,27 +59,63 @@ describe.skipIf(databaseUrl === null)('DrizzleMissionTaskRepository', () => {
     expect(won?.task.mission).toEqual(MissionFixtures.ASKED);
   });
 
-  it('answers a start from another workspace with the open mission, until it ends', async () => {
+  const graces = { ownerUserId: taskIds.grace, benchId: taskIds.graceBench };
+
+  it('lets one of two members’ concurrent starts win', async () => {
+    const results = await Promise.all([
+      missions.start(MissionFixtures.newMission()),
+      missions.start(MissionFixtures.newMission(graces)),
+    ]);
+
+    expect(results.map(({ kind }) => kind).toSorted()).toEqual([
+      'already_running',
+      'started',
+    ]);
+    await expect(store.threads.list(founding)).resolves.toHaveLength(1);
+  });
+
+  it('answers a colleague’s start with the open mission', async () => {
+    const open = await LatestMissions.start(missions);
+
+    await expect(
+      missions.start(MissionFixtures.newMission(graces)),
+    ).resolves.toMatchObject({ kind: 'already_running', taskId: open });
+  });
+});
+
+describe.skipIf(databaseUrl === null)('One open mission per workspace', () => {
+  let store: TasksDatabase;
+  let missions: DrizzleMissionTaskRepository;
+  beforeAll(async () => {
+    store = await TasksDatabase.open({
+      serverUrl: databaseUrl ?? '',
+      name: 'dash_test_mission_workspace_tasks',
+    });
+    missions = new DrizzleMissionTaskRepository({ database: store.database });
+  });
+  beforeEach(async () => {
+    await store.reset();
+  });
+  afterAll(async () => {
+    await store.close();
+  });
+
+  it('keeps one open mission on the objective in each workspace', async () => {
     const elsewhere = MissionFixtures.newMission({
       workspaceId: taskIds.otherWorkspace,
       benchId: null,
     });
-    const open = await LatestMissions.start(missions);
+    const here = await LatestMissions.start(missions);
 
-    await expect(missions.start(elsewhere)).resolves.toMatchObject({
-      kind: 'already_running',
-      taskId: open,
-    });
+    const started = await missions.start(elsewhere);
+    const again = await missions.start(elsewhere);
+
+    expect(started.kind).toBe('started');
+    expect(again).toMatchObject({ kind: 'already_running' });
+    expect(again).not.toMatchObject({ taskId: here });
     await expect(
-      store.threads.list({ workspaceId: taskIds.otherWorkspace }),
-    ).resolves.toEqual([]);
-
-    await LatestMissions.end(store, open, 1);
-
-    await expect(missions.start(elsewhere)).resolves.toMatchObject({
-      kind: 'started',
-      task: { workspaceId: taskIds.otherWorkspace },
-    });
+      missions.start(MissionFixtures.newMission()),
+    ).resolves.toMatchObject({ kind: 'already_running', taskId: here });
   });
 
   it('starts again once the earlier mission has ended', async () => {
@@ -201,7 +237,6 @@ describe.skipIf(databaseUrl === null)('The latest mission', () => {
 
   const asked = {
     workspaceId: foundingWorkspaceId,
-    ownerUserId: taskIds.ada,
     objectiveId: MissionFixtures.ASKED.objectiveId,
   };
 
@@ -222,12 +257,9 @@ describe.skipIf(databaseUrl === null)('The latest mission', () => {
     });
   });
 
-  it('is never another person’s, workspace’s or objective’s', async () => {
+  it('is never another workspace’s or objective’s', async () => {
     await LatestMissions.start(missions);
 
-    await expect(
-      missions.latestForObjective({ ...asked, ownerUserId: taskIds.grace }),
-    ).resolves.toBeNull();
     await expect(
       missions.latestForObjective({
         ...asked,

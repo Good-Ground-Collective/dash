@@ -21,16 +21,16 @@ const drizzleMissionStatusRepositoryPropsSchema = z.object({
 });
 
 export interface MissionStatusRepository {
-  /** Keeps `message` as the owner's latest snapshot for its repository and scope when none is kept yet or the kept one was emitted earlier. A report emitted at the same time or earlier changes nothing. Runs on `transaction` when given. */
+  /** Keeps `message` as the workspace's latest snapshot for its repository and scope when none is kept yet or the kept one was emitted earlier. A report emitted at the same time or earlier changes nothing. Runs on `transaction` when given. */
   upsert(props: {
-    ownerUserId: string;
+    workspaceId: string;
     principalId: string;
     message: MissionStatus;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<MissionStatusUpsertResult>;
   /** The kept snapshot, or `null` when there is none. */
   find(key: MissionStatusKey): Promise<MissionStatusRecord | null>;
-  /** The owner's newest snapshot of the scope that was reported within `repository`, or within any repository `owner` owns, whichever is given; the newest by `emittedAt` when several fit. `null` when none does. Names compare without regard to case, as GitHub's do. */
+  /** The workspace's newest snapshot of the scope that was reported within `repository`, or within any repository `owner` owns, whichever is given; the newest by `emittedAt` when several fit. `null` when none does. Names compare without regard to case, as GitHub's do. */
   latestFor(lookup: MissionStatusLookup): Promise<MissionStatusRecord | null>;
 }
 
@@ -45,7 +45,7 @@ export class DrizzleMissionStatusRepository implements MissionStatusRepository {
   }
 
   async upsert(props: {
-    ownerUserId: string;
+    workspaceId: string;
     principalId: string;
     message: MissionStatus;
     transaction?: DatabaseExecutor | undefined;
@@ -65,7 +65,7 @@ export class DrizzleMissionStatusRepository implements MissionStatusRepository {
       })
       .onConflictDoUpdate({
         target: [
-          missionStatusTable.ownerUserId,
+          missionStatusTable.workspaceId,
           missionStatusTable.repository,
           missionStatusTable.scopeKind,
           missionStatusTable.scopeId,
@@ -92,7 +92,7 @@ export class DrizzleMissionStatusRepository implements MissionStatusRepository {
       .from(missionStatusTable)
       .where(
         and(
-          eq(missionStatusTable.ownerUserId, key.ownerUserId),
+          eq(missionStatusTable.workspaceId, key.workspaceId),
           eq(missionStatusTable.repository, key.repository),
           eq(missionStatusTable.scopeKind, key.scopeKind),
           eq(missionStatusTable.scopeId, key.scopeId),
@@ -111,7 +111,7 @@ export class DrizzleMissionStatusRepository implements MissionStatusRepository {
       .from(missionStatusTable)
       .where(
         and(
-          eq(missionStatusTable.ownerUserId, lookup.ownerUserId),
+          eq(missionStatusTable.workspaceId, lookup.workspaceId),
           eq(missionStatusTable.scopeKind, lookup.scopeKind),
           eq(missionStatusTable.scopeId, lookup.scopeId),
           lookup.repository === undefined

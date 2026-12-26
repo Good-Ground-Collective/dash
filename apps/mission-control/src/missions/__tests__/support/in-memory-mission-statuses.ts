@@ -20,7 +20,7 @@ export class InMemoryMissionStatuses implements MissionStatusRepository {
   }
 
   async upsert(props: {
-    ownerUserId: string;
+    workspaceId: string;
     principalId: string;
     message: MissionStatus;
   }): Promise<MissionStatusUpsertResult> {
@@ -59,7 +59,7 @@ export class InMemoryMissionStatuses implements MissionStatusRepository {
   ): Promise<MissionStatusRecord | null> {
     const fits = [...this.stored.values()].filter(
       (status) =>
-        status.ownerUserId === lookup.ownerUserId &&
+        status.workspaceId === lookup.workspaceId &&
         status.scopeKind === lookup.scopeKind &&
         status.scopeId === lookup.scopeId &&
         (lookup.repository === undefined ||
@@ -78,7 +78,7 @@ export class InMemoryMissionStatuses implements MissionStatusRepository {
 
   private static slot(key: MissionStatusKey): string {
     return JSON.stringify([
-      key.ownerUserId,
+      key.workspaceId,
       key.repository,
       key.scopeKind,
       key.scopeId,

@@ -12,6 +12,10 @@ export const missionIds = {
   deskBench: '00000000-0000-4000-8000-0000000000d1',
   spareBench: '00000000-0000-4000-8000-0000000000d2',
   graceBench: '00000000-0000-4000-8000-0000000000d3',
+  /** A workspace other than the founding one. */
+  otherWorkspace: '00000000-0000-4000-8000-0000000000b1',
+  /** A bench of Grace's in the other workspace. */
+  elsewhereBench: '00000000-0000-4000-8000-0000000000d4',
 } as const;
 
 /** Builds the `mission.status` envelopes the mission tests share. */

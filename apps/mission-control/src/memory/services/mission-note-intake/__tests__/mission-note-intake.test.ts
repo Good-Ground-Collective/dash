@@ -96,15 +96,17 @@ describe('StoredMissionNoteIntake filing a note', () => {
 
     expect(
       await notes.listForScope({
-        ownerUserId: noteIds.ada,
+        workspaceId: foundingWorkspaceId,
         repository: 'example/widgets',
         scopeKind: 'epic',
         scopeId: '979',
       }),
     ).toHaveLength(1);
   });
+});
 
-  it('files a note under the person who owns the key, with the agent as its author', async () => {
+describe('StoredMissionNoteIntake naming who wrote a note', () => {
+  it('files a note under the key’s workspace and person, with the agent as its author', async () => {
     const message = MissionNoteFixtures.problem({
       ticket: 'https://github.com/Example/Widgets/issues/12',
       agentId: 'agent-7',
@@ -114,8 +116,9 @@ describe('StoredMissionNoteIntake filing a note', () => {
     await desk.take(message);
 
     expect(
-      await notes.find({ ownerUserId: noteIds.ada, id: message.id }),
+      await notes.find({ workspaceId: foundingWorkspaceId, id: message.id }),
     ).toMatchObject({
+      ownerUserId: noteIds.ada,
       reportedBy: noteIds.deskBench,
       ticketRef: 'example/widgets#12',
       author: {
@@ -142,13 +145,13 @@ describe('StoredMissionNoteIntake filing a note', () => {
 });
 
 describe('StoredMissionNoteIntake announcing changed notes', () => {
-  it('announces the scope key to the owner for a stored note', async () => {
+  it('announces the scope key to the workspace for a stored note', async () => {
     await desk.take(MissionNoteFixtures.decision());
 
     expect(published).toEqual([
       {
         type: 'mission.notes-changed',
-        audience: { kind: 'person', userId: noteIds.ada },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { repository: 'example/widgets', kind: 'epic', id: '979' },
       },
     ]);

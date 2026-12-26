@@ -27,10 +27,10 @@ const objectiveMissionRoutesPropsSchema = z.object({
 });
 
 /**
- * `GET /objectives/:id/mission`, for a signed-in person: their latest mission snapshot of one of
- * their active workspace's objectives with the latest stop asked for over its session, `mission`
- * being null when none has reported, and beside it `missionChat`, the chat of the mission they
- * started on it. An epic with no mission of its own is answered its initiative's, `coveredBy`
+ * `GET /objectives/:id/mission`, for a signed-in person: their active workspace's latest mission
+ * snapshot of one of its objectives with the latest stop asked for over its session, `mission`
+ * being null when none has reported, and beside it `missionChat`, the chat of the workspace's
+ * mission on it, whoever started it. An epic with no mission of its own is answered its initiative's, `coveredBy`
  * naming it. It answers 401 without a session and 404 for an objective the workspace has not got.
  */
 export class ObjectiveMissionRoutes {
@@ -58,7 +58,6 @@ export class ObjectiveMissionRoutes {
         const { userId, workspaceId } = await this.member(request);
         const objectiveId = request.params.id;
         const mission = await this.missions.latest({
-          userId,
           workspaceId,
           objectiveId,
         });
@@ -80,9 +79,9 @@ export class ObjectiveMissionRoutes {
     objectiveId: string;
     coveredBy: CoveringInitiative | null;
   }): Promise<ObjectiveMissionResponse['missionChat']> {
-    const { userId: ownerUserId, workspaceId, objectiveId, coveredBy } = props;
+    const { userId: readerUserId, workspaceId, objectiveId, coveredBy } = props;
     const own = await this.chats.forObjective({
-      ownerUserId,
+      readerUserId,
       workspaceId,
       objectiveId,
     });
@@ -90,7 +89,7 @@ export class ObjectiveMissionRoutes {
       return own;
     }
     const covering = await this.chats.forObjective({
-      ownerUserId,
+      readerUserId,
       workspaceId,
       objectiveId: coveredBy.id,
     });

@@ -18,17 +18,18 @@ export type MissionNoteMessage =
 /** The text and flags a kind keeps of its own; a field the note left out is absent. */
 export type MissionNoteFields = Record<string, string | boolean>;
 
-/** The place notes are filed: the owner's, for one repository and scope. `repository` is an empty string when the scope has none. */
+/** The place notes are filed: the workspace's, for one repository and scope. `repository` is an empty string when the scope has none. */
 export interface MissionNoteKey {
-  ownerUserId: string;
+  workspaceId: string;
   repository: string;
   scopeKind: MissionScopeKind;
   scopeId: string;
 }
 
-/** A note ready to be stored. `replaces` names the earlier note of the same kind and scope that this one takes the place of. */
+/** A note ready to be stored. `ownerUserId` is whose key or answer wrote it. `replaces` names the earlier note of the same kind and scope that this one takes the place of. */
 export interface MissionNoteDraft extends MissionNoteKey {
   id: string;
+  ownerUserId: string;
   reportedBy: string | null;
   ticketRef: string | null;
   kind: MissionNoteKind;
@@ -45,9 +46,10 @@ export interface QuestionDecisionDraft extends MissionNoteDraft {
   questionIndex: number;
 }
 
-/** A stored note. `writtenAt` is the agent's clock and `receivedAt` is when Mission Control took the note in. `replacedBy` is the note that took its place, and `reportedBy` is the key that wrote it, which is null once that key is deleted. */
+/** A stored note. `writtenAt` is the agent's clock and `receivedAt` is when Mission Control took the note in. `replacedBy` is the note that took its place, `reportedBy` is the key that wrote it, which is null once that key is deleted, and `ownerUserId` is whose key or answer wrote it, which is null once that person is removed. */
 export interface MissionNoteRecord extends MissionNoteKey {
   id: string;
+  ownerUserId: string | null;
   reportedBy: string | null;
   ticketRef: string | null;
   kind: MissionNoteKind;
@@ -62,8 +64,8 @@ export interface MissionNoteRecord extends MissionNoteKey {
 }
 
 /**
- * What storing a note did. `duplicate` is a note with that id already stored for the same owner,
- * `id-in-use` one stored for another owner, and the last two refusals leave nothing stored.
+ * What storing a note did. `duplicate` is a note with that id already stored for the same
+ * workspace, `id-in-use` one stored for another workspace, and the last two refusals leave nothing stored.
  */
 export type MissionNoteStoreResult =
   | { kind: 'created'; note: MissionNoteRecord }

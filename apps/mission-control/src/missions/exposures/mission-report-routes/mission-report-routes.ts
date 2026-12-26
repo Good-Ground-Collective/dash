@@ -25,7 +25,7 @@ export const missionReportBodyLimitBytes = JsonSizeBound.maxBytes(
 /**
  * `POST /api/agents/:reporterName/missions`, for a service account key with `heartbeat:write`: a
  * forwarder delivers one `mission.status` envelope and Mission Control keeps it as the latest
- * snapshot of its repository and scope for the person who owns the key. It answers 200 whether
+ * snapshot of its repository and scope for the key's workspace. It answers 200 whether
  * the report is stored or an equal or newer one is already kept, 422 for a snapshot that is not
  * version 1 or was taken over another scope than the report names, and 403 for an agent key
  * reporting as another name. A bench key may report for any name.

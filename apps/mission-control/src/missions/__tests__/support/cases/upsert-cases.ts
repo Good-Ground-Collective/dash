@@ -9,15 +9,16 @@ import {
   MissionStatusFixtures,
 } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import type { MissionStatusKey } from '#src/missions/contracts/mission-status-record.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const epicKey: MissionStatusKey = {
-  ownerUserId: missionIds.ada,
+  workspaceId: foundingWorkspaceId,
   repository: 'example/widgets',
   scopeKind: 'epic',
   scopeId: '662',
 };
 
-/** Keeping the latest snapshot per owner, repository and scope. */
+/** Keeping the latest snapshot per workspace, repository and scope. */
 export class UpsertCases {
   static define(subject: MissionStatusRepositorySubject): void {
     UpsertCases.storesFirstReport(subject);
@@ -25,7 +26,7 @@ export class UpsertCases {
     UpsertCases.keepsNewerOverOlder(subject);
     UpsertCases.ignoresRepeatedReport(subject);
     UpsertCases.keepsScopesApart(subject);
-    UpsertCases.keepsOwnersApart(subject);
+    UpsertCases.keepsWorkspacesApart(subject);
     UpsertCases.storesMissingRepositoryAsEmpty(subject);
   }
 
@@ -39,7 +40,7 @@ export class UpsertCases {
         const message = MissionStatusFixtures.message();
 
         const result = await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message,
         });
@@ -61,11 +62,11 @@ export class UpsertCases {
     subject: MissionStatusRepositorySubject,
   ): void {
     MissionStatusCaseSuite.case(
-      'replaces the kept report with a newer one from any of the owner’s keys',
+      'replaces the kept report with a newer one from any of the workspace’s keys',
       subject,
       async (repository) => {
         await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message: MissionStatusFixtures.message(),
         });
@@ -75,7 +76,7 @@ export class UpsertCases {
         });
 
         const result = await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.spareBench,
           message: newer,
         });
@@ -101,13 +102,13 @@ export class UpsertCases {
           emittedAt: '2026-12-05T10:05:00Z',
         });
         await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message: newer,
         });
 
         const result = await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.spareBench,
           message: MissionStatusFixtures.message(),
         });
@@ -130,13 +131,13 @@ export class UpsertCases {
       async (repository) => {
         const message = MissionStatusFixtures.message();
         const first = await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message,
         });
 
         const repeated = await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message,
         });
@@ -165,7 +166,7 @@ export class UpsertCases {
         });
         for (const message of [epic, otherEpic, otherRepository]) {
           await repository().upsert({
-            ownerUserId: missionIds.ada,
+            workspaceId: foundingWorkspaceId,
             principalId: missionIds.deskBench,
             message,
           });
@@ -190,11 +191,11 @@ export class UpsertCases {
     );
   }
 
-  private static keepsOwnersApart(
+  private static keepsWorkspacesApart(
     subject: MissionStatusRepositorySubject,
   ): void {
     MissionStatusCaseSuite.case(
-      'keeps each owner’s report for the same scope apart',
+      'keeps each workspace’s report for the same scope apart',
       subject,
       async (repository) => {
         const ada = MissionStatusFixtures.message({
@@ -202,14 +203,14 @@ export class UpsertCases {
         });
         const grace = MissionStatusFixtures.message();
         await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message: ada,
         });
 
         const result = await repository().upsert({
-          ownerUserId: missionIds.grace,
-          principalId: missionIds.graceBench,
+          workspaceId: missionIds.otherWorkspace,
+          principalId: missionIds.elsewhereBench,
           message: grace,
         });
 
@@ -219,7 +220,7 @@ export class UpsertCases {
           (
             await repository().find({
               ...epicKey,
-              ownerUserId: missionIds.grace,
+              workspaceId: missionIds.otherWorkspace,
             })
           )?.message,
         ).toEqual(grace);
@@ -235,7 +236,7 @@ export class UpsertCases {
       subject,
       async (repository) => {
         await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message: MissionStatusFixtures.message({ repository: null }),
         });
@@ -245,7 +246,7 @@ export class UpsertCases {
         });
 
         const result = await repository().upsert({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           principalId: missionIds.deskBench,
           message: newer,
         });

@@ -20,7 +20,7 @@ const missionStartRoutesPropsSchema = z.object({
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
-/** `POST /objectives/:id/mission/start`: the signed-in person starts a mission on an initiative or epic. While one of theirs is unended, in any workspace, it answers 409 with that mission's thread and task, which they can stop from any workspace. */
+/** `POST /objectives/:id/mission/start`: the signed-in person starts a mission on an initiative or epic. While the active workspace has an unended one on it, whoever started it, it answers 409 with that mission's thread and task. */
 export class MissionStartRoutes {
   private readonly missions: MissionStart;
   private readonly member: TaskMember;

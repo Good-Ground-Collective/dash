@@ -23,7 +23,7 @@ export class StoredMissionChats implements MissionChats {
   }
 
   async forObjective(props: {
-    ownerUserId: string;
+    readerUserId: string;
     workspaceId: string;
     objectiveId: string;
   }): Promise<MissionChat | null> {
@@ -47,7 +47,8 @@ export class StoredMissionChats implements MissionChats {
       agentName: agentId === null ? null : (names.get(agentId) ?? null),
       benchId: task.benchId,
       benchName: task.benchName,
-      claudeTokenId: task.claudeTokenPinId,
+      claudeTokenId:
+        task.ownerUserId === props.readerUserId ? task.claudeTokenPinId : null,
       pausedAt: task.pausedAt?.toISOString() ?? null,
       pauseRequestedAt: task.pauseRequestedAt?.toISOString() ?? null,
       stopRequestedAt: task.stopRequestedAt?.toISOString() ?? null,

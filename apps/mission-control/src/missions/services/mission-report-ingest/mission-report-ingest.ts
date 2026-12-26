@@ -7,7 +7,6 @@ import { z } from 'zod';
 
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MissionResumes } from '#src/memory/services/mission-resumes/mission-resumes.ts';
 import type {
@@ -15,7 +14,6 @@ import type {
   MissionReportResult,
 } from '#src/missions/contracts/mission-report.ts';
 import {
-  MissionOwnerNotFoundError,
   MissionScopeMismatchError,
   MissionStatusVersionUnsupportedError,
 } from '#src/missions/errors.ts';
@@ -26,12 +24,11 @@ import { MissionUpdates } from '#src/missions/services/mission-updates/mission-u
 const publishingMissionReportIngestPropsSchema = z.object({
   statuses: z.custom<Pick<MissionStatusRepository, 'upsert' | 'find'>>(),
   resumes: z.custom<MissionResumes>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
 });
 
 export interface MissionReportIngest {
-  /** Keeps the report as the latest snapshot of its scope for the person who owns the key, unless a report emitted at the same time or later is already kept. Throws `AgentMismatchError` for an agent key reporting as another name, `MissionStatusVersionUnsupportedError` for a snapshot that is not version 1, and `MissionScopeMismatchError` when the snapshot was taken over another scope than the report names. */
+  /** Keeps the report as the latest snapshot of its scope for the key's workspace, unless a report emitted at the same time or later is already kept. Throws `AgentMismatchError` for an agent key reporting as another name, `MissionStatusVersionUnsupportedError` for a snapshot that is not version 1, and `MissionScopeMismatchError` when the snapshot was taken over another scope than the report names. */
   ingest(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -41,7 +38,7 @@ export interface MissionReportIngest {
 
 /**
  * Stores mission reports and, once a newer one has committed, announces `mission.updated`
- * to the key's owner. A failed announcement is logged and never fails the report. A report
+ * to the key's workspace. A failed announcement is logged and never fails the report. A report
  * from another session than the kept snapshot's also records a resume for its scope, which
  * marks the notes received since as new; a failure to record it is logged the same way.
  *
@@ -53,7 +50,6 @@ export interface MissionReportIngest {
 export class PublishingMissionReportIngest implements MissionReportIngest {
   private readonly statuses: Pick<MissionStatusRepository, 'upsert' | 'find'>;
   private readonly resumes: MissionResumes;
-  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly updates: MissionUpdates;
   private readonly pathRedactor: MissionLocalPathRedactor =
     missionLocalPathRedactor;
@@ -62,7 +58,6 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
     const parsed = publishingMissionReportIngestPropsSchema.parse(props);
     this.statuses = parsed.statuses;
     this.resumes = parsed.resumes;
-    this.principals = parsed.principals;
     this.updates = new MissionUpdates({ liveEvents: parsed.liveEvents });
   }
 
@@ -74,19 +69,13 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
     AgentReporterGuard.check(props);
     const message = this.supported(props.report);
 
-    const principal = await this.principals.find({
-      id: props.caller.principalId,
-    });
-    if (principal === null) {
-      throw new MissionOwnerNotFoundError();
-    }
-
+    const { principalId, workspaceId } = props.caller;
     const kept = await this.statuses.find(
-      MissionStatusKeys.of({ ownerUserId: principal.ownerUserId, message }),
+      MissionStatusKeys.of({ workspaceId, message }),
     );
     const stored = await this.statuses.upsert({
-      ownerUserId: principal.ownerUserId,
-      principalId: props.caller.principalId,
+      workspaceId,
+      principalId,
       message,
     });
     if (stored.kind === 'unchanged') {
@@ -95,10 +84,10 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
 
     const { status } = stored;
     if (kept !== null && kept.sessionId !== status.sessionId) {
-      await this.resumes.record({ ownerUserId: status.ownerUserId, message });
+      await this.resumes.record({ workspaceId, message });
     }
     this.updates.announce({
-      userId: status.ownerUserId,
+      workspaceId,
       repository: status.repository,
       scopeKind: status.scopeKind,
       scopeId: status.scopeId,

@@ -14,13 +14,13 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * The latest `mission.status` snapshot for each owner, repository and scope, so the Objective
+ * The latest `mission.status` snapshot for each workspace, repository and scope, so the Objective
  * page can show where a mission stands. Only the newest report by `emitted_at` is kept; history
- * is not. It is deleted with the person who owns it or the service account that reported it.
+ * is not. It is deleted with its workspace or the service account that reported it.
  *
  * `message` is the whole envelope. `repository` is `owner/name`, or an empty string when the
  * report named none, so the unique index holds for those too. There is no foreign key to the
@@ -31,9 +31,9 @@ export const missionStatusTable = pgTable(
   'mission_status',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    ownerUserId: uuid('owner_user_id')
+    workspaceId: uuid('workspace_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     reportedBy: uuid('reported_by')
       .notNull()
       .references(() => serviceProfileTable.principalId, {
@@ -52,7 +52,7 @@ export const missionStatusTable = pgTable(
   },
   (table) => [
     uniqueIndex('mission_status_scope_idx').on(
-      table.ownerUserId,
+      table.workspaceId,
       table.repository,
       table.scopeKind,
       table.scopeId,

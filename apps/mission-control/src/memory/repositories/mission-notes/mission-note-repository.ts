@@ -28,11 +28,11 @@ const drizzleMissionNoteRepositoryPropsSchema = z.object({
 
 export interface MissionNoteRepository {
   /**
-   * Files the note under its owner and scope. A note whose id is already stored for the owner is a
-   * `duplicate`, and for another owner `id-in-use`. A fourth observation for the same scope and
+   * Files the note under its workspace and scope. A note whose id is already stored for the
+   * workspace is a `duplicate`, and for another workspace `id-in-use`. A fourth observation for the same scope and
    * ticket is refused as `observation-limit`. Observations with no ticket, or one `TicketRef`
    * cannot place, share one limit per scope. A `replaces` that names no current note of the
-   * same kind, owner and scope is refused as `unknown-replaces`. Nothing is stored then. A decision or problem
+   * same kind, workspace and scope is refused as `unknown-replaces`. Nothing is stored then. A decision or problem
    * marks the note it replaces as replaced by it. A handoff replaces the scope's current one, so a
    * scope has at most one.
    */
@@ -41,27 +41,27 @@ export interface MissionNoteRepository {
   insertFromQuestion(
     draft: QuestionDecisionDraft,
   ): Promise<MissionNoteRecord | null>;
-  /** The owner's note with this id, or `null` when there is none. */
+  /** The workspace's note with this id, or `null` when there is none. */
   find(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
   }): Promise<MissionNoteRecord | null>;
   /** Every note filed under the key, replaced ones included, oldest first. */
   listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
   /** Every note filed under the key, replaced ones included, newest first. */
   listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
-  /** Lays `fields` over the owner's note with this id, keeping the fields it does not name, and sets `editedAt`. Answers the changed note, or `null` when the owner has none with this id. The author stays. */
+  /** Lays `fields` over the workspace's note with this id, keeping the fields it does not name, and sets `editedAt`. Answers the changed note, or `null` when the workspace has none with this id. The author stays. */
   edit(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
     fields: MissionNoteFields;
     editedAt: Date;
   }): Promise<MissionNoteRecord | null>;
-  /** Deletes the owner's note with this id and answers whether there was one. A note it had replaced becomes current again, unless the deleted note was itself replaced, in which case that later note takes over. */
-  delete(props: { ownerUserId: string; id: string }): Promise<boolean>;
-  /** The owner's current notes filed under any of `scopes`, newest first: those not replaced, leaving out problems marked fixed. */
+  /** Deletes the workspace's note with this id and answers whether there was one. A note it had replaced becomes current again, unless the deleted note was itself replaced, in which case that later note takes over. */
+  delete(props: { workspaceId: string; id: string }): Promise<boolean>;
+  /** The workspace's current notes filed under any of `scopes`, newest first: those not replaced, leaving out problems marked fixed. */
   currentFor(props: {
-    ownerUserId: string;
+    workspaceId: string;
     scopes: readonly MissionScopeKeyValue[];
   }): Promise<MissionNoteRecord[]>;
 }
@@ -82,7 +82,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     return this.database.orm.transaction(
       async (transaction): Promise<MissionNoteStoreResult> => {
         await transaction.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([draft.ownerUserId, draft.repository, draft.scopeKind, draft.scopeId])}, 0))`,
+          sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([draft.workspaceId, draft.repository, draft.scopeKind, draft.scopeId])}, 0))`,
         );
 
         const [existing] = await transaction
@@ -91,7 +91,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
           .where(eq(missionNoteTable.id, draft.id))
           .limit(1);
         if (existing !== undefined) {
-          return existing.ownerUserId === draft.ownerUserId
+          return existing.workspaceId === draft.workspaceId
             ? { kind: 'duplicate', note: MissionNoteRows.record(existing) }
             : { kind: 'id-in-use' };
         }
@@ -141,7 +141,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
   }
 
   async find(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
   }): Promise<MissionNoteRecord | null> {
     const [row] = await this.database.orm
@@ -149,7 +149,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
       .from(missionNoteTable)
       .where(
         and(
-          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          eq(missionNoteTable.workspaceId, props.workspaceId),
           eq(missionNoteTable.id, props.id),
         ),
       )
@@ -176,7 +176,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
   }
 
   async edit(props: {
-    ownerUserId: string;
+    workspaceId: string;
     id: string;
     fields: MissionNoteFields;
     editedAt: Date;
@@ -184,12 +184,12 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     return this.ownerChanges.edit(props);
   }
 
-  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+  async delete(props: { workspaceId: string; id: string }): Promise<boolean> {
     return this.ownerChanges.delete(props);
   }
 
   async currentFor(props: {
-    ownerUserId: string;
+    workspaceId: string;
     scopes: readonly MissionScopeKeyValue[];
   }): Promise<MissionNoteRecord[]> {
     if (props.scopes.length === 0) {
@@ -200,7 +200,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
       .from(missionNoteTable)
       .where(
         and(
-          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          eq(missionNoteTable.workspaceId, props.workspaceId),
           or(
             ...props.scopes.map((scope) =>
               and(
@@ -220,7 +220,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
 
   private static inScope(key: MissionNoteKey) {
     return and(
-      eq(missionNoteTable.ownerUserId, key.ownerUserId),
+      eq(missionNoteTable.workspaceId, key.workspaceId),
       eq(missionNoteTable.repository, key.repository),
       eq(missionNoteTable.scopeKind, key.scopeKind),
       eq(missionNoteTable.scopeId, key.scopeId),

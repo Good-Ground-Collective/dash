@@ -7,6 +7,7 @@ import {
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { MissionStatusFixtures } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: MissionsHarness;
 let benchKey: string;
@@ -108,7 +109,7 @@ describe('POST /api/agents/:reporterName/mailbox/stops/ack', () => {
     expect(served.eventsOf('mission.updated').slice(announced)).toEqual([
       {
         type: 'mission.updated',
-        audience: { kind: 'person', userId: served.ownerId() },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { repository: 'example/widgets', kind: 'epic', id: '662' },
       },
     ]);

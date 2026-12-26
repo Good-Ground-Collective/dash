@@ -19,7 +19,7 @@ export interface MissionStopHandoff {
     caller: AgentCaller;
     reporterName: string;
   }): Promise<AgentStop[]>;
-  /** Marks the caller's pending stops among `stopIds` as delivered, lists the rest as ignored, and announces `mission.updated` to each person whose stop was delivered. */
+  /** Marks the caller's pending stops among `stopIds` as delivered, lists the rest as ignored, and announces `mission.updated` for each delivered stop to the key's workspace. */
   acknowledge(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -64,7 +64,7 @@ export class PrincipalMissionStopHandoff implements MissionStopHandoff {
     );
     for (const stop of result.delivered) {
       this.updates.announce({
-        userId: stop.requestedByUserId,
+        workspaceId: props.caller.workspaceId,
         repository: stop.repository,
         scopeKind: stop.scopeKind,
         scopeId: stop.scopeId,

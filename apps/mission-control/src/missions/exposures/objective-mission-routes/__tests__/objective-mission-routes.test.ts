@@ -6,6 +6,7 @@ import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtu
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
 import { StubMissionChats } from '#src/missions/__tests__/support/stub-mission-chats.ts';
 import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: MissionsHarness;
 
@@ -48,7 +49,7 @@ class CoveredEpic {
   static async report(props: {
     project: string;
     emittedAt: string;
-    ownerUserId?: string;
+    workspaceId?: string;
   }): Promise<void> {
     const changes = {
       repository: 'example/widgets',
@@ -58,7 +59,7 @@ class CoveredEpic {
     };
     await served.keepStatus({
       changes,
-      ownerUserId: props.ownerUserId ?? served.ownerId(),
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
     });
   }
 }
@@ -108,12 +109,12 @@ describe('GET /objectives/:id/mission for an epic with no snapshot of its own', 
 });
 
 describe('GET /objectives/:id/mission initiative cover access', () => {
-  it('never answers another person’s initiative snapshot', async () => {
+  it('never answers another workspace’s initiative snapshot', async () => {
     await CoveredEpic.start();
     await CoveredEpic.report({
       project: '5',
       emittedAt: '2026-12-05T11:00:00Z',
-      ownerUserId: missionIds.grace,
+      workspaceId: otherWorkspaceId,
     });
 
     const response = await served.objectiveMission({ id: 'epicNode' });
@@ -147,7 +148,7 @@ describe('GET /objectives/:id/mission initiative cover access', () => {
 describe('GET /objectives/:id/mission mission chat of a covered epic', () => {
   const chatOn = (objectiveId: string, chat = StubMissionChats.CHAT) =>
     new StubMissionChats({
-      ownerOf: () => served.ownerId(),
+      workspaceId: foundingWorkspaceId,
       objectiveId,
       chat,
     });
@@ -180,11 +181,11 @@ describe('GET /objectives/:id/mission mission chat of a covered epic', () => {
 });
 
 class ChatServer {
-  /** Mission Control where the signed-in owner, or `ownerUserId`, has a chat on the epic. */
-  static async start(ownerUserId?: string): Promise<void> {
+  /** Mission Control where the founding workspace, or `workspaceId`, has a chat on the epic. */
+  static async start(workspaceId = foundingWorkspaceId): Promise<void> {
     served = await MissionsHarness.start({
       missionChats: new StubMissionChats({
-        ownerOf: () => ownerUserId ?? served.ownerId(),
+        workspaceId,
         objectiveId: widgetsEpic.nodeId,
         chat: StubMissionChats.CHAT,
       }),
@@ -217,8 +218,8 @@ describe('GET /objectives/:id/mission mission chat', () => {
     });
   });
 
-  it('never answers another person’s chat', async () => {
-    await ChatServer.start(missionIds.grace);
+  it('never answers another workspace’s chat', async () => {
+    await ChatServer.start(otherWorkspaceId);
 
     const response = await served.objectiveMission({ id: 'epicNode' });
 

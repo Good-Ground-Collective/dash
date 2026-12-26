@@ -52,8 +52,8 @@ export interface MissionStart {
    * message tells it to run the objective. Rejects with `ObjectiveNotFoundError`,
    * `AgentProfileNotFoundError`, `TaskBenchNotAssignedError`, `MissionBenchCannotChatError`,
    * `MissionClaudeTokenNotLentError`, `MissionTooLargeError`, `MissionScopeUnknownError`, as
-   * `TaskRouting.route` does for the bench, and with `MissionAlreadyRunningError` while the person
-   * has an unended mission on the objective in any workspace.
+   * `TaskRouting.route` does for the bench, and with `MissionAlreadyRunningError` while the
+   * workspace has an unended mission on the objective, whoever started it.
    */
   start(request: MissionStartRequest): Promise<StartedMission>;
 }

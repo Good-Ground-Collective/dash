@@ -119,32 +119,6 @@ describe('GET /api/agents/:reporterName/missions/memory owners', () => {
 
     expect(response.statusCode).toBe(403);
   });
-
-  it('answers 403 about reading notes when the key belongs to no person', async () => {
-    const orphaned = await MemoryHarness.start({
-      principals: { find: async () => null },
-    });
-    try {
-      const key = await orphaned.keyFor(bench);
-
-      const response = await orphaned.recall({
-        reporterName,
-        authorization: key,
-        query,
-      });
-
-      expect(response).toMatchObject({
-        statusCode: 403,
-        body: {
-          code: 'MISSION_MEMORY_OWNER_NOT_FOUND',
-          message:
-            'This key belongs to no person, so there are no notes to read for it.',
-        },
-      });
-    } finally {
-      await orphaned.stop();
-    }
-  });
 });
 
 describe('GET /api/agents/:reporterName/missions/memory across workspaces', () => {
@@ -187,5 +161,43 @@ describe('GET /api/agents/:reporterName/missions/memory across workspaces', () =
 
     expect(here.body).toMatchObject({ notes: [{ kind: 'decision' }] });
     expect(there.body).toMatchObject({ notes: [] });
+  });
+});
+
+describe('GET /api/agents/:reporterName/missions/memory between workspaces', () => {
+  it('recalls each workspace’s own notes and never the other’s', async () => {
+    const elsewhere = await served.keyElsewhereFor({
+      kind: 'bench',
+      name: 'Other desk',
+      description: 'A desk in another workspace',
+      benchId: 'other-desk',
+      scopes: ['heartbeat:write'],
+    });
+    const ours = await served.keepNote('decision');
+    const theirs = MissionNoteFixtures.draft('decision', {
+      workspaceId: elsewhere.workspaceId,
+    });
+    await served.notes.store(theirs);
+
+    const here = await served.recall({ reporterName, authorization, query });
+    const there = await served.recall({
+      reporterName: 'other-desk',
+      authorization: elsewhere.authorization,
+      query,
+    });
+
+    expect(here.body).toMatchObject({ notes: [{ noteId: ours.id }] });
+    expect(here.body).not.toMatchObject({ notes: [{ noteId: theirs.id }] });
+    expect(there.body).toMatchObject({ notes: [{ noteId: theirs.id }] });
+  });
+
+  it('answers 401 to a key that is not one', async () => {
+    const response = await served.recall({
+      reporterName,
+      authorization: 'Bearer nonsense',
+      query,
+    });
+
+    expect(response.statusCode).toBe(401);
   });
 });

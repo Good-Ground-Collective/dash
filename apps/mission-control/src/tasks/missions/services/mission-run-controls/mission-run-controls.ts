@@ -114,10 +114,18 @@ export class StoredMissionRunControls implements MissionRunControls {
   }
 
   async stopForObjective(props: {
+    workspaceId: string;
+    objectiveId: string;
+  }): Promise<StoppedMissionTask | null> {
+    const mission = await this.props.controls.openForObjective(props);
+    return mission === null ? null : this.stopOpenMission(mission);
+  }
+
+  async stopOwnForObjective(props: {
     userId: string;
     objectiveId: string;
   }): Promise<StoppedMissionTask | null> {
-    const mission = await this.props.controls.openForObjective({
+    const mission = await this.props.controls.openStartedByForObjective({
       ownerUserId: props.userId,
       objectiveId: props.objectiveId,
     });
