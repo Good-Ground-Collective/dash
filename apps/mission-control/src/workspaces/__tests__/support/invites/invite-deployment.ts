@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import { HeldRowsRace } from '#src/workspaces/__tests__/support/invites/held-rows-race.ts';
+import { NeedsYouReading } from '#src/workspaces/__tests__/support/invites/needs-you-reading.ts';
 import { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
 import { passkeyWebOrigin } from '#src/auth/__tests__/support/passkey-identity.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
@@ -104,7 +105,10 @@ export class InviteDeployment {
         environment: 'test',
         logLevel: 'silent',
       },
-      modules: [this.module],
+      modules: [
+        this.module,
+        NeedsYouReading.module({ ...this, identity: this.identity }),
+      ],
       carriesNativeCredential: () => false,
     }).build();
 
@@ -144,11 +148,8 @@ export class InviteDeployment {
   async invite(
     role: WorkspaceRole = 'member',
   ): Promise<{ id: string; token: string }> {
-    const made = await this.send({
-      browser: this.ada,
-      path: '',
-      body: { role },
-    });
+    const body = { role };
+    const made = await this.send({ browser: this.ada, path: '', body });
     return createdInviteSchema.parse(made.body);
   }
 

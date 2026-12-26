@@ -7,6 +7,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { LiveEventsSignInRequiredError } from '#src/live/errors.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { MembershipCheckedDelivery } from '#src/live/services/membership-checked-delivery/membership-checked-delivery.ts';
 import { CapturedWorkspaceAudience } from '#src/live/services/workspace-audience/workspace-audience.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
@@ -29,7 +30,9 @@ const maxBufferedBytes = 1024 * 1024;
  * Events carry what the person-only read APIs answer, so API keys and anonymous callers are
  * refused. A stream receives the events addressed to its person and those of the workspace they
  * were acting in when it opened; a person acting in no workspace receives only their own. The
- * audience is never written into a frame.
+ * audience is never written into a frame. A person event that names a workspace is delivered only
+ * if its person is a member of that workspace at that moment, whichever workspace the stream was
+ * opened in; see `MembershipCheckedDelivery`.
  *
  * The session is checked again every `sessionCheckMilliseconds` while the stream is open, and at
  * once when `membershipChanges` says its person left a workspace, and the
@@ -43,6 +46,7 @@ export class EventsRoutes {
   private readonly rechecks = new Map<string, Set<() => Promise<void>>>();
   private readonly liveEvents: LiveEvents;
   private readonly members: SignedInMember;
+  private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
   private readonly sessionCheckMilliseconds: number;
 
   constructor(props: z.input<typeof eventsRoutesPropsSchema>) {
@@ -52,6 +56,7 @@ export class EventsRoutes {
       identity: parsed.identity,
       workspaces: parsed.workspaces,
     });
+    this.workspaces = parsed.workspaces;
     this.sessionCheckMilliseconds = parsed.sessionCheckMilliseconds;
     parsed.membershipChanges.onDeparture(async ({ userIds }) => {
       await Promise.all(
@@ -93,9 +98,21 @@ export class EventsRoutes {
     const stream = new PassThrough();
     stream.write('retry: 5000\n\n');
 
+    const delivery = new MembershipCheckedDelivery({
+      userId,
+      workspaces: this.workspaces,
+      write: (event) => this.send(stream, this.format(event)),
+      fail: (error) => {
+        request.log.error(
+          { err: error },
+          'Ending an event stream whose membership could not be read',
+        );
+        close();
+      },
+    });
     const unsubscribe = this.liveEvents.subscribe((event) => {
       if (audience.includes(event)) {
-        this.send(stream, this.format(event));
+        delivery.deliver(event);
       }
     });
     const keepAlive = setInterval(() => {
@@ -108,6 +125,7 @@ export class EventsRoutes {
     }, this.sessionCheckMilliseconds);
 
     const close = (): void => {
+      delivery.stop();
       this.closers.delete(close);
       this.forget({ userId, recheck });
       clearInterval(keepAlive);

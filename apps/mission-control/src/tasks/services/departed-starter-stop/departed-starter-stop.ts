@@ -1,3 +1,4 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
@@ -20,7 +21,8 @@ export interface DepartedStarterStop {
    * Ends the work of people who are no longer in its workspace, since their Claude tokens can't be
    * used there: a `queued` task or `resumable` chat is cancelled, a held one is asked to stop, and
    * a mission is stopped. Their threads, messages and results stay. Looks at every workspace, or
-   * only at `departure`, and answers how many ended at once. Safe to repeat.
+   * only at `departure`, and answers how many ended at once. Each task is ended on its own: one that
+   * can't be is logged and left for the next call, and the others are still ended. Safe to repeat.
    */
   stop(props: {
     now: Date;
@@ -41,12 +43,22 @@ export class StoredDepartedStarterStop implements DepartedStarterStop {
   }): Promise<number> {
     let ended = 0;
     for (const task of await this.props.departed.listOpen(props)) {
-      ended +=
-        task.mission === null
-          ? await this.cancel(task, props.now)
-          : await this.stopMission(task);
+      ended += await this.end(task, props.now);
     }
     return ended;
+  }
+
+  private async end(task: Task, now: Date): Promise<number> {
+    try {
+      return task.mission === null
+        ? await this.cancel(task, now)
+        : await this.stopMission(task);
+    } catch (error) {
+      DBOS.logger.warn(
+        `Could not stop task ${task.id} of a departed person: ${String(error)}`,
+      );
+      return 0;
+    }
   }
 
   private async stopMission(mission: Task): Promise<number> {

@@ -187,6 +187,7 @@ export class SeededGithubData {
       }),
       rows.insert('needs_you_item', {
         ...through,
+        workspace_id: rows.workspaceId,
         id: rows.id(23),
         kind: 'major_break',
         owner_user_id: ownerId,

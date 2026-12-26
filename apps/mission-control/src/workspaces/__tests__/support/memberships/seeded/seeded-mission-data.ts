@@ -129,6 +129,7 @@ export class SeededMissionData {
         title: 'Page',
         kind: 'html',
       }),
+      ...SeededMissionData.waiting(rows, artifactId),
       rows.insert('artifact_object', {
         ...bench,
         sha256: 'sha',
@@ -152,6 +153,27 @@ export class SeededMissionData {
       rows.insert('artifact_question', {
         artifact_id: artifactId,
         question_id: rows.id(42),
+      }),
+    ];
+  }
+
+  /** The Needs you items of an artifact and of a question, neither read through a connection. */
+  private static waiting(rows: SeededRows, artifactId: string): string[] {
+    const { workspaceId, ownerId, tag } = rows;
+    return [
+      rows.insert('needs_you_item', {
+        id: rows.id(53),
+        workspace_id: workspaceId,
+        kind: 'artifact_to_look_at',
+        owner_user_id: ownerId,
+        artifact_id: artifactId,
+      }),
+      rows.insert('needs_you_item', {
+        id: rows.id(54),
+        workspace_id: workspaceId,
+        kind: 'needs_input',
+        reported_by: rows.id(11),
+        session_id: `session-${tag}`,
       }),
     ];
   }

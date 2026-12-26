@@ -16,6 +16,7 @@ import {
   NeedsYouEvents,
   reporterId,
 } from '#src/push/__tests__/support/needs-you-events.ts';
+import { NonMemberPushCases } from '#src/push/__tests__/support/members/non-member-push-cases.ts';
 import { PushDeliveryFixture } from '#src/push/__tests__/support/push-delivery-fixture.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { graceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
@@ -297,7 +298,6 @@ describe.skipIf(databaseUrl === null)(
 
 describe.skipIf(databaseUrl === null)('Push delivery by workspace', () => {
   const joined = 'e0000000-0000-4000-8000-0000000000a1';
-  const stranger = 'e0000000-0000-4000-8000-0000000000a2';
 
   function opened(workspaceId: string, itemId: string = crypto.randomUUID()) {
     return NeedsYouEvents.opened({
@@ -307,15 +307,7 @@ describe.skipIf(databaseUrl === null)('Push delivery by workspace', () => {
     });
   }
 
-  it('pushes nothing for an item of a workspace its person is not a member of', async () => {
-    await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
-    const itemId = crypto.randomUUID();
-
-    fixture.liveEvents.publish(opened(stranger, itemId));
-    await fixture.untilDeliveryRan(itemId);
-
-    expect(fixture.sender.attempts).toEqual([]);
-  });
+  NonMemberPushCases.define({ fixture, endpoint: laptop });
 
   it('pushes nothing for an item naming no workspace, since it cannot tell who may see it', async () => {
     await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });

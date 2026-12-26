@@ -58,7 +58,11 @@ describe.skipIf(databaseUrl === null)(
       expect(heard).toEqual([
         {
           type: 'review-picks.ready',
-          audience: { kind: 'person', userId: adaId },
+          audience: {
+            kind: 'person',
+            userId: adaId,
+            workspaceId: foundingWorkspaceId,
+          },
           data: { pullRequestNodeId: 'PR_unset', outcome: 'not_configured' },
         },
       ]);

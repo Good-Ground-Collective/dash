@@ -7,6 +7,7 @@ import { InviteRaceCases } from '#src/workspaces/__tests__/support/invites/invit
 import { InviteRefusalCases } from '#src/workspaces/__tests__/support/invites/invite-refusal-cases.ts';
 import { SharedWorkCases } from '#src/workspaces/__tests__/support/memberships/shared-work-cases.ts';
 import { MembershipDepartureCases } from '#src/workspaces/__tests__/support/memberships/membership-departure-cases.ts';
+import { MembershipNeedsYouCases } from '#src/workspaces/__tests__/support/memberships/membership-needs-you-cases.ts';
 import { MembershipInviteCases } from '#src/workspaces/__tests__/support/memberships/membership-invite-cases.ts';
 import { MembershipRaceCases } from '#src/workspaces/__tests__/support/memberships/membership-race-cases.ts';
 import { MembershipRosterCases } from '#src/workspaces/__tests__/support/memberships/membership-roster-cases.ts';
@@ -39,6 +40,7 @@ describe.skipIf(databaseUrl === null)('workspaces in Postgres', () => {
   InviteRaceCases.define(deployment);
   MembershipDepartureCases.define(deployment);
   MembershipInviteCases.define(deployment);
+  MembershipNeedsYouCases.define(deployment);
   MembershipRaceCases.define(deployment);
   MembershipRosterCases.define(deployment);
   WorkspaceDeletionCases.define(deployment);

@@ -139,6 +139,7 @@ export class NeedsYouEvents {
   }): LiveEvent {
     return QuestionClosedEvent.of({
       userId: props.userId,
+      workspaceId: foundingWorkspaceId,
       questionId: props.questionId,
       sessionId: 'session-1',
       needsYouItemId: props.needsYouItemId ?? null,

@@ -60,7 +60,8 @@ export interface ReviewPickWorkflows {
  * Durable runs of picking the lines of a pull request, one at a time on a queue so two runs
  * can never spend the same remaining budget, in the order they were asked. A run judges in one
  * step that is never retried, so a replay never calls the model twice, then settles in the
- * next, both with the moment the run began. It ends by telling the person how it went. A run
+ * next, both with the moment the run began. It ends by telling the person how it went, as
+ * something of the run's workspace, so someone who has left it isn't told. A run
  * that names no workspace can't tell which connections may read the pull request, so it fails
  * without judging or storing anything.
  */
@@ -99,7 +100,7 @@ export class DbosReviewPickWorkflows
           for (const requester of requesters) {
             this.liveEvents.publish({
               type: reviewPicksReadyEventType,
-              audience: { kind: 'person', userId: requester },
+              audience: { kind: 'person', userId: requester, workspaceId },
               data: reviewPicksReadyEventSchema.parse({
                 pullRequestNodeId: nodeId,
                 outcome,

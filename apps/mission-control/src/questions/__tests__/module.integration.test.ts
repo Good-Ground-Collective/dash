@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -51,7 +52,11 @@ describe('agent.answer answered in the terminal', () => {
     expect(served.eventsOf('question.closed')).toEqual([
       {
         type: 'question.closed',
-        audience: { kind: 'person', userId: served.ownerId() },
+        audience: {
+          kind: 'person',
+          userId: served.ownerId(),
+          workspaceId: foundingWorkspaceId,
+        },
         data: {
           questionId: id,
           sessionId: session,
@@ -254,7 +259,11 @@ describe('a session that ends', () => {
       expect(served.eventsOf('question.closed')).toEqual([
         {
           type: 'question.closed',
-          audience: { kind: 'person', userId: served.ownerId() },
+          audience: {
+            kind: 'person',
+            userId: served.ownerId(),
+            workspaceId: foundingWorkspaceId,
+          },
           data: {
             questionId: id,
             sessionId: session,

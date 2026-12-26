@@ -84,7 +84,7 @@ describe.skipIf(databaseUrl === null)('review pick runs on DBOS', () => {
     expect(ReviewPickRuntime.eventsOf(heard, 'PR_first')).toEqual([
       {
         type: 'review-picks.ready',
-        audience: { kind: 'person', userId: adaId },
+        audience: { kind: 'person', ...asAda },
         data: { pullRequestNodeId: 'PR_first', outcome: 'empty' },
       },
     ]);
@@ -265,8 +265,8 @@ describe.skipIf(databaseUrl === null)('review pick reruns on DBOS', () => {
         .map(({ audience }) => audience)
         .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
     ).toEqual([
-      { kind: 'person', userId: adaId },
-      { kind: 'person', userId: graceId },
+      { kind: 'person', ...asAda },
+      { kind: 'person', ...asAda, userId: graceId },
     ]);
   }, 30_000);
 

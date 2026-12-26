@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -32,6 +33,7 @@ describe('PublishingReviewSnoozes', () => {
 
     const result = await fixture.service.snooze({
       userId: adaId,
+      workspaceId: foundingWorkspaceId,
       pullRequestId: 'PR_1',
       headSha: 'sha1',
       until: later,
@@ -47,12 +49,30 @@ describe('PublishingReviewSnoozes', () => {
     expect(fixture.published).toHaveLength(1);
   });
 
+  it('stores the snooze of someone acting in no workspace and publishes nothing', async () => {
+    const fixture = new Fixture();
+
+    await fixture.service.snooze({
+      userId: adaId,
+      workspaceId: null,
+      pullRequestId: 'PR_1',
+      headSha: 'sha1',
+      until: later,
+    });
+
+    expect(
+      await fixture.snoozes.activeFor({ userId: adaId, now }),
+    ).toHaveLength(1);
+    expect(fixture.published).toEqual([]);
+  });
+
   it('refuses an end at or before the clock', async () => {
     const fixture = new Fixture();
 
     await expect(
       fixture.service.snooze({
         userId: adaId,
+        workspaceId: foundingWorkspaceId,
         pullRequestId: 'PR_1',
         headSha: 'sha1',
         until: now,
