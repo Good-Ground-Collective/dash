@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ObjectiveSyncAnswer } from '#lib/objectives/sync/objective-sync-answer.ts';
 import { ObjectiveSyncStatus } from '#lib/objectives/sync/objective-sync-status.ts';
 import { ObjectiveSyncWording } from '#lib/objectives/sync/objective-sync-wording.ts';
 import type { ObjectiveSyncFinished } from '#lib/objectives/objectives-live-events.ts';
@@ -6,30 +7,41 @@ import type { ObjectiveSyncFinished } from '#lib/objectives/objectives-live-even
 /** How long the button waits for a read's finish event before it gives up on hearing one. */
 export const objectiveSyncWaitMilliseconds = 2 * 60 * 1000;
 
-/** Mission Control's cooldown between two Sync nows of one connection. */
+/**
+ * Mission Control's cooldown between two Sync nows of one connection. It mirrors the
+ * `windowSeconds` default of `WindowObjectiveSyncCooldown` in
+ * `apps/mission-control/src/objectives/services/objective-sync-now/objective-sync-cooldown.ts`.
+ */
 export const objectiveSyncCooldownMilliseconds = 60 * 1000;
-
-/** The `?/syncNow` action's answer: no message when the read was accepted. */
-export const objectiveSyncAnswerSchema = z.object({
-  message: z.string().nullable(),
-  retryAfterSeconds: z.number().nullable(),
-});
-
-export type ObjectiveSyncAnswer = z.infer<typeof objectiveSyncAnswerSchema>;
 
 export interface ObjectiveSyncView {
   /** “Synced 6 minutes ago” or “Not synced yet”. */
   synced: string;
   button: string;
   disabled: boolean;
-  /** Why a read didn't happen or failed. `held` is a wait, `failed` a fault. */
-  notice: { text: string; tone: 'held' | 'failed' } | null;
+  /** Why a read didn't happen or failed. */
+  notice: ObjectiveSyncNotice | null;
+}
+
+export interface ObjectiveSyncNotice {
+  text: string;
+  /** `held` is a wait, `failed` a fault. */
+  tone: 'held' | 'failed';
+  /** How this press ended, a cooldown counting down, or the error the connection already had. */
+  source: 'press' | 'cooldown' | 'stored';
 }
 
 export const objectiveSyncButtonStatePropsSchema = z.object({
   waitingSince: z.date().nullable().default(null),
   outcome: z.custom<ObjectiveSyncFinished>().nullable().default(null),
   refusal: z.string().nullable().default(null),
+  askedOn: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      'The objective Sync now was pressed on, which a refusal is about',
+    ),
   cooldownUntil: z.date().nullable().default(null),
   turnedAway: z
     .boolean()
@@ -57,8 +69,11 @@ export class ObjectiveSyncButtonState {
       : new Date(waitingSince.getTime() + objectiveSyncWaitMilliseconds);
   }
 
-  pressed(now: Date): ObjectiveSyncButtonState {
-    return new ObjectiveSyncButtonState({ waitingSince: now });
+  pressed(props: { now: Date; objectiveId: string }): ObjectiveSyncButtonState {
+    return new ObjectiveSyncButtonState({
+      waitingSince: props.now,
+      askedOn: props.objectiveId,
+    });
   }
 
   /** Takes the action's answer. An accepted read starts the cooldown and keeps waiting. */
@@ -71,7 +86,8 @@ export class ObjectiveSyncButtonState {
       });
     }
     if (message !== null) {
-      return new ObjectiveSyncButtonState({ refusal: message });
+      const { askedOn } = this.props;
+      return new ObjectiveSyncButtonState({ refusal: message, askedOn });
     }
     return this.with({
       cooldownUntil: new Date(
@@ -101,8 +117,10 @@ export class ObjectiveSyncButtonState {
     now: Date;
     lastSyncedAt: Date | null;
     lastError: string | null;
+    /** The objective on screen. */
+    objectiveId: string;
   }): ObjectiveSyncView {
-    const { now, lastSyncedAt } = props;
+    const { now, lastSyncedAt, lastError, objectiveId } = props;
     const waiting = this.props.waitingSince !== null;
     const coolingSeconds = this.coolingSeconds(now);
     return {
@@ -112,7 +130,7 @@ export class ObjectiveSyncButtonState {
       }),
       button: waiting ? ObjectiveSyncWording.BUSY : ObjectiveSyncWording.BUTTON,
       disabled: waiting || coolingSeconds > 0,
-      notice: this.notice({ coolingSeconds, lastError: props.lastError }),
+      notice: this.notice({ coolingSeconds, lastError, objectiveId }),
     };
   }
 
@@ -139,16 +157,24 @@ export class ObjectiveSyncButtonState {
   private notice(props: {
     coolingSeconds: number;
     lastError: string | null;
+    objectiveId: string;
   }): ObjectiveSyncView['notice'] {
-    const { refusal, outcome, turnedAway } = this.props;
-    if (refusal !== null) return { text: refusal, tone: 'failed' };
+    const { refusal, askedOn, outcome, turnedAway } = this.props;
+    if (refusal !== null && askedOn === props.objectiveId) {
+      return { text: refusal, tone: 'failed', source: 'press' };
+    }
     if (turnedAway && props.coolingSeconds > 0) {
       const text = ObjectiveSyncWording.tryAgain(props.coolingSeconds);
-      return { text, tone: 'held' };
+      return { text, tone: 'held', source: 'cooldown' };
     }
-    const text = outcome === null ? props.lastError : outcome.message;
+    if (outcome === null) {
+      const text = props.lastError;
+      return text === null ? null : { text, tone: 'failed', source: 'stored' };
+    }
+    const { message: text, status } = outcome;
     if (text === null) return null;
-    return { text, tone: outcome?.status === 'skipped' ? 'held' : 'failed' };
+    const tone = status === 'skipped' ? 'held' : 'failed';
+    return { text, tone, source: 'press' };
   }
 
   private with(

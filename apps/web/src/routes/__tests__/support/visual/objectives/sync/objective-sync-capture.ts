@@ -59,13 +59,13 @@ export class ObjectiveSyncCapture {
       await post('sync-answer?name=cooldown');
       await open();
       await button.click();
-      await expect(region.getByRole('alert')).toContainText('Try again in');
+      await expect(region.getByRole('timer')).toContainText('Try again in');
       await shoot(`cooldown-${width}`);
       await post('sync-answer?name=accepted');
 
       await post('scenario?name=sync-error');
       await open();
-      await expect(region.getByRole('alert')).toBeVisible();
+      await expect(region.getByRole('note')).toBeVisible();
       await shoot(`failed-${width}`);
       await post('scenario?name=populated');
     }

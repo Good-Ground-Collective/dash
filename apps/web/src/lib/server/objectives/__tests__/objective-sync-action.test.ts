@@ -67,3 +67,32 @@ describe('MissionControlObjectiveSyncAction syncNow', () => {
     });
   });
 });
+
+describe('MissionControlObjectiveSyncAction syncNow without an answer', () => {
+  it('answers 502 with the generic refusal', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const reply = await action.syncNow({
+      params: { id: 'E_passkeys' },
+      fetch: vi.fn().mockRejectedValue(new TypeError('fetch failed')),
+    });
+
+    const wanted = {
+      status: 502,
+      data: {
+        objectiveSync: {
+          message: 'Mission Control didn’t take that. Try again.',
+          retryAfterSeconds: null,
+        },
+      },
+    };
+    expect(
+      reply,
+      `got ${JSON.stringify(reply)}, wanted ${JSON.stringify(wanted)}`,
+    ).toMatchObject(wanted);
+    expect(
+      warn,
+      `got ${String(warn.mock.calls.length)} console.warn calls, wanted 1`,
+    ).toHaveBeenCalledOnce();
+  });
+});

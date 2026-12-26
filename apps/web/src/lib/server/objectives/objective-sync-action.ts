@@ -4,8 +4,8 @@ import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpObjectiveSync } from '#lib/api/objective-sync/http-objective-sync.ts';
 import { ObjectiveSyncCooldownError } from '#lib/api/objective-sync/objective-sync-cooldown-error.ts';
+import type { ObjectiveSyncAnswer } from '#lib/objectives/sync/objective-sync-answer.ts';
 import { ObjectiveSyncWording } from '#lib/objectives/sync/objective-sync-wording.ts';
-import type { ObjectiveSyncAnswer } from '#lib/objectives/sync/objective-sync-button-state.ts';
 
 export const objectiveSyncActionPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,

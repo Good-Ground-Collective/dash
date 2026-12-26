@@ -21,11 +21,18 @@ class Moments {
 }
 
 const sixMinutesAgo = Moments.later(-360);
-const page = { now, lastSyncedAt: sixMinutesAgo, lastError: null };
+const objectiveId = 'E_passkeys';
+const page = {
+  now,
+  lastSyncedAt: sixMinutesAgo,
+  lastError: null,
+  objectiveId,
+};
+const press = { now, objectiveId };
 const accepted = { message: null, retryAfterSeconds: null };
 
 const syncing = new ObjectiveSyncButtonState()
-  .pressed(now)
+  .pressed(press)
   .answered(accepted, now);
 
 describe('ObjectiveSyncButtonState', () => {
@@ -46,7 +53,11 @@ describe('ObjectiveSyncButtonState', () => {
     });
 
     expect(view.synced).toBe('Not synced yet');
-    expect(view.notice).toEqual({ text: 'The token expired.', tone: 'failed' });
+    expect(view.notice).toEqual({
+      text: 'The token expired.',
+      tone: 'failed',
+      source: 'stored',
+    });
   });
 
   it('waits two minutes for the finish event', () => {
@@ -93,12 +104,12 @@ describe('ObjectiveSyncButtonState once a read ends', () => {
     const view = syncing.finished(Moments.finished(status, 'Why.')).view(page);
 
     expect(view.synced).toBe('Synced 6 minutes ago');
-    expect(view.notice).toEqual({ text: 'Why.', tone });
+    expect(view.notice).toEqual({ text: 'Why.', tone, source: 'press' });
   });
 
   it('keeps the outcome when the action answers after the event', () => {
     const view = new ObjectiveSyncButtonState()
-      .pressed(now)
+      .pressed(press)
       .finished(Moments.finished('failed', 'Why.'))
       .answered(accepted, now)
       .view(page);
@@ -123,12 +134,12 @@ describe('ObjectiveSyncButtonState once a read ends', () => {
 describe('ObjectiveSyncButtonState when Mission Control refuses', () => {
   it('counts a refused cooldown down and then offers Sync now again', () => {
     const turnedAway = new ObjectiveSyncButtonState()
-      .pressed(now)
+      .pressed(press)
       .answered({ message: 'x', retryAfterSeconds: 42 }, now);
 
     expect(turnedAway.view(page)).toMatchObject({
       disabled: true,
-      notice: { text: 'Try again in 42 s', tone: 'held' },
+      notice: { text: 'Try again in 42 s', tone: 'held', source: 'cooldown' },
     });
     expect(
       turnedAway.view({ ...page, now: Moments.later(2) }).notice?.text,
@@ -141,14 +152,24 @@ describe('ObjectiveSyncButtonState when Mission Control refuses', () => {
 
   it('shows any other refusal and leaves the button on', () => {
     const view = new ObjectiveSyncButtonState()
-      .pressed(now)
+      .pressed(press)
       .answered({ message: 'No.', retryAfterSeconds: null }, now)
       .view(page);
 
     expect(view).toMatchObject({
       button: 'Sync now',
       disabled: false,
-      notice: { text: 'No.', tone: 'failed' },
+      notice: { text: 'No.', tone: 'failed', source: 'press' },
     });
+  });
+
+  it('keeps a refusal to the objective it was answered for', () => {
+    const refused = new ObjectiveSyncButtonState()
+      .pressed(press)
+      .answered({ message: 'No.', retryAfterSeconds: null }, now);
+
+    expect(
+      refused.view({ ...page, objectiveId: 'E_billing' }).notice,
+    ).toBeNull();
   });
 });

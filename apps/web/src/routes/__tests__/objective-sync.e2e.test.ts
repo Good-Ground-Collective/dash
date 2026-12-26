@@ -38,9 +38,10 @@ test('a connection never read, or whose latest read failed, says so', async () =
   await driver.open();
 
   await expect(driver.region()).toContainText('Not synced yet');
-  await expect(driver.region().getByRole('alert')).toHaveText(
+  await expect(driver.region().getByRole('note')).toHaveText(
     'GitHub rate-limited the read.',
   );
+  await expect(driver.region().getByRole('alert')).toHaveCount(0);
 });
 
 test('Sync now keeps the tab, shows Syncing…, then just synced until the cooldown ends', async ({
@@ -117,13 +118,17 @@ test('a cooldown refusal counts down and keeps the button off', async ({
 
   await driver.press();
 
-  await expect(driver.region().getByRole('alert')).toHaveText(
+  await expect(driver.region().getByRole('timer')).toHaveText(
     /^Try again in 4[012] s$/u,
+  );
+  await expect(driver.region().getByRole('alert')).toHaveText(
+    'Sync is cooling down',
   );
   await expect(driver.button()).toBeDisabled();
 
   await page.clock.fastForward('00:45');
   await expect(driver.button()).toBeEnabled();
+  await expect(driver.region().getByRole('timer')).toHaveCount(0);
   await expect(driver.region().getByRole('alert')).toHaveCount(0);
 });
 
@@ -137,6 +142,27 @@ test('any other refusal shows inline', async () => {
     'This objective is no longer in your trackers.',
   );
   await expect(driver.button()).toBeEnabled();
+});
+
+test('a refusal does not follow to the next objective', async ({ page }) => {
+  await driver.stub('/objectives/__stub/sync-answer?name=gone');
+  await driver.open();
+  await driver.press();
+  await expect(driver.region().getByRole('alert')).toBeVisible();
+
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.href = '/objectives/E_billing';
+    link.textContent = 'Next objective';
+    document.querySelector('main')?.prepend(link);
+  });
+  await page.getByRole('link', { name: 'Next objective' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Billing page' }),
+  ).toBeVisible();
+  await expect(driver.region()).toContainText('Synced 6 minutes ago');
+  await expect(driver.region().getByRole('alert')).toHaveCount(0);
 });
 
 test('without JavaScript, Sync now posts and stays on the tab', async ({
@@ -160,8 +186,11 @@ test('without JavaScript, Sync now posts and stays on the tab', async ({
 
   await driver.stub('/objectives/__stub/sync-answer?name=cooldown');
   await driver.button(plain).click();
-  await expect(driver.region(plain).getByRole('alert')).toHaveText(
+  await expect(driver.region(plain).getByRole('timer')).toHaveText(
     'Try again in 42 s',
+  );
+  await expect(driver.region(plain).getByRole('alert')).toHaveText(
+    'Sync is cooling down',
   );
   await expect(plain).toHaveURL(/\?tab=work&\/syncNow/u);
   await context.close();

@@ -6,9 +6,18 @@ const requestsSchema = z.object({ requests: z.array(z.string()) });
 
 export const syncEpicPath = '/objectives/E_passkeys';
 
+export const syncPageDriverPropsSchema = z.object({
+  page: z.custom<Page>(),
+  missionControl: z.url(),
+});
+
 /** Drives the header's Sync now and the stub behind it. */
 export class SyncPageDriver {
-  constructor(private readonly props: { page: Page; missionControl: string }) {}
+  private readonly props: z.output<typeof syncPageDriverPropsSchema>;
+
+  constructor(props: z.input<typeof syncPageDriverPropsSchema>) {
+    this.props = syncPageDriverPropsSchema.parse(props);
+  }
 
   region(page: Page = this.props.page): Locator {
     return page.locator('[data-part="objective-sync"]');

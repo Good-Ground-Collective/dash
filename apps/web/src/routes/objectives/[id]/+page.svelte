@@ -103,6 +103,7 @@
         {#if data.detail.status === 'loaded' && data.detail.connection !== null}
           {#key data.detail.connection.id}
             <ObjectiveSyncControl
+              objectiveId={data.detail.objective.id}
               connection={data.detail.connection}
               answer={form?.objectiveSync ?? null}
             />

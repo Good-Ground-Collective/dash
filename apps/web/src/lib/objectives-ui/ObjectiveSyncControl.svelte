@@ -10,17 +10,19 @@
   import {
     type ObjectiveSyncAnswer,
     objectiveSyncAnswerSchema,
-    ObjectiveSyncButtonState,
-  } from '#lib/objectives/sync/objective-sync-button-state.ts';
+  } from '#lib/objectives/sync/objective-sync-answer.ts';
+  import { ObjectiveSyncButtonState } from '#lib/objectives/sync/objective-sync-button-state.ts';
   import { ObjectiveSyncWording } from '#lib/objectives/sync/objective-sync-wording.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
 
   /** When the objective last synced, and Sync now. */
   let {
+    objectiveId,
     connection,
     answer = null,
   }: {
+    objectiveId: string;
     connection: Objectives['connections'][number];
     /** The action's answer to a post made without JavaScript. */
     answer?: ObjectiveSyncAnswer | null;
@@ -30,7 +32,7 @@
   const liveEvents = getLiveEventStream();
 
   const initialState = (): ObjectiveSyncButtonState => {
-    const idle = new ObjectiveSyncButtonState();
+    const idle = new ObjectiveSyncButtonState({ askedOn: objectiveId });
     return answer === null ? idle : idle.answered(answer, new Date());
   };
 
@@ -42,6 +44,7 @@
       now,
       lastSyncedAt: connection.lastSyncedAt,
       lastError: connection.lastError,
+      objectiveId,
     }),
   );
 
@@ -89,7 +92,7 @@
     method="POST"
     action={ObjectiveTabs.action({ url: page.url, name: 'syncNow' })}
     use:enhance={() => {
-      move((at) => sync.pressed(at));
+      move((at) => sync.pressed({ now: at, objectiveId }));
       return async ({ result, update }) => {
         if (result.type === 'redirect') {
           await update();
@@ -122,15 +125,19 @@
     </button>
   </form>
   {#if view.notice !== null}
-    <p
-      class={[
-        'message',
-        view.notice.tone === 'held' ? 'auth-notice' : 'auth-error',
-      ]}
-      role="alert"
-    >
-      {view.notice.text}
-    </p>
+    {@const tone = view.notice.tone === 'held' ? 'auth-notice' : 'auth-error'}
+    {#if view.notice.source === 'press'}
+      <p class={['message', tone]} role="alert">{view.notice.text}</p>
+    {:else if view.notice.source === 'stored'}
+      <p class={['message', tone]} role="note">{view.notice.text}</p>
+    {:else}
+      <p class={['message', tone]}>
+        <span role="timer">{view.notice.text}</span>
+        <span class="visually-hidden" role="alert">
+          {ObjectiveSyncWording.COOLING}
+        </span>
+      </p>
+    {/if}
   {/if}
 </div>
 
