@@ -66,12 +66,12 @@ describe('StudioAnsweredWording about a closed question', () => {
       line(withdrawn),
       line(cancelled),
     ]).toEqual([
-      'You answered this question and your agent has the answer.',
+      'You answered this question and the agent has the answer.',
       'Grace answered this question and the agent has the answer.',
       'This question was answered in Dash and the agent has the answer.',
-      'Your agent got its answer in the terminal.',
-      'Your agent withdrew this question.',
-      "Your agent's session ended before you answered.",
+      'The agent got its answer in the terminal.',
+      'The agent withdrew this question.',
+      "The agent's session ended before you answered.",
     ]);
   });
 

@@ -13,7 +13,7 @@ interface AnsweredProps {
 
 /** The words of the page a question's Studio link shows once the question has closed. */
 export class StudioAnsweredWording {
-  static readonly AGENT = 'Your agent';
+  static readonly AGENT = 'The agent';
   static readonly HOME_LINK = 'Go to Home';
   static readonly BY_LABEL = 'Answered by';
   static readonly WHEN_LABEL = 'When';
@@ -35,7 +35,7 @@ export class StudioAnsweredWording {
     if (closed.outcome === 'answered' && closed.answeredIn === 'dash') {
       const person = StudioAnsweredWording.person(props);
       if (person === StudioAnsweredWording.YOU) {
-        return 'You answered this question and your agent has the answer.';
+        return 'You answered this question and the agent has the answer.';
       }
       return person === null
         ? 'This question was answered in Dash and the agent has the answer.'

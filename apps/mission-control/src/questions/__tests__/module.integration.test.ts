@@ -5,6 +5,7 @@ import {
   otherBench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { DepartedOwnerCases } from '#src/questions/__tests__/support/cases/departed-owner-cases.ts';
 import { PermissionAskCases } from '#src/questions/__tests__/support/cases/permission-ask-cases.ts';
 import { SharedQuestionSettlingCases } from '#src/questions/__tests__/support/cases/shared-question-settling-cases.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
@@ -291,3 +292,4 @@ describe('a session that ends', () => {
 
 SharedQuestionSettlingCases.define();
 PermissionAskCases.define();
+DepartedOwnerCases.define();
