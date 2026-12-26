@@ -99,12 +99,12 @@ export const transcriptEntryViewSchema = z.object({
   ackedAt: timestampSchema
     .nullable()
     .describe(
-      'When the agent was handed the owner message. An owner message is pending while this is `null`; it is always `null` for any other line.',
+      'When the agent was handed the owner message; clients should read `deliveredAt`. An owner message is pending while this is `null`; it is always `null` for any other line.',
     ),
   deliveredAt: timestampSchema
     .nullable()
     .describe(
-      'When the session took the owner message in, or `null` while it waits, and for any other line.',
+      'When the session took the owner message in, or `null` while it waits, and for any other line. It carries the same moment as `ackedAt` and is the field clients should read.',
     ),
 });
 

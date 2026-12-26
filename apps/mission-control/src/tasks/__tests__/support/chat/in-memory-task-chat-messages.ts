@@ -8,6 +8,7 @@ import type {
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
 import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
+import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 
 const inMemoryTaskChatMessagesPropsSchema = z.object({
@@ -114,9 +115,13 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
     if (message === undefined) {
       return null;
     }
+    const entry = this.transcript.rewriteOwner(props);
+    if (entry === null) {
+      throw new TaskStoreWriteError({ record: 'transcript entry' });
+    }
     message.text = props.text;
     message.sendNow ||= props.sendNow;
-    return this.transcript.rewriteOwner(props);
+    return { ...entry, sendNow: message.sendNow };
   }
 
   private unacknowledged(taskId: string): ChatMessage[] {
