@@ -62,7 +62,10 @@ export class MissionChatCapture {
     await StudioDialogCapture.capture(props);
   }
 
-  /** The Mission tab at its foot, at the open card's recommended option, and at its top. */
+  /**
+   * The Mission tab at its foot, as a full page, at the open card's recommended option, and at its
+   * top.
+   */
   private static async missionTab(
     props: CaptureProps,
     view: string,
@@ -73,6 +76,7 @@ export class MissionChatCapture {
       'Let me look at the importer.',
     );
     await expect(page.getByRole('button', { name: 'Send now' })).toBeVisible();
+    await expect(page.locator('[data-part="mission-strip"]')).toBeVisible();
     const card = page.locator('[data-part="chat-decision"][data-state="open"]');
     await expect(card.locator('[data-recommended="true"]')).toContainText(
       'Dense table',
@@ -81,6 +85,11 @@ export class MissionChatCapture {
     await ScreenShot.attachWindow({
       page,
       name: `objective-mission-chat-${view}-${props.name}.png`,
+      testInfo,
+    });
+    await ScreenShot.attach({
+      page,
+      name: `objective-mission-tab-${view}-${props.name}.png`,
       testInfo,
     });
     await card

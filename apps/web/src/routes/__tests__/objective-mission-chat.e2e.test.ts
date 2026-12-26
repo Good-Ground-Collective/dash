@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 import { desktop, phone, TapTargets } from './support/layout/tap-targets.ts';
 import {
   missionChatTaskId,
@@ -21,15 +22,18 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 let mission: MissionPageDriver;
 let decision: MissionDialogDriver;
+let briefing: BriefingDriver;
+let missionControl = '';
 
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
-  const { missionControlUrl: missionControl } = projectSettingsSchema.parse(
+  missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
-  );
+  ).missionControlUrl;
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   page = await context.newPage();
   mission = new MissionPageDriver({ page, missionControl });
   decision = new MissionDialogDriver({ page, missionControl });
+  briefing = new BriefingDriver({ page, missionControl });
   const objectives = new ObjectivesPageDriver({ page, missionControl });
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
@@ -145,6 +149,96 @@ for (const javaScriptEnabled of [true, false]) {
     await context.close();
   });
 }
+
+/** The stub's chat that can be read and written to, as the epic's mission chat. */
+class StubChat {
+  static async start(): Promise<void> {
+    await StubChat.control('start?state=running');
+    await mission.setChat('running&chat=stub');
+  }
+
+  static async control(path: string): Promise<void> {
+    await page.request.post(`${missionControl}/api/tasks/__stub/chat/${path}`);
+  }
+}
+
+test('the sidebar and strip tell who runs the mission', async () => {
+  await mission.setMission('running');
+  await StubChat.start();
+  await page.setViewportSize(desktop);
+  await page.goto(epicPath);
+
+  const facts = mission.runFacts();
+  await expect(facts).toContainText('Atlas');
+  await expect(facts).toContainText('Studio Mac');
+  await expect(facts).toContainText('$1.25');
+  await expect(facts.locator('dd.reviewer')).toHaveText(['octocat', 'hubot']);
+  const strip = mission.strip();
+  await expect(strip).toContainText('Atlas');
+  await expect(strip).toContainText('Studio Mac');
+  await expect(strip).toContainText('Personal');
+  await expect(
+    mission.sidebar().locator('[data-part="objective-progress"]'),
+  ).toBeVisible();
+
+  const chat = await page.locator('[data-part="task-chat"]').boundingBox();
+  const side = await mission.sidebar().boundingBox();
+  expect(side?.x ?? 0).toBeGreaterThanOrEqual(
+    (chat?.x ?? 0) + (chat?.width ?? 0),
+  );
+  const headings = mission.sidebar().getByRole('heading', { level: 2 });
+  await expect(headings).toHaveText(['Waves', 'This mission']);
+});
+
+test('the strip follows the chat: the tool step, then Waiting, then Paused', async () => {
+  await mission.setMission('running');
+  await StubChat.start();
+  await page.goto(epicPath);
+  await briefing.listening();
+  const doing = mission.strip().locator('[data-part="mission-strip-doing"]');
+
+  await expect(doing).toHaveText('Read');
+  await StubChat.control('says?text=Found%20it.');
+  await expect(doing).toHaveText('Waiting');
+
+  await mission.setChat('paused&chat=stub');
+  await page.goto(epicPath);
+  await expect(doing).toHaveText('Paused');
+});
+
+test('a mission started from a terminal has no strip and no run facts', async () => {
+  await mission.setMission('running');
+  await mission.setChat('none');
+  await page.goto(epicPath);
+
+  await expect(mission.waves()).toBeVisible();
+  await expect(
+    mission.sidebar().locator('[data-part="objective-progress"]'),
+  ).toBeVisible();
+  await expect(mission.strip()).toHaveCount(0);
+  await expect(mission.runFacts()).toHaveCount(0);
+});
+
+test('on a phone the strip leads and the sidebar stacks under the chat', async () => {
+  await mission.setMission('running');
+  await StubChat.start();
+  await page.setViewportSize(phone);
+  await page.goto(epicPath);
+  await expect(mission.runFacts()).toBeVisible();
+
+  const tops = [];
+  for (const part of [
+    mission.strip(),
+    page.locator('[data-part="task-chat"]'),
+    mission.sidebar(),
+    mission.panel(),
+  ]) {
+    tops.push((await part.boundingBox())?.y ?? Number.NaN);
+  }
+  expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+  expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+  await page.setViewportSize(desktop);
+});
 
 const looks = [desktop, phone].flatMap((size) =>
   (['light', 'dark'] as const).map((colorScheme) => ({ size, colorScheme })),

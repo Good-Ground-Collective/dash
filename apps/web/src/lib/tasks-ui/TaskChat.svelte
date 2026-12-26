@@ -249,7 +249,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    min-height: max(24rem, calc(100dvh - 17rem));
+    min-height: max(24rem, calc(100dvh - 17rem - var(--chat-chrome, 0rem)));
     padding: var(--space-4);
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-panel);
@@ -269,7 +269,10 @@
     .window {
       min-height: max(
         22rem,
-        calc(100dvh - 26rem - var(--space-float-clearance))
+        calc(
+          100dvh - 26rem - var(--space-float-clearance) -
+            var(--chat-chrome, 0rem)
+        )
       );
     }
 

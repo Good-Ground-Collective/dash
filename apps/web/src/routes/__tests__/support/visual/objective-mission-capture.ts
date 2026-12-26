@@ -44,12 +44,12 @@ export class ObjectiveMissionCapture {
         await expect(heading).toBeVisible();
         if (scenario !== 'none') {
           await expect(
-            page.getByRole('region', { name: 'Mission' }),
+            page.getByRole('region', { name: 'Mission', exact: true }),
           ).toBeVisible();
         }
         if (scenario === 'stale') {
           await expect(
-            page.getByRole('region', { name: 'Mission' }),
+            page.getByRole('region', { name: 'Mission', exact: true }),
           ).toContainText('Stopped reporting');
         }
         if (scenario === 'waiting') {
@@ -97,7 +97,10 @@ export class ObjectiveMissionCapture {
         await expect(
           page.getByRole('heading', { level: 1, name: 'Public launch' }),
         ).toBeVisible();
-        const panel = page.getByRole('region', { name: 'Mission' });
+        const panel = page.getByRole('region', {
+          name: 'Mission',
+          exact: true,
+        });
         await expect(panel).toBeVisible();
         await expect(
           panel.locator('ol[aria-label="Epic order"] > li'),
@@ -108,7 +111,7 @@ export class ObjectiveMissionCapture {
         await expect(
           panel.locator('[data-part="waiting-on-you"]'),
         ).toContainText('Review bot usage limit, resets 07:00 UTC');
-        await expect(panel.getByRole('list', { name: wave })).toBeVisible();
+        await expect(page.getByRole('list', { name: wave })).toBeVisible();
         await page.evaluate(() => window.scrollTo(0, 0));
         await ScreenShot.attach({
           page,
@@ -163,7 +166,7 @@ export class ObjectiveMissionCapture {
     heading: Locator;
   }): Promise<void> {
     const { page, testInfo, post, heading } = props;
-    const panel = page.getByRole('region', { name: 'Mission' });
+    const panel = page.getByRole('region', { name: 'Mission', exact: true });
     const shoot = async (view: string) =>
       ScreenShot.attachPart({
         part: panel.locator('header').first(),

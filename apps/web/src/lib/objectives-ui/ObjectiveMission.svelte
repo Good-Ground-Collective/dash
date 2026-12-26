@@ -18,7 +18,6 @@
   import MissionStopControl from '#lib/objectives-ui/MissionStopControl.svelte';
   import MissionUnlistedActions from '#lib/objectives-ui/MissionUnlistedActions.svelte';
   import MissionWaitingOnYou from '#lib/objectives-ui/MissionWaitingOnYou.svelte';
-  import MissionWaves from '#lib/objectives-ui/MissionWaves.svelte';
 
   let {
     report,
@@ -114,25 +113,11 @@
 
         <MissionWaitingOnYou waiting={mission.waiting} {question} />
 
-        {#if mission.epicOrder.length > 0 || mission.waves.length > 0}
-          <div
-            class="plan"
-            class:ordered={mission.epicOrder.length > 0 &&
-              mission.waves.length > 0}
-          >
-            {#if mission.epicOrder.length > 0}
-              <section class="part" aria-labelledby="mission-epic-order">
-                <h3 id="mission-epic-order">Epic order</h3>
-                <MissionEpicOrder epics={mission.epicOrder} />
-              </section>
-            {/if}
-            {#if mission.waves.length > 0}
-              <section class="part" aria-labelledby="mission-waves">
-                <h3 id="mission-waves">Waves</h3>
-                <MissionWaves waves={mission.waves} />
-              </section>
-            {/if}
-          </div>
+        {#if mission.epicOrder.length > 0}
+          <section class="part" aria-labelledby="mission-epic-order">
+            <h3 id="mission-epic-order">Epic order</h3>
+            <MissionEpicOrder epics={mission.epicOrder} />
+          </section>
         {/if}
 
         <MissionBuckets buckets={mission.buckets} />
@@ -208,24 +193,6 @@
     display: grid;
     gap: var(--space-2);
     min-width: 0;
-  }
-
-  .plan {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .plan.ordered {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  }
-
-  @media (width < 40rem) {
-    .plan.ordered {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   h3 {
