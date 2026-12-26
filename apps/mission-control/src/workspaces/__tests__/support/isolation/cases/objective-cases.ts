@@ -15,15 +15,19 @@ export class ObjectiveCases {
       ...ObjectiveCases.oneObjective(),
       ...[
         '/objectives/orphans',
-        '/objectives/settings',
         '/objectives/status-stages',
         '/objectives/field-mapping',
       ].map((url) => ({
         route: `GET ${url}`,
         list: true,
-        ownEmpty: 'nothing of it is mapped or names the workspace',
         call: () => ({ url }),
       })),
+      {
+        route: 'GET /objectives/settings',
+        list: true,
+        ownEmpty: 'the filter names providers only',
+        call: () => ({ url: '/objectives/settings' }),
+      },
       {
         route: 'GET /objectives/field-mapping/fields',
         arrange: (stage) => FeedArrangements.trackerFields(stage),

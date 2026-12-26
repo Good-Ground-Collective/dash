@@ -10,8 +10,6 @@ export const personalRoutes = {
   'PUT /api/push/apns': 'the device’s own push channel',
   'DELETE /api/push/apns': 'the device’s own push channel',
   'POST /api/claude-tokens': 'Claude tokens belong to the person',
-  'PATCH /api/claude-tokens/:id': 'Claude tokens belong to the person',
-  'PUT /api/claude-tokens/:id/value': 'Claude tokens belong to the person',
   'DELETE /api/claude-tokens/:id': 'Claude tokens belong to the person',
   'GET /api/workspaces/mine': 'the person’s own memberships',
   'POST /api/workspaces': 'makes a new, empty workspace',
@@ -66,19 +64,24 @@ export const machineRoutes = {
     'the artifact origin’s deployment-wide key; the web origin decides who reads',
   'POST /integrations/github/webhooks':
     'GitHub’s signature; the installation’s connection holds its workspace',
-  'POST /api/workspaces/invites/preview':
-    'the invite token, issued by one workspace',
-  'POST /api/workspaces/invites/join':
-    'the invite token, issued by one workspace',
 } satisfies Readonly<Record<string, string>>;
+
+const claudeTokenTests =
+  'its answer names only the active workspace’s agents: claude-token-routes.test.ts';
+const inviteTests =
+  'the invite token is issued by one workspace: workspaces/__tests__/module.integration.test.ts';
+const githubRedirectTests =
+  'a redirect from GitHub, bound by signed state and the active workspace: connect-routes.test.ts';
 
 /** Served routes the suite covers some other way than by a row in its table. */
 export const coveredElsewhere = {
   'GET /events': 'the live event suite opens real streams',
-  'GET /integrations/github/setup':
-    'a redirect from GitHub, bound by signed state and the active workspace',
-  'GET /integrations/github/callback':
-    'a redirect from GitHub, bound by signed state and the active workspace',
+  'PATCH /api/claude-tokens/:id': claudeTokenTests,
+  'PUT /api/claude-tokens/:id/value': claudeTokenTests,
+  'POST /api/workspaces/invites/preview': inviteTests,
+  'POST /api/workspaces/invites/join': inviteTests,
+  'GET /integrations/github/setup': githubRedirectTests,
+  'GET /integrations/github/callback': githubRedirectTests,
   'GET /api/auth/*': 'the auth endpoints are listed one by one',
   'POST /api/auth/*': 'the auth endpoints are listed one by one',
   'PATCH /api/auth/*': 'the auth endpoints are listed one by one',

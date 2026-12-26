@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   adaId,
+  GithubFeedFixtures,
   graceId,
   graceWorkspaceId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -209,6 +210,42 @@ describe('unsnoozing a review request', () => {
     await Snoozing.delete({ harness, userId: adaId });
 
     expect(await Snoozing.activeFor(harness, graceId)).toHaveLength(1);
+  });
+});
+
+describe('snoozing a pull request only a suspended connection holds', () => {
+  const suspended = async () => {
+    const harness = await Snoozing.harness();
+    harness.records.targets.splice(
+      0,
+      1,
+      GithubFeedFixtures.target({ suspended: true }),
+    );
+    return harness;
+  };
+
+  it('stores the snooze', async () => {
+    const harness = await suspended();
+
+    const response = await Snoozing.put({ harness, userId: adaId });
+
+    expect(response.statusCode).toBe(200);
+    expect(await Snoozing.activeFor(harness, adaId)).toHaveLength(1);
+  });
+
+  it('removes the snooze', async () => {
+    const harness = await Snoozing.harness();
+    await Snoozing.put({ harness, userId: adaId });
+    harness.records.targets.splice(
+      0,
+      1,
+      GithubFeedFixtures.target({ suspended: true }),
+    );
+
+    const response = await Snoozing.delete({ harness, userId: adaId });
+
+    expect(response.statusCode).toBe(200);
+    expect(await Snoozing.activeFor(harness, adaId)).toEqual([]);
   });
 });
 

@@ -20,8 +20,7 @@ export interface SetupChecklist {
 /**
  * The setup checklist home shows. GitHub counts as connected once the workspace has any
  * GitHub connection, owned or guest, whoever made it, and the first initiative as made once
- * a read of one of its
- * connections stored one.
+ * a read of one of its connections stored one.
  */
 export class SourcedSetupChecklist implements SetupChecklist {
   private readonly connections: ConnectionPresence;

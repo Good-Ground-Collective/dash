@@ -8,7 +8,7 @@ import {
   PullRequestUnknownError,
   ReviewSnoozeSignInRequiredError,
 } from '#src/github-feed/errors.ts';
-import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
+import type { GithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 import type { ReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 import {
   PublishingReviewSnoozes,
@@ -25,20 +25,23 @@ import {
 
 const snoozePath = '/integrations/github/review-requests/:pullRequestId/snooze';
 
-/** Snoozes and unsnoozes the signed-in person's review requests. A snooze is theirs alone, but both routes first check the connections of their active workspace reach the pull request, and answer 404 with nothing stored or removed when none does. */
+/** Snoozes and unsnoozes the signed-in person's review requests. A snooze is theirs alone, but both routes first check a connection of their active workspace holds the pull request, suspended or not, as the feed lists it, and answer 404 with nothing stored or removed when none does. */
 export class ReviewSnoozeRoutes {
   private readonly snoozes: ReviewSnoozes;
-  private readonly pullDetails: Pick<PullDetailsRepository, 'pullRequestFor'>;
+  private readonly connections: Pick<
+    GithubConnectionWorkspaces,
+    'holdsPullRequest'
+  >;
   private readonly members: SignedInMember;
 
   constructor(props: {
     snoozes: ReviewSnoozes;
-    pullDetails: Pick<PullDetailsRepository, 'pullRequestFor'>;
+    connections: Pick<GithubConnectionWorkspaces, 'holdsPullRequest'>;
     identity: Pick<Identity, 'session'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
   }) {
     this.snoozes = props.snoozes;
-    this.pullDetails = props.pullDetails;
+    this.connections = props.connections;
     this.members = new SignedInMember(props);
   }
 
@@ -84,7 +87,7 @@ export class ReviewSnoozeRoutes {
     );
   }
 
-  /** The person asking, in the workspace whose connections reach the pull request. */
+  /** The person asking, in the workspace whose connections hold the pull request. */
   private async holder(props: {
     request: Parameters<SignedInMember['inActiveWorkspace']>[0];
     pullRequestId: string;
@@ -95,12 +98,11 @@ export class ReviewSnoozeRoutes {
     }
 
     const { userId, workspaceId } = member;
-    const target = await this.pullDetails.pullRequestFor({
+    const held = await this.connections.holdsPullRequest({
       workspaceId,
-      userId,
       nodeId: props.pullRequestId,
     });
-    if (target === null) {
+    if (!held) {
       throw new PullRequestUnknownError({ id: props.pullRequestId });
     }
     return { userId, workspaceId };
@@ -109,7 +111,7 @@ export class ReviewSnoozeRoutes {
   /** Snoozes stored in `snoozes` and announced to the person's devices through `liveEvents`. */
   static publishing(props: {
     snoozes: ReviewSnoozeRepository;
-    pullDetails: Pick<PullDetailsRepository, 'pullRequestFor'>;
+    connections: Pick<GithubConnectionWorkspaces, 'holdsPullRequest'>;
     liveEvents: LiveEvents;
     identity: Pick<Identity, 'session'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
@@ -119,7 +121,7 @@ export class ReviewSnoozeRoutes {
         snoozes: props.snoozes,
         liveEvents: props.liveEvents,
       }),
-      pullDetails: props.pullDetails,
+      connections: props.connections,
       identity: props.identity,
       workspaces: props.workspaces,
     });

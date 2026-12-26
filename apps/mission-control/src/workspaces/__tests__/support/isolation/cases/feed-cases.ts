@@ -8,6 +8,12 @@ const watched = `${github}/watched-checks`;
 
 /** The GitHub feed, mentions, review picks, briefings and what reports on them. */
 export class FeedCases {
+  /** The lists whose rows carry the names of what their workspace holds. */
+  private static readonly NAMES_ITS_WORKSPACE: ReadonlySet<string> = new Set([
+    '/integrations/github/feed',
+    '/mentions/filtered',
+  ]);
+
   static reads(): RouteCase[] {
     return [
       ...FeedCases.lists(),
@@ -62,7 +68,10 @@ export class FeedCases {
         list: true,
         call: () => ({ url }),
       };
-      if (url !== '/mentions/filtered') {
+      if (url === '/integrations/github/watched-checks') {
+        listed.ownEmpty =
+          'it lists the person’s own rules, which name no workspace, and Cy has none';
+      } else if (!FeedCases.NAMES_ITS_WORKSPACE.has(url)) {
         listed.ownEmpty = 'it reports counts and states rather than names';
       }
       return listed;

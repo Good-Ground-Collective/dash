@@ -55,11 +55,8 @@ describe.skipIf(databaseUrl === null)('giving review picks a workspace', () => {
     ]);
   });
 
-  it('gives a trigger to the one workspace holding its pull request, or to each such workspace the person belongs to, and drops the rest', async () => {
+  it('keeps a trigger only when the connections of exactly one workspace hold its pull request', async () => {
     await expect(deployment.rows(storedTriggers)).resolves.toEqual([
-      { userId: ada, nodeId: 'PR_both', workspaceId: first },
-      { userId: ada, nodeId: 'PR_both', workspaceId: second },
-      { userId: grace, nodeId: 'PR_both', workspaceId: second },
       { userId: ada, nodeId: 'PR_first', workspaceId: first },
       { userId: linus, nodeId: 'PR_second', workspaceId: second },
     ]);
