@@ -1,7 +1,10 @@
 <script lang="ts">
   import PageTitle from '#lib/shell/PageTitle.svelte';
-  import { invalidateAll } from '$app/navigation';
+  import { untrack } from 'svelte';
+  import { API_BASE_URL } from '$app/env/public';
+  import { invalidate } from '$app/navigation';
   import { page } from '$app/state';
+  import { HttpTaskChat } from '#lib/api/tasks/http-task-chat.ts';
   import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
@@ -11,10 +14,12 @@
   import { NotesLiveEvents } from '#lib/objectives/notes/notes-live-events.ts';
   import { MissionLiveEvents } from '#lib/objectives/mission/mission-live-events.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
+  import { ObjectivePageDependencies } from '#lib/objectives/mission/chat/objective-page-dependencies.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
   import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
+  import MissionChatWindow from '#lib/objectives-ui/mission-chat/MissionChatWindow.svelte';
   import MissionHeaderControls from '#lib/objectives-ui/mission-chat/MissionHeaderControls.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
@@ -23,6 +28,7 @@
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
   import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
+  import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
   import type { PageProps } from './$types';
 
@@ -47,15 +53,58 @@
         TasksLiveEvents.threadUpdatedFor(() =>
           data.detail.status === 'loaded' ? data.detail.objective.id : null,
         ),
+        TasksLiveEvents.updatedFor(() => data.missionChat?.taskId ?? null),
         ArtifactLiveEvents.COMMENTS_CHANGED,
         anyArtifactVersion,
         NeedsYouLiveEvents.OPENED,
         NeedsYouLiveEvents.RESOLVED,
         QuestionLiveEvents.CLOSED,
       ],
-      refresh: () => invalidateAll(),
+      refresh: () => invalidate(ObjectivePageDependencies.DETAIL),
     }).start(),
   );
+
+  const browserChat = HttpTaskChat.inBrowser({ baseUrl: API_BASE_URL });
+  const missionTaskId = $derived(data.missionChat?.taskId ?? null);
+  const missionLines = $derived(
+    data.missionTranscript?.status === 'loaded' &&
+      data.missionTranscript.taskId === missionTaskId
+      ? data.missionTranscript.entries
+      : null,
+  );
+  const missionLinesRead = $derived(missionLines !== null);
+
+  /** Held by the page, so the chat keeps following while another tab shows. */
+  const missionChat = $derived.by(() => {
+    if (missionTaskId === null || !missionLinesRead) return null;
+    return new TaskChatSvelte({
+      taskId: missionTaskId,
+      initial: untrack(() => missionLines) ?? [],
+      reads: browserChat,
+      writes: browserChat,
+    });
+  });
+
+  $effect(() => {
+    const held = missionChat;
+    if (held === null) return;
+    const stop = untrack(() => held.follow(liveEvents));
+    return () => {
+      stop();
+      held.release();
+    };
+  });
+
+  let askedTaskId: string | null = null;
+
+  /** A new mission chat has no lines read yet, so read them once. */
+  function readTranscriptOfNewChat(): void {
+    if (missionTaskId === null || missionLinesRead) return;
+    if (askedTaskId === missionTaskId) return;
+    askedTaskId = missionTaskId;
+    void invalidate(ObjectivePageDependencies.MISSION_TRANSCRIPT);
+  }
+  $effect(readTranscriptOfNewChat);
 
   let detail = $derived(
     data.detail.status === 'loaded'
@@ -138,6 +187,13 @@
         <ObjectiveDescription source={detail.description} />
       {/if}
     {:else if tab === 'mission'}
+      {#if data.missionChat !== null}
+        <MissionChatWindow
+          task={data.missionChatTask}
+          chat={missionChat}
+          transcriptFailed={data.missionTranscript?.status === 'failed'}
+        />
+      {/if}
       {#if data.mission !== null || data.missionChat !== null}
         <div data-slot="mission">
           <ObjectiveMission

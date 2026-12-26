@@ -27,6 +27,18 @@ export class TasksLiveEvents {
     z.infer<typeof threadUpdatedSchema>
   > = { name: 'task.thread-updated', schema: threadUpdatedSchema };
 
+  /** The task event for one task. `taskId` is asked when an event arrives. */
+  static updatedFor(
+    taskId: () => string | null,
+  ): LiveEventDefinition<z.infer<typeof taskUpdatedSchema>> {
+    return {
+      name: TasksLiveEvents.UPDATED.name,
+      schema: taskUpdatedSchema.refine(
+        (updated) => updated.taskId === taskId(),
+      ),
+    };
+  }
+
   /**
    * The thread event for threads linked to one objective. `objectiveId` is asked when an event
    * arrives, so it follows the objective the page shows now. While it answers `null`, any

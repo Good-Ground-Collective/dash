@@ -13,30 +13,44 @@
   import ChatQuestion from '#lib/tasks-ui/ChatQuestion.svelte';
   import ChatArtifactEntry from '#lib/tasks-ui/chat-artifacts/ChatArtifactEntry.svelte';
   import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
+  import { ChatScrollPinSvelte } from '#lib/tasks/chat/chat-scroll-pin.svelte.ts';
   import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
-  /** A chat on the thread page: its lines in order with what the agent published among them, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
+  /** A chat: its lines in order with what the agent published among them, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
   let {
     task,
-    entries,
+    entries = [],
     ended,
     paused,
+    layout = 'page',
+    chat: hosted,
   }: {
     task: ChatTask;
-    entries: TranscriptEntry[];
+    /** The stored lines the chat starts from, unused when the host passes `chat`. */
+    entries?: TranscriptEntry[];
     ended: boolean;
     paused: boolean;
+    /** `window` is a bordered panel, grown to hold its box, whose transcript scrolls. */
+    layout?: 'page' | 'window';
+    /** The host's own state of this chat, which the host follows and releases. */
+    chat?: TaskChatSvelte;
   } = $props();
 
+  const uid = $props.id();
+  const titleId = `${uid}-title`;
   const stream = getLiveEventStream();
   const browserChat = HttpTaskChat.inBrowser({ baseUrl: API_BASE_URL });
-  const chat = new TaskChatSvelte({
-    taskId: untrack(() => task.id),
-    initial: untrack(() => entries),
-    reads: browserChat,
-    writes: browserChat,
-  });
+  const owned = untrack(() => hosted === undefined);
+  const chat =
+    untrack(() => hosted) ??
+    new TaskChatSvelte({
+      taskId: untrack(() => task.id),
+      initial: untrack(() => entries),
+      reads: browserChat,
+      writes: browserChat,
+    });
+  const pin = new ChatScrollPinSvelte();
 
   const artifacts = new ChatArtifactsSvelte({
     taskId: untrack(() => task.id),
@@ -47,20 +61,32 @@
     ChatTranscriptItems.of({ entries: chat.entries, cards: artifacts.cards }),
   );
 
-  $effect(() => chat.follow(stream));
+  $effect(() => (owned ? chat.follow(stream) : undefined));
   $effect(() => artifacts.follow(stream));
   $effect(() => {
     void artifacts.questionsChanged(
       task.openQuestions.map(({ questionId }) => questionId),
     );
   });
-  $effect(() => () => chat.release());
+  $effect(() => () => {
+    if (owned) chat.release();
+  });
 </script>
 
-<section class="chat" aria-labelledby="chat-title" data-part="task-chat">
-  <h2 id="chat-title">Chat</h2>
+<section
+  class="chat"
+  class:window={layout === 'window'}
+  aria-labelledby={titleId}
+  data-part="task-chat"
+>
+  <h2 id={titleId}>Chat</h2>
 
-  <ol class="lines" aria-label="Transcript">
+  <ol
+    class="lines"
+    aria-label="Transcript"
+    data-part="chat-transcript"
+    {@attach layout === 'window' && pin.attach}
+  >
     {#each items as item (item.key)}
       {#if item.kind === 'line'}
         <ChatEntry
@@ -86,9 +112,11 @@
     {/if}
   </ol>
 
-  <ChatQuestion
-    questionIds={task.openQuestions.map(({ questionId }) => questionId)}
-  />
+  <div class="asked" data-part="chat-asked">
+    <ChatQuestion
+      questionIds={task.openQuestions.map(({ questionId }) => questionId)}
+    />
+  </div>
 
   {#if ended}
     <p class="ended" data-part="chat-ended">This chat has ended.</p>
@@ -123,8 +151,46 @@
     min-width: 0;
   }
 
+  .asked:not(:has(:global(*))) {
+    display: none;
+  }
+
   .ended {
     margin: 0;
     color: var(--ink-muted);
+  }
+
+  .window {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: max(24rem, calc(100dvh - 17rem));
+    padding: var(--space-4);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .window .lines {
+    flex: 1 1 0;
+    align-content: start;
+    min-height: 6rem;
+    overflow-y: auto;
+    contain: size;
+    overscroll-behavior: contain;
+  }
+
+  @media (width < 40rem) {
+    .window {
+      min-height: max(
+        22rem,
+        calc(100dvh - 26rem - var(--space-float-clearance))
+      );
+    }
+
+    .window :global(textarea) {
+      height: 3.5rem;
+      min-height: 3.5rem;
+    }
   }
 </style>

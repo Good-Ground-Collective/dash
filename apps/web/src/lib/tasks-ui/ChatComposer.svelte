@@ -24,6 +24,8 @@
     imagesAvailable: boolean;
   } = $props();
 
+  const uid = $props.id();
+  const messageId = `${uid}-message`;
   const attachments = new ChatAttachmentsSvelte();
   let text = $state('');
   let blank = $derived(text.trim() === '');
@@ -75,9 +77,9 @@
 
 <form class="composer auth-form" onsubmit={submit}>
   <div class="auth-field">
-    <label for="chat-message">Message</label>
+    <label for={messageId}>Message</label>
     <textarea
-      id="chat-message"
+      id={messageId}
       rows="3"
       {placeholder}
       bind:value={text}

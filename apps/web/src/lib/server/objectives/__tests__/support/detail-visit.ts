@@ -73,9 +73,10 @@ export class DetailVisit {
         `http://localhost/objectives/${this.props.id}${this.props.query ?? ''}`,
       ),
       params: { id: this.props.id },
-      parent: async () => ({ viewer: this.props.viewer, recoveryCodes: null }),
+      depends: () => {},
       fetch: async (input, init) => {
         const url = new URL(String(input));
+        if (url.pathname === '/api/auth/get-session') return this.session();
         this.queries.push(
           `${init?.method ?? 'GET'} ${url.pathname}${url.search}`,
         );
@@ -96,12 +97,6 @@ export class DetailVisit {
           return (
             this.props.research ?? (() => Response.json({ threads: [] }))
           )();
-        }
-        if (url.pathname === '/api/tasks/benches') {
-          return Response.json({ benches: [] });
-        }
-        if (url.pathname === '/api/tasks/settings') {
-          return Response.json({ defaultBenchId: null });
         }
         if (url.pathname.endsWith('/activity')) {
           return (
@@ -128,6 +123,11 @@ export class DetailVisit {
     };
   }
 
+  private session(): Response {
+    const { viewer } = this.props;
+    return Response.json(viewer === null ? null : { user: viewer });
+  }
+
   /** The answer to a Start mission sheet read or the attention read, `null` for any other path. */
   private startOrAttentionRead(pathname: string): Response | null {
     return this.startRead(pathname) ?? this.attentionRead(pathname);
@@ -144,6 +144,12 @@ export class DetailVisit {
 
   /** The reads the Start mission sheet is filled from, `null` for any other path. */
   private startRead(pathname: string): Response | null {
+    if (pathname === '/api/tasks/benches') {
+      return Response.json({ benches: [] });
+    }
+    if (pathname === '/api/tasks/settings') {
+      return Response.json({ defaultBenchId: null });
+    }
     if (pathname === '/api/agent-profiles') {
       return (this.props.agents ?? (() => Response.json({ profiles: [] })))();
     }

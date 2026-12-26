@@ -68,6 +68,7 @@ describe('MissionControlObjectiveDetailLoader refusals', () => {
       coveringInitiative: null,
       missionStart: null,
       missionChat: null,
+      missionChatTask: null,
       activity: { artifacts: [], waiting: [] },
       attention: { items: [], incomplete: [] },
       profile: { description: null, engineer: null },

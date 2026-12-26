@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
 
 /** The thread and task of the mission chat the stub serves over the passkeys epic. */
 export const missionChatThreadId = 'd0000000-0000-4000-8000-000000000001';
@@ -26,18 +27,21 @@ export const objectivePaths =
 /**
  * The `missionChat` of one objective and the task controls over it.
  * `POST /objectives/__stub/mission-chat?state=` picks `none`, `running`, `paused`, `stopping` or
- * `ended`, on the passkeys epic unless `&on=` names another objective, and
- * `GET /objectives/__stub/mission-controls` lists the controls received.
+ * `ended`, on the passkeys epic unless `&on=` names another objective; with `&chat=stub` the block
+ * points at `StubTaskChat`'s thread and task, so the chat can be read. `GET
+ * /objectives/__stub/mission-controls` lists the controls received.
  */
 export class MissionChatStub {
   private scenario: z.infer<typeof scenarioSchema> = 'none';
   private received: string[] = [];
   private objectiveId = epicId;
+  private stubChat = false;
 
   reset(): void {
     this.scenario = 'none';
     this.received = [];
     this.objectiveId = epicId;
+    this.stubChat = false;
   }
 
   /** The stub's answer to a mission chat hook or a signed-in person's control, else `null`. */
@@ -50,6 +54,7 @@ export class MissionChatStub {
       this.scenario = scenarioSchema.parse(searchParams.get('state'));
       this.received = [];
       this.objectiveId = searchParams.get('on') ?? epicId;
+      this.stubChat = searchParams.get('chat') === 'stub';
       return { status: 200, body: { scenario: this.scenario } };
     }
     if (pathname === '/objectives/__stub/mission-controls') {
@@ -71,8 +76,8 @@ export class MissionChatStub {
     }
     const at = new Date().toISOString();
     return {
-      threadId: missionChatThreadId,
-      taskId: missionChatTaskId,
+      threadId: this.stubChat ? chatThreadId : missionChatThreadId,
+      taskId: this.stubChat ? chatTaskId : missionChatTaskId,
       state: this.scenario === 'ended' ? 'cancelled' : 'running',
       agentId: 'd0000000-0000-4000-8000-000000000003',
       agentName: 'Atlas',
