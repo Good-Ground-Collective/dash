@@ -3,7 +3,7 @@
   import type { OverviewEpicRow } from '#lib/objectives/overview/objective-overview-types.ts';
   import ObjectiveStageBar from '#lib/objectives-ui/ObjectiveStageBar.svelte';
   import OverviewTickets from '#lib/objectives-ui/overview/OverviewTickets.svelte';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   let { epic }: { epic: OverviewEpicRow } = $props();
 </script>

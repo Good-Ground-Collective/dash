@@ -14,6 +14,7 @@
   import MissionTabLayout from '#lib/objectives-ui/mission-tab/MissionTabLayout.svelte';
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
   import type { TaskChatState } from '#lib/server/tasks/task-chat-reader.ts';
+  import { ChatSpeakers } from '#lib/tasks/chat/stream/chat-speakers.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
   import { TaskStateView } from '#lib/tasks/task-state-view.ts';
 
@@ -50,6 +51,7 @@
       : new ObjectiveMissionView({ report, chat, initiative, epic }).waves,
   );
   let facts = $derived(chat === null ? null : new MissionChatFacts({ chat }));
+  let speaker = $derived(chat === null ? null : ChatSpeakers.of(chat));
   let activity = $derived(
     MissionActivity.of({
       entries: liveChat?.entries ?? [],
@@ -70,7 +72,15 @@
 {/snippet}
 
 {#snippet chatWindow()}
-  <MissionChatWindow {task} chat={liveChat} {transcriptFailed} {viewerId} />
+  {#if speaker !== null}
+    <MissionChatWindow
+      {task}
+      chat={liveChat}
+      {transcriptFailed}
+      {viewerId}
+      {speaker}
+    />
+  {/if}
 {/snippet}
 
 <MissionTabLayout

@@ -17,7 +17,7 @@
   } from '#lib/objectives/sync/objective-sync-button-state.ts';
   import { ObjectiveSyncWording } from '#lib/objectives/sync/objective-sync-wording.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
-  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   /** When the objective last synced, and Sync now. */
   let {

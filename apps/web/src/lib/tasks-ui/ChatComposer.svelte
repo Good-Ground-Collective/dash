@@ -3,6 +3,9 @@
   import { ChatEnterKey } from '#lib/tasks/chat/chat-enter-key.ts';
   import { ChatAttachments } from '#lib/tasks/chat/chat-attachments.ts';
   import { ChatAttachmentsSvelte } from '#lib/tasks/chat/chat-attachments.svelte.ts';
+  import { ChatWording } from '#lib/tasks/chat/stream/chat-wording.ts';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
+  import ChatImagePreviews from '#lib/tasks-ui/ChatImagePreviews.svelte';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
   /**
@@ -18,16 +21,12 @@
    */
   let {
     chat,
-    placeholder,
     imagesAvailable,
   }: {
     chat: TaskChatSvelte;
-    placeholder: string;
     imagesAvailable: boolean;
   } = $props();
 
-  const uid = $props.id();
-  const messageId = `${uid}-message`;
   const attachments = new ChatAttachmentsSvelte();
   let text = $state('');
   let blank = $derived(text.trim() === '');
@@ -78,33 +77,6 @@
 </script>
 
 <form class="composer auth-form" onsubmit={submit}>
-  <div class="auth-field">
-    <label for={messageId}>Message</label>
-    <textarea
-      id={messageId}
-      rows="3"
-      {placeholder}
-      bind:value={text}
-      onkeydown={keydown}
-      onpaste={paste}></textarea>
-  </div>
-  {#if imagesAvailable && attachments.picked.length > 0}
-    <ul class="previews" aria-label="Attached images" data-part="chat-previews">
-      {#each attachments.picked as image (image.key)}
-        <li class="preview" data-part="chat-preview">
-          <img src={image.previewUrl} alt={image.file.name} />
-          <button
-            type="button"
-            class="remove"
-            aria-label={`Remove ${image.file.name}`}
-            onclick={() => attachments.remove(image.key)}
-          >
-            ×
-          </button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
   {#if attachments.refusal !== null}
     <p class="auth-error" role="alert" data-part="chat-attach-refusal">
       {attachments.refusal}
@@ -113,33 +85,79 @@
   {#if chat.refusal !== null}
     <p class="auth-error" role="alert">{chat.refusal}</p>
   {/if}
-  <div class="actions">
-    {#if imagesAvailable}
-      <label class="attach" data-part="chat-attach">
-        Attach images
-        <input
-          type="file"
-          class="picker"
-          accept={ChatAttachments.ACCEPT}
-          multiple
-          onchange={pick}
-        />
-      </label>
+  <div class="box" data-part="chat-box">
+    <textarea
+      rows="2"
+      aria-label={ChatWording.MESSAGE}
+      placeholder={ChatWording.MESSAGE}
+      bind:value={text}
+      onkeydown={keydown}
+      onpaste={paste}></textarea>
+    {#if imagesAvailable && attachments.picked.length > 0}
+      <ChatImagePreviews {attachments} />
     {/if}
-    <button type="submit" class="auth-button" disabled={blank || sendingImages}>
-      Send
-    </button>
+    <div class="actions">
+      {#if imagesAvailable}
+        <label class="attach" data-part="chat-attach">
+          <SolidIcon name="add" />
+          {ChatWording.IMAGE}
+          <input
+            type="file"
+            class="picker"
+            aria-label={ChatWording.ATTACH_IMAGES}
+            accept={ChatAttachments.ACCEPT}
+            multiple
+            onchange={pick}
+          />
+        </label>
+      {/if}
+      <button
+        type="submit"
+        class="send"
+        aria-label={ChatWording.SEND}
+        disabled={blank || sendingImages}
+      >
+        <SolidIcon name="send" />
+      </button>
+    </div>
   </div>
 </form>
 
 <style>
   .composer {
+    gap: var(--space-2);
     min-width: 0;
+  }
+
+  .box {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-2);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--bg);
+  }
+
+  .box:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: calc(var(--touch-target) + var(--space-3));
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    resize: vertical;
   }
 
   .actions {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
   }
@@ -147,19 +165,19 @@
   .attach {
     display: inline-flex;
     align-items: center;
+    gap: var(--space-2);
+    min-width: var(--touch-target);
     min-height: var(--touch-target);
-    padding: 0 var(--space-4);
-    border: var(--border-hairline) solid var(--line);
+    padding: 0 var(--space-3);
     border-radius: var(--radius-control);
-    background: var(--surface);
     color: var(--ink);
     font-weight: var(--font-weight-medium);
     cursor: pointer;
   }
 
   .attach:focus-within {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
   }
 
   .picker {
@@ -170,51 +188,22 @@
     overflow: hidden;
   }
 
-  .previews {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .preview {
-    position: relative;
-    width: 5rem;
-    height: 5rem;
-  }
-
-  .preview img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-control);
-  }
-
-  .remove {
-    position: absolute;
-    top: calc(var(--space-1) * -1);
-    right: calc(var(--space-1) * -1);
+  .send {
+    display: inline-grid;
+    place-items: center;
     width: var(--touch-target);
     height: var(--touch-target);
+    margin-inline-start: auto;
     padding: 0;
     border: 0;
-    background: none;
-    color: var(--ink);
-    font-size: var(--font-size-lg);
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--bg);
     cursor: pointer;
   }
 
-  .remove::before {
-    content: '';
-    position: absolute;
-    inset: 0.5rem;
-    z-index: -1;
-    border-radius: 50%;
-    background: var(--surface);
-    border: var(--border-hairline) solid var(--line);
+  .send:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
 </style>

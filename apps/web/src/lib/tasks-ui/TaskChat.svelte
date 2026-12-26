@@ -11,21 +11,31 @@
   import ChatComposer from '#lib/tasks-ui/ChatComposer.svelte';
   import ChatEntry from '#lib/tasks-ui/ChatEntry.svelte';
   import ChatQuestion from '#lib/tasks-ui/ChatQuestion.svelte';
+  import ChatSpeakerRow from '#lib/tasks-ui/ChatSpeakerRow.svelte';
   import ChatArtifactEntry from '#lib/tasks-ui/chat-artifacts/ChatArtifactEntry.svelte';
   import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
   import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
   import { ChatScrollPinSvelte } from '#lib/tasks/chat/chat-scroll-pin.svelte.ts';
+  import {
+    type ChatSpeaker,
+    ChatSpeakers,
+  } from '#lib/tasks/chat/stream/chat-speakers.ts';
   import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
+  import { ChatTurns } from '#lib/tasks/chat/stream/chat-turns.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
   import type { WaitingMessageChanges } from '#lib/tasks/chat/waiting/chat-waiting-messages.svelte.ts';
 
-  /** A chat: its lines in order with what the agent published among them, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
+  /**
+   * A chat: its lines in order with what the agent published among them, the text the agent is
+   * writing now, the question it is waiting on, and the box to write back in. Writing to a paused
+   * chat picks it back up; a chat that has ended takes no more.
+   */
   let {
     task,
     entries = [],
     ended,
-    paused,
     viewerId,
+    speaker,
     layout = 'page',
     chat: hosted,
   }: {
@@ -33,9 +43,10 @@
     /** The stored lines the chat starts from, unused when the host passes `chat`. */
     entries?: TranscriptEntry[];
     ended: boolean;
-    paused: boolean;
     /** Who is reading, so their own lines carry no name. */
     viewerId: string | null;
+    /** Who the agent is shown as, the chat's bench when left out. */
+    speaker?: ChatSpeaker;
     /** `window` is a bordered panel, grown to hold its box, whose transcript scrolls. */
     layout?: 'page' | 'window';
     /** The host's own state of this chat, which the host follows and releases. */
@@ -55,8 +66,18 @@
     library: HttpArtifactLibrary.inBrowser({ baseUrl: API_BASE_URL }),
   });
 
-  const items = $derived(
-    ChatTranscriptItems.of({ entries: chat.entries, cards: artifacts.cards }),
+  const turns = $derived(
+    ChatTurns.of({
+      items: ChatTranscriptItems.of({
+        entries: chat.entries,
+        cards: artifacts.cards,
+      }),
+      unsent: chat.unsent,
+      streaming: chat.streaming,
+    }),
+  );
+  const agent = $derived(
+    speaker ?? ChatSpeakers.of({ agentName: null, benchName: task.benchName }),
   );
 
   $effect(() => (owned ? chat.follow(stream) : undefined));
@@ -117,33 +138,36 @@
     data-part="chat-transcript"
     {@attach layout === 'window' && pin.attach}
   >
-    {#each items as item (item.key)}
-      {#if item.kind === 'line'}
-        <ChatEntry
-          role={item.entry.role}
-          text={item.entry.text}
-          toolName={item.entry.toolName}
-          imageUrls={item.entry.imageIds.map((id) => chat.imageUrl(id))}
-          author={otherAuthor(item.entry)}
-          waiting={ChatLineStoreSvelte.isWaiting(item.entry)}
-          changes={changesTo(item.entry)}
-          refusal={chat.refusalOf(item.entry.seq)}
-        />
-      {:else}
-        <ChatArtifactEntry card={item.card} />
+    {#each turns as turn (turn.key)}
+      {#if turn.speaker === 'agent'}
+        <ChatSpeakerRow speaker={agent} />
       {/if}
+      {#each turn.items as item (item.key)}
+        {#if item.kind === 'line'}
+          <ChatEntry
+            role={item.entry.role}
+            text={item.entry.text}
+            toolName={item.entry.toolName}
+            imageUrls={item.entry.imageIds.map((id) => chat.imageUrl(id))}
+            author={otherAuthor(item.entry)}
+            waiting={ChatLineStoreSvelte.isWaiting(item.entry)}
+            changes={changesTo(item.entry)}
+            refusal={chat.refusalOf(item.entry.seq)}
+          />
+        {:else if item.kind === 'artifact'}
+          <ChatArtifactEntry card={item.card} />
+        {:else if item.kind === 'unsent'}
+          <ChatEntry
+            role="owner"
+            text={item.message.text}
+            imageUrls={item.message.imageUrls}
+            pending
+          />
+        {:else}
+          <ChatEntry role="agent" text={item.text} pending />
+        {/if}
+      {/each}
     {/each}
-    {#each chat.unsent as message (message.key)}
-      <ChatEntry
-        role="owner"
-        text={message.text}
-        imageUrls={message.imageUrls}
-        pending
-      />
-    {/each}
-    {#if chat.streaming !== ''}
-      <ChatEntry role="agent" text={chat.streaming} pending />
-    {/if}
   </ol>
 
   <div class="asked" data-part="chat-asked">
@@ -155,13 +179,7 @@
   {#if ended}
     <p class="ended" data-part="chat-ended">This chat has ended.</p>
   {:else}
-    <ChatComposer
-      {chat}
-      imagesAvailable={task.imagesAvailable}
-      placeholder={paused
-        ? 'Paused. Write a message to pick the chat back up.'
-        : 'Write to the agent'}
-    />
+    <ChatComposer {chat} imagesAvailable={task.imagesAvailable} />
   {/if}
 </section>
 
@@ -178,11 +196,17 @@
   }
 
   .lines {
+    --chat-indent: calc(1.625rem + var(--space-2));
+
     display: grid;
     gap: var(--space-3);
     margin: 0;
     padding: 0;
     min-width: 0;
+  }
+
+  .lines :global([data-part='chat-artifact']) {
+    padding-inline-start: var(--chat-indent);
   }
 
   .asked:not(:has(:global(*))) {

@@ -42,6 +42,14 @@ class Chat {
     return page.getByRole('button', { name: 'Edit', exact: true });
   }
 
+  static async box(part: Locator) {
+    const box = await part.boundingBox();
+    if (!box) {
+      throw new Error(`Wanted a drawn box for ${String(part)}, got none`);
+    }
+    return box;
+  }
+
   static async control(path: string): Promise<void> {
     await page.request.post(`${missionControl}/api/tasks/__stub/chat/${path}`);
   }
@@ -191,6 +199,17 @@ test('on a phone the waiting controls are touch size and nothing scrolls sideway
   }
   await Chat.edit().click();
   await expect(Chat.editor()).toBeVisible();
+  expect(
+    await Chat.transcript().evaluate(
+      (list) => list.scrollWidth - list.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  const list = await Chat.box(Chat.transcript());
+  const save = await Chat.box(page.getByRole('button', { name: 'Save' }));
+  expect(save.x).toBeGreaterThanOrEqual(list.x);
+  expect(save.x + save.width).toBeLessThanOrEqual(list.x + list.width);
+  expect(save.y).toBeGreaterThanOrEqual(list.y);
+  expect(save.y + save.height).toBeLessThanOrEqual(list.y + list.height);
   expect(
     await page.evaluate(
       () =>
