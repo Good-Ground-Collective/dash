@@ -63,7 +63,7 @@ describe('QuestionClosingWording', () => {
 });
 
 describe('QuestionClosingWording answered elsewhere', () => {
-  it('shows the winning answer of another device, with the answer still standing', () => {
+  it('shows the winning answer given in Dash, with the answer still standing', () => {
     expect(
       Closing.line({
         outcome: 'answered',
@@ -74,15 +74,15 @@ describe('QuestionClosingWording answered elsewhere', () => {
       }),
     ).toEqual({
       kind: 'elsewhere',
-      line: 'Already answered on another device: Tool, Started.',
+      line: 'Already answered in Dash: Tool, Started.',
       tone: 'ok',
       nobodyWaiting: false,
     });
   });
 
-  it('still says another device answered when the answer is not known', () => {
+  it('still says it was answered in Dash when the answer is not known', () => {
     expect(Closing.line({ outcome: 'answered', answeredIn: 'dash' }).line).toBe(
-      'Already answered on another device.',
+      'Already answered in Dash.',
     );
   });
 });

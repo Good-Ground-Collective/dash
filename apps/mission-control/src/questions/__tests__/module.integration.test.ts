@@ -5,6 +5,7 @@ import {
   otherBench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { SharedQuestionSettlingCases } from '#src/questions/__tests__/support/cases/shared-question-settling-cases.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -286,3 +287,5 @@ describe('a session that ends', () => {
     expect(served.eventsOf('question.closed')).toEqual([]);
   });
 });
+
+SharedQuestionSettlingCases.define();

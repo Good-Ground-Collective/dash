@@ -232,12 +232,12 @@ test('an ask cancelled with its session keeps that line', async () => {
   await expect(stack.status()).not.toContainText('Expired');
 });
 
-test('an ask answered on another device says so, with what was chosen', async () => {
+test('an ask answered in Dash says so, with what was chosen', async () => {
   await stack.open('ok', 'permission');
 
   await stack.close('outcome=answered&answeredIn=dash', askId);
 
-  await expect(stack.status()).toContainText('Already answered');
+  await expect(stack.status()).toContainText('Already answered in Dash');
   await expect(stack.allowOnce()).toHaveCount(0);
 });
 
