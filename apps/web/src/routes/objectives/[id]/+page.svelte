@@ -19,6 +19,7 @@
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
   import ObjectiveOverview from '#lib/objectives-ui/overview/ObjectiveOverview.svelte';
+  import ObjectiveSyncControl from '#lib/objectives-ui/ObjectiveSyncControl.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
   import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
@@ -34,6 +35,7 @@
       stream: liveEvents,
       definitions: [
         ObjectivesLiveEvents.SYNCED,
+        ObjectivesLiveEvents.SYNC_FINISHED,
         ObjectivesLiveEvents.OVERLAY_CHANGED,
         MissionLiveEvents.UPDATED,
         NotesLiveEvents.changedIn(() =>
@@ -99,6 +101,15 @@
   {:else}
     <ObjectiveDetailHeader {detail} titleId="objective-title">
       {#snippet actions()}
+        {#if data.detail.status === 'loaded' && data.detail.connection !== null}
+          {#key data.detail.connection.id}
+            <ObjectiveSyncControl
+              objectiveId={data.detail.objective.id}
+              connection={data.detail.connection}
+              answer={form?.objectiveSync ?? null}
+            />
+          {/key}
+        {/if}
         <MissionHeaderControls
           offer={data.missionStart}
           chat={data.missionChat}

@@ -82,7 +82,12 @@
   }
 
   .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     justify-self: end;
+    gap: var(--space-2);
     min-width: 0;
   }
 
@@ -137,6 +142,10 @@
   @media (width < 40rem) {
     .head {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .actions {
+      justify-self: stretch;
     }
   }
 </style>

@@ -19,6 +19,10 @@ import {
   MissionControlObjectiveResearchAction,
   type ObjectiveResearchAction,
 } from '#lib/server/objectives/objective-research-action.ts';
+import {
+  MissionControlObjectiveSyncAction,
+  type ObjectiveSyncAction,
+} from '#lib/server/objectives/objective-sync-action.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const detailLoader: ObjectiveDetailLoader =
@@ -36,9 +40,14 @@ const noteActions: ObjectiveNoteActions =
 const researchAction: ObjectiveResearchAction =
   new MissionControlObjectiveResearchAction({ apiBaseUrl: API_BASE_URL });
 
+const syncAction: ObjectiveSyncAction = new MissionControlObjectiveSyncAction({
+  apiBaseUrl: API_BASE_URL,
+});
+
 export const load: PageServerLoad = detailLoader.load;
 
 export const actions = {
+  syncNow: syncAction.syncNow,
   pauseMission: missionRunActions.pauseMission,
   resumeMission: missionRunActions.resumeMission,
   stopMission: missionRunActions.stopMission,
