@@ -6,6 +6,7 @@
   import type { TicketLinksClient } from '#lib/api/ticket-links/ticket-links.ts';
   import type { TicketLinkRule } from '#lib/api/ticket-links/ticket-links-contracts.ts';
   import { TicketLinkEntries } from '#lib/ticket-links/ticket-link-entries.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     connection,
@@ -14,6 +15,8 @@
     connection: Pick<GithubFeedConnection, 'id' | 'accountLogin' | 'kind'>;
     client: TicketLinksClient;
   } = $props();
+
+  const management = getConnectionManagement();
 
   let rules = $state<TicketLinkRule[] | null>(null);
   let prefix = $state('');
@@ -110,82 +113,86 @@
               <code class="prefix">{rule.prefix}</code>
               <code class="template">{rule.urlTemplate}</code>
             </div>
-            <button
-              type="button"
-              class="auth-button quiet remove"
-              disabled={busy}
-              onclick={() => remove(rule.id)}
-            >
-              Remove<span class="visually-hidden">
-                ticket link {rule.prefix} from {connection.accountLogin}
-              </span>
-            </button>
+            {#if management.allowed}
+              <button
+                type="button"
+                class="auth-button quiet remove"
+                disabled={busy}
+                onclick={() => remove(rule.id)}
+              >
+                Remove<span class="visually-hidden">
+                  ticket link {rule.prefix} from {connection.accountLogin}
+                </span>
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
     {/if}
 
-    <form class="add" onsubmit={add} novalidate>
-      <div class="auth-field">
-        <label for="ticket-prefix-{connection.id}">Ticket prefix</label>
-        <input
-          id="ticket-prefix-{connection.id}"
-          class="mono"
-          bind:value={prefix}
-          placeholder="ABC-"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          aria-invalid={attempted && problems.prefix !== null}
-          aria-describedby="ticket-prefix-error-{connection.id}"
-        />
-        {#if attempted && problems.prefix !== null}
-          <p
-            class="auth-error"
-            id="ticket-prefix-error-{connection.id}"
-            role="alert"
-          >
-            {problems.prefix}
-          </p>
-        {/if}
-      </div>
+    {#if management.allowed}
+      <form class="add" onsubmit={add} novalidate>
+        <div class="auth-field">
+          <label for="ticket-prefix-{connection.id}">Ticket prefix</label>
+          <input
+            id="ticket-prefix-{connection.id}"
+            class="mono"
+            bind:value={prefix}
+            placeholder="ABC-"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-invalid={attempted && problems.prefix !== null}
+            aria-describedby="ticket-prefix-error-{connection.id}"
+          />
+          {#if attempted && problems.prefix !== null}
+            <p
+              class="auth-error"
+              id="ticket-prefix-error-{connection.id}"
+              role="alert"
+            >
+              {problems.prefix}
+            </p>
+          {/if}
+        </div>
 
-      <div class="auth-field">
-        <label for="ticket-template-{connection.id}">Ticket address</label>
-        <input
-          id="ticket-template-{connection.id}"
-          class="mono"
-          bind:value={urlTemplate}
-          placeholder="https://example.atlassian.net/browse/ABC-&lt;num&gt;"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          aria-invalid={attempted && problems.urlTemplate !== null}
-          aria-describedby="ticket-template-error-{connection.id}"
-        />
-        {#if attempted && problems.urlTemplate !== null}
-          <p
-            class="auth-error"
-            id="ticket-template-error-{connection.id}"
-            role="alert"
-          >
-            {problems.urlTemplate}
-          </p>
-        {/if}
-      </div>
+        <div class="auth-field">
+          <label for="ticket-template-{connection.id}">Ticket address</label>
+          <input
+            id="ticket-template-{connection.id}"
+            class="mono"
+            bind:value={urlTemplate}
+            placeholder="https://example.atlassian.net/browse/ABC-&lt;num&gt;"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-invalid={attempted && problems.urlTemplate !== null}
+            aria-describedby="ticket-template-error-{connection.id}"
+          />
+          {#if attempted && problems.urlTemplate !== null}
+            <p
+              class="auth-error"
+              id="ticket-template-error-{connection.id}"
+              role="alert"
+            >
+              {problems.urlTemplate}
+            </p>
+          {/if}
+        </div>
 
-      <p class="preview muted" aria-live="polite">
-        {#if preview !== null}
-          <span class="visually-hidden">Preview: </span><code>{preview}</code>
-        {:else}
-          Type a prefix and an address to preview a ticket link.
-        {/if}
-      </p>
+        <p class="preview muted" aria-live="polite">
+          {#if preview !== null}
+            <span class="visually-hidden">Preview: </span><code>{preview}</code>
+          {:else}
+            Type a prefix and an address to preview a ticket link.
+          {/if}
+        </p>
 
-      <button type="submit" class="auth-button" disabled={busy}>
-        Add ticket link
-      </button>
-    </form>
+        <button type="submit" class="auth-button" disabled={busy}>
+          Add ticket link
+        </button>
+      </form>
+    {/if}
   {/if}
 
   {#if message !== null}

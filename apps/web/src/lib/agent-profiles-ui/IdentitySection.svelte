@@ -8,6 +8,7 @@
   import type { AgentGithubApp } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
   import ConfirmDialog from '#lib/dialogs-ui/ConfirmDialog.svelte';
   import type { AgentIdentityResult } from '#lib/server/agents/agent-identity-action.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     app,
@@ -18,6 +19,7 @@
     result: AgentIdentityResult['identity'] | null;
   } = $props();
 
+  const management = getConnectionManagement();
   const disconnecting = new PendingSaveSvelte();
   let disconnectForm: HTMLFormElement | undefined = $state();
   let open = $state(false);
@@ -53,29 +55,35 @@
         {/if}
       {/snippet}
       {#snippet actions()}
-        {#if app === null}
-          {#if !open}
-            <button class="auth-button small" type="button" onclick={openForm}>
-              Connect
+        {#if management.allowed}
+          {#if app === null}
+            {#if !open}
+              <button
+                class="auth-button small"
+                type="button"
+                onclick={openForm}
+              >
+                Connect
+              </button>
+            {/if}
+          {:else}
+            <button
+              class="auth-button quiet small"
+              type="button"
+              onclick={openForm}
+            >
+              Replace
             </button>
+            <ConfirmDialog
+              triggerLabel="Disconnect"
+              triggerAriaLabel="Disconnect"
+              title="Disconnect {app.botLogin}?"
+              confirmLabel="Disconnect"
+              cancelLabel="Cancel"
+              disabled={disconnecting.busy}
+              onConfirm={() => disconnectForm?.requestSubmit()}
+            />
           {/if}
-        {:else}
-          <button
-            class="auth-button quiet small"
-            type="button"
-            onclick={openForm}
-          >
-            Replace
-          </button>
-          <ConfirmDialog
-            triggerLabel="Disconnect"
-            triggerAriaLabel="Disconnect"
-            title="Disconnect {app.botLogin}?"
-            confirmLabel="Disconnect"
-            cancelLabel="Cancel"
-            disabled={disconnecting.busy}
-            onConfirm={() => disconnectForm?.requestSubmit()}
-          />
         {/if}
       {/snippet}
 

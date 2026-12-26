@@ -12,8 +12,9 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 
 /**
  * `GET /integrations/<provider>/connect`: the install and authorize URLs for the web's “Connect”
- * button, the linked account and the active workspace's owned connections. Needs
- * `connections:manage`. The URLs' state names the workspace the flow was started in.
+ * button, the linked account and the active workspace's owned connections. Every member reads
+ * it; the callbacks refuse to record a connection without `connections:manage`. The URLs' state
+ * names the workspace the flow was started in.
  */
 export class ConnectStatusRoutes {
   private readonly connections: OwnedConnections;
@@ -46,7 +47,7 @@ export class ConnectStatusRoutes {
         },
       },
       async (request) => {
-        const { userId, workspaceId } = await this.access.manager(request);
+        const { userId, workspaceId } = await this.access.reader(request);
         const returnTo = request.query.returnTo ?? this.paths.defaultReturnTo;
         const base = {
           userId,

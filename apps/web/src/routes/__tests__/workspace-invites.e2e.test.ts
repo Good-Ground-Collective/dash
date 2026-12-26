@@ -91,7 +91,7 @@ test('a member without invites:manage sees neither the entry nor the list', asyn
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
   await expect(nav.getByRole('link', { name: 'Profile' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Invites' })).toHaveCount(0);
-  await expect(nav.getByText('Workspace', { exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Members' })).toBeVisible();
 
   await page.goto(path);
   await expect(page.getByText('You can’t manage invites')).toBeVisible();

@@ -3,6 +3,7 @@ import { SetupChecklist } from '#lib/onboarding/setup-checklist.ts';
 
 const fresh = { items: [{ id: 'connectGitHub', done: false }] };
 const finished = { items: [{ id: 'connectGitHub', done: true }] };
+const owner = { manageConnections: true };
 
 describe('SetupChecklist', () => {
   it('lists each item with its copy and where to do it', () => {
@@ -56,22 +57,39 @@ describe('SetupChecklist', () => {
 
     expect(checklist.rows.map((row) => row.id)).toEqual(['connectGitHub']);
   });
+});
 
+describe('SetupChecklist.from', () => {
   it('shows the card while anything is left', () => {
-    expect(SetupChecklist.from(fresh)).not.toBeNull();
+    expect(SetupChecklist.from(fresh, owner)).not.toBeNull();
   });
 
   it('hides the card once everything is done', () => {
-    expect(SetupChecklist.from(finished)).toBeNull();
+    expect(SetupChecklist.from(finished, owner)).toBeNull();
   });
 
   it('hides the card when Mission Control couldn’t say', () => {
-    expect(SetupChecklist.from(null)).toBeNull();
+    expect(SetupChecklist.from(null, owner)).toBeNull();
   });
 
   it('hides the card when it knows none of the items', () => {
     expect(
-      SetupChecklist.from({ items: [{ id: 'somethingNew', done: false }] }),
+      SetupChecklist.from(
+        { items: [{ id: 'somethingNew', done: false }] },
+        owner,
+      ),
     ).toBeNull();
+  });
+});
+
+describe('SetupChecklist without connections:manage', () => {
+  it('asks nobody to connect who may not manage connections', () => {
+    expect(SetupChecklist.from(fresh, { manageConnections: false })).toBeNull();
+    expect(
+      SetupChecklist.from(
+        { items: [...fresh.items, { id: 'createInitiative', done: false }] },
+        { manageConnections: false },
+      )?.rows.map((row) => row.id),
+    ).toEqual(['createInitiative']);
   });
 });

@@ -6,6 +6,7 @@
     WorkItemStage,
   } from '#lib/api/status-stages/status-stage-contracts.ts';
   import { StageLabels } from '#lib/status-stages/stage-labels.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     list,
@@ -24,6 +25,8 @@
     onchange: (status: StatusStage, stage: WorkItemStage) => Promise<boolean>;
     onreset: (status: StatusStage) => void;
   } = $props();
+
+  const management = getConnectionManagement();
 
   const source = $derived(
     list.provider === 'jira'
@@ -45,41 +48,49 @@
       {@const fieldId = `${id}-stage-${String(position)}`}
       <li data-status={status.statusName}>
         <div class="who">
-          <label class="name" for={fieldId}>{status.statusName}</label>
+          {#if management.allowed}
+            <label class="name" for={fieldId}>{status.statusName}</label>
+          {:else}
+            <span class="name">{status.statusName}</span>
+          {/if}
           <span class="detail">
             Default: {StageLabels.of(status.defaultStage)}
           </span>
         </div>
         <div class="controls">
-          <select
-            id={fieldId}
-            value={stageOf(status)}
-            disabled={busy || !mounted}
-            onchange={async (event) => {
-              const select = event.currentTarget;
-              const stage = workItemStageSchema.parse(select.value);
-              if (!(await onchange(status, stage))) {
-                select.value = stageOf(status);
-              }
-            }}
-          >
-            {#each StageLabels.ORDER as stage (stage)}
-              <option value={stage}>{StageLabels.of(stage)}</option>
-            {/each}
-          </select>
-          {#if status.overrideStage !== null}
-            <button
-              class="auth-button quiet"
-              type="button"
-              disabled={busy}
-              onclick={() => {
-                onreset(status);
+          {#if management.allowed}
+            <select
+              id={fieldId}
+              value={stageOf(status)}
+              disabled={busy || !mounted}
+              onchange={async (event) => {
+                const select = event.currentTarget;
+                const stage = workItemStageSchema.parse(select.value);
+                if (!(await onchange(status, stage))) {
+                  select.value = stageOf(status);
+                }
               }}
             >
-              Reset to default<span class="visually-hidden">
-                for {status.statusName}
-              </span>
-            </button>
+              {#each StageLabels.ORDER as stage (stage)}
+                <option value={stage}>{StageLabels.of(stage)}</option>
+              {/each}
+            </select>
+            {#if status.overrideStage !== null}
+              <button
+                class="auth-button quiet"
+                type="button"
+                disabled={busy}
+                onclick={() => {
+                  onreset(status);
+                }}
+              >
+                Reset to default<span class="visually-hidden">
+                  for {status.statusName}
+                </span>
+              </button>
+            {/if}
+          {:else}
+            <span class="stage">{StageLabels.of(stageOf(status))}</span>
           {/if}
         </div>
       </li>

@@ -19,7 +19,9 @@
   <a href="/benches">Benches page</a>.
 </p>
 
-{#if data.benches.status !== 'loaded'}
+{#if data.benches.status === 'no-active-workspace'}
+  <p class="panel muted" role="status">No active workspace</p>
+{:else if data.benches.status !== 'loaded'}
   <section class="panel" aria-label="Benches">
     <p class="muted">
       Mission Control didn’t send your benches. Reload to try again.

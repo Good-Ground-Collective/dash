@@ -2,8 +2,11 @@
   import PullPanel from '#lib/pull-view-ui/PullPanel.svelte';
   import ProgressMeter from '#lib/objectives-ui/ProgressMeter.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let { view }: { view: PullView } = $props();
+
+  const management = getConnectionManagement();
 
   let tickets = $derived(view.linkedTickets);
   let mentioned = $derived(view.mentionedTickets);
@@ -17,7 +20,7 @@
   {#if tickets.length === 0 && mentioned.links.length === 0}
     <p class="empty">
       No linked ticket.
-      {#if mentioned.offerRules}
+      {#if mentioned.offerRules && management.allowed}
         <a class="settings" href="/settings/ticket-links">
           Add ticket links in Settings → GitHub → Ticket links
         </a>

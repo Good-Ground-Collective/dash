@@ -43,6 +43,15 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
     '/settings/summaries',
     (section) => section.getByText('One-line summaries are on.'),
   ],
+  [
+    '/settings/workspace',
+    (section) =>
+      section.getByRole('heading', { name: 'Good Ground Collective' }),
+  ],
+  [
+    '/settings/workspace/members',
+    (section) => section.getByText('Grace Hopper'),
+  ],
   ['/settings/workspace/invites', (section) => section.getByText('No invites')],
   [
     '/settings/claude-tokens',
