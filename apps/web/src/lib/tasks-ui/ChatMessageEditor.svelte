@@ -76,7 +76,7 @@
   .editor {
     display: grid;
     gap: var(--space-2);
-    inline-size: min(32rem, calc(100vw - 6rem));
+    inline-size: min(32rem, 100%);
   }
 
   .actions {

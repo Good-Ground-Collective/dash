@@ -2,17 +2,26 @@
   import type { ContextBlock } from '#lib/questions/context-markdown-types.ts';
   import ContextInline from '#lib/questions-ui/ContextInline.svelte';
 
-  /** An agent's paragraphs, headings, lists and code blocks, spaced apart. Headings are styled paragraphs with no heading role, so text from outside never joins the page's own heading outline. The `context-blocks` data-part marks the block list; the objective profile e2e driver measures its children, so keep that hook. */
-  let { blocks }: { blocks: readonly ContextBlock[] } = $props();
+  /**
+   * An agent's paragraphs, headings, lists and code blocks, spaced apart. Headings are styled
+   * paragraphs with no heading role, so text from outside never joins the page's own heading
+   * outline. `linked` makes web addresses in the blocks open when pressed. The `context-blocks`
+   * data-part marks the block list; the objective profile e2e driver measures its children, so keep
+   * that hook.
+   */
+  let {
+    blocks,
+    linked = false,
+  }: { blocks: readonly ContextBlock[]; linked?: boolean } = $props();
 </script>
 
 <div class="blocks" data-part="context-blocks">
   {#each blocks as block, index (index)}
     {#if block.kind === 'paragraph'}
-      <p><ContextInline runs={block.children} /></p>
+      <p><ContextInline runs={block.children} {linked} /></p>
     {:else if block.kind === 'heading'}
       <p class="heading">
-        <ContextInline runs={block.children} />
+        <ContextInline runs={block.children} {linked} />
       </p>
     {:else if block.kind === 'code-block'}
       <pre><code>{block.text}</code></pre>
@@ -22,7 +31,7 @@
           <li class="task">
             <label>
               <input type="checkbox" checked={task.checked} disabled />
-              <span><ContextInline runs={task.children} /></span>
+              <span><ContextInline runs={task.children} {linked} /></span>
             </label>
           </li>
         {/each}
@@ -37,7 +46,7 @@
 
 {#snippet entries(items: Extract<ContextBlock, { kind: 'list' }>['items'])}
   {#each items as item, position (position)}
-    <li><ContextInline runs={item} /></li>
+    <li><ContextInline runs={item} {linked} /></li>
   {/each}
 {/snippet}
 

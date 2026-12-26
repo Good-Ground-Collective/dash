@@ -146,7 +146,6 @@
             ended={chatState === 'done' ||
               chatState === 'failed' ||
               chatState === 'cancelled'}
-            paused={chatState === 'resumable'}
             viewerId={data.viewer?.id ?? null}
           />
         {/key}

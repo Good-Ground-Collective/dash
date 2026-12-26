@@ -206,6 +206,32 @@ for (const size of [desktop, phone]) {
   });
 }
 
+test('editing a waiting message stays inside the transcript at 390 px', async () => {
+  await page.setViewportSize(phone);
+  await Chat.start();
+  await Chat.open();
+  const text = 'Try a smaller batch size before touching the queue';
+  await Chat.composer().fill(text);
+  await Chat.send().click();
+  const line = Chat.transcript()
+    .getByRole('listitem')
+    .filter({ hasText: text });
+  await expect(line).toHaveAttribute('data-state', 'waiting');
+
+  await line.getByRole('button', { name: 'Edit', exact: true }).click();
+
+  const save = Chat.transcript().getByRole('button', { name: 'Save' });
+  await expect(save).toBeVisible();
+  const overflow = await Chat.transcript().evaluate(
+    (list) => list.scrollWidth - list.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  const list = await Chat.box(Chat.transcript());
+  const button = await Chat.box(save);
+  expect(button.x).toBeGreaterThanOrEqual(list.x);
+  expect(button.x + button.width).toBeLessThanOrEqual(list.x + list.width);
+});
+
 test('a new line follows to the bottom unless the owner scrolled up', async () => {
   await Chat.start();
   await Chat.addLines(30);

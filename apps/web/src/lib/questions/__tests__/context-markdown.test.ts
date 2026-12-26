@@ -121,6 +121,26 @@ describe('ContextMarkdown.inline', () => {
     ]);
   });
 
+  it('keeps balanced parentheses inside a link address', () => {
+    expect(
+      ContextMarkdown.inline('[x](https://en.wikipedia.org/wiki/A_(b))'),
+    ).toEqual([
+      {
+        kind: 'link',
+        text: 'x',
+        url: 'https://en.wikipedia.org/wiki/A_(b)',
+      },
+    ]);
+  });
+
+  it('ends a link inside prose parentheses before the outer one', () => {
+    expect(ContextMarkdown.inline('(see [x](https://a.test/b))')).toEqual([
+      { kind: 'text', text: '(see ' },
+      { kind: 'link', text: 'x', url: 'https://a.test/b' },
+      { kind: 'text', text: ')' },
+    ]);
+  });
+
   it('leaves snake_case words and unmatched markers as text', () => {
     expect(ContextMarkdown.inline('use my_var_name and 2 * 3')).toEqual([
       { kind: 'text', text: 'use my_var_name and 2 * 3' },
