@@ -18,6 +18,7 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -26,16 +27,19 @@ const reporterId = '00000000-0000-4000-8000-0000000000f2';
 const strayBreak = { breakRepository: 'acme/app' };
 
 const agentRow = {
+  workspaceId: foundingWorkspaceId,
   kind: 'needs_input',
   reportedBy: reporterId,
   sessionId: 'session-1',
 } as const;
 const objectiveRow = {
+  workspaceId: foundingWorkspaceId,
   kind: 'orphaned_objective',
   ownerUserId: adaId,
   nodeId: 'node-1',
 } as const;
 const jiraRow = {
+  workspaceId: foundingWorkspaceId,
   kind: 'jira_due_issue',
   ownerUserId: adaId,
   connectionId: ownedId,
@@ -91,13 +95,36 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'The needs_you_item workspace column',
+  () => {
+    it('refuses an item with no workspace', async () => {
+      const { orm } = GithubRecordsDatabase.required(store).database;
+
+      await expect(
+        orm.execute(
+          sql`insert into ${needsYouItemTable} (kind, reported_by, session_id) values ('needs_input', ${reporterId}, 'session-1')`,
+        ),
+      ).rejects.toMatchObject({
+        cause: { code: '23502', column: 'workspace_id' },
+      });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'migration 0054 close of leftover Needs you items',
   () => {
     it('closes open objective and Jira items, and leaves every other kind open', async () => {
       const { database, needsYou } = GithubRecordsDatabase.required(store);
       await database.orm.insert(needsYouItemTable).values([
-        { kind: 'orphaned_objective', ownerUserId: adaId, nodeId: 'node-1' },
         {
+          workspaceId: foundingWorkspaceId,
+          kind: 'orphaned_objective',
+          ownerUserId: adaId,
+          nodeId: 'node-1',
+        },
+        {
+          workspaceId: foundingWorkspaceId,
           kind: 'jira_due_issue',
           ownerUserId: adaId,
           connectionId: ownedId,
@@ -106,9 +133,15 @@ describe.skipIf(databaseUrl === null)(
           issueUrl: 'https://example.atlassian.net/browse/ACME-1',
           issueDueDate: '2026-12-02',
         },
-        { kind: 'needs_input', reportedBy: reporterId, sessionId: 'asked' },
+        {
+          workspaceId: foundingWorkspaceId,
+          kind: 'needs_input',
+          reportedBy: reporterId,
+          sessionId: 'asked',
+        },
       ]);
       await needsYou.replaceMajorBreaks({
+        workspaceId: foundingWorkspaceId,
         userId: adaId,
         connectionId: ownedId,
         broken: [

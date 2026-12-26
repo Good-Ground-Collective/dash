@@ -41,12 +41,6 @@ const throughTask: TableScope = {
   parent: 'task',
 };
 
-/** Agent items will show to the workspace they came from, and a person's own items only while that workspace is active. */
-const needsYou: TableScope = {
-  kind: 'pending',
-  owner: 'Needs you',
-};
-
 /** Any member of the asking agent's workspace may read and answer, and nobody outside it. */
 const agentQuestions: TableScope = {
   kind: 'pending',
@@ -186,7 +180,7 @@ export const tableScopes = {
   agent_heartbeat: { kind: 'workspace' },
   agent_session_usage: { kind: 'workspace' },
 
-  needs_you_item: needsYou,
+  needs_you_item: { kind: 'workspace' },
 
   agent_question: agentQuestions,
 

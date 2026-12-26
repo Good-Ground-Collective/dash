@@ -18,6 +18,7 @@ import { AnsweredItemWorld } from '#src/questions/__tests__/support/answered-ite
 import { LockGate } from '#src/questions/__tests__/support/lock-gate.ts';
 import { AgentQuestionLinking } from '#src/questions/repositories/agent-question-intake/agent-question-linking.ts';
 import { AgentQuestionSettling } from '#src/questions/repositories/agent-question-settlement/agent-question-settling.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const principalId = questionIds.studioMac;
@@ -58,7 +59,11 @@ describe.skipIf(databaseUrl === null)(
     it('leaves an item with an open question unresolved, and one already resolved alone', async () => {
       const item = await AnsweredItemWorld.open(world);
       const second = AgentQuestionFixtures.message();
-      await world.intake.intake({ principalId, message: second });
+      await world.intake.intake({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        message: second,
+      });
 
       expect(await world.settlement.resolveWhenNothingIsAsked(item)).toEqual(
         [],
@@ -84,6 +89,7 @@ describe.skipIf(databaseUrl === null)(
 
       const intake = store?.database.orm.transaction(async (transaction) => {
         await AgentQuestionLinking.link({
+          workspaceId: foundingWorkspaceId,
           questions: world.questions,
           items: world.items,
           questionItems: world.questionItems,
@@ -102,7 +108,10 @@ describe.skipIf(databaseUrl === null)(
       await intake;
 
       expect(await resolution).toEqual([]);
-      const open = await world.items.listOpen({ userId: questionIds.ada });
+      const open = await world.items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
       expect(open.map(({ id }) => id)).toEqual([item.id]);
       expect(await world.questions.find(second.id)).toMatchObject({
         needsYouItemId: item.id,
@@ -136,7 +145,11 @@ describe.skipIf(databaseUrl === null)(
         },
       );
       await resolved.opened;
-      const intake = world.intake.intake({ principalId, message: second });
+      const intake = world.intake.intake({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        message: second,
+      });
 
       expect(await LockGate.stillWaiting(intake)).toBe(true);
       hold.open();
@@ -149,7 +162,10 @@ describe.skipIf(databaseUrl === null)(
       expect((await world.questions.find(second.id))?.needsYouItemId).toBe(
         fresh?.id,
       );
-      const open = await world.items.listOpen({ userId: questionIds.ada });
+      const open = await world.items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
       expect(open.map(({ id }) => id)).toEqual([fresh?.id]);
     });
   },

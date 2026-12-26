@@ -1,5 +1,5 @@
 {
-  "id": "abe4176c-238a-41a3-8668-e2a9a93b7ca8",
+  "id": "45131379-2c56-4a9c-9302-4bcdf6dbd652",
   "prevId": "22b17372-551e-48e5-960b-5a99584fbc0d",
   "version": "7",
   "dialect": "postgresql",
@@ -1252,6 +1252,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "reported_by": {
           "name": "reported_by",
           "type": "uuid",
@@ -1437,6 +1443,33 @@
         }
       },
       "indexes": {
+        "needs_you_item_workspace_kind_resolved_idx": {
+          "name": "needs_you_item_workspace_kind_resolved_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "resolved_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "needs_you_item_open_idx": {
           "name": "needs_you_item_open_idx",
           "columns": [
@@ -1541,6 +1574,12 @@
           "name": "needs_you_item_open_mention_idx",
           "columns": [
             {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
               "expression": "owner_user_id",
               "isExpression": false,
               "asc": true,
@@ -1582,6 +1621,19 @@
         }
       },
       "foreignKeys": {
+        "needs_you_item_workspace_id_workspace_id_fk": {
+          "name": "needs_you_item_workspace_id_workspace_id_fk",
+          "tableFrom": "needs_you_item",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "needs_you_item_owner_user_id_user_id_fk": {
           "name": "needs_you_item_owner_user_id_user_id_fk",
           "tableFrom": "needs_you_item",
@@ -1595,28 +1647,32 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "needs_you_item_connection_id_connection_id_fk": {
-          "name": "needs_you_item_connection_id_connection_id_fk",
+        "needs_you_item_connection_workspace_fk": {
+          "name": "needs_you_item_connection_workspace_fk",
           "tableFrom": "needs_you_item",
           "tableTo": "connection",
           "columnsFrom": [
-            "connection_id"
+            "connection_id",
+            "workspace_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "workspace_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "needs_you_item_artifact_id_artifact_id_fk": {
-          "name": "needs_you_item_artifact_id_artifact_id_fk",
+        "needs_you_item_artifact_workspace_fk": {
+          "name": "needs_you_item_artifact_workspace_fk",
           "tableFrom": "needs_you_item",
           "tableTo": "artifact",
           "columnsFrom": [
-            "artifact_id"
+            "artifact_id",
+            "workspace_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "workspace_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -2362,7 +2418,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "artifact_id_workspace_id_unique": {
+          "name": "artifact_id_workspace_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "workspace_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "artifact_kind_check": {
@@ -11324,10 +11389,16 @@
       "name": "task_bench_settings",
       "schema": "",
       "columns": {
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "bench_id": {
           "name": "bench_id",
           "type": "uuid",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "task_time_limit_minutes": {
@@ -11354,12 +11425,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -11370,6 +11435,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "task_bench_settings_owner_user_id_user_id_fk": {
+          "name": "task_bench_settings_owner_user_id_user_id_fk",
+          "tableFrom": "task_bench_settings",
+          "tableTo": "user",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "task_bench_settings_bench_id_service_profile_principal_id_fk": {
           "name": "task_bench_settings_bench_id_service_profile_principal_id_fk",
           "tableFrom": "task_bench_settings",
@@ -11382,22 +11460,17 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "task_bench_settings_updated_by_user_id_fk": {
-          "name": "task_bench_settings_updated_by_user_id_fk",
-          "tableFrom": "task_bench_settings",
-          "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "task_bench_settings_owner_user_id_bench_id_pk": {
+          "name": "task_bench_settings_owner_user_id_bench_id_pk",
+          "columns": [
+            "owner_user_id",
+            "bench_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
@@ -11448,12 +11521,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "author_user_id": {
-          "name": "author_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "image_ids": {
           "name": "image_ids",
@@ -11530,19 +11597,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "task_chat_message_author_user_id_user_id_fk": {
-          "name": "task_chat_message_author_user_id_user_id_fk",
-          "tableFrom": "task_chat_message",
-          "tableTo": "user",
-          "columnsFrom": [
-            "author_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -11679,13 +11733,7 @@
         "owner_user_id": {
           "name": "owner_user_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true
         },
         "default_bench_id": {
@@ -11717,19 +11765,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "task_settings_workspace_id_workspace_id_fk": {
-          "name": "task_settings_workspace_id_workspace_id_fk",
-          "tableFrom": "task_settings",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "task_settings_default_bench_id_service_profile_principal_id_fk": {
           "name": "task_settings_default_bench_id_service_profile_principal_id_fk",
           "tableFrom": "task_settings",
@@ -11744,15 +11779,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "task_settings_owner_user_id_workspace_id_pk": {
-          "name": "task_settings_owner_user_id_workspace_id_pk",
-          "columns": [
-            "owner_user_id",
-            "workspace_id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -11923,12 +11950,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "author_user_id": {
-          "name": "author_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "agent_profile_id": {
           "name": "agent_profile_id",
@@ -12350,19 +12371,6 @@
           ],
           "columnsTo": [
             "principal_id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "task_author_user_id_user_id_fk": {
-          "name": "task_author_user_id_user_id_fk",
-          "tableFrom": "task",
-          "tableTo": "user",
-          "columnsFrom": [
-            "author_user_id"
-          ],
-          "columnsTo": [
-            "id"
           ],
           "onDelete": "set null",
           "onUpdate": "no action"

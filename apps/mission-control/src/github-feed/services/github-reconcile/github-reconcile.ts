@@ -200,6 +200,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
       await this.settleMajorBreaks({
         userId: target.connectedBy,
         connectionId: target.connectionId,
+        workspaceId: target.workspaceId,
         snapshot,
       });
     }
@@ -218,12 +219,14 @@ export class SourcedGithubReconcile implements GithubReconcile {
   private async settleMajorBreaks(props: {
     userId: string;
     connectionId: string;
+    workspaceId: string;
     snapshot: GithubSnapshot;
   }): Promise<void> {
     try {
       await this.majorBreaks.settle({
         userId: props.userId,
         connectionId: props.connectionId,
+        workspaceId: props.workspaceId,
         records: props.snapshot.records,
         passedWorkflows: props.snapshot.passedWorkflows,
       });

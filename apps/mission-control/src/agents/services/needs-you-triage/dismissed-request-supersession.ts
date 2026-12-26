@@ -39,6 +39,7 @@ export class DismissedRequestSupersession {
       agentId: state.agentId,
       question: decision.question,
       kind: 'needs_input' as const,
+      workspaceId: state.workspaceId,
       transaction,
     };
 

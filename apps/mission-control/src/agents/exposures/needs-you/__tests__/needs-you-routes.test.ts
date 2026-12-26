@@ -5,6 +5,7 @@ import {
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: AgentsHarness;
 
@@ -89,6 +90,7 @@ describe('GET /api/needs-you major breaks', () => {
     });
     for (const userId of [owner, graceId]) {
       await served.needsYouItems.replaceMajorBreaks({
+        workspaceId: foundingWorkspaceId,
         userId,
         connectionId: crypto.randomUUID(),
         broken: [{ ...broken, workflow: `Deploy for ${userId}` }],

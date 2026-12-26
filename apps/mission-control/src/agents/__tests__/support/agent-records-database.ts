@@ -28,6 +28,13 @@ export const reporterIds = {
   other: '00000000-0000-4000-8000-0000000000b2',
 } as const;
 
+/** A session of the bench in the founding workspace, as an item names it. */
+export const benchSession = {
+  reportedBy: reporterIds.bench,
+  sessionId: 'session-1',
+  workspaceId: foundingWorkspaceId,
+};
+
 /** A second workspace, whose members must never see the founding workspace's sessions. */
 export const otherWorkspaceId = '00000000-0000-4000-8000-00000000000b';
 

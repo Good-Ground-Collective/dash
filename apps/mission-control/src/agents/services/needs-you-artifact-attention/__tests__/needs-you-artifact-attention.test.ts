@@ -6,6 +6,7 @@ import {
   ownerId,
   strangerId,
 } from '#src/agents/services/needs-you-artifact-attention/__tests__/support/artifact-attention-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let world: ArtifactAttentionWorld;
 
@@ -91,7 +92,11 @@ describe('PublishingNeedsYouArtifactAttention keeping one card', () => {
   it('does not bring back a card the owner dismissed', async () => {
     await world.settle();
     const [card] = world.items;
-    await world.cards.dismiss({ id: card?.id ?? '', userId: ownerId });
+    await world.cards.dismiss({
+      workspaceId: foundingWorkspaceId,
+      id: card?.id ?? '',
+      userId: ownerId,
+    });
 
     await world.settle({ version: 2 });
 
