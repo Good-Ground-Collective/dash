@@ -27,14 +27,14 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 /**
  * The GitHub Projects followed on one of the active workspace's connections, which are all Dash reads
  * from it once any is followed:
- * - `GET /api/connections/:id/github-projects?after=`: a page of the Projects the connection can read, most recently updated first, followed or not. Pass the answer's `nextCursor` as `after` for older ones. Refuses with 422 a personal account without a Projects token GitHub accepts and 429 when GitHub's budget for the connection is spent.
+ * - `GET /api/connections/:id/github-projects?after=`: a page of the Projects the connection can read, most recently updated first, followed or not. Needs `connections:manage`, since a listing reads the account with the token of whoever added it. Pass the answer's `nextCursor` as `after` for older ones. Refuses with 422 a personal account without a Projects token GitHub accepts and 429 when GitHub's budget for the connection is spent.
  * - `GET /api/connections/:id/github-project-follows`: what is followed.
  * - `POST /api/connections/:id/github-project-follows`: follows one.
  * - `DELETE /api/connections/:id/github-project-follows/:projectId`: stops following one.
  *
  * Following and unfollowing answer what is followed afterwards, and tell the listeners, so the
- * connection is read again soon. Every member reads; following and unfollowing need
- * `connections:manage`. Another workspace's connection gets 404.
+ * connection is read again soon. Every member reads what is followed; listing the choices,
+ * following and unfollowing need `connections:manage`. Another workspace's connection gets 404.
  */
 export class GithubProjectFollowRoutes {
   private readonly follows: GithubProjectFollows;
@@ -67,7 +67,7 @@ export class GithubProjectFollowRoutes {
         },
       },
       async (request) => {
-        const { workspaceId } = await this.access.reader(request);
+        const { workspaceId } = await this.access.manager(request);
         return this.follows.available({
           workspaceId,
           connectionId: request.params.id,

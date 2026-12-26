@@ -79,16 +79,15 @@ describe('RegistryTableScopeCheck', () => {
     ).toEqual(['note: the registry entry has no table in the database']);
   });
 
-  it('asks no columns of personal, system and pending tables', () => {
+  it('asks no columns of personal and system tables', () => {
     expect(
       ScopeCheckRun.problems(
         {
           passkey: { kind: 'personal' },
           briefing: { kind: 'system' },
-          task: { kind: 'pending', owner: 'Tasks' },
         },
         {
-          tables: ['passkey', 'briefing', 'task'],
+          tables: ['passkey', 'briefing'],
           columns: [],
           primaryKeys: [],
           foreignKeys: [],
@@ -165,15 +164,14 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
     },
   );
 
-  it.each([
-    { kind: 'personal' },
-    { kind: 'system' },
-    { kind: 'pending', owner: 'Connections' },
-  ] as const)('reports a $kind parent', (connection) => {
-    expect(ScopeCheckRun.problems({ ...scoped, connection })).toEqual([
-      `repository: its parent connection is ${connection.kind}, not workspace or inherits`,
-    ]);
-  });
+  it.each([{ kind: 'personal' }, { kind: 'system' }] as const)(
+    'reports a $kind parent',
+    (connection) => {
+      expect(ScopeCheckRun.problems({ ...scoped, connection })).toEqual([
+        `repository: its parent connection is ${connection.kind}, not workspace or inherits`,
+      ]);
+    },
+  );
 });
 
 describe('RegistryTableScopeCheck parent chains', () => {

@@ -43,7 +43,7 @@ type RunWorkflow = (
 
 /** Starts runs of picking the lines of pull requests. */
 export interface ReviewPickWorkflows {
-  /** Starts the first run for each pull request, once for each person and pull request however often it is asked. The diff is read through the connections of `workspaceId`. */
+  /** Starts the first run for each pull request, once for each person, pull request and workspace however often it is asked. The diff is read through the connections of `workspaceId`. */
   first(props: {
     userId: string;
     workspaceId: string;
@@ -142,7 +142,7 @@ export class DbosReviewPickWorkflows
     const run = this.registeredRun();
     for (const nodeId of props.nodeIds) {
       await DBOS.startWorkflow(run, {
-        workflowID: `review-picks-first-${props.userId}-${nodeId}`,
+        workflowID: `review-picks-first-${props.workspaceId}-${props.userId}-${nodeId}`,
         queueName,
         timeoutMS: null,
       })(props.userId, nodeId, props.workspaceId);
@@ -157,7 +157,7 @@ export class DbosReviewPickWorkflows
   }): Promise<void> {
     const run = this.registeredRun();
     const handle = await DBOS.startWorkflow(run, {
-      workflowID: `review-picks-${props.nodeId}-${await DBOS.now()}`,
+      workflowID: `review-picks-${props.workspaceId}-${props.nodeId}-${await DBOS.now()}`,
       queueName,
       enqueueOptions: {
         deduplicationID: `review-picks-${props.workspaceId}-${props.nodeId}-${props.headSha}`,
@@ -171,7 +171,7 @@ export class DbosReviewPickWorkflows
    * Adds everyone else who has asked for the same pull request and head since the run was last
    * asked, keeping the order they asked in. Their asks are DBOS messages to the run, so they
    * survive a restart, and a person who asks after the run has taken its last message still sees
-   * the shared set on their next read.
+   * the workspace's set on their next read.
    */
   private async collectRequesters(requesters: Set<string>): Promise<void> {
     for (;;) {
@@ -224,7 +224,7 @@ export class DbosReviewPickWorkflows
       { name: 'reviewPicksJudge', retriesAllowed: false },
     );
     await DBOS.runStep(
-      () => picking.settle({ userId, nodeId, judgment, now }),
+      () => picking.settle({ userId, workspaceId, nodeId, judgment, now }),
       {
         ...settleStepRetries,
         name: 'reviewPicksSettle',

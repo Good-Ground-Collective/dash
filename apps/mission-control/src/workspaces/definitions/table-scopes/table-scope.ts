@@ -20,12 +20,6 @@ export const tableScopeSchema = z.discriminatedUnion('kind', [
   z
     .object({ kind: z.literal('system') })
     .describe('Its rows belong to the whole deployment.'),
-  z
-    .object({
-      kind: z.literal('pending'),
-      owner: z.string().min(1).describe('The work that will scope the table.'),
-    })
-    .describe('Workspace data that is not scoped yet.'),
 ]);
 
 export type TableScope = z.infer<typeof tableScopeSchema>;

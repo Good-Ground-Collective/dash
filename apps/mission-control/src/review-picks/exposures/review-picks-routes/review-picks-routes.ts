@@ -59,8 +59,8 @@ const reviewPicksParamsSchema = z.object({
 
 /**
  * The lines picked for a pull request, for the person reading it. Both pull request routes first
- * check the connections of the person's active workspace reach the pull request, because one pick set is shared by everyone
- * who can read it. `GET /review-picks/:pullId` returns the latest set with where the budget
+ * check the connections of the person's active workspace reach the pull request, and pick sets are kept for each
+ * workspace. `GET /review-picks/:pullId` returns the workspace's latest set with where the budget
  * for picking stands, `GET /review-picks/budget` returns only that budget for Settings, which has
  * no pull request to name, and `POST /review-picks/:pullId/re-evaluate` queues a new run through the
  * same budget gate and answers at once; the result arrives as the `review-picks.ready` event.
@@ -113,7 +113,11 @@ export class ReviewPicksRoutes {
           userId,
           nodeId: request.params.pullId,
         });
-        return this.report({ nodeId: request.params.pullId, target });
+        return this.report({
+          workspaceId,
+          nodeId: request.params.pullId,
+          target,
+        });
       },
     );
 
@@ -165,10 +169,14 @@ export class ReviewPicksRoutes {
   }
 
   private async report(props: {
+    workspaceId: string;
     nodeId: string;
     target: PullRequestTarget;
   }): Promise<ReviewPicksReport> {
-    const set = await this.pickSets.latest({ nodeId: props.nodeId });
+    const set = await this.pickSets.latest({
+      workspaceId: props.workspaceId,
+      nodeId: props.nodeId,
+    });
     const budget = await this.budgetReport();
     return {
       ...budget,

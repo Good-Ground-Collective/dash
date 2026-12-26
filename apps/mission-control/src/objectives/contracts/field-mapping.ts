@@ -126,3 +126,9 @@ export interface PriorityOverride {
 
 /** A raw priority value a read met. */
 export type SeenPriorityValue = Omit<PriorityOverride, 'priority'>;
+
+/** The person whose mappings are read or changed, and the workspace they are in. */
+export interface FieldMappingOwner {
+  userId: string;
+  workspaceId: string;
+}

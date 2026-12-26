@@ -8,9 +8,10 @@ const repositoryPropsSchema = z.object({
 });
 
 export interface ReviewPickTriggersRepository {
-  /** Records the first request of the person's review on each pull request, and answers the node ids it had not recorded before. */
+  /** Records the first request of the person's review on each pull request in the workspace, and answers the node ids it had not recorded before. */
   recordFirst(props: {
     userId: string;
+    workspaceId: string;
     nodeIds: readonly string[];
     requestedAt: Date;
   }): Promise<string[]>;
@@ -25,6 +26,7 @@ export class DrizzleReviewPickTriggersRepository implements ReviewPickTriggersRe
 
   async recordFirst(props: {
     userId: string;
+    workspaceId: string;
     nodeIds: readonly string[];
     requestedAt: Date;
   }): Promise<string[]> {
@@ -37,6 +39,7 @@ export class DrizzleReviewPickTriggersRepository implements ReviewPickTriggersRe
       .values(
         props.nodeIds.map((nodeId) => ({
           userId: props.userId,
+          workspaceId: props.workspaceId,
           pullRequestNodeId: nodeId,
           firstRequestedAt: props.requestedAt,
         })),

@@ -16,8 +16,11 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { DrizzleReviewPickTriggersRepository } from '#src/review-picks/repositories/review-pick-triggers/review-pick-triggers-repository.ts';
 import { SpendDatabase } from '#src/spend/__tests__/support/spend-database.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const databaseUrl = inject('databaseUrl');
+const workspaceId = 'f0000000-0000-4000-8000-00000000000a';
+const otherId = 'f0000000-0000-4000-8000-00000000000b';
 const requestedAt = new Date('2026-12-04T09:00:00.000Z');
 let store: SpendDatabase | undefined;
 
@@ -32,6 +35,13 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await store?.reset();
+  await store?.database.orm
+    .insert(workspaceTable)
+    .values([
+      { id: workspaceId, name: 'Storefront' },
+      { id: otherId, name: 'Warehouse' },
+    ])
+    .onConflictDoNothing();
 });
 
 afterAll(async () => {
@@ -55,6 +65,7 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         repository.recordFirst({
           userId: adaId,
+          workspaceId,
           nodeIds: ['PR_1', 'PR_2'],
           requestedAt,
         }),
@@ -62,6 +73,7 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         repository.recordFirst({
           userId: adaId,
+          workspaceId,
           nodeIds: ['PR_1', 'PR_2'],
           requestedAt,
         }),
@@ -72,6 +84,7 @@ describe.skipIf(databaseUrl === null)(
       const repository = Triggers.repository();
       await repository.recordFirst({
         userId: adaId,
+        workspaceId,
         nodeIds: ['PR_1'],
         requestedAt,
       });
@@ -79,6 +92,7 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         repository.recordFirst({
           userId: adaId,
+          workspaceId,
           nodeIds: ['PR_1', 'PR_3'],
           requestedAt,
         }),
@@ -89,6 +103,7 @@ describe.skipIf(databaseUrl === null)(
       const repository = Triggers.repository();
       await repository.recordFirst({
         userId: adaId,
+        workspaceId,
         nodeIds: ['PR_1'],
         requestedAt,
       });
@@ -96,6 +111,7 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         repository.recordFirst({
           userId: graceId,
+          workspaceId,
           nodeIds: ['PR_1'],
           requestedAt,
         }),
@@ -111,6 +127,7 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         Triggers.repository().recordFirst({
           userId: adaId,
+          workspaceId,
           nodeIds: [],
           requestedAt,
         }),
@@ -121,6 +138,7 @@ describe.skipIf(databaseUrl === null)(
       const { orm } = SpendDatabase.required(store).database;
       await Triggers.repository().recordFirst({
         userId: adaId,
+        workspaceId,
         nodeIds: ['PR_1'],
         requestedAt,
       });
@@ -131,6 +149,30 @@ describe.skipIf(databaseUrl === null)(
         sql`select count(*)::int as total from review_pick_trigger`,
       );
       expect(rows.rows[0]).toEqual({ total: 0 });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleReviewPickTriggersRepository across workspaces',
+  () => {
+    it('records each workspace separately', async () => {
+      const repository = Triggers.repository();
+      await repository.recordFirst({
+        userId: adaId,
+        workspaceId,
+        nodeIds: ['PR_1'],
+        requestedAt,
+      });
+
+      await expect(
+        repository.recordFirst({
+          userId: adaId,
+          workspaceId: otherId,
+          nodeIds: ['PR_1'],
+          requestedAt,
+        }),
+      ).resolves.toEqual(['PR_1']);
     });
   },
 );

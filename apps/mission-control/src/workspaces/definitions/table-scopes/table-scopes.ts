@@ -55,7 +55,6 @@ export const tableScopes = {
   github_watch_rule: personal,
   github_watch_override: personal,
   github_review_snooze: personal,
-  review_pick_trigger: personal,
   user_objectives_setting: personal,
   user_summary_setting: personal,
   user_presence: personal,
@@ -69,7 +68,6 @@ export const tableScopes = {
   workspace_member: system,
   setup_token: system,
   webhook_delivery: system,
-  review_pick_set: system,
   mention_spend: system,
   review_pick_spend: system,
   agent_summary_spend: system,
@@ -122,6 +120,9 @@ export const tableScopes = {
     through: 'mention_id',
     parent: 'mention',
   },
+
+  review_pick_set: { kind: 'workspace' },
+  review_pick_trigger: { kind: 'workspace' },
 
   objective_overlay: { kind: 'workspace' },
   objective_overlay_orphan: { kind: 'workspace' },

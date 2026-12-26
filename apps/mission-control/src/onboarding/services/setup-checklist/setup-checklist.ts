@@ -7,9 +7,9 @@ export interface ConnectionPresence {
   exists(props: { provider: string; workspaceId: string }): Promise<boolean>;
 }
 
-/** Whether any connection's tracker has given Dash an initiative, in any status. */
+/** Whether a connection's tracker has given the workspace an initiative, in any status. */
 export interface InitiativePresence {
-  anyInitiative(): Promise<boolean>;
+  anyInitiative(props: { workspaceId: string }): Promise<boolean>;
 }
 
 export interface SetupChecklist {
@@ -20,7 +20,8 @@ export interface SetupChecklist {
 /**
  * The setup checklist home shows. GitHub counts as connected once the workspace has any
  * GitHub connection, owned or guest, whoever made it, and the first initiative as made once
- * any read stored one, in any workspace.
+ * a read of one of its
+ * connections stored one.
  */
 export class SourcedSetupChecklist implements SetupChecklist {
   private readonly connections: ConnectionPresence;
@@ -40,7 +41,7 @@ export class SourcedSetupChecklist implements SetupChecklist {
         provider: githubProvider,
         workspaceId: props.workspaceId,
       }),
-      this.initiatives.anyInitiative(),
+      this.initiatives.anyInitiative({ workspaceId: props.workspaceId }),
     ]);
 
     return {

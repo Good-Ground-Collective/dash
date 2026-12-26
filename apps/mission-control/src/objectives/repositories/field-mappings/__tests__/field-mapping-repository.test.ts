@@ -51,7 +51,9 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null)('listing field mappings', () => {
   it('lists one mapping for an organization’s Projects and one for each Jira space', async () => {
-    const mappings = await stored.repository().listFor({ userId: adaId });
+    const mappings = await stored
+      .repository()
+      .listFor({ userId: adaId, ...founding });
 
     expect(
       mappings.map(({ scopeNodeId, title, account }) => [
@@ -64,7 +66,9 @@ describe.skipIf(databaseUrl === null)('listing field mappings', () => {
       ['FRT', 'acme.atlassian.net', 'Ada Example'],
       ['NBND', 'acme.atlassian.net', 'Ada Example'],
     ]);
-    expect(await stored.repository().listFor({ userId: graceId })).toEqual([]);
+    expect(
+      await stored.repository().listFor({ userId: graceId, ...founding }),
+    ).toEqual([]);
   });
 
   it('keeps each Jira space’s choice to itself', async () => {
@@ -84,7 +88,7 @@ describe.skipIf(databaseUrl === null)('listing field mappings', () => {
       field: { id: 'customfield_2', name: 'Freight date' },
     });
 
-    const mappings = await repository.listFor({ userId: adaId });
+    const mappings = await repository.listFor({ userId: adaId, ...founding });
     expect(
       mappings.map(({ scopeNodeId, dueDateField }) => [
         scopeNodeId,
@@ -133,7 +137,7 @@ describe.skipIf(databaseUrl === null)('priority values', () => {
     });
     await stored.see('High');
 
-    const [mapping] = await repository.listFor({ userId: adaId });
+    const [mapping] = await repository.listFor({ userId: adaId, ...founding });
     expect(mapping?.values).toEqual([
       { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'none' },
       { rawValue: 'Someday', defaultPriority: null, overridePriority: null },
@@ -173,7 +177,7 @@ describe.skipIf(databaseUrl === null)('a scope spelled in another case', () => {
         values: [{ ...value, scopeNodeId }],
       });
     const listedValues = async () =>
-      (await repository.listFor({ userId: adaId }))[0]?.values;
+      (await repository.listFor({ userId: adaId, ...founding }))[0]?.values;
     const change = { ...acme, ...value, setting: 'value' } as const;
     await stored.chooseSeverity();
     await seeAs('ACME');
@@ -240,6 +244,7 @@ describe.skipIf(databaseUrl === null)('refusing field mapping writes', () => {
       ...acme,
       setting: 'field',
       kind: 'priority',
+      workspaceId: otherWorkspaceId,
       field: severity,
     });
 
