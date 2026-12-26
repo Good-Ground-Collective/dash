@@ -1,12 +1,17 @@
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { z } from 'zod';
 import { IsolationCaller } from '#src/workspaces/__tests__/support/isolation/isolation-caller.ts';
 import { IsolationServer } from '#src/workspaces/__tests__/support/isolation/isolation-server.ts';
 import { BenchPairingSteps } from '#src/workspaces/__tests__/support/isolation/scenarios/bench-pairing-steps.ts';
 import { CysChoicesInA } from '#src/workspaces/__tests__/support/isolation/scenarios/cys-choices-in-a.ts';
+import { cyId } from '#src/workspaces/__tests__/support/isolation/world/isolation-side.ts';
 import { IsolationWorld } from '#src/workspaces/__tests__/support/isolation/world/isolation-world.ts';
 
 const databaseUrl = inject('databaseUrl');
+
+/** Each case empties and refills every table, which can outlast the default limits when the whole suite runs at once. */
+const limits = { testTimeout: 60_000, hookTimeout: 60_000 };
+vi.setConfig(limits);
 const benchSchema = z.array(z.object({ workspaceId: z.string() }));
 
 let server: IsolationServer;
@@ -80,6 +85,25 @@ describe.skipIf(databaseUrl === null)('approving a bench pairing', () => {
     });
 
     expect(paired.statusCode, paired.body).toBe(200);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('reading the connect status', () => {
+  it('gives a person who is a plain member of both workspaces only B’s connections while they act in B', async () => {
+    await world.reset();
+    await server.database.orm.execute(
+      `update workspace_member set role = 'member' where user_id = '${cyId}'`,
+    );
+
+    const answered = await caller.request({
+      person: 'cy',
+      route: 'GET /integrations/github/connect',
+      call: { url: '/integrations/github/connect' },
+    });
+
+    expect(answered.statusCode, answered.body).toBe(200);
+    expect(IsolationCaller.names(answered.body, world.b)).toBe(true);
+    expect(IsolationCaller.names(answered.body, world.a)).toBe(false);
   });
 });
 

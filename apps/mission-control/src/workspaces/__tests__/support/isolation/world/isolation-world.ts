@@ -15,8 +15,10 @@ const isolationWorldPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
+/** Tables a background workflow writes. One a member's own call started can finish during a later case, so their rows prove nothing about that case. */
 const workflowRecords: ReadonlySet<string> = new Set([
   'briefing',
+  'github_sync',
   'objective_sync',
 ]);
 
@@ -36,13 +38,16 @@ export class IsolationWorld {
     this.database = isolationWorldPropsSchema.parse(props).database;
   }
 
-  /** Empties every table and writes the two workspaces again, or all but `without`, in one transaction so no background job writes between. */
+  /** Empties every table and writes the two workspaces again, or all but `without`, in one transaction so no background job writes between. It deletes rather than truncates, because truncating gives every table new files, and syncing those to disk stalls the other suites on the server. */
   async reset(without?: IsolationSide): Promise<void> {
-    const tables = await this.tables();
-    const names = tables.map((name) => `"${name}"`).join(', ');
+    const emptied = (await this.tables())
+      .map((name) => `delete from "${name}"`)
+      .join('; ');
     await this.database.orm.transaction(async (transaction) => {
       await transaction.execute(
-        sql.raw(`truncate ${names} restart identity cascade`),
+        sql.raw(
+          `set local session_replication_role = replica; ${emptied}; set local session_replication_role = origin`,
+        ),
       );
       for (const statement of this.statements(without)) {
         await transaction.execute(sql.raw(statement));

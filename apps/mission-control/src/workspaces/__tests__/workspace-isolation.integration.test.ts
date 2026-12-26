@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { AgentCases } from '#src/workspaces/__tests__/support/isolation/cases/agent-cases.ts';
 import { AuthCases } from '#src/workspaces/__tests__/support/isolation/cases/auth-cases.ts';
 import { ArtifactCases } from '#src/workspaces/__tests__/support/isolation/cases/artifact-cases.ts';
@@ -22,6 +22,10 @@ import { SourceRoutes } from '#src/workspaces/__tests__/support/isolation/source
 import { IsolationWorld } from '#src/workspaces/__tests__/support/isolation/world/isolation-world.ts';
 
 const databaseUrl = inject('databaseUrl');
+
+/** Each case empties and refills every table, which can outlast the default limits when the whole suite runs at once. */
+const limits = { testTimeout: 60_000, hookTimeout: 60_000 };
+vi.setConfig(limits);
 
 const groups = [
   AgentCases,

@@ -15,6 +15,10 @@ import { IsolationWorld } from '#src/workspaces/__tests__/support/isolation/worl
 import type { Person } from '#src/workspaces/__tests__/support/isolation/world/person.ts';
 
 const databaseUrl = inject('databaseUrl');
+
+/** Each case empties and refills every table, which can outlast the default limits when the whole suite runs at once. */
+const limits = { testTimeout: 60_000, hookTimeout: 60_000 };
+vi.setConfig(limits);
 const kinds = Object.entries(liveEventKinds);
 
 describe('the live event kinds', () => {
