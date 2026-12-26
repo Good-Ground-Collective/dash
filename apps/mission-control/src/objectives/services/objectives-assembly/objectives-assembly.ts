@@ -52,6 +52,7 @@ export class ObjectivesAssembly {
         accountLogin: connection.accountLogin,
         site: connection.site,
         lastSyncedAt: connection.lastSyncedAt,
+        lastAttemptedAt: connection.lastAttemptedAt,
         lastError: connection.lastError,
         truncated: connection.truncated,
         droppedKeys: connection.droppedKeys,

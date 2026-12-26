@@ -13,6 +13,9 @@ import {
   objectivesSyncedEventType,
 } from '#src/objectives/contracts/objectives-live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
+import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { LiveObjectiveSyncAnnouncer } from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import type {
@@ -122,7 +125,11 @@ export class DbosObjectiveRefreshFixture {
       orphans: new TrackedObjectiveOrphans({
         orphans: new InMemoryObjectiveOrphans(),
       }),
-      liveEvents: this.liveEvents,
+      announcer: new LiveObjectiveSyncAnnouncer({
+        liveEvents: this.liveEvents,
+        syncStates: new InMemoryObjectiveRecords(),
+        pauses: new InMemoryRateLimitPauses(),
+      }),
       refreshDelaySeconds: this.delaySeconds,
       refreshWindowSeconds: this.windowSeconds,
     });

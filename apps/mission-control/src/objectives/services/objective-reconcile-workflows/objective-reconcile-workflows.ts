@@ -1,11 +1,6 @@
 import { DBOS, Debouncer } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import {
-  objectivesSyncedEventSchema,
-  objectivesSyncedEventType,
-} from '#src/objectives/contracts/objectives-live-events.ts';
 import { ObjectiveReconcileNotRegisteredError } from '#src/objectives/errors.ts';
 import type { ObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import type {
@@ -13,6 +8,10 @@ import type {
   ObjectiveSyncOutcome,
 } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 import { FollowUpObjectiveRefreshRun } from '#src/objectives/services/objective-refresh-run/objective-refresh-run.ts';
+import type {
+  ObjectiveSyncAnnouncer,
+  ObjectiveSyncEnding,
+} from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const queueName = 'objective-reconcile';
@@ -35,7 +34,7 @@ const workStepRetries = {
 const objectiveReconcileWorkflowsPropsSchema = z.object({
   reconcile: z.custom<ObjectiveReconcile>(),
   orphans: z.custom<ObjectiveOrphans>(),
-  liveEvents: z.custom<LiveEvents>(),
+  announcer: z.custom<ObjectiveSyncAnnouncer>(),
   refreshDelaySeconds: z
     .number()
     .positive()
@@ -69,8 +68,8 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
  * first request, so steady changes can't postpone it for ever, and the whole burst becomes one
  * refresh. The refresh then enqueues the read. If it finds an earlier read that has already
  * started, running or just finished, that read may have fetched before the change, so the
- * refresh waits for it to end and enqueues exactly one further read. A read that stored new
- * objectives tells the open browsers of the connection's workspace.
+ * refresh waits for it to end and enqueues exactly one further read. However a read ends, its
+ * announcer says so.
  *
  * Refreshes never start reads of one connection closer together than the refresh window, from
  * the start of the connection's last read, whoever started it. A request inside the window
@@ -82,7 +81,7 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private readonly reconcile: ObjectiveReconcile;
   private readonly orphans: ObjectiveOrphans;
-  private readonly liveEvents: LiveEvents;
+  private readonly announcer: ObjectiveSyncAnnouncer;
   private readonly refreshDelaySeconds: number;
   private readonly refreshWindowSeconds: number;
   private readonly refreshRun = new FollowUpObjectiveRefreshRun();
@@ -98,7 +97,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     const parsed = objectiveReconcileWorkflowsPropsSchema.parse(props);
     this.reconcile = parsed.reconcile;
     this.orphans = parsed.orphans;
-    this.liveEvents = parsed.liveEvents;
+    this.announcer = parsed.announcer;
     this.refreshDelaySeconds = parsed.refreshDelaySeconds;
     this.refreshWindowSeconds = parsed.refreshWindowSeconds;
   }
@@ -135,7 +134,13 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
 
   /** Enqueues a read of the connection unless one is already queued or running; the request then attaches to that read. */
   async syncConnection(props: { connectionId: string }): Promise<void> {
-    await this.enqueueConnection({ connectionId: props.connectionId });
+    if (this.registered === null) {
+      throw new ObjectiveReconcileNotRegisteredError();
+    }
+    await this.startRead({
+      connection: this.registered.connection,
+      connectionId: props.connectionId,
+    });
   }
 
   /**
@@ -172,17 +177,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
       }
     };
 
-    const connection = DBOS.registerWorkflow(
-      async (connectionId: string) => {
-        const outcome = await DBOS.runStep(
-          () => this.reconcile.syncConnection({ connectionId }),
-          { ...workStepRetries, name: 'objectiveSyncConnection' },
-        );
-        ObjectiveReconcileWorkflows.log({ connectionId, outcome });
-        this.announce({ connectionId, outcome });
-      },
-      { name: 'objectiveReconcileConnection' },
-    );
+    const connection = this.registerRead();
     const refresh = this.registerRefresh(connection);
 
     this.registered = {
@@ -256,6 +251,30 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         );
   }
 
+  /**
+   * The read workflow. A read that gives up after its retries is announced too, and the
+   * workflow fails with the read's error even when that announcement fails.
+   */
+  private registerRead() {
+    return DBOS.registerWorkflow(
+      async (connectionId: string) => {
+        let outcome: ObjectiveSyncOutcome;
+        try {
+          outcome = await DBOS.runStep(
+            () => this.reconcile.syncConnection({ connectionId }),
+            { ...workStepRetries, name: 'objectiveSyncConnection' },
+          );
+        } catch (thrown) {
+          await this.announceAbandoned({ connectionId });
+          throw thrown;
+        }
+        ObjectiveReconcileWorkflows.log({ connectionId, outcome });
+        await this.announce({ connectionId, ending: outcome });
+      },
+      { name: 'objectiveReconcileConnection' },
+    );
+  }
+
   /** The refresh workflow: `FollowUpObjectiveRefreshRun` over durable reads of the connection. */
   private registerRefresh(connection: ConnectionWorkflow) {
     return DBOS.registerWorkflow(
@@ -294,18 +313,6 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     );
   }
 
-  private async enqueueConnection(props: {
-    connectionId: string;
-  }): Promise<void> {
-    if (this.registered === null) {
-      throw new ObjectiveReconcileNotRegisteredError();
-    }
-    await this.startRead({
-      connection: this.registered.connection,
-      connectionId: props.connectionId,
-    });
-  }
-
   /**
    * Enqueues the read under the connection's deduplication key, or returns the read already
    * holding it.
@@ -328,22 +335,30 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     return DBOS.startWorkflow(props.connection, params)(props.connectionId);
   }
 
-  private announce(props: {
+  /** Logs a failed announcement, so it can't replace the error of the read it reports. */
+  private async announceAbandoned(props: {
     connectionId: string;
-    outcome: ObjectiveSyncOutcome;
-  }): void {
-    if (props.outcome.status === 'synced') {
-      this.liveEvents.publish({
-        type: objectivesSyncedEventType,
-        audience: {
-          kind: 'workspace',
-          workspaceId: props.outcome.workspaceId,
-        },
-        data: objectivesSyncedEventSchema.parse({
-          connectionId: props.connectionId,
-        }),
+  }): Promise<void> {
+    try {
+      await this.announce({
+        connectionId: props.connectionId,
+        ending: { status: 'abandoned' },
       });
+    } catch (thrown) {
+      DBOS.logger.warn(
+        `Announcing the abandoned read of connection ${props.connectionId} failed: ${String(thrown)}`,
+      );
     }
+  }
+
+  private async announce(props: {
+    connectionId: string;
+    ending: ObjectiveSyncEnding;
+  }): Promise<void> {
+    await DBOS.runStep(() => this.announcer.announce(props), {
+      ...workStepRetries,
+      name: 'objectiveSyncAnnounce',
+    });
   }
 
   private static log(props: {
