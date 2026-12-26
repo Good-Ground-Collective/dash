@@ -21,9 +21,13 @@ import {
 } from '#src/tasks/images/errors.ts';
 import { TaskImageMedia } from '#src/tasks/images/services/owned-task-images/task-image-media.ts';
 import { chatMessageImagesMax } from '#src/tasks/definitions/task-transcript/task-transcript.ts';
-import { StartedWork } from '#src/tasks/services/started-work/started-work.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import {
+  type TaskStarterPresence,
+  WorkspaceTaskStarterPresence,
+} from '#src/tasks/services/task-starter-presence/task-starter-presence.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const storedOwnedTaskImagesPropsSchema = z.object({
   tasks: z.custom<Pick<TaskRepository, 'find' | 'findStartedBy'>>(),
@@ -34,12 +38,13 @@ const storedOwnedTaskImagesPropsSchema = z.object({
     .describe(
       'Where the images are kept. Null while artifact storage is not configured.',
     ),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 export interface OwnedTaskImages {
   /** Whether images can be sent, which is when artifact storage is configured. */
   readonly available: boolean;
-  /** Keeps one image for the person's task when it is a PNG, JPEG or WebP image within 5 MiB that hashes to `sha256`. An image the task already holds is a `duplicate` and is not written again. Rejects with `TaskImagesUnavailableError` without artifact storage, with `TaskNotFoundError` for a task that is not the person's in the workspace, with `TaskNotChatError` for one that is not a chat, and with `TaskAlreadyEndedError` for a chat that ended, all before anything is stored. */
+  /** Keeps one image for a chat of the workspace when it is a PNG, JPEG or WebP image within 5 MiB that hashes to `sha256`. An image the task already holds is a `duplicate` and is not written again. Rejects with `TaskImagesUnavailableError` without artifact storage, with `TaskNotFoundError` for a task that is not of the workspace, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, and with `TaskStarterLeftError` when someone else uploads after the starter left, all before anything is stored. */
   upload(
     props: TaskRequester & {
       taskId: string;
@@ -47,19 +52,15 @@ export interface OwnedTaskImages {
       body: Buffer;
     },
   ): Promise<TaskImageUploadResult>;
-  /** The bytes of an image the person uploaded for their task, so the chat can show it again after a reload. Rejects with `TaskImageNotFoundError` for an image that is not theirs, a task that is not theirs in the workspace or has no such image, and bytes that are gone, so no one learns more than that there is nothing for them. */
+  /** The bytes of an image uploaded for a task of the workspace, so the chat can show it again after a reload. Rejects with `TaskImageNotFoundError` for a task that is not of the workspace or has no such image, and bytes that are gone, so no one learns more than that there is nothing for them. */
   read(
     props: TaskRequester & { taskId: string; sha256: string },
   ): Promise<{ bytes: Uint8Array; mediaType: TaskImageMediaType }>;
-  /** Passes when every id is an image this person uploaded for this task and there are at most 4. Rejects with `TaskImageRefusedError` otherwise. */
-  check(props: {
-    ownerUserId: string;
-    taskId: string;
-    imageIds: readonly string[];
-  }): Promise<void>;
+  /** Passes when every id is an image uploaded for this task and there are at most 4. Rejects with `TaskImageRefusedError` otherwise. */
+  check(props: { taskId: string; imageIds: readonly string[] }): Promise<void>;
 }
 
-/** The images a person sends their chats, kept in the object store under their own key namespace and noted for the task they were sent to. */
+/** The images members send their workspace's chats, kept in the object store under their own key namespace and noted for the task they were sent to. */
 export class StoredOwnedTaskImages implements OwnedTaskImages {
   private readonly tasks: Pick<TaskRepository, 'find'>;
   private readonly openChats: OpenTaskChatLookup;
@@ -68,6 +69,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     'record' | 'find' | 'findMany'
   >;
   private readonly store: ObjectStore | null;
+  private readonly starter: TaskStarterPresence;
 
   constructor(props: z.input<typeof storedOwnedTaskImagesPropsSchema>) {
     const parsed = storedOwnedTaskImagesPropsSchema.parse(props);
@@ -75,6 +77,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     this.openChats = new RepositoryOpenTaskChatLookup({ tasks: parsed.tasks });
     this.images = parsed.images;
     this.store = parsed.store;
+    this.starter = new WorkspaceTaskStarterPresence(parsed);
   }
 
   get available(): boolean {
@@ -92,6 +95,11 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
       throw new TaskImagesUnavailableError();
     }
     const task = await this.openChats.find(props);
+    await this.starter.require({
+      starterUserId: task.ownerUserId,
+      askingUserId: props.userId,
+      workspaceId: task.workspaceId,
+    });
 
     const { sha256, body } = props;
     const inspected = await this.inspect({ sha256, body });
@@ -129,27 +137,22 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
   async read(
     props: TaskRequester & { taskId: string; sha256: string },
   ): Promise<{ bytes: Uint8Array; mediaType: TaskImageMediaType }> {
-    const task = StartedWork.by(
-      props.ownerUserId,
-      await this.tasks.find(props),
-    );
+    const task = await this.tasks.find(props);
     const image =
       task === null
         ? null
         : await this.images.find({ taskId: task.id, sha256: props.sha256 });
-    const owned = image !== null && image.ownerUserId === props.ownerUserId;
     const stored =
-      owned && this.store !== null
+      image !== null && this.store !== null
         ? await this.store.get(image.objectKey)
         : null;
-    if (!owned || stored === null) {
+    if (image === null || stored === null) {
       throw new TaskImageNotFoundError({ sha256: props.sha256 });
     }
     return { bytes: stored.bytes, mediaType: image.mediaType };
   }
 
   async check(props: {
-    ownerUserId: string;
     taskId: string;
     imageIds: readonly string[];
   }): Promise<void> {
@@ -164,15 +167,11 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
       taskId: props.taskId,
       sha256s: ids,
     });
-    const known = new Set(
-      held
-        .filter((image) => image.ownerUserId === props.ownerUserId)
-        .map((image) => image.sha256),
-    );
+    const known = new Set(held.map((image) => image.sha256));
     const missing = ids.find((id) => !known.has(id));
     if (missing !== undefined) {
       throw new TaskImageRefusedError({
-        reason: `Image “${missing}” was not uploaded by you for this task.`,
+        reason: `Image “${missing}” was not uploaded for this chat.`,
       });
     }
   }

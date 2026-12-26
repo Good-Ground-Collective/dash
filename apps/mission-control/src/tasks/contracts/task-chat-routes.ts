@@ -21,12 +21,12 @@ export const chatMessageBodySchema = z.object({
     .trim()
     .min(1)
     .max(transcriptTextMax)
-    .describe('What the owner says: 1 to 65,536 characters after trimming.'),
+    .describe('What the person says: 1 to 65,536 characters after trimming.'),
   imageIds: z
     .array(z.string().min(1).max(200))
     .default([])
     .describe(
-      'Images attached to the message, as `PUT /api/tasks/:taskId/images/:sha256` answered their ids. At most 4, each uploaded by the owner for this chat, or the message is refused with 422.',
+      'Images attached to the message, as `PUT /api/tasks/:taskId/images/:sha256` answered their ids. At most 4, each uploaded for this chat, or the message is refused with 422.',
     ),
   sendNow: z
     .boolean()
@@ -62,6 +62,13 @@ export const transcriptEntryViewSchema = z.object({
   toolName: z.string().nullable(),
   imageIds: z.array(z.string()),
   createdAt: timestampSchema,
+  author: z
+    .object({ userId: z.uuid(), name: z.string() })
+    .nullable()
+    .optional()
+    .describe(
+      'Who sent an `owner` line, or `null` for a line the bench sent and once their account is deleted.',
+    ),
   sendNow: z
     .boolean()
     .nullable()
@@ -95,7 +102,7 @@ export const chatTaskViewSchema = taskViewSchema.extend({
   imagesAvailable: z
     .boolean()
     .describe(
-      'Whether the owner can send images to the chat: true when artifact storage is configured. When false, the upload route answers 503.',
+      'Whether images can be sent to the chat: true when artifact storage is configured. When false, the upload route answers 503.',
     ),
   openQuestions: z
     .array(
@@ -116,7 +123,7 @@ export const benchChatMessagesQuerySchema = z.object({
   take: chatMessageTakeSchema
     .default('all')
     .describe(
-      '`urgent` answers only the messages the owner wants read at once; `all` answers every waiting message.',
+      '`urgent` answers only the messages sent to be read at once; `all` answers every waiting message.',
     ),
 });
 
@@ -126,7 +133,7 @@ export const benchChatMessagesSchema = z.object({
       id: z.uuid().describe('Names the message in the acknowledgement.'),
       seq: z
         .int()
-        .describe("The number of the owner's line in the transcript."),
+        .describe("The number of the message's line in the transcript."),
       text: z.string(),
       imageIds: z.array(z.string()),
       createdAt: timestampSchema,
@@ -136,12 +143,12 @@ export const benchChatMessagesSchema = z.object({
   interrupt: z
     .boolean()
     .describe(
-      'True once after the owner asked the chat to stop what it is doing.',
+      'True once after someone asked the chat to stop what it is doing.',
     ),
   control: missionRunControlSchema
     .nullable()
     .describe(
-      'What the owner asked of a mission: to pause, resume or stop it, each told once, or `null` for nothing new. `stop` wins over the others.',
+      'What was asked of a mission: to pause, resume or stop it, each told once, or `null` for nothing new. `stop` wins over the others.',
     ),
 });
 

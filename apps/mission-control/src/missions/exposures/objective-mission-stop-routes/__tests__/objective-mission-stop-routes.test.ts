@@ -25,6 +25,7 @@ class MissionTasksServer {
         tasks: world.tasks,
         controls: world.missionRunControls,
         chatTasks: world.chatTasks,
+        workspaces: world.workspaces,
         announcements: new ThreadedTaskAnnouncements({
           threads: world.threads,
           changes: new ListenedTaskChanges(),
@@ -45,14 +46,15 @@ class MissionTasksServer {
 
   static queue(
     world: InMemoryTaskWorld,
-    props: { workspaceId: string; ownerUserId: string },
+    props: { workspaceId: string; ownerUserId: string; objectiveId?: string },
   ) {
+    const { objectiveId = 'epicNode', ...placed } = props;
     return TaskQueueing.queue(world, {
-      ...props,
+      ...placed,
       kind: 'chat',
       benchId: null,
       mission: {
-        objectiveId: 'epicNode',
+        objectiveId,
         scopeKind: 'epic',
         scopeId: '662',
         settings: {
@@ -223,5 +225,48 @@ describe.each([
 
     expect(response.statusCode).toBe(202);
     expect(MissionsHarness.stopOf(response).id).toBe(taskId);
+  });
+});
+
+describe('POST /objectives/:id/mission/stop on an epic of an initiative a colleague runs', () => {
+  it('stops a colleague’s mission on the initiative that covers the epic', async () => {
+    const world = await MissionTasksServer.start();
+    const theirs = await MissionTasksServer.queue(world, {
+      workspaceId: here,
+      ownerUserId: taskIds.grace,
+      objectiveId: 'roadmapNode',
+    });
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [
+        {
+          nodeId: 'epicNode',
+          url: 'https://github.com/example/widgets/issues/662',
+        },
+      ],
+      initiatives: [
+        {
+          nodeId: 'roadmapNode',
+          url: 'https://github.com/orgs/example/projects/4',
+        },
+      ],
+      placements: [{ initiativeNodeId: 'roadmapNode', epicNodeId: 'epicNode' }],
+    });
+    await served.keepStatus({
+      changes: {
+        repository: 'example/widgets',
+        scopeKind: 'initiative',
+        scopeId: '4',
+      },
+    });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response).id).toBe(theirs.id);
+    await expect(
+      world.tasks.find({ workspaceId: here, taskId: theirs.id }),
+    ).resolves.toMatchObject({ state: 'cancelled' });
+    expect(served.stops.all()).toEqual([]);
   });
 });

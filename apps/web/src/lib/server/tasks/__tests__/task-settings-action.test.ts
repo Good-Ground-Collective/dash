@@ -180,8 +180,7 @@ describe('MissionControlTaskSettingsAction.save refusals', () => {
       data: {
         taskSettings: {
           defaultBenchId: attic,
-          message:
-            'That bench is gone, or isn’t yours. Reload to see the latest.',
+          message: 'That bench is gone. Reload to see the latest.',
         },
       },
     });

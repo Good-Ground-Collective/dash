@@ -34,6 +34,7 @@ export class TranscriptRows {
   static entryOf(
     row: typeof taskTranscriptEntryTable.$inferSelect,
     message: typeof taskChatMessageTable.$inferSelect | null = null,
+    author: TranscriptEntry['author'] = null,
   ): TranscriptEntry {
     return {
       id: row.id,
@@ -44,6 +45,7 @@ export class TranscriptRows {
       toolName: row.toolName,
       imageIds: row.imageIds,
       createdAt: row.createdAt,
+      author,
       sendNow: message?.sendNow ?? null,
       servedAt: message?.servedAt ?? null,
       ackedAt: message?.ackedAt ?? null,

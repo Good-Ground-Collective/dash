@@ -36,16 +36,19 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * holds it with a lease it must keep renewing; the claim id fences every later call. The row
  * outlives its bench: removing the bench's service account nulls `service_profile_id` and
  * `bench_name` keeps the name. It belongs to `workspace_id`, the same workspace as its thread, and
- * runs only on a bench of that workspace; `owner_user_id` is who started it. It is deleted with its
- * thread, its owner or its workspace.
+ * runs only on a bench of that workspace; `owner_user_id` is who started the work, whose Claude token
+ * its run draws on, and `author_user_id` is who asked for this task of it, which any member of the
+ * workspace may do in a follow-up or a retry, or null once their account is deleted. It is deleted
+ * with its thread, its owner or its workspace. So deleting the starter's account still deletes the
+ * work, with colleagues' messages and follow-ups on it.
  *
  * A `chat` task is held only while its runner is alive. When the runner exits it becomes
  * `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot.
- * The owner's next message queues it again, and a chat resumable for seven days closes as done.
- * `interrupt_requested_at` is the owner's request to stop the current turn, taken once by the
+ * The next message queues it again, and a chat resumable for seven days closes as done.
+ * `interrupt_requested_at` is a member's request to stop the current turn, taken once by the
  * bench.
  *
- * A mission's owner may pause, resume and stop it. `pause_requested_at` and `resume_requested_at`
+ * A member of the mission's workspace may pause, resume and stop it. `pause_requested_at` and `resume_requested_at`
  * wait for the bench, which hears each once; `paused_at` is set while the mission is paused.
  * `stop_requested_at` stays once set, and `stop_served_at` is when the current claim heard of it.
  *
@@ -83,6 +86,9 @@ export const taskTable = pgTable(
       { onDelete: 'set null' },
     ),
     benchName: text('bench_name').notNull(),
+    authorUserId: uuid('author_user_id').references(() => userTable.id, {
+      onDelete: 'set null',
+    }),
     agentProfileId: uuid('agent_profile_id').references(
       () => agentProfileTable.id,
       { onDelete: 'set null' },

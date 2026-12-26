@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
@@ -91,7 +92,8 @@ describe('GET /api/tasks/:taskId/images/:sha256', () => {
     expect(answer.rawPayload.equals(jpeg)).toBe(true);
   });
 
-  it('answers 404 to another person, for an unknown image and for another chat’s image, and 401 without a session', async () => {
+  it('answers 404 to another workspace, for an unknown image and for another chat’s image, and 401 without a session', async () => {
+    const { cookie: outsiderCookie } = await HarnessPeople.outsider(harness);
     const png = await TaskImageFixtures.png();
     const sha256 = TaskImageFixtures.sha256(png);
     await harness.putImage({ taskId, body: png });
@@ -100,7 +102,7 @@ describe('GET /api/tasks/:taskId/images/:sha256', () => {
     const foreign = await read({
       taskId,
       sha256,
-      cookie: harness.otherCookie,
+      cookie: outsiderCookie,
     });
     const unknown = await read({
       taskId,
@@ -189,13 +191,14 @@ describe('PUT /api/tasks/:taskId/images/:sha256 for what it cannot take', () => 
     expect(harness.images.store?.objects.size).toBe(0);
   });
 
-  it('answers 404 for another person’s task and for none, and 401 without a session', async () => {
+  it('answers 404 for another workspace’s task and for none, and 401 without a session', async () => {
+    const { cookie: outsiderCookie } = await HarnessPeople.outsider(harness);
     const png = await TaskImageFixtures.png();
 
     const foreign = await harness.putImage({
       taskId,
       body: png,
-      cookie: harness.otherCookie,
+      cookie: outsiderCookie,
     });
     const unknown = await harness.putImage({ taskId: unknownId, body: png });
     const signedOut = await harness.putImage({

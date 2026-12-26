@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type {
@@ -21,19 +20,18 @@ const storedOwnedTaskSettingsPropsSchema = z.object({
 
 export interface OwnedTaskSettings {
   /**
-   * The default bench and, for each bench the person paired in the workspace, its task limits in
-   * minutes and its slots: the defaults for a bench they never chose for. A default bench in
-   * another workspace is answered as none.
+   * The person's default bench in the workspace and, for each bench of the workspace, its task
+   * limits in minutes and its slots: the defaults for a bench nothing was chosen for.
    */
   read(props: TaskRequester): Promise<TaskSettingsView>;
   /**
-   * Sets the default bench, or with `null` clears one that is in the workspace, and saves the settings of the benches named
-   * in `benches`, then answers as `read` does. Rejects with `BenchNotFoundError`, and saves
-   * nothing, when any bench named is not one `read` answers, and with `TaskBenchNotPairedForTasksError`
-   * for a default bench not paired for tasks. There is one default bench per person, so setting one
-   * replaces a default bench held in another workspace of the same person. Those checks run before any write; the writes
-   * themselves are separate, so a storage failure part way through can leave the default bench and
-   * the benches saved before it changed.
+   * Sets the person's default bench in the workspace, or with `null` clears it, and saves the
+   * settings of the benches named in `benches`, which bind every member's work on them, then
+   * answers as `read` does. Rejects with `BenchNotFoundError`, and saves nothing, when any bench
+   * named is not one `read` answers, and with `TaskBenchNotPairedForTasksError` for a default bench
+   * not paired for tasks. Those checks run before any write; the writes themselves are separate, so
+   * a storage failure part way through can leave the default bench and the benches saved before it
+   * changed.
    */
   save(
     props: TaskRequester & {
@@ -44,8 +42,8 @@ export interface OwnedTaskSettings {
 }
 
 /**
- * What a person chose for their tasks: which bench they go to, how long each bench lets them run,
- * wait and idle, and how many slots it has.
+ * What was chosen for tasks in a workspace: the bench each person's tasks go to, and how long each
+ * bench lets any task run, wait and idle, and how many slots it has.
  */
 export class StoredOwnedTaskSettings implements OwnedTaskSettings {
   private readonly benches: OwnedTaskBenches;
@@ -60,14 +58,17 @@ export class StoredOwnedTaskSettings implements OwnedTaskSettings {
   }
 
   async read(props: TaskRequester): Promise<TaskSettingsView> {
-    const owned = await this.benches.list(props);
-    const chosen = await this.benchSettings.list(props.ownerUserId);
-    const settings = await this.settings.get(props.ownerUserId);
+    const benches = await this.benches.list(props);
+    const chosen = await this.benchSettings.list(props);
+    const settings = await this.settings.get({
+      ownerUserId: props.userId,
+      workspaceId: props.workspaceId,
+    });
     return {
       defaultBenchId:
-        owned.find((bench) => bench.id === settings?.defaultBenchId)?.id ??
+        benches.find((bench) => bench.id === settings?.defaultBenchId)?.id ??
         null,
-      benches: owned.map((bench) => {
+      benches: benches.map((bench) => {
         const saved = chosen.get(bench.id);
         return {
           benchId: bench.id,
@@ -84,41 +85,38 @@ export class StoredOwnedTaskSettings implements OwnedTaskSettings {
       benches?: readonly TaskBenchSettingsChangeEntry[] | undefined;
     },
   ): Promise<TaskSettingsView> {
-    const { ownerUserId, workspaceId } = props;
-    const owned = await this.benches.list({ ownerUserId, workspaceId });
+    const { userId, workspaceId, defaultBenchId } = props;
+    const benches = await this.benches.list({ userId, workspaceId });
     const named = [
-      ...(props.defaultBenchId === null ? [] : [props.defaultBenchId]),
+      ...(defaultBenchId === null ? [] : [defaultBenchId]),
       ...(props.benches ?? []).map((entry) => entry.benchId),
     ];
     for (const benchId of named) {
-      if (!owned.some((bench) => bench.id === benchId)) {
+      if (!benches.some((bench) => bench.id === benchId)) {
         throw new BenchNotFoundError({ benchId });
       }
     }
-    if (props.defaultBenchId !== null) {
+    if (defaultBenchId !== null) {
       await this.benches.require({
-        ownerUserId,
+        userId,
         workspaceId,
-        benchId: props.defaultBenchId,
+        benchId: defaultBenchId,
       });
     }
 
-    await this.settings.put(
-      ownerUserId,
-      props.defaultBenchId ?? (await this.defaultElsewhere(ownerUserId, owned)),
-    );
-    for (const { benchId, ...chosen } of props.benches ?? []) {
-      await this.benchSettings.put(ownerUserId, benchId, chosen);
+    await this.settings.put({
+      ownerUserId: userId,
+      workspaceId,
+      defaultBenchId,
+    });
+    for (const { benchId, ...settings } of props.benches ?? []) {
+      await this.benchSettings.put({
+        updatedBy: userId,
+        workspaceId,
+        benchId,
+        settings,
+      });
     }
-    return this.read({ ownerUserId, workspaceId });
-  }
-
-  /** The default bench to leave alone when this workspace's default is cleared: one outside `owned`, or `null`. */
-  private async defaultElsewhere(
-    ownerUserId: string,
-    owned: readonly ServicePrincipal[],
-  ): Promise<string | null> {
-    const stored = (await this.settings.get(ownerUserId))?.defaultBenchId;
-    return owned.some((bench) => bench.id === stored) ? null : (stored ?? null);
+    return this.read({ userId, workspaceId });
   }
 }

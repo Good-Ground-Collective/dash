@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import type { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -15,9 +16,14 @@ export class BenchOfferCases {
       it('offers only what fits the free slots together, and names the capacity', async () => {
         const { world, benchQueue } = services();
         const bench = taskIds.deskBench;
-        await world.benchSettings.put(taskIds.ada, bench, {
-          ...defaultTaskBenchLimits,
-          maxSlots: 4,
+        await world.benchSettings.put({
+          updatedBy: taskIds.ada,
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+          settings: {
+            ...defaultTaskBenchLimits,
+            maxSlots: 4,
+          },
         });
         const weighing = (slotWeight: number, seconds: number) =>
           TaskQueueing.queue(world, {

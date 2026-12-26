@@ -18,7 +18,7 @@ export interface TaskAnnouncements {
   announceThread(props: { task: Task; thread: ResearchThread }): Promise<void>;
 }
 
-/** The one place a task's changes are told to the listeners, so the owner's calls, the bench's calls and the sweep all announce a change the same way. */
+/** The one place a task's changes are told to the listeners, so a member's calls, the bench's calls and the sweep all announce a change the same way. */
 export class ThreadedTaskAnnouncements implements TaskAnnouncements {
   private readonly threads: Pick<ResearchThreadRepository, 'find' | 'touch'>;
   private readonly changes: TaskChanges;

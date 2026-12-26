@@ -14,7 +14,7 @@ const storedTaskImageRemovalPropsSchema = z.object({
 });
 
 export interface TaskImageRemoval {
-  /** Deletes the task's images and the stored objects no other task of the owner's still holds. An upload of the same image for another task either lands first, so its row keeps the object, or waits until the object is gone and stores it again. Call it before the task row is deleted, because the rows go with the task. */
+  /** Deletes the task's images and the stored objects no other task of the same starter still holds. An upload of the same image for another task either lands first, so its row keeps the object, or waits until the object is gone and stores it again. Call it before the task row is deleted, because the rows go with the task. */
   removeFor(props: { taskId: string }): Promise<void>;
 }
 

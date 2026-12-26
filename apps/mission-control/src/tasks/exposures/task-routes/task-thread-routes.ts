@@ -19,8 +19,8 @@ import {
   threadSchema,
 } from '#src/tasks/contracts/task-routes.ts';
 import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
-import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
+import { TaskViewer } from '#src/tasks/exposures/task-routes/task-viewer.ts';
 import type { TaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { OwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
@@ -35,17 +35,18 @@ const taskThreadRoutesPropsSchema = z.object({
 });
 
 /**
- * For the signed-in person: start a research task, read their threads, follow one up, mark it
- * answered, and cancel or retry a task. Every route is scoped to the person and their active
- * workspace, so a thread or task that is not theirs there answers 404, and a person with no active
- * workspace gets 409. Cancelling a task is scoped to the person alone, so they can always stop
- * their own work. Starting, following up and retrying run on a bench they paired in their active
- * workspace, and any other bench answers 404.
+ * For the signed-in person: start a research task, read the threads of their active workspace,
+ * follow one up, mark it answered, and cancel or retry a task, whoever started it. A thread or task
+ * of another workspace answers 404, and a person with no active workspace gets 409. Cancelling a
+ * task one started works from any workspace and with none, so a person can always stop their own
+ * work. Following up or retrying someone else's work after they left the workspace answers 409
+ * `TASK_STARTER_LEFT`. Starting, following up and retrying run on a bench of the workspace, and any
+ * other bench answers 404.
  */
 export class TaskThreadRoutes {
   private readonly queue: TaskQueue;
   private readonly threads: OwnedTaskThreads;
-  private readonly owner: TaskOwner;
+  private readonly viewer: TaskViewer;
   private readonly member: TaskMember;
   private readonly factsLookup: TaskViewFactsLookup;
 
@@ -53,7 +54,7 @@ export class TaskThreadRoutes {
     const parsed = taskThreadRoutesPropsSchema.parse(props);
     this.queue = parsed.queue;
     this.threads = parsed.threads;
-    this.owner = new TaskOwner({ identity: parsed.identity });
+    this.viewer = new TaskViewer(parsed);
     this.member = new TaskMember({
       identity: parsed.identity,
       workspaces: parsed.workspaces,
@@ -189,7 +190,7 @@ export class TaskThreadRoutes {
       },
       async (request) => {
         const task = await this.queue.cancel({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.viewer.of(request)),
           taskId: request.params.taskId,
         });
         return this.view(task);

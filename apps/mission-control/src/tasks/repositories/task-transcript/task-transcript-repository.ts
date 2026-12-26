@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type {
   NewTranscriptEntry,
@@ -22,7 +23,7 @@ export interface TaskTranscriptRepository {
     entries: NewTranscriptEntry[];
     now: Date;
   }): Promise<TranscriptEntry[]>;
-  /** The task's lines after `afterSeq`, in `seq` order, at most `limit`. */
+  /** The task's lines after `afterSeq`, in `seq` order, at most `limit`, each message with who sent it as they are named now. */
   page(props: {
     taskId: string;
     afterSeq: number;
@@ -107,6 +108,7 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
       .select({
         line: taskTranscriptEntryTable,
         message: taskChatMessageTable,
+        author: { userId: userTable.id, name: userTable.name },
       })
       .from(taskTranscriptEntryTable)
       .leftJoin(
@@ -116,6 +118,7 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
           eq(taskChatMessageTable.seq, taskTranscriptEntryTable.seq),
         ),
       )
+      .leftJoin(userTable, eq(userTable.id, taskChatMessageTable.authorUserId))
       .where(
         and(
           eq(taskTranscriptEntryTable.taskId, props.taskId),
@@ -124,6 +127,8 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
       )
       .orderBy(asc(taskTranscriptEntryTable.seq))
       .limit(props.limit);
-    return rows.map((row) => TranscriptRows.entryOf(row.line, row.message));
+    return rows.map((row) =>
+      TranscriptRows.entryOf(row.line, row.message, row.author),
+    );
   }
 }

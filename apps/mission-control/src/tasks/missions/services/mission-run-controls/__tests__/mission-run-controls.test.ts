@@ -17,6 +17,7 @@ beforeEach(() => {
     tasks,
     chatTasks,
     controls: missionRunControls,
+    workspaces: services.world.workspaces,
     announcements: new ThreadedTaskAnnouncements({
       threads,
       changes: services.changes,

@@ -14,10 +14,11 @@ import {
   StoredTaskImageRemoval,
   type TaskImageRemoval,
 } from '#src/tasks/images/services/task-image-removal/task-image-removal.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 /** Everything the images part of tasks adds to the tasks module, built over one database and one object store. */
 export interface TaskImagesModule {
-  /** The owner's side: uploading an image and checking the ones a message names. */
+  /** A member's side: uploading an image and checking the ones a message names. */
   images: OwnedTaskImages;
   /** The bench's side: reading an image under the task's claim. */
   benchImages: BenchTaskImages;
@@ -31,14 +32,20 @@ export class DrizzleTaskImagesModule {
     database: Database;
     store: ObjectStore | null;
     tasks: TaskRepository;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): TaskImagesModule {
-    const { store, tasks } = props;
+    const { store, tasks, workspaces } = props;
     const images = new DrizzleTaskImageRepository({
       database: props.database,
     });
 
     return {
-      images: new StoredOwnedTaskImages({ tasks, images, store }),
+      images: new StoredOwnedTaskImages({
+        tasks,
+        images,
+        store,
+        workspaces,
+      }),
       benchImages: new FencedBenchTaskImages({ tasks, images, store }),
       imageRemoval: new StoredTaskImageRemoval({ images, store }),
     };

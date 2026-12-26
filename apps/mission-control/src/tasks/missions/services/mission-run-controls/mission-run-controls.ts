@@ -15,8 +15,17 @@ import {
 import type { MissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
-import { StartedWork } from '#src/tasks/services/started-work/started-work.ts';
+import {
+  RepositoryStoppableTaskLookup,
+  type StoppableTaskLookup,
+} from '#src/tasks/services/stoppable-task-lookup/stoppable-task-lookup.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import {
+  type TaskStarterPresence,
+  WorkspaceTaskStarterPresence,
+} from '#src/tasks/services/task-starter-presence/task-starter-presence.ts';
+import type { SignedInViewer } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const storedMissionRunControlsPropsSchema = z.object({
   tasks:
@@ -24,22 +33,20 @@ const storedMissionRunControlsPropsSchema = z.object({
   controls: z.custom<Omit<MissionRunControlRepository, 'take' | 'allOpen'>>(),
   chatTasks: z.custom<Pick<ChatTaskRepository, 'resume'>>(),
   announcements: z.custom<TaskAnnouncements>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
-/** The person's own mission task named in a stop, which needs no workspace. */
-export interface MissionTaskRequest {
-  ownerUserId: string;
-  taskId: string;
-}
+/** A mission task named in a stop, by a person who needs no workspace to stop their own. */
+export type MissionTaskRequest = SignedInViewer & { taskId: string };
 
 /** A mission task named in a control by a person working in a workspace. */
 export type MemberMissionTaskRequest = TaskRequester & { taskId: string };
 
 /**
- * The owner's pause, resume and stop of a mission. Each rejects with `TaskNotFoundError` for a task
- * that is not the person's, and pause and resume also for one of another workspace than theirs; with
- * `TaskNotMissionError` for one that runs no mission, and with `MissionTaskEndedError` for one that
- * ended.
+ * A member's pause, resume and stop of a mission. Each rejects with `TaskNotFoundError` for a task
+ * the person can't reach: pause and resume take the tasks of their workspace, and stop those
+ * `StoppableTaskLookup` gives them. Each rejects with `TaskNotMissionError` for a task that runs no
+ * mission, and with `MissionTaskEndedError` for one that ended.
  */
 export interface MissionRunControls extends MissionTaskStops {
   /**
@@ -49,7 +56,8 @@ export interface MissionRunControls extends MissionTaskStops {
   pause(request: MemberMissionTaskRequest): Promise<void>;
   /**
    * Resumes the mission, and queues a `resumable` one again. On a mission already asked to stop it
-   * records nothing, and does not reject.
+   * records nothing, and does not reject. Rejects with `TaskStarterLeftError` when someone else
+   * resumes after the starter left.
    */
   resume(request: MemberMissionTaskRequest): Promise<void>;
   /** Cancels a mission no bench holds, and asks the bench of a held one to stop it. */
@@ -60,9 +68,13 @@ export interface MissionRunControls extends MissionTaskStops {
 
 export class StoredMissionRunControls implements MissionRunControls {
   private readonly props: z.output<typeof storedMissionRunControlsPropsSchema>;
+  private readonly stoppable: StoppableTaskLookup;
+  private readonly starter: TaskStarterPresence;
 
   constructor(props: z.input<typeof storedMissionRunControlsPropsSchema>) {
     this.props = storedMissionRunControlsPropsSchema.parse(props);
+    this.stoppable = new RepositoryStoppableTaskLookup(this.props);
+    this.starter = new WorkspaceTaskStarterPresence(this.props);
   }
 
   async pause(request: MemberMissionTaskRequest): Promise<void> {
@@ -82,6 +94,11 @@ export class StoredMissionRunControls implements MissionRunControls {
 
   async resume(request: MemberMissionTaskRequest): Promise<void> {
     const before = await this.memberMission(request);
+    await this.starter.require({
+      starterUserId: before.ownerUserId,
+      askingUserId: request.userId,
+      workspaceId: before.workspaceId,
+    });
     const now = new Date();
     const resumed = await this.props.controls.resume({
       workspaceId: before.workspaceId,
@@ -105,7 +122,7 @@ export class StoredMissionRunControls implements MissionRunControls {
 
   async stop(request: MissionTaskRequest): Promise<void> {
     const mission = StoredMissionRunControls.openMission(
-      await this.props.tasks.findStartedBy(request),
+      await this.stoppable.find(request),
       request.taskId,
     );
     if ((await this.stopOpenMission(mission)) === null) {
@@ -159,10 +176,7 @@ export class StoredMissionRunControls implements MissionRunControls {
   private async memberMission(
     request: MemberMissionTaskRequest,
   ): Promise<Task> {
-    const task = StartedWork.by(
-      request.ownerUserId,
-      await this.props.tasks.find(request),
-    );
+    const task = await this.props.tasks.find(request);
     return StoredMissionRunControls.openMission(task, request.taskId);
   }
 

@@ -1500,7 +1500,7 @@
                 },
                 { "type": "null" }
               ],
-              "description": "When its starter asked for a pause its bench has not heard of yet, or null."
+              "description": "When a pause its bench has not heard of yet was asked for, or null."
             },
             "pausedAt": {
               "anyOf": [

@@ -20,7 +20,7 @@ const taskAgentIdSchema = z
   .uuid()
   .nullish()
   .describe(
-    "The agent profile to run the task as, or `null` to run it as yourself. When left out, a follow-up keeps the agent of the thread's latest task and a retry that of the task retried.",
+    "The agent profile to run the task as, or `null` to run it as whoever started the thread. When left out, a follow-up keeps the agent of the thread's latest task and a retry that of the task retried.",
   );
 
 export const followUpTaskBodySchema = z.object({
@@ -175,7 +175,7 @@ const taskBenchEntryIdSchema = z
 export const taskBenchSettingsEntrySchema = taskBenchSettingsSchema.extend({
   benchId: taskBenchEntryIdSchema,
   maxSlots: taskBenchMaxSlotsSchema.describe(
-    'How many slots the bench has for the tasks it holds: the default when its owner chose none.',
+    'How many slots the bench has for the tasks it holds: the default when none was chosen.',
   ),
 });
 
@@ -198,7 +198,7 @@ export const taskSettingsSchema = z.object({
   benches: z
     .array(taskBenchSettingsEntrySchema)
     .describe(
-      "Each of the person's benches with its task limits in minutes and its slots: the defaults for a bench they never chose for.",
+      'Each bench of the workspace with its task limits in minutes and its slots: the defaults for a bench nothing was chosen for.',
     ),
 });
 

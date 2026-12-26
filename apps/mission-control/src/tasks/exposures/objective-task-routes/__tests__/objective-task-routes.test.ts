@@ -1,4 +1,5 @@
 import { WorkspaceSwitch } from '#src/auth/__tests__/support/workspaces/workspace-switch.ts';
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
@@ -168,19 +169,25 @@ describe('GET /objectives/:id/tasks', () => {
   });
 });
 
-describe('GET /objectives/:id/tasks for another person', () => {
-  it('lists nothing of another person’s threads, and nothing without a sign-in', async () => {
+describe('GET /objectives/:id/tasks for someone else', () => {
+  it('lists a colleague the thread, another workspace nothing, and nothing without a sign-in', async () => {
     await harness.createTask({
       question,
       benchId: deskId,
       objectiveId: taskObjectives.githubEpic,
     });
     const url = `/objectives/${taskObjectives.githubEpic}/tasks`;
+    const outsider = await HarnessPeople.outsider(harness);
 
-    const grace = await harness.request({
+    const colleague = await harness.request({
       method: 'GET',
       url,
       cookie: harness.otherCookie,
+    });
+    const elsewhere = await harness.request({
+      method: 'GET',
+      url,
+      cookie: outsider.cookie,
     });
     const anonymous = await harness.request({
       method: 'GET',
@@ -188,7 +195,9 @@ describe('GET /objectives/:id/tasks for another person', () => {
       cookie: null,
     });
 
-    expect(grace.body).toEqual({ threads: [] });
+    expect(colleague.body).toMatchObject({ threads: [{ title: question }] });
+    expect(elsewhere).toEqual({ statusCode: 200, body: { threads: [] } });
+    expect(JSON.stringify(elsewhere.body)).not.toContain(question);
     expect(anonymous.statusCode).toBe(401);
   });
 });
