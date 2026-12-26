@@ -1,6 +1,4 @@
-import { z } from 'zod';
-
-const webAddressSchema = z.url({ protocol: /^https?$/u });
+import { webUrlSchema } from '#lib/api/web-url/web-url-schema.ts';
 
 /** The links an agent writes. */
 export class ContextLinks {
@@ -9,6 +7,6 @@ export class ContextLinks {
    * relative one that would lead into Dash itself, is not.
    */
   static opens(url: string): boolean {
-    return webAddressSchema.safeParse(url).success;
+    return webUrlSchema.safeParse(url).success;
   }
 }

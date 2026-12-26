@@ -3,7 +3,7 @@
   import { ChatAttachments } from '#lib/tasks/chat/chat-attachments.ts';
   import { ChatAttachmentsSvelte } from '#lib/tasks/chat/chat-attachments.svelte.ts';
   import { ChatWording } from '#lib/tasks/chat/stream/chat-wording.ts';
-  import ChatIcon from '#lib/tasks-ui/ChatIcon.svelte';
+  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
   import ChatImagePreviews from '#lib/tasks-ui/ChatImagePreviews.svelte';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
@@ -97,7 +97,7 @@
     <div class="actions">
       {#if imagesAvailable}
         <label class="attach" data-part="chat-attach">
-          <ChatIcon name="add" />
+          <SolidIcon name="add" />
           {ChatWording.IMAGE}
           <input
             type="file"
@@ -115,7 +115,7 @@
         aria-label={ChatWording.SEND}
         disabled={blank || sendingImages}
       >
-        <ChatIcon name="send" />
+        <SolidIcon name="send" />
       </button>
     </div>
   </div>

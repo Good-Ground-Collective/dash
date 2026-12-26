@@ -21,8 +21,9 @@ export interface ChatTurn {
 export class ChatTurns {
   /**
    * `items`, then the messages on their way, then the text being written, folded into turns in
-   * that order. Tool lines and artifact cards belong to the agent. An agent turn keeps its key
-   * when lines join it.
+   * that order. Tool lines and artifact cards belong to the agent. An agent turn is keyed by how
+   * many owner messages came before it, so it keeps its key when lines join it and when an owner
+   * message on its way is stored.
    */
   static of(props: {
     items: readonly ChatTranscriptItem[];
@@ -42,6 +43,7 @@ export class ChatTurns {
     }
 
     const turns: ChatTurn[] = [];
+    let ownerMessages = 0;
     for (const item of all) {
       const speaker = ChatTurns.speakerOf(item);
       const open = turns.at(-1);
@@ -49,9 +51,10 @@ export class ChatTurns {
         open.items.push(item);
       } else {
         const key =
-          speaker === 'owner' ? item.key : `after-${open?.key ?? 'opening'}`;
+          speaker === 'owner' ? item.key : `agent-${String(ownerMessages)}`;
         turns.push({ speaker, key, items: [item] });
       }
+      if (speaker === 'owner') ownerMessages += 1;
     }
     return turns;
   }

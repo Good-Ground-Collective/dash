@@ -2,7 +2,7 @@
   import type { TranscriptRole } from '#lib/api/tasks/task-chat-contracts.ts';
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import { ChatWording } from '#lib/tasks/chat/stream/chat-wording.ts';
-  import ChatIcon from '#lib/tasks-ui/ChatIcon.svelte';
+  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
 
   /**
    * One line of a chat: what a person said, what the agent wrote, or a tool the agent ran. A tool
@@ -33,7 +33,7 @@
   <li class="line tool" data-part="chat-tool">
     <details>
       <summary>
-        <ChatIcon name="disclosure" />
+        <SolidIcon name="disclosure" />
         <span class="tool-name">{toolName ?? ChatWording.UNNAMED_TOOL}</span>
       </summary>
       <pre>{text}</pre>

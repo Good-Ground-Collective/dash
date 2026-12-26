@@ -89,13 +89,44 @@ describe('ChatTurns', () => {
 
     expect(speakersAndLines(turns)).toEqual([['agent', ['look', 'streaming']]]);
   });
+});
+
+describe('ChatTurns keys', () => {
+  const keys = (items: ChatTranscriptItem[]) =>
+    ChatTurns.of({ items, unsent: [], streaming: '' }).map(({ key }) => key);
+
+  it('keeps the reply’s key when the owner message before it is stored', () => {
+    const sending = ChatTurns.of({
+      items: [Line.of('look', 'agent')],
+      unsent: [{ key: 1, text: 'Wait', imageUrls: [] }],
+      streaming: 'Waiting',
+    });
+    const stored = ChatTurns.of({
+      items: [Line.of('look', 'agent'), Line.of('wait', 'owner')],
+      unsent: [],
+      streaming: 'Waiting',
+    });
+
+    expect(stored.at(-1)?.key).toBe(sending.at(-1)?.key);
+  });
+
+  it('keeps later agent turns’ keys when a card splits an earlier owner turn', () => {
+    const asked = [Line.of('ask', 'owner'), Line.of('also', 'owner')];
+    const replied = [
+      Line.of('found', 'agent'),
+      Line.of('thanks', 'owner'),
+      Line.of('run', 'tool'),
+    ];
+    const before = keys([...asked, ...replied]);
+    const after = keys([asked[0]!, card, asked[1]!, ...replied]);
+
+    expect(after.slice(-3)).toEqual(before.slice(-3));
+    expect(new Set(after).size).toBe(after.length);
+  });
 
   it('keeps an agent turn’s key when a line joins it at the front', () => {
     const before = [Line.of('ask', 'owner'), Line.of('found', 'agent')];
     const after = [Line.of('ask', 'owner'), card, Line.of('found', 'agent')];
-
-    const keys = (items: ChatTranscriptItem[]) =>
-      ChatTurns.of({ items, unsent: [], streaming: '' }).map(({ key }) => key);
 
     expect(keys(after)).toEqual(keys(before));
   });
