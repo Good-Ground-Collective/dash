@@ -13,6 +13,7 @@ export class ChatTranscriptDrawing {
     toolName: null,
     imageIds: [],
     createdAt: `2026-12-06T09:0${String(seq)}:00.000Z`,
+    deliveredAt: null,
   }));
 
   /** What is drawn, in order, lines as `L<seq>` and cards as `A<n>`, for cards published at `times`, numbered as given. */
