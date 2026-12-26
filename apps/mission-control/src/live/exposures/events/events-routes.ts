@@ -25,9 +25,9 @@ const maxBufferedBytes = 1024 * 1024;
 /**
  * `GET /events`: a Server-Sent Events stream of live updates for a signed-in person's browser, or their phone sending a `Bearer dash_device_…` header.
  * Events carry what the person-only read APIs answer, so API keys and anonymous callers are
- * refused. A stream receives the events addressed to its person and those of the workspace they
- * were acting in when it opened; a person acting in no workspace receives only their own. The
- * audience is never written into a frame.
+ * refused. A stream receives the events of the workspace its person was acting in when it opened,
+ * and those addressed to its person that name that workspace or name none; a person acting in no
+ * workspace receives only their own that name none. The audience is never written into a frame.
  *
  * The session is checked again every `sessionCheckMilliseconds` while the stream is open, and the
  * stream ends once the person is no longer signed in, acts in another workspace than at open, has

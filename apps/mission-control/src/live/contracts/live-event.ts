@@ -9,7 +9,7 @@ export const liveEventAudienceSchema = z
         .uuid()
         .optional()
         .describe(
-          'The workspace of what the event is about, when it belongs to one',
+          'The workspace of what the event is about, when it belongs to one. The stream then delivers it only to the streams the person opened while acting in that workspace; without it, to all of theirs',
         ),
     }),
     z.object({
@@ -22,7 +22,7 @@ export const liveEventAudienceSchema = z
     }),
   ])
   .describe(
-    'Who may receive the event: one person, or every member acting in one workspace. Used to filter the stream and never sent to the browser',
+    'Who may receive the event: one person, in every workspace or only the one it names, or every member acting in one workspace. Used to filter the stream and never sent to the browser',
   );
 
 export type LiveEventAudience = z.infer<typeof liveEventAudienceSchema>;

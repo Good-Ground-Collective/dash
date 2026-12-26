@@ -2,7 +2,6 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
   type Briefings,
   briefingsQuerySchema,
@@ -13,13 +12,18 @@ import {
   BriefingNotConfiguredError,
   BriefingSignInRequiredError,
 } from '#src/briefing/errors.ts';
-import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type {
+  BriefingOwner,
+  BriefingRepository,
+} from '#src/briefing/repositories/briefings/briefing-repository.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { BriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -35,12 +39,14 @@ const briefingRoutesPropsSchema = z.object({
   workflows: z.custom<Pick<BriefingWorkflows, 'regenerate' | 'running'>>(),
   settings: z.custom<Pick<BriefingSettings, 'monthlyBudgetUsd'>>().nullable(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
- * `GET /briefings`, the signed-in person's latest good briefing, their latest run, any run in
- * progress, recent history, and this month's instance-wide spend against the budget.
- * `POST /briefing/regenerate` starts a run for them, or joins the one already queued or running.
+ * `GET /briefings`, the signed-in person's latest good briefing in their active workspace, their
+ * latest run, any run in progress and recent history there, and this month's instance-wide spend
+ * against the budget. `POST /briefing/regenerate` starts a run for them in that workspace, or joins
+ * the one already queued or running there. Both refuse a person with no active workspace.
  */
 export class BriefingRoutes {
   private readonly briefings: Pick<
@@ -50,7 +56,7 @@ export class BriefingRoutes {
   private readonly ownerTimeZone: OwnerTimeZoneReader;
   private readonly workflows: Pick<BriefingWorkflows, 'regenerate' | 'running'>;
   private readonly settings: Pick<BriefingSettings, 'monthlyBudgetUsd'> | null;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof briefingRoutesPropsSchema>) {
     const props = briefingRoutesPropsSchema.parse(input);
@@ -58,7 +64,10 @@ export class BriefingRoutes {
     this.ownerTimeZone = props.ownerTimeZone;
     this.workflows = props.workflows;
     this.settings = props.settings;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember({
+      identity: props.identity,
+      workspaces: props.workspaces,
+    });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -72,7 +81,7 @@ export class BriefingRoutes {
       },
       async (request) =>
         this.read({
-          userId: await this.signedIn(request),
+          ...(await this.signedIn(request)),
           limit: request.query.limit,
         }),
     );
@@ -84,12 +93,12 @@ export class BriefingRoutes {
         schema: { response: { 202: regenerateAcceptedSchema } },
       },
       async (request, reply) => {
-        const userId = await this.signedIn(request);
+        const owner = await this.signedIn(request);
         if (this.settings === null) {
           throw new BriefingNotConfiguredError();
         }
         const { runId } = await this.workflows.regenerate({
-          userId,
+          ...owner,
           trigger: 'manual',
         });
         return reply.code(202).send({ runId });
@@ -97,10 +106,9 @@ export class BriefingRoutes {
     );
   }
 
-  private async read(props: {
-    userId: string;
-    limit: number;
-  }): Promise<Briefings> {
+  private async read(
+    props: BriefingOwner & { limit: number },
+  ): Promise<Briefings> {
     const month = BudgetMonth.of({
       now: new Date(),
       timeZone: await this.ownerTimeZone.zone(),
@@ -124,12 +132,12 @@ export class BriefingRoutes {
 
     const [latest, lastRun, history, spentMicroUsd, runs, running] =
       await Promise.all([
-        this.briefings.latestSucceeded({ userId: props.userId }),
-        this.briefings.latestRun({ userId: props.userId }),
+        this.briefings.latestSucceeded(props),
+        this.briefings.latestRun(props),
         this.briefings.history(props),
         this.briefings.spentSince({ since: month.startsAt }),
         this.briefings.runsSince({ since: month.startsAt }),
-        this.workflows.running({ userId: props.userId }),
+        this.workflows.running(props),
       ]);
     const spentUsd = spentMicroUsd / microUsdPerUsd;
     const capUsd = this.settings.monthlyBudgetUsd;
@@ -150,11 +158,11 @@ export class BriefingRoutes {
     };
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async signedIn(request: FastifyRequest): Promise<BriefingOwner> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new BriefingSignInRequiredError();
     }
-    return userId;
+    return { userId: member.userId, workspaceId: member.workspaceId };
   }
 }

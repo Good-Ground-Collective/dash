@@ -897,6 +897,13 @@
       "when": 1798255955497,
       "tag": "0130_member_task_access",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798266663432,
+      "tag": "0131_briefing_workspaces",
+      "breakpoints": true
     }
   ]
 }

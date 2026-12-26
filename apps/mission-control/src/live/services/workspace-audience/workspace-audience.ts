@@ -12,7 +12,7 @@ const capturedWorkspaceAudiencePropsSchema = z.object({
     ),
 });
 
-/** Which events one person's stream receives: those addressed to them, and those of the workspace they were acting in when this was built. */
+/** Which events one person's stream receives: those of the workspace they were acting in when this was built, and those addressed to them that name that workspace or none. */
 export class CapturedWorkspaceAudience {
   readonly workspaceId: string | null;
   private readonly userId: string;
@@ -25,8 +25,13 @@ export class CapturedWorkspaceAudience {
 
   includes(event: LiveEvent): boolean {
     const { audience } = event;
-    return audience.kind === 'person'
-      ? audience.userId === this.userId
-      : audience.workspaceId === this.workspaceId;
+    if (audience.kind === 'workspace') {
+      return audience.workspaceId === this.workspaceId;
+    }
+    return (
+      audience.userId === this.userId &&
+      (audience.workspaceId === undefined ||
+        audience.workspaceId === this.workspaceId)
+    );
   }
 }

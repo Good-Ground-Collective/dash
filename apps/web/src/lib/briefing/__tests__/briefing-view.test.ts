@@ -288,3 +288,16 @@ describe('BriefingView, a briefing written before sections', () => {
     ]);
   });
 });
+
+describe('BriefingView, for a person with no active workspace', () => {
+  const view = Sample.view({ status: 'no-active-workspace' });
+
+  it('says only that, and offers no regeneration', () => {
+    expect(view.status).toBe('no-active-workspace');
+    expect(view.message).toBe('No active workspace');
+    expect(view.canRegenerate).toBe(false);
+    expect(view.sections).toBeNull();
+    expect(view.sources).toEqual([]);
+    expect(view.generated).toBeNull();
+  });
+});

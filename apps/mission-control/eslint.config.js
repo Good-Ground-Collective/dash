@@ -23,6 +23,12 @@ export default [
     },
   },
   {
+    files: ['src/briefing/__tests__/module-*.test.ts'],
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
     files: ['src/push/__tests__/module-*.integration.test.ts'],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],

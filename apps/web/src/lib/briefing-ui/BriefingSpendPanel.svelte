@@ -13,6 +13,10 @@
 
 {#if briefing.status === 'failed'}
   <p class="spend muted">{BriefingWording.spendUnavailable()}</p>
+{:else if briefing.status === 'no-active-workspace'}
+  <p class="spend muted" role="status">
+    {BriefingWording.noActiveWorkspace()}
+  </p>
 {:else if readout !== null}
   <section class="spend" aria-label="AI briefing spend">
     <p class="readout">{readout}</p>

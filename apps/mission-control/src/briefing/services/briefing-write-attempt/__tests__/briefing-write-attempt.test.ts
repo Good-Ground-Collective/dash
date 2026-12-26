@@ -20,6 +20,7 @@ import { BriefingWriteAttempt } from '#src/briefing/services/briefing-write-atte
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
 import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
 import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const fixture = new BriefingWorkflowsFixture();
@@ -37,6 +38,12 @@ class Providers {
     });
   }
 }
+
+const ada = {
+  userId: adaId,
+  workspaceId: foundingWorkspaceId,
+  trigger: 'manual' as const,
+};
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -72,7 +79,7 @@ describe.skipIf(databaseUrl === null)('BriefingWriteAttempt retrying', () => {
       ),
     );
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate(ada);
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(1);
@@ -91,7 +98,7 @@ describe.skipIf(databaseUrl === null)('BriefingWriteAttempt retrying', () => {
       }),
     );
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate(ada);
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(1);
@@ -112,7 +119,7 @@ describe.skipIf(databaseUrl === null)('BriefingWriteAttempt retrying', () => {
     writer.queue(noOpening());
     writer.queue(noOpening());
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate(ada);
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(1);
@@ -129,7 +136,7 @@ describe.skipIf(databaseUrl === null)(
     it('does not retry a timed-out write, since it may already be billed', async () => {
       writer.queue(Providers.rejecting(new OpenAI.APIConnectionTimeoutError()));
 
-      await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+      await workflows.regenerate(ada);
 
       await vi.waitFor(() => {
         expect(briefings.briefings).toHaveLength(1);
@@ -145,7 +152,7 @@ describe.skipIf(databaseUrl === null)(
         ),
       );
 
-      await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+      await workflows.regenerate(ada);
 
       await vi.waitFor(() => {
         expect(briefings.briefings).toHaveLength(1);

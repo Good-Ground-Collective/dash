@@ -81,6 +81,57 @@ export class LiveHarness {
     });
   }
 
+  /**
+   * Opens Ada's stream in the founding workspace, another once she has moved to a new workspace,
+   * and one for Grace acting in none. Publishes each of `events` to the person it names, then a
+   * marker to each person naming no workspace, and answers the frames each stream got.
+   */
+  async framesOfPersonEvents(
+    events: (props: {
+      adaId: string;
+      graceId: string;
+      movedToId: string;
+    }) => { userId: string; workspaceId: string; id: string }[],
+  ): Promise<string[]> {
+    const adaId = this.accounts.personIdOf({ email: 'ada@example.com' });
+    const founding = await this.watch(this.cookie);
+    await this.moveAdaToNewWorkspace();
+    const movedTo = (
+      await this.accounts.workspaces.listForPerson({ userId: adaId })
+    ).at(-1);
+    const moved = await this.watch(this.cookie);
+    const unplacedCookie = await this.accounts.signIn({
+      email: 'grace@example.com',
+      inNoWorkspace: true,
+    });
+    const unplaced = await this.watch(unplacedCookie);
+    const graceId = this.accounts.personIdOf({ email: 'grace@example.com' });
+
+    const published = events({ adaId, graceId, movedToId: movedTo?.id ?? '' });
+    for (const { userId, workspaceId, id } of published) {
+      this.liveEvents.publish({
+        type: 'briefing.ready',
+        audience: { kind: 'person', userId, workspaceId },
+        data: { id },
+      });
+    }
+    for (const userId of [adaId, graceId]) {
+      this.liveEvents.publish({
+        type: 'briefing.ready',
+        audience: { kind: 'person', userId },
+        data: { id: 'marker' },
+      });
+    }
+
+    return Promise.all(
+      [founding, moved, unplaced].map(async (reader) => {
+        const frames = await LiveHarness.readThrough(reader, 'marker');
+        await reader.cancel();
+        return frames;
+      }),
+    );
+  }
+
   /** Publishes a workspace event, then a person event to `userId` that marks where the frames end, and answers what `reader` got through the marker. */
   async framesOfWorkspaceEvent(props: {
     reader: LiveReader;
@@ -98,6 +149,11 @@ export class LiveHarness {
       data: { id: 'marker' },
     });
     return LiveHarness.readThrough(props.reader, 'marker');
+  }
+
+  /** The frame of a `briefing.ready` event whose data is `id`. */
+  static frameOf(id: string): string {
+    return `event: briefing.ready\ndata: {"id":"${id}"}\n\n`;
   }
 
   /** Reads from `reader` until the text received contains `marker`, and answers all of it. */

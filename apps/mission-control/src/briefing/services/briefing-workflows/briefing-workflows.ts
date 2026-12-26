@@ -1,28 +1,35 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
+import { briefingRunInputSchema } from '#src/briefing/contracts/briefing-run-input.ts';
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
 import {
-  type BriefingProgressEvent,
-  type BriefingReadyEvent,
   type BriefingRun,
   type BriefingRunning,
-  briefingProgressEventSchema,
-  briefingReadyEventSchema,
 } from '#src/briefing/contracts/briefings.ts';
 import {
   BriefingNotConfiguredError,
   BriefingNotRegisteredError,
   BriefingRunOutsideWorkflowError,
 } from '#src/briefing/errors.ts';
-import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
+import type {
+  BriefingOwner,
+  BriefingRepository,
+} from '#src/briefing/repositories/briefings/briefing-repository.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { PersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
+import {
+  type BriefingAnnouncement,
+  LiveBriefingAnnouncement,
+} from '#src/briefing/services/briefing-announcement/briefing-announcement.ts';
 import {
   BriefingRunRecords,
   type UnfinishedBriefingRun,
 } from '#src/briefing/services/briefing-run-records/briefing-run-records.ts';
-import { BriefingSchedule } from '#src/briefing/services/briefing-schedule/briefing-schedule.ts';
+import {
+  type BriefingDueRuns,
+  ScheduledBriefingDueRuns,
+} from '#src/briefing/services/briefing-due-runs/briefing-due-runs.ts';
 import { BriefingWriteAttempt } from '#src/briefing/services/briefing-write-attempt/briefing-write-attempt.ts';
 import type { BriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
@@ -30,6 +37,7 @@ import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const queueName = 'briefing';
 const scheduleName = 'briefing-hourly';
@@ -43,8 +51,6 @@ const writeStepOptions = {
   backoffRate: 2,
 };
 
-const generateInputSchema = z.tuple([z.string(), z.string()]);
-
 const briefingGenerationPropsSchema = z.object({
   settings: z.custom<Pick<BriefingSettings, 'monthlyBudgetUsd' | 'prices'>>(),
   writer: z.custom<BriefingWriter>(),
@@ -55,41 +61,51 @@ const briefingWorkflowsPropsSchema = z.object({
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   people: z.custom<PersonTimeZoneReader>(),
   snapshot: z.custom<BriefingSnapshot>(),
+  workspaces:
+    z.custom<Pick<WorkspaceRepository, 'listForPerson' | 'membership'>>(),
   liveEvents: z.custom<LiveEvents>(),
   generation: briefingGenerationPropsSchema.nullable(),
 });
 
 type Generation = z.output<typeof briefingGenerationPropsSchema>;
 type Trigger = BriefingRun['trigger'];
-type GenerateWorkflow = (userId: string, trigger: Trigger) => Promise<void>;
+type GenerateWorkflow = (
+  userId: string,
+  workspaceId: string,
+  trigger: Trigger,
+) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 export interface BriefingWorkflows extends WorkflowModule {
-  /** Queues a run for the person, or returns the run already queued or running for them. */
-  regenerate(props: {
-    userId: string;
-    trigger: Trigger;
-  }): Promise<{ runId: string }>;
-  /** The person's newest run that is queued or in progress. */
-  running(props: { userId: string }): Promise<BriefingRunning | null>;
+  /** Queues a run for the person in the workspace, or returns the run already queued or running for them there. */
+  regenerate(
+    props: BriefingOwner & { trigger: Trigger },
+  ): Promise<{ runId: string }>;
+  /** The person's newest run in the workspace that is queued or in progress. */
+  running(props: BriefingOwner): Promise<BriefingRunning | null>;
 }
 
 /**
- * Durable briefing runs. One queue takes a run at a time, whoever it is for, and a person
- * with a run queued or in progress is never given a second: a scheduled tick or a press of
- * Regenerate joins the run that is already there. The hourly schedule queues a run for each
- * person whose own clock reads one of the briefing hours; see `BriefingSchedule` for why
- * zones on a 30- or 45-minute offset are briefed at :30 or :45. Without a configured writer
- * nothing is scheduled, and activation deletes a leftover schedule and cancels any run still
- * waiting on the queue, since such a run could only fail. A run that is dequeued before
- * activation cancels it ends without a briefing, rather than failing.
+ * Durable briefing runs, one per person in each workspace they belong to. One queue takes a run
+ * at a time, whoever it is for, and a person with a run queued or in progress in a workspace is
+ * never given a second one there: a scheduled tick or a press of Regenerate joins the run that is
+ * already there. The hourly schedule queues a run in each workspace of each person whose own clock
+ * reads one of the briefing hours; see `BriefingSchedule` for why zones on a 30- or 45-minute
+ * offset are briefed at :30 or :45. It queues people oldest first, and each person's workspaces
+ * oldest first, so when the month's budget runs out partway, the runs queued later are the ones
+ * skipped. A run's workspace is fixed when it is queued, and a run whose person is no longer a
+ * member of it when the run starts ends without a briefing, as does a queued run that names no
+ * workspace. Without a configured writer nothing is scheduled, and activation deletes a leftover
+ * schedule and cancels any run still waiting on the queue, since such a run could only fail. A run
+ * that is dequeued before activation cancels it ends without a briefing, rather than failing.
  */
 export class DbosBriefingWorkflows implements BriefingWorkflows {
   private readonly briefings: BriefingRepository;
   private readonly ownerTimeZone: OwnerTimeZoneReader;
-  private readonly people: PersonTimeZoneReader;
+  private readonly due: BriefingDueRuns;
   private readonly snapshot: BriefingSnapshot;
-  private readonly liveEvents: LiveEvents;
+  private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
+  private readonly announcement: BriefingAnnouncement;
   private readonly generation: Generation | null;
   private registered: {
     generate: GenerateWorkflow;
@@ -100,9 +116,12 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     const parsed = briefingWorkflowsPropsSchema.parse(props);
     this.briefings = parsed.briefings;
     this.ownerTimeZone = parsed.ownerTimeZone;
-    this.people = parsed.people;
+    this.due = new ScheduledBriefingDueRuns(parsed);
     this.snapshot = parsed.snapshot;
-    this.liveEvents = parsed.liveEvents;
+    this.workspaces = parsed.workspaces;
+    this.announcement = new LiveBriefingAnnouncement({
+      liveEvents: parsed.liveEvents,
+    });
     this.generation = parsed.generation;
   }
 
@@ -131,10 +150,9 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     }
   }
 
-  async regenerate(props: {
-    userId: string;
-    trigger: Trigger;
-  }): Promise<{ runId: string }> {
+  async regenerate(
+    props: BriefingOwner & { trigger: Trigger },
+  ): Promise<{ runId: string }> {
     if (this.generation === null) {
       throw new BriefingNotConfiguredError();
     }
@@ -143,23 +161,28 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     }
     const handle = await DBOS.startWorkflow(this.registered.generate, {
       queueName,
-      enqueueOptions: { deduplicationID: `briefing-${props.userId}` },
+      enqueueOptions: {
+        deduplicationID: `briefing-${props.workspaceId}-${props.userId}`,
+      },
       duplicationPolicy: 'return-existing',
-    })(props.userId, props.trigger);
+    })(props.userId, props.workspaceId, props.trigger);
     return { runId: handle.workflowID };
   }
 
-  async running(props: { userId: string }): Promise<BriefingRunning | null> {
+  async running(props: BriefingOwner): Promise<BriefingRunning | null> {
     const unfinished = await DBOS.listWorkflows({
       workflowName: generateWorkflowName,
       status: ['ENQUEUED', 'PENDING'],
       loadInput: true,
       sortDesc: true,
     });
-    const own = unfinished.find(
-      (run) =>
-        generateInputSchema.safeParse(run.input).data?.[0] === props.userId,
-    );
+    const own = unfinished.find((run) => {
+      const input = briefingRunInputSchema.safeParse(run.input).data;
+      return (
+        input?.userId === props.userId &&
+        input.workspaceId === props.workspaceId
+      );
+    });
     return own === undefined
       ? null
       : {
@@ -171,8 +194,7 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
   registerWorkflows(): void {
     this.registered = {
       generate: DBOS.registerWorkflow(
-        async (userId: string, trigger: Trigger) =>
-          this.generateFor({ userId, trigger }),
+        async (...input: unknown[]) => this.generateFor(input),
         { name: generateWorkflowName },
       ),
       scheduled: DBOS.registerWorkflow(
@@ -195,36 +217,29 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
   }
 
   private async enqueueDue(props: { firedAt: Date }): Promise<void> {
-    const people = await DBOS.runStep(() => this.people.people(), {
-      name: 'briefingPeople',
-    });
-    for (const { userId, timeZone } of people) {
-      if (BriefingSchedule.isBriefingHour({ ...props, timeZone })) {
-        await this.regenerate({ userId, trigger: 'scheduled' });
-      }
+    for (const owner of await this.due.at(props.firedAt)) {
+      await this.regenerate({ ...owner, trigger: 'scheduled' });
     }
   }
 
-  private async generateFor(props: {
-    userId: string;
-    trigger: Trigger;
-  }): Promise<void> {
+  private async generateFor(input: unknown[]): Promise<void> {
     const generation = this.generation;
-    if (generation === null) {
+    const run = briefingRunInputSchema.safeParse(input).data;
+    if (generation === null || run === undefined) {
       return;
     }
     const runId = DBOS.workflowID;
     if (runId === undefined) {
       throw new BriefingRunOutsideWorkflowError();
     }
+    if (!(await this.isStillMember(run))) {
+      return;
+    }
     const startedAt = new Date(await DBOS.now());
 
     const spentMicroUsd = await this.spentThisMonth(startedAt);
-    this.progress(props.userId, { runId, stage: 'snapshot' });
-    const snapshot = await this.takeSnapshot({
-      userId: props.userId,
-      now: startedAt,
-    });
+    this.announcement.progress(run, { runId, stage: 'snapshot' });
+    const snapshot = await this.takeSnapshot({ ...run, now: startedAt });
 
     const capMicroUsd = Math.round(
       generation.settings.monthlyBudgetUsd * microUsdPerUsd,
@@ -240,28 +255,35 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     ) {
       await this.save({
         runId,
-        run: BriefingRunRecords.skippedOverBudget({ ...props, startedAt }),
+        run: BriefingRunRecords.skippedOverBudget({ ...run, startedAt }),
       });
       return;
     }
 
-    this.progress(props.userId, { runId, stage: 'writing' });
+    this.announcement.progress(run, { runId, stage: 'writing' });
     const outcome = await BriefingWriteAttempt.runAsStep({
       writer: generation.writer,
       snapshot,
       step: writeStepOptions,
     });
-    this.progress(props.userId, { runId, stage: 'saving' });
+    this.announcement.progress(run, { runId, stage: 'saving' });
     await this.save({
       runId,
       run: BriefingRunRecords.written({
-        ...props,
+        ...run,
         startedAt,
         snapshot,
         outcome,
         prices: generation.settings.prices,
       }),
     });
+  }
+
+  private async isStillMember(owner: BriefingOwner): Promise<boolean> {
+    return DBOS.runStep(
+      async () => (await this.workspaces.membership(owner)) !== null,
+      { name: 'briefingMember' },
+    );
   }
 
   private async spentThisMonth(startedAt: Date): Promise<number> {
@@ -277,16 +299,13 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     );
   }
 
-  /** Takes the full snapshot of the person's data, counting what changed from when their previous successful briefing read its data. */
-  private async takeSnapshot(props: {
-    userId: string;
-    now: Date;
-  }): Promise<BriefingSnapshotDigest> {
+  /** Takes the full snapshot of the workspace for the person, counting what changed from when their previous successful briefing there read its data. */
+  private async takeSnapshot(
+    props: BriefingOwner & { now: Date },
+  ): Promise<BriefingSnapshotDigest> {
     const readAt = await DBOS.runStep(
       async () => {
-        const previous = await this.briefings.latestSucceeded({
-          userId: props.userId,
-        });
+        const previous = await this.briefings.latestSucceeded(props);
         return previous?.snapshotAt ?? previous?.startedAt ?? null;
       },
       { name: 'briefingPrevious' },
@@ -308,26 +327,10 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
       () => this.briefings.record({ ...props.run, finishedAt }),
       { name: 'briefingRecord' },
     );
-    this.ready(props.run.userId, {
+    this.announcement.ready(props.run, {
       runId: props.runId,
       briefingId: recorded.id,
       status: recorded.status,
-    });
-  }
-
-  private progress(userId: string, event: BriefingProgressEvent): void {
-    this.liveEvents.publish({
-      type: 'briefing.progress',
-      audience: { kind: 'person', userId },
-      data: briefingProgressEventSchema.parse(event),
-    });
-  }
-
-  private ready(userId: string, event: BriefingReadyEvent): void {
-    this.liveEvents.publish({
-      type: 'briefing.ready',
-      audience: { kind: 'person', userId },
-      data: briefingReadyEventSchema.parse(event),
     });
   }
 }

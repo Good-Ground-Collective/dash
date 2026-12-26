@@ -157,13 +157,14 @@ export class MissionControlHttpModules {
         github: this.sources.githubRecords,
         sessions: this.sources.agentSessions,
         principals: this.sources.servicePrincipals,
-        workspaces: this.sources.workspaces.workspaces,
         linkedAccounts: this.sources.linkedAccounts,
       }),
+      workspaces: this.sources.workspaces.workspaces,
       liveEvents: this.sources.liveEvents,
       generation: null,
     }),
     identity: this.sources.auth.identity,
+    workspaces: this.sources.workspaces.workspaces,
     settings: this.sources.config.briefing,
   });
   private readonly attention = new AttentionHttpModules({

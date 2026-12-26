@@ -145,6 +145,26 @@ describe('LiveModule audiences', () => {
   });
 });
 
+describe('LiveModule person events that name a workspace', () => {
+  it('reaches only the person’s stream opened in that workspace, and none opened in no workspace', async () => {
+    served = await LiveHarness.start();
+
+    const frames = await served.framesOfPersonEvents(
+      ({ adaId, graceId, movedToId }) => [
+        { userId: adaId, workspaceId: foundingWorkspaceId, id: 'founding' },
+        { userId: adaId, workspaceId: movedToId, id: 'elsewhere' },
+        { userId: graceId, workspaceId: foundingWorkspaceId, id: 'withheld' },
+      ],
+    );
+
+    expect(frames).toEqual([
+      LiveHarness.frameOf('founding') + markerFrame,
+      LiveHarness.frameOf('elsewhere') + markerFrame,
+      markerFrame,
+    ]);
+  });
+});
+
 describe('LiveModule session checks', () => {
   it('keeps a stream open while the person stays signed in', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });

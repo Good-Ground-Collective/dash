@@ -73,7 +73,7 @@ export interface StrandedWorkflowRecovery {
  * it is narrow, and the briefing budget caps it.
  *
  * Cancelling and rewinding both clear a workflow's deduplication ID. A workflow whose ID does not
- * carry the version (`briefing-<userId>`, `objective-reconcile-<connectionId>`) can therefore
+ * carry the version (`briefing-<workspaceId>-<userId>`, `objective-reconcile-<connectionId>`) can therefore
  * have a second copy enqueued while the recovered one is still running, so the two may overlap.
  * That is accepted for the same reason: the overlap is narrow and each of those workflows is
  * safe to run twice.

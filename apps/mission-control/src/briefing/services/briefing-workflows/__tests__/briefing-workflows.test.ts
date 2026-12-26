@@ -15,9 +15,9 @@ import { BriefingRuns } from '#src/briefing/__tests__/support/briefing-runs.ts';
 import {
   BriefingWorkflowsFixture,
   settle,
-  worstCaseMicroUsd,
   writtenSections,
 } from '#src/briefing/__tests__/support/briefing-workflows-fixture.ts';
+import { worstCaseMicroUsd } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
 import {
   BriefingNotConfiguredError,
   BriefingNotRegisteredError,
@@ -27,9 +27,12 @@ import {
   adaId,
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const fixture = new BriefingWorkflowsFixture();
+const ada = { userId: adaId, workspaceId: foundingWorkspaceId };
+const grace = { userId: graceId, workspaceId: foundingWorkspaceId };
 const { briefings, writer, workflows } = fixture;
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -68,7 +71,11 @@ describe('DbosBriefingWorkflows before registration', () => {
 
   it('refuses to start a run', async () => {
     await expect(
-      unregistered.regenerate({ userId: adaId, trigger: 'manual' }),
+      unregistered.regenerate({
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+        trigger: 'manual',
+      }),
     ).rejects.toThrow(BriefingNotRegisteredError);
   });
 });
@@ -78,7 +85,11 @@ describe('DbosBriefingWorkflows without a configured writer', () => {
     const off = BriefingWorkflowsFixture.unregistered({ configured: false });
 
     await expect(
-      off.regenerate({ userId: adaId, trigger: 'manual' }),
+      off.regenerate({
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+        trigger: 'manual',
+      }),
     ).rejects.toThrow(BriefingNotConfiguredError);
   });
 });
@@ -105,61 +116,10 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows schedule', () => {
   }, 30_000);
 });
 
-describe.skipIf(databaseUrl === null)(
-  'DbosBriefingWorkflows restarted without a configured writer',
-  () => {
-    afterEach(async () => {
-      await workflows.activate();
-    });
-
-    it('cancels every run still waiting on the queue and fails none', async () => {
-      const runIds = await fixture.queueBehindHeldRun();
-      const off = fixture.registeredWithoutWriter();
-
-      await off.activate();
-      writer.release();
-
-      await fixture.untilSettled();
-      await expect(fixture.statusesOf(runIds)).resolves.toEqual([
-        'CANCELLED',
-        'CANCELLED',
-      ]);
-    }, 30_000);
-
-    it('ends a run dequeued before activation with no briefing, no writer call and no error', async () => {
-      const [, ...queuedIds] = await fixture.queueBehindHeldRun();
-
-      await fixture.releaseHeldRunWithoutWriter();
-
-      await expect(fixture.statusesOf(queuedIds)).resolves.toEqual(['SUCCESS']);
-      expect(briefings.briefings.map(({ userId }) => userId)).toEqual([adaId]);
-      expect(writer.calls).toBe(1);
-    }, 30_000);
-
-    it('deletes the leftover hourly schedule and resolves', async () => {
-      const off = fixture.registeredWithoutWriter();
-      await expect(DBOS.getSchedule('briefing-hourly')).resolves.not.toBeNull();
-
-      await expect(off.activate()).resolves.toBeUndefined();
-
-      await expect(DBOS.getSchedule('briefing-hourly')).resolves.toBeNull();
-    }, 30_000);
-
-    it('resolves and creates no schedule when there is nothing to remove', async () => {
-      const off = fixture.registeredWithoutWriter();
-      await off.activate();
-
-      await expect(off.activate()).resolves.toBeUndefined();
-
-      await expect(DBOS.getSchedule('briefing-hourly')).resolves.toBeNull();
-    }, 30_000);
-  },
-);
-
 describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows runs', () => {
   it('publishes progress through each stage and then the finished run, with ids only', async () => {
     const { runId } = await workflows.regenerate({
-      userId: adaId,
+      ...ada,
       trigger: 'manual',
     });
 
@@ -177,7 +137,13 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows runs', () => {
         data: { runId, briefingId: recorded?.run.id, status: 'succeeded' },
       },
     ]);
-    expect(fixture.onlyForPerson(adaId)).toBe(true);
+    expect(fixture.audiences()).toEqual(
+      Array.from({ length: 4 }, () => ({
+        kind: 'person',
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+      })),
+    );
     expect(recorded?.run).toMatchObject({
       trigger: 'manual',
       model: 'gpt-test',
@@ -191,23 +157,23 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows runs', () => {
     const before = (await fixture.started()).length;
 
     const first = await workflows.regenerate({
-      userId: adaId,
+      ...ada,
       trigger: 'manual',
     });
     await vi.waitFor(() => {
       expect(writer.calls).toBe(1);
     }, settle);
     const second = await workflows.regenerate({
-      userId: adaId,
+      ...ada,
       trigger: 'scheduled',
     });
 
     expect(second).toEqual(first);
     expect((await fixture.started()).length - before).toBe(1);
-    await expect(workflows.running({ userId: adaId })).resolves.toMatchObject({
+    await expect(workflows.running(ada)).resolves.toMatchObject({
       runId: first.runId,
     });
-    await expect(workflows.running({ userId: graceId })).resolves.toBeNull();
+    await expect(workflows.running(grace)).resolves.toBeNull();
 
     writer.release();
     await vi.waitFor(() => {
@@ -234,7 +200,10 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows window', () => {
       }),
     );
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate({
+      ...ada,
+      trigger: 'manual',
+    });
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(3);
@@ -250,7 +219,10 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows window', () => {
       }),
     );
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate({
+      ...ada,
+      trigger: 'manual',
+    });
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(2);
@@ -268,7 +240,10 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows budget', () => {
       }),
     );
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate({
+      ...ada,
+      trigger: 'manual',
+    });
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(2);
@@ -297,7 +272,10 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows budget', () => {
       }),
     );
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate({
+      ...ada,
+      trigger: 'manual',
+    });
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(2);
@@ -322,7 +300,10 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows failures', () => {
     });
     writer.queue(failure);
 
-    await workflows.regenerate({ userId: adaId, trigger: 'manual' });
+    await workflows.regenerate({
+      ...ada,
+      trigger: 'manual',
+    });
 
     await vi.waitFor(() => {
       expect(briefings.briefings).toHaveLength(2);
@@ -335,9 +316,12 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows failures', () => {
       sections: null,
       error: failure.message,
     });
-    await expect(briefings.latestSucceeded({ userId: adaId })).resolves.toEqual(
-      good,
-    );
+    await expect(
+      briefings.latestSucceeded({
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+      }),
+    ).resolves.toEqual(good);
     await vi.waitFor(() => {
       expect(fixture.events.at(-1)).toMatchObject({
         type: 'briefing.ready',

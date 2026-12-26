@@ -56,6 +56,20 @@
     finished = '';
   });
 
+  /** Drops the briefing shown for the notice, when that is why Mission Control refused. */
+  const showNoWorkspaceIfRefused = (
+    error: MissionControlError | null,
+  ): boolean => {
+    if (!BriefingView.refusesForNoWorkspace(error)) return false;
+
+    latestRead += 1;
+    reread = { status: 'no-active-workspace' };
+    runState = BriefingRun.idle();
+    finished = '';
+    startedHere = false;
+    return true;
+  };
+
   /** A quiet re-read keeps what's shown when Mission Control can't answer. */
   const refresh = async () => {
     const ticket = ++latestRead;
@@ -67,8 +81,12 @@
         current: run,
         ended,
       });
-    } catch {
-      return;
+    } catch (error) {
+      if (ticket === latestRead) {
+        showNoWorkspaceIfRefused(
+          error instanceof MissionControlError ? error : null,
+        );
+      }
     }
   };
 
@@ -107,10 +125,11 @@
       }
     } catch (error) {
       startedHere = false;
-      refusal = BriefingWording.refusal(
-        error instanceof MissionControlError ? error : null,
-      );
-      await refresh();
+      const refused = error instanceof MissionControlError ? error : null;
+      if (!showNoWorkspaceIfRefused(refused)) {
+        refusal = BriefingWording.refusal(refused);
+        await refresh();
+      }
     } finally {
       starting = false;
     }
@@ -195,7 +214,7 @@
       <p class="auth-error" role="alert">{refusal}</p>
     {/if}
 
-    {#if view.status !== 'failed' && view.status !== 'unconfigured'}
+    {#if view.status === 'empty' || view.status === 'ready'}
       <footer>
         {#if view.sources.length > 0}
           <p class="sources">Sources: {view.sources.join(' · ')}</p>
