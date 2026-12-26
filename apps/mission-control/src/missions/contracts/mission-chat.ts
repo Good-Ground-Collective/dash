@@ -51,8 +51,8 @@ export type MissionChat = z.infer<typeof missionChatSchema>;
 
 export interface MissionChats {
   /**
-   * The person's unended mission on the objective with tracker node id `objectiveId`, else the one
-   * that ended last, else `null`. Never another person's. Its agent is named when `workspaceId` has it.
+   * The person's unended mission in the workspace on the objective with tracker node id
+   * `objectiveId`, else the one that ended last, else `null`. Never another person's.
    */
   forObjective(props: {
     ownerUserId: string;

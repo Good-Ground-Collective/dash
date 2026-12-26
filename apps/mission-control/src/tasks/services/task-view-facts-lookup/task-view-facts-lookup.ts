@@ -13,11 +13,8 @@ const combinedTaskViewFactsLookupPropsSchema = z.object({
 });
 
 export interface TaskViewFactsLookup {
-  /** `workspaceId` is the reader's active workspace, whose agents are named. With `null` no agent is. */
-  of(props: {
-    workspaceId: string | null;
-    tasks: readonly (Task | null)[];
-  }): Promise<TaskViewFacts>;
+  /** What the tasks' views say beyond their rows. Agents are named from each task's workspace. */
+  of(props: { tasks: readonly (Task | null)[] }): Promise<TaskViewFacts>;
 }
 
 export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
@@ -32,27 +29,14 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
     this.tokenWaits = parsed.tokenWaits;
   }
 
-  async of(props: {
-    workspaceId: string | null;
-    tasks: readonly (Task | null)[];
-  }): Promise<TaskViewFacts> {
+  async of(props: { tasks: readonly (Task | null)[] }): Promise<TaskViewFacts> {
     const [agentNames, waitingForBench, waitingForClaudeToken] =
       await Promise.all([
-        this.agentNamesOf(props),
+        this.agentNames.of(props),
         this.waitingForBench(props.tasks),
         this.tokenWaits.among(props.tasks),
       ]);
     return { agentNames, waitingForBench, waitingForClaudeToken };
-  }
-
-  private async agentNamesOf(props: {
-    workspaceId: string | null;
-    tasks: readonly (Task | null)[];
-  }): Promise<ReadonlyMap<string, string>> {
-    const { workspaceId, tasks } = props;
-    return workspaceId === null
-      ? new Map()
-      : this.agentNames.of({ workspaceId, tasks });
   }
 
   private async waitingForBench(

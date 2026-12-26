@@ -25,6 +25,8 @@ export interface TaskWorld {
   claudeTokens: TaskClaudeTokens;
   /** Sets `sendNow` on a message that is already waiting, as an edit by its owner does. */
   markSendNow(messageId: string): Promise<void>;
+  /** Puts the bench in a workspace other than the founding one, as if it had been paired there. */
+  moveBench(props: { benchId: string; workspaceId: string }): Promise<void>;
   /** Takes the person out of the founding workspace, as leaving it does. */
   leaveWorkspace(userId: string): Promise<void>;
   /** Removes the bench's service account, as deleting a bench does. */

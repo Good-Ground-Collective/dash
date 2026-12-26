@@ -16,13 +16,13 @@ export class TaskStoreWriteError extends Error {
   }
 }
 
-/** A task or default bench named a bench or thread that belongs to someone else. Nothing was stored. */
+/** A task or bench setting named a bench or thread it may not use. Nothing was stored. */
 export class TaskOwnershipError extends Error {
   override name = 'TaskOwnershipError';
   readonly subject: 'bench' | 'thread';
 
   constructor(props: { subject: 'bench' | 'thread' }) {
-    super(`The ${props.subject} belongs to another person.`);
+    super(`The ${props.subject} belongs to another person or workspace.`);
     this.subject = props.subject;
   }
 }

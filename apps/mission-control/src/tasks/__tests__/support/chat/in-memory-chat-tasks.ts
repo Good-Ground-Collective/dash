@@ -21,7 +21,7 @@ export class InMemoryChatTasks implements ChatTaskRepository {
   async requestInterrupt(props: TaskCancelProps): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
     if (
-      found?.ownerUserId !== props.ownerUserId ||
+      found?.workspaceId !== props.workspaceId ||
       found.kind !== 'chat' ||
       !TaskLeases.isHeld(found) ||
       found.claimId === null
@@ -48,12 +48,12 @@ export class InMemoryChatTasks implements ChatTaskRepository {
   }
 
   async resume(props: {
-    ownerUserId: string;
+    workspaceId: string;
     taskId: string;
   }): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
     if (
-      found?.ownerUserId !== props.ownerUserId ||
+      found?.workspaceId !== props.workspaceId ||
       found.kind !== 'chat' ||
       found.state !== 'resumable'
     ) {

@@ -216,6 +216,7 @@ export class TaskServicesWorld {
   async said(taskId: string, text: string, imageIds: string[] = []) {
     return this.chats.send({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       taskId,
       text,
       imageIds,
@@ -239,6 +240,7 @@ export class TaskServicesWorld {
   async upload(taskId: string, body: Buffer): Promise<TaskImageUploadResult> {
     return this.images.owned.upload({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       taskId,
       sha256: TaskImageFixtures.sha256(body),
       body,
@@ -277,7 +279,10 @@ export class TaskServicesWorld {
   }
 
   async stored(taskId: string): Promise<Task | null> {
-    return this.world.tasks.find(taskIds.ada, taskId);
+    return this.world.tasks.find({
+      workspaceId: foundingWorkspaceId,
+      taskId: taskId,
+    });
   }
 
   private benchQueueOver(

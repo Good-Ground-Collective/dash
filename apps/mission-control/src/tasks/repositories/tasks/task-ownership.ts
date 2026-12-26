@@ -6,10 +6,10 @@ import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import { BenchOwnership } from '#src/tasks/repositories/benches/bench-ownership.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 
-/** Keeps a task with its owner: the thread it is filed under and the bench it is queued to must be the owner's. */
+/** Keeps a task inside its workspace: the thread it is filed under and the bench it is queued to must be of the same one. */
 export class TaskOwnership {
   /**
-   * Throws `TaskOwnershipError` when the task's thread or bench is not its owner's. Both owners are fixed when their rows are made, so a check before the insert cannot go stale. A task with no bench passes.
+   * Throws `TaskOwnershipError` when the task's thread or bench is not of its workspace. Both workspaces are fixed when their rows are made, so a check before the insert cannot go stale. A task with no bench passes.
    */
   static async require(props: {
     database: Database;
@@ -22,7 +22,7 @@ export class TaskOwnership {
       .where(
         and(
           eq(researchThreadTable.id, task.threadId),
-          eq(researchThreadTable.ownerUserId, task.ownerUserId),
+          eq(researchThreadTable.workspaceId, task.workspaceId),
         ),
       );
     if (thread === undefined) {
@@ -32,7 +32,7 @@ export class TaskOwnership {
       task.benchId !== null &&
       !(await BenchOwnership.owns({
         database,
-        ownerUserId: task.ownerUserId,
+        workspaceId: task.workspaceId,
         benchId: task.benchId,
       }))
     ) {

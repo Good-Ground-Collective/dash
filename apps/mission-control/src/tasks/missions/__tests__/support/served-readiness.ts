@@ -108,12 +108,7 @@ export class ServedReadiness {
       grants: { of: async () => ({ state: 'not_connected' }) },
       missions: { start: async () => Promise.reject(new Error('unused')) },
       doneSweep: { run: async () => 0 },
-      controls: {
-        pause: async () => Promise.reject(new Error('unused')),
-        resume: async () => Promise.reject(new Error('unused')),
-        stop: async () => Promise.reject(new Error('unused')),
-        stopForObjective: async () => Promise.reject(new Error('unused')),
-      },
+      controls: ServedReadiness.unusedControls(),
       chats: { forObjective: async () => Promise.reject(new Error('unused')) },
       tokens: {
         standingFor: async () => ({
@@ -124,5 +119,17 @@ export class ServedReadiness {
         }),
       },
     });
+  }
+
+  /** Readiness never controls a mission, so every control rejects. */
+  private static unusedControls() {
+    const unused = async () => Promise.reject(new Error('unused'));
+    return {
+      pause: unused,
+      resume: unused,
+      stop: unused,
+      stopForObjective: unused,
+      stopOpenMission: unused,
+    };
   }
 }

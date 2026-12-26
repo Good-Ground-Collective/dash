@@ -9,6 +9,7 @@ import {
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { TaskNotClaimableError } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {
@@ -265,6 +266,7 @@ describe('EndingTaskSweep resumable chats', () => {
     const woken = await resumable();
     await services.chats.send({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       taskId: woken.id,
       text: 'Still there?',
       imageIds: [],

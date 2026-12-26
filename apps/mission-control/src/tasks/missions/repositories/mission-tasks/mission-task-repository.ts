@@ -38,14 +38,18 @@ export type MissionTaskStart =
 export interface MissionTaskRepository {
   /**
    * Stores the mission's thread and queued task together, or neither. `already_running` names the
-   * owner's unended mission on the objective when there is one. Throws `TaskOwnershipError` for a
-   * bench that is not the owner's.
+   * owner's unended mission on the objective when there is one, in whichever workspace it is:
+   * a mission's status and handoff are kept per person and scope, so two missions of one person
+   * would overwrite each other's. Throws `TaskOwnershipError` for a bench that is not of the
+   * mission's workspace.
    */
   start(mission: NewMission): Promise<MissionTaskStart>;
   /**
-   * The owner's unended mission on the objective, else the one that ended last, else `null`.
+   * The owner's unended mission in the workspace on the objective, else the one that ended last,
+   * else `null`.
    */
   latestForObjective(props: {
+    workspaceId: string;
     ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null>;
@@ -64,7 +68,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
   }
 
   async start(mission: NewMission): Promise<MissionTaskStart> {
-    await this.requireOwnBench(mission.task);
+    await this.requireWorkspaceBench(mission.task);
     try {
       return await this.insert(mission);
     } catch (error) {
@@ -77,6 +81,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
   }
 
   async latestForObjective(props: {
+    workspaceId: string;
     ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
@@ -85,6 +90,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
       .from(taskTable)
       .where(
         and(
+          eq(taskTable.workspaceId, props.workspaceId),
           eq(taskTable.ownerUserId, props.ownerUserId),
           eq(taskTable.missionObjectiveId, props.objectiveId),
         ),
@@ -98,13 +104,13 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  private async requireOwnBench(task: NewMission['task']): Promise<void> {
-    const { ownerUserId, benchId } = task;
+  private async requireWorkspaceBench(task: NewMission['task']): Promise<void> {
+    const { workspaceId, benchId } = task;
     if (
       benchId !== null &&
       !(await BenchOwnership.owns({
         database: this.database,
-        ownerUserId,
+        workspaceId,
         benchId,
       }))
     ) {
@@ -135,7 +141,10 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
     });
   }
 
-  /** `null` when the mission that blocked the insert has ended since. */
+  /**
+   * The person's unended mission on the objective in any workspace, as the index that blocked the
+   * insert counts them. `null` when it has ended since.
+   */
   private async open(
     task: NewMission['task'],
   ): Promise<MissionTaskStart | null> {

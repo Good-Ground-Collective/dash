@@ -5,6 +5,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -13,14 +14,18 @@ import {
   threadScopeKinds,
   threadStatuses,
 } from '#src/tasks/definitions/task-states/task-states.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * One row per question the owner asked, holding every run made to answer it. A thread is `open` until the owner marks it `answered`, and a follow-up reopens it. It may be linked to an initiative or epic and to a repository. It is deleted with its owner.
+ * One row per question the owner asked, holding every run made to answer it. A thread is `open` until the owner marks it `answered`, and a follow-up reopens it. It may be linked to an initiative or epic and to a repository. It belongs to `workspace_id`; `owner_user_id` is who started it. It is deleted with its owner or its workspace.
  */
 export const researchThreadTable = pgTable(
   'research_thread',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     ownerUserId: uuid('owner_user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
@@ -42,6 +47,14 @@ export const researchThreadTable = pgTable(
     index('research_thread_owner_updated_idx').on(
       table.ownerUserId,
       table.updatedAt.desc(),
+    ),
+    index('research_thread_workspace_updated_idx').on(
+      table.workspaceId,
+      table.updatedAt.desc(),
+    ),
+    unique('research_thread_id_workspace_id_unique').on(
+      table.id,
+      table.workspaceId,
     ),
     index('research_thread_scope_idx').on(table.scopeKind, table.scopeId),
     check(

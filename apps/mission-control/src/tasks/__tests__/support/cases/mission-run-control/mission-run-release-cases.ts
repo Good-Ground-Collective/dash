@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MissionRunFixtures } from '#src/tasks/__tests__/support/cases/mission-run-control/mission-run-fixtures.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What becomes of a mission its bench reports `resumable`, releasing it. */
 export class MissionRunReleaseCases {
@@ -19,6 +20,7 @@ export class MissionRunReleaseCases {
         const task = await MissionRunFixtures.queued(world());
         const claimId = await MissionRunFixtures.claim(world(), task);
         await world().missionRunControls.pause({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
@@ -50,6 +52,7 @@ export class MissionRunReleaseCases {
           const claimId = await MissionRunFixtures.claim(world(), task);
           const controls = world().missionRunControls;
           await controls.requestStop({
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             now: MissionRunFixtures.at(2),
           });
@@ -95,7 +98,7 @@ export class MissionRunReleaseCases {
         const task = await MissionRunFixtures.queued(world());
         const claimId = await MissionRunFixtures.claim(world(), task);
         await world().tasks.requestCancel({
-          ownerUserId: task.ownerUserId,
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });

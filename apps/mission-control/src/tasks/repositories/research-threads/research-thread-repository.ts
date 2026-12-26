@@ -21,18 +21,24 @@ export interface ResearchThreadRepository {
     thread: NewResearchThread;
     now: Date;
   }): Promise<ResearchThread>;
-  /** The owner's thread, or `null` when the owner has none with that id. */
-  find(ownerUserId: string, threadId: string): Promise<ResearchThread | null>;
-  /** The owner's threads, most recently updated first, limited to `status` when given. */
-  list(ownerUserId: string, status?: ThreadStatus): Promise<ResearchThread[]>;
-  /** The owner's threads linked to the objective `scopeId`, newest first, leaving out threads that hold a mission. */
-  listForObjective(
-    ownerUserId: string,
-    scopeId: string,
-  ): Promise<ResearchThread[]>;
-  /** Marks the thread open or answered at `now`, or returns `null` when it is not the owner's. Answered records when; open clears it. */
+  /** The workspace's thread, or `null` when the workspace has none with that id. */
+  find(props: {
+    workspaceId: string;
+    threadId: string;
+  }): Promise<ResearchThread | null>;
+  /** The workspace's threads, most recently updated first, limited to `status` when given. */
+  list(props: {
+    workspaceId: string;
+    status?: ThreadStatus | undefined;
+  }): Promise<ResearchThread[]>;
+  /** The workspace's threads linked to the objective `scopeId`, newest first, leaving out threads that hold a mission. */
+  listForObjective(props: {
+    workspaceId: string;
+    scopeId: string;
+  }): Promise<ResearchThread[]>;
+  /** Marks the thread open or answered at `now`, or returns `null` when it is not the workspace's. Answered records when; open clears it. */
   setStatus(props: {
-    ownerUserId: string;
+    workspaceId: string;
     threadId: string;
     status: ThreadStatus;
     now: Date;
@@ -69,51 +75,51 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
     return row;
   }
 
-  async find(
-    ownerUserId: string,
-    threadId: string,
-  ): Promise<ResearchThread | null> {
+  async find(props: {
+    workspaceId: string;
+    threadId: string;
+  }): Promise<ResearchThread | null> {
     const [row] = await this.database.orm
       .select()
       .from(researchThreadTable)
       .where(
         and(
-          eq(researchThreadTable.id, threadId),
-          eq(researchThreadTable.ownerUserId, ownerUserId),
+          eq(researchThreadTable.id, props.threadId),
+          eq(researchThreadTable.workspaceId, props.workspaceId),
         ),
       );
     return row ?? null;
   }
 
-  async list(
-    ownerUserId: string,
-    status?: ThreadStatus,
-  ): Promise<ResearchThread[]> {
+  async list(props: {
+    workspaceId: string;
+    status?: ThreadStatus | undefined;
+  }): Promise<ResearchThread[]> {
     return this.database.orm
       .select()
       .from(researchThreadTable)
       .where(
         and(
-          eq(researchThreadTable.ownerUserId, ownerUserId),
-          status === undefined
+          eq(researchThreadTable.workspaceId, props.workspaceId),
+          props.status === undefined
             ? undefined
-            : eq(researchThreadTable.status, status),
+            : eq(researchThreadTable.status, props.status),
         ),
       )
       .orderBy(desc(researchThreadTable.updatedAt));
   }
 
-  async listForObjective(
-    ownerUserId: string,
-    scopeId: string,
-  ): Promise<ResearchThread[]> {
+  async listForObjective(props: {
+    workspaceId: string;
+    scopeId: string;
+  }): Promise<ResearchThread[]> {
     return this.database.orm
       .select()
       .from(researchThreadTable)
       .where(
         and(
-          eq(researchThreadTable.ownerUserId, ownerUserId),
-          eq(researchThreadTable.scopeId, scopeId),
+          eq(researchThreadTable.workspaceId, props.workspaceId),
+          eq(researchThreadTable.scopeId, props.scopeId),
           notExists(this.missionTasksOfThread()),
         ),
       )
@@ -124,7 +130,7 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
   }
 
   async setStatus(props: {
-    ownerUserId: string;
+    workspaceId: string;
     threadId: string;
     status: ThreadStatus;
     now: Date;
@@ -139,7 +145,7 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
       .where(
         and(
           eq(researchThreadTable.id, props.threadId),
-          eq(researchThreadTable.ownerUserId, props.ownerUserId),
+          eq(researchThreadTable.workspaceId, props.workspaceId),
         ),
       )
       .returning();

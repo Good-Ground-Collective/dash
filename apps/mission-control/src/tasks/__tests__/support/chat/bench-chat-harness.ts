@@ -11,6 +11,7 @@ import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-imag
 import { TranscriptLines } from '#src/tasks/__tests__/support/chat/transcript-lines.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const benchChatHarnessPropsSchema = z.object({
   harness: z.custom<BenchTasksHarness>(),
@@ -81,6 +82,7 @@ export class BenchChatHarness {
     const sha256 = TaskImageFixtures.sha256(props.body);
     const result = await this.harness.images.owned.upload({
       ownerUserId: this.harness.ownerUserId,
+      workspaceId: foundingWorkspaceId,
       taskId: props.taskId,
       sha256,
       body: props.body,

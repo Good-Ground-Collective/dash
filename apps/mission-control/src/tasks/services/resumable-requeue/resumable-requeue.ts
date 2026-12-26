@@ -37,7 +37,7 @@ export class WaitingResumableRequeue implements ResumableRequeue {
       (await this.messages.pending(task.id)).length > 0;
     return due
       ? this.chatTasks.resume({
-          ownerUserId: task.ownerUserId,
+          workspaceId: task.workspaceId,
           taskId: task.id,
         })
       : null;

@@ -139,6 +139,7 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
                   .where(
                     and(
                       eq(taskTable.id, taskId),
+                      eq(taskTable.workspaceId, workspaceId),
                       isNotNull(taskTable.sessionId),
                     ),
                   ),

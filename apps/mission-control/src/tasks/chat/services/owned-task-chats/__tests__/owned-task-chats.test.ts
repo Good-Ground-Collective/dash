@@ -8,6 +8,7 @@ import {
   TaskNotChatError,
   TaskNotFoundError,
 } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {
@@ -19,6 +20,8 @@ afterEach(() => {
 });
 
 const ada = taskIds.ada;
+const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
+const asGrace = { ...asAda, ownerUserId: taskIds.grace };
 
 describe('StoredOwnedTaskChats messages', () => {
   it('adds the owner’s line to the transcript, keeps a message for the bench and tells the owner', async () => {
@@ -66,7 +69,7 @@ describe('StoredOwnedTaskChats messages', () => {
 
     await expect(
       services.chats.send({
-        ownerUserId: taskIds.grace,
+        ...asGrace,
         taskId: task.id,
         text: 'Hi',
         imageIds: [],
@@ -86,6 +89,31 @@ describe('StoredOwnedTaskChats messages', () => {
     await expect(services.said(task.id, 'Hi')).rejects.toThrow(
       TaskAlreadyEndedError,
     );
+    expect(await services.world.chatMessages.pending(task.id)).toEqual([]);
+  });
+});
+
+describe('StoredOwnedTaskChats in another workspace', () => {
+  it('finds neither the chat to say to nor its transcript', async () => {
+    const { task } = await services.chatClaimed();
+    const asked = {
+      ...asAda,
+      workspaceId: taskIds.otherWorkspace,
+      taskId: task.id,
+    };
+
+    await expect(
+      services.chats.send({
+        ...asked,
+        text: 'Hi',
+        imageIds: [],
+        sendNow: false,
+      }),
+    ).rejects.toThrow(TaskNotFoundError);
+    await expect(
+      services.chats.transcript({ ...asked, afterSeq: 0, limit: 10 }),
+    ).rejects.toThrow(TaskNotFoundError);
+    await expect(services.chats.view(asked)).rejects.toThrow(TaskNotFoundError);
     expect(await services.world.chatMessages.pending(task.id)).toEqual([]);
   });
 });
@@ -175,7 +203,7 @@ describe('StoredOwnedTaskChats reads', () => {
     await services.said(task.id, 'Two');
 
     const page = await services.chats.transcript({
-      ownerUserId: ada,
+      ...asAda,
       taskId: task.id,
       afterSeq: 1,
       limit: 10,
@@ -184,7 +212,7 @@ describe('StoredOwnedTaskChats reads', () => {
     expect(page.map((entry) => entry.text)).toEqual(['Two']);
     await expect(
       services.chats.transcript({
-        ownerUserId: taskIds.grace,
+        ...asGrace,
         taskId: task.id,
         afterSeq: 0,
         limit: 10,
@@ -214,7 +242,7 @@ describe('StoredOwnedTaskChats reads', () => {
     );
 
     const view = await services.chats.view({
-      ownerUserId: ada,
+      ...asAda,
       taskId: task.id,
     });
 

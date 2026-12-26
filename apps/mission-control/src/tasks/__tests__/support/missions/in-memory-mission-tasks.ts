@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
+import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import type {
@@ -10,35 +11,50 @@ import type {
 } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 
 const inMemoryMissionTasksPropsSchema = z.object({
-  world: z.custom<Pick<InMemoryTaskWorld, 'threads' | 'tasks'>>(),
+  world:
+    z.custom<
+      Pick<
+        InMemoryTaskWorld,
+        'threads' | 'tasks' | 'missionRunControls' | 'benchWorkspaceOf'
+      >
+    >(),
 });
 
 /**
- * Missions over the in-memory tasks. A start keeps one unended mission per owner and objective; the
- * latest mission is the unended one, else the one that ended last, ties going to the later queued.
+ * Missions over the in-memory tasks. A start keeps one unended mission per owner and objective
+ * across workspaces; the latest mission is the unended one, else the one that ended last, ties
+ * going to the later queued.
  */
 export class InMemoryMissionTasks implements MissionTaskRepository {
-  private readonly world: Pick<InMemoryTaskWorld, 'threads' | 'tasks'>;
+  private readonly world: Pick<
+    InMemoryTaskWorld,
+    'threads' | 'tasks' | 'missionRunControls' | 'benchWorkspaceOf'
+  >;
 
   constructor(props: z.input<typeof inMemoryMissionTasksPropsSchema>) {
     this.world = inMemoryMissionTasksPropsSchema.parse(props).world;
   }
 
   async start(mission: NewMission): Promise<MissionTaskStart> {
-    const { threads, tasks } = this.world;
-    const { ownerUserId, mission: asked } = mission.task;
-    for (const thread of await threads.list(ownerUserId)) {
-      const open = (await tasks.listForThread(thread.id)).find(
-        (task) =>
-          task.mission?.objectiveId === asked.objectiveId && this.isOpen(task),
-      );
-      if (open !== undefined) {
-        return {
-          kind: 'already_running',
-          threadId: thread.id,
-          taskId: open.id,
-        };
-      }
+    const { threads, tasks, missionRunControls } = this.world;
+    const { ownerUserId, workspaceId, benchId } = mission.task;
+    if (
+      benchId !== null &&
+      this.world.benchWorkspaceOf(benchId) !== workspaceId
+    ) {
+      throw new TaskOwnershipError({ subject: 'bench' });
+    }
+
+    const open = await missionRunControls.openForObjective({
+      ownerUserId,
+      objectiveId: mission.task.mission.objectiveId,
+    });
+    if (open !== null) {
+      return {
+        kind: 'already_running',
+        threadId: open.threadId,
+        taskId: open.id,
+      };
     }
 
     const thread = await threads.insert(mission);
@@ -47,15 +63,18 @@ export class InMemoryMissionTasks implements MissionTaskRepository {
   }
 
   async latestForObjective(props: {
+    workspaceId: string;
     ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
     const { threads, tasks } = this.world;
     const missions: Task[] = [];
-    for (const thread of await threads.list(props.ownerUserId)) {
+    for (const thread of await threads.list(props)) {
       missions.push(
         ...(await tasks.listForThread(thread.id)).filter(
-          (task) => task.mission?.objectiveId === props.objectiveId,
+          (task) =>
+            task.ownerUserId === props.ownerUserId &&
+            task.mission?.objectiveId === props.objectiveId,
         ),
       );
     }

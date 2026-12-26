@@ -1,26 +1,25 @@
 import { z } from 'zod';
 
-import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
 import { ObjectiveHolding } from '#src/objectives/definitions/objective-holding/objective-holding.ts';
 import type {
   ConnectionPlacements,
   ObjectiveRecordReader,
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
+import type { MissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import type { MissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 
 const storedMissionDoneSweepPropsSchema = z.object({
   missions: z.custom<Pick<MissionRunControlRepository, 'allOpen'>>(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'placementsFor'>>(),
-  stops: z.custom<MissionTaskStops>(),
+  stops: z.custom<Pick<MissionRunControls, 'stopOpenMission'>>(),
 });
 
 export interface MissionDoneSweep {
   /**
    * Stops every open mission whose objective was closed or done in its tracker, and answers how
-   * many it newly asked to stop. A mission is judged by the objectives of its bench's workspace.
-   * One whose objective is no longer synced there is left alone, as is one whose bench was
-   * removed, which the task sweep ends.
+   * many it newly asked to stop. A mission is judged by the objectives of its own workspace, and
+   * one whose objective is no longer synced there is left alone.
    */
   run(): Promise<number>;
 }
@@ -28,7 +27,7 @@ export interface MissionDoneSweep {
 export class StoredMissionDoneSweep implements MissionDoneSweep {
   private readonly missions: Pick<MissionRunControlRepository, 'allOpen'>;
   private readonly objectives: Pick<ObjectiveRecordReader, 'placementsFor'>;
-  private readonly stops: MissionTaskStops;
+  private readonly stops: Pick<MissionRunControls, 'stopOpenMission'>;
 
   constructor(props: z.input<typeof storedMissionDoneSweepPropsSchema>) {
     const parsed = storedMissionDoneSweepPropsSchema.parse(props);
@@ -45,12 +44,7 @@ export class StoredMissionDoneSweep implements MissionDoneSweep {
 
     let stopped = 0;
     for (const [workspaceId, missions] of byWorkspace) {
-      if (workspaceId !== null) {
-        stopped += await this.stopFinished(
-          workspaceId,
-          missions.map(({ task }) => task),
-        );
-      }
+      stopped += await this.stopFinished(workspaceId, missions);
     }
     return stopped;
   }
@@ -62,18 +56,18 @@ export class StoredMissionDoneSweep implements MissionDoneSweep {
     const connections = await this.objectives.placementsFor({ workspaceId });
 
     let stopped = 0;
-    for (const { ownerUserId, mission, stopRequestedAt } of missions) {
+    for (const task of missions) {
       if (
-        mission === null ||
-        !StoredMissionDoneSweep.isFinished(connections, mission.objectiveId)
+        task.mission === null ||
+        !StoredMissionDoneSweep.isFinished(
+          connections,
+          task.mission.objectiveId,
+        )
       ) {
         continue;
       }
-      const asked = await this.stops.stopForObjective({
-        userId: ownerUserId,
-        objectiveId: mission.objectiveId,
-      });
-      stopped += asked !== null && stopRequestedAt === null ? 1 : 0;
+      const asked = await this.stops.stopOpenMission(task);
+      stopped += asked !== null && task.stopRequestedAt === null ? 1 : 0;
     }
     return stopped;
   }

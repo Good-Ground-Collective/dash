@@ -6,7 +6,6 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
 import { CombinedTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { deskBench } = taskIds;
 
@@ -33,7 +32,6 @@ describe('CombinedTaskViewFactsLookup', () => {
     };
     const read = () =>
       factsLookup.of({
-        workspaceId: foundingWorkspaceId,
         tasks: [own, queued, running, null],
       });
 

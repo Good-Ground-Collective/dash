@@ -15,6 +15,7 @@ import {
   TaskImagesUnavailableError,
 } from '#src/tasks/images/errors.ts';
 import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {
@@ -93,6 +94,7 @@ describe('StoredOwnedTaskImages refusals', () => {
 
     const result = await services.images.owned.upload({
       ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
       taskId: chat.id,
       sha256: TaskImageFixtures.sha256(await TaskImageFixtures.png(9)),
       body: png,
@@ -131,6 +133,7 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
     await expect(
       services.images.owned.upload({
         ownerUserId: taskIds.grace,
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         sha256: TaskImageFixtures.sha256(png),
         body: png,
@@ -169,6 +172,7 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
     await expect(
       unconfigured.owned.upload({
         ownerUserId: ada,
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         sha256: TaskImageFixtures.sha256(png),
         body: png,

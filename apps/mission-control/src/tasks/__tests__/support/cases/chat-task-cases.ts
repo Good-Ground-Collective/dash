@@ -9,6 +9,7 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What the task rows do for a chat: its slot, its way back from `resumable`, its interrupt, and its close. */
 export class ChatTaskCases {
@@ -72,7 +73,7 @@ export class ChatTaskCases {
   private static resumesOnlyAResumableChatOfTheOwner(
     world: () => TaskWorld,
   ): void {
-    it('queues the resumable chat of its owner again, keeping its session, and nothing else', async () => {
+    it('queues the resumable chat of its workspace again, keeping its session, and nothing else', async () => {
       const chat = await ChatTaskCases.resumableChat(world());
       const research = await TaskQueueing.claimed(world(), {
         now: TaskFixtures.after(2),
@@ -80,19 +81,19 @@ export class ChatTaskCases {
 
       expect(
         await world().chatTasks.resume({
-          ownerUserId: taskIds.grace,
+          workspaceId: taskIds.otherWorkspace,
           taskId: chat.id,
         }),
       ).toBeNull();
       expect(
         await world().chatTasks.resume({
-          ownerUserId: taskIds.ada,
+          workspaceId: foundingWorkspaceId,
           taskId: research.id,
         }),
       ).toBeNull();
 
       const queued = await world().chatTasks.resume({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
       });
       expect(queued).toMatchObject({
@@ -117,12 +118,12 @@ export class ChatTaskCases {
         kind: 'chat',
       });
       const claimId = TaskQueueing.claimIdOf(chat);
-      const asked = { ownerUserId: taskIds.ada, taskId: chat.id };
+      const asked = { workspaceId: foundingWorkspaceId, taskId: chat.id };
 
       expect(
         await world().chatTasks.requestInterrupt({
           ...asked,
-          ownerUserId: taskIds.grace,
+          workspaceId: taskIds.otherWorkspace,
           now: TaskFixtures.after(2),
         }),
       ).toBeNull();
@@ -156,7 +157,7 @@ export class ChatTaskCases {
       for (const task of [research, queued]) {
         expect(
           await world().chatTasks.requestInterrupt({
-            ownerUserId: taskIds.ada,
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             now: TaskFixtures.after(2),
           }),
@@ -305,7 +306,7 @@ export class ChatTaskCases {
       const chat = await ChatTaskCases.resumableChat(world());
 
       const cancelled = await world().tasks.cancelQueued({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         now: TaskFixtures.after(20),
       });

@@ -54,6 +54,21 @@ export class ArtifactLibraryTaskCases {
 
       expect(elsewhere).toEqual([]);
     });
+
+    it('brings nothing for the id of another workspace’s task that shares a session', async () => {
+      const tasks = await ArtifactLibraryTaskCases.tasks(database());
+      await ArtifactLibraryTaskCases.accepted(database(), 1, {
+        artifactId: ArtifactFixtures.ARTIFACT_ID,
+        sessionId: 'session-1',
+      });
+
+      const narrowed = await ArtifactLibraryTaskCases.idsIn(database(), {
+        workspaceId: foundingWorkspaceId,
+        taskId: tasks.elsewhere,
+      });
+
+      expect(narrowed).toEqual([]);
+    });
   }
 
   private static async idsIn(
@@ -76,21 +91,20 @@ export class ArtifactLibraryTaskCases {
     await database.artifacts.markAccepted({ versionId });
   }
 
-  /** The person's chat that has a session, a colleague's chat on another, and the person's chat that has none yet. */
-  private static async tasks(
-    database: ArtifactsDatabase,
-  ): Promise<{ mine: string; colleagues: string; bare: string }> {
+  /** The person's chat that has a session, a colleague's chat on another, the person's chat that has none yet, and their chat in another workspace under the first session. */
+  private static async tasks(database: ArtifactsDatabase): Promise<{
+    mine: string;
+    colleagues: string;
+    bare: string;
+    elsewhere: string;
+  }> {
     const { orm } = database.database;
-    const threads = await orm
-      .insert(researchThreadTable)
-      .values([
-        { ownerUserId: own, title: 'Mine' },
-        { ownerUserId: colleague, title: 'Theirs' },
-      ])
-      .returning({ id: researchThreadTable.id });
-    const [mineThread, colleagueThread] = threads.map(({ id }) => id);
+    const workspaceId = foundingWorkspaceId;
+    const [mineThread, colleagueThread, otherThread] =
+      await ArtifactLibraryTaskCases.threads(database);
 
     const chat = {
+      workspaceId,
       origin: 'new',
       benchName: 'desk',
       kind: 'chat',
@@ -112,14 +126,40 @@ export class ArtifactLibraryTaskCases {
           sessionId: 'session-2',
         },
         { ...chat, threadId: mineThread ?? '', ownerUserId: own },
+        {
+          ...chat,
+          workspaceId: otherArtifactWorkspaceId,
+          threadId: otherThread ?? '',
+          ownerUserId: own,
+          sessionId: 'session-1',
+        },
       ])
       .returning({ id: taskTable.id });
 
-    const [mine, colleagues, bare] = rows.map(({ id }) => id);
+    const [mine, colleagues, bare, elsewhere] = rows.map(({ id }) => id);
     return {
       mine: mine ?? '',
       colleagues: colleagues ?? '',
       bare: bare ?? '',
+      elsewhere: elsewhere ?? '',
     };
+  }
+
+  /** The ids of the person's thread, a colleague's and the person's thread in another workspace. */
+  private static async threads(database: ArtifactsDatabase): Promise<string[]> {
+    const workspaceId = foundingWorkspaceId;
+    const threads = await database.database.orm
+      .insert(researchThreadTable)
+      .values([
+        { workspaceId, ownerUserId: own, title: 'Mine' },
+        { workspaceId, ownerUserId: colleague, title: 'Theirs' },
+        {
+          workspaceId: otherArtifactWorkspaceId,
+          ownerUserId: own,
+          title: 'Elsewhere',
+        },
+      ])
+      .returning({ id: researchThreadTable.id });
+    return threads.map(({ id }) => id);
   }
 }

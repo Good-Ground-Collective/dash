@@ -35,6 +35,7 @@ export class MissionLapseCases {
     MissionLapseCases.pauses(world);
     MissionLapseCases.spares(world);
     MissionLapseCases.exempts(world);
+    MissionLapseCases.listsOpenOnes(world);
   }
 
   private static releases(world: () => TaskWorld): void {
@@ -72,12 +73,13 @@ export class MissionLapseCases {
           const { task } = await LapsedMissions.lapsing(world());
           if (request === 'stop') {
             await world().missionRunControls.requestStop({
+              workspaceId: foundingWorkspaceId,
               taskId: task.id,
               now: LapsedMissions.at(3),
             });
           } else {
             await world().tasks.requestCancel({
-              ownerUserId: taskIds.ada,
+              workspaceId: foundingWorkspaceId,
               taskId: task.id,
               now: LapsedMissions.at(3),
             });
@@ -99,6 +101,7 @@ export class MissionLapseCases {
       it('pauses it when a pause its bench never took waits', async () => {
         const { task } = await LapsedMissions.lapsing(world());
         await world().missionRunControls.pause({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: LapsedMissions.at(3),
         });
@@ -170,18 +173,38 @@ export class MissionLapseCases {
         ).toEqual([]);
       });
     });
+  }
 
+  private static listsOpenOnes(world: () => TaskWorld): void {
     describe('open missions', () => {
+      it('keeps the workspace of a mission whose bench was removed', async () => {
+        const { task } = await LapsedMissions.lapsing(world());
+        await world().removeBench(taskIds.deskBench);
+
+        const open = await world().missionRunControls.allOpen();
+
+        expect(
+          open.map(({ id, benchId, workspaceId }) => ({
+            id,
+            benchId,
+            workspaceId,
+          })),
+        ).toEqual([
+          { id: task.id, benchId: null, workspaceId: foundingWorkspaceId },
+        ]);
+      });
+
       it('lists unended missions only', async () => {
         const { task } = await LapsedMissions.lapsing(world());
         await TaskQueueing.queue(world(), { kind: 'chat' });
 
         const open = await world().missionRunControls.allOpen();
         expect(
-          open.map((mission) => [mission.task.id, mission.workspaceId]),
+          open.map((mission) => [mission.id, mission.workspaceId]),
         ).toEqual([[task.id, foundingWorkspaceId]]);
 
         await world().missionRunControls.requestStop({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: LapsedMissions.at(3),
         });

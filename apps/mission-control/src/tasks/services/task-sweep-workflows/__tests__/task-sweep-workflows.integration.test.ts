@@ -9,8 +9,8 @@ import {
 } from 'vitest';
 
 import { TaskSweepOnDbos } from '#src/tasks/__tests__/support/services/task-sweep-on-dbos.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const sweep = new TaskSweepOnDbos({
@@ -43,12 +43,15 @@ describe.skipIf(databaseUrl === null)('The task sweep on DBOS', () => {
 
     await sweep.tick(new Date(startedAt.getTime() + 180_000));
 
-    expect(await sweep.database.tasks.find(taskIds.ada, task.id)).toMatchObject(
-      {
-        state: 'failed',
-        failureReason: 'bench_lost',
-      },
-    );
+    expect(
+      await sweep.database.tasks.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: task.id,
+      }),
+    ).toMatchObject({
+      state: 'failed',
+      failureReason: 'bench_lost',
+    });
     expect(sweep.heard.endings).toEqual([{ taskId: task.id, state: 'failed' }]);
   }, 30_000);
 });

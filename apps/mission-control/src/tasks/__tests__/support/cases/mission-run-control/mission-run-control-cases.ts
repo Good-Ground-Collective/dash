@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MissionRunFixtures } from '#src/tasks/__tests__/support/cases/mission-run-control/mission-run-fixtures.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What a repository keeps of a mission's controls, in each state and under each claim. */
 export class MissionRunControlCases {
@@ -21,6 +22,7 @@ export class MissionRunControlCases {
         const claimId = await MissionRunFixtures.claim(world(), task);
         const controls = world().missionRunControls;
         const asked = await controls.pause({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
@@ -55,12 +57,14 @@ export class MissionRunControlCases {
           now: MissionRunFixtures.at(3),
         };
         await controls.pause({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
         await controls.take(read);
 
         const asked = await controls.resume({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(4),
         });
@@ -85,10 +89,12 @@ export class MissionRunControlCases {
         const claimId = await MissionRunFixtures.claim(world(), task);
         const controls = world().missionRunControls;
         await controls.pause({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
         await controls.resume({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(3),
         });
@@ -107,6 +113,7 @@ export class MissionRunControlCases {
         await MissionRunFixtures.claim(world(), task);
         const controls = world().missionRunControls;
         await controls.pause({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
@@ -129,13 +136,21 @@ export class MissionRunControlCases {
         const controls = world().missionRunControls;
 
         await expect(
-          controls.pause({ taskId: task.id, now: MissionRunFixtures.at(2) }),
+          controls.pause({
+            workspaceId: foundingWorkspaceId,
+            taskId: task.id,
+            now: MissionRunFixtures.at(2),
+          }),
         ).resolves.toMatchObject({
           pausedAt: MissionRunFixtures.at(2),
           pauseRequestedAt: null,
         });
         await expect(
-          controls.resume({ taskId: task.id, now: MissionRunFixtures.at(3) }),
+          controls.resume({
+            workspaceId: foundingWorkspaceId,
+            taskId: task.id,
+            now: MissionRunFixtures.at(3),
+          }),
         ).resolves.toMatchObject({ pausedAt: null, resumeRequestedAt: null });
       });
 
@@ -161,11 +176,15 @@ export class MissionRunControlCases {
       it('leaves an ended mission as it is', async () => {
         const task = await MissionRunFixtures.queued(world());
         await world().tasks.cancelQueued({
-          ownerUserId: taskIds.ada,
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(1),
         });
-        const request = { taskId: task.id, now: MissionRunFixtures.at(2) };
+        const request = {
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+          now: MissionRunFixtures.at(2),
+        };
 
         const controls = world().missionRunControls;
         await expect(controls.pause(request)).resolves.toBeNull();
@@ -187,11 +206,13 @@ export class MissionRunControlCases {
           now: MissionRunFixtures.at(5),
         };
         await controls.pause({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
 
         await controls.requestStop({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(3),
         });
@@ -211,10 +232,15 @@ export class MissionRunControlCases {
         await MissionRunFixtures.claim(world(), task);
         const controls = world().missionRunControls;
         await controls.requestStop({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
-        const request = { taskId: task.id, now: MissionRunFixtures.at(3) };
+        const request = {
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+          now: MissionRunFixtures.at(3),
+        };
 
         await expect(controls.pause(request)).resolves.toBeNull();
         await expect(controls.resume(request)).resolves.toBeNull();

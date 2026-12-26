@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let harness: TasksHarness;
 let deskId: string;
@@ -217,7 +218,7 @@ describe('GET …/messages take', () => {
     const { task, claimId } = await bench.chat.claimed({ bench: desk });
     const call = { bench: desk, taskId: task.id, claimId };
     await bench.world.chatTasks.requestInterrupt({
-      ownerUserId: bench.ownerUserId,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       now: new Date(),
     });

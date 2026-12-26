@@ -11,6 +11,7 @@ import { OwnershipCases } from '#src/tasks/__tests__/support/cases/ownership-cas
 import { BenchLimitCases } from '#src/tasks/__tests__/support/cases/bench-limit-cases.ts';
 import { SweepCases } from '#src/tasks/__tests__/support/cases/sweep-cases.ts';
 import { TaskCases } from '#src/tasks/__tests__/support/cases/task-cases.ts';
+import { WorkspaceCases } from '#src/tasks/__tests__/support/cases/workspaces/workspace-cases.ts';
 import {
   taskIds,
   TaskFixtures,
@@ -31,6 +32,7 @@ TaskWorlds.behaves({
     BenchLimitCases.define(world);
     TaskCases.define(world);
     OwnershipCases.define(world);
+    WorkspaceCases.define(world);
   },
   databaseCases: (database) => {
     AgentTaskCases.define(database);

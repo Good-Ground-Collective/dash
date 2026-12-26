@@ -31,7 +31,7 @@ const taskChatRoutesPropsSchema = z.object({
 });
 
 /**
- * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, and interrupt it. Every route is scoped to the person, so a task that is not theirs answers 404, and a message or interrupt for a chat that ended answers 409. A message naming more than 4 images, or one the person did not upload for the chat, answers 422. Reading a chat answers 409 for a person with no active workspace; interrupting one still works, and names no agent.
+ * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, and interrupt it. Every route is scoped to the person and their active workspace, so a task that is not theirs there answers 404, a person with no active workspace gets 409, and a message or interrupt for a chat that ended answers 409. Interrupting a chat is scoped to the person alone, so they can always stop their own work. A message naming more than 4 images, or one the person did not upload for the chat, answers 422.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
@@ -67,18 +67,14 @@ export class TaskChatRoutes {
         },
       },
       async (request) => {
-        const { ownerUserId, workspaceId } = await this.member.of(request);
         const chat = await this.chats.view({
-          ownerUserId,
+          ...(await this.member.of(request)),
           taskId: request.params.taskId,
         });
         return TaskPresenter.chatTask({
           ...chat,
           imagesAvailable: this.images.available,
-          facts: await this.factsLookup.of({
-            workspaceId,
-            tasks: [chat.task],
-          }),
+          facts: await this.factsLookup.of({ tasks: [chat.task] }),
         });
       },
     );
@@ -95,7 +91,7 @@ export class TaskChatRoutes {
       async (request) => {
         const { afterSeq, limit } = request.query;
         const entries = await this.chats.transcript({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.member.of(request)),
           taskId: request.params.taskId,
           afterSeq,
           limit,
@@ -122,7 +118,7 @@ export class TaskChatRoutes {
       },
       async (request, reply) => {
         const entry = await this.chats.send({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.member.of(request)),
           taskId: request.params.taskId,
           ...request.body,
         });
@@ -144,10 +140,9 @@ export class TaskChatRoutes {
           ownerUserId: await this.owner.of(request),
           taskId: request.params.taskId,
         });
-        const workspaceId = await this.member.workspaceOf(request);
         return TaskPresenter.task(
           task,
-          await this.factsLookup.of({ workspaceId, tasks: [task] }),
+          await this.factsLookup.of({ tasks: [task] }),
         );
       },
     );

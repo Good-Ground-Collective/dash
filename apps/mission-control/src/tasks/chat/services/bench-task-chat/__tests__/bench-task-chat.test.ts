@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {
@@ -84,6 +85,7 @@ describe('FencedBenchTaskChat mission controls', () => {
       const { task, claimId } = await services.missionClaimed();
       const claim = { benchId, taskId: task.id, claimId, take };
       await services.world.missionRunControls.pause({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         now: new Date(),
       });
@@ -98,7 +100,11 @@ describe('FencedBenchTaskChat mission controls', () => {
   it('announces a served resume once and a served stop not at all', async () => {
     const { task, claimId } = await services.missionClaimed();
     const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
-    const request = { taskId: task.id, now: new Date() };
+    const request = {
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+      now: new Date(),
+    };
     const controls = services.world.missionRunControls;
     await controls.pause(request);
     await services.benchChat.serve(claim);
@@ -130,6 +136,7 @@ describe('FencedBenchTaskChat transcript', () => {
       (
         await services.chats.transcript({
           ownerUserId: taskIds.ada,
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           afterSeq: 0,
           limit: 10,

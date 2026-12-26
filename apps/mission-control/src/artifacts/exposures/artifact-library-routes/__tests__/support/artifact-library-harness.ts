@@ -33,6 +33,7 @@ const artifactLibraryHarnessPropsSchema = z.object({
 
 /** A task of Ada's, and the agent session that task's chat runs. */
 export const chatTaskId = '20000000-0000-4000-8000-000000000001';
+export const elsewhereTaskId = '20000000-0000-4000-8000-000000000002';
 export const chatSessionId = 'session-of-the-chat';
 
 /** A JSON answer from Mission Control. */
@@ -152,9 +153,9 @@ export class ArtifactLibraryHarness {
               [artifactPrincipals.first]: ada,
               [artifactPrincipals.second]: grace,
             },
-            taskSessions: {
-              [chatTaskId]: chatSessionId,
-            },
+            ...ArtifactLibraryHarness.chats(
+              z.string().parse(graceWorkspace?.id),
+            ),
           }),
           store: null,
           origin: 'https://artifacts.test',
@@ -170,5 +171,16 @@ export class ArtifactLibraryHarness {
       adaId: ada,
       otherWorkspaceId: z.string().parse(graceWorkspace?.id),
     });
+  }
+
+  /** The chat the library can be narrowed to, and one in another workspace that shares its agent session. */
+  private static chats(otherWorkspaceId: string) {
+    return {
+      taskSessions: {
+        [chatTaskId]: chatSessionId,
+        [elsewhereTaskId]: chatSessionId,
+      },
+      taskWorkspaces: { [elsewhereTaskId]: otherWorkspaceId },
+    };
   }
 }

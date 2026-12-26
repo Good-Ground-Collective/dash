@@ -4,6 +4,7 @@ import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let started: MissionStartHarness;
 
@@ -235,5 +236,56 @@ describe('mission control refusals', () => {
         objectiveId: taskObjectives.githubEpic,
       }),
     ).resolves.toBeNull();
+  });
+});
+
+/** The ways an owner's session stops naming the mission's workspace. */
+class OwnerElsewhere {
+  static async leaves(): Promise<void> {
+    started.harness.accounts.workspaces.removeMember({
+      userId: started.harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+    });
+  }
+
+  static async switches(): Promise<void> {
+    const { accounts, cookie } = started.harness;
+    const workspace = await accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: started.harness.ownerId(),
+    });
+    await accounts.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId: workspace.id,
+    });
+  }
+}
+
+describe.each([
+  { owner: 'has left the workspace', go: OwnerElsewhere.leaves, refusal: 409 },
+  {
+    owner: 'has switched to another workspace',
+    go: OwnerElsewhere.switches,
+    refusal: 404,
+  },
+])('mission controls for an owner who $owner', ({ go, refusal }) => {
+  it('refuse a pause and a resume, and still stop', async () => {
+    const taskId = await ControlledMission.start();
+    await go();
+
+    for (const name of ['pause', 'resume'] as const) {
+      expect((await ControlledMission.control(name, taskId)).statusCode).toBe(
+        refusal,
+      );
+    }
+    expect(await ControlledMission.stored(taskId)).toMatchObject({
+      state: 'queued',
+      pausedAt: null,
+    });
+
+    expect((await ControlledMission.control('stop', taskId)).statusCode).toBe(
+      202,
+    );
+    expect((await ControlledMission.stored(taskId)).state).toBe('cancelled');
   });
 });

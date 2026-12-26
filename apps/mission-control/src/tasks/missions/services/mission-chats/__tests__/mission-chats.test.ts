@@ -12,7 +12,6 @@ import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/m
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const agentId = '00000000-0000-4000-8000-0000000000a3';
-const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 const asked = {
   ownerUserId: taskIds.ada,
   workspaceId: foundingWorkspaceId,
@@ -51,7 +50,7 @@ class Missions {
 
   static async end(taskId: string, seconds: number): Promise<void> {
     await world.tasks.cancelQueued({
-      ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       taskId,
       now: TaskFixtures.after(seconds),
     });
@@ -77,21 +76,22 @@ describe('StoredMissionChats', () => {
     });
   });
 
-  it('leaves an agent of another workspace unnamed', async () => {
+  it('finds no mission for the same person in another workspace', async () => {
     await Missions.start({ agentId });
 
     await expect(
-      chats.forObjective({ ...asked, workspaceId: otherWorkspaceId }),
-    ).resolves.toMatchObject({
-      agentId,
-      agentName: null,
-    });
+      chats.forObjective({ ...asked, workspaceId: taskIds.otherWorkspace }),
+    ).resolves.toBeNull();
   });
 
   it('answers when the open mission was paused and asked to stop', async () => {
     const { taskId } = await Missions.start();
     const now = TaskFixtures.after(5);
-    await world.missionRunControls.pause({ taskId, now });
+    await world.missionRunControls.pause({
+      workspaceId: foundingWorkspaceId,
+      taskId,
+      now,
+    });
 
     await expect(chats.forObjective(asked)).resolves.toMatchObject({
       agentId: null,
@@ -99,7 +99,11 @@ describe('StoredMissionChats', () => {
       pausedAt: now.toISOString(),
     });
 
-    await world.missionRunControls.requestStop({ taskId, now });
+    await world.missionRunControls.requestStop({
+      workspaceId: foundingWorkspaceId,
+      taskId,
+      now,
+    });
 
     await expect(chats.forObjective(asked)).resolves.toMatchObject({
       stopRequestedAt: now.toISOString(),

@@ -87,7 +87,7 @@ describe('OwnedTaskQueue another person’s records', () => {
     ).rejects.toThrow(ThreadNotFoundError);
     await expect(
       services.queue.markAnswered({
-        ownerUserId: grace.ownerUserId,
+        ...grace,
         threadId: task.threadId,
       }),
     ).rejects.toThrow(ThreadNotFoundError);
@@ -134,7 +134,7 @@ describe('OwnedTaskQueue follow-ups', () => {
   it('follows up the latest done task and reopens an answered thread', async () => {
     const done = await services.ended({ outcome: 'done' });
     await services.queue.markAnswered({
-      ownerUserId: ada,
+      ...asAda,
       threadId: done.threadId,
     });
 
@@ -150,9 +150,9 @@ describe('OwnedTaskQueue follow-ups', () => {
       parentTaskId: done.id,
       question: 'And for short ones?',
     });
-    expect(await services.world.threads.find(ada, done.threadId)).toMatchObject(
-      { status: 'open', answeredAt: null },
-    );
+    expect(
+      await services.world.threads.find({ ...asAda, threadId: done.threadId }),
+    ).toMatchObject({ status: 'open', answeredAt: null });
   });
 });
 
@@ -234,7 +234,7 @@ describe('OwnedTaskQueue announcements', () => {
 
     await services.queue.cancel({ ownerUserId: ada, taskId: task.id });
     await services.queue.markAnswered({
-      ownerUserId: ada,
+      ...asAda,
       threadId: thread.id,
     });
 
@@ -283,7 +283,7 @@ describe('OwnedTaskQueue linked research', () => {
     await expect(
       services.queue.create({
         ownerUserId: taskIds.grace,
-        workspaceId: taskIds.graceWorkspace,
+        workspaceId: taskIds.otherWorkspace,
         question,
         benchId: taskIds.graceBench,
         objectiveId: taskObjectives.githubEpic,

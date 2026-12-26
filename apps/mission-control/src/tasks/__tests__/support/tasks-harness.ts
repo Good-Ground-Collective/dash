@@ -267,7 +267,7 @@ export class TasksHarness {
 
   /** The owner's stored task, as the database holds it. */
   async storedTask(taskId: string): Promise<Task | null> {
-    return this.world.tasks.find(this.ownerId(), taskId);
+    return this.world.tasks.find({ workspaceId: foundingWorkspaceId, taskId });
   }
 
   eventsOf(type: string): LiveEvent[] {

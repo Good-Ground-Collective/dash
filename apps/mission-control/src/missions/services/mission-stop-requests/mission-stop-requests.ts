@@ -27,14 +27,23 @@ const storedMissionStopRequestsPropsSchema = z.object({
 
 export interface MissionStopRequests {
   /**
-   * Stops the person's open mission task for the objective when there is one, and answers with that
-   * task's id. An epic shown its initiative's mission stops that initiative's task the same way, so
-   * the whole initiative mission stops. Otherwise queues an `agent.stop` for the session of the
-   * person's latest mission over the workspace's objective `objectiveId`, addressed to the key that
-   * reported it, and answers it; while one is pending for that key and session, answers that one
-   * and queues nothing. Throws `ObjectiveNotFoundError` for an objective the workspace has not got,
-   * `MissionNotFoundError` when no mission has reported over it, and `MissionCompleteError` when
-   * the mission is complete.
+   * Stops the person's own open mission task for the objective, in whichever workspace it is, and
+   * answers with that task's id, or `null` when they have none. It needs no workspace, so a person
+   * can always stop their own work.
+   */
+  stopOwnTask(props: {
+    userId: string;
+    objectiveId: string;
+  }): Promise<MissionStopRequestResponse | null>;
+
+  /**
+   * For a person with no open mission task on the objective. Queues an `agent.stop` for the
+   * session of the person's latest mission over the workspace's objective `objectiveId`, addressed
+   * to the key that reported it, and answers it; while one is pending for that key and session,
+   * answers that one and queues nothing. An epic shown its initiative's mission stops the person's
+   * open task on that initiative instead, so the whole initiative mission stops. Throws
+   * `ObjectiveNotFoundError` for an objective the workspace has not got, `MissionNotFoundError`
+   * when no mission has reported over it, and `MissionCompleteError` when the mission is complete.
    */
   request(props: {
     userId: string;
@@ -63,14 +72,6 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     workspaceId: string;
     objectiveId: string;
   }): Promise<MissionStopRequestResponse> {
-    const stopped = await this.stopTask({
-      userId: props.userId,
-      objectiveId: props.objectiveId,
-    });
-    if (stopped !== null) {
-      return stopped;
-    }
-
     const kept = await this.missions.latestKept(props);
     if (kept === null) {
       throw new MissionNotFoundError();
@@ -79,7 +80,7 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     const covering =
       coveredBy === null
         ? null
-        : await this.stopTask({
+        : await this.stopOwnTask({
             userId: props.userId,
             objectiveId: coveredBy.id,
           });
@@ -121,8 +122,7 @@ export class StoredMissionStopRequests implements MissionStopRequests {
     };
   }
 
-  /** Stops the open mission task on the objective, or `null` when it has none. */
-  private async stopTask(props: {
+  async stopOwnTask(props: {
     userId: string;
     objectiveId: string;
   }): Promise<MissionStopRequestResponse | null> {
