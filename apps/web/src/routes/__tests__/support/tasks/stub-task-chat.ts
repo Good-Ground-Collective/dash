@@ -50,9 +50,10 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * `task.text-delta`, `says?text=&silent=` stores an agent line, or with `by=` an owner line
  * written by that other person, and publishes
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
- * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload answer 422, `ask?two=`
- * opens a question on the task (a newer second one with `two=1`), `ask?answered=1` closes them, `close?question=&answer=`
- * answers one, `refuse-next` makes the next message answer 409, and
+ * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload
+ * answer 422, `ask?two=` opens a question on the task (a newer second one with `two=1`),
+ * `ask?answered=1` closes them, `close?question=&answer=` answers one, `refuse-next` makes the
+ * next message answer 409, and
  * `received` lists what was taken: message texts and the bodies posted with them, their images
  * and uploads, with `wholeReads`, how often the transcript was read from its start.
  */

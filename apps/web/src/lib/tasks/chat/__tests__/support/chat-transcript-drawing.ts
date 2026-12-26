@@ -3,7 +3,10 @@ import { ChatArtifactItems } from '#lib/tasks/chat/__tests__/support/chat-artifa
 import { ChatArtifactCards } from '#lib/tasks/chat/chat-artifact-cards.ts';
 import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
 
-/** A transcript of three lines, stored a minute apart from 09:01, with cards published and questions asked among them. */
+/**
+ * A transcript of three lines, stored a minute apart from 09:01, with cards published and questions
+ * asked among them.
+ */
 export class ChatTranscriptDrawing {
   static readonly LINES: readonly TranscriptEntry[] = [1, 2, 3].map((seq) => ({
     id: `a0000000-0000-4000-8000-00000000000${String(seq)}`,

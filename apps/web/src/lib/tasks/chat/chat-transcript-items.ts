@@ -13,12 +13,14 @@ export type ChatTranscriptItem =
   | { kind: 'artifact'; key: string; card: ChatArtifactCard }
   | { kind: 'question'; key: string; question: ChatQuestion };
 
-/** The order a chat reads in once its artifacts and questions sit among its lines. */
+/**
+ * The order a chat reads in once its artifacts and questions sit among its lines.
+ */
 export class ChatTranscriptItems {
   /**
-   * `entries` in the order given, each card and question after the last line stored at or before the
-   * time it was published or asked, or ahead of every line when it came before them all. Those that
-   * share a place read oldest first.
+   * `entries` in the order given, each card and question after the last line stored at or before
+   * the time it was published or asked, or ahead of every line when it came before them all. Those
+   * that share a place read oldest first.
    */
   static of(props: {
     entries: readonly TranscriptEntry[];

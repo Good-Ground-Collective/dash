@@ -28,8 +28,8 @@ export class StubChatQuestions {
   }
 
   /**
-   * Takes the `ask` control: opens the layout question, and with `two` the banner question after it,
-   * or with `answered` closes whatever is open. Answers the state the task moves to.
+   * Takes the `ask` control: opens the layout question, and with `two` the banner question after
+   * it, or with `answered` closes whatever is open. Answers the state the task moves to.
    */
   ask(props: { query: URLSearchParams; now: () => string }): string {
     const { query, now } = props;
