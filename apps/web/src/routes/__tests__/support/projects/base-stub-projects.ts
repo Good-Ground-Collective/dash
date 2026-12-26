@@ -29,6 +29,7 @@ export const baseStubProjects: {
   { name: 'objective-mission-initiative', port: 4521 },
   { name: 'objective-mission-start', port: 4374 },
   { name: 'objective-mission-chat', port: 4537 },
+  { name: 'objective-mission-window', port: 4533 },
   { name: 'objective-activity', port: 4413 },
   { name: 'objective-notes', port: 4359 },
   { name: 'objective-tabs', port: 4550 },

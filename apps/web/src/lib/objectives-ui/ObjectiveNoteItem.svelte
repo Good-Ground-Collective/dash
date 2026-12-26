@@ -2,6 +2,7 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { page } from '$app/state';
+  import { ObjectivePageRefresh } from '#lib/objectives/detail/objective-page-refresh.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import type { ObjectiveNoteRow } from '#lib/objectives/notes/objective-note-row.ts';
 
@@ -29,7 +30,7 @@
   const saved: SubmitFunction =
     () =>
     async ({ result, update }) => {
-      await update({ reset: false });
+      await ObjectivePageRefresh.updateThenReload(update, { reset: false });
       if (result.type === 'success' && editor !== undefined)
         editor.open = false;
     };
@@ -118,7 +119,7 @@
         class="confirm"
         method="POST"
         action={ObjectiveTabs.action({ url: page.url, name: 'deleteNote' })}
-        use:enhance
+        use:enhance={ObjectivePageRefresh.submitted}
       >
         <input type="hidden" name="noteId" value={row.id} />
         <p class="explain">

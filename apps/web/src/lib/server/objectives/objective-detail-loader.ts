@@ -5,7 +5,10 @@ import type {
   InitiativeObjective,
   Objectives,
 } from '#lib/api/objectives-contracts.ts';
-import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import {
+  HttpMissionControl,
+  missionControlBaseUrlSchema,
+} from '#lib/api/mission-control.ts';
 import type {
   MissionChat,
   ObjectiveMissionRead,
@@ -16,6 +19,7 @@ import { ReturnTo } from '#lib/auth/return-to.ts';
 import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+import { ObjectivePageDependencies } from '#lib/objectives/detail/objective-page-dependencies.ts';
 import { ObjectiveConnections } from '#lib/objectives/connections/objective-connections.ts';
 import {
   type MissionStartOffer,
@@ -24,14 +28,15 @@ import {
 import type { ObjectivesRead } from '#lib/server/objectives-loader.ts';
 import { MissionStartReader } from '#lib/server/objectives/mission-start/mission-start-reader.ts';
 import {
-  type AuthPageLoadEvent,
-  shellDataSchema,
-} from '#lib/server/auth-page-loader.ts';
-import {
   MissionControlObjectiveRecordReads,
   type ObjectiveRecordReads,
   type ObjectiveRecords,
 } from '#lib/server/objectives/detail-reads/objective-record-reads.ts';
+import {
+  type MissionChatLoader,
+  MissionControlMissionChatLoader,
+} from '#lib/server/objectives/mission-chat/mission-chat-loader.ts';
+import type { TaskChatState } from '#lib/server/tasks/task-chat-reader.ts';
 import { ObjectiveResearchReader } from '#lib/server/objectives/objective-research-reader.ts';
 import {
   MissionControlObjectivePageReads,
@@ -52,8 +57,13 @@ export type ObjectiveDetailLoaderProps = z.input<
   typeof objectiveDetailLoaderPropsSchema
 >;
 
-export type ObjectiveDetailPageEvent = AuthPageLoadEvent &
-  Pick<ServerLoadEvent, 'params' | 'url'>;
+/** No `parent`: asking for it would run the layout's transcript read with every read of the page. */
+export type ObjectiveDetailPageEvent = Pick<
+  ServerLoadEvent,
+  'fetch' | 'params' | 'url' | 'depends'
+> & {
+  locals: Pick<ServerLoadEvent['locals'], 'hasSessionCookie'>;
+};
 
 /** The objective, or `failed` when Mission Control didn't send the objectives. */
 export type ObjectiveDetailState =
@@ -72,6 +82,8 @@ export interface ObjectiveDetailPageData
   detail: ObjectiveDetailState;
   /** The mission the person started on this objective from Dash. `null` as for `mission`. */
   missionChat: MissionChat | null;
+  /** The task of `missionChat`, `null` with no mission chat. */
+  missionChatTask: TaskChatState | null;
   /** What the Start mission sheet is filled from, `null` when a mission can't be started here. */
   missionStart: MissionStartOffer | null;
   /** The research threads linked to the objective and the benches a new question can go to. */
@@ -81,6 +93,16 @@ export interface ObjectiveDetailPageData
 }
 
 const noMission: ObjectiveMissionRead = { mission: null, missionChat: null };
+
+/** What the page holds of an objective it could not read. */
+const unreadObjective = {
+  detail: { status: 'failed' },
+  mission: null,
+  coveringInitiative: null,
+  missionStart: null,
+  missionChat: null,
+  missionChatTask: null,
+} as const;
 
 /** Finds one objective for its page among the objectives Mission Control already sends. A failed read never fails the page. */
 export interface ObjectiveDetailLoader {
@@ -94,6 +116,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
   private readonly apiBaseUrl: string;
   private readonly reads: ObjectivePageReads;
   private readonly records: ObjectiveRecordReads;
+  private readonly chats: MissionChatLoader;
 
   constructor(props: ObjectiveDetailLoaderProps) {
     this.apiBaseUrl = objectiveDetailLoaderPropsSchema.parse(props).apiBaseUrl;
@@ -103,13 +126,16 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     this.records = new MissionControlObjectiveRecordReads({
       apiBaseUrl: this.apiBaseUrl,
     });
+    this.chats = new MissionControlMissionChatLoader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
   }
 
   readonly load = async (
     event: ObjectiveDetailPageEvent,
   ): Promise<ObjectiveDetailPageData> => {
-    const shell = shellDataSchema.parse(await event.parent());
-    if (shell.viewer === null) {
+    event.depends(ObjectivePageDependencies.DETAIL);
+    if (!(await this.signedIn(event))) {
       redirect(
         303,
         ReturnTo.signInFor(`${event.url.pathname}${event.url.search}`),
@@ -121,30 +147,26 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const objectivesRead = this.reads.everyObjective(event);
     const missionRead = this.mission(event, id);
     const researchRead = this.research(event, id);
-    const [read, ownRead, records, research, missionStart] = await Promise.all([
-      objectivesRead,
-      missionRead,
-      this.records.all(event, id),
-      researchRead,
-      this.missionStart(event, {
-        id,
+    const chatTaskRead = this.chatTask(event, missionRead);
+    const [read, ownRead, records, research, missionStart, missionChatTask] =
+      await Promise.all([
         objectivesRead,
         missionRead,
+        this.records.all(event, id),
         researchRead,
-      }),
-    ]);
+        this.missionStart(event, {
+          id,
+          objectivesRead,
+          missionRead,
+          researchRead,
+        }),
+        chatTaskRead,
+      ]);
     const { mission, missionChat } = ownRead ?? noMission;
     const area = ObjectiveNoteArea.of(event.url);
     const reads = { ...records, research, area };
     if (read.status === 'failed') {
-      return {
-        detail: { status: 'failed' },
-        mission: null,
-        coveringInitiative: null,
-        missionStart: null,
-        missionChat: null,
-        ...reads,
-      };
+      return { ...unreadObjective, ...reads };
     }
 
     const { initiatives } = read.objectives;
@@ -157,6 +179,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       detail: { status: 'loaded', objective, truncated, connection },
       ...ShownObjectiveMission.on({ objective, initiatives, mission }),
       missionChat,
+      missionChatTask,
       missionStart,
       ...reads,
     };
@@ -207,6 +230,31 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       reads,
       now: new Date(),
     });
+  }
+
+  private async signedIn(event: ObjectiveDetailPageEvent): Promise<boolean> {
+    if (!event.locals.hasSessionCookie) return false;
+
+    try {
+      const viewer = await new HttpMissionControl({
+        baseUrl: this.apiBaseUrl,
+        fetch: event.fetch,
+      }).getViewer();
+      return viewer !== null;
+    } catch (error) {
+      console.warn(
+        `Mission Control did not return the viewer: ${String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  private async chatTask(
+    event: ObjectiveDetailPageEvent,
+    missionRead: Promise<ObjectiveMissionRead | null>,
+  ): Promise<TaskChatState | null> {
+    const chat = (await missionRead)?.missionChat ?? null;
+    return this.chats.task({ fetch: event.fetch, chat });
   }
 
   private research(

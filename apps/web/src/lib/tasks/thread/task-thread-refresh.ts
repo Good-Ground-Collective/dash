@@ -9,11 +9,14 @@ export class TaskThreadRefresh {
     return invalidate(TaskThreadDependencies.THREAD);
   }
 
-  /** For a form on the thread page: shows its outcome, then reads the thread again and not the transcript. */
+  /**
+   * For a form on the thread page: shows its outcome, then reads the thread again and not the
+   * transcript.
+   */
   static readonly submitted: SubmitFunction =
     () =>
     async ({ update }) => {
-      await update({ invalidateAll: false });
+      await update({ refreshAll: false });
       await TaskThreadRefresh.reload();
     };
 }

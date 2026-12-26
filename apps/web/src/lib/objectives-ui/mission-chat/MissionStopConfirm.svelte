@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms';
   import { page } from '$app/state';
   import type { MissionCover } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+  import { ObjectivePageRefresh } from '#lib/objectives/detail/objective-page-refresh.ts';
   import { MissionCoverWording } from '#lib/objectives/mission/covered/mission-cover-wording.ts';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
@@ -52,7 +53,7 @@
     class="confirm"
     method="POST"
     action={ObjectiveTabs.action({ url: page.url, name: 'stopMission' })}
-    use:enhance
+    use:enhance={ObjectivePageRefresh.submitted}
   >
     {#if taskId !== null}
       <input type="hidden" name="taskId" value={taskId} />

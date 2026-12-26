@@ -4,6 +4,7 @@ import { AgentIdentityCapture } from './support/agent-profiles/agent-identity-ca
 import { desktop, phone } from './support/layout/tap-targets.ts';
 import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
+import { MissionChatCapture } from '#support/visual/mission-chat/mission-chat-capture.ts';
 import { ObjectiveCaptures } from './support/visual/objectives/objective-captures.ts';
 import { PullReviewCapture } from './support/visual/pull-review-capture.ts';
 import { QuestionStudioCapture } from './support/visual/question-studio-capture.ts';
@@ -238,6 +239,7 @@ for (const theme of themes) {
         testInfo,
       };
       await ObjectiveCaptures.capture(capture);
+      await MissionChatCapture.capture(capture);
       await QuestionStudioCapture.capture(capture);
       await SidebarStartCapture.capture({ ...capture, theme, mode });
       await StatusMappingCapture.capture(capture);

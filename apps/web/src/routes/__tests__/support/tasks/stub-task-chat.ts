@@ -47,14 +47,15 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * Studio Mac, served the way `GET /api/tasks/:taskId`, `GET .../transcript`, `POST .../messages`
  * and `POST .../cancel` serve a real one. It does not exist until
  * `POST /api/tasks/__stub/chat/start?state=` makes it, with an owner line, an agent line and a
- * tool line stored. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
+ * tool line stored; with `&objective=` its thread is linked to that objective, and each state change
+ * publishes `task.thread-updated` too. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
  * `task.text-delta`, `says?text=&silent=` stores an agent line, or with `by=` an owner line
  * written by that other person, and publishes
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
  * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload answer 422, `ask?two=`
  * opens a question on the task (two, newest first, with `two=1`) and `ask?answered=1` closes them, `refuse-next` makes the next message answer 409, and
  * `received` lists what was taken: message texts and the bodies posted with them, their images
- * and uploads.
+ * and uploads, with `wholeReads`, how often the transcript was read from its start.
  */
 export class StubTaskChat {
   /** The chat's images, which the server answers for `GET` itself. */
@@ -68,6 +69,8 @@ export class StubTaskChat {
   private posted: z.infer<typeof messageBodySchema>[] = [];
   private refuseNext = false;
   private clock = 0;
+  private objectiveId: string | null = null;
+  private wholeReads = 0;
 
   constructor(props: StubTaskChatProps) {
     this.publish = stubTaskChatPropsSchema.parse(props).publish;
@@ -83,6 +86,8 @@ export class StubTaskChat {
     this.posted = [];
     this.refuseNext = false;
     this.clock = 0;
+    this.objectiveId = null;
+    this.wholeReads = 0;
   }
 
   /** `null` when the request is none of the chat's. */
@@ -130,6 +135,7 @@ export class StubTaskChat {
     }
     if (props.method === 'GET' && props.action === 'transcript') {
       const afterSeq = Number(props.query.get('afterSeq') ?? 0);
+      if (afterSeq === 0) this.wholeReads += 1;
       const entries = this.entries.filter(({ seq }) => seq > afterSeq);
       return { status: 200, body: { entries, nextAfterSeq: null } };
     }
@@ -178,6 +184,7 @@ export class StubTaskChat {
         body: {
           sent: this.sent,
           posted: this.posted,
+          wholeReads: this.wholeReads,
           ...this.images.received(),
         },
       };
@@ -202,6 +209,7 @@ export class StubTaskChat {
     this.reset();
     this.started = true;
     this.state = query.get('state') ?? 'running';
+    this.objectiveId = query.get('objective');
     this.store('owner', 'Why is the importer slow?', { silent: true });
     this.store('agent', 'Let me look at the importer.', { silent: true });
     this.store('tool', '{"file_path":"src/importer.ts"}', {
@@ -265,6 +273,15 @@ export class StubTaskChat {
     this.publish({
       type: 'task.updated',
       data: { taskId: chatTaskId, threadId: chatThreadId, state },
+    });
+    if (this.objectiveId === null) return;
+    this.publish({
+      type: 'task.thread-updated',
+      data: {
+        threadId: chatThreadId,
+        status: 'open',
+        objectiveId: this.objectiveId,
+      },
     });
   }
 
