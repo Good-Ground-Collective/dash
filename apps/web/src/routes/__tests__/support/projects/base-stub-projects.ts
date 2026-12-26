@@ -110,6 +110,7 @@ export const baseStubProjects: {
   { name: 'task-chat-images', port: 4529 },
   { name: 'task-chat-image-sending', port: 4531 },
   { name: 'task-chat-artifacts', port: 4532 },
+  { name: 'task-chat-waiting', port: 4534 },
   { name: 'objective-research', port: 4524 },
   { name: 'shell-sidebar', port: 4526 },
   { name: 'shell-sidebar-collapsed', port: 4528 },

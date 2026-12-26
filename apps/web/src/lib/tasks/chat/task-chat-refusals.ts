@@ -41,4 +41,34 @@ export class TaskChatRefusals {
     }
     return 'An image did not upload, so your message was not sent. Try again.';
   }
+
+  /**
+   * How a refused or failed change to a waiting message reads under it.
+   */
+  static ofChange(props: { error: unknown }): string {
+    const { error } = props;
+    if (!(error instanceof MissionControlError)) {
+      return 'Dash couldn’t reach Mission Control. The message was not changed.';
+    }
+    if (TaskChatRefusals.isAlreadyTaken({ error })) {
+      return 'The agent already has this message, so it was not changed.';
+    }
+    if (error.status === 401) return 'Sign in again to change a message.';
+    if (error.status === 404) return 'That message can’t be changed.';
+    if (error.code === 'TASK_STARTER_LEFT') return starterLeft;
+    if (error.status === 409) {
+      return 'This chat has ended, so the message was not changed.';
+    }
+    return 'Mission Control didn’t change that message. Try again.';
+  }
+
+  /**
+   * Whether a change was refused because the agent had already fetched the message.
+   */
+  static isAlreadyTaken(props: { error: unknown }): boolean {
+    return (
+      props.error instanceof MissionControlError &&
+      props.error.code === 'TASK_MESSAGE_ALREADY_TAKEN'
+    );
+  }
 }

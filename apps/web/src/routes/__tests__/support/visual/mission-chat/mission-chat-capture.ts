@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from '#support/visual/capture-props.ts';
 import { ScreenShot } from '#support/visual/screen-shot.ts';
-import { chatThreadId } from '#support/tasks/stub-task-chat.ts';
+import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
 
 const reply = [
   'The importer reads **one row at a time**, so it is *slow*:',
@@ -18,8 +18,8 @@ const reply = [
 ].join('\n');
 
 /**
- * The stream of a running mission chat, on an epic's Mission tab and on its task page, on desktop
- * and a phone.
+ * The stream of a running mission chat, with a message waiting for the agent, on an epic's Mission
+ * tab and on its task page, on desktop and a phone.
  */
 export class MissionChatCapture {
   static async capture(props: CaptureProps): Promise<void> {
@@ -34,6 +34,10 @@ export class MissionChatCapture {
       `/api/tasks/__stub/chat/says?text=${encodeURIComponent(reply)}&silent=1`,
     );
     await post('/objectives/__stub/mission-chat?state=running&chat=stub');
+    await page.request.post(
+      `${missionControl}/api/tasks/${chatTaskId}/messages`,
+      { data: { text: 'Try a smaller batch first' } },
+    );
     for (const [size, view] of [
       [desktop, 'desktop'],
       [phone, '390'],
@@ -43,6 +47,9 @@ export class MissionChatCapture {
       await expect(
         page.getByRole('list', { name: 'Transcript' }),
       ).toContainText('Let me look at the importer.');
+      await expect(
+        page.getByRole('button', { name: 'Send now' }),
+      ).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await ScreenShot.attachWindow({
         page,
