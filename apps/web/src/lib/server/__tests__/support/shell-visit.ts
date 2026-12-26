@@ -28,10 +28,20 @@ export class ShellVisit {
     cookies?: RecordingCookies;
     pathname?: string;
     isDataRequest?: boolean;
+    /** The path and query asked for, when more than `pathname` matters. */
+    path?: string;
+    method?: string;
+    headers?: Record<string, string>;
   }): ShellLoadEvent {
     return {
       fetch: props.fetch,
-      url: { pathname: props.pathname ?? '/' },
+      url: new URL(
+        `https://dash.example.test${props.path ?? props.pathname ?? '/'}`,
+      ),
+      request: new Request('https://dash.example.test/', {
+        method: props.method ?? 'GET',
+        headers: props.headers ?? {},
+      }),
       isDataRequest: props.isDataRequest ?? false,
       cookies: props.cookies ?? new RecordingCookies(),
       locals: {

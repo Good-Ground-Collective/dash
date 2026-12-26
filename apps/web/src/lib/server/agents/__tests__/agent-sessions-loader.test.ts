@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Viewer } from '#lib/api/mission-control.ts';
-import type { AuthPageLoadEvent } from '#lib/server/auth-page-loader.ts';
+import type { AddressedPageLoadEvent } from '#lib/server/auth-page-loader.ts';
 import { MissionControlAgentSessionsLoader } from '#lib/server/agents/agent-sessions-loader.ts';
 
 const ada: Viewer = {
@@ -16,10 +16,12 @@ class Visit {
   static of(props: {
     viewer: Viewer | null;
     answer: () => Response;
-  }): AuthPageLoadEvent & { requested: string[] } {
+    path?: string;
+  }): AddressedPageLoadEvent & { requested: string[] } {
     const requested: string[] = [];
     return {
       requested,
+      url: new URL(`https://dash.example.test${props.path ?? '/agents'}`),
       parent: async () => ({ viewer: props.viewer, recoveryCodes: null }),
       fetch: async (input) => {
         requested.push(new URL(String(input)).pathname);
@@ -58,9 +60,21 @@ describe('MissionControlAgentSessionsLoader', () => {
 
     await expect(loader.page(event)).rejects.toMatchObject({
       status: 303,
-      location: '/sign-in',
+      location: '/sign-in?returnTo=%2Fagents',
     });
     expect(event.requested).toEqual([]);
+  });
+
+  it('brings a signed-out visitor back to the address they asked for', async () => {
+    const event = Visit.of({
+      viewer: null,
+      answer: () => Response.json({ sessions: [] }),
+      path: '/agents?session=s1&workspace=w1',
+    });
+
+    await expect(loader.page(event)).rejects.toMatchObject({
+      location: `/sign-in?returnTo=${encodeURIComponent('/agents?session=s1&workspace=w1')}`,
+    });
   });
 
   it('says when the person has no active workspace', async () => {

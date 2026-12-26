@@ -35,7 +35,7 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
         itemId: 'item-1',
         notification: {
           body: 'Which database should the migration target?',
-          url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+          url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open&workspace=${NeedsYouEvents.WHOLE_WORKSPACE.workspaceId}`,
           title: 'Studio Mac',
           ...ExpectedContext.asked('item-1'),
         },

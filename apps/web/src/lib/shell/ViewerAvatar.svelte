@@ -6,6 +6,7 @@
   import { API_BASE_URL } from '$app/env/public';
   import type { Viewer } from '#lib/api/mission-control.ts';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
+  import { ReturnTo } from '#lib/auth/return-to.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
   import AwayTrack from '#lib/presence-ui/AwayTrack.svelte';
@@ -17,6 +18,7 @@
   } from '#lib/settings/settings-sections.ts';
   import { NavItems } from '#lib/shell/nav-items.ts';
   import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
+  import { workspaceQuery } from '#lib/workspaces/workspace-query.ts';
 
   let { viewer, build }: { viewer: Viewer | null; build: BuildStamp } =
     $props();
@@ -38,6 +40,13 @@
       pathname: page.url.pathname,
       hrefs: [settingsSection.href, serviceAccountsSection.href],
     }),
+  );
+
+  /** A link naming a workspace is kept through signing in. */
+  const signInHref = $derived(
+    workspaceQuery.requestedBy(page.url) === null
+      ? '/sign-in'
+      : ReturnTo.signInFor(`${page.url.pathname}${page.url.search}`),
   );
 
   const signOut = async (): Promise<void> => {
@@ -289,7 +298,7 @@
     </DropdownMenu.Portal>
   </DropdownMenu.Root>
 {:else}
-  <a class="avatar-button" href="/sign-in" aria-label="Sign in">
+  <a class="avatar-button" href={signInHref} aria-label="Sign in">
     <span class="avatar signed-out" role="img" aria-label="Signed out">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <circle

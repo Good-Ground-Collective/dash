@@ -149,6 +149,7 @@ export default defineConfig({
         '**/agent-claude-tokens.e2e.test.ts',
         '**/agent-identity.e2e.test.ts',
         '**/workspace-menu.e2e.test.ts',
+        '**/workspace-link.e2e.test.ts',
         '**/agents-notice.e2e.test.ts',
         '**/artifacts-notice.e2e.test.ts',
         '**/invite{,-session}.e2e.test.ts',
