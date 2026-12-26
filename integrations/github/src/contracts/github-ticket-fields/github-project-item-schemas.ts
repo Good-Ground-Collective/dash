@@ -30,6 +30,7 @@ export const githubTicketProjectItemsSchema = z
             mappedPriority: mappedProjectFieldSchema,
           })
           .nullable(),
+        updatedAt: z.iso.datetime({ offset: true }),
         status: githubSelectedNameSchema,
         priorityValue: githubSelectedNameSchema,
         dueValue: itemDueDateSchema,
@@ -39,12 +40,13 @@ export const githubTicketProjectItemsSchema = z
   .nullish()
   .transform((items) =>
     (items?.nodes ?? []).flatMap(
-      ({ project, status, priorityValue, dueValue }) =>
+      ({ project, updatedAt, status, priorityValue, dueValue }) =>
         project === null
           ? []
           : [
               {
                 projectId: project.id,
+                updatedAt,
                 status,
                 hasPriorityField: project.mappedPriority?.name !== undefined,
                 priorityRaw: priorityValue,
@@ -54,7 +56,7 @@ export const githubTicketProjectItemsSchema = z
     ),
   )
   .describe(
-    'The ticket’s item in each Project it sits on, with its Status and the values of the mapped fields. A Project the installation can’t read is left out.',
+    'The ticket’s item in each Project it sits on, with when the item last changed, its Status and the values of the mapped fields. A Project the installation can’t read is left out.',
   );
 
 export const githubProjectTicketFieldsDataSchema = z.object({
