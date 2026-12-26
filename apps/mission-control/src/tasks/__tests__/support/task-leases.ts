@@ -29,9 +29,9 @@ export class TaskLeases {
 
   /**
    * Decides both whether the bench may be offered the task and whether it may claim it: the task is
-   * queued for that bench and of the bench's workspace, is not a chat or an agent task for a bench that does not run them, and
-   * is not paused without an unacknowledged owner message among `messages`. The weight limit
-   * applies only when `maxSlotWeight` is given.
+   * queued for that bench and of the bench's workspace, is not a chat or an agent task for a bench
+   * that does not run them, and is not paused without an unacknowledged owner message among
+   * `messages`. The weight limit applies only when `maxSlotWeight` is given.
    */
   static isClaimableBy(
     task: Task,

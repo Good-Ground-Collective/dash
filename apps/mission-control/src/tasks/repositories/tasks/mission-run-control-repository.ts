@@ -129,7 +129,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         resumeRequestedAt: null,
       },
       and(
-        DrizzleMissionRunControlRepository.named(props),
+        DrizzleMissionRunControlRepository.inWorkspace(props),
         isNull(taskTable.stopRequestedAt),
       ),
     );
@@ -145,7 +145,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         resumeRequestedAt: sql`case when ${held} and ${taskTable.pausedAt} is not null then coalesce(${taskTable.resumeRequestedAt}, ${now}) end`,
       },
       and(
-        DrizzleMissionRunControlRepository.named(props),
+        DrizzleMissionRunControlRepository.inWorkspace(props),
         isNull(taskTable.stopRequestedAt),
       ),
     );
@@ -159,7 +159,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         pauseRequestedAt: null,
         resumeRequestedAt: null,
       },
-      DrizzleMissionRunControlRepository.named(props),
+      DrizzleMissionRunControlRepository.inWorkspace(props),
     );
   }
 
@@ -216,7 +216,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  private static named(props: MissionControlProps): SQL | undefined {
+  private static inWorkspace(props: MissionControlProps): SQL | undefined {
     return and(
       eq(taskTable.id, props.taskId),
       eq(taskTable.workspaceId, props.workspaceId),

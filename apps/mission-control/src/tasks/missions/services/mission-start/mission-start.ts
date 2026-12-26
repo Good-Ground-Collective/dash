@@ -53,7 +53,7 @@ export interface MissionStart {
    * `AgentProfileNotFoundError`, `TaskBenchNotAssignedError`, `MissionBenchCannotChatError`,
    * `MissionClaudeTokenNotLentError`, `MissionTooLargeError`, `MissionScopeUnknownError`, as
    * `TaskRouting.route` does for the bench, and with `MissionAlreadyRunningError` while the person
-   * has an unended mission on the objective.
+   * has an unended mission on the objective in any workspace.
    */
   start(request: MissionStartRequest): Promise<StartedMission>;
 }

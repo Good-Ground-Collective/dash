@@ -48,7 +48,7 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
   }
 
   async pause(props: MissionControlProps): Promise<Task | null> {
-    return this.writeNamed(props, (task) => {
+    return this.writeInWorkspace(props, (task) => {
       if (task.stopRequestedAt !== null) {
         return false;
       }
@@ -64,7 +64,7 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
   }
 
   async resume(props: MissionControlProps): Promise<Task | null> {
-    return this.writeNamed(props, (task) => {
+    return this.writeInWorkspace(props, (task) => {
       if (task.stopRequestedAt !== null) {
         return false;
       }
@@ -79,7 +79,7 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
   }
 
   async requestStop(props: MissionControlProps): Promise<Task | null> {
-    return this.writeNamed(props, (task) => {
+    return this.writeInWorkspace(props, (task) => {
       task.stopRequestedAt ??= props.now;
       task.pauseRequestedAt = null;
       task.resumeRequestedAt = null;
@@ -103,7 +103,7 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
     return task === null || control === null ? null : { control, task };
   }
 
-  private writeNamed(
+  private writeInWorkspace(
     props: MissionControlProps,
     change: (task: Task) => boolean,
   ): Task | null {

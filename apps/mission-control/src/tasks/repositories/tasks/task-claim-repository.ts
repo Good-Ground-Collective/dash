@@ -40,11 +40,12 @@ export interface TaskClaimRepository {
    * Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from
    * `now`. Refuses with `bench_full` when the task's weight on top of the held tasks' exceeds the
    * bench's slots, and with `unavailable` when the task is not queued for that bench or another
-   * claim took it, or is of another workspace than the bench. A chat is also `unavailable` when `chat` is `false`, as is an agent task when
-   * `agents` is `false`, and a paused task with no unread owner message. A `resumable` chat holds
-   * no slot. An agent task also gets the Claude token for this run, chosen again on every claim,
-   * from those its owner lent the agent, and is refused with `no_claude_token`, still queued, when none of them is usable. A token
-   * pinned on the task is the one chosen while it is usable.
+   * claim took it, or is of another workspace than the bench. A chat is also `unavailable` when
+   * `chat` is `false`, as is an agent task when `agents` is `false`, and a paused task with no
+   * unread owner message. A `resumable` chat holds no slot. An agent task also gets the Claude
+   * token for this run, chosen again on every claim, from those its owner lent the agent, and is
+   * refused with `no_claude_token`, still queued, when none of them is usable. A token pinned on
+   * the task is the one chosen while it is usable.
    */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */

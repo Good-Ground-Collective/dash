@@ -38,8 +38,10 @@ export type MissionTaskStart =
 export interface MissionTaskRepository {
   /**
    * Stores the mission's thread and queued task together, or neither. `already_running` names the
-   * owner's unended mission on the objective when there is one. Throws `TaskOwnershipError` for a
-   * bench that is not of the mission's workspace.
+   * owner's unended mission on the objective when there is one, in whichever workspace it is:
+   * a mission's status and handoff are kept per person and scope, so two missions of one person
+   * would overwrite each other's. Throws `TaskOwnershipError` for a bench that is not of the
+   * mission's workspace.
    */
   start(mission: NewMission): Promise<MissionTaskStart>;
   /**

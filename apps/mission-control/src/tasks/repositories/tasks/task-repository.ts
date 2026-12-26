@@ -58,7 +58,7 @@ export interface TaskRepository
   insert(task: NewTask): Promise<Task>;
   /** The workspace's task, or `null` when the workspace has none with that id. */
   find(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
-  /** The task the person started, in whichever workspace it is, or `null`. Only for a person stopping their own work, which spends their Claude token wherever they are acting. */
+  /** The task the person started, in whichever workspace it is, or `null`. Only for a person stopping their own work, which they may do from any workspace. */
   findStartedBy(props: {
     ownerUserId: string;
     taskId: string;

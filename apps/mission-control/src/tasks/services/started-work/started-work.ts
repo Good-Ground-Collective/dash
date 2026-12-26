@@ -1,4 +1,4 @@
-/** A person sees and acts on only the research threads and tasks they started in their workspace. Every such check goes through here. */
+/** Narrows a workspace's research threads and tasks to those the person started. */
 export class StartedWork {
   /** `work` when the person started it, else `null`, as when there is none. */
   static by<Work extends { ownerUserId: string }>(

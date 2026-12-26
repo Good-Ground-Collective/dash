@@ -54,7 +54,8 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * sign-in.
  *
  * A `chat` task with `mission_objective_id` set is a mission, whose scope and settings are set with
- * it, and each person has at most one unended mission per objective. The objective is named by its
+ * it, and each person has at most one unended mission per objective across all their workspaces,
+ * because a mission's status and handoff are kept per person and scope. The objective is named by its
  * tracker node id and is not a foreign key, because objective rows are replaced on every sync.
  * `claude_token_pin_id` is the Claude token the owner chose for the task.
  *

@@ -21,8 +21,9 @@ const inMemoryMissionTasksPropsSchema = z.object({
 });
 
 /**
- * Missions over the in-memory tasks. A start keeps one unended mission per owner and objective; the
- * latest mission is the unended one, else the one that ended last, ties going to the later queued.
+ * Missions over the in-memory tasks. A start keeps one unended mission per owner and objective
+ * across workspaces; the latest mission is the unended one, else the one that ended last, ties
+ * going to the later queued.
  */
 export class InMemoryMissionTasks implements MissionTaskRepository {
   private readonly world: Pick<

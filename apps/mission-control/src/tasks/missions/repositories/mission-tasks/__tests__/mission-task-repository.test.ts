@@ -59,22 +59,34 @@ describe.skipIf(databaseUrl === null)('DrizzleMissionTaskRepository', () => {
     expect(won?.task.mission).toEqual(MissionFixtures.ASKED);
   });
 
-  it('starts again once the earlier mission has ended', async () => {
-    const first = await missions.start(MissionFixtures.newMission());
-    if (first.kind !== 'started') {
-      throw new TypeError(`The start came to ${first.kind}, wanted started`);
-    }
-    await store.tasks.cancelQueued({
-      workspaceId: foundingWorkspaceId,
-      taskId: first.task.id,
-      now: TaskFixtures.after(1),
+  it('answers a start from another workspace with the open mission, until it ends', async () => {
+    const elsewhere = MissionFixtures.newMission({
+      workspaceId: taskIds.otherWorkspace,
+      benchId: null,
     });
+    const open = await LatestMissions.start(missions);
 
-    await expect(
-      missions.start(MissionFixtures.newMission()),
-    ).resolves.toMatchObject({
-      kind: 'started',
+    await expect(missions.start(elsewhere)).resolves.toMatchObject({
+      kind: 'already_running',
+      taskId: open,
     });
+    await expect(
+      store.threads.list({ workspaceId: taskIds.otherWorkspace }),
+    ).resolves.toEqual([]);
+
+    await LatestMissions.end(store, open, 1);
+
+    await expect(missions.start(elsewhere)).resolves.toMatchObject({
+      kind: 'started',
+      task: { workspaceId: taskIds.otherWorkspace },
+    });
+  });
+
+  it('starts again once the earlier mission has ended', async () => {
+    const first = await LatestMissions.start(missions);
+    await LatestMissions.end(store, first, 1);
+
+    await expect(LatestMissions.start(missions)).resolves.not.toBe(first);
   });
 });
 

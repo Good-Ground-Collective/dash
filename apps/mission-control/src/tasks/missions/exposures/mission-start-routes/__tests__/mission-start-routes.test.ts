@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -176,6 +179,35 @@ describe('POST /objectives/:id/mission/start refusals', () => {
 });
 
 describe('POST /objectives/:id/mission/start across workspaces', () => {
+  it('answers with the person’s mission open in another workspace, which they can stop from here to start', async () => {
+    const { harness } = missions;
+    const running = await TaskQueueing.queue(harness.world, {
+      workspaceId: taskIds.otherWorkspace,
+      kind: 'chat',
+      ownerUserId: harness.ownerId(),
+      benchId: null,
+      mission: {
+        ...MissionFixtures.ASKED,
+        objectiveId: taskObjectives.githubEpic,
+      },
+    });
+
+    const refused = await missions.begin();
+    expect(refused.body).toMatchObject({
+      code: 'MISSION_ALREADY_RUNNING',
+      threadId: running.threadId,
+      taskId: running.id,
+    });
+    expect(refused.statusCode).toBe(409);
+
+    const stopped = await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${running.id}/stop`,
+    });
+    expect(stopped.statusCode).toBe(202);
+    expect((await missions.begin()).statusCode).toBe(201);
+  });
+
   it('refuses a bench of another workspace the agent is assigned to', async () => {
     const { accounts, cookie, agents } = missions.harness;
     const switchTo = (workspaceId: string) =>
