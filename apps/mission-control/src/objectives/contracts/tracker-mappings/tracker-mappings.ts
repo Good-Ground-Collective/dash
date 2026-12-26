@@ -40,7 +40,6 @@ export interface TrackerMappingSummary {
   unmappedCount: number;
 }
 
-/** One stage row of a mapping. */
 export interface TrackerStageValues {
   stage: TrackerMappingStage;
   source: TrackerValueSource;

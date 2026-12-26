@@ -183,7 +183,10 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
   }
 
-  /** Puts the priorities the connection's owner mapped over what the read found. Each record keeps its default stage. */
+  /**
+   * Puts the priorities the connection's owner mapped over what the read found. Each record keeps
+   * its default stage.
+   */
   private restaging(props: {
     target: ObjectiveSyncTarget;
     snapshot: TrackerSnapshot;

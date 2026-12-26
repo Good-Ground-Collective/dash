@@ -60,7 +60,10 @@ export interface TrackerMappingRepository {
   }): Promise<void>;
 }
 
-/** Postgres's unique_violation on a placed value, as node-postgres reports it under Drizzle's query error. */
+/**
+ * Postgres's unique_violation on a placed value, as node-postgres reports it under Drizzle's query
+ * error.
+ */
 const valuePlacedSchema = z.object({
   cause: z.object({
     code: z.literal('23505'),

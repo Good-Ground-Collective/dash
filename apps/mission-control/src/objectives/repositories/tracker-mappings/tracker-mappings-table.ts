@@ -47,7 +47,9 @@ export const trackerMappingTable = pgTable(
   ],
 );
 
-/** A tracker value placed in a stage row. The unique index keeps a value of one source in one row. */
+/**
+ * A tracker value placed in a stage row. The unique index keeps a value of one source in one row.
+ */
 export const trackerMappingStageValueTable = pgTable(
   'tracker_mapping_stage_value',
   {

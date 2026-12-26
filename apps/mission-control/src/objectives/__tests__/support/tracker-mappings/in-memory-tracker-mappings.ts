@@ -21,7 +21,6 @@ interface HeldMapping extends TrackerMapping {
   seen: Map<string, SeenTrackerValue>;
 }
 
-/** Each workspace’s tracker mappings, in memory. */
 export class InMemoryTrackerMappings implements TrackerMappingRepository {
   private readonly held: HeldMapping[] = [];
 

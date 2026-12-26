@@ -74,7 +74,10 @@ export class StatusStageRoutes {
     );
   }
 
-  /** A signed-out person or one who left the workspace is refused as a read is, before the permission is checked. */
+  /**
+   * A signed-out person or one who left the workspace is refused as a read is, before the
+   * permission is checked.
+   */
   private async requireManager(request: FastifyRequest): Promise<void> {
     await this.member(request);
     await this.authorization.require({
