@@ -14,6 +14,11 @@ import {
   MissionControlNeedsYouLoader,
 } from '#lib/server/needs-you/needs-you-loader.ts';
 import {
+  type LinkedWorkspace,
+  type LinkedWorkspaceLoadEvent,
+  MissionControlLinkedWorkspace,
+} from '#lib/server/workspaces/linked-workspace.ts';
+import {
   MissionControlWorkspacesLoader,
   type WorkspacesLoader,
 } from '#lib/server/workspaces/workspaces-loader.ts';
@@ -60,20 +65,18 @@ export interface ShellLoader {
   readonly load: (event: ShellLoadEvent) => Promise<ShellData>;
 }
 
-export type ShellLoadEvent = Pick<
-  ServerLoadEvent,
-  'fetch' | 'isDataRequest' | 'locals'
-> & {
-  cookies: Pick<Cookies, 'get' | 'set'>;
-  url: Pick<URL, 'pathname'>;
-};
+export type ShellLoadEvent = LinkedWorkspaceLoadEvent &
+  Pick<ServerLoadEvent, 'locals'> & {
+    cookies: Pick<Cookies, 'get' | 'set'>;
+  };
 
-/** Asks Mission Control for the viewer, their workspaces and what is waiting on them, sends them to the codes step until they've saved recovery codes, renders in their saved appearance and adds the build stamp. The shell still renders when Mission Control is unreachable. */
+/** Asks Mission Control for the viewer, their workspaces and what is waiting on them, opens the workspace the address names, sends them to the codes step until they've saved recovery codes, renders in their saved appearance and adds the build stamp. The shell still renders when Mission Control is unreachable. */
 export class MissionControlShellLoader implements ShellLoader {
   private readonly apiBaseUrl: string;
   private readonly build: BuildStamp;
   private readonly cookieMirror: ThemeCookieMirror = themeCookieMirror;
   private readonly gate: RecoveryCodeGate = recoveryCodeGate;
+  private readonly linkedWorkspace: LinkedWorkspace;
   private readonly needsYou: NeedsYouLoader;
   private readonly sidebarCookie: SidebarChoiceCookie = sidebarChoiceCookie;
   private readonly workspaces: WorkspacesLoader;
@@ -82,6 +85,9 @@ export class MissionControlShellLoader implements ShellLoader {
     const valid = shellLoaderPropsSchema.parse(props);
     this.apiBaseUrl = valid.apiBaseUrl;
     this.build = valid.build;
+    this.linkedWorkspace = new MissionControlLinkedWorkspace({
+      apiBaseUrl: valid.apiBaseUrl,
+    });
     this.needsYou = new MissionControlNeedsYouLoader({
       apiBaseUrl: valid.apiBaseUrl,
     });
@@ -99,7 +105,9 @@ export class MissionControlShellLoader implements ShellLoader {
         ? this.needsYou.read(event)
         : [],
     ]);
+    const workspaces = viewer === null ? null : mine;
     const recoveryCodes = viewer === null ? null : codes;
+    await this.linkedWorkspace.open({ event, workspaces });
 
     const location = this.gate.redirectFor({
       pathname: event.url.pathname,
@@ -115,7 +123,7 @@ export class MissionControlShellLoader implements ShellLoader {
 
     return {
       viewer,
-      workspaces: viewer === null ? null : mine,
+      workspaces,
       recoveryCodes,
       needsYou: this.needsYouFor({ viewer, waiting, event }),
       appearance: event.locals.themePreference,

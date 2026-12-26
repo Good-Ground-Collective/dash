@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
 import { NeedsYouEvents } from '#src/push/__tests__/support/needs-you-events.ts';
 import { PushDeliveryFixture } from '#src/push/__tests__/support/push-delivery-fixture.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const database = 'dash_test_push_queued_without_workspace';
@@ -44,6 +45,7 @@ describe.skipIf(databaseUrl === null)(
           NeedsYouNotifications.from({
             data: NeedsYouEvents.needsInput(),
             webOrigin: 'https://dash.example.com',
+            workspaceId: foundingWorkspaceId,
           }),
         );
         await queued.getResult();

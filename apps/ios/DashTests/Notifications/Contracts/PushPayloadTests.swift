@@ -38,6 +38,11 @@ struct PushPayloadTests {
             (#", "kind": 7"#, nil, nil),
             (#", "url": 5"#, nil, nil),
             (#", "url": """#, nil, nil),
+            (
+                #", "url": "https://dash.doublel.studio/?needsYou=open&workspace=d5d2a959-7b8d-51b2-bbb7-30fe41aca000""#,
+                nil,
+                URL(string: "https://dash.doublel.studio/?needsYou=open&workspace=d5d2a959-7b8d-51b2-bbb7-30fe41aca000")
+            ),
         ] as [(String, String?, URL?)]
     )
     func keepsTheItemAndQuestionWhateverElseItHolds(extra: String, kind: String?, url: URL?) throws {

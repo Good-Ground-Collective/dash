@@ -148,6 +148,7 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
                 notification: NeedsYouNotifications.from({
                   data: event.data,
                   webOrigin: this.webOrigin,
+                  workspaceId,
                 }),
               },
             }),
@@ -162,6 +163,7 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
             notification: NeedsYouNotifications.from({
               data: event.data,
               webOrigin: this.webOrigin,
+              workspaceId,
               ask,
             }),
           },

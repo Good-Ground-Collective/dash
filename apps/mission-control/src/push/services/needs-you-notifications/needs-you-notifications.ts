@@ -23,13 +23,15 @@ const ellipsis = '…';
  * A question about artifacts carries the compact thumbnail of its first variant as the notification's image, which Chrome and Android show and other browsers ignore.
  *
  * Clicking one opens Dash with the Needs you panel showing, on the Agents page focused on the
- * item's session when it has one, else on Home.
+ * item's session when it has one, else on Home. The link names the item's workspace, so Dash
+ * switches to it before showing the item.
  */
 export class NeedsYouNotifications {
   /** The notification for the data of a `needs-you.opened` event; data of any shape gives one. With `ask`, it words that permission ask instead of the newest one. */
   static from(props: {
     data: unknown;
     webOrigin: string;
+    workspaceId: string;
     ask?: PermissionNotificationAsk;
   }): PushNotification {
     const item = needsYouOpenedDataSchema.safeParse(props.data).data ?? null;
@@ -38,6 +40,7 @@ export class NeedsYouNotifications {
     const url = NeedsYouNotifications.urlFor({
       item,
       webOrigin: props.webOrigin,
+      workspaceId: props.workspaceId,
       questionId: permission?.questionId,
     });
 
@@ -143,10 +146,11 @@ export class NeedsYouNotifications {
     return null;
   }
 
-  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. A permission ask adds `permissionAsk`, which opens the question stack on that ask's card. */
+  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. A permission ask adds `permissionAsk`, which opens the question stack on that ask's card. `workspace` is the item's, the one Dash opens the page in. */
   private static urlFor(props: {
     item: NeedsYouOpenedData | null;
     webOrigin: string;
+    workspaceId: string;
     questionId: string | undefined;
   }): string {
     const { reportedBy, sessionId } = props.item ?? {};
@@ -158,6 +162,7 @@ export class NeedsYouNotifications {
     if (props.questionId !== undefined) {
       query.set('permissionAsk', props.questionId);
     }
+    query.set('workspace', props.workspaceId);
 
     const path = reportedBy && sessionId ? '/agents' : '/';
     return `${props.webOrigin}${path}?${query.toString()}`;

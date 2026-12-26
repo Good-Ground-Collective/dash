@@ -9,13 +9,20 @@ import {
   notificationBodyLimit,
   notificationTitleLimit,
 } from '#src/push/definitions/push-limits/push-limits.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
+import { ApnsPayload } from '#src/push/services/push-sender/apns-payload.ts';
+import { WebPushPayload } from '#src/push/services/push-sender/web-push-payload.ts';
 
 const webOrigin = 'https://dash.example.com';
 
 class Worded {
   static of(data: EventData) {
-    return NeedsYouNotifications.from({ data, webOrigin });
+    return NeedsYouNotifications.from({
+      data,
+      webOrigin,
+      workspaceId: foundingWorkspaceId,
+    });
   }
 }
 
@@ -30,7 +37,7 @@ describe('NeedsYouNotifications for a permission ask', () => {
     expect(notification).toEqual({
       title: 'Studio Mac wants to run Bash',
       body: 'pnpm test',
-      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open&permissionAsk=${questionId}`,
+      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open&permissionAsk=${questionId}&workspace=${foundingWorkspaceId}`,
       category: 'PERMISSION_ASK',
       itemId: item.id,
       questionId,
@@ -91,6 +98,7 @@ describe('NeedsYouNotifications url for a permission ask', () => {
         ],
       }),
       webOrigin,
+      workspaceId: foundingWorkspaceId,
       ask: {
         questionId: older,
         tool: 'Bash',
@@ -104,6 +112,17 @@ describe('NeedsYouNotifications url for a permission ask', () => {
     );
   });
 
+  it('keeps the workspace in what a browser and an iPhone are sent', () => {
+    const notification = Worded.of(NeedsYouEvents.permissionAsk({}));
+    const { url } = notification;
+
+    expect(new URL(url).searchParams.get('workspace')).toBe(
+      foundingWorkspaceId,
+    );
+    expect(JSON.parse(WebPushPayload.of(notification))).toMatchObject({ url });
+    expect(ApnsPayload.optionsOf(notification).data).toMatchObject({ url });
+  });
+
   it('opens Home on the ask when the item has no session to name', () => {
     const questionId = crypto.randomUUID();
     const notification = Worded.of(
@@ -114,7 +133,7 @@ describe('NeedsYouNotifications url for a permission ask', () => {
     );
 
     expect(notification.url).toBe(
-      `https://dash.example.com/?needsYou=open&permissionAsk=${questionId}`,
+      `https://dash.example.com/?needsYou=open&permissionAsk=${questionId}&workspace=${foundingWorkspaceId}`,
     );
   });
 });

@@ -4,7 +4,9 @@ import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
 import { HttpAgentSessions } from '#lib/agents/http-agent-sessions.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { ReturnTo } from '#lib/auth/return-to.ts';
 import {
+  type AddressedPageLoadEvent,
   type AuthPageLoadEvent,
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
@@ -29,7 +31,7 @@ export interface AgentsPageData {
 /** Reads the sessions for the Agents page. A failed read never fails the page. */
 export interface AgentSessionsLoader {
   /** `/agents`, for a signed-in person. */
-  readonly page: (event: AuthPageLoadEvent) => Promise<AgentsPageData>;
+  readonly page: (event: AddressedPageLoadEvent) => Promise<AgentsPageData>;
   /** The sessions for a page that already knows the person is signed in, such as Home. */
   readonly read: (event: AuthPageLoadEvent) => Promise<AgentSessionsState>;
 }
@@ -41,9 +43,16 @@ export class MissionControlAgentSessionsLoader implements AgentSessionsLoader {
     this.apiBaseUrl = agentSessionsLoaderPropsSchema.parse(props).apiBaseUrl;
   }
 
-  readonly page = async (event: AuthPageLoadEvent): Promise<AgentsPageData> => {
+  readonly page = async (
+    event: AddressedPageLoadEvent,
+  ): Promise<AgentsPageData> => {
     const shell = shellDataSchema.parse(await event.parent());
-    if (shell.viewer === null) redirect(303, '/sign-in');
+    if (shell.viewer === null) {
+      redirect(
+        303,
+        ReturnTo.signInFor(`${event.url.pathname}${event.url.search}`),
+      );
+    }
     return { agents: await this.read(event) };
   };
 
