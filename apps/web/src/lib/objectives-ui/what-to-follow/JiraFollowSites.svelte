@@ -5,10 +5,13 @@
   import { HttpJiraSites } from '#lib/api/jira-sites/jira-sites.ts';
   import { JiraSiteFlow } from '#lib/connections/jira-site-flow.ts';
   import JiraFollowPicker from '#lib/objectives-ui/what-to-follow/JiraFollowPicker.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   const flow = new JiraSiteFlow({
     sites: HttpJiraSites.inBrowser({ baseUrl: API_BASE_URL }),
   });
+
+  const management = getConnectionManagement();
 
   let sites = $state<JiraSite[] | null>(null);
   let problem = $state<string | null>(null);
@@ -34,10 +37,14 @@
   {:else if sites === null}
     <p class="muted">Checking for Jira sites…</p>
   {:else if sites.length === 0}
-    <p class="muted">
-      No Jira site is connected, so there is nothing to follow yet.
-      <a class="quiet-link" href="/settings/jira">Connect one in Settings</a>.
-    </p>
+    {#if management.allowed}
+      <p class="muted">
+        No Jira site is connected, so there is nothing to follow yet.
+        <a class="quiet-link" href="/settings/jira">Connect one in Settings</a>.
+      </p>
+    {:else}
+      <p class="muted">No Jira site is connected</p>
+    {/if}
   {:else}
     <ul class="sites" aria-label="Jira sites to follow from">
       {#each sites as connected (connected.id)}

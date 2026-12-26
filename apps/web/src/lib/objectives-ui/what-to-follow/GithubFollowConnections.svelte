@@ -2,8 +2,11 @@
   import { connectGithubPath } from '#lib/auth/onboarding-route.ts';
   import type { GithubFollowConnectionsState } from '#lib/objectives/github-follow-connections.ts';
   import GithubFollowPicker from '#lib/objectives-ui/what-to-follow/GithubFollowPicker.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let { connections }: { connections: GithubFollowConnectionsState } = $props();
+
+  const management = getConnectionManagement();
 </script>
 
 <div class="github" role="group" aria-labelledby="follow-github-title">
@@ -14,10 +17,14 @@
       Your GitHub connections could not be loaded. Reload the page to try again.
     </p>
   {:else if connections.connections.length === 0}
-    <p class="muted">
-      No GitHub account is connected, so there is nothing to follow yet.
-      <a class="quiet-link" href={connectGithubPath}>Connect GitHub</a>.
-    </p>
+    {#if management.allowed}
+      <p class="muted">
+        No GitHub account is connected, so there is nothing to follow yet.
+        <a class="quiet-link" href={connectGithubPath}>Connect GitHub</a>.
+      </p>
+    {:else}
+      <p class="muted">No GitHub account is connected</p>
+    {/if}
   {:else}
     <ul class="accounts" aria-label="GitHub connections to follow from">
       {#each connections.connections as connection (connection.id)}

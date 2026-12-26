@@ -1,4 +1,5 @@
 import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
+import { ActiveWorkspace } from '#lib/workspaces/active-workspace.ts';
 
 const onboardingParam = 'onboarding';
 const invitedParam = 'invited';
@@ -70,11 +71,9 @@ export class OnboardingRoute {
     workspaces: MyWorkspaces | null,
   ): boolean {
     if (url.searchParams.has(invitedParam)) return true;
-    const active = workspaces?.workspaces.find(
-      ({ id }) => id === workspaces.activeWorkspaceId,
-    );
     return (
-      active !== undefined && !active.permissions.includes('connections:manage')
+      ActiveWorkspace.of(workspaces) !== null &&
+      !ActiveWorkspace.permits(workspaces, 'connections:manage')
     );
   }
 }

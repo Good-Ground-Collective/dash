@@ -55,9 +55,17 @@
   import QuestionStackHost from '#lib/questions-ui/QuestionStackHost.svelte';
   import PullToRefresh from '#lib/shell/PullToRefresh.svelte';
   import ThemeRoot from '#lib/theme-ui/ThemeRoot.svelte';
+  import { ActiveWorkspace } from '#lib/workspaces/active-workspace.ts';
+  import { setConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
+
+  setConnectionManagement({
+    get allowed() {
+      return ActiveWorkspace.permits(data.workspaces, 'connections:manage');
+    },
+  });
 
   const liveEvents = new BrowserLiveEventStream({ baseUrl: API_BASE_URL });
   setLiveEventStream(liveEvents);

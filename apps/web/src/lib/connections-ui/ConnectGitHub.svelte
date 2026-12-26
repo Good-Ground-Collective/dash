@@ -16,6 +16,7 @@
   import ConnectResultBanner from '#lib/connections-ui/ConnectResultBanner.svelte';
   import GithubAccountRow from '#lib/connections-ui/GithubAccountRow.svelte';
   import RequestOrganization from '#lib/connections-ui/RequestOrganization.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     accounts,
@@ -28,6 +29,8 @@
     /** What the last trip to GitHub did, shown above the list. */
     result?: ConnectResult | null;
   } = $props();
+
+  const management = getConnectionManagement();
 
   let flow = $derived(new ConnectGithubFlow({ accounts, returnTo }));
   let requests = $derived(new OrganizationRequestFlow({ accounts, returnTo }));
@@ -139,39 +142,43 @@
         </svg>
         Connect GitHub
       </a>
-      <p class="hint">
-        GitHub asks you to authorize Dash, then you choose the accounts it can
-        read.
-      </p>
+      {#if management.allowed}
+        <p class="hint">
+          GitHub asks you to authorize Dash, then you choose the accounts it can
+          read.
+        </p>
+      {/if}
     {:else if current.state === 'linked'}
       {#if rows.length > 0}
         <ul class="list">
           {#each rows as row (row.login)}
-            <GithubAccountRow {row} />
+            <GithubAccountRow {row} canManage={management.allowed} />
           {/each}
         </ul>
       {:else}
         <p class="muted">GitHub didn’t list any accounts yet.</p>
       {/if}
-      <a class="auth-button quiet add" href={current.addAccountUrl}>
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        Add another account
-      </a>
-      <p class="hint">
-        GitHub lists every account you can install the app on. Where you’re a
-        member, you can ask an owner to install it.
-      </p>
+      {#if management.allowed}
+        <a class="auth-button quiet add" href={current.addAccountUrl}>
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Add another account
+        </a>
+        <p class="hint">
+          GitHub lists every account you can install the app on. Where you’re a
+          member, you can ask an owner to install it.
+        </p>
+      {/if}
     {:else if current.state === 'signed-out'}
       <p class="auth-error" role="alert">
         Your Dash session ended. Sign in to continue.
@@ -190,7 +197,7 @@
     {/if}
   </section>
 
-  {#if current.state === 'linked'}
+  {#if current.state === 'linked' && management.allowed}
     <RequestOrganization
       flow={requests}
       {listed}

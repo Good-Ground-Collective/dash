@@ -10,6 +10,7 @@
     sessions,
     sessionsLoaded,
     noActiveWorkspace,
+    benchesWithoutWorkspace,
     now,
   }: {
     feed: BenchFeed;
@@ -17,6 +18,8 @@
     sessionsLoaded: boolean;
     /** Whether the sessions are missing because the person is acting in no workspace. */
     noActiveWorkspace: boolean;
+    /** Whether the benches were refused for the same reason. */
+    benchesWithoutWorkspace: boolean;
     now: Date;
   } = $props();
 
@@ -30,7 +33,9 @@
   {#snippet aside()}
     <a class="link" href="/benches">See all</a>
   {/snippet}
-  {#if !feed.loaded}
+  {#if !feed.loaded && benchesWithoutWorkspace}
+    <p class="note" role="status">No active workspace</p>
+  {:else if !feed.loaded}
     <p class="note" role="status">
       Benches didn’t load.
       <a class="link" href="/benches">Open Benches</a>

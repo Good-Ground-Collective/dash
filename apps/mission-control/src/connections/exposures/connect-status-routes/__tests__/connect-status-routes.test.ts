@@ -41,8 +41,9 @@ describe('GET /connect between workspaces', () => {
     });
   });
 
-  it('refuses a member with 403', async () => {
+  it('lets a member read the workspace’s connections', async () => {
     const harness = await workspaces.harness();
+    await TwoWorkspaces.connectInAdas(harness);
     harness.join({
       userId: graceId,
       workspaceId: foundingWorkspaceId,
@@ -56,9 +57,9 @@ describe('GET /connect between workspaces', () => {
       headers: ConnectionsHarness.cookie(graceId, foundingWorkspaceId),
     });
 
-    expect(response.statusCode).toBe(403);
+    expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({
-      code: 'WORKSPACE_PERMISSION_DENIED',
+      connections: [{ installationId: '42' }],
     });
   });
 

@@ -102,7 +102,7 @@ describe('NeedsYouItemRow dismissing', () => {
     expect(html).toMatch(
       /<button[^>]*class="[^"]*dismiss[^"]*"[^>]*>\s*Dismiss/u,
     );
-    expect(html).toContain('Your agent isn’t answered.');
+    expect(html).toContain('The agent isn’t answered.');
   });
 
   it.each([
@@ -151,7 +151,7 @@ describe('NeedsYouItemRow for an artifact to look at', () => {
     expect(html).toMatch(
       /<button[^>]*class="[^"]*dismiss[^"]*"[^>]*>\s*Dismiss/u,
     );
-    expect(html).not.toContain('Your agent isn’t answered.');
+    expect(html).not.toContain('The agent isn’t answered.');
   });
 
   it('draws no image while the thumbnail is not rendered', () => {

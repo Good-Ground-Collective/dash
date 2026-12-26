@@ -12,6 +12,8 @@ export interface BenchOverview {
   samplingIntervalSeconds: number | null;
 }
 
-/** What the page got from Mission Control: the benches, or `failed` when they couldn't be read. */
+/** What the page got from Mission Control: the benches, `no-active-workspace` for a person who has none, or `failed` when they couldn't be read. */
 export type BenchOverviewsState =
-  { status: 'loaded'; benches: BenchOverview[] } | { status: 'failed' };
+  | { status: 'loaded'; benches: BenchOverview[] }
+  | { status: 'no-active-workspace' }
+  | { status: 'failed' };

@@ -10,5 +10,5 @@
 
 <DismissButton
   onDismiss={() => feed.dismiss(item)}
-  note="Clears it from Dash. Your agent isn’t answered."
+  note="Clears it from Dash. The agent isn’t answered."
 />

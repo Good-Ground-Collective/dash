@@ -37,6 +37,18 @@ export class StubWorkspaces {
     });
   }
 
+  /** The workspace as someone holding `role` there sees it. */
+  static as(
+    workspace: StubWorkspace,
+    role: StubWorkspace['role'],
+  ): StubWorkspace {
+    return StubWorkspaces.of({
+      id: workspace.id,
+      name: workspace.name,
+      role,
+    });
+  }
+
   private static of(
     workspace: Omit<StubWorkspace, 'permissions'>,
   ): StubWorkspace {

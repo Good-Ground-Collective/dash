@@ -4,9 +4,11 @@ import type {
   BenchSettings,
 } from '#lib/api/benches/bench-settings-contracts.ts';
 
-/** What the page got from Mission Control: the person's benches, or `failed` when they couldn't be read. */
+/** What the page got from Mission Control: the person's benches, `no-active-workspace` for a person who has none, or `failed` when they couldn't be read. */
 export type BenchSettingsState =
-  { status: 'loaded'; benches: BenchSettings[] } | { status: 'failed' };
+  | { status: 'loaded'; benches: BenchSettings[] }
+  | { status: 'no-active-workspace' }
+  | { status: 'failed' };
 
 export interface WatchedProcess {
   name: string;
