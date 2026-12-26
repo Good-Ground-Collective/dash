@@ -27,6 +27,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+const announced = {
+  ownerUserId: reporterOwnerId,
+  workspaceId: foundingWorkspaceId,
+};
+
 describe('Needs you owner lookup', () => {
   it('looks up the owner only after a heartbeat changes an item', async () => {
     const owners = await ReporterOwners.of([reportedBy]);
@@ -223,7 +228,7 @@ describe('Needs you triage session questions', () => {
         { principalId: reportedBy, sessionId, transaction },
       ]);
       expect(sessionQuestions.announced).toEqual([
-        { ownerUserId: reporterOwnerId, cancelled: [askedQuestion] },
+        { ...announced, cancelled: [askedQuestion] },
       ]);
     },
   );
@@ -255,7 +260,7 @@ describe('Needs you triage session questions', () => {
       { principalId: reportedBy, sessionId },
     ]);
     expect(sessionQuestions.announced).toEqual([
-      { ownerUserId: reporterOwnerId, cancelled: [askedQuestion] },
+      { ...announced, cancelled: [askedQuestion] },
     ]);
   });
 

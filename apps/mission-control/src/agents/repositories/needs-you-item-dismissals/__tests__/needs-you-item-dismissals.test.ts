@@ -80,11 +80,11 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
 
     const fresh = await needsYou.dismissFor({
       id: row?.id ?? '',
-      userId: adaId,
+      userIds: [adaId],
     });
     const again = await needsYou.dismissFor({
       id: row?.id ?? '',
-      userId: adaId,
+      userIds: [adaId],
     });
 
     expect([fresh, again]).toEqual(['recorded', 'already']);
@@ -117,7 +117,7 @@ describe.skipIf(databaseUrl === null)('A dismissed request asked again', () => {
       .returning();
     const dismissed = await needsYou.dismissFor({
       id: row?.id ?? '',
-      userId: adaId,
+      userIds: [adaId],
     });
     const questionId = randomUUID();
     await database.orm.insert(agentQuestionTable).values({
@@ -172,7 +172,7 @@ describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
       message: AgentQuestionFixtures.message(questionId),
     });
 
-    const asked = await needsYou.dismissFor({ id, userId: adaId });
+    const asked = await needsYou.dismissFor({ id, userIds: [adaId] });
     const rows = await database.orm
       .select()
       .from(needsYouItemDismissalTable)
@@ -181,7 +181,7 @@ describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
       .update(agentQuestionTable)
       .set({ status: 'withdrawn', closedAt: new Date() })
       .where(eq(agentQuestionTable.id, questionId));
-    const closed = await needsYou.dismissFor({ id, userId: adaId });
+    const closed = await needsYou.dismissFor({ id, userIds: [adaId] });
 
     expect([asked, rows, closed]).toEqual(['asked', [], 'recorded']);
   });
@@ -205,7 +205,7 @@ describe.skipIf(databaseUrl === null)(
           question: asked,
         })
         .returning();
-      await needsYou.dismissFor({ id: row?.id ?? '', userId: adaId });
+      await needsYou.dismissFor({ id: row?.id ?? '', userIds: [adaId] });
       return row?.id ?? '';
     }
 
@@ -266,7 +266,7 @@ describe.skipIf(databaseUrl === null)(
         })
         .returning();
       const id = row?.id ?? '';
-      await needsYou.dismissFor({ id, userId: adaId });
+      await needsYou.dismissFor({ id, userIds: [adaId] });
       const questionId = randomUUID();
       await database.orm.insert(agentQuestionTable).values({
         id: questionId,

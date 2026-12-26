@@ -1,6 +1,8 @@
 import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import { personNameSchema } from '#src/auth/contracts/person-name.ts';
+
 import { agentQuestionAnsweredInSchema } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import {
   agentQuestionOutcomes,
@@ -9,7 +11,7 @@ import {
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
-/** One question as its owner reads it, whatever state it is in: where it stands, how it ended and when. */
+/** One question as a member of its workspace reads it, whatever state it is in: where it stands, how it ended and when. */
 export const questionReadSchema = agentAnswer.payload
   .pick({ answers: true })
   .partial({ answers: true })
@@ -26,6 +28,11 @@ export const questionReadSchema = agentAnswer.payload
     answeredIn: agentQuestionAnsweredInSchema
       .nullable()
       .describe('Where it was answered. `null` when it was answered nowhere.'),
+    answeredBy: personNameSchema
+      .nullable()
+      .describe(
+        'Who answered it in Dash. `null` when nobody did, or their account is gone.',
+      ),
     answeredAt: timestampSchema
       .nullable()
       .describe('When a person answered it. `null` when no person did.'),

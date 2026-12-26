@@ -148,10 +148,6 @@ export class ArtifactLibraryHarness {
           originVersions: new InMemoryArtifactOriginVersions(),
           library: new InMemoryArtifactLibrary({
             artifacts,
-            owners: {
-              [artifactPrincipals.first]: ada,
-              [artifactPrincipals.second]: grace,
-            },
             ...ArtifactLibraryHarness.chats(
               z.string().parse(graceWorkspace?.id),
             ),

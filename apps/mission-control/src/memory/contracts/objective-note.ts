@@ -4,6 +4,8 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import { personNameSchema } from '#src/auth/contracts/person-name.ts';
+
 import { missionMemoryNoteSchema } from '#src/memory/contracts/mission-memory-note.ts';
 
 export const objectiveNotesParamsSchema = z.object({
@@ -29,14 +31,23 @@ const replacingFields = {
   editedAt: true,
 } as const;
 
+const authoredFields = {
+  answeredBy: personNameSchema
+    .nullable()
+    .describe(
+      "Who gave the answer a note with an `owner` author was kept from. `null` for an agent's note, or when their account is gone.",
+    ),
+};
+
 const replacingNoteSchema = z.discriminatedUnion('kind', [
-  decisionNote.omit(replacingFields),
-  problemNote.omit(replacingFields),
-  observationNote.omit(replacingFields),
-  handoffNote.omit(replacingFields),
+  decisionNote.omit(replacingFields).extend(authoredFields),
+  problemNote.omit(replacingFields).extend(authoredFields),
+  observationNote.omit(replacingFields).extend(authoredFields),
+  handoffNote.omit(replacingFields).extend(authoredFields),
 ]);
 
 const listedFields = {
+  ...authoredFields,
   replacedBy: replacingNoteSchema
     .nullable()
     .describe('The note that took the place of this one; null when current.'),

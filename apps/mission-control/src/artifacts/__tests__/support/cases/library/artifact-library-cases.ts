@@ -9,7 +9,6 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const { envelope, version } = ArtifactFixtures;
 const workspaceId = foundingWorkspaceId;
-const reader = artifactPrincipals.owner;
 const first = ArtifactFixtures.ARTIFACT_ID;
 const second = ArtifactFixtures.OTHER_ARTIFACT_ID;
 const third = ArtifactFixtures.DOCUMENT_ARTIFACT_ID;
@@ -109,7 +108,6 @@ export class ArtifactLibraryCases {
       });
       const found = await world().library.find({
         workspaceId,
-        readerUserId: reader,
         artifactId: first,
       });
 
@@ -274,7 +272,6 @@ export class ArtifactLibraryCases {
 
       const found = await world().library.find({
         workspaceId,
-        readerUserId: reader,
         artifactId: first,
       });
 
@@ -299,7 +296,6 @@ export class ArtifactLibraryCases {
 
       const found = await world().library.find({
         workspaceId,
-        readerUserId: reader,
         artifactId: first,
       });
 

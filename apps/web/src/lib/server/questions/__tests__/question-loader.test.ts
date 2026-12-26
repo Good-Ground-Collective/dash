@@ -179,9 +179,23 @@ describe('MissionControlQuestionLoader a question that has closed', () => {
         answeredIn: 'dash',
         answers: closedRead.answers,
       },
+      answeredBy: null,
       answeredAt: '2026-12-04T12:05:00.000Z',
       closedAt: '2026-12-04T12:05:00.000Z',
     });
+  });
+
+  it('passes on who answered it', async () => {
+    const answeredBy = { userId: 'user-grace', name: 'Grace' };
+    const { state } = await loader.load(
+      new QuestionVisit({
+        viewer: ada,
+        items: () => Response.json({ items: [] }),
+        question: () => Response.json({ ...closedRead, answeredBy }),
+      }).event,
+    );
+
+    expect(state).toMatchObject({ answeredBy });
   });
 });
 

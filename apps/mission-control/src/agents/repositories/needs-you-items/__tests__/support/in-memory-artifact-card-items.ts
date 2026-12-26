@@ -99,12 +99,10 @@ export class InMemoryArtifactCardItems implements NeedsYouItemArtifactCards {
     );
     if (
       card === undefined ||
-      this.workspaceIds.get(card.id) !== props.workspaceId
+      this.workspaceIds.get(card.id) !== props.workspaceId ||
+      this.owners.get(card.id) !== props.userId
     ) {
       return { outcome: 'notFound' };
-    }
-    if (this.owners.get(card.id) !== props.userId) {
-      return { outcome: 'notYours' };
     }
     if (card.resolvedAt !== null) return { outcome: 'already', item: card };
 

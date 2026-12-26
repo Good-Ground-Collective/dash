@@ -28,6 +28,10 @@ export class TaskQuestionCloser implements TaskChangeListener {
       sessionId: task.sessionId,
       transaction: null,
     });
-    this.questions.announce({ ownerUserId: task.ownerUserId, cancelled });
+    this.questions.announce({
+      ownerUserId: task.ownerUserId,
+      workspaceId: task.workspaceId,
+      cancelled,
+    });
   }
 }

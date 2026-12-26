@@ -280,7 +280,9 @@ export class QuestionsHarness {
   static async start(): Promise<QuestionsHarness> {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
-    const questions = new InMemoryAgentQuestions();
+    const questions = new InMemoryAgentQuestions({
+      principals: accounts.repository,
+    });
     const missionNotes = new InMemoryMissionNotes();
     const artifactMailbox = new ArtifactMailboxWorld();
     const needsYouItems = new InMemoryNeedsYouItems({

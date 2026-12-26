@@ -4,6 +4,7 @@ import {
   BenchTasksHarness,
   type PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let harness: BenchTasksHarness;
 let desk: PairedBench;
@@ -264,7 +265,11 @@ describe('the questions of a task that ended', () => {
     ]);
     expect(harness.questions.open.size).toBe(0);
     expect(harness.questions.announced).toEqual([
-      { ownerUserId: harness.ownerUserId, cancelled: [open] },
+      {
+        ownerUserId: harness.ownerUserId,
+        workspaceId: foundingWorkspaceId,
+        cancelled: [open],
+      },
     ]);
   });
 

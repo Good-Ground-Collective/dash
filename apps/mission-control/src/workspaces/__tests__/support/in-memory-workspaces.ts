@@ -18,19 +18,36 @@ export interface MemoryWorkspaceRow {
 /** A `workspaceMember` row as Better Auth's memory adapter holds it. */
 export type MemoryMemberRow = WorkspaceMembership & { createdAt: Date };
 
+/** The two tables, named as Better Auth names them. */
+export interface MemoryWorkspaceTables {
+  workspace: MemoryWorkspaceRow[];
+  workspaceMember: MemoryMemberRow[];
+}
+
 /** The workspaces and memberships held in memory, listed in the order they were created. Given Better Auth's memory tables, it reads and writes those, as the Drizzle repository shares Postgres with it. */
 export class InMemoryWorkspaces implements WorkspaceRepository {
-  private readonly workspaces: MemoryWorkspaceRow[];
-  private readonly members: MemoryMemberRow[];
+  private readonly tables: MemoryWorkspaceTables;
 
   constructor(
     props: {
       workspaces?: MemoryWorkspaceRow[];
       members?: MemoryMemberRow[];
+      tables?: MemoryWorkspaceTables;
     } = {},
   ) {
-    this.workspaces = props.workspaces ?? [];
-    this.members = props.members ?? [];
+    this.tables = props.tables ?? {
+      workspace: props.workspaces ?? [],
+      workspaceMember: props.members ?? [],
+    };
+  }
+
+  /** Read through `tables` each time: Better Auth's memory adapter swaps a table's array when it commits a transaction. */
+  private get workspaces(): MemoryWorkspaceRow[] {
+    return this.tables.workspace;
+  }
+
+  private get members(): MemoryMemberRow[] {
+    return this.tables.workspaceMember;
   }
 
   async listForPerson(props: { userId: string }): Promise<PersonWorkspace[]> {

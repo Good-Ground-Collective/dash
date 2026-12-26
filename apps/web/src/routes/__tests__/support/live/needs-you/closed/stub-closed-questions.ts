@@ -1,3 +1,5 @@
+import { stubViewer } from '#support/stub-request.ts';
+
 /** How a question ended, as the stub's closed-question read tells it. */
 export interface StubClosed {
   outcome: 'answered' | 'withdrawn' | 'cancelled';
@@ -46,6 +48,10 @@ export class StubClosedQuestions {
       answeredIn: ending.answeredIn,
       answeredAt: ending.answeredIn === 'dash' ? record.closedAt : null,
       closedAt: record.closedAt,
+      answeredBy:
+        ending.answeredIn === 'dash'
+          ? { userId: stubViewer.id, name: stubViewer.name }
+          : null,
     };
     return {
       status: 200,
@@ -66,6 +72,7 @@ export class StubClosedQuestions {
         answeredIn: null,
         answeredAt: null,
         closedAt: null,
+        answeredBy: null,
       },
     };
   }

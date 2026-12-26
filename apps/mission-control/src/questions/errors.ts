@@ -16,6 +16,14 @@ export const questionClosedResponseSchema = z.object({
   closed: questionClosedStateSchema,
 });
 
+/** The body of a 409 that refuses an answer while the question stays as it is. */
+export const answerRefusedResponseSchema = z.object({
+  statusCode: z.literal(409),
+  code: z.string(),
+  error: z.string(),
+  message: z.string(),
+});
+
 /** Fastify answers with `statusCode` and `code`. */
 export class QuestionSignInRequiredError extends Error {
   override name = 'QuestionSignInRequiredError';
@@ -35,17 +43,6 @@ export class QuestionNotFoundError extends Error {
 
   constructor() {
     super('No agent is asking that question.');
-  }
-}
-
-/** Fastify answers with `statusCode` and `code`. */
-export class QuestionNotYoursError extends Error {
-  override name = 'QuestionNotYoursError';
-  readonly statusCode = 403;
-  readonly code = 'QUESTION_NOT_YOURS';
-
-  constructor() {
-    super('Only the person whose agent asked can answer.');
   }
 }
 

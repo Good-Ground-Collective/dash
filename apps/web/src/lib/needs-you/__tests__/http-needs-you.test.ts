@@ -205,13 +205,13 @@ describe('HttpNeedsYou dismiss', () => {
       baseUrl: 'https://api.example.test',
       fetch: new RecordingFetch({
         response: () =>
-          Response.json({ code: 'NEEDS_YOU_ITEM_NOT_YOURS' }, { status: 403 }),
+          Response.json({ code: 'NEEDS_YOU_ITEM_ASKED' }, { status: 409 }),
       }).fetch,
     });
 
     await expect(needsYou.dismiss({ id: lost.id })).rejects.toMatchObject({
-      status: 403,
-      code: 'NEEDS_YOU_ITEM_NOT_YOURS',
+      status: 409,
+      code: 'NEEDS_YOU_ITEM_ASKED',
     });
   });
 });

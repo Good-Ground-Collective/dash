@@ -7,6 +7,10 @@ import {
   DrizzleServicePrincipalRepository,
   type ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import {
+  DrizzlePersonNames,
+  type PersonNames,
+} from '#src/auth/repositories/person-names/person-names.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { MissionMemoryRoutes } from '#src/memory/exposures/mission-memory-routes/mission-memory-routes.ts';
@@ -66,6 +70,7 @@ const memoryModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  people: z.custom<PersonNames>(),
 });
 
 /**
@@ -106,6 +111,7 @@ export class MemoryModule implements HttpModule {
         notes: props.notes,
         marks: props.marks,
         liveEvents: props.liveEvents,
+        people: props.people,
       }),
     });
     const missionMemoryRoutes = new MissionMemoryRoutes({
@@ -138,6 +144,7 @@ export class MemoryModule implements HttpModule {
       identity: props.auth.identity,
       workspaces: props.workspaces,
       liveEvents: props.liveEvents,
+      people: new DrizzlePersonNames({ database }),
     });
   }
 }

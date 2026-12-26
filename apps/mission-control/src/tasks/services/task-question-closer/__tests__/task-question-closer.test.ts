@@ -5,6 +5,7 @@ import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-w
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('TaskQuestionCloser', () => {
   it("cancels the bench's open questions of the task's session and announces them to the owner", async () => {
@@ -31,7 +32,11 @@ describe('TaskQuestionCloser', () => {
       },
     ]);
     expect(questions.announced).toEqual([
-      { ownerUserId: taskIds.ada, cancelled: [open] },
+      {
+        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
+        cancelled: [open],
+      },
     ]);
   });
 

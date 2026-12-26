@@ -4,6 +4,7 @@ import {
   type ArtifactCommentReads,
   HttpArtifactComments,
 } from '#lib/api/artifact-comments/http-artifact-comments.ts';
+import type { PersonName } from '#lib/api/people/person-name-contracts.ts';
 import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
@@ -42,8 +43,10 @@ export type QuestionPageState =
     }
   | {
       status: 'answered';
-      /** How the viewer's own question ended. */
+      /** How the question ended. */
       closed: QuestionClosedState;
+      /** Who answered it in Dash, `null` when nobody is named. */
+      answeredBy: PersonName;
       /** When it was answered, `null` when no person answered it. */
       answeredAt: string | null;
       /** When the question left the waiting state, whether answered, withdrawn or cancelled. */
@@ -55,9 +58,9 @@ export interface QuestionPageData {
   state: QuestionPageState;
 }
 
-/** Finds one of the person's questions for its Studio page: an open one among what is waiting on them, with the comments on its artifacts, or how it ended once it has closed. A failed read never fails the page. */
+/** Finds one of the workspace's questions for its Studio page: an open one among what is waiting on them, with the comments on its artifacts, or how it ended once it has closed. A failed read never fails the page. */
 export interface QuestionLoader {
-  /** `/questions/[id]`, for a signed-in person. Answers 404 for a question that is not the viewer's, or one that is open but not waiting on them. */
+  /** `/questions/[id]`, for a signed-in person. Answers 404 for a question of another workspace, or one that is open but not waiting on them. */
   readonly load: (event: QuestionPageEvent) => Promise<QuestionPageData>;
 }
 
@@ -98,7 +101,7 @@ export class MissionControlQuestionLoader implements QuestionLoader {
     };
   };
 
-  /** The page of a question that is not among the open ones: how it ended when it is the viewer's and has closed, else 404, and always 404 for an id that is not a UUID as it can never be theirs. A failed read is `failed` and not a 404, as the question may still be theirs. */
+  /** The page of a question that is not among the open ones: how it ended when it is the workspace's and has closed, else 404, and always 404 for an id that is not a UUID as no question has one. A failed read is `failed` and not a 404, as the question may still exist. */
   private async closedState(props: {
     event: AuthPageLoadEvent;
     id: string;
@@ -131,6 +134,7 @@ export class MissionControlQuestionLoader implements QuestionLoader {
       state: {
         status: 'answered',
         closed,
+        answeredBy: read.answeredBy,
         answeredAt: read.answeredAt,
         closedAt: read.closedAt,
       },

@@ -119,10 +119,7 @@ export class ServiceAccountHarness {
     workspaceInvite: new Array<MemoryInviteRow>(),
   };
   /** The same workspaces the auth module reads through Better Auth. */
-  readonly workspaces = new InMemoryWorkspaces({
-    workspaces: this.tables.workspace,
-    members: this.tables.workspaceMember,
-  });
+  readonly workspaces = new InMemoryWorkspaces({ tables: this.tables });
   /** The same invites the auth module reads through Better Auth. */
   readonly invites = new InMemoryWorkspaceInvites({
     invites: this.tables.workspaceInvite,

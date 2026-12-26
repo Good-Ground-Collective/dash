@@ -224,6 +224,7 @@ const questions = QuestionsModule.on({
   artifacts,
   webOrigin: config.webOrigin,
   memory,
+  workspaces: workspaces.workspaces,
 });
 const renderer = RendererModule.on({
   auth,

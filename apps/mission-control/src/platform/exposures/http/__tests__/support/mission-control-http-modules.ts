@@ -199,6 +199,7 @@ export class MissionControlHttpModules {
     artifacts: this.artifacts,
     webOrigin: this.sources.config.webOrigin,
     memory: this.memory,
+    workspaces: this.sources.workspaces.workspaces,
   });
   private readonly agentProfiles = AgentProfilesModule.on({
     database: this.sources.database,

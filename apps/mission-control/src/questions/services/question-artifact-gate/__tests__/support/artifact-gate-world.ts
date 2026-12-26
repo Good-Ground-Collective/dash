@@ -102,6 +102,7 @@ export class ArtifactGateWorld {
       questions: parsed.questions,
       intake: parsed.intake,
       items: parsed.items,
+      principals: parsed.principals,
       announcements: new LiveQuestionAnnouncements({
         liveEvents: parsed.liveEvents,
         principals: parsed.principals,

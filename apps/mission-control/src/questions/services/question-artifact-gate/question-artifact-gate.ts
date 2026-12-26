@@ -8,6 +8,7 @@ import type {
 } from '#src/artifacts/contracts/artifact-records.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { ArtifactVerdicts } from '#src/artifacts/services/artifact-verdicts/artifact-verdicts.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type { MailboxQuestion } from '#src/questions/contracts/mailbox-batch.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
@@ -19,7 +20,8 @@ const publishingQuestionArtifactGatePropsSchema = z.object({
   questions:
     z.custom<Pick<AgentQuestionRepository, 'findForPrincipal' | 'close'>>(),
   intake: z.custom<Pick<AgentQuestionIntakeRepository, 'release'>>(),
-  items: z.custom<Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>>(),
+  items: z.custom<Pick<AgentItemFinder, 'findAgentItem'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   announcements: z.custom<QuestionAnnouncements>(),
   cards: z.custom<Pick<NeedsYouArtifactAttention, 'close'>>(),
 });
@@ -61,7 +63,8 @@ export class PublishingQuestionArtifactGate
     'findForPrincipal' | 'close'
   >;
   private readonly intake: Pick<AgentQuestionIntakeRepository, 'release'>;
-  private readonly items: Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>;
+  private readonly items: Pick<AgentItemFinder, 'findAgentItem'>;
+  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly announcements: QuestionAnnouncements;
   private readonly cards: Pick<NeedsYouArtifactAttention, 'close'>;
 
@@ -73,6 +76,7 @@ export class PublishingQuestionArtifactGate
     this.questions = parsed.questions;
     this.intake = parsed.intake;
     this.items = parsed.items;
+    this.principals = parsed.principals;
     this.announcements = parsed.announcements;
     this.cards = parsed.cards;
   }
@@ -290,8 +294,13 @@ export class PublishingQuestionArtifactGate
     if (needsYouItemId === null) {
       return;
     }
-    const item = await this.items.findAgentItemInAnyWorkspace({
+    const principal = await this.principals.find({ id: props.principalId });
+    if (principal === null) {
+      return;
+    }
+    const item = await this.items.findAgentItem({
       id: needsYouItemId,
+      workspaceId: principal.workspaceId,
     });
     if (item === null || item.resolvedAt !== null) {
       return;

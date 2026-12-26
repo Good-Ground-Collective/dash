@@ -18,14 +18,6 @@ type LibraryArtifacts = Pick<
 
 const inMemoryArtifactLibraryPropsSchema = z.object({
   artifacts: z.custom<LibraryArtifacts>(),
-  owners: z
-    .record(z.string(), z.string())
-    .default({
-      [artifactPrincipals.first]: artifactPrincipals.owner,
-      [artifactPrincipals.second]: artifactPrincipals.owner,
-      [artifactPrincipals.unnamed]: artifactPrincipals.owner,
-    })
-    .describe('The person who owns each reporting principal, by principal id.'),
   names: z
     .record(z.string(), z.string())
     .default({
@@ -51,7 +43,6 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
 /** The artifact library held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifactLibrary implements ArtifactLibrary {
   private readonly artifacts: LibraryArtifacts;
-  private readonly owners: Record<string, string>;
   private readonly names: Record<string, string>;
   private readonly taskSessions: Record<string, string>;
   private readonly taskWorkspaces: Record<string, string>;
@@ -59,7 +50,6 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
   constructor(props: z.input<typeof inMemoryArtifactLibraryPropsSchema>) {
     const parsed = inMemoryArtifactLibraryPropsSchema.parse(props);
     this.artifacts = parsed.artifacts;
-    this.owners = parsed.owners;
     this.names = parsed.names;
     this.taskSessions = parsed.taskSessions;
     this.taskWorkspaces = parsed.taskWorkspaces;
@@ -115,7 +105,6 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
 
   async find(props: {
     workspaceId: string;
-    readerUserId: string;
     artifactId: string;
   }): Promise<ArtifactLibraryDetail | null> {
     const found = (await this.shown(props.workspaceId)).find(
@@ -133,10 +122,7 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
       history,
       reportedAt: found.position.reportedAt,
       reporterName: this.names[found.artifact.principalId] ?? '',
-      openQuestionId:
-        this.owners[found.artifact.principalId] === props.readerUserId
-          ? this.artifacts.links.openQuestionOf(found.artifact.id)
-          : null,
+      openQuestionId: this.artifacts.links.openQuestionOf(found.artifact.id),
     };
   }
 

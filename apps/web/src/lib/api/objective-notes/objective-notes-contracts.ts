@@ -3,6 +3,7 @@ import {
   missionScopeKeySchema,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
+import { personNameSchema } from '#lib/api/people/person-name-contracts.ts';
 
 const [decisionNote, problemNote, observationNote, handoffNote] =
   missionMemory.schema['shape'].notes.element.options;
@@ -13,14 +14,21 @@ const replacingFields = {
   editedAt: true,
 } as const;
 
+const authoredFields = {
+  answeredBy: personNameSchema.describe(
+    'Whose answer an owner’s note keeps. `null` for an agent’s note.',
+  ),
+};
+
 const replacingNoteSchema = z.discriminatedUnion('kind', [
-  decisionNote.omit(replacingFields),
-  problemNote.omit(replacingFields),
-  observationNote.omit(replacingFields),
-  handoffNote.omit(replacingFields),
+  decisionNote.omit(replacingFields).extend(authoredFields),
+  problemNote.omit(replacingFields).extend(authoredFields),
+  observationNote.omit(replacingFields).extend(authoredFields),
+  handoffNote.omit(replacingFields).extend(authoredFields),
 ]);
 
 const listedFields = {
+  ...authoredFields,
   replacedBy: replacingNoteSchema
     .nullable()
     .describe('The note that took the place of this one; null when current.'),

@@ -7,6 +7,7 @@ import {
   type NeedsYouLiveEvent,
 } from '#src/agents/contracts/needs-you-event.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import { ActionRecipients } from '#src/agents/definitions/action-recipients/action-recipients.ts';
 import type { AgentItemFinder } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
@@ -22,7 +23,6 @@ import {
   QuestionClosedError,
   QuestionExpiredError,
   QuestionNotFoundError,
-  QuestionNotYoursError,
 } from '#src/questions/errors.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
@@ -32,7 +32,7 @@ import { AgentAnswerEnvelopes } from '#src/questions/services/agent-question-ans
 const publishingAgentQuestionAnsweringPropsSchema = z.object({
   questions: z.custom<Pick<AgentQuestionRepository, 'answer'>>(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
-  items: z.custom<Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>>(),
+  items: z.custom<Pick<AgentItemFinder, 'findAgentItem'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents:
@@ -41,10 +41,11 @@ const publishingAgentQuestionAnsweringPropsSchema = z.object({
 });
 
 export interface AgentQuestionAnswering {
-  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner, and each part marked `keepDecision` is kept as a decision. Rejects with `QuestionNotFoundError` for an item that does not exist or does not ask that question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, `QuestionExpiredError` when a permission ask is past its `expiresAt`, `AnswerDecisionRequiredError` or `AnswerDecisionNotAskedError` when a permission ask has no decision or another question has one, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
+  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item, as any member of `workspaceId`, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, `needs-you.resolved` and `question.closed` go to the agent's owner, and to the member when that is someone else, and each part marked `keepDecision` is kept as the member's decision. Rejects with `QuestionNotFoundError` for an item that does not exist, is not the workspace's or does not ask that question, `QuestionClosedError` when the question is no longer open, `QuestionExpiredError` when a permission ask is past its `expiresAt`, `AnswerDecisionRequiredError` or `AnswerDecisionNotAskedError` when a permission ask has no decision or another question has one, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
   answer(props: {
     itemId: string;
     userId: string;
+    workspaceId: string;
     request: QuestionAnswerRequest;
   }): Promise<AgentAnswer>;
 }
@@ -52,7 +53,7 @@ export interface AgentQuestionAnswering {
 export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering {
   private readonly questions: Pick<AgentQuestionRepository, 'answer'>;
   private readonly links: Pick<AgentQuestionLinkRepository, 'findLinked'>;
-  private readonly items: Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>;
+  private readonly items: Pick<AgentItemFinder, 'findAgentItem'>;
   private readonly settlement: AgentQuestionSettlementRepository;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly liveEvents: LiveEventPublisher<
@@ -76,34 +77,21 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
   async answer(props: {
     itemId: string;
     userId: string;
+    workspaceId: string;
     request: QuestionAnswerRequest;
   }): Promise<AgentAnswer> {
-    const item = await this.items.findAgentItemInAnyWorkspace({
+    const item = await this.items.findAgentItem({
       id: props.itemId,
+      workspaceId: props.workspaceId,
     });
     if (item === null) {
       throw new QuestionNotFoundError();
     }
 
-    const principal = await this.principals.find({ id: item.reportedBy });
-    if (principal?.ownerUserId !== props.userId) {
-      throw new QuestionNotYoursError();
-    }
-
-    const question = await this.links.findLinked({
+    const question = await this.answerable({
       id: props.request.questionId,
       needsYouItemId: item.id,
     });
-    if (question === null) {
-      throw new QuestionNotFoundError();
-    }
-    if (question.status !== 'open') {
-      throw new QuestionClosedError(question);
-    }
-
-    if (PermissionAsk.hasExpired(question.message, new Date())) {
-      throw new QuestionExpiredError();
-    }
 
     const envelope = AgentAnswerEnvelopes.answeredInDash({
       question,
@@ -124,16 +112,34 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     await this.keepDecisions({
       question: result.question,
       envelope,
-      workspaceId: principal.workspaceId,
+      workspaceId: props.workspaceId,
       userId: props.userId,
     });
     await this.settle({
       item,
       userId: props.userId,
-      workspaceId: principal.workspaceId,
+      workspaceId: props.workspaceId,
       envelope,
     });
     return envelope;
+  }
+
+  /** The question asked under the item, while it still takes an answer. */
+  private async answerable(props: {
+    id: string;
+    needsYouItemId: string;
+  }): Promise<AgentQuestionRecord> {
+    const question = await this.links.findLinked(props);
+    if (question === null) {
+      throw new QuestionNotFoundError();
+    }
+    if (question.status !== 'open') {
+      throw new QuestionClosedError(question);
+    }
+    if (PermissionAsk.hasExpired(question.message, new Date())) {
+      throw new QuestionExpiredError();
+    }
+    return question;
   }
 
   /** Keeps the parts marked `keepDecision` as decisions. The answer is already stored, so a failure here is logged and not raised, and answering again is not possible, so a part that failed is not retried. */
@@ -159,7 +165,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     }
   }
 
-  /** Tells the owner the question closed, and resolves the item the answer was given under once it is still unresolved and no other question linked to it is open. The answer is already stored, so a failure here is logged and not raised. */
+  /** Resolves the item the answer was given under once it is still unresolved and no other question linked to it is open, and tells the agent's owner and the member who answered that the question closed. The answer is already stored, so a failure here is logged and not raised. */
   private async settle(props: {
     item: AgentNeedsYouItem;
     userId: string;
@@ -170,33 +176,54 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
       const resolved = await this.settlement.resolveWhenNothingIsAsked(
         props.item,
       );
+      const principal = await this.principals.find({
+        id: props.item.reportedBy,
+      });
+      const recipients = ActionRecipients.of({
+        ownerUserId: principal?.ownerUserId,
+        actorUserId: props.userId,
+      });
 
-      for (const item of resolved) {
-        this.liveEvents.publish(
-          NeedsYouEvent.of({
-            type: 'needs-you.resolved',
-            userId: props.userId,
-            workspaceId: props.workspaceId,
-            item,
-          }),
-        );
+      for (const userId of recipients) {
+        this.announce({ ...props, userId, resolved });
       }
-      this.liveEvents.publish(
-        QuestionClosedEvent.of({
-          userId: props.userId,
-          questionId: props.envelope.payload.questionId,
-          sessionId: props.envelope.payload.sessionId,
-          needsYouItemId: props.item.id,
-          outcome: 'answered',
-          answeredIn: 'dash',
-          reason: null,
-          answers: props.envelope.payload.answers,
-        }),
-      );
     } catch (error) {
       DBOS.logger.warn(
         `Could not settle the item of an answered question: ${String(error)}`,
       );
     }
+  }
+
+  private announce(props: {
+    item: AgentNeedsYouItem;
+    resolved: AgentNeedsYouItem[];
+    userId: string;
+    workspaceId: string;
+    envelope: AgentAnswer;
+  }): void {
+    const { userId, workspaceId } = props;
+    for (const item of props.resolved) {
+      this.liveEvents.publish(
+        NeedsYouEvent.of({
+          type: 'needs-you.resolved',
+          userId,
+          workspaceId,
+          item,
+        }),
+      );
+    }
+    this.liveEvents.publish(
+      QuestionClosedEvent.of({
+        userId,
+        workspaceId,
+        questionId: props.envelope.payload.questionId,
+        sessionId: props.envelope.payload.sessionId,
+        needsYouItemId: props.item.id,
+        outcome: 'answered',
+        answeredIn: 'dash',
+        reason: null,
+        answers: props.envelope.payload.answers,
+      }),
+    );
   }
 }
