@@ -1,11 +1,11 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { z } from 'zod';
   import type { Objectives } from '#lib/api/objectives-contracts.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { ObjectivePageRefresh } from '#lib/objectives/detail/objective-page-refresh.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import {
     type ObjectiveSyncAnswer,
@@ -80,7 +80,7 @@
     if (waitingUntil === null) return;
     const timer = setTimeout(() => {
       move(() => sync.timedOut());
-      void invalidateAll();
+      void ObjectivePageRefresh.reload();
     }, waitingUntil.getTime() - Date.now());
     return () => {
       clearTimeout(timer);
