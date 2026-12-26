@@ -8,7 +8,13 @@ import type {
 } from '#src/tasks/contracts/task.ts';
 import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
 import { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
-import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  taskBenchOwners,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { FoundingMembers } from '#src/workspaces/__tests__/support/founding-members.ts';
+import type { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
 import {
   InMemoryTaskBenchSettings,
@@ -32,6 +38,9 @@ const inMemoryTaskWorldPropsSchema = z.object({
   benchOwners: z
     .custom<Map<string, string>>((value) => value instanceof Map)
     .default(() => new Map(taskBenchOwners)),
+  workspaces: z
+    .custom<InMemoryWorkspaces>()
+    .default(() => FoundingMembers.of([taskIds.ada, taskIds.grace])),
 });
 
 /** The task repositories in memory, with the cascades the database applies when a bench or a person is deleted. */
@@ -46,9 +55,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly images: InMemoryTaskImages;
   readonly benchSettings: InMemoryTaskBenchSettings;
   readonly benchSlots: InMemoryBenchSlots;
-  readonly claudeTokens = new TaskClaudeTokens({
-    store: new InMemoryLentClaudeTokenStore(),
-  });
+  readonly claudeTokens: TaskClaudeTokens;
 
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
@@ -62,9 +69,15 @@ export class InMemoryTaskWorld implements TaskWorld {
   >();
   private readonly benchOwners: Map<string, string>;
   private readonly benchWorkspaces = new Map<string, string>();
+  private readonly workspaces: InMemoryWorkspaces;
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
-    this.benchOwners = inMemoryTaskWorldPropsSchema.parse(props).benchOwners;
+    const parsed = inMemoryTaskWorldPropsSchema.parse(props);
+    this.benchOwners = parsed.benchOwners;
+    this.workspaces = parsed.workspaces;
+    this.claudeTokens = new TaskClaudeTokens({
+      store: new InMemoryLentClaudeTokenStore({ workspaces: this.workspaces }),
+    });
     this.threads = new InMemoryResearchThreads({
       stored: this.threadRows,
       tasks: this.taskRows,
@@ -115,6 +128,13 @@ export class InMemoryTaskWorld implements TaskWorld {
   /** Puts a bench in a workspace other than the founding one. */
   moveBench(props: { benchId: string; workspaceId: string }): void {
     this.benchWorkspaces.set(props.benchId, props.workspaceId);
+  }
+
+  async leaveWorkspace(userId: string): Promise<void> {
+    this.workspaces.removeMember({
+      userId,
+      workspaceId: foundingWorkspaceId,
+    });
   }
 
   async markSendNow(messageId: string): Promise<void> {

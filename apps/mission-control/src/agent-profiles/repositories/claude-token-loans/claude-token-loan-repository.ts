@@ -10,6 +10,7 @@ import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-to
 import type { LoanReplacement } from '#src/agent-profiles/repositories/claude-token-loans/loan-replacement.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const drizzleClaudeTokenLoanRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -23,11 +24,11 @@ export interface LentProfile {
 
 export interface ClaudeTokenLoanRepository {
   /**
-   * Replaces the tokens lent to the profile all together, or changes nothing. Throws `AgentProfileNotFoundError` for a profile that is not the owner's, and `ClaudeTokenNotFoundError` for a token that is not.
-   * Answers the id of every token that was lent to the profile before or is now.
+   * Replaces the tokens the lender lends the profile all together, or changes nothing. Other people's loans stay. Throws `AgentProfileNotFoundError` for a profile that is not the workspace's or a lender who is not in that workspace, and `ClaudeTokenNotFoundError` for a token that is not the lender's.
+   * Answers the id of every token the lender had lent to the profile before or lends it now.
    */
   replace(replacement: LoanReplacement): Promise<string[]>;
-  /** The profiles each token is lent to, by token id. A token lent to none has no entry. */
+  /** The profiles each token is lent to, by token id, leaving out those in a workspace its lender has left. A token lent to none has no entry. */
   listFor(props: {
     claudeTokenIds: readonly string[];
   }): Promise<Map<string, LentProfile[]>>;
@@ -46,19 +47,26 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
   }
 
   async replace(replacement: LoanReplacement): Promise<string[]> {
-    const { agentProfileId, loans } = replacement;
+    const { agentProfileId, lenderUserId, loans } = replacement;
     return this.database.orm.transaction(async (transaction) => {
       await this.lockProfile(transaction, replacement);
       await this.lockOwnedTokens(transaction, replacement);
 
       const before = await transaction
         .delete(claudeTokenLoanTable)
-        .where(eq(claudeTokenLoanTable.agentProfileId, agentProfileId))
+        .where(
+          and(
+            eq(claudeTokenLoanTable.agentProfileId, agentProfileId),
+            eq(claudeTokenLoanTable.lenderUserId, lenderUserId),
+          ),
+        )
         .returning({ claudeTokenId: claudeTokenLoanTable.claudeTokenId });
       if (loans.length > 0) {
         await transaction
           .insert(claudeTokenLoanTable)
-          .values(loans.map((loan) => ({ ...loan, agentProfileId })));
+          .values(
+            loans.map((loan) => ({ ...loan, agentProfileId, lenderUserId })),
+          );
       }
       return [
         ...new Set(
@@ -72,8 +80,23 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
     claudeTokenIds: readonly string[];
   }): Promise<Map<string, LentProfile[]>> {
     const rows = await this.database.orm
-      .select()
+      .select({
+        claudeTokenId: claudeTokenLoanTable.claudeTokenId,
+        agentProfileId: claudeTokenLoanTable.agentProfileId,
+        pinned: claudeTokenLoanTable.pinned,
+      })
       .from(claudeTokenLoanTable)
+      .innerJoin(
+        agentProfileTable,
+        eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
+      )
+      .innerJoin(
+        workspaceMemberTable,
+        and(
+          eq(workspaceMemberTable.workspaceId, agentProfileTable.workspaceId),
+          eq(workspaceMemberTable.userId, claudeTokenLoanTable.lenderUserId),
+        ),
+      )
       .where(
         inArray(claudeTokenLoanTable.claudeTokenId, [...props.claudeTokenIds]),
       )
@@ -94,13 +117,20 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
     const [profile] = await transaction
       .select({ id: agentProfileTable.id })
       .from(agentProfileTable)
+      .innerJoin(
+        workspaceMemberTable,
+        and(
+          eq(workspaceMemberTable.workspaceId, agentProfileTable.workspaceId),
+          eq(workspaceMemberTable.userId, replacement.lenderUserId),
+        ),
+      )
       .where(
         and(
           eq(agentProfileTable.id, replacement.agentProfileId),
-          eq(agentProfileTable.ownerUserId, replacement.ownerUserId),
+          eq(agentProfileTable.workspaceId, replacement.workspaceId),
         ),
       )
-      .for('update');
+      .for('update', { of: agentProfileTable });
     if (profile === undefined) {
       throw new AgentProfileNotFoundError(replacement);
     }
@@ -118,7 +148,7 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
       .where(
         and(
           inArray(claudeTokenTable.id, claudeTokenIds),
-          eq(claudeTokenTable.ownerUserId, replacement.ownerUserId),
+          eq(claudeTokenTable.ownerUserId, replacement.lenderUserId),
         ),
       )
       .for('key share');

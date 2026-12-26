@@ -6,6 +6,7 @@ import {
   DefaultBranchReads,
 } from '#src/github-feed/services/github-feed-assembly/default-branch-reads.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
+import { ReaderLogins } from '#src/github-feed/services/github-feed-assembly/reader-logins.ts';
 import {
   type ConnectionReach,
   UnreadableRepositories,
@@ -21,18 +22,24 @@ interface Item {
 
 /**
  * The feed's groups, built from stored rows. It reads every connection the same way,
- * whatever its kind, and filters by the login each connection was read for. That login stands
- * for the reader only on a connection the reader made, so another person's connection puts
- * nothing among their review requests, pull requests, merges or assigned issues. An item two
- * connections both see appears once, as the reader's own connection saw it when one did, and
- * names every connection that saw it, so filtering by either connection finds it. The policy says which default-branch checks count; with
- * none given, nothing is watched. Snoozes mark the review requests they cover. Each connection's review bots choose its bot verdicts; a connection with none listed has none.
+ * whatever its kind and whoever made it. The reader's GitHub logins, compared without
+ * regard to case, pick their review requests, pull requests, merges and assigned issues.
+ * Their linked login counts on every connection. On a guest connection they added
+ * themselves, the login its token was read with counts too, for that connection's records
+ * only, linked account or not. A reader with neither has none. A review is requested of them
+ * when the request names them, or when the read by their login found it, which is how a
+ * request through a team is known. An item two connections both see appears once, as the
+ * reader's own connection saw it when one did, and names every connection that saw it, so
+ * filtering by either connection finds it. The policy says which default-branch checks count; with none given, nothing is
+ * watched. Snoozes mark the review requests they cover. Each connection's review bots choose
+ * its bot verdicts; a connection with none listed has none.
  */
 export class GithubFeedAssembly {
   static assemble(
     connections: readonly ConnectionRecords[],
     options: {
       readerUserId: string;
+      readerLogin: string | null;
       policy?: WatchedCheckPolicy;
       snoozes?: readonly ReviewSnooze[];
       reviewBots?: ReadonlyMap<string, readonly string[]>;
@@ -117,6 +124,7 @@ export class GithubFeedAssembly {
   ) {
     const {
       readerUserId,
+      readerLogin,
       policy = new WatchedCheckPolicy(),
       reviewBots = new Map(),
     } = options;
@@ -129,6 +137,7 @@ export class GithubFeedAssembly {
       GithubFeedAssembly.groupsOf({
         connection,
         readerUserId,
+        readerLogin,
         policy,
         reviewBots,
       }),
@@ -151,26 +160,17 @@ export class GithubFeedAssembly {
   private static groupsOf(props: {
     connection: ConnectionRecords;
     readerUserId: string;
+    readerLogin: string | null;
     policy: WatchedCheckPolicy;
     reviewBots: ReadonlyMap<string, readonly string[]>;
   }) {
     const { connection } = props;
-    const { records, viewerLogin } = connection;
-    const me =
-      connection.connectedBy === props.readerUserId
-        ? (viewerLogin?.toLowerCase() ?? null)
-        : null;
-    const assigned = (role: 'review_requested' | 'assignee') =>
-      new Set(
-        records.assignments
-          .filter(
-            (assignment) =>
-              assignment.role === role && assignment.login.toLowerCase() === me,
-          )
-          .map((assignment) => assignment.subjectNodeId),
-      );
-    const requested = assigned('review_requested');
-    const mine = assigned('assignee');
+    const { records } = connection;
+    const isMe = ReaderLogins.matcherFor(props);
+    const { requested, assigned } = GithubFeedAssembly.subjectsOf({
+      records,
+      isMe,
+    });
     const view = new FeedView({
       connection,
       policy: props.policy,
@@ -188,14 +188,14 @@ export class GithubFeedAssembly {
         .filter((pullRequest) => requested.has(pullRequest.nodeId))
         .map((pullRequest) => view.pullRequest(pullRequest)),
       myPullRequests: open
-        .filter((pullRequest) => pullRequest.author?.toLowerCase() === me)
+        .filter((pullRequest) => isMe(pullRequest.author))
         .map((pullRequest) => view.myPullRequest(pullRequest)),
       recentMerges: records.pullRequests
         .filter(
           (pullRequest) =>
             pullRequest.state === 'merged' &&
             pullRequest.mergedAt !== null &&
-            pullRequest.author?.toLowerCase() === me,
+            isMe(pullRequest.author),
         )
         .map((pullRequest) => view.pullRequest(pullRequest)),
       releases: records.releases.map((release) => view.release(release)),
@@ -203,8 +203,32 @@ export class GithubFeedAssembly {
       defaultBranches: view.defaultBranches(),
       reach: GithubFeedAssembly.reachOf(view),
       assignedIssues: records.issues
-        .filter((issue) => mine.has(issue.nodeId))
+        .filter((issue) => assigned.has(issue.nodeId))
         .map((issue) => view.issue(issue)),
+    };
+  }
+
+  /** The node ids of the pull requests asking the reader for a review, and of the issues assigned to them. */
+  private static subjectsOf(props: {
+    records: ConnectionRecords['records'];
+    isMe: (login: string | null) => boolean;
+  }) {
+    const { records, isMe } = props;
+    const inRole = (role: 'review_requested' | 'assignee') =>
+      records.assignments
+        .filter(
+          (assignment) => assignment.role === role && isMe(assignment.login),
+        )
+        .map((assignment) => assignment.subjectNodeId);
+    const named = records.reviewRequests
+      .filter(
+        (request) => request.reviewerKind === 'user' && isMe(request.reviewer),
+      )
+      .map((request) => request.pullRequestNodeId);
+
+    return {
+      requested: new Set([...inRole('review_requested'), ...named]),
+      assigned: new Set(inRole('assignee')),
     };
   }
 

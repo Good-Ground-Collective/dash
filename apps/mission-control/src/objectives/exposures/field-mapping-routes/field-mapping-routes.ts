@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   fieldMappingChangeBodySchema,
   fieldMappingFieldsQuerySchema,
@@ -18,7 +19,6 @@ import {
   type FieldMappingSettings,
   StoredFieldMappingSettings,
 } from '#src/objectives/services/field-mapping-settings/field-mapping-settings.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
@@ -135,8 +135,8 @@ export class FieldMappingRoutes {
     return userId;
   }
 
-  /** The routes over the mappings the module stores, announcing each change. */
-  static over(props: {
+  /** The routes over the stored mappings, telling open browsers when one changes. */
+  static on(props: {
     fieldMapping: FieldMappingFields;
     fieldMappingRepository: FieldMappingRepository;
     liveEvents: LiveEvents;

@@ -32,7 +32,7 @@ export interface ClaudeTokens {
   list(): Promise<ListedClaudeToken[]>;
   /** Oldest first, without asking which agents they are lent to by name. */
   listTokens(): Promise<ClaudeToken[]>;
-  /** Replaces every token lent to the agent. */
+  /** Replaces the tokens the signed-in person lends the agent, leaving other people's loans. */
   replaceLoans(props: {
     agentProfileId: string;
     loans: AgentTokenLoan[];

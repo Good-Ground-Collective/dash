@@ -22,6 +22,7 @@ export interface LentClaudeTokenStore {
   addLoan(loan: {
     agentProfileId: string;
     claudeTokenId: string;
+    lenderUserId: string;
     pinned: boolean;
   }): Promise<void>;
 }
@@ -74,14 +75,16 @@ export class LentClaudeTokenWorld {
     pinned?: boolean;
     ownerUserId?: string;
   }): Promise<string> {
+    const lenderUserId = props.ownerUserId ?? this.ownerUserId;
     const { id } = await this.vault.hold({
-      ownerUserId: props.ownerUserId ?? this.ownerUserId,
+      ownerUserId: lenderUserId,
       label: 'Laptop',
       token: 'sk-ant-oat01-test-lent-value-CCCC',
     });
     await this.store.addLoan({
       agentProfileId: props.agentId,
       claudeTokenId: id,
+      lenderUserId,
       pinned: props.pinned ?? false,
     });
     return id;

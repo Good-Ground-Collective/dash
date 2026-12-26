@@ -61,7 +61,7 @@ export class ObjectiveAttentionRoutes {
   }
 
   /** The route with attention read from what the module stores. */
-  static over(props: {
+  static on(props: {
     reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
     overlays: Pick<ObjectiveOverlayRepository, 'listFor'>;
     dependencies: ObjectiveDependencyReader;

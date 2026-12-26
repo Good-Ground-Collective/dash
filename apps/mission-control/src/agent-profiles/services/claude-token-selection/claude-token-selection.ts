@@ -14,7 +14,7 @@ const lentClaudeTokenSelectionPropsSchema = z.object({
   vault: z.custom<Pick<ClaudeTokenVault, 'canOpen'>>(),
 });
 
-/** The Claude token an agent's run draws on. A run may use only tokens of the person who started it, `starterUserId`, so nobody's run spends a colleague's. Such a token is usable while it is lent to the agent, is not broken and still opens, except that a pinned one is not while it is rejected. */
+/** The Claude token an agent's run draws on. A run may use only tokens of the person who started it, `starterUserId`, so nobody's run spends a colleague's. Such a token is usable while it is lent to the agent by a starter who is still in the agent's workspace, is not broken and still opens, except that a pinned one is not while it is rejected. */
 export interface ClaudeTokenSelection {
   /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. `preferredTokenId` wins while it is usable; a rejected one is not. */
   choose(props: {
@@ -69,7 +69,7 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
     const lent = await this.lent.holdLentTo({
       transaction: props.transaction,
       agentProfileId: props.agentProfileId,
-      ownerUserId: props.starterUserId,
+      lenderUserId: props.starterUserId,
     });
     const preferred = lent
       .filter((token) => token.id === props.preferredTokenId)
@@ -94,7 +94,7 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
   }): Promise<boolean> {
     const lent = await this.lent.listLentTo({
       agentProfileIds: [props.agentProfileId],
-      ownerUserId: props.starterUserId,
+      lenderUserId: props.starterUserId,
     });
     return lent.some((token) => token.id === props.claudeTokenId);
   }
@@ -106,7 +106,7 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
   }): Promise<ReadonlySet<string>> {
     const lent = await this.lent.listLentTo({
       agentProfileIds: props.agentProfileIds,
-      ownerUserId: props.starterUserId,
+      lenderUserId: props.starterUserId,
     });
     return new Set(
       props.agentProfileIds.filter(
@@ -127,7 +127,7 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
   }): Promise<ClaudeTokenStanding | null> {
     const lent = await this.lent.listLentTo({
       agentProfileIds: [props.agentProfileId],
-      ownerUserId: props.starterUserId,
+      lenderUserId: props.starterUserId,
     });
 
     const usable = lent.filter(

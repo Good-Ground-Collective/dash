@@ -153,6 +153,48 @@ describe('GithubFeedRoutes feed for a member who connected nothing', () => {
   });
 });
 
+describe('GithubFeedRoutes feed for two members sharing one connection', () => {
+  class Sharing {
+    /** Ada's read holds her own open pull request, which asks Grace for a review. */
+    static async harness() {
+      const harness = await ServedGithubFeed.synced();
+      await ServedGithubFeed.reread(harness, {
+        authoredPullRequests: [
+          GithubFeedFixtures.pullRequest({
+            number: 2,
+            author: 'ada',
+            requestedReviewers: [{ kind: 'user', name: 'Grace' }],
+          }),
+        ],
+      });
+      harness.join({
+        userId: graceId,
+        workspaceId: foundingWorkspaceId,
+        role: 'member',
+      });
+      await harness.link({ userId: graceId, login: 'grace' });
+      return harness;
+    }
+  }
+
+  it('shows each of them their own review requests and pull requests', async () => {
+    const harness = await Sharing.harness();
+
+    const ada = await ServedGithubFeed.feedOf(harness, adaId);
+    const grace = await ServedGithubFeed.feedOf(
+      harness,
+      graceId,
+      foundingWorkspaceId,
+    );
+
+    expect(ada.reviewRequests.map(({ id }) => id)).toEqual(['PR_1']);
+    expect(ada.myPullRequests.map(({ id }) => id)).toEqual(['PR_2']);
+    expect(grace.reviewRequests.map(({ id }) => id)).toEqual(['PR_2']);
+    expect(grace.myPullRequests.map(({ id }) => id)).toEqual(['PR_1']);
+    expect(grace.assignedIssues.map(({ id }) => id)).toEqual(['I_5']);
+  });
+});
+
 describe('GithubFeedRoutes connection lists for a plain member', () => {
   it.each(connectionReads)('answers $name', async ({ request }) => {
     const harness = await WorkspaceRouteRequests.joined('member');

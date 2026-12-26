@@ -100,23 +100,6 @@ describe('GET /objectives filters', () => {
 
     expect(response.statusCode).toBe(400);
   });
-
-  it('says how the last read of each connection went', async () => {
-    const objectives = await Served.objectives(await Served.synced());
-
-    expect(objectives.connections).toEqual([
-      {
-        id: expect.any(String),
-        provider: 'github',
-        accountLogin: 'acme',
-        site: null,
-        lastSyncedAt: fixedNow.toISOString(),
-        lastError: null,
-        truncated: false,
-        droppedKeys: [],
-      },
-    ]);
-  });
 });
 
 describe('PATCH /objectives/:id/overlay', () => {

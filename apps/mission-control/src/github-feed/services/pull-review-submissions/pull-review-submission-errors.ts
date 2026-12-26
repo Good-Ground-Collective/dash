@@ -24,6 +24,21 @@ export class ReviewGuestTokenNotYoursError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. A review posted with this token would come from a GitHub account other than the one the person linked. */
+export class ReviewTokenLoginMismatchError extends Error {
+  override name = 'ReviewTokenLoginMismatchError';
+  readonly statusCode = 403;
+  readonly code = 'REVIEW_TOKEN_LOGIN_MISMATCH';
+
+  constructor(props: {
+    owner: string;
+    tokenLogin: string;
+    linkedLogin: string;
+  }) {
+    super(PullReviewPermissionWording.tokenLoginMismatch(props));
+  }
+}
+
 /** Fastify answers with `statusCode` and `code`. The same review is still being posted. */
 export class ReviewInProgressError extends Error {
   override name = 'ReviewInProgressError';

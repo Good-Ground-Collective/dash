@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 
 import { AgentTaskCases } from '#src/tasks/__tests__/support/agents/agent-task-cases.ts';
 import { ClaudeTokenClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/claude-token-claim-cases.ts';
+import { DepartedLenderCases } from '#src/tasks/__tests__/support/cases/claude-tokens/departed-lender-cases.ts';
+import { LenderClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/lender-claim-cases.ts';
 import { PinnedTokenClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/pinned-token-claim-cases.ts';
 import { ClaimCases } from '#src/tasks/__tests__/support/cases/claim-cases.ts';
 import { LeaseCases } from '#src/tasks/__tests__/support/cases/lease-cases.ts';
@@ -22,6 +24,8 @@ TaskWorlds.behaves({
     ClaimCases.define(world);
     ClaudeTokenClaimCases.define(world);
     PinnedTokenClaimCases.define(world);
+    LenderClaimCases.define(world);
+    DepartedLenderCases.define(world);
     LeaseCases.define(world);
     SweepCases.define(world);
     BenchLimitCases.define(world);
