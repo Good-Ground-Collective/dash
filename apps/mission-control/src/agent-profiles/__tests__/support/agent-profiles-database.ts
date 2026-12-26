@@ -1,4 +1,5 @@
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
+import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -15,11 +16,15 @@ import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/servic
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
-import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import {
+  workspaceMemberTable,
+  workspaceTable,
+} from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const agentProfilesDatabasePropsSchema = z.object({ url: z.url() });
 
-/** A migrated database of its own on the test Postgres. After each reset it holds Ada and Grace, a second workspace, and no agent profiles or Claude tokens. */
+/** A migrated database of its own on the test Postgres. After each reset it holds Ada and Grace as members of the founding workspace, a second workspace neither is in, and no agent profiles or Claude tokens. */
 export class AgentProfilesDatabase {
   readonly database: PostgresDatabase;
   readonly profiles: DrizzleAgentProfileRepository;
@@ -69,6 +74,25 @@ export class AgentProfilesDatabase {
         email: 'grace@example.com',
       },
     ]);
+    await this.database.orm.insert(workspaceMemberTable).values(
+      Object.values(agentProfilePeople).map((userId) => ({
+        workspaceId: foundingWorkspaceId,
+        userId,
+        role: 'member' as const,
+      })),
+    );
+  }
+
+  /** Takes the person out of the founding workspace, as leaving it does. */
+  async leave(userId: string): Promise<void> {
+    await this.database.orm
+      .delete(workspaceMemberTable)
+      .where(
+        and(
+          eq(workspaceMemberTable.workspaceId, foundingWorkspaceId),
+          eq(workspaceMemberTable.userId, userId),
+        ),
+      );
   }
 
   async close(): Promise<void> {

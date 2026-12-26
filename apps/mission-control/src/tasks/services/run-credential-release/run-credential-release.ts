@@ -62,6 +62,7 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
     return this.issuer.issue({
       workspaceId: task.workspaceId,
       agentProfileId: task.agentId,
+      starterUserId: task.ownerUserId,
       claudeTokenId: task.claudeTokenId,
       claimedAt: task.claimedAt,
     });

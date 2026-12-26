@@ -1,5 +1,5 @@
 {
-  "id": "1268157f-ec63-40dc-938b-540456fe59c1",
+  "id": "54441f4c-e78a-40bb-bce5-0eca22b7de38",
   "prevId": "de77fb12-35bc-461c-8d43-0bae4664f705",
   "version": "7",
   "dialect": "postgresql",
@@ -331,6 +331,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "lender_user_id": {
+          "name": "lender_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "agent_profile_id": {
           "name": "agent_profile_id",
           "type": "uuid",
@@ -346,11 +352,17 @@
         }
       },
       "indexes": {
-        "claude_token_loan_pinned_unique": {
-          "name": "claude_token_loan_pinned_unique",
+        "claude_token_loan_lender_pinned_unique": {
+          "name": "claude_token_loan_lender_pinned_unique",
           "columns": [
             {
               "expression": "agent_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lender_user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -364,12 +376,12 @@
         }
       },
       "foreignKeys": {
-        "claude_token_loan_claude_token_id_claude_token_id_fk": {
-          "name": "claude_token_loan_claude_token_id_claude_token_id_fk",
+        "claude_token_loan_lender_user_id_user_id_fk": {
+          "name": "claude_token_loan_lender_user_id_user_id_fk",
           "tableFrom": "claude_token_loan",
-          "tableTo": "claude_token",
+          "tableTo": "user",
           "columnsFrom": [
-            "claude_token_id"
+            "lender_user_id"
           ],
           "columnsTo": [
             "id"
@@ -386,6 +398,21 @@
           ],
           "columnsTo": [
             "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "claude_token_loan_token_lender_fk": {
+          "name": "claude_token_loan_token_lender_fk",
+          "tableFrom": "claude_token_loan",
+          "tableTo": "claude_token",
+          "columnsFrom": [
+            "claude_token_id",
+            "lender_user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "owner_user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -519,7 +546,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "claude_token_id_owner_user_id_unique": {
+          "name": "claude_token_id_owner_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "owner_user_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "claude_token_five_hour_utilization_check": {
@@ -10917,12 +10953,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "owner_user_id": {
           "name": "owner_user_id",
           "type": "uuid",
@@ -11009,27 +11039,6 @@
           "method": "btree",
           "with": {}
         },
-        "research_thread_workspace_updated_idx": {
-          "name": "research_thread_workspace_updated_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "research_thread_scope_idx": {
           "name": "research_thread_scope_idx",
           "columns": [
@@ -11053,19 +11062,6 @@
         }
       },
       "foreignKeys": {
-        "research_thread_workspace_id_workspace_id_fk": {
-          "name": "research_thread_workspace_id_workspace_id_fk",
-          "tableFrom": "research_thread",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "research_thread_owner_user_id_user_id_fk": {
           "name": "research_thread_owner_user_id_user_id_fk",
           "tableFrom": "research_thread",
@@ -11081,16 +11077,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "research_thread_id_workspace_id_unique": {
-          "name": "research_thread_id_workspace_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "workspace_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "research_thread_status_check": {
@@ -11628,12 +11615,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "thread_id": {
           "name": "thread_id",
           "type": "uuid",
@@ -11904,27 +11885,6 @@
         }
       },
       "indexes": {
-        "task_workspace_queued_idx": {
-          "name": "task_workspace_queued_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "queued_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "task_claim_idx": {
           "name": "task_claim_idx",
           "columns": [
@@ -12042,12 +12002,12 @@
         }
       },
       "foreignKeys": {
-        "task_workspace_id_workspace_id_fk": {
-          "name": "task_workspace_id_workspace_id_fk",
+        "task_thread_id_research_thread_id_fk": {
+          "name": "task_thread_id_research_thread_id_fk",
           "tableFrom": "task",
-          "tableTo": "workspace",
+          "tableTo": "research_thread",
           "columnsFrom": [
-            "workspace_id"
+            "thread_id"
           ],
           "columnsTo": [
             "id"
@@ -12131,21 +12091,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "task_thread_workspace_fk": {
-          "name": "task_thread_workspace_fk",
-          "tableFrom": "task",
-          "tableTo": "research_thread",
-          "columnsFrom": [
-            "thread_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

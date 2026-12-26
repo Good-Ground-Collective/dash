@@ -859,8 +859,15 @@
     {
       "idx": 125,
       "version": "7",
-      "when": 1798239998899,
-      "tag": "0125_task_workspaces",
+      "when": 1798238427800,
+      "tag": "0125_claude_token_loan_lender",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798245746842,
+      "tag": "0126_task_workspaces",
       "breakpoints": true
     }
   ]

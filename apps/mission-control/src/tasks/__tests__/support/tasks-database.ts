@@ -1,7 +1,10 @@
 import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
-import { eq } from 'drizzle-orm';
+import {
+  workspaceMemberTable,
+  workspaceTable,
+} from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
+import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -107,6 +110,17 @@ export class TasksDatabase implements TaskWorld {
       .where(eq(serviceProfileTable.principalId, props.benchId));
   }
 
+  async leaveWorkspace(userId: string): Promise<void> {
+    await this.database.orm
+      .delete(workspaceMemberTable)
+      .where(
+        and(
+          eq(workspaceMemberTable.workspaceId, foundingWorkspaceId),
+          eq(workspaceMemberTable.userId, userId),
+        ),
+      );
+  }
+
   async removeBench(benchId: string): Promise<void> {
     await this.database.orm
       .delete(serviceProfileTable)
@@ -156,6 +170,7 @@ export class TasksDatabase implements TaskWorld {
       .insert(workspaceTable)
       .values({ id: taskIds.otherWorkspace, name: 'Another team' })
       .onConflictDoNothing();
+    await this.seatPeople();
     await orm.insert(serviceProfileTable).values([
       {
         principalId: taskIds.deskBench,
@@ -183,6 +198,16 @@ export class TasksDatabase implements TaskWorld {
 
   async close(): Promise<void> {
     await this.database.close();
+  }
+
+  private async seatPeople(): Promise<void> {
+    await this.database.orm.insert(workspaceMemberTable).values(
+      [taskIds.ada, taskIds.grace].map((userId) => ({
+        workspaceId: foundingWorkspaceId,
+        userId,
+        role: 'member' as const,
+      })),
+    );
   }
 
   /** Creates `name` on the server at `serverUrl` when it is missing, and migrates it. */

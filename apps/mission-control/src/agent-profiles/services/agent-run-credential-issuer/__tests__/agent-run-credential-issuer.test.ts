@@ -76,6 +76,7 @@ describe('StoredAgentRunCredentialIssuer refusals', () => {
       world.issuer.issue({
         workspaceId: foundingWorkspaceId,
         agentProfileId,
+        starterUserId: agentProfilePeople.ada,
         claudeTokenId,
         claimedAt: new Date(),
       }),
@@ -166,6 +167,34 @@ describe('StoredAgentRunCredentialIssuer with a broken identity', () => {
 });
 
 describe('StoredAgentRunCredentialIssuer with an unavailable Claude token', () => {
+  const unbroken = { brokenAt: null };
+
+  it('refuses a token the starter does not own, without marking it broken', async () => {
+    const props = await world.claimedRun({});
+
+    await expect(
+      world.issuer.issue({ ...props, starterUserId: agentProfilePeople.grace }),
+    ).rejects.toMatchObject(tokenUnavailable);
+    await expect(
+      world.claudeTokens.tokens.find({ id: props.claudeTokenId }),
+    ).resolves.toMatchObject(unbroken);
+  });
+
+  it('refuses a starter who left the workspace, without marking the token broken', async () => {
+    const props = await world.claimedRun({});
+    world.workspaces.removeMember({
+      userId: agentProfilePeople.ada,
+      workspaceId: foundingWorkspaceId,
+    });
+
+    await expect(world.issuer.issue(props)).rejects.toMatchObject(
+      tokenUnavailable,
+    );
+    await expect(
+      world.claudeTokens.tokens.find({ id: props.claudeTokenId }),
+    ).resolves.toMatchObject(unbroken);
+  });
+
   it('refuses a broken token', async () => {
     const props = await world.claimedRun({});
     await world.claudeTokens.runReports.markBroken({

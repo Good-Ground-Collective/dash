@@ -200,8 +200,7 @@ export class AgentProfilesHarness {
             }),
       minting: github,
       tokens,
-      loans: new InMemoryClaudeTokenLoans({ profiles, tokens }),
-      lent: new InMemoryLentClaudeTokens({ tokens }),
+      ...AgentProfilesHarness.loanStores({ accounts, profiles, tokens }),
       claudeTokenCipher:
         props.claudeTokenSecret === false ? null : ClaudeTokenFixtures.cipher(),
     });
@@ -223,5 +222,18 @@ export class AgentProfilesHarness {
       github,
       installationTokens: module.installationTokens,
     });
+  }
+
+  private static loanStores(props: {
+    accounts: ServiceAccountHarness;
+    profiles: InMemoryAgentProfiles;
+    tokens: InMemoryClaudeTokens;
+  }) {
+    const { accounts, ...records } = props;
+    const stores = { ...records, workspaces: accounts.workspaces };
+    return {
+      loans: new InMemoryClaudeTokenLoans(stores),
+      lent: new InMemoryLentClaudeTokens(stores),
+    };
   }
 }

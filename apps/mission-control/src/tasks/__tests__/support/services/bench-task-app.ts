@@ -40,7 +40,7 @@ export interface BenchTaskAppParts {
 export class BenchTaskApp {
   static async launch(): Promise<BenchTaskAppParts> {
     const accounts = new ServiceAccountHarness();
-    const world = new InMemoryTaskWorld();
+    const world = new InMemoryTaskWorld({ workspaces: accounts.workspaces });
     const questions = new RecordedSessionQuestions();
     const records = new InMemoryBenchRecords();
     const published: LiveEvent[] = [];

@@ -1,15 +1,7 @@
-import { eq } from 'drizzle-orm';
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  inject,
-  it,
-} from 'vitest';
+import { beforeEach, describe, expect, inject, it } from 'vitest';
 
-import { AgentProfilesDatabase } from '#src/agent-profiles/__tests__/support/agent-profiles-database.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { PerTestAgentProfilesDatabase } from '#src/agent-profiles/__tests__/support/per-test-agent-profiles-database.ts';
 import {
   ClaudeTokenLoanCases,
   type ClaudeTokenLoanStores,
@@ -17,77 +9,80 @@ import {
 import { InMemoryClaudeTokenLoans } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-token-loans.ts';
 import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
-import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
-import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loans-table.ts';
+import { FoundingMembers } from '#src/workspaces/__tests__/support/founding-members.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('Claude token loans in memory', () => {
   let stores: ClaudeTokenLoanStores;
   beforeEach(() => {
     const profiles = new InMemoryAgentProfiles();
     const tokens = new InMemoryClaudeTokens();
+    const workspaces = FoundingMembers.of(Object.values(agentProfilePeople));
     stores = {
       profiles,
       tokens,
-      loans: new InMemoryClaudeTokenLoans({ profiles, tokens }),
+      loans: new InMemoryClaudeTokenLoans({ profiles, tokens, workspaces }),
+      leave: async (userId) => {
+        workspaces.removeMember({ userId, workspaceId: foundingWorkspaceId });
+      },
     };
   });
   ClaudeTokenLoanCases.define(() => stores);
 });
 
+const { ada, grace } = agentProfilePeople;
+
 const databaseUrl = inject('databaseUrl');
 describe.skipIf(databaseUrl === null)('Claude token loans in Postgres', () => {
-  let store: AgentProfilesDatabase | undefined;
-  beforeAll(async () => {
-    if (databaseUrl !== null) {
-      store = await AgentProfilesDatabase.open({
-        serverUrl: databaseUrl,
-        name: 'dash_test_claude_token_loans',
+  const opened = PerTestAgentProfilesDatabase.named(
+    'dash_test_claude_token_loans',
+  );
+  ClaudeTokenLoanCases.define(() => {
+    const { profiles, tokens, loans } = opened();
+    return {
+      profiles,
+      tokens,
+      loans,
+      leave: (userId) => opened().leave(userId),
+    };
+  });
+
+  const lendAtOnce = async () => {
+    const { loans } = opened();
+    const arranged = await ClaudeTokenLoanCases.arrange(opened());
+    const { agentProfileId } = arranged;
+    const pinning = (lenderUserId: string, claudeTokenId: string) =>
+      loans.replace({
+        workspaceId: foundingWorkspaceId,
+        lenderUserId,
+        agentProfileId,
+        loans: [{ claudeTokenId, pinned: true }],
       });
-    }
-  });
-  beforeEach(async () => {
-    await store?.reset();
-  });
-  afterAll(async () => {
-    await store?.close();
-  });
-  const opened = () => {
-    if (store === undefined) {
-      throw new TypeError('Set DASH_TEST_DATABASE_URL to run these tests');
-    }
-    return store;
-  };
-  ClaudeTokenLoanCases.define(opened);
 
-  it('refuses a second pinned token for a profile', async () => {
-    const { agentProfileId, first, second } =
-      await ClaudeTokenLoanCases.arrange(opened());
+    await Promise.all([
+      pinning(ada, arranged.first),
+      pinning(grace, arranged.graces),
+      pinning(ada, arranged.second),
+    ]);
 
-    await expect(
-      opened()
-        .database.orm.insert(claudeTokenLoanTable)
-        .values([
-          { agentProfileId, claudeTokenId: first, pinned: true },
-          { agentProfileId, claudeTokenId: second, pinned: true },
-        ]),
-    ).rejects.toMatchObject({
-      cause: { code: '23505', constraint: 'claude_token_loan_pinned_unique' },
+    const listed = await loans.listFor({
+      claudeTokenIds: [arranged.first, arranged.second, arranged.graces],
     });
-  });
 
-  it('drops the loans of a deleted profile', async () => {
-    const { agentProfileId, first } =
-      await ClaudeTokenLoanCases.arrange(opened());
-    await opened()
-      .database.orm.insert(claudeTokenLoanTable)
-      .values({ agentProfileId, claudeTokenId: first });
+    return { ...arranged, listed };
+  };
 
-    await opened()
-      .database.orm.delete(agentProfileTable)
-      .where(eq(agentProfileTable.id, agentProfileId));
+  it('keeps both members’ loans when they save at once, and one of a lender’s own two saves', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      await opened().reset();
 
-    expect(
-      await opened().database.orm.select().from(claudeTokenLoanTable),
-    ).toEqual([]);
+      const { agentProfileId, first, second, graces, listed } =
+        await lendAtOnce();
+
+      const pinnedHere = [{ agentProfileId, pinned: true }];
+      const adasListed = [first, second].filter((id) => listed.has(id));
+      expect(listed.get(graces)).toEqual(pinnedHere);
+      expect(adasListed.map((id) => listed.get(id))).toEqual([pinnedHere]);
+    }
   });
 });

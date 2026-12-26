@@ -284,7 +284,8 @@ export class TasksHarness {
   ): Promise<TasksHarness> {
     const accounts = new ServiceAccountHarness();
     const benchOwners = new Map<string, string>();
-    const world = new InMemoryTaskWorld({ benchOwners });
+    const { workspaces } = accounts;
+    const world = new InMemoryTaskWorld({ benchOwners, workspaces });
     const records = new InMemoryBenchRecords();
     const questions = new InMemoryAgentQuestions();
     const agents = new InMemoryTaskAgents();

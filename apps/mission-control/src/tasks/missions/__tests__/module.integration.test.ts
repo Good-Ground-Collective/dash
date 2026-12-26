@@ -15,8 +15,8 @@ import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const origin = 'http://localhost:3000';
@@ -28,11 +28,6 @@ class MissionServer {
   static async seed(store: TasksDatabase): Promise<void> {
     const { database } = store;
     await database.orm.delete(connectionTable);
-    await new DrizzleWorkspaceRepository({ database }).addMember({
-      workspaceId: foundingWorkspaceId,
-      userId: ada,
-      role: 'member',
-    });
     const connectionId = await SeededConnection.in(database, {
       provider: 'github',
       kind: 'owned',

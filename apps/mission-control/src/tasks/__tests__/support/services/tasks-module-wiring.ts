@@ -66,7 +66,7 @@ export class TasksModuleWiring {
         announcements,
         capabilities: chat.capabilities,
       }),
-      runCredentialRelease: TasksModuleWiring.releaseOf(world),
+      runCredentialRelease: TasksModuleWiring.releaseOf(props),
       chats: chat.chats,
       benchChat: chat.benchChat,
       questionWatch: chat.questionWatch,
@@ -88,13 +88,17 @@ export class TasksModuleWiring {
     });
   }
 
-  private static releaseOf(
-    world: InMemoryTaskWorld,
-  ): FencedRunCredentialRelease {
-    const { claudeTokens, tasks } = world;
+  private static releaseOf(props: {
+    accounts: ServiceAccountHarness;
+    world: InMemoryTaskWorld;
+  }): FencedRunCredentialRelease {
+    const { claudeTokens, tasks } = props.world;
     return new FencedRunCredentialRelease({
       tasks,
-      issuer: new AgentRunCredentialIssuerWorld({ claudeTokens }).issuer,
+      issuer: new AgentRunCredentialIssuerWorld({
+        claudeTokens,
+        workspaces: props.accounts.workspaces,
+      }).issuer,
     });
   }
 
