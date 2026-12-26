@@ -171,17 +171,20 @@ test('a refused message shows the reason and comes back into the box', async () 
   await expect(Chat.transcript()).not.toContainText('Hello again');
 });
 
-test('Ctrl+Enter or Cmd+Enter sends to be read now, the button does not, and Enter makes a line', async () => {
+test('Ctrl+Enter or Cmd+Enter sends to be read now, Enter and the button do not, and Shift+Enter makes a line', async () => {
   await Chat.open();
 
   await Chat.composer().fill('First line');
-  await Chat.composer().press('Enter');
+  await Chat.composer().press('Shift+Enter');
   await expect(Chat.composer()).toHaveValue('First line\n');
 
   await Chat.composer().press('Control+Enter');
   await expect(Chat.composer()).toHaveValue('');
   await Chat.composer().fill('  Stop and read this  ');
   await Chat.composer().press('Meta+Enter');
+  await expect(Chat.composer()).toHaveValue('');
+  await Chat.composer().fill('After this step');
+  await Chat.composer().press('Enter');
   await expect(Chat.composer()).toHaveValue('');
   await Chat.composer().fill('When you are done');
   await Chat.send().click();
@@ -191,6 +194,7 @@ test('Ctrl+Enter or Cmd+Enter sends to be read now, the button does not, and Ent
     .toEqual([
       { text: 'First line', sendNow: true },
       { text: 'Stop and read this', sendNow: true },
+      { text: 'After this step', sendNow: false },
       { text: 'When you are done', sendNow: false },
     ]);
 });

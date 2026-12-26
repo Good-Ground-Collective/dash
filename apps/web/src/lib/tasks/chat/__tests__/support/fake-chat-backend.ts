@@ -20,6 +20,8 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
   readonly sentWith: string[][] = [];
   readonly sentNow: (boolean | undefined)[] = [];
   readonly readsAfter: number[] = [];
+  editRefused: Error | null = null;
+  readonly edited: { seq: number; text: string; sendNow?: boolean }[] = [];
   /** When set, a read waits for it before answering. */
   holdReads: Promise<void> | null = null;
 
@@ -35,6 +37,38 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
     if (this.holdReads !== null) await this.holdReads;
     if (this.failing) throw new Error('down');
     return this.stored.filter(({ seq }) => seq > props.afterSeq);
+  }
+
+  line(props: {
+    taskId: string;
+    seq: number;
+  }): Promise<TranscriptEntry | null> {
+    if (this.failing) return Promise.reject(new Error('down'));
+    return Promise.resolve(
+      this.stored.find(({ seq }) => seq === props.seq) ?? null,
+    );
+  }
+
+  edit(props: {
+    taskId: string;
+    seq: number;
+    text: string;
+    sendNow?: boolean;
+  }): Promise<TranscriptEntry> {
+    this.edited.push({
+      seq: props.seq,
+      text: props.text,
+      ...(props.sendNow !== undefined && { sendNow: props.sendNow }),
+    });
+    if (this.editRefused !== null) return Promise.reject(this.editRefused);
+    const changed = {
+      ...ChatSamples.entry(props.seq, 'owner'),
+      text: props.text,
+    };
+    this.stored = this.stored.map((line) =>
+      line.seq === props.seq ? changed : line,
+    );
+    return Promise.resolve(changed);
   }
 
   imageUrl(props: { imageId: string }): string {
