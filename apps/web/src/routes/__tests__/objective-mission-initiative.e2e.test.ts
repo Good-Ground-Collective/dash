@@ -94,15 +94,15 @@ test('beside epic order, the current epic’s waves list every ticket under a Do
   await mission.setMission('initiative');
   await page.goto(initiativePath);
 
-  const region = mission.region();
-  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
+  const waves = mission.waves().locator('> li');
   await expect(waves).toHaveCount(3);
   await expect(waves.nth(0)).toContainText('1 ticket');
   await expect(waves.nth(1)).toContainText('Now · 0 of 4');
   await expect(waves.nth(1)).toHaveAttribute('aria-current', 'step');
   await expect(waves.nth(2)).toContainText('Blocked · 0 of 1');
 
-  const tickets = region
+  const tickets = mission
+    .sidebar()
     .getByRole('list', { name: 'Wave 1 tickets' })
     .getByRole('listitem');
   await expect(tickets).toHaveCount(4);
@@ -125,7 +125,7 @@ test('planned waves keep finished tickets in their wave, numbered from 1 within 
   await expect(region.getByRole('list', { name: 'Epic order' })).toContainText(
     'Now · Wave 2 of 3',
   );
-  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
+  const waves = mission.waves().locator('> li');
   await expect(waves).toHaveCount(3);
   await expect(waves.nth(0)).toContainText('Done · 1 of 1');
   await expect(waves.nth(0)).toContainText('#100');
@@ -140,11 +140,17 @@ test('with no epic in flight, epic order spans the mission body', async () => {
   const region = mission.region();
   const order = region.getByRole('region', { name: 'Epic order' });
   await expect(order).toBeVisible();
-  await expect(region.getByRole('list', { name: 'Waves' })).toHaveCount(0);
-  const { width, available } = await order.evaluate((element) => ({
-    width: element.getBoundingClientRect().width,
-    available: element.parentElement?.getBoundingClientRect().width ?? 0,
-  }));
+  await expect(mission.waves()).toHaveCount(0);
+  const { width, available } = await order.evaluate((element) => {
+    const body = element.parentElement;
+    if (body === null) throw new Error('The epic order has no mission body.');
+    const { paddingLeft, paddingRight } = getComputedStyle(body);
+    return {
+      width: element.getBoundingClientRect().width,
+      available:
+        body.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+    };
+  });
   expect(width).toBeCloseTo(available, 0);
 });
 
@@ -157,7 +163,7 @@ test('a covered epic shows its own tickets and waves of the initiative mission, 
     region.getByRole('link', { name: 'Public launch' }),
   ).toHaveAttribute('href', '/objectives/PVT_launch');
   await expect(region.getByRole('list', { name: 'Epic order' })).toHaveCount(0);
-  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
+  const waves = mission.waves().locator('> li');
   await expect(waves).toHaveCount(1);
   await expect(waves).toContainText('Wave 1');
   await expect(waves).toContainText('#110');
@@ -200,9 +206,7 @@ test('an epic standing alone shows its own mission', async () => {
 
   const region = mission.region();
   await expect(region).toContainText('Epic DL-12 Standalone epic');
-  await expect(region.getByRole('list', { name: 'Waves' })).toContainText(
-    'DL-24',
-  );
+  await expect(mission.waves()).toContainText('DL-24');
   await expect(region).not.toContainText('Part of');
   await objectives.scenario('populated');
 });
@@ -234,11 +238,8 @@ for (const viewport of [desktop, phone]) {
       .region()
       .getByRole('list', { name: 'Epic order' })
       .boundingBox();
-    const waves = await mission
-      .region()
-      .getByRole('list', { name: 'Waves' })
-      .boundingBox();
-    const stacked = (waves?.y ?? 0) >= (order?.y ?? 0) + (order?.height ?? 0);
+    const waves = await mission.waves().boundingBox();
+    const stacked = (order?.y ?? 0) >= (waves?.y ?? 0) + (waves?.height ?? 0);
     const beside = (waves?.x ?? 0) >= (order?.x ?? 0) + (order?.width ?? 0);
     expect({ stacked, beside }).toEqual({
       stacked: viewport === phone,

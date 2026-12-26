@@ -114,9 +114,7 @@ export class SweptPages {
     path: '/objectives/PVT_launch?tab=mission',
     content: (page) => [
       page.getByRole('heading', { level: 1, name: 'Public launch' }),
-      page
-        .getByRole('region', { name: 'Mission', exact: true })
-        .getByRole('list', { name: 'Wave 1 tickets' }),
+      page.getByRole('list', { name: 'Wave 1 tickets' }),
     ],
   };
 

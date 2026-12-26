@@ -18,8 +18,7 @@
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
   import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';
-  import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
-  import MissionChatWindow from '#lib/objectives-ui/mission-chat/MissionChatWindow.svelte';
+  import MissionTab from '#lib/objectives-ui/mission-tab/MissionTab.svelte';
   import MissionHeaderControls from '#lib/objectives-ui/mission-chat/MissionHeaderControls.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
@@ -187,28 +186,23 @@
         <ObjectiveDescription source={detail.description} />
       {/if}
     {:else if tab === 'mission'}
-      {#if data.missionChat !== null}
-        <MissionChatWindow
+      {#if data.mission !== null || data.missionChat !== null}
+        <MissionTab
+          report={data.mission}
+          chat={data.missionChat}
           task={data.missionChatTask}
-          chat={missionChat}
+          liveChat={missionChat}
           transcriptFailed={data.missionTranscript?.status === 'failed'}
           viewerId={data.viewer?.id ?? null}
+          progress={detail.progress}
+          initiative={data.mission?.coveredBy
+            ? data.coveringInitiative
+            : initiative}
+          epic={data.mission?.coveredBy && data.detail.status === 'loaded'
+            ? data.detail.objective
+            : null}
+          stopMessage={form?.missionStop?.message ?? null}
         />
-      {/if}
-      {#if data.mission !== null || data.missionChat !== null}
-        <div data-slot="mission">
-          <ObjectiveMission
-            report={data.mission}
-            chat={data.missionChat}
-            initiative={data.mission?.coveredBy
-              ? data.coveringInitiative
-              : initiative}
-            epic={data.mission?.coveredBy && data.detail.status === 'loaded'
-              ? data.detail.objective
-              : null}
-            stopMessage={form?.missionStop?.message ?? null}
-          />
-        </div>
       {/if}
     {:else if tab === 'work'}
       <ObjectiveWork {detail} />

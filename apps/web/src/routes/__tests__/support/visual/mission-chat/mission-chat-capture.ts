@@ -34,10 +34,16 @@ export class MissionChatCapture {
       await expect(
         page.getByRole('button', { name: 'Send now' }),
       ).toBeVisible();
+      await expect(page.locator('[data-part="mission-strip"]')).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await ScreenShot.attachWindow({
         page,
         name: `objective-mission-chat-${view}-${props.name}.png`,
+        testInfo,
+      });
+      await ScreenShot.attach({
+        page,
+        name: `objective-mission-tab-${view}-${props.name}.png`,
         testInfo,
       });
     }
