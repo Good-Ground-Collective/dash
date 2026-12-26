@@ -3,7 +3,7 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 
 /** A queued task of the founding workspace and its thread, for publishing what changed about them. */
-export class TaskWork {
+export class QueuedTaskAndThread {
   readonly task: Task;
   readonly thread: ResearchThread;
 
@@ -12,7 +12,7 @@ export class TaskWork {
     this.thread = props.thread;
   }
 
-  static async queued(): Promise<TaskWork> {
+  static async queued(): Promise<QueuedTaskAndThread> {
     const world = new InMemoryTaskWorld();
     const task = await TaskQueueing.queue(world);
     const thread = await world.threads.find({
@@ -22,6 +22,6 @@ export class TaskWork {
     if (thread === null) {
       throw new TypeError(`No thread ${task.threadId} is stored.`);
     }
-    return new TaskWork({ task, thread });
+    return new QueuedTaskAndThread({ task, thread });
   }
 }

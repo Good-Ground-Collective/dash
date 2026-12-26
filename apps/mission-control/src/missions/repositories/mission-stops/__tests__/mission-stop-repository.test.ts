@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { missionStopTable } from '#src/missions/repositories/mission-stops/mission-stops-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import {
   MissionStopCases,
@@ -14,6 +13,7 @@ import { MissionStopFixtures } from '#src/missions/__tests__/support/mission-sto
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { MissionStatusesDatabase } from '#src/missions/__tests__/support/mission-statuses-database.ts';
+import { missionStopTable } from '#src/missions/repositories/mission-stops/mission-stops-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: MissionStatusesDatabase | undefined;
@@ -79,7 +79,9 @@ it.skipIf(databaseUrl === null)(
       opened.database.orm
         .delete(userTable)
         .where(eq(userTable.id, missionIds.grace)),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      cause: { constraint: 'mission_stop_requested_by_user_id_user_id_fk' },
+    });
 
     await expect(
       opened.database.orm

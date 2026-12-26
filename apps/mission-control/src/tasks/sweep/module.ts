@@ -6,7 +6,7 @@ import { DrizzleDepartedStarterTaskRepository } from '#src/tasks/repositories/de
 import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import type { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { StoredDepartedStarterStop } from '#src/tasks/services/departed-starter-stop/departed-starter-stop.ts';
-import { DepartureStoppingTaskSweep } from '#src/tasks/services/departed-starter-stop/departure-stopping-task-sweep.ts';
+import { DepartureStoppingTaskSweep } from '#src/tasks/services/task-sweep/departure-stopping-task-sweep.ts';
 import type { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import {
   EndingTaskSweep,

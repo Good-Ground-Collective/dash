@@ -9,6 +9,7 @@ import {
   WorkspacePermissionDeniedError,
   WorkspaceStoreWriteError,
 } from '#src/workspaces/errors.ts';
+import type { Transaction } from '#src/workspaces/repositories/workspace-administration/workspace-roster-lock.ts';
 import { workspaceInviteTable } from '#src/workspaces/repositories/workspace-invites/workspace-invites-table.ts';
 import {
   workspaceMemberTable,
@@ -77,6 +78,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
 
   async create(invite: NewWorkspaceInvite): Promise<OpenWorkspaceInvite> {
     return this.database.orm.transaction(async (transaction) => {
+      await this.holdWorkspace(transaction, invite.workspaceId);
       const [creator] = await transaction
         .select({ role: workspaceMemberTable.role })
         .from(workspaceMemberTable)
@@ -178,6 +180,15 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
     userId: string;
   }): Promise<{ workspaceId: string } | null> {
     return this.database.orm.transaction(async (transaction) => {
+      const [invited] = await transaction
+        .select({ workspaceId: workspaceInviteTable.workspaceId })
+        .from(workspaceInviteTable)
+        .where(eq(workspaceInviteTable.tokenHash, props.tokenHash));
+      if (invited === undefined) {
+        return null;
+      }
+      await this.holdWorkspace(transaction, invited.workspaceId);
+
       const now = new Date();
       const [spent] = await transaction
         .update(workspaceInviteTable)
@@ -202,6 +213,22 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
         .onConflictDoNothing();
       return { workspaceId: spent.workspaceId };
     });
+  }
+
+  /**
+   * Keeps the workspace from being deleted until the transaction ends. Taken before any member or
+   * invite row, the order a deletion takes them in, so the two wait for each other and neither
+   * deadlocks.
+   */
+  private async holdWorkspace(
+    transaction: Transaction,
+    workspaceId: string,
+  ): Promise<void> {
+    await transaction
+      .select({ id: workspaceTable.id })
+      .from(workspaceTable)
+      .where(eq(workspaceTable.id, workspaceId))
+      .for('key share');
   }
 
   /** Matches the invites that are unused, unrevoked and unexpired at `time`. */

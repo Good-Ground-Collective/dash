@@ -1,7 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
-import { HeldRowsRace } from '#src/workspaces/__tests__/support/invites/held-rows-race.ts';
-import { NeedsYouReading } from '#src/workspaces/__tests__/support/invites/needs-you-reading.ts';
+
 import { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
 import { passkeyWebOrigin } from '#src/auth/__tests__/support/passkey-identity.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
@@ -19,6 +17,8 @@ import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-t
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { HeldRowsRace } from '#src/workspaces/__tests__/support/deployment/held-rows-race.ts';
+import { NeedsYouReading } from '#src/workspaces/__tests__/support/deployment/needs-you-reading.ts';
 import {
   createdInviteSchema,
   inviteEnrolmentSchema,
@@ -31,6 +31,7 @@ import {
   workspaceMemberTable,
   workspaceTable,
 } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
+import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 /** A response reduced to what invite tests assert on. */
 export interface Answer {
@@ -318,16 +319,19 @@ export class InviteDeployment {
 
   /**
    * Runs the requests at once: the rows `lock` selects, the invite's by default, are held locked
-   * until each is waiting on a lock, so none can have finished before all have started.
+   * until each is waiting on a lock, so none can have finished before all have started. With
+   * `inTurn`, each starts only once the one before it is waiting.
    */
   async together(
     redemptions: (() => Promise<Answer>)[],
     lock = 'select 1 from workspace_invite where used_at is null for update',
+    inTurn = false,
   ): Promise<Answer[]> {
     return HeldRowsRace.run({
       serverUrl: this.serverUrl,
       requests: redemptions,
       lock,
+      inTurn,
     });
   }
 

@@ -26,14 +26,17 @@ export class SeededRows {
     return `${this.tag.repeat(8)}-0000-4000-8000-${String(number).padStart(12, '0')}`;
   }
 
-  /** The statement that writes one row. Postgres reads each quoted value as its column's type. */
+  /** The statement that writes one row, each key naming its column in camelCase. Postgres reads each quoted value as its column's type. */
   insert(
     table: string,
     row: Record<string, string | number | boolean>,
   ): string {
+    const columns = Object.keys(row).map(
+      (key) => `"${key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}"`,
+    );
     const values = Object.values(row).map(
       (value) => `'${String(value).replaceAll("'", "''")}'`,
     );
-    return `insert into "${table}" (${Object.keys(row).join(', ')}) values (${values.join(', ')})`;
+    return `insert into "${table}" (${columns.join(', ')}) values (${values.join(', ')})`;
   }
 }

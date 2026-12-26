@@ -1,18 +1,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
-import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
-import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { InviteManagementCases } from '#src/workspaces/__tests__/support/invites/invite-management-cases.ts';
-import { MembershipRefusalCases } from '#src/workspaces/__tests__/support/memberships/membership-refusal-cases.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { MembershipCreationCases } from '#src/workspaces/__tests__/support/memberships/membership-creation-cases.ts';
+import { MembershipRefusalCases } from '#src/workspaces/__tests__/support/memberships/membership-refusal-cases.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
+import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 /** A route guarded by the module's authorization, over the auth harness. */
 class GuardedRoute {
@@ -95,4 +96,5 @@ describe('a workspace’s invite links', () => {
   InviteManagementCases.define();
 });
 
+MembershipCreationCases.define();
 MembershipRefusalCases.define();

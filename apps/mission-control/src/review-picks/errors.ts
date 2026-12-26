@@ -111,7 +111,7 @@ export class ReviewPicksRateLimitedError extends Error {
   }
 }
 
-/** The person a run was queued for has left the workspace whose connections it would read. */
+/** The person a run would be judged for is no longer in the workspace whose connections it would read. */
 export class ReviewPickRequesterLeftError extends Error {
   override name = 'ReviewPickRequesterLeftError';
 

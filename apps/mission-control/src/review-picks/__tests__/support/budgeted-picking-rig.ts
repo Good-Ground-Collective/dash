@@ -11,6 +11,7 @@ import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/rev
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const settings = {
   model: 'gpt-test',
@@ -24,7 +25,10 @@ const settings = {
 };
 
 class SmallPullDiffs implements PullDiffReader {
+  count = 0;
+
   async read(): Promise<PullDiffRead> {
+    this.count += 1;
     return {
       target: {
         connectionId: 'connection-1',
@@ -47,16 +51,22 @@ export class BudgetedPickingRig {
   });
   readonly spend = new InMemoryReviewPickSpend();
   readonly pickSets = new InMemoryReviewPickSets();
+  readonly diffs = new SmallPullDiffs();
   readonly picking: BudgetedReviewPicking;
 
-  constructor() {
+  constructor(
+    workspaces: Pick<
+      WorkspaceRepository,
+      'membership'
+    > = new DepartableMembers(),
+  ) {
     const picker = new OpenAiReviewPicker({
       client: this.openai.client({ timeoutMs: 200 }),
       settings,
     });
     this.picking = new BudgetedReviewPicking({
-      diffs: new SmallPullDiffs(),
-      workspaces: new DepartableMembers(),
+      diffs: this.diffs,
+      workspaces,
       pickSets: this.pickSets,
       spend: this.spend,
       picker,

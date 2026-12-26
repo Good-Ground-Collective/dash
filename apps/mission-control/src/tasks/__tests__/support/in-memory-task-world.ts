@@ -33,6 +33,7 @@ import { InMemoryTaskImages } from '#src/tasks/__tests__/support/images/in-memor
 import type { TaskImage } from '#src/tasks/images/contracts/task-image.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { ThreadStarterKeptError } from '#src/tasks/__tests__/support/people/thread-starter-kept-error.ts';
 
 const inMemoryTaskWorldPropsSchema = z.object({
   benchOwners: z
@@ -201,7 +202,7 @@ export class InMemoryTaskWorld implements TaskWorld {
         (thread) => thread.ownerUserId === userId,
       )
     ) {
-      throw new TypeError('A person who started a thread cannot be deleted.');
+      throw new ThreadStarterKeptError();
     }
     for (const [benchId, ownerId] of this.benchOwners) {
       if (ownerId === userId) {

@@ -5,7 +5,7 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { StoredDepartedStarterStop } from '#src/tasks/services/departed-starter-stop/departed-starter-stop.ts';
-import { DepartureStoppingTaskSweep } from '#src/tasks/services/departed-starter-stop/departure-stopping-task-sweep.ts';
+import { DepartureStoppingTaskSweep } from '#src/tasks/services/task-sweep/departure-stopping-task-sweep.ts';
 
 /** A stop over two queued tasks of a departed person, where cancelling the first always fails. */
 class OneFailingStop {

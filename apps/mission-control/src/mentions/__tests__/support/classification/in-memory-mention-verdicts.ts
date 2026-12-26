@@ -9,14 +9,20 @@ import type {
   MentionVerdictRepository,
   NewMentionVerdict,
 } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 /** Verdicts in memory, one per mention, keeping the person's override when a mention is judged again as the database does. */
 export class InMemoryMentionVerdicts implements MentionVerdictRepository {
   readonly kept = new Map<string, MentionVerdict>();
   private readonly mentions: InMemoryMentions;
+  private readonly members: Pick<WorkspaceRepository, 'membership'>;
 
-  constructor(props: { mentions: InMemoryMentions }) {
+  constructor(props: {
+    mentions: InMemoryMentions;
+    members: Pick<WorkspaceRepository, 'membership'>;
+  }) {
     this.mentions = props.mentions;
+    this.members = props.members;
   }
 
   async pending(props: {
@@ -25,7 +31,11 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
     retryUnjudged: boolean;
     now: Date;
   }): Promise<string[]> {
+    const memberships = await Promise.all(
+      this.mentions.kept.map((mention) => this.members.membership(mention)),
+    );
     return this.mentions.kept
+      .filter((_, index) => memberships[index] !== null)
       .filter(
         (mention) =>
           mention.classifiedAt === null &&

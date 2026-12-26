@@ -42,6 +42,7 @@ export interface WorkspaceAdministrationRepository {
   rename(props: {
     workspaceId: string;
     name: string;
+    renamedBy: string;
   }): Promise<RenamedWorkspace>;
   /** Deletes the workspace, everything in it and its service accounts, and answers who was in it. */
   delete(props: {
@@ -78,16 +79,32 @@ export class DrizzleWorkspaceAdministrationRepository implements WorkspaceAdmini
   async rename(props: {
     workspaceId: string;
     name: string;
+    renamedBy: string;
   }): Promise<RenamedWorkspace> {
-    const [renamed] = await this.database.orm
-      .update(workspaceTable)
-      .set({ name: props.name })
-      .where(eq(workspaceTable.id, props.workspaceId))
-      .returning({ id: workspaceTable.id, name: workspaceTable.name });
-    if (renamed === undefined) {
-      throw new WorkspaceNotFoundError();
-    }
-    return renamed;
+    const { workspaceId } = props;
+    return this.database.orm.transaction(async (transaction) => {
+      await WorkspaceRosterLock.hold({
+        transaction,
+        workspaceId,
+        strength: 'no key update',
+      });
+      await this.requirePermission({
+        transaction,
+        workspaceId,
+        userId: props.renamedBy,
+        permission: 'workspace:rename',
+      });
+
+      const [renamed] = await transaction
+        .update(workspaceTable)
+        .set({ name: props.name })
+        .where(eq(workspaceTable.id, workspaceId))
+        .returning({ id: workspaceTable.id, name: workspaceTable.name });
+      if (renamed === undefined) {
+        throw new WorkspaceNotFoundError();
+      }
+      return renamed;
+    });
   }
 
   async delete(props: {

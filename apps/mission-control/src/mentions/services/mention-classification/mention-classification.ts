@@ -46,7 +46,7 @@ export interface MentionClassification {
   pending(props: { now: Date }): Promise<string[]>;
   /** Judges the mention as it reads now: with the Decisions API while there is a key and budget left, else without a call. `null` when the mention is gone. Nothing is stored, so a durable step can keep the answer. A model call that fails is an answer, not an error. */
   judge(props: { mentionId: string; now: Date }): Promise<JudgedText | null>;
-  /** Meters the call, stores the verdict and brings Needs you in line with it: a mention that asks something of the person is raised, one that does not is taken away, and one that could not be judged is raised so nothing is silently lost. */
+  /** Meters the call, stores the verdict and brings Needs you in line with it: a mention that asks something of the person is raised, one that does not is taken away, and one that could not be judged is raised so nothing is silently lost. For someone who is no longer in the mention's workspace, the call is metered and the verdict stored, but the mention stays to be judged, so Needs you catches up if they rejoin. */
   settle(props: {
     mentionId: string;
     judged: JudgedText;
@@ -121,7 +121,7 @@ export class DecidingMentionClassification implements MentionClassification {
         now: props.now,
       }),
     });
-    if (judgment.status === 'classified') {
+    if (judgment.status === 'classified' && (await this.isHeld(mention))) {
       await this.mentions.markClassified({
         id: mention.id,
         text: props.judged.text,
@@ -136,11 +136,7 @@ export class DecidingMentionClassification implements MentionClassification {
     verdict: MentionVerdict;
   }): Promise<void> {
     const { mention, verdict } = props;
-    const member = await this.workspaces.membership({
-      userId: mention.userId,
-      workspaceId: mention.workspaceId,
-    });
-    if (member === null) {
+    if (!(await this.isHeld(mention))) {
       return;
     }
     if (!MentionVerdictRule.shown(verdict)) {
@@ -165,6 +161,15 @@ export class DecidingMentionClassification implements MentionClassification {
       },
       urgency: MentionVerdictRule.urgency(verdict),
     });
+  }
+
+  /** Whether the person mentioned is still in the mention's workspace. */
+  private async isHeld(mention: StoredMention): Promise<boolean> {
+    const member = await this.workspaces.membership({
+      userId: mention.userId,
+      workspaceId: mention.workspaceId,
+    });
+    return member !== null;
   }
 
   private async meter(props: {

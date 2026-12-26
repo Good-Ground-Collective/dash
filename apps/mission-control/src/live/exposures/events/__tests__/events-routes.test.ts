@@ -4,7 +4,7 @@ import {
   LiveHarness,
   markerFrame,
 } from '#src/live/__tests__/support/live-harness.ts';
-import { TaskWork } from '#src/live/__tests__/support/task-work.ts';
+import { QueuedTaskAndThread } from '#src/live/__tests__/support/queued-task-and-thread.ts';
 import {
   taskTextDeltaEventType,
   taskThreadUpdatedEventType,
@@ -122,7 +122,7 @@ describe('EventsRoutes departures and tasks', () => {
     const userId = served.accounts.personIdOf({ email: ada });
     const leaver = await served.watch(served.cookie);
     const colleague = await served.watch(served.colleagueCookie);
-    const work = await TaskWork.queued();
+    const work = await QueuedTaskAndThread.queued();
     const updates = new PublishedTaskLiveUpdates(served);
     const tell = async (text: string) => {
       await updates.changed(work.task, work.thread);

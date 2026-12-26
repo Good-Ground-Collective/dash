@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { ServedMemberships } from '#src/workspaces/__tests__/support/memberships/served-memberships.ts';
-import { joinedWorkspaceSchema } from '#src/workspaces/contracts/workspace-invite.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const notFound = {
@@ -66,13 +65,14 @@ export class MembershipRefusalCases {
     );
 
     MembershipRefusalCases.defineMemberRefusals();
-    MembershipRefusalCases.defineCreation();
   }
 
   private static defineMemberRefusals(): void {
     describe('the permissions of the membership routes', () => {
       it.each(
-        workspaceRoutes.filter(([method]) => method !== 'GET').slice(0, -1),
+        workspaceRoutes.filter(
+          ([method, path]) => method !== 'GET' && path !== '/leave',
+        ),
       )(
         'refuses a member %s /api/workspaces/:id%s',
         async (method, path, body) => {
@@ -106,70 +106,6 @@ export class MembershipRefusalCases {
         ).resolves.toMatchObject({
           statusCode: 403,
           body: { code: 'SESSION_NOT_FRESH' },
-        });
-        await served.stop();
-      });
-    });
-  }
-
-  private static defineCreation(): void {
-    describe('POST /api/workspaces', () => {
-      it('creates a workspace under the trimmed name, owned by the caller, and switches to it', async () => {
-        const served = await ServedMemberships.start();
-
-        const answer = await served.send({
-          method: 'POST',
-          url: '/api/workspaces',
-          cookie: served.member,
-          body: { name: '  Staging  ' },
-        });
-
-        expect(answer).toMatchObject({
-          statusCode: 201,
-          body: { switched: true },
-        });
-        const mine = await served.send({
-          method: 'GET',
-          url: '/api/workspaces/mine',
-          cookie: served.member,
-        });
-        expect(mine.body).toMatchObject({
-          activeWorkspaceId: joinedWorkspaceSchema.parse(answer.body)
-            .workspaceId,
-          workspaces: [
-            { id: foundingWorkspaceId, role: 'member' },
-            { name: 'Staging', role: 'owner' },
-          ],
-        });
-        await served.stop();
-      });
-
-      it.each(['   ', 'x'.repeat(201)])('refuses the name %j', async (name) => {
-        const served = await ServedMemberships.start();
-
-        await expect(
-          served.send({
-            method: 'POST',
-            url: '/api/workspaces',
-            cookie: served.member,
-            body: { name },
-          }),
-        ).resolves.toMatchObject({ statusCode: 400 });
-        await served.stop();
-      });
-
-      it('answers 401 signed out', async () => {
-        const served = await ServedMemberships.start();
-
-        await expect(
-          served.send({
-            method: 'POST',
-            url: '/api/workspaces',
-            body: { name: 'Staging' },
-          }),
-        ).resolves.toMatchObject({
-          statusCode: 401,
-          body: { code: 'WORKSPACE_SIGN_IN_REQUIRED' },
         });
         await served.stop();
       });

@@ -10,6 +10,7 @@ import {
 } from '#src/review-picks/contracts/review-picks-live-events.ts';
 import { ReviewPickWorkflowsNotRegisteredError } from '#src/review-picks/errors.ts';
 import type { ReviewPicking } from '#src/review-picks/services/review-picking/review-picking.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const queueName = 'review-picks';
 const requesterTopic = 'review-picks-requester';
@@ -30,6 +31,7 @@ const reviewPickWorkflowsPropsSchema = z.object({
       'Null while there is no OpenAI key; a run then ends as not configured and stores nothing.',
     ),
   liveEvents: z.custom<LiveEvents>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /** A run queued before runs carried a workspace has none. */
@@ -47,7 +49,7 @@ export interface ReviewPickWorkflows {
     workspaceId: string;
     nodeIds: readonly string[];
   }): Promise<void>;
-  /** Starts a new run for the pull request at `headSha`, unless one of the same workspace for that head is already waiting in the queue, and then the person is told when that run ends too. Runs are shared only within a workspace, because a run reads the diff through its workspace's connections and tells every requester its outcome, including failure, which need not hold for another workspace. */
+  /** Starts a new run for the pull request at `headSha`, unless one of the same workspace for that head is already waiting in the queue, and then the person is told when that run ends too, if they are still in the workspace. Runs are shared only within a workspace, because a run reads the diff through its workspace's connections and tells every requester still in the workspace its outcome, including failure, which need not hold for another workspace. */
   rerun(props: {
     userId: string;
     workspaceId: string;
@@ -60,22 +62,26 @@ export interface ReviewPickWorkflows {
  * Durable runs of picking the lines of a pull request, one at a time on a queue so two runs
  * can never spend the same remaining budget, in the order they were asked. A run judges in one
  * step that is never retried, so a replay never calls the model twice, then settles in the
- * next, both with the moment the run began. It ends by telling the person how it went, as
- * something of the run's workspace, so someone who has left it isn't told. A run
- * that names no workspace can't tell which connections may read the pull request, so it fails
- * without judging or storing anything.
+ * next, both with the moment the run began. A run is judged and metered as the person it was
+ * started for while they are in its workspace, and otherwise as the first who asked after them
+ * and still is, so one person leaving doesn't fail the run for the others. It ends by telling
+ * everyone who asked and is still in the workspace how it went. A run that names no workspace
+ * can't tell which connections may read the pull request, so it fails without judging or
+ * storing anything.
  */
 export class DbosReviewPickWorkflows
   implements ReviewPickWorkflows, WorkflowModule
 {
   private readonly picking: ReviewPicking | null;
   private readonly liveEvents: LiveEvents;
+  private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
   private run: RunWorkflow | null = null;
 
   constructor(props: z.input<typeof reviewPickWorkflowsPropsSchema>) {
     const parsed = reviewPickWorkflowsPropsSchema.parse(props);
     this.picking = parsed.picking;
     this.liveEvents = parsed.liveEvents;
+    this.workspaces = parsed.workspaces;
   }
 
   async activate(): Promise<void> {
@@ -92,12 +98,27 @@ export class DbosReviewPickWorkflows
     this.run = DBOS.registerWorkflow(
       async (userId: string, nodeId: string, workspaceId?: string) => {
         const now = new Date(await DBOS.now());
+        const requesters = new Set([userId]);
         let outcome: ReviewPicksOutcome = 'failed';
         try {
-          outcome = await this.pick({ userId, nodeId, workspaceId, now });
+          await this.collectRequesters(requesters);
+          const [judgedFor = userId] = await DBOS.runStep(
+            () => this.stillMembers(requesters, workspaceId),
+            { name: 'reviewPicksRequester' },
+          );
+          outcome = await this.pick({
+            userId: judgedFor,
+            nodeId,
+            workspaceId,
+            now,
+          });
         } finally {
-          const requesters = await this.requesters(userId);
-          for (const requester of requesters) {
+          await this.collectRequesters(requesters);
+          const told = await DBOS.runStep(
+            () => this.stillMembers(requesters, workspaceId),
+            { name: 'reviewPicksRecipients' },
+          );
+          for (const requester of told) {
             this.liveEvents.publish({
               type: reviewPicksReadyEventType,
               audience: { kind: 'person', userId: requester, workspaceId },
@@ -147,20 +168,40 @@ export class DbosReviewPickWorkflows
   }
 
   /**
-   * The person the run was started for, then everyone else who asked for the same pull request
-   * and head while it waited. Their asks are DBOS messages to the run, so they survive a restart,
-   * and a person who asks after the run has taken its last message still sees the shared set on
-   * their next read.
+   * Adds everyone else who has asked for the same pull request and head since the run was last
+   * asked, keeping the order they asked in. Their asks are DBOS messages to the run, so they
+   * survive a restart, and a person who asks after the run has taken its last message still sees
+   * the shared set on their next read.
    */
-  private async requesters(first: string): Promise<Set<string>> {
-    const everyone = new Set([first]);
+  private async collectRequesters(requesters: Set<string>): Promise<void> {
     for (;;) {
       const next = await DBOS.recv<string>(requesterTopic, 0);
       if (next === null) {
-        return everyone;
+        return;
       }
-      everyone.add(next);
+      requesters.add(next);
     }
+  }
+
+  /** The requesters who are in the workspace, in the order they asked. A run that names no workspace keeps them all. */
+  private async stillMembers(
+    requesters: ReadonlySet<string>,
+    workspaceId: string | undefined,
+  ): Promise<string[]> {
+    if (workspaceId === undefined) {
+      return [...requesters];
+    }
+    const members: string[] = [];
+    for (const userId of requesters) {
+      const membership = await this.workspaces.membership({
+        userId,
+        workspaceId,
+      });
+      if (membership !== null) {
+        members.push(userId);
+      }
+    }
+    return members;
   }
 
   private async pick(props: {

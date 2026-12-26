@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -7,6 +6,7 @@ import { InMemoryReviewSnoozes } from '#src/github-feed/repositories/review-snoo
 import { PublishingReviewSnoozes } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const now = new Date('2026-12-01T12:00:00.000Z');
 const later = new Date('2026-12-01T14:00:00.000Z');

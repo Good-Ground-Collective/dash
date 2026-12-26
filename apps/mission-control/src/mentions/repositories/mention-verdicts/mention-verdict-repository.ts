@@ -49,7 +49,7 @@ export interface JudgedMention {
 }
 
 export interface MentionVerdictRepository {
-  /** The ids of mentions still to judge, at most `limit`: those never judged or edited since being judged first, then the ones tried longest ago. A mention that failed waits twice as long after each failure and is given up on after `maxFailedAttempts`; one shown unjudged for want of a key or budget waits 30 minutes. With `retryUnjudged` off, every mention that already has a verdict is left alone. */
+  /** The ids of mentions still to judge, at most `limit`: those never judged or edited since being judged first, then the ones tried longest ago. A mention that failed waits twice as long after each failure and is given up on after `maxFailedAttempts`; one shown unjudged for want of a key or budget waits 30 minutes. With `retryUnjudged` off, every mention that already has a verdict is left alone. A mention of someone who is not in its workspace is not due. */
   pending(props: {
     limit: number;
     maxFailedAttempts: number;

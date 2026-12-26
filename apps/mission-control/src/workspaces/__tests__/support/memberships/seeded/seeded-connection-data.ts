@@ -12,79 +12,79 @@ export class SeededConnectionData {
   private static credentials(rows: SeededRows): string[] {
     const { workspaceId, ownerId, tag } = rows;
     const connectionId = rows.id(20);
-    const through = { connection_id: connectionId };
+    const through = { connectionId: connectionId };
     return [
       rows.insert('connection', {
         id: connectionId,
         provider: 'github',
         kind: 'guest',
-        account_external_id: `account-${tag}`,
-        account_login: 'acme',
-        account_kind: 'organization',
-        account_url: 'https://example.com',
-        connected_by: ownerId,
-        workspace_id: workspaceId,
+        accountExternalId: `account-${tag}`,
+        accountLogin: 'acme',
+        accountKind: 'organization',
+        accountUrl: 'https://example.com',
+        connectedBy: ownerId,
+        workspaceId: workspaceId,
       }),
       rows.insert('connection_github_guest_credential', {
         ...through,
-        connected_by: ownerId,
+        connectedBy: ownerId,
         organization: 'acme',
-        viewer_login: 'ada',
-        sealed_token: 'sealed',
-        last_four: 'AAAA',
-        workspace_id: workspaceId,
+        viewerLogin: 'ada',
+        sealedToken: 'sealed',
+        lastFour: 'AAAA',
+        workspaceId: workspaceId,
       }),
       rows.insert('connection_jira_credential', {
         ...through,
-        connected_by: ownerId,
+        connectedBy: ownerId,
         site: 'acme',
         email: 'ada@example.com',
-        sealed_token: 'sealed',
-        last_four: 'AAAA',
-        workspace_id: workspaceId,
+        sealedToken: 'sealed',
+        lastFour: 'AAAA',
+        workspaceId: workspaceId,
       }),
       rows.insert('install_request', {
-        user_id: ownerId,
+        userId: ownerId,
         provider: 'github',
-        account_external_id: `account-${tag}`,
-        workspace_id: workspaceId,
+        accountExternalId: `account-${tag}`,
+        workspaceId: workspaceId,
       }),
     ];
   }
 
   private static follows(rows: SeededRows): string[] {
     const connectionId = rows.id(20);
-    const through = { connection_id: connectionId };
+    const through = { connectionId: connectionId };
     return [
       rows.insert('connection_github_project_follow', {
         ...through,
-        project_id: 'P',
+        projectId: 'P',
         number: 1,
         title: 'Board',
         owner: 'acme',
       }),
       rows.insert('connection_jira_follow', {
         ...through,
-        issue_key: 'ACME-1',
+        issueKey: 'ACME-1',
         summary: 'Follow',
         kind: 'epic',
       }),
       rows.insert('connection_projects_token', {
         ...through,
-        sealed_token: 'sealed',
-        last_four: 'AAAA',
+        sealedToken: 'sealed',
+        lastFour: 'AAAA',
         scopes: '{}',
       }),
       rows.insert('connection_rate_limit_pause', {
         ...through,
-        paused_until: '2026-01-01T00:00:00Z',
+        pausedUntil: '2026-01-01T00:00:00Z',
       }),
       rows.insert('connection_repository', {
         ...through,
-        external_id: 'R',
-        full_name: 'acme/store',
+        externalId: 'R',
+        fullName: 'acme/store',
         url: 'https://example.com',
-        default_branch: 'main',
+        defaultBranch: 'main',
         archived: false,
       }),
     ];

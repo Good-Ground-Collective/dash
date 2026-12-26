@@ -102,6 +102,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     this.runs = new DbosReviewPickWorkflows({
       picking: props.picking,
       liveEvents: props.liveEvents,
+      workspaces: props.workspaces,
     });
     this.workflows = this.runs;
     this.requests =

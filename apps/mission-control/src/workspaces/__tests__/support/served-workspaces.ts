@@ -1,14 +1,14 @@
-import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
-import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
-import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
+import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 /**
  * The workspaces routes over the auth harness, with Ada in two workspaces: the harness's shared

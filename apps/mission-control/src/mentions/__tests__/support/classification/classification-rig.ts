@@ -19,12 +19,15 @@ export const classifiedAt = new Date('2026-12-02T10:00:00.000Z');
 /** Mentions, verdicts and Needs you in memory, with the classifier and budget under the test's control. */
 export class ClassificationRig {
   readonly mentions = new InMemoryMentions();
-  readonly verdicts = new InMemoryMentionVerdicts({ mentions: this.mentions });
   readonly attention = new RecordingMentionAttention();
   readonly spend: NewMentionSpend[] = [];
   readonly classifier = new ScriptedMentionClassifier();
   readonly budget = new FixedMentionBudget();
   readonly members = new DepartableMembers();
+  readonly verdicts = new InMemoryMentionVerdicts({
+    mentions: this.mentions,
+    members: this.members,
+  });
   readonly classification: DecidingMentionClassification;
   readonly review: CheckingMentionVerdictReview;
 

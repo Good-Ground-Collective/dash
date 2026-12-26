@@ -6,6 +6,7 @@ import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-pe
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import {
+  MembershipPaths,
   memberPathSchema,
   type PathMember,
   storedIdSchema,
@@ -21,7 +22,6 @@ import {
 } from '#src/workspaces/contracts/workspace-membership.ts';
 import type { WorkspacePermission } from '#src/workspaces/definitions/workspace-permissions/workspace-permissions.ts';
 import {
-  WorkspaceMemberNotFoundError,
   WorkspaceNotFoundError,
   WorkspaceSignInRequiredError,
 } from '#src/workspaces/errors.ts';
@@ -32,6 +32,10 @@ import type {
   MembershipChanges,
 } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
+import {
+  LoggingWorkspaceSwitching,
+  type WorkspaceSwitching,
+} from '#src/workspaces/services/workspace-switching/workspace-switching.ts';
 
 const membershipRoutesPropsSchema = z.object({
   identity:
@@ -62,6 +66,7 @@ export class MembershipRoutes {
   private readonly authorization: WorkspaceAuthorization;
   private readonly changes: Pick<MembershipChanges, 'departed'>;
   private readonly person: SignedInPerson;
+  private readonly switching: WorkspaceSwitching;
 
   constructor(input: z.input<typeof membershipRoutesPropsSchema>) {
     const props = membershipRoutesPropsSchema.parse(input);
@@ -71,6 +76,7 @@ export class MembershipRoutes {
     this.authorization = props.authorization;
     this.changes = props.changes;
     this.person = new SignedInPerson({ identity: props.identity });
+    this.switching = new LoggingWorkspaceSwitching(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -109,7 +115,7 @@ export class MembershipRoutes {
         },
       },
       async (request) => {
-        const { workspaceId } = await this.permitted({
+        const { userId, workspaceId } = await this.permitted({
           request,
           id: request.params.id,
           permission: 'workspace:rename',
@@ -117,6 +123,7 @@ export class MembershipRoutes {
         return this.administration.rename({
           workspaceId,
           name: request.body.name,
+          renamedBy: userId,
         });
       },
     );
@@ -182,7 +189,7 @@ export class MembershipRoutes {
         });
         return this.administration.changeRole({
           workspaceId,
-          userId: this.memberId(request.params.userId),
+          userId: MembershipPaths.memberId(request.params.userId),
           role: request.body.role,
           changedBy: userId,
         });
@@ -205,7 +212,7 @@ export class MembershipRoutes {
         });
         await this.remove(request, {
           workspaceId,
-          userId: this.memberId(request.params.userId),
+          userId: MembershipPaths.memberId(request.params.userId),
           removedBy: userId,
         });
         return reply.code(204).send();
@@ -238,13 +245,12 @@ export class MembershipRoutes {
       name: workspace.name,
       ownerUserId: userId,
     });
-    const switched = await this.identity.switchWorkspace({
+    const switched = await this.switching.switchTo({
       headers: this.person.headersOf(request),
+      userId,
       workspaceId,
+      log: request.log,
     });
-    if (switched) {
-      await this.workspaces.markUsed({ userId, workspaceId });
-    }
     return { workspaceId, switched };
   }
 
@@ -311,13 +317,5 @@ export class MembershipRoutes {
       permission: props.permission,
       workspaceId,
     });
-  }
-
-  private memberId(userId: string): string {
-    const id = storedIdSchema.safeParse(userId);
-    if (!id.success) {
-      throw new WorkspaceMemberNotFoundError();
-    }
-    return id.data;
   }
 }

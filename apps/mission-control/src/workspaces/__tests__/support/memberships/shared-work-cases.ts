@@ -48,7 +48,9 @@ export class SharedWorkCases {
 
       await expect(
         SharedWorkCases.deletePerson(deployment(), ownerId),
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({
+        cause: { constraint: 'service_profile_owner_user_id_user_id_fk' },
+      });
 
       await expect(held()).resolves.toMatchObject({
         rows: [{ starterId: ownerId, writerId: colleagueId, text: 'Go on' }],

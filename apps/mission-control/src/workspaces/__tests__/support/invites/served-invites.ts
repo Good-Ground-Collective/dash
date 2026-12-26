@@ -1,13 +1,13 @@
-import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
-import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
-import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
+import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 /** The workspaces module over the auth harness, with Ada owning the shared workspace and Grace a member of it. */
 export class ServedInvites {

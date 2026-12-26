@@ -23,6 +23,10 @@ import type { WorkspaceRepository } from '#src/workspaces/repositories/workspace
 import type { InviteLinks } from '#src/workspaces/services/invite-links/invite-links.ts';
 import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
+import {
+  LoggingWorkspaceSwitching,
+  type WorkspaceSwitching,
+} from '#src/workspaces/services/workspace-switching/workspace-switching.ts';
 
 const inviteRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session' | 'switchWorkspace'>>(),
@@ -41,8 +45,7 @@ const invitePathSchema = z.object({ id: z.string() });
  * up through `POST /api/auth/invites/begin` instead.
  */
 export class InviteRoutes {
-  private readonly identity: Pick<Identity, 'session' | 'switchWorkspace'>;
-  private readonly workspaces: Pick<WorkspaceRepository, 'markUsed'>;
+  private readonly switching: WorkspaceSwitching;
   private readonly authorization: WorkspaceAuthorization;
   private readonly links: InviteLinks;
   private readonly person: SignedInPerson;
@@ -50,8 +53,7 @@ export class InviteRoutes {
 
   constructor(input: z.input<typeof inviteRoutesPropsSchema>) {
     const props = inviteRoutesPropsSchema.parse(input);
-    this.identity = props.identity;
-    this.workspaces = props.workspaces;
+    this.switching = new LoggingWorkspaceSwitching(props);
     this.authorization = props.authorization;
     this.links = props.links;
     this.person = new SignedInPerson({ identity: props.identity });
@@ -148,13 +150,12 @@ export class InviteRoutes {
       token: request.body.token,
       userId,
     });
-    const switched = await this.identity.switchWorkspace({
+    const switched = await this.switching.switchTo({
       headers: this.person.headersOf(request),
+      userId,
       workspaceId,
+      log: request.log,
     });
-    if (switched) {
-      await this.workspaces.markUsed({ userId, workspaceId });
-    }
     return { workspaceId, switched };
   }
 

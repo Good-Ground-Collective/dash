@@ -76,8 +76,8 @@ import {
   type TaskQueue,
 } from '#src/tasks/services/task-queue/task-queue.ts';
 import type { TaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
-import { DrizzleTaskSweepModule } from '#src/tasks/sweep/module.ts';
 import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows/task-sweep-workflows.ts';
+import { DrizzleTaskSweepModule } from '#src/tasks/sweep/module.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { MembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
@@ -186,6 +186,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       announcements,
     });
     const benches = new PrincipalOwnedTaskBenches({ principals, settings });
+
     return new TasksModule({
       ...props,
       authentication: props.auth.agentAuthentication,

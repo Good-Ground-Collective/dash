@@ -8,7 +8,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { DrizzleMissionTaskRepository } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 import { DepartedStarterStopHarness } from '#src/tasks/__tests__/support/departures/departed-starter-stop-harness.ts';
-import { DepartureStoppingTaskSweep } from '#src/tasks/services/departed-starter-stop/departure-stopping-task-sweep.ts';
+import { DepartureStoppingTaskSweep } from '#src/tasks/services/task-sweep/departure-stopping-task-sweep.ts';
 
 const databaseUrl = inject('databaseUrl');
 

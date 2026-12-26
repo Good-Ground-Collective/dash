@@ -11,7 +11,6 @@ import {
   vi,
 } from 'vitest';
 
-import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -23,6 +22,7 @@ import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 const databaseUrl = inject('databaseUrl');
 
