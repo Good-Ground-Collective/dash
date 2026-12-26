@@ -4,14 +4,14 @@ import type { MissionStatusKey } from '#src/missions/contracts/mission-status-re
 
 /** The key a report is kept under. */
 export class MissionStatusKeys {
-  /** The owner's key for the report's repository and scope; a missing repository is an empty string, so the unique index holds for it. */
+  /** The workspace's key for the report's repository and scope; a missing repository is an empty string, so the unique index holds for it. */
   static of(props: {
-    ownerUserId: string;
+    workspaceId: string;
     message: MissionStatus;
   }): MissionStatusKey {
     const { payload } = props.message;
     return {
-      ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       repository: payload.repository ?? '',
       scopeKind: payload.scope.kind,
       scopeId: payload.scope.id,

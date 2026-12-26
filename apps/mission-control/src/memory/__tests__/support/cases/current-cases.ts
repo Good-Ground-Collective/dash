@@ -8,6 +8,7 @@ import {
   MissionNoteFixtures,
   noteIds,
 } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const epic = {
   repository: 'example/widgets',
@@ -48,19 +49,24 @@ export class CurrentCases {
           older,
           newer,
           MissionNoteFixtures.draft('decision', { scopeId: '980' }),
-          MissionNoteFixtures.draft('decision', { ownerUserId: noteIds.grace }),
+          MissionNoteFixtures.draft('decision', {
+            workspaceId: noteIds.otherWorkspace,
+          }),
         ]) {
           await repository.store(draft);
         }
 
         const current = await repository.currentFor({
-          ownerUserId: noteIds.ada,
+          workspaceId: foundingWorkspaceId,
           scopes: [epic, initiative],
         });
 
         expect(current.map(({ id }) => id)).toEqual([newer.id, older.id]);
         expect(
-          await repository.currentFor({ ownerUserId: noteIds.ada, scopes: [] }),
+          await repository.currentFor({
+            workspaceId: foundingWorkspaceId,
+            scopes: [],
+          }),
         ).toEqual([]);
       },
     );
@@ -92,7 +98,7 @@ export class CurrentCases {
         }
 
         const current = await repository.currentFor({
-          ownerUserId: noteIds.ada,
+          workspaceId: foundingWorkspaceId,
           scopes: [epic],
         });
 

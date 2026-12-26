@@ -96,7 +96,6 @@ export class DeploymentBeforeNeedsYouItemWorkspaces {
     );
   }
 
-  /** The members of each workspace, with their roles. */
   async memberships(): Promise<unknown[]> {
     const { rows } = await this.database.orm.execute(
       sql`select workspace_id as "workspaceId", user_id as "userId", role from workspace_member order by user_id`,

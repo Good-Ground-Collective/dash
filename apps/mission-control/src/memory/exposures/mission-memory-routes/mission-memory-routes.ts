@@ -8,18 +8,13 @@ import { z } from 'zod';
 import { agentHeartbeatParamsSchema } from '#src/agents/contracts/agent-heartbeat.ts';
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { EntityTag } from '#src/benches/services/entity-tag/entity-tag.ts';
-import {
-  MissionMemoryOwnerNotFoundError,
-  MissionMemoryScopeInvalidError,
-} from '#src/memory/errors.ts';
+import { MissionMemoryScopeInvalidError } from '#src/memory/errors.ts';
 import type { MissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 const missionMemoryRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   recall: z.custom<MissionRecall>(),
 });
 
@@ -41,20 +36,18 @@ const missionMemoryQuerySchema = z.object({
 
 /**
  * `GET /api/agents/:reporterName/missions/memory?repository=&kind=&id=`, for a key with
- * `heartbeat:write`: the recall set of one epic or initiative of the key owner, placed by the objectives of
- * the key's workspace, as a `mission-memory`. The answer carries an `ETag`, and one sent back in `If-None-Match` answers 304
+ * `heartbeat:write`: the recall set of one epic or initiative of the key's workspace, placed by that
+ * workspace's objectives, as a `mission-memory`. The answer carries an `ETag`, and one sent back in `If-None-Match` answers 304
  * while no note, replacement, edit or open or closed state changed. It answers 400 when `kind` or
  * `id` is missing or names nothing, and 403 for an agent key asking as another name.
  */
 export class MissionMemoryRoutes {
   private readonly authentication: AgentAuthentication;
-  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly recall: MissionRecall;
 
   constructor(input: z.input<typeof missionMemoryRoutesPropsSchema>) {
     const props = missionMemoryRoutesPropsSchema.parse(input);
     this.authentication = props.authentication;
-    this.principals = props.principals;
     this.recall = props.recall;
   }
 
@@ -79,16 +72,8 @@ export class MissionMemoryRoutes {
         if (scope === null) {
           throw new MissionMemoryScopeInvalidError();
         }
-        const principal = await this.principals.find({
-          id: caller.principalId,
-        });
-        if (principal === null) {
-          throw new MissionMemoryOwnerNotFoundError();
-        }
-
         const memory = await this.recall.recall({
-          ownerUserId: principal.ownerUserId,
-          workspaceId: principal.workspaceId,
+          workspaceId: caller.workspaceId,
           scope,
         });
         const tag = EntityTag.of(z.json().parse(memory));

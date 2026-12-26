@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
-import { noteIds } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 import { QuestionDecisionFixtures as fixtures } from '#src/memory/__tests__/support/question-decision-fixtures.ts';
 import { StoredQuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let notes: InMemoryMissionNotes;
 let decisions: StoredQuestionDecisions;
 let published: LiveEvent[];
 
 const epic = {
-  ownerUserId: noteIds.ada,
+  workspaceId: foundingWorkspaceId,
   repository: 'acme/widgets',
   scopeKind: 'epic',
   scopeId: '978',
@@ -70,7 +70,7 @@ describe('filing a decision from an answer', () => {
 
     expect(
       await notes.listForScope({
-        ownerUserId: noteIds.ada,
+        workspaceId: foundingWorkspaceId,
         repository: 'acme',
         scopeKind: 'initiative',
         scopeId: '900',
@@ -87,7 +87,7 @@ describe('filing a decision from an answer', () => {
 
     expect(
       await notes.listForScope({
-        ownerUserId: noteIds.ada,
+        workspaceId: foundingWorkspaceId,
         repository: 'acme',
         scopeKind: 'initiative',
         scopeId: '900',
@@ -305,7 +305,7 @@ describe('filing a decision from an answer given in the terminal', () => {
 });
 
 describe('announcing a kept decision', () => {
-  it('announces mission.notes-changed to the owner with the scope key', async () => {
+  it('announces mission.notes-changed to the workspace with the scope key', async () => {
     await decisions.keepFromAnswer(
       fixtures.request(fixtures.question(), fixtures.answers(['In memory'])),
     );
@@ -313,7 +313,7 @@ describe('announcing a kept decision', () => {
     expect(published).toEqual([
       {
         type: 'mission.notes-changed',
-        audience: { kind: 'person', userId: noteIds.ada },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { repository: 'acme/widgets', kind: 'epic', id: '978' },
       },
     ]);

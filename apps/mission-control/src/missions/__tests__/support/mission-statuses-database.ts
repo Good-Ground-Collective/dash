@@ -13,6 +13,7 @@ import { DrizzleMissionStopRepository } from '#src/missions/repositories/mission
 import { missionStopTable } from '#src/missions/repositories/mission-stops/mission-stops-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const missionStatusesDatabasePropsSchema = z.object({ url: z.url() });
 
@@ -69,9 +70,26 @@ export class MissionStatusesDatabase {
         name: 'Grace bench',
         email: 'grace-bench@example.com',
       },
+      {
+        id: missionIds.elsewhereBench,
+        name: 'Elsewhere bench',
+        email: 'elsewhere-bench@example.com',
+      },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm.insert(serviceProfileTable).values([
+    await orm
+      .insert(workspaceTable)
+      .values({ id: missionIds.otherWorkspace, name: 'Elsewhere' })
+      .onConflictDoNothing();
+    await this.seedProfiles();
+  }
+
+  async close(): Promise<void> {
+    await this.database.close();
+  }
+
+  private async seedProfiles(): Promise<void> {
+    await this.database.orm.insert(serviceProfileTable).values([
       {
         principalId: missionIds.deskBench,
         ownerUserId: missionIds.ada,
@@ -93,11 +111,14 @@ export class MissionStatusesDatabase {
         benchId: 'grace-bench',
         description: 'Grace’s desk',
       },
+      {
+        principalId: missionIds.elsewhereBench,
+        ownerUserId: missionIds.grace,
+        workspaceId: missionIds.otherWorkspace,
+        benchId: 'elsewhere-bench',
+        description: 'Grace’s desk elsewhere',
+      },
     ]);
-  }
-
-  async close(): Promise<void> {
-    await this.database.close();
   }
 
   /** The test database once the suite has opened it. */

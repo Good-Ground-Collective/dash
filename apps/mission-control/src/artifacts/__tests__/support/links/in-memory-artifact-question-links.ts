@@ -17,7 +17,6 @@ export class InMemoryArtifactQuestionLinks {
       .map((link) => link.questionId);
   }
 
-  /** Whether the artifact is linked to any of the questions. */
   anyOf(artifactId: string, questionIds: readonly string[]): boolean {
     return this.questionIdsOf(artifactId).some((id) =>
       questionIds.includes(id),

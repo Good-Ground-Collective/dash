@@ -11,6 +11,7 @@ import {
   MissionStatusFixtures,
 } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { MissionStatusesDatabase } from '#src/missions/__tests__/support/mission-statuses-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: MissionStatusesDatabase | undefined;
@@ -56,7 +57,7 @@ it.skipIf(databaseUrl === null)(
     const opened = MissionStatusesDatabase.required(store);
     await opened.reset();
     await opened.statuses.upsert({
-      ownerUserId: missionIds.ada,
+      workspaceId: foundingWorkspaceId,
       principalId: missionIds.deskBench,
       message: MissionStatusFixtures.message(),
     });
@@ -67,7 +68,7 @@ it.skipIf(databaseUrl === null)(
 
     expect(
       await opened.statuses.find({
-        ownerUserId: missionIds.ada,
+        workspaceId: foundingWorkspaceId,
         repository: 'example/widgets',
         scopeKind: 'epic',
         scopeId: '662',

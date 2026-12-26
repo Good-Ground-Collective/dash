@@ -6,7 +6,7 @@ import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/n
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
-/** The two ways to find an agent item by its id. */
+/** Looking up one agent item, for callers that need nothing else of the Needs you repository. */
 export interface AgentItemFinder {
   /** The agent item of `workspaceId` with this id, open or resolved, or `null` when there is none, it is not an agent item or it belongs to another workspace. */
   findAgentItem(props: {

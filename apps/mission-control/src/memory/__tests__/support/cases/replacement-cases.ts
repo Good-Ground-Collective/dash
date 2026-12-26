@@ -10,9 +10,10 @@ import {
   MissionNoteFixtures,
   noteIds,
 } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const key = {
-  ownerUserId: noteIds.ada,
+  workspaceId: foundingWorkspaceId,
   repository: 'example/widgets',
   scopeKind: 'epic',
   scopeId: '979',
@@ -41,7 +42,7 @@ export class ReplacementCases {
         });
         const problem = MissionNoteFixtures.draft('problem');
         const owned = MissionNoteFixtures.draft('decision', {
-          ownerUserId: noteIds.grace,
+          workspaceId: noteIds.otherWorkspace,
           reportedBy: noteIds.graceBench,
         });
         for (const stored of [earlier, elsewhere, problem, owned]) {
@@ -117,7 +118,7 @@ export class ReplacementCases {
       expect(
         await subject
           .repository()
-          .find({ ownerUserId: noteIds.ada, id: earlier.id }),
+          .find({ workspaceId: foundingWorkspaceId, id: earlier.id }),
       ).toMatchObject({ replacedBy: later.id });
     });
   }

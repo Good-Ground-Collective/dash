@@ -29,7 +29,7 @@ export const recallNodes = {
   otherInitiative: { nodeId: 'i6', url: recallUrls.otherInitiative },
 } as const;
 
-/** Ada's notes and tracker in memory, with the recall that reads both. */
+/** A workspace's notes and tracker in memory, with the recall that reads both. */
 export class RecallWorld {
   readonly notes = new InMemoryMissionNotes();
   readonly tracker: RecallTracker;
@@ -60,10 +60,9 @@ export class RecallWorld {
     return draft.id;
   }
 
-  /** The ids of the notes Ada's agents recall for `scope`, in order. */
+  /** The ids of the notes the founding workspace's agents recall for `scope`, in order. */
   async recalled(scope: MissionScopeKeyValue): Promise<string[]> {
     const memory = await this.recall.recall({
-      ownerUserId: noteIds.ada,
       workspaceId: foundingWorkspaceId,
       scope,
     });

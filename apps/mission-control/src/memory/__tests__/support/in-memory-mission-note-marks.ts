@@ -4,33 +4,50 @@ import type { MissionNoteMarkRepository } from '#src/memory/repositories/mission
 
 /** Mission note marks held in memory, with the same rules as the Postgres repository. */
 export class InMemoryMissionNoteMarks implements MissionNoteMarkRepository {
-  private readonly marks = new Map<string, MissionNoteMarkRecord>();
+  private readonly resumes = new Map<string, Date>();
+  private readonly sightings = new Map<string, Date>();
 
   async recordResume(props: { key: MissionNoteKey; at: Date }): Promise<void> {
-    const mark = this.marks.get(InMemoryMissionNoteMarks.addressOf(props.key));
-    this.marks.set(InMemoryMissionNoteMarks.addressOf(props.key), {
-      resumedAt: props.at,
-      seenAt: mark?.seenAt ?? null,
-    });
+    this.resumes.set(InMemoryMissionNoteMarks.addressOf(props.key), props.at);
   }
 
-  async recordSeen(props: { key: MissionNoteKey; at: Date }): Promise<void> {
-    const mark = this.marks.get(InMemoryMissionNoteMarks.addressOf(props.key));
-    this.marks.set(InMemoryMissionNoteMarks.addressOf(props.key), {
-      resumedAt: mark?.resumedAt ?? null,
-      seenAt:
-        mark?.seenAt != null && mark.seenAt > props.at ? mark.seenAt : props.at,
-    });
+  async recordSeen(props: {
+    key: MissionNoteKey;
+    ownerUserId: string;
+    at: Date;
+  }): Promise<void> {
+    const address = InMemoryMissionNoteMarks.sightingOf(props);
+    const seenAt = this.sightings.get(address);
+    this.sightings.set(
+      address,
+      seenAt !== undefined && seenAt > props.at ? seenAt : props.at,
+    );
   }
 
-  async find(key: MissionNoteKey): Promise<MissionNoteMarkRecord | null> {
-    const mark = this.marks.get(InMemoryMissionNoteMarks.addressOf(key));
-    return mark === undefined ? null : { ...mark };
+  async find(props: {
+    key: MissionNoteKey;
+    ownerUserId: string;
+  }): Promise<MissionNoteMarkRecord | null> {
+    const resumedAt =
+      this.resumes.get(InMemoryMissionNoteMarks.addressOf(props.key)) ?? null;
+    const seenAt =
+      this.sightings.get(InMemoryMissionNoteMarks.sightingOf(props)) ?? null;
+    return resumedAt === null && seenAt === null ? null : { resumedAt, seenAt };
+  }
+
+  private static sightingOf(props: {
+    key: MissionNoteKey;
+    ownerUserId: string;
+  }): string {
+    return JSON.stringify([
+      props.ownerUserId,
+      InMemoryMissionNoteMarks.addressOf(props.key),
+    ]);
   }
 
   private static addressOf(key: MissionNoteKey): string {
     return JSON.stringify([
-      key.ownerUserId,
+      key.workspaceId,
       key.repository,
       key.scopeKind,
       key.scopeId,

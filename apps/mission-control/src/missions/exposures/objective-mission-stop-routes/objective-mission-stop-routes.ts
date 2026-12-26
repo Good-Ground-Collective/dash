@@ -13,10 +13,8 @@ import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
-import {
-  type ActiveMember,
-  SignedInMember,
-} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import { ActiveWorkspaceRequiredError } from '#src/workspaces/errors.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const objectiveMissionStopRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
@@ -26,12 +24,12 @@ const objectiveMissionStopRoutesPropsSchema = z.object({
 
 /**
  * `POST /objectives/:id/mission/stop`, for a signed-in person and from a Dash web origin only:
- * stops their own open mission task for the objective when there is one, with or without an active
- * workspace. Otherwise it queues an `agent.stop` for the session of the latest mission over one of
- * their active workspace's objectives and answers 202 with it, or with the one already pending. It
- * answers 401 without a person's session and, when there is no mission task, 409 without an active
- * workspace, 404 for an objective the workspace has not got or one no mission has reported over,
- * and 409 when the mission is complete. No one else's mission task is stopped here.
+ * answers 202 with the stop asked of what their active workspace runs on the objective, whoever
+ * started it: its open mission task, or else an `agent.stop` for the session of its latest mission,
+ * or the one already pending. When the active workspace has nothing to stop, or they have none,
+ * their own open mission task in another workspace is stopped. It answers 401 without a person's
+ * session and, when nothing was stopped, 409 without an active workspace, 404 for an objective the
+ * workspace has not got or one no mission has reported over, and 409 when the mission is complete.
  */
 export class ObjectiveMissionStopRoutes {
   private readonly person: SignedInPerson;
@@ -55,23 +53,30 @@ export class ObjectiveMissionStopRoutes {
           response: { 202: missionStopRequestResponseSchema },
         },
       },
-      async (request, reply) => {
-        const requested =
-          (await this.stops.stopOwnTask({
-            userId: await this.userId(request),
-            objectiveId: request.params.id,
-          })) ?? (await this.requestInWorkspace(request, request.params.id));
-        return await reply.code(202).send(requested);
-      },
+      async (request, reply) =>
+        reply.code(202).send(await this.stop(request, request.params.id)),
     );
   }
 
-  private async requestInWorkspace(
+  private async stop(
     request: FastifyRequest,
     objectiveId: string,
   ): Promise<MissionStopRequestResponse> {
-    const { userId, workspaceId } = await this.member(request);
-    return this.stops.request({ userId, workspaceId, objectiveId });
+    const userId = await this.userId(request);
+    const member = await this.members.of(request);
+    if (member !== null) {
+      return this.stops.request({
+        userId,
+        workspaceId: member.workspaceId,
+        objectiveId,
+      });
+    }
+
+    const own = await this.stops.stopOwnTask({ userId, objectiveId });
+    if (own === null) {
+      throw new ActiveWorkspaceRequiredError();
+    }
+    return own;
   }
 
   private async userId(request: FastifyRequest): Promise<string> {
@@ -80,13 +85,5 @@ export class ObjectiveMissionStopRoutes {
       throw new ObjectivesSignInRequiredError();
     }
     return userId;
-  }
-
-  private async member(request: FastifyRequest): Promise<ActiveMember> {
-    const member = await this.members.inActiveWorkspace(request);
-    if (member === null) {
-      throw new ObjectivesSignInRequiredError();
-    }
-    return member;
   }
 }

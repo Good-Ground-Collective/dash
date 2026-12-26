@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { MissionNoteMarkRecord } from '#src/memory/contracts/mission-note-mark.ts';
 import type { MissionNoteKey } from '#src/memory/contracts/mission-note.ts';
 import { missionNoteMarkTable } from '#src/memory/repositories/mission-note-marks/mission-note-marks-table.ts';
+import { missionNoteResumeTable } from '#src/memory/repositories/mission-note-marks/mission-note-resumes-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const drizzleMissionNoteMarkRepositoryPropsSchema = z.object({
@@ -11,12 +12,19 @@ const drizzleMissionNoteMarkRepositoryPropsSchema = z.object({
 });
 
 export interface MissionNoteMarkRepository {
-  /** Records that the mission resumed over the scope at `at`, replacing an earlier resume. */
+  /** Records that the workspace's mission resumed over the scope at `at`, replacing an earlier resume. */
   recordResume(props: { key: MissionNoteKey; at: Date }): Promise<void>;
-  /** Records that the owner saw the scope's notes at `at`; an earlier sighting is replaced only when `at` is later. */
-  recordSeen(props: { key: MissionNoteKey; at: Date }): Promise<void>;
-  /** What is recorded for the scope, or `null` when neither a resume nor a sighting is. */
-  find(key: MissionNoteKey): Promise<MissionNoteMarkRecord | null>;
+  /** Records that the person saw the scope's notes at `at`; an earlier sighting is replaced only when `at` is later. */
+  recordSeen(props: {
+    key: MissionNoteKey;
+    ownerUserId: string;
+    at: Date;
+  }): Promise<void>;
+  /** The scope's last resume and the person's own last sighting, or `null` when neither is recorded. */
+  find(props: {
+    key: MissionNoteKey;
+    ownerUserId: string;
+  }): Promise<MissionNoteMarkRecord | null>;
 }
 
 export class DrizzleMissionNoteMarkRepository implements MissionNoteMarkRepository {
@@ -31,51 +39,80 @@ export class DrizzleMissionNoteMarkRepository implements MissionNoteMarkReposito
 
   async recordResume(props: { key: MissionNoteKey; at: Date }): Promise<void> {
     await this.database.orm
-      .insert(missionNoteMarkTable)
+      .insert(missionNoteResumeTable)
       .values({ ...props.key, resumedAt: props.at })
       .onConflictDoUpdate({
-        target: DrizzleMissionNoteMarkRepository.target(),
+        target: [
+          missionNoteResumeTable.workspaceId,
+          missionNoteResumeTable.repository,
+          missionNoteResumeTable.scopeKind,
+          missionNoteResumeTable.scopeId,
+        ],
         set: { resumedAt: props.at },
       });
   }
 
-  async recordSeen(props: { key: MissionNoteKey; at: Date }): Promise<void> {
+  async recordSeen(props: {
+    key: MissionNoteKey;
+    ownerUserId: string;
+    at: Date;
+  }): Promise<void> {
     await this.database.orm
       .insert(missionNoteMarkTable)
-      .values({ ...props.key, seenAt: props.at })
+      .values({
+        ...props.key,
+        ownerUserId: props.ownerUserId,
+        seenAt: props.at,
+      })
       .onConflictDoUpdate({
-        target: DrizzleMissionNoteMarkRepository.target(),
+        target: [
+          missionNoteMarkTable.workspaceId,
+          missionNoteMarkTable.ownerUserId,
+          missionNoteMarkTable.repository,
+          missionNoteMarkTable.scopeKind,
+          missionNoteMarkTable.scopeId,
+        ],
         set: {
           seenAt: sql`greatest(${missionNoteMarkTable.seenAt}, ${props.at.toISOString()}::timestamptz)`,
         },
       });
   }
 
-  async find(key: MissionNoteKey): Promise<MissionNoteMarkRecord | null> {
-    const [row] = await this.database.orm
-      .select({
-        resumedAt: missionNoteMarkTable.resumedAt,
-        seenAt: missionNoteMarkTable.seenAt,
-      })
+  async find(props: {
+    key: MissionNoteKey;
+    ownerUserId: string;
+  }): Promise<MissionNoteMarkRecord | null> {
+    const { key } = props;
+    const [resume] = await this.database.orm
+      .select({ resumedAt: missionNoteResumeTable.resumedAt })
+      .from(missionNoteResumeTable)
+      .where(
+        and(
+          eq(missionNoteResumeTable.workspaceId, key.workspaceId),
+          eq(missionNoteResumeTable.repository, key.repository),
+          eq(missionNoteResumeTable.scopeKind, key.scopeKind),
+          eq(missionNoteResumeTable.scopeId, key.scopeId),
+        ),
+      )
+      .limit(1);
+    const [seen] = await this.database.orm
+      .select({ seenAt: missionNoteMarkTable.seenAt })
       .from(missionNoteMarkTable)
       .where(
         and(
-          eq(missionNoteMarkTable.ownerUserId, key.ownerUserId),
+          eq(missionNoteMarkTable.workspaceId, key.workspaceId),
+          eq(missionNoteMarkTable.ownerUserId, props.ownerUserId),
           eq(missionNoteMarkTable.repository, key.repository),
           eq(missionNoteMarkTable.scopeKind, key.scopeKind),
           eq(missionNoteMarkTable.scopeId, key.scopeId),
         ),
       )
       .limit(1);
-    return row ?? null;
-  }
-
-  private static target() {
-    return [
-      missionNoteMarkTable.ownerUserId,
-      missionNoteMarkTable.repository,
-      missionNoteMarkTable.scopeKind,
-      missionNoteMarkTable.scopeId,
-    ];
+    return resume === undefined && seen === undefined
+      ? null
+      : {
+          resumedAt: resume?.resumedAt ?? null,
+          seenAt: seen?.seenAt ?? null,
+        };
   }
 }

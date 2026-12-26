@@ -124,6 +124,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     await this.keepDecisions({
       question: result.question,
       envelope,
+      workspaceId: principal.workspaceId,
       userId: props.userId,
     });
     await this.settle({
@@ -139,6 +140,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
   private async keepDecisions(props: {
     question: AgentQuestionRecord;
     envelope: AgentAnswer;
+    workspaceId: string;
     userId: string;
   }): Promise<void> {
     try {
@@ -146,6 +148,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
         questionId: props.question.id,
         message: props.question.message,
         answers: props.envelope.payload.answers,
+        workspaceId: props.workspaceId,
         ownerUserId: props.userId,
         answeredIn: 'dash',
       });

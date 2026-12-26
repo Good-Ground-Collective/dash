@@ -45,7 +45,7 @@ export interface ObjectiveMissionStarts {
     id: string;
     query: MissionReadinessQuery;
   }): Promise<MissionReadiness>;
-  /** Rejects with `MissionAlreadyRunningError` while the person has an unended mission there. */
+  /** Rejects with `MissionAlreadyRunningError` while the workspace has an unended mission there, whoever started it. */
   startMission(props: {
     id: string;
     request: MissionStartRequest;

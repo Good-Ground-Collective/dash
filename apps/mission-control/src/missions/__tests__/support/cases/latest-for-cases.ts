@@ -9,24 +9,26 @@ import {
   MissionStatusFixtures,
 } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import type { MissionStatusRepository } from '#src/missions/repositories/mission-statuses/mission-status-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-/** Finding an owner's newest snapshot of a scope by repository or by repository owner. */
+/** Finding a workspace's newest snapshot of a scope by repository or by repository owner. */
 export class LatestForCases {
   static define(subject: MissionStatusRepositorySubject): void {
     LatestForCases.findsByRepository(subject);
     LatestForCases.findsByOwnerNewestFirst(subject);
     LatestForCases.findsAnyRepository(subject);
-    LatestForCases.ignoresOtherOwnersAndScopes(subject);
+    LatestForCases.ignoresOtherWorkspacesAndScopes(subject);
   }
 
   private static async keep(props: {
     repository: MissionStatusRepository;
-    ownerUserId?: string;
+    workspaceId?: string;
+    principalId?: string;
     changes: Parameters<typeof MissionStatusFixtures.message>[0];
   }): Promise<void> {
     await props.repository.upsert({
-      ownerUserId: props.ownerUserId ?? missionIds.ada,
-      principalId: missionIds.deskBench,
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
+      principalId: props.principalId ?? missionIds.deskBench,
       message: MissionStatusFixtures.message(props.changes),
     });
   }
@@ -48,7 +50,7 @@ export class LatestForCases {
         });
 
         const found = await repository().latestFor({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           scopeKind: 'epic',
           scopeId: '662',
           repository: 'Example/Widgets',
@@ -89,7 +91,7 @@ export class LatestForCases {
         });
 
         const found = await repository().latestFor({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           scopeKind: 'epic',
           scopeId: '662',
           owner: 'Example',
@@ -120,7 +122,7 @@ export class LatestForCases {
         });
 
         const found = await repository().latestFor({
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           scopeKind: 'epic',
           scopeId: '662',
         });
@@ -130,16 +132,17 @@ export class LatestForCases {
     );
   }
 
-  private static ignoresOtherOwnersAndScopes(
+  private static ignoresOtherWorkspacesAndScopes(
     subject: MissionStatusRepositorySubject,
   ): void {
     MissionStatusCaseSuite.case(
-      'finds nothing for another owner, kind or id',
+      'finds nothing for another workspace, kind or id',
       subject,
       async (repository) => {
         await LatestForCases.keep({
           repository: repository(),
-          ownerUserId: missionIds.grace,
+          workspaceId: missionIds.otherWorkspace,
+          principalId: missionIds.elsewhereBench,
           changes: {},
         });
         await LatestForCases.keep({
@@ -148,7 +151,7 @@ export class LatestForCases {
         });
 
         const base = {
-          ownerUserId: missionIds.ada,
+          workspaceId: foundingWorkspaceId,
           scopeKind: 'epic',
           scopeId: '662',
         } as const;

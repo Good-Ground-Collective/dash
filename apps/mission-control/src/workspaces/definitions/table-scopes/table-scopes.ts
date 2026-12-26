@@ -47,12 +47,6 @@ const taskSettings: TableScope = {
   owner: 'Task settings',
 };
 
-/** Status and handoffs follow the workspace of the reporting agent, with one open mission per objective in each. */
-const missions: TableScope = {
-  kind: 'pending',
-  owner: 'Missions and notes',
-};
-
 /** Any member of the asking agent's workspace may read and answer, and nobody outside it. */
 const agentQuestions: TableScope = {
   kind: 'pending',
@@ -174,10 +168,15 @@ export const tableScopes = {
   task_settings: taskSettings,
   task_bench_settings: taskSettings,
 
-  mission_status: missions,
-  mission_stop: missions,
-  mission_note: missions,
-  mission_note_mark: missions,
+  mission_status: { kind: 'workspace' },
+  mission_stop: {
+    kind: 'inherits',
+    through: 'reported_by',
+    parent: 'service_profile',
+  },
+  mission_note: { kind: 'workspace' },
+  mission_note_mark: { kind: 'workspace' },
+  mission_note_resume: { kind: 'workspace' },
 
   agent_session: { kind: 'workspace' },
   agent_heartbeat: { kind: 'workspace' },

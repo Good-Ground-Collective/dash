@@ -9,6 +9,8 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 export class MissionRunControlCases {
   static run(world: () => TaskWorld): void {
     MissionRunControlCases.unheld(world);
+    MissionRunControlCases.openMissions(world);
+    MissionRunControlCases.ended(world);
     MissionRunControlCases.held(world);
     MissionRunControlCases.heldResume(world);
     MissionRunControlCases.heldRequestsNotTold(world);
@@ -153,26 +155,46 @@ export class MissionRunControlCases {
           }),
         ).resolves.toMatchObject({ pausedAt: null, resumeRequestedAt: null });
       });
+    });
+  }
 
-      it('finds the open mission of the objective for its owner alone', async () => {
+  private static openMissions(world: () => TaskWorld): void {
+    describe('the open mission of an objective', () => {
+      it('finds the workspace’s open mission, and a person’s own', async () => {
         const task = await MissionRunFixtures.queued(world());
         const controls = world().missionRunControls;
         const objectiveId = 'I_epic';
 
         await expect(
           controls.openForObjective({
-            ownerUserId: taskIds.ada,
+            workspaceId: foundingWorkspaceId,
             objectiveId,
           }),
         ).resolves.toMatchObject({ id: task.id });
         await expect(
           controls.openForObjective({
+            workspaceId: taskIds.otherWorkspace,
+            objectiveId,
+          }),
+        ).resolves.toBeNull();
+        await expect(
+          controls.openStartedByForObjective({
+            ownerUserId: taskIds.ada,
+            objectiveId,
+          }),
+        ).resolves.toMatchObject({ id: task.id });
+        await expect(
+          controls.openStartedByForObjective({
             ownerUserId: taskIds.grace,
             objectiveId,
           }),
         ).resolves.toBeNull();
       });
+    });
+  }
 
+  private static ended(world: () => TaskWorld): void {
+    describe('mission controls of an ended mission', () => {
       it('leaves an ended mission as it is', async () => {
         const task = await MissionRunFixtures.queued(world());
         await world().tasks.cancelQueued({

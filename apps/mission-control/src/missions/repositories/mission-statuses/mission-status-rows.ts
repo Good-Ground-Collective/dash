@@ -10,7 +10,7 @@ export class MissionStatusRows {
   static record(row: MissionStatusRow): MissionStatusRecord {
     return {
       id: row.id,
-      ownerUserId: row.ownerUserId,
+      workspaceId: row.workspaceId,
       reportedBy: row.reportedBy,
       repository: row.repository,
       scopeKind: row.scopeKind,

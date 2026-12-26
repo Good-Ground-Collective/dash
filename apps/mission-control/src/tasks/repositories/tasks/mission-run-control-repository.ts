@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  desc,
   eq,
   inArray,
   isNotNull,
@@ -44,8 +45,16 @@ export interface MissionControlProps {
  * an ended task as it is and returns `null`.
  */
 export interface MissionRunControlRepository {
-  /** The owner's unended mission on the objective, or `null` when there is none. */
+  /** The workspace's unended mission on the objective, whoever started it, or `null`. */
   openForObjective(props: {
+    workspaceId: string;
+    objectiveId: string;
+  }): Promise<Task | null>;
+  /**
+   * The person's own unended mission on the objective in whichever workspace, the last queued when
+   * several hold one, or `null`.
+   */
+  openStartedByForObjective(props: {
     ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null>;
@@ -89,6 +98,23 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
   }
 
   async openForObjective(props: {
+    workspaceId: string;
+    objectiveId: string;
+  }): Promise<Task | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.workspaceId, props.workspaceId),
+          eq(taskTable.missionObjectiveId, props.objectiveId),
+          inArray(taskTable.state, openTaskStates),
+        ),
+      );
+    return row === undefined ? null : TaskRows.task(row);
+  }
+
+  async openStartedByForObjective(props: {
     ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
@@ -101,7 +127,9 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
           eq(taskTable.missionObjectiveId, props.objectiveId),
           inArray(taskTable.state, openTaskStates),
         ),
-      );
+      )
+      .orderBy(desc(taskTable.queuedAt), asc(taskTable.id))
+      .limit(1);
     return row === undefined ? null : TaskRows.task(row);
   }
 

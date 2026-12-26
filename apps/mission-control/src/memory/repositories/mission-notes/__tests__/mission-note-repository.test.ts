@@ -8,6 +8,7 @@ import { ManagementCases } from '#src/memory/__tests__/support/cases/management-
 import { QuestionCases } from '#src/memory/__tests__/support/cases/question-cases.ts';
 import { ReplacementCases } from '#src/memory/__tests__/support/cases/replacement-cases.ts';
 import { StoreCases } from '#src/memory/__tests__/support/cases/store-cases.ts';
+import { WorkspaceCases } from '#src/memory/__tests__/support/cases/workspace-cases.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { MissionNotesDatabase } from '#src/memory/__tests__/support/mission-notes-database.ts';
 
@@ -38,6 +39,8 @@ const postgres: MissionNoteRepositorySubject = {
       .database.orm.delete(serviceProfileTable)
       .where(eq(serviceProfileTable.principalId, principalId));
   },
+  removePerson: (userId) =>
+    MissionNotesDatabase.required(store).removePerson(userId),
 };
 
 const inMemory: MissionNoteRepositorySubject = {
@@ -50,6 +53,9 @@ const inMemory: MissionNoteRepositorySubject = {
   deleteKey: async (principalId) => {
     memory.deleteKey(principalId);
   },
+  removePerson: async (userId) => {
+    memory.removePerson(userId);
+  },
 };
 
 for (const subject of [postgres, inMemory]) {
@@ -58,4 +64,5 @@ for (const subject of [postgres, inMemory]) {
   ReplacementCases.define(subject);
   ManagementCases.define(subject);
   QuestionCases.define(subject);
+  WorkspaceCases.define(subject);
 }

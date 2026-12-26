@@ -91,17 +91,16 @@ describe('recalling for an initiative', () => {
 });
 
 describe('leaving notes out', () => {
-  it('never returns another owner’s notes or a scope outside the rules', async () => {
+  it('never returns another workspace’s notes or a scope outside the rules', async () => {
     await world.tracker.read({
       epics: [node.epic, node.siblingEpic],
       initiatives: [node.initiative],
       placements: [placed('i5', 'e979')],
     });
     const mine = await world.file('decision', scope.epic);
-    await world.file('decision', scope.epic, { ownerUserId: noteIds.grace });
-    await world.file('decision', scope.initiative, {
-      ownerUserId: noteIds.grace,
-    });
+    const elsewhere = { workspaceId: noteIds.otherWorkspace };
+    await world.file('decision', scope.epic, elsewhere);
+    await world.file('decision', scope.initiative, elsewhere);
     await world.file('decision', scope.siblingEpic);
     await world.file('decision', scope.otherInitiative);
 

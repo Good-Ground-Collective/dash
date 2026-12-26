@@ -7,7 +7,6 @@ import {
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { MissionNoteDraft } from '#src/memory/contracts/mission-note.ts';
 import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
@@ -97,7 +96,7 @@ export class MemoryHarness {
     };
   }
 
-  /** Files a note of `kind` for the signed-in owner under `example/widgets` epic 979. */
+  /** Files a note of `kind` in the founding workspace under `example/widgets` epic 979. */
   async keepNote(kind: 'decision' | 'handoff'): Promise<MissionNoteDraft> {
     const draft = MissionNoteFixtures.draft(kind, {
       ownerUserId: this.ownerId(),
@@ -110,10 +109,7 @@ export class MemoryHarness {
     await this.app.close();
   }
 
-  /** Starts the harness, with `principals` in place of the accounts' own when the route should find no person for a key. */
-  static async start(
-    props: { principals?: Pick<ServicePrincipalRepository, 'find'> } = {},
-  ): Promise<MemoryHarness> {
+  static async start(): Promise<MemoryHarness> {
     const accounts = new ServiceAccountHarness();
     const notes = new InMemoryMissionNotes();
     const records = new InMemoryObjectiveRecords();
@@ -130,7 +126,7 @@ export class MemoryHarness {
           notes,
           marks: new InMemoryMissionNoteMarks(),
           objectives: records,
-          principals: props.principals ?? accounts.repository,
+          principals: accounts.repository,
           identity: accounts.auth.identity,
           workspaces: accounts.workspaces,
           liveEvents: new InProcessLiveEvents(),
