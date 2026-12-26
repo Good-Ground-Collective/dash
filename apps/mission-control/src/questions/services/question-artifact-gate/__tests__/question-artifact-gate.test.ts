@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let world: ArtifactGateWorld;
 
@@ -104,6 +105,7 @@ describe('two questions about one artifact', () => {
     });
     expect(
       await world.artifacts.historiesForQuestions({
+        workspaceId: foundingWorkspaceId,
         questionIds: [first, second],
       }),
     ).toMatchObject([{ questionIds: [first, second] }]);
@@ -190,7 +192,10 @@ describe('an open question whose artifact gets a rejected newer version', () => 
     const second = await world.revise(first, { title: 'B', kind: 'image' });
     await world.reject(second);
 
-    const [item] = await world.items.listOpen({ userId: questionIds.ada });
+    const [item] = await world.items.listOpen({
+      workspaceId: foundingWorkspaceId,
+      userId: questionIds.ada,
+    });
 
     expect(item).toMatchObject({
       asks: [

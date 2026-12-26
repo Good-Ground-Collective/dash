@@ -69,6 +69,7 @@ export class BulkArtifactCards {
     );
     await this.database.orm.insert(needsYouItemTable).values(
       versions.map((version) => ({
+        workspaceId: version.workspaceId,
         kind: 'artifact_to_look_at' as const,
         ownerUserId: this.ownerUserId,
         artifactId: version.artifactId,

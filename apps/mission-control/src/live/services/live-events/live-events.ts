@@ -7,9 +7,13 @@ import {
 
 export type LiveEventListener = (event: LiveEvent) => void;
 
+/** Sends events of the kind `Event` only, so a publisher typed with it cannot send one that lacks what that kind requires. */
+export interface LiveEventPublisher<Event extends LiveEvent> {
+  publish(event: Event): void;
+}
+
 /** Fans server-side events out to connected browsers. */
-export interface LiveEvents {
-  publish(event: LiveEvent): void;
+export interface LiveEvents extends LiveEventPublisher<LiveEvent> {
   /** Returns a function that removes the listener. */
   subscribe(listener: LiveEventListener): () => void;
 }

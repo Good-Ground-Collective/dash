@@ -3,11 +3,12 @@ import { z } from 'zod';
 
 import type { ArtifactToLookAtNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type {
-  ArtifactCardClosing,
+  ArtifactCardChange,
   ArtifactCardDismissal,
 } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-results.ts';
 import { NeedsYouItemArtifactCardRows } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-rows.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
+import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const drizzleNeedsYouItemArtifactCardsPropsSchema = z.object({
@@ -21,19 +22,20 @@ const drizzleNeedsYouItemArtifactCardsPropsSchema = z.object({
 
 /** The `artifact_to_look_at` cards: an artifact an agent made for a person without asking a question about it. An artifact has one card for good, whether it is open or closed. The cards are listed with every other item by `NeedsYouItemRepository.listOpen`. */
 export interface NeedsYouItemArtifactCards {
-  /** Opens the person's card for the artifact, and answers it. Answers `null` when the artifact has had a card before, open or closed, or has no accepted version. */
+  /** Opens the person's card for the artifact in the artifact's workspace, and answers it. Answers `null` when the artifact has had a card before, open or closed, or has no accepted version. */
   raise(props: {
     artifactId: string;
     userId: string;
-  }): Promise<ArtifactToLookAtNeedsYouItem | null>;
+  }): Promise<ArtifactCardChange | null>;
   /** Closes the open cards of the artifacts, and answers each with the person it was for. An artifact with no open card is left out. */
   closeForArtifacts(props: {
     artifactIds: string[];
-  }): Promise<ArtifactCardClosing[]>;
-  /** Closes the card for `userId` when it is theirs and open. Dismissing a card that is closed already answers it as it is. */
+  }): Promise<ArtifactCardChange[]>;
+  /** Closes the workspace's card for `userId` when it is theirs and open. Dismissing a card that is closed already answers it as it is. */
   dismiss(props: {
     id: string;
     userId: string;
+    workspaceId: string;
   }): Promise<ArtifactCardDismissal>;
 }
 
@@ -52,11 +54,12 @@ export class DrizzleNeedsYouItemArtifactCards implements NeedsYouItemArtifactCar
   async raise(props: {
     artifactId: string;
     userId: string;
-  }): Promise<ArtifactToLookAtNeedsYouItem | null> {
+  }): Promise<ArtifactCardChange | null> {
     const [row] = await this.database.orm
       .insert(needsYouItemTable)
       .values({
         kind: 'artifact_to_look_at',
+        workspaceId: sql`(select ${artifactTable.workspaceId} from ${artifactTable} where ${artifactTable.id} = ${props.artifactId})`,
         ownerUserId: props.userId,
         artifactId: props.artifactId,
       })
@@ -65,12 +68,14 @@ export class DrizzleNeedsYouItemArtifactCards implements NeedsYouItemArtifactCar
     if (row === undefined) return null;
 
     const [item] = await this.itemsOf([row]);
-    return item ?? null;
+    return item === undefined
+      ? null
+      : { userId: props.userId, workspaceId: row.workspaceId, item };
   }
 
   async closeForArtifacts(props: {
     artifactIds: string[];
-  }): Promise<ArtifactCardClosing[]> {
+  }): Promise<ArtifactCardChange[]> {
     if (props.artifactIds.length === 0) {
       return [];
     }
@@ -88,17 +93,22 @@ export class DrizzleNeedsYouItemArtifactCards implements NeedsYouItemArtifactCar
 
     const items = await this.itemsOf(rows);
     return items.flatMap((item) => {
-      const userId = rows.find(({ id }) => id === item.id)?.ownerUserId;
-      return userId === null || userId === undefined ? [] : [{ userId, item }];
+      const row = rows.find(({ id }) => id === item.id);
+      const userId = row?.ownerUserId;
+      return row === undefined || userId === null || userId === undefined
+        ? []
+        : [{ userId, workspaceId: row.workspaceId, item }];
     });
   }
 
   async dismiss(props: {
     id: string;
     userId: string;
+    workspaceId: string;
   }): Promise<ArtifactCardDismissal> {
     const found = await this.find(props.id);
-    if (found === undefined) return { outcome: 'notFound' };
+    if (found?.workspaceId !== props.workspaceId)
+      return { outcome: 'notFound' };
     if (found.ownerUserId !== props.userId) return { outcome: 'notYours' };
 
     const [closed] = await this.database.orm

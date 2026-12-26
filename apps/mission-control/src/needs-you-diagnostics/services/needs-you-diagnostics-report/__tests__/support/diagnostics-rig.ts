@@ -10,6 +10,7 @@ import {
 import type { NewMentionVerdict } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
 import { SourcedNeedsYouDiagnosticsReport } from '#src/needs-you-diagnostics/services/needs-you-diagnostics-report/needs-you-diagnostics-report.ts';
 import type { OrphanedObjective } from '#src/objectives/contracts/orphan-resolution.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const reporter = '00000000-0000-4000-8000-0000000000b1';
 
@@ -53,6 +54,7 @@ export class DiagnosticsRig {
       agentId,
       question: { text },
       kind: 'needs_input',
+      workspaceId: foundingWorkspaceId,
     });
     if (item === null) throw new TypeError('The question was not opened');
     return item.id;

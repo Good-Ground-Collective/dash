@@ -22,10 +22,11 @@ const trailingWhitespace = String.raw`\s+$`;
 
 /** Reads artifacts together with their versions and renders. */
 export class ArtifactHistories {
-  /** The artifacts made for any of the questions, oldest first, each with its versions oldest first and the renders of those versions. */
+  /** The artifacts of the workspace made for any of the questions, oldest first, each with its versions oldest first and the renders of those versions. */
   static async forQuestions(props: {
     executor: DatabaseExecutor;
     questionIds: string[];
+    workspaceId: string;
   }): Promise<ArtifactHistory[]> {
     if (props.questionIds.length === 0) {
       return [];
@@ -38,9 +39,12 @@ export class ArtifactHistories {
       .select()
       .from(artifactTable)
       .where(
-        inArray(
-          artifactTable.id,
-          links.map((link) => link.artifactId),
+        and(
+          eq(artifactTable.workspaceId, props.workspaceId),
+          inArray(
+            artifactTable.id,
+            links.map((link) => link.artifactId),
+          ),
         ),
       )
       .orderBy(asc(artifactTable.createdAt), asc(artifactTable.id));

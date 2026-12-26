@@ -71,6 +71,7 @@ export class StoringMentionCollection implements MentionCollection {
     for (const { provider, externalId } of forgotten) {
       await this.attention.close({
         userId: props.recipient.userId,
+        workspaceId: props.recipient.workspaceId,
         provider,
         externalId,
       });

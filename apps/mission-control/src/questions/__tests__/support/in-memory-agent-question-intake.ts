@@ -18,6 +18,8 @@ const inMemoryAgentQuestionIntakePropsSchema = z.object({
 export class InMemoryAgentQuestionIntake implements AgentQuestionIntakeRepository {
   private readonly questions: InMemoryAgentQuestions;
   private readonly items: InMemoryNeedsYouItems;
+  /** The workspace each question was taken in for, which is its principal's. */
+  private readonly workspaceIds = new Map<string, string>();
 
   constructor(props: z.input<typeof inMemoryAgentQuestionIntakePropsSchema>) {
     const parsed = inMemoryAgentQuestionIntakePropsSchema.parse(props);
@@ -27,9 +29,11 @@ export class InMemoryAgentQuestionIntake implements AgentQuestionIntakeRepositor
 
   async intake(props: {
     principalId: string;
+    workspaceId: string;
     message: AgentQuestion;
     hold?: boolean | undefined;
   }): Promise<AgentQuestionIntakeResult> {
+    this.workspaceIds.set(props.message.id, props.workspaceId);
     return AgentQuestionLinking.link({
       questions: this.questions,
       items: this.items,
@@ -42,7 +46,12 @@ export class InMemoryAgentQuestionIntake implements AgentQuestionIntakeRepositor
     principalId: string;
     questionId: string;
   }): Promise<AgentQuestionReleaseResult> {
+    const workspaceId = this.workspaceIds.get(props.questionId);
+    if (workspaceId === undefined) {
+      return { kind: 'not_held' };
+    }
     return AgentQuestionLinking.release({
+      workspaceId,
       questions: this.questions,
       items: this.items,
       questionItems: new InMemoryNeedsYouItemQuestions({ items: this.items }),

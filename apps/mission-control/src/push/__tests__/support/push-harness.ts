@@ -23,6 +23,7 @@ import {
   gracePhoneId,
 } from '#src/push/__tests__/support/push-ids.ts';
 import { PushModule } from '#src/push/module.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 const pushHarnessPropsSchema = z.object({
@@ -61,6 +62,7 @@ export class PushHarness {
       subscriptions: this.subscriptions,
       apnsRegistrations: this.apnsRegistrations,
       liveEvents: new InProcessLiveEvents(),
+      workspaces: new InMemoryWorkspaces(),
       webOrigin: 'https://dash.example.com',
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {

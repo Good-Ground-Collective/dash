@@ -9,6 +9,10 @@ const iosFixtureGenerators = [
   'src/objectives/__tests__/ios-objectives-fixtures.test.ts',
 ];
 
+/** Covers what Needs you shows and changes across two workspaces, which is spread over several source files, so it is named for that behaviour and not after one of them. */
+const needsYouWorkspaceTest =
+  'src/agents/__tests__/needs-you-workspaces.test.ts';
+
 export default [
   ...config,
   {
@@ -26,6 +30,12 @@ export default [
   },
   {
     files: ['src/tasks/__tests__/bench-state-workspaces.integration.test.ts'],
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: [needsYouWorkspaceTest],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

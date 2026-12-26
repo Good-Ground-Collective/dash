@@ -78,7 +78,9 @@
     ObjectiveTabs.links({
       url: page.url,
       counts: {
-        overview: detail?.waiting.length || undefined,
+        overview:
+          (detail?.waiting.length ?? 0) + (data.attention?.items.length ?? 0) ||
+          undefined,
         work: detail?.ticketCount,
         artifacts: detail?.artifacts.length,
         notes:
@@ -129,6 +131,7 @@
         {detail}
         objective={data.detail.objective}
         mission={data.mission}
+        attention={data.attention}
         truncated={data.detail.truncated}
       />
       {#if detail.description !== null}
