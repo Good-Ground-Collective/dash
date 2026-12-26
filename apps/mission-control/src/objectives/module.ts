@@ -268,9 +268,10 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * each connection's sync state, the orphaned overlays, each person's chosen filter, the stages
-   * chosen for statuses and the priority and due date mapping. It reads each person's time zone
-   * from auth's `user` table. It reads the artifacts, comments and questions of the person's agents
+   * each connection's sync state, each person's chosen filter, the stages chosen for statuses and
+   * the priority and due date mapping. It keeps the orphaned overlays there too, which
+   * needs-you-diagnostics also reads. It reads each person's time zone from auth's `user` table. It
+   * reads the workspace's artifacts and their comments, and the questions of the person's agents,
    * from the same database, with thumbnails served from `config`'s artifact origin when there is
    * one.
    */

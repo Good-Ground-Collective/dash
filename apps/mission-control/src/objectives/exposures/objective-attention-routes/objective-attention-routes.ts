@@ -5,7 +5,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import {
   objectiveAttentionParamsSchema,
   objectiveAttentionSchema,
-} from '#src/objectives/contracts/objective-attention.ts';
+} from '#src/objectives/contracts/objective-attention/objective-attention.ts';
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ObjectiveDependencyReader } from '#src/objectives/repositories/objective-dependencies/objective-dependency-reader.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';

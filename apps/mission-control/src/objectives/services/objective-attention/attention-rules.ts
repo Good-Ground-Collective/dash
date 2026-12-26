@@ -4,7 +4,7 @@ import type {
   BlockedReason,
   IdleReason,
   OverdueReason,
-} from '#src/objectives/contracts/objective-attention.ts';
+} from '#src/objectives/contracts/objective-attention/objective-attention.ts';
 import type {
   DependencyRecord,
   TicketRecord,

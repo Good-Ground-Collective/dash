@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { ViewerTimeZoneReader } from '#src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts';
-import type { ObjectiveAttentionReport } from '#src/objectives/contracts/objective-attention.ts';
+import type { ObjectiveAttentionReport } from '#src/objectives/contracts/objective-attention/objective-attention.ts';
 import { objectiveStatusSchema } from '#src/objectives/contracts/objectives.ts';
 import { ObjectiveHolding } from '#src/objectives/definitions/objective-holding/objective-holding.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
@@ -91,16 +91,20 @@ export class StoredObjectiveAttention implements ObjectiveAttention {
     };
   }
 
-  /** The epics as the initiative's page orders them, which the person's overlays take part in. */
+  /** The epics as the initiative's page orders them, which the workspace's overlays take part in. */
   private async epicsOfInitiative(props: {
-    userId: string;
+    workspaceId: string;
     id: string;
     now: Date;
     connection: ConnectionObjectives;
   }): Promise<{ id: string; title: string }[]> {
     const { initiatives } = ObjectivesAssembly.assemble({
-      connections: [props.connection],
-      overlays: await this.overlayRepository.listFor({ userId: props.userId }),
+      connections: ObjectivesAssembly.overlaid({
+        connections: [props.connection],
+        overlays: await this.overlayRepository.listFor({
+          workspaceId: props.workspaceId,
+        }),
+      }),
       statuses: objectiveStatusSchema.options,
       now: props.now,
     });

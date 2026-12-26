@@ -7,7 +7,7 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
 import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
-import { objectiveAttentionSchema } from '#src/objectives/contracts/objective-attention.ts';
+import { objectiveAttentionSchema } from '#src/objectives/contracts/objective-attention/objective-attention.ts';
 
 Served.install();
 
