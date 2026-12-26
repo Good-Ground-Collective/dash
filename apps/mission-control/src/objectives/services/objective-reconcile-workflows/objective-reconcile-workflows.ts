@@ -76,7 +76,7 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
  * waits for its end, and every request until then is part of the same refresh.
  *
  * A daily sweep of orphaned overlays runs beside the reads as a single step. It is not per
- * connection, because an orphan belongs to a person and a node, not to a connection.
+ * connection, because an orphan belongs to a workspace and a node, not to a connection.
  */
 export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private readonly reconcile: ObjectiveReconcile;

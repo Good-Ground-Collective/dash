@@ -83,6 +83,7 @@
       stream: liveEvents,
       definitions: [
         ObjectivesLiveEvents.SYNCED,
+        ObjectivesLiveEvents.OVERLAY_CHANGED,
         GithubFeedLiveEvents.SYNCED,
         GithubFeedLiveEvents.SNOOZED,
       ],
