@@ -85,9 +85,10 @@ export class ObjectiveSyncButtonState {
   }
 
   /**
-   * Takes the action's answer. An accepted read starts the cooldown and keeps waiting. Mission
-   * Control's cooldown began at the press, so a late answer doesn't push its end back. An answer
-   * to a post made without JavaScript has no press to go by, and counts from `now`.
+   * Takes the action's answer. An accepted read starts the cooldown and keeps waiting. The page
+   * counts it from the press, its closest estimate of when Mission Control received the request,
+   * so a late answer doesn't push its end back. An answer to a post made without JavaScript has
+   * no press to go by, and counts from `now`.
    */
   answered(answer: ObjectiveSyncAnswer, now: Date): ObjectiveSyncButtonState {
     const { message, retryAfterSeconds } = answer;
