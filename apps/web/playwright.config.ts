@@ -92,7 +92,7 @@ export default defineConfig({
         '**/github-tabs.e2e.test.ts',
         '**/objectives.e2e.test.ts',
         '**/objective-sync.e2e.test.ts',
-        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-window,mission-unlisted,mission-initiative,mission-waves,mission-start,activity,notes,tabs,overview,overview-attention}.e2e.test.ts',
+        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-window,mission-decision,mission-unlisted,mission-initiative,mission-waves,mission-start,activity,notes,tabs,overview,overview-attention}.e2e.test.ts',
         '**/artifact-{frame,sheet,live}.e2e.test.ts',
         '**/artifacts.e2e.test.ts',
         '**/objectives-{page,progress,remembered-filter,filter,jira,collapse}.e2e.test.ts',
