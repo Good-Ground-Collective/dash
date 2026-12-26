@@ -32,7 +32,8 @@ export class ChatMessageCases {
       const chat = await ChatMessageCases.chat(world());
       const other = await ChatMessageCases.chat(world());
       const first = (
-        await world().chatMessages.recordOwnerMessage({
+        await world().chatMessages.recordMessage({
+          authorUserId: taskIds.ada,
           taskId: chat.id,
           text: 'One',
           imageIds: [],
@@ -41,7 +42,8 @@ export class ChatMessageCases {
         })
       ).message;
       const second = (
-        await world().chatMessages.recordOwnerMessage({
+        await world().chatMessages.recordMessage({
+          authorUserId: taskIds.ada,
           taskId: chat.id,
           text: 'Two',
           imageIds: ['image-1'],
@@ -96,7 +98,8 @@ export class ChatMessageCases {
         now: TaskFixtures.after(1),
       });
 
-      const recorded = await world().chatMessages.recordOwnerMessage({
+      const recorded = await world().chatMessages.recordMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: ['image-1'],
@@ -124,7 +127,8 @@ export class ChatMessageCases {
   private static deletesMessagesWithTheirTask(world: () => TaskWorld): void {
     it('keeps no message of a chat once its owner is deleted', async () => {
       const chat = await ChatMessageCases.chat(world());
-      await world().chatMessages.recordOwnerMessage({
+      await world().chatMessages.recordMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: [],
@@ -142,7 +146,8 @@ export class ChatMessageCases {
     world: TaskWorld,
     props: { taskId: string; text: string; sendNow: boolean },
   ) {
-    const recorded = await world.chatMessages.recordOwnerMessage({
+    const recorded = await world.chatMessages.recordMessage({
+      authorUserId: taskIds.ada,
       ...props,
       imageIds: [],
       now: TaskFixtures.after(1),

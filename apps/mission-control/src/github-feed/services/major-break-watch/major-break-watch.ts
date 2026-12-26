@@ -17,6 +17,8 @@ import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/wat
 export interface MajorBreakRead {
   userId: string;
   connectionId: string;
+  /** The connection's workspace. */
+  workspaceId: string;
   records: GithubRecords;
   passedWorkflows: readonly PassedWorkflow[];
 }
@@ -100,6 +102,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
     await this.attention.replace({
       userId: read.userId,
       connectionId: read.connectionId,
+      workspaceId: read.workspaceId,
       broken,
       isOver: (workflow) =>
         isPassing(workflow) || !watched(workflow) || !isReadable(workflow),

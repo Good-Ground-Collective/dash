@@ -101,6 +101,26 @@ test('the page lists the transcript in order, with the tool input folded away', 
   await expect(lines.nth(2).locator('pre')).toContainText('src/importer.ts');
 });
 
+test('another member’s line carries their name on the left, and one’s own does not', async () => {
+  await Chat.open();
+
+  await Chat.control('says?text=I%20can%20look&by=Grace%20Hopper');
+
+  const lines = Chat.transcript().getByRole('listitem');
+  await expect(lines).toHaveCount(4);
+  await expect(lines.nth(3).locator('[data-part="chat-author"]')).toHaveText(
+    'Grace Hopper',
+  );
+  await expect(lines.nth(0).locator('[data-part="chat-author"]')).toHaveCount(
+    0,
+  );
+  const theirs = await lines.nth(3).locator('p').boundingBox();
+  const own = await lines.nth(0).locator('p').boundingBox();
+  const list = await Chat.transcript().boundingBox();
+  expect(theirs?.x).toBe(list?.x);
+  expect(own?.x).toBeGreaterThan(theirs?.x ?? Infinity);
+});
+
 test('streamed text shows as it is written and is replaced by the stored line', async () => {
   await Chat.open();
 

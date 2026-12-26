@@ -17,6 +17,7 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import type { BrokenWorkflow } from '#src/github-feed/contracts/major-break.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -47,6 +48,7 @@ class AdaReads {
     idleBefore?: Date;
   }) {
     return GithubRecordsDatabase.required(store).needsYou.replaceMajorBreaks({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       connectionId: props.connectionId ?? ownedId,
       broken: props.broken,
@@ -57,6 +59,7 @@ class AdaReads {
 
   static async openRepositories(): Promise<string[]> {
     const open = await GithubRecordsDatabase.required(store).needsYou.listOpen({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
     });
     return open.flatMap((item) =>
@@ -276,7 +279,12 @@ describe.skipIf(databaseUrl === null)('Major break visibility', () => {
 
     const { needsYou } = GithubRecordsDatabase.required(store);
 
-    expect(await needsYou.listOpen({ userId: graceId })).toEqual([]);
+    expect(
+      await needsYou.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: graceId,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -290,6 +298,7 @@ describe.skipIf(databaseUrl === null)('Major break open listing', () => {
     await AdaReads.replace({ broken: [docs] });
     await AdaReads.replace({ broken: [release], connectionId: guestId });
     await needsYou.replaceMajorBreaks({
+      workspaceId: foundingWorkspaceId,
       userId: graceId,
       connectionId: ownedId,
       broken: [{ ...release, workflow: 'Grace only' }],
@@ -297,6 +306,7 @@ describe.skipIf(databaseUrl === null)('Major break open listing', () => {
       idleBefore: new Date(0),
     });
     await needsYou.replaceMajorBreaks({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       connectionId: ownedId,
       broken: [],

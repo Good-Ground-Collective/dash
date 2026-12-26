@@ -119,7 +119,11 @@ export class NeedsYouEvents {
     ];
   }
 
-  static opened(props: { userId: string; data: EventData }): LiveEvent {
+  static opened(props: {
+    userId: string;
+    data: EventData;
+    workspaceId?: string;
+  }): LiveEvent {
     return NeedsYouEvents.event({ type: 'needs-you.opened', ...props });
   }
 
@@ -148,10 +152,15 @@ export class NeedsYouEvents {
     type: string;
     userId: string;
     data: EventData;
+    workspaceId?: string;
   }): LiveEvent {
     return {
       type: props.type,
-      audience: { kind: 'person', userId: props.userId },
+      audience: {
+        kind: 'person',
+        userId: props.userId,
+        workspaceId: props.workspaceId ?? foundingWorkspaceId,
+      },
       data: props.data,
     };
   }

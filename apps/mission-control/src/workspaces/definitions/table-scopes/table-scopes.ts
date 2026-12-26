@@ -41,18 +41,6 @@ const throughTask: TableScope = {
   parent: 'task',
 };
 
-/** A default bench will be chosen per person in each workspace, and a bench's limit will bind every member's work on it. */
-const taskSettings: TableScope = {
-  kind: 'pending',
-  owner: 'Task settings',
-};
-
-/** Agent items will show to the workspace they came from, and a person's own items only while that workspace is active. */
-const needsYou: TableScope = {
-  kind: 'pending',
-  owner: 'Needs you',
-};
-
 /** Any member of the asking agent's workspace may read and answer, and nobody outside it. */
 const agentQuestions: TableScope = {
   kind: 'pending',
@@ -171,8 +159,12 @@ export const tableScopes = {
   task_chat_message: throughTask,
   task_image: throughTask,
 
-  task_settings: taskSettings,
-  task_bench_settings: taskSettings,
+  task_settings: { kind: 'workspace' },
+  task_bench_settings: {
+    kind: 'inherits',
+    through: 'bench_id',
+    parent: 'service_profile',
+  },
 
   mission_status: { kind: 'workspace' },
   mission_stop: {
@@ -188,7 +180,7 @@ export const tableScopes = {
   agent_heartbeat: { kind: 'workspace' },
   agent_session_usage: { kind: 'workspace' },
 
-  needs_you_item: needsYou,
+  needs_you_item: { kind: 'workspace' },
 
   agent_question: agentQuestions,
 

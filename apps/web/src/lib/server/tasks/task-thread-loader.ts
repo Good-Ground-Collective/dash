@@ -18,7 +18,7 @@ import {
 import { TaskBenchChoicesReader } from '#lib/server/tasks/task-bench-choices-reader.ts';
 import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 
-const notYours = 'That research thread isn’t yours, or it’s gone.';
+const gone = 'That research thread is gone.';
 
 export const taskThreadLoaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -66,7 +66,7 @@ export class MissionControlTaskThreadLoader implements TaskThreadLoader {
       );
     }
     const threadId = event.params['id'];
-    if (threadId === undefined) error(404, notYours);
+    if (threadId === undefined) error(404, gone);
 
     const client = new HttpTasks({
       baseUrl: this.apiBaseUrl,
@@ -105,7 +105,7 @@ export class MissionControlTaskThreadLoader implements TaskThreadLoader {
       };
     } catch (failure) {
       if (failure instanceof MissionControlError && failure.status === 404) {
-        error(404, notYours);
+        error(404, gone);
       }
       console.warn(
         `Mission Control did not send the thread ${props.threadId}: ${String(failure)}`,

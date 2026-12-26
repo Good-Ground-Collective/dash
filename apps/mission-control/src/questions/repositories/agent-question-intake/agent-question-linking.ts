@@ -9,6 +9,15 @@ import type { AgentQuestionIntakeResult } from '#src/questions/contracts/agent-q
 import type { AgentQuestionReleaseResult } from '#src/questions/contracts/agent-question-release-result.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
+/** A session or subagent whose question takes an item in one workspace. */
+interface LinkedSession {
+  reportedBy: string;
+  sessionId: string;
+  agentId: string | null;
+  workspaceId: string;
+  transaction: DatabaseExecutor | undefined;
+}
+
 /** Stores a question and ties it to the Needs you item that asks the person. */
 export class AgentQuestionLinking {
   /** Stores the question, and unless `hold` is set, when it is new links it to the open `needs_input` item of its session or subagent, opening one when there is none. When a lost-session (`stopped_responding`) item holds the session's slot, the question proves the session is alive, so that item is resolved as `resumed` and the `needs_input` item is opened in its place, in the same transaction, and the resolved item is answered in `resolved`. A session whose own row or the subagent's own row has ended can't take an item and leaves the question stored and unlinked, and so does `hold`, which keeps a question from the person until `release` is called for it. Runs on `transaction` when given. */
@@ -17,6 +26,7 @@ export class AgentQuestionLinking {
     items: NeedsYouItemRepository;
     questionItems: NeedsYouItemQuestions;
     principalId: string;
+    workspaceId: string;
     message: AgentQuestion;
     hold?: boolean | undefined;
     transaction?: DatabaseExecutor | undefined;
@@ -31,12 +41,10 @@ export class AgentQuestionLinking {
     } = props;
     const { sessionId } = message.payload;
     const agentId = message.payload.agentId ?? null;
-    const session = {
-      reportedBy: principalId,
+    const session = AgentQuestionLinking.sessionOf(props, {
       sessionId,
       agentId,
-      transaction,
-    };
+    });
 
     const parentEnded = await items.lockParent(session);
 
@@ -81,6 +89,7 @@ export class AgentQuestionLinking {
     items: NeedsYouItemRepository;
     questionItems: NeedsYouItemQuestions;
     principalId: string;
+    workspaceId: string;
     questionId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentQuestionReleaseResult> {
@@ -93,12 +102,7 @@ export class AgentQuestionLinking {
     if (found === null) {
       return { kind: 'not_held' };
     }
-    const session = {
-      reportedBy: principalId,
-      sessionId: found.sessionId,
-      agentId: found.agentId,
-      transaction,
-    };
+    const session = AgentQuestionLinking.sessionOf(props, found);
 
     const parentEnded = await items.lockParent(session);
     const held = await questions.findForPrincipal(
@@ -139,15 +143,27 @@ export class AgentQuestionLinking {
     };
   }
 
+  private static sessionOf(
+    props: {
+      principalId: string;
+      workspaceId: string;
+      transaction?: DatabaseExecutor | undefined;
+    },
+    asked: { sessionId: string; agentId: string | null },
+  ): LinkedSession {
+    return {
+      reportedBy: props.principalId,
+      sessionId: asked.sessionId,
+      agentId: asked.agentId,
+      workspaceId: props.workspaceId,
+      transaction: props.transaction,
+    };
+  }
+
   private static async openItem(props: {
     items: NeedsYouItemRepository;
     questionItems: NeedsYouItemQuestions;
-    session: {
-      reportedBy: string;
-      sessionId: string;
-      agentId: string | null;
-      transaction: DatabaseExecutor | undefined;
-    };
+    session: LinkedSession;
     message: AgentQuestion;
   }): Promise<{
     item: AgentNeedsYouItem | null;
@@ -186,12 +202,7 @@ export class AgentQuestionLinking {
   private static async replaceStopped(props: {
     items: NeedsYouItemRepository;
     questionItems: NeedsYouItemQuestions;
-    session: {
-      reportedBy: string;
-      sessionId: string;
-      agentId: string | null;
-      transaction: DatabaseExecutor | undefined;
-    };
+    session: LinkedSession;
     headline: AgentHeartbeatQuestion;
   }): Promise<{
     item: AgentNeedsYouItem | null;

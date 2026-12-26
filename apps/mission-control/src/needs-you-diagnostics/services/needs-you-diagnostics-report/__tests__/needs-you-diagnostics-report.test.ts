@@ -214,6 +214,7 @@ describe('SourcedNeedsYouDiagnosticsReport retired kinds', () => {
     rig.github = { reviewRequests: 4, failingOwnPullRequests: 2 };
     rig.orphans = [orphan];
     await rig.items.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy: reporter,
       sessionId: 'lost-1',
       agentId: null,
@@ -258,5 +259,45 @@ describe('SourcedNeedsYouDiagnosticsReport mentions of one workspace', () => {
     });
 
     expect(report.candidates).toEqual([]);
+  });
+});
+
+describe.each([
+  { here: 'the founding workspace', viewing: foundingWorkspaceId },
+  {
+    here: 'another workspace',
+    viewing: 'e0000000-0000-4000-8000-0000000000ee',
+  },
+])('SourcedNeedsYouDiagnosticsReport read in $here', ({ viewing }) => {
+  it('counts only the agent questions of that workspace', async () => {
+    const rig = new DiagnosticsRig();
+    const elsewhere = 'e0000000-0000-4000-8000-0000000000ee';
+    for (const [workspaceId, agents] of [
+      [foundingWorkspaceId, ['plan-1']],
+      [elsewhere, ['plan-2', 'plan-3']],
+    ] as const) {
+      for (const agentId of agents) {
+        await rig.items.open({
+          workspaceId,
+          reportedBy: reporter,
+          sessionId: 'session-1',
+          agentId,
+          question: { text: 'Which database?' },
+          kind: 'needs_input',
+        });
+      }
+    }
+
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: viewing,
+      now,
+    });
+
+    const asked = viewing === foundingWorkspaceId ? 1 : 2;
+    expect(report.summary.agentQuestions).toEqual({
+      considered: asked,
+      raised: asked,
+    });
   });
 });

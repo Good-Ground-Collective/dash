@@ -1,19 +1,28 @@
 import { z } from 'zod';
 
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskChangeListener } from '#src/tasks/services/task-changes/task-changes.ts';
 
 const taskQuestionCloserPropsSchema = z.object({
   questions: z.custom<SessionQuestions>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });
 
-/** Closes the permission prompts a task left open in Needs you when it ends, so the owner never answers a question nobody is waiting for. */
+/**
+ * Closes the permission prompts a task left open in Needs you when it ends, so nobody answers a
+ * question nobody is waiting for. The prompts are in the Needs you of the person who paired the
+ * bench, who need not be the one who started the task, so they are the one told.
+ */
 export class TaskQuestionCloser implements TaskChangeListener {
   private readonly questions: SessionQuestions;
+  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
 
   constructor(props: z.input<typeof taskQuestionCloserPropsSchema>) {
-    this.questions = taskQuestionCloserPropsSchema.parse(props).questions;
+    const parsed = taskQuestionCloserPropsSchema.parse(props);
+    this.questions = parsed.questions;
+    this.principals = parsed.principals;
   }
 
   async changed(): Promise<void> {}
@@ -28,6 +37,10 @@ export class TaskQuestionCloser implements TaskChangeListener {
       sessionId: task.sessionId,
       transaction: null,
     });
-    this.questions.announce({ ownerUserId: task.ownerUserId, cancelled });
+
+    const bench = await this.principals.find({ id: task.benchId });
+    if (bench !== null) {
+      this.questions.announce({ ownerUserId: bench.ownerUserId, cancelled });
+    }
   }
 }

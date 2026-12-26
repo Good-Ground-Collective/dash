@@ -192,6 +192,7 @@
           task={data.missionChatTask}
           chat={missionChat}
           transcriptFailed={data.missionTranscript?.status === 'failed'}
+          viewerId={data.viewer?.id ?? null}
         />
       {/if}
       {#if data.mission !== null || data.missionChat !== null}

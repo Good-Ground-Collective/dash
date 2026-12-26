@@ -22,6 +22,7 @@ interface StubEntry {
   toolName: string | null;
   imageIds: string[];
   createdAt: string;
+  author?: { userId: string; name: string };
 }
 
 const messageBodySchema = z.object({
@@ -48,7 +49,8 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * `POST /api/tasks/__stub/chat/start?state=` makes it, with an owner line, an agent line and a
  * tool line stored; with `&objective=` its thread is linked to that objective, and each state change
  * publishes `task.thread-updated` too. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
- * `task.text-delta`, `says?text=&silent=` stores an agent line and publishes
+ * `task.text-delta`, `says?text=&silent=` stores an agent line, or with `by=` an owner line
+ * written by that other person, and publishes
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
  * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload answer 422, `ask?two=`
  * opens a question on the task (two, newest first, with `two=1`) and `ask?answered=1` closes them, `refuse-next` makes the next message answer 409, and
@@ -170,7 +172,7 @@ export class StubTaskChat {
     if (action === 'start') this.start(query);
     else if (action === 'delta') this.publishDelta(text);
     else if (action === 'says') {
-      this.store('agent', text, { silent: query.get('silent') === '1' });
+      this.says(text, query);
     } else if (action === 'state') this.moveTo(query.get('state') ?? 'running');
     else if (action === 'ask') this.ask(query);
     else if (action === 'refuse-next') this.refuseNext = true;
@@ -188,6 +190,19 @@ export class StubTaskChat {
       };
     }
     return { status: 204, body: null };
+  }
+
+  private says(text: string, query: URLSearchParams): void {
+    const by = query.get('by');
+    const silent = query.get('silent') === '1';
+    if (by === null) {
+      this.store('agent', text, { silent });
+      return;
+    }
+    this.store('owner', text, {
+      silent,
+      author: { userId: '00000000-0000-4000-8000-0000000000e1', name: by },
+    });
   }
 
   private start(query: URLSearchParams): void {
@@ -224,7 +239,12 @@ export class StubTaskChat {
   private store(
     role: StubEntry['role'],
     text: string,
-    options: { silent?: boolean; toolName?: string; imageIds?: string[] } = {},
+    options: {
+      silent?: boolean;
+      toolName?: string;
+      imageIds?: string[];
+      author?: NonNullable<StubEntry['author']>;
+    } = {},
   ): StubEntry {
     const entry: StubEntry = {
       id: randomUUID(),
@@ -235,6 +255,9 @@ export class StubTaskChat {
       imageIds: options.imageIds ?? [],
       createdAt: this.tick(),
     };
+    if (options.author !== undefined) {
+      entry.author = options.author;
+    }
     this.entries.push(entry);
     if (options.silent !== true) {
       this.publish({

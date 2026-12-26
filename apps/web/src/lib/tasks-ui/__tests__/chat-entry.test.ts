@@ -14,3 +14,24 @@ describe('ChatEntry images', () => {
     expect(body).toContain('Twice');
   });
 });
+
+describe('ChatEntry authors', () => {
+  it('names another person above their line', () => {
+    const { body } = render(ChatEntry, {
+      props: { role: 'owner', text: 'Hi', author: 'Grace Hopper' },
+    });
+
+    expect(body).toContain('data-part="chat-author"');
+    expect(body).toContain('Grace Hopper');
+    expect(body).toContain('theirs');
+  });
+
+  it('names no one on a line with no author to show', () => {
+    const { body } = render(ChatEntry, {
+      props: { role: 'owner', text: 'Hi' },
+    });
+
+    expect(body).not.toContain('chat-author');
+    expect(body).not.toContain('theirs');
+  });
+});

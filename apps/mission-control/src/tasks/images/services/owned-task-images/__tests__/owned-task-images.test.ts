@@ -93,7 +93,7 @@ describe('StoredOwnedTaskImages refusals', () => {
     const png = await TaskImageFixtures.png();
 
     const result = await services.images.owned.upload({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       taskId: chat.id,
       sha256: TaskImageFixtures.sha256(await TaskImageFixtures.png(9)),
@@ -126,14 +126,14 @@ describe('StoredOwnedTaskImages refusals', () => {
 });
 
 describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
-  it('refuses another person’s task as not found', async () => {
+  it('refuses another workspace’s task as not found', async () => {
     const chat = await services.chatAsked();
     const png = await TaskImageFixtures.png();
 
     await expect(
       services.images.owned.upload({
-        ownerUserId: taskIds.grace,
-        workspaceId: foundingWorkspaceId,
+        userId: taskIds.grace,
+        workspaceId: taskIds.otherWorkspace,
         taskId: chat.id,
         sha256: TaskImageFixtures.sha256(png),
         body: png,
@@ -153,7 +153,11 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
 
   it('refuses a chat that ended, and stores nothing', async () => {
     const chat = await services.chatAsked();
-    await services.queue.cancel({ ownerUserId: ada, taskId: chat.id });
+    await services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: chat.id,
+    });
 
     await expect(
       services.upload(chat.id, await TaskImageFixtures.png()),
@@ -171,7 +175,7 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
 
     await expect(
       unconfigured.owned.upload({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         sha256: TaskImageFixtures.sha256(png),
@@ -186,7 +190,7 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
 });
 
 describe('StoredOwnedTaskImages checks of the images a message names', () => {
-  it('passes the owner’s uploads for the chat, up to 4, and a message with none', async () => {
+  it('passes the uploads made for the chat, up to 4, and a message with none', async () => {
     const chat = await services.chatAsked();
     const ids = [
       await services.uploaded(chat.id, 1),
@@ -197,21 +201,19 @@ describe('StoredOwnedTaskImages checks of the images a message names', () => {
 
     await expect(
       services.images.owned.check({
-        ownerUserId: ada,
         taskId: chat.id,
         imageIds: ids,
       }),
     ).resolves.toBeUndefined();
     await expect(
       services.images.owned.check({
-        ownerUserId: ada,
         taskId: chat.id,
         imageIds: [],
       }),
     ).resolves.toBeUndefined();
   });
 
-  it('refuses a fifth image, an unknown id, and an image uploaded for another chat or by another person', async () => {
+  it('refuses a fifth image, an unknown id, and an image uploaded for another chat', async () => {
     const chat = await services.chatAsked();
     const other = await services.chatAsked({ question: 'Another?' });
     const ids = [
@@ -222,23 +224,15 @@ describe('StoredOwnedTaskImages checks of the images a message names', () => {
       await services.uploaded(chat.id, 5),
     ];
     const foreignToChat = await services.uploaded(other.id, 6);
-    const check = (ownerUserId: string, imageIds: string[]) =>
+    const check = (imageIds: string[]) =>
       services.images.owned.check({
-        ownerUserId,
         taskId: chat.id,
         imageIds,
       });
 
-    await expect(check(ada, ids)).rejects.toThrow(TaskImageRefusedError);
-    await expect(check(ada, ['image-1'])).rejects.toThrow(
-      TaskImageRefusedError,
-    );
-    await expect(check(ada, [foreignToChat])).rejects.toThrow(
-      TaskImageRefusedError,
-    );
-    await expect(check(taskIds.grace, [ids[0] ?? ''])).rejects.toThrow(
-      TaskImageRefusedError,
-    );
+    await expect(check(ids)).rejects.toThrow(TaskImageRefusedError);
+    await expect(check(['image-1'])).rejects.toThrow(TaskImageRefusedError);
+    await expect(check([foreignToChat])).rejects.toThrow(TaskImageRefusedError);
   });
 });
 
@@ -249,7 +243,6 @@ describe('StoredOwnedTaskImages checks of repeated ids', () => {
 
     await expect(
       services.images.owned.check({
-        ownerUserId: ada,
         taskId: chat.id,
         imageIds: [id, id, id, id, id],
       }),

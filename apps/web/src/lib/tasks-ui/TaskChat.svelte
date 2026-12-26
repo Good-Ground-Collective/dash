@@ -23,6 +23,7 @@
     entries = [],
     ended,
     paused,
+    viewerId,
     layout = 'page',
     chat: hosted,
   }: {
@@ -31,6 +32,8 @@
     entries?: TranscriptEntry[];
     ended: boolean;
     paused: boolean;
+    /** Who is reading, so their own lines carry no name. */
+    viewerId: string | null;
     /** `window` is a bordered panel, grown to hold its box, whose transcript scrolls. */
     layout?: 'page' | 'window';
     /** The host's own state of this chat, which the host follows and releases. */
@@ -94,6 +97,9 @@
           text={item.entry.text}
           toolName={item.entry.toolName}
           imageUrls={item.entry.imageIds.map((id) => chat.imageUrl(id))}
+          author={item.entry.author && item.entry.author.userId !== viewerId
+            ? item.entry.author.name
+            : null}
         />
       {:else}
         <ChatArtifactEntry card={item.card} />

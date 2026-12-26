@@ -25,11 +25,17 @@ export const transcriptEntrySchema = z.object({
     .describe('The tool a `tool` line is about, or `null` for any other role.'),
   imageIds: z.array(z.string()),
   createdAt: z.date(),
+  author: z
+    .object({ userId: z.uuid(), name: z.string() })
+    .nullable()
+    .describe(
+      'Who sent the message, or `null` for a line the bench sent and once their account is deleted.',
+    ),
   sendNow: z
     .boolean()
     .nullable()
     .describe(
-      'Whether the owner sent the message to be read at once, or `null` for a line that is not an owner message.',
+      'Whether the message was sent to be read at once, or `null` for a line that is not an owner message.',
     ),
   servedAt: z
     .date()
@@ -58,7 +64,7 @@ export const newTranscriptEntrySchema = z
       ),
     role: z
       .enum(['agent', 'tool'])
-      .describe('The owner speaks through the messages route, never here.'),
+      .describe('A person speaks through the messages route, never here.'),
     text: z.string().max(transcriptTextMax).describe('Up to 64 KiB.'),
     toolName: z.string().min(1).max(200).optional(),
   })
@@ -80,6 +86,10 @@ export const chatMessageSchema = z.object({
   taskId: z.uuid(),
   seq: z.int().min(1),
   text: z.string(),
+  authorUserId: z
+    .uuid()
+    .nullable()
+    .describe('Who sent it, or `null` once their account is deleted.'),
   imageIds: z.array(z.string()),
   createdAt: z.date(),
   sendNow: z.boolean(),

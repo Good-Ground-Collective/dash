@@ -27,6 +27,6 @@ export class TaskMember {
     if (member === null) {
       throw new TasksSignInRequiredError();
     }
-    return { ownerUserId: member.userId, workspaceId: member.workspaceId };
+    return { userId: member.userId, workspaceId: member.workspaceId };
   }
 }

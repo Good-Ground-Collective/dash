@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { vi } from 'vitest';
 
 import type { MailboxResult } from '#src/questions/contracts/mailbox-batch.ts';
@@ -8,6 +7,7 @@ import type {
   ArtifactGateWorld,
   PendingArtifact,
 } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A question whose first delivery was taken in and held but stopped before it was tied to its artifacts, and the mailbox that takes its retries. */
 export class ArtifactGateRetry {
@@ -27,7 +27,12 @@ export class ArtifactGateRetry {
     if (checked.kind !== 'checked') {
       throw new TypeError(`The question was not checked: ${checked.kind}`);
     }
-    await this.world.intake.intake({ principalId, message, hold: true });
+    await this.world.intake.intake({
+      workspaceId: foundingWorkspaceId,
+      principalId,
+      message,
+      hold: true,
+    });
     return message.id;
   }
 

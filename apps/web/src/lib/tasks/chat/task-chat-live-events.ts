@@ -13,7 +13,7 @@ const transcriptUpdatedSchema = z.object({
   seq: z.int(),
 });
 
-/** The chat events on Mission Control's `/events`, sent to the chat's owner only. */
+/** The chat events on Mission Control's `/events`, sent to every member of the chat's workspace. */
 export class TaskChatLiveEvents {
   /** Text the agent has written since the last one. It is never stored, so a page that opens late reads the finished text from the transcript. */
   static readonly TEXT_DELTA: LiveEventDefinition<

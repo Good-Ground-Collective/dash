@@ -6,6 +6,7 @@ import {
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: AgentsHarness;
 
@@ -207,6 +208,11 @@ describe('Needs you dismissal by someone else, or of another kind', () => {
     await served.heartbeat({ seq: 1 });
     const id = await served.loseSession({ sessionId });
     const grace = await served.accounts.signIn({ email: 'grace@example.com' });
+    await served.accounts.workspaces.addMember({
+      workspaceId: foundingWorkspaceId,
+      userId: served.accounts.personIdOf({ email: 'grace@example.com' }),
+      role: 'member',
+    });
 
     const response = await served.dismissNeedsYou({
       id,
@@ -254,7 +260,7 @@ describe('Needs you dismissal of an artifact to look at card', () => {
       artifactId,
       userId: owner,
     });
-    return card?.id ?? '';
+    return card?.item.id ?? '';
   }
 
   it('closes the card for its person, answers it as a JSON body and tells their live feed', async () => {

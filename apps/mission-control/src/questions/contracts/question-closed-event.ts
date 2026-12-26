@@ -5,6 +5,11 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import type { AgentQuestionAnsweredIn } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 
+/** The `question.closed` event as its publishers may send it, so a publisher typed with it can send nothing else. */
+export interface QuestionClosedLiveEvent extends LiveEvent {
+  type: 'question.closed';
+}
+
 /** Tells the card which state closed it: answered in Dash or the terminal, withdrawn (`reason` says whether "I'm away" was switched off), or cancelled when the session ended. */
 export class QuestionClosedEvent {
   /** The `question.closed` event for the question's owner. `answers` are the winning answers and belong only to a question answered in Dash. */
@@ -17,7 +22,7 @@ export class QuestionClosedEvent {
     answeredIn: AgentQuestionAnsweredIn | null;
     reason: 'away-off' | 'agent' | null;
     answers?: AgentAnswer['payload']['answers'] | undefined;
-  }): LiveEvent {
+  }): QuestionClosedLiveEvent {
     const { userId, answers, ...closed } = props;
     return {
       type: 'question.closed',

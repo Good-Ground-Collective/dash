@@ -25,7 +25,7 @@ class AdaThread {
 
   static async started(agentId?: string): Promise<Task> {
     const request = {
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question,
       benchId: spareBench,
@@ -35,7 +35,11 @@ class AdaThread {
 
   static async cancelled(task: Task): Promise<Task> {
     services.clock.advance(1000);
-    return services.queue.cancel({ ownerUserId: ada, taskId: task.id });
+    return services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    });
   }
 
   static async followUp(
@@ -44,7 +48,7 @@ class AdaThread {
   ): Promise<Task> {
     services.clock.advance(1000);
     return services.queue.followUp({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       threadId: previous.threadId,
       question,
@@ -126,7 +130,7 @@ describe('ThreadTaskAgentSuccession for a retry', () => {
     const failed = await AdaThread.cancelled(await AdaThread.started(agentId));
     const other = AdaThread.agent();
     const retry = {
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       taskId: failed.id,
     };
@@ -140,14 +144,18 @@ describe('ThreadTaskAgentSuccession for a retry', () => {
   });
 
   it("runs as the owner on the owner's default bench when asked with null", async () => {
-    await services.world.settings.put(ada, deskBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: deskBench,
+    });
     const agentId = AdaThread.agent();
     const failed = await AdaThread.cancelled(await AdaThread.started(agentId));
     services.agents.archive(agentId);
 
     await expect(
       services.queue.retry({
-        ownerUserId: ada,
+        userId: ada,
         workspaceId: foundingWorkspaceId,
         taskId: failed.id,
         agentId: null,

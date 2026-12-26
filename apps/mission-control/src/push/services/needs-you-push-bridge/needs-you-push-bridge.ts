@@ -37,7 +37,9 @@ export interface NeedsYouPushBridge {
  * owner. It listens to the live event stream rather than to the code that opens items, so an
  * item opened by any module is pushed, except the kinds in `silentKinds`. An item is pushed
  * once, but each permission ask listed on it is pushed on its own, keyed by its question,
- * because the person has to answer it before it expires. Events for the whole workspace send
+ * because the person has to answer it before it expires. An opened item's event names the item's
+ * workspace, which delivery checks the person is still in; one that names none is logged and not
+ * pushed. A clear is queued without that check. Events for the whole workspace send
  * nothing, and neither does an item of a silent kind: a lost session, which is on the Agents
  * page the person already checks, an artifact to look at, which asks nothing of them, or a
  * retired Jira due issue.
@@ -101,17 +103,28 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
       return;
     }
     if (event.type === 'needs-you.opened') {
-      await this.deliverOpened({ userId, event });
+      await this.deliverOpened({
+        userId,
+        workspaceId: event.audience.workspaceId,
+        event,
+      });
     }
   }
 
   private async deliverOpened(props: {
     userId: string;
+    workspaceId: string | undefined;
     event: LiveEvent;
   }): Promise<void> {
-    const { userId, event } = props;
+    const { userId, workspaceId, event } = props;
     const opened = needsYouOpenedDataSchema.safeParse(event.data).data;
     if (opened?.kind != null && silentKinds.has(opened.kind)) {
+      return;
+    }
+    if (workspaceId === undefined) {
+      DBOS.logger.error(
+        `Not pushing a ${event.type} event that names no workspace`,
+      );
       return;
     }
 
@@ -119,6 +132,7 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
       opened === undefined ? [] : PermissionNotifications.asksOf(opened);
     const base = {
       userId,
+      workspaceId,
       itemId: opened?.id ?? null,
     };
 

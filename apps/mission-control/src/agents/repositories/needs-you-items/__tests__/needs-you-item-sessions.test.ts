@@ -13,11 +13,16 @@ import {
   AgentRecordsDatabase,
   reporterIds,
 } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentRecordsDatabase | undefined;
 
-const session = { reportedBy: reporterIds.bench, sessionId: 'session-1' };
+const session = {
+  reportedBy: reporterIds.bench,
+  sessionId: 'session-1',
+  workspaceId: foundingWorkspaceId,
+};
 const question = { text: 'Which database?' };
 const kind = 'needs_input' as const;
 
@@ -136,6 +141,7 @@ describe.skipIf(databaseUrl === null)(
         { id: noRows?.id, where: null },
       ]);
       const other = await needsYou.open({
+        workspaceId: foundingWorkspaceId,
         reportedBy: reporterIds.other,
         sessionId: 'session-1',
         agentId: null,

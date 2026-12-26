@@ -22,7 +22,7 @@ const principal: ServicePrincipal = {
   createdAt: '2026-03-01T09:00:00.000Z',
 };
 
-const requester = { ownerUserId, workspaceId: foundingWorkspaceId };
+const requester = { userId: ownerUserId, workspaceId: foundingWorkspaceId };
 
 class BenchCases {
   static state(

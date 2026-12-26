@@ -24,12 +24,10 @@ export class RecordedDeliveries implements Pick<
     this.clears.push(props);
   }
 
-  async deliver(props: {
-    userId: string;
-    notification: PushNotification;
-    itemId: string | null;
-    questionId?: string;
-  }): Promise<void> {
-    this.requests.push(props);
+  async deliver({
+    workspaceId: _workspaceId,
+    ...request
+  }: Parameters<PushDeliveryWorkflows['deliver']>[0]): Promise<void> {
+    this.requests.push(request);
   }
 }

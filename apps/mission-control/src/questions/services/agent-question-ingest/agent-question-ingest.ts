@@ -138,7 +138,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       });
     }
     return item.kind === 'question'
-      ? this.store({ principalId, message: item.message })
+      ? this.store({ principalId, workspaceId, message: item.message })
       : this.close({ principalId, message: item.message });
   }
 
@@ -182,6 +182,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
 
   private async store(props: {
     principalId: string;
+    workspaceId: string;
     message: MailboxQuestion;
   }): Promise<MailboxResult> {
     const { principalId, message } = props;
@@ -201,7 +202,12 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     }
 
     const hold = checked.kind === 'checked';
-    const taken = await this.intake.intake({ principalId, message, hold });
+    const taken = await this.intake.intake({
+      principalId,
+      workspaceId: props.workspaceId,
+      message,
+      hold,
+    });
     if (taken.kind === 'held_by_other_principal') {
       return { outcome: 'invalid', reason: 'id-in-use', issues: [] };
     }

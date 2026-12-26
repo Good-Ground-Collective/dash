@@ -11,7 +11,7 @@ import {
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, deskBench, spareBench, graceBench } = taskIds;
-const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
+const asAda = { userId: ada, workspaceId: foundingWorkspaceId };
 const question = 'Which queue suits a long run?';
 
 let services: TaskServicesWorld;
@@ -45,7 +45,11 @@ class AdaWork {
 
 describe('AgentTaskRouting for a new task', () => {
   it("goes to the agent's default bench rather than the owner's", async () => {
-    await services.world.settings.put(ada, deskBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: deskBench,
+    });
     const agentId = AdaWork.spareAgent();
 
     const task = await AdaWork.create({ agentId });
@@ -54,7 +58,11 @@ describe('AgentTaskRouting for a new task', () => {
   });
 
   it("goes to the owner's default bench when the agent has none", async () => {
-    await services.world.settings.put(ada, deskBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: deskBench,
+    });
     const agentId = services.agents.add({});
 
     await expect(AdaWork.create({ agentId })).resolves.toMatchObject({
@@ -66,6 +74,19 @@ describe('AgentTaskRouting for a new task', () => {
     const agentId = services.agents.add({});
 
     await expect(AdaWork.create({ agentId })).rejects.toThrow(TaskNoBenchError);
+  });
+});
+
+describe('AgentTaskRouting and another workspace', () => {
+  it("answers another workspace's bench as not found, assigned or not", async () => {
+    services = new TaskServicesWorld({
+      benchesElsewhere: new Set([graceBench]),
+    });
+    services.startClock();
+
+    await expect(
+      AdaWork.create({ agentId: AdaWork.spareAgent(), benchId: graceBench }),
+    ).rejects.toThrow(BenchNotFoundError);
   });
 });
 
@@ -93,7 +114,11 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
   });
 
   it("refuses the owner's default for an agent with no default that is not assigned there, and stores nothing", async () => {
-    await services.world.settings.put(ada, deskBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: deskBench,
+    });
     const agentId = services.agents.add({
       benchIds: [spareBench],
     });
@@ -106,7 +131,11 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
   });
 
   it("takes the owner's default for an agent with no default that is assigned there", async () => {
-    await services.world.settings.put(ada, deskBench);
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: deskBench,
+    });
     const agentId = services.agents.add({
       benchIds: [spareBench, deskBench],
     });
@@ -115,13 +144,9 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
       benchId: deskBench,
     });
   });
+});
 
-  it("answers another person's bench as not found, assigned or not", async () => {
-    await expect(
-      AdaWork.create({ agentId: AdaWork.spareAgent(), benchId: graceBench }),
-    ).rejects.toThrow(BenchNotFoundError);
-  });
-
+describe('AgentTaskRouting and an agent it cannot run', () => {
   it('refuses an archived, unknown or other workspace’s agent', async () => {
     const refused = [
       services.agents.add({ archived: true }),
@@ -211,7 +236,11 @@ describe('AgentTaskRouting for a follow-up', () => {
 describe('AgentTaskRouting for a retry', () => {
   const cancelled = async (props: { agentId: string; benchId?: string }) => {
     const task = await AdaWork.create(props);
-    return services.queue.cancel({ ownerUserId: ada, taskId: task.id });
+    return services.queue.cancel({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: task.id,
+    });
   };
 
   it('keeps the agent and the bench it ran on', async () => {

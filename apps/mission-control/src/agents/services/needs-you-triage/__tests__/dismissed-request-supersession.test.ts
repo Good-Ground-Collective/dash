@@ -10,6 +10,7 @@ import { ReasonRig } from '#src/agents/services/needs-you-triage/__tests__/suppo
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -29,6 +30,7 @@ describe('Needs you triage after a request was dismissed', () => {
     });
 
     const listed = await rig.scenario.needsYouItems.listOpen({
+      workspaceId: foundingWorkspaceId,
       userId: reporterOwnerId,
     });
     expect(listed).toMatchObject([
@@ -69,7 +71,10 @@ describe('Needs you triage of a repeated question', () => {
     });
 
     expect(
-      await rig.scenario.needsYouItems.listOpen({ userId: reporterOwnerId }),
+      await rig.scenario.needsYouItems.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: reporterOwnerId,
+      }),
     ).toEqual([]);
     expect(rig.scenario.needsYouItems.items).toHaveLength(1);
     expect(rig.reasons()).toEqual([]);

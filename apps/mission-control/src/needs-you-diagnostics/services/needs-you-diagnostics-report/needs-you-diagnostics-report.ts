@@ -35,7 +35,7 @@ const sourcedNeedsYouDiagnosticsReportPropsSchema = z.object({
 });
 
 export interface NeedsYouDiagnosticsReport {
-  /** Every candidate Dash considered for the person over the last 7 days, newest decision first, what it decided about each and why, with how many of each kind Needs you no longer raises were read. Failing default-branch workflows and GitHub work are those of the workspace's connections, and orphaned objectives are the workspace's. Mentions are those read in the workspace. Reads nothing that can change what Needs you holds. */
+  /** Every candidate Dash considered for the person over the last 7 days, newest decision first, what it decided about each and why, with how many of each kind Needs you no longer raises were read. Agent questions and lost agents are the workspace's, failing default-branch workflows and GitHub work are those of the workspace's connections, and orphaned objectives are the workspace's. Mentions are those read in the workspace. Reads nothing that can change what Needs you holds. */
   report(props: {
     userId: string;
     workspaceId: string;
@@ -84,7 +84,7 @@ export class SourcedNeedsYouDiagnosticsReport implements NeedsYouDiagnosticsRepo
       github,
       orphans,
     ] = await Promise.all([
-      this.items.agentQuestionsSince({ since }),
+      this.items.agentQuestionsSince({ workspaceId, since }),
       this.verdicts.decidedSince({
         userId,
         workspaceId,
@@ -93,7 +93,7 @@ export class SourcedNeedsYouDiagnosticsReport implements NeedsYouDiagnosticsRepo
       }),
       this.decisions.since({ userId, workspaceId, since }),
       this.decisions.firstDecidedAt({ userId, workspaceId }),
-      this.items.retiredSince({ userId, since }),
+      this.items.retiredSince({ userId, workspaceId, since }),
       this.github.since({ userId, workspaceId, since }),
       this.orphans.listFor({ workspaceId }),
     ]);

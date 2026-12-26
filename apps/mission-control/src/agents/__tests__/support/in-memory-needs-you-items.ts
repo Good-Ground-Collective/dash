@@ -1,7 +1,10 @@
+import type { z } from 'zod';
+
 import type {
   DismissalOutcome,
   DismissedRequestScope,
 } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
+import { inMemoryNeedsYouItemsPropsSchema } from '#src/agents/__tests__/support/needs-you-items/in-memory-needs-you-items-props.ts';
 import { InMemoryItemDismissals } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-dismissals.ts';
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type {
@@ -15,14 +18,14 @@ import type {
   RetiredItemCounts,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-diagnostics.ts';
 import type { AgentNeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
-import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
 import { InMemoryItemSessions } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-sessions.ts';
 import type {
   InMemoryAgentRecords,
   InMemoryRollbackParticipant,
 } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryItemDiagnostics } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-diagnostics.ts';
-import { InMemoryItemLimits } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-limits.ts';
+import { InMemoryItemOpening } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-opening.ts';
+import { InMemoryItemListing } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-listing.ts';
 import { InMemoryArtifactCardItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-artifact-card-items.ts';
 import { InMemoryMentionItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-mention-items.ts';
 import { InMemoryMajorBreaks } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-major-breaks.ts';
@@ -30,7 +33,6 @@ import type {
   MajorBreakRead,
   MajorBreakReplacement,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
-import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import {
   InMemoryItemAsks,
@@ -42,7 +44,12 @@ export class InMemoryNeedsYouItems
   implements NeedsYouItemRepository, InMemoryRollbackParticipant
 {
   readonly items: NeedsYouItem[] = [];
-  readonly mentions = new InMemoryMentionItems({ items: this.items });
+  /** The workspace of each item, by item id, as the `needs_you_item.workspace_id` column holds it. */
+  readonly workspaceIds = new Map<string, string>();
+  readonly mentions = new InMemoryMentionItems({
+    items: this.items,
+    workspaceIds: this.workspaceIds,
+  });
   readonly cards: InMemoryArtifactCardItems;
   /** Why each resolved agent item closed, by item id. */
   readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
@@ -55,21 +62,16 @@ export class InMemoryNeedsYouItems
   private readonly records: InMemoryAgentRecords | undefined;
   private readonly asks: ItemAskLookup | undefined;
 
-  /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. `asks` is where the questions an item asks are looked up, as the Drizzle listing joins them from stored questions. `artifacts` is where the title of an artifact to look at card is read. */
-  constructor(
-    props: {
-      records?: InMemoryAgentRecords;
-      asks?: ItemAskLookup;
-      artifacts?: Pick<Artifacts, 'latest'>;
-    } = {},
-  ) {
-    this.records = props.records;
-    this.asks = props.asks;
+  constructor(props?: z.input<typeof inMemoryNeedsYouItemsPropsSchema>) {
+    const parsed = inMemoryNeedsYouItemsPropsSchema.parse(props);
+    this.records = parsed.records;
+    this.asks = parsed.asks;
     this.cards = new InMemoryArtifactCardItems({
       items: this.items,
-      artifacts: props.artifacts,
+      workspaceIds: this.workspaceIds,
+      artifacts: parsed.artifacts,
     });
-    props.records?.enlist(this);
+    parsed.records?.enlist(this);
   }
 
   snapshot(): () => void {
@@ -92,43 +94,18 @@ export class InMemoryNeedsYouItems
     agentId: string | null;
     question: AgentHeartbeatQuestion | null;
     kind: AgentNeedsYouKind;
+    workspaceId: string;
   }): Promise<AgentNeedsYouItem | null> {
-    const parentStatus =
-      props.agentId === null
-        ? null
-        : (this.records?.parentStatus(props) ?? null);
-    if (parentStatus !== null && endingStatuses.includes(parentStatus)) {
+    const item = InMemoryItemOpening.itemFor({
+      items: this.items,
+      records: this.records,
+      ...props,
+    });
+    if (item === null) {
       return null;
     }
-
-    const alreadyOpen = this.items.some(
-      (item) =>
-        InMemoryNeedsYouItems.isAgentItem(item) &&
-        item.resolvedAt === null &&
-        item.reportedBy === props.reportedBy &&
-        item.sessionId === props.sessionId &&
-        item.agentId === props.agentId,
-    );
-    if (alreadyOpen) {
-      return null;
-    }
-
-    const item: AgentNeedsYouItem = {
-      id: crypto.randomUUID(),
-      reportedBy: props.reportedBy,
-      sessionId: props.sessionId,
-      agentId: props.agentId,
-      question: props.question,
-      kind: props.kind,
-      where: InMemoryItemSessions.whereOf({ records: this.records, ...props }),
-      sessionSummary: InMemoryItemSessions.summaryOf({
-        records: this.records,
-        ...props,
-      }),
-      openedAt: new Date().toISOString(),
-      resolvedAt: null,
-    };
     this.items.push(item);
+    this.workspaceIds.set(item.id, props.workspaceId);
     return this.withCurrentWhere(item);
   }
 
@@ -139,6 +116,7 @@ export class InMemoryNeedsYouItems
       items: this.items,
       sources: this.breakSources,
       lastRuns: this.breakLastRuns,
+      workspaceIds: this.workspaceIds,
       ...props,
     });
   }
@@ -189,11 +167,12 @@ export class InMemoryNeedsYouItems
     );
   }
 
-  async findAgentItem(props: { id: string }) {
-    const found = this.items.find((item) => item.id === props.id);
-    return found !== undefined && InMemoryNeedsYouItems.isAgentItem(found)
-      ? this.withCurrentWhere(found)
-      : null;
+  async findAgentItem(props: { id: string; workspaceId: string }) {
+    return this.agentItemAmong(this.itemsIn(props.workspaceId), props.id);
+  }
+
+  async findAgentItemInAnyWorkspace(props: { id: string }) {
+    return this.agentItemAmong(this.items, props.id);
   }
 
   async resolveItem(props: {
@@ -247,7 +226,7 @@ export class InMemoryNeedsYouItems
     props: Parameters<NeedsYouItemRepository['agentQuestionsSince']>[0],
   ): Promise<AgentQuestionRecord[]> {
     return InMemoryItemDiagnostics.questionsSince({
-      items: this.items,
+      items: this.itemsIn(props.workspaceId),
       since: props.since,
     }).map((item) => ({
       item: this.withCurrentWhere(item),
@@ -259,36 +238,55 @@ export class InMemoryNeedsYouItems
     props: Parameters<NeedsYouItemRepository['retiredSince']>[0],
   ): Promise<RetiredItemCounts> {
     return InMemoryItemDiagnostics.retiredSince({
-      items: this.items,
+      items: this.itemsIn(props.workspaceId),
       since: props.since,
     });
   }
 
   /** The 100 newest open items that are neither lost agents nor artifacts to look at, plus the 100 newest of each of those, newest first together, as the Drizzle listing limits them. */
-  async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
-    const asked = await this.dismissals.stillAsked({
+  async listOpen(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<NeedsYouItem[]> {
+    const shown = await InMemoryItemListing.openFor({
+      items: this.itemsIn(props.workspaceId),
       userId: props.userId,
-      items: this.items,
+      dismissals: this.dismissals,
       asks: this.asks,
+      isShared: InMemoryNeedsYouItems.isAgentItem,
+      owns: [
+        ({ id, userId }) => this.breakSources.get(id)?.userId === userId,
+        (item) => this.mentions.isFor(item),
+        (item) => this.cards.isFor(item),
+      ],
     });
-    const visible = this.items.filter(
-      (item) =>
-        item.resolvedAt === null &&
-        (!this.dismissals.has({ id: item.id, userId: props.userId }) ||
-          asked.has(item.id)) &&
-        (InMemoryNeedsYouItems.isAgentItem(item) ||
-          this.breakSources.get(item.id)?.userId === props.userId ||
-          this.mentions.isFor({ id: item.id, userId: props.userId }) ||
-          this.cards.isFor({ id: item.id, userId: props.userId })),
-    );
-    const shown = InMemoryItemLimits.newestOfEachGroup(visible);
     return Promise.all(
       shown.map(async (item) =>
         InMemoryNeedsYouItems.isAgentItem(item)
-          ? InMemoryItemAsks.attach(this.asks, this.withCurrentWhere(item))
+          ? InMemoryItemAsks.attach({
+              lookup: this.asks,
+              item: this.withCurrentWhere(item),
+              workspaceId: props.workspaceId,
+            })
           : item,
       ),
     );
+  }
+
+  private itemsIn(workspaceId: string): NeedsYouItem[] {
+    return this.items.filter(
+      (item) => this.workspaceIds.get(item.id) === workspaceId,
+    );
+  }
+
+  private agentItemAmong(
+    items: readonly NeedsYouItem[],
+    id: string,
+  ): AgentNeedsYouItem | null {
+    const found = items.find((item) => item.id === id);
+    return found !== undefined && InMemoryNeedsYouItems.isAgentItem(found)
+      ? this.withCurrentWhere(found)
+      : null;
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */

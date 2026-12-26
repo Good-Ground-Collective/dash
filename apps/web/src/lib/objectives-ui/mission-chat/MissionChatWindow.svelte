@@ -9,11 +9,13 @@
     task,
     chat,
     transcriptFailed,
+    viewerId,
   }: {
     task: TaskChatState | null;
     /** The page's state of the chat, `null` until its transcript is read. */
     chat: TaskChatSvelte | null;
     transcriptFailed: boolean;
+    viewerId: string | null;
   } = $props();
 
   let chatState = $derived(
@@ -29,6 +31,7 @@
       task={task.task}
       {chat}
       layout="window"
+      {viewerId}
       ended={chatState === 'done' ||
         chatState === 'failed' ||
         chatState === 'cancelled'}
