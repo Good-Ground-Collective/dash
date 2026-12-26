@@ -138,6 +138,7 @@ query DashTicketDetails($ids: [ID!]!) {
       projectItems(first: 10) {
         nodes {
           project { id }
+          updatedAt
           ${statusField}
         }
       }
@@ -160,6 +161,7 @@ query DashMappedTicketDetails($ids: [ID!]!, ${mappedFieldVariables}) {
             id
             ${mappedProjectField}
           }
+          updatedAt
           ${statusField}
           ${mappedItemValues}
         }

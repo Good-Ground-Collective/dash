@@ -54,6 +54,7 @@ export class TrackerFieldNodes {
             mappedPriority:
               item.hasPriorityField === false ? null : { name: 'Severity' },
           },
+          updatedAt: '2026-11-20T09:00:00Z',
           status: null,
           priorityValue:
             item.priority === undefined ? null : { name: item.priority },

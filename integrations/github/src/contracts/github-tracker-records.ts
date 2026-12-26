@@ -8,6 +8,7 @@ import {
   type WorkItemStage,
 } from '@dash/integrations-core';
 
+import { GithubBoardItem } from '#src/contracts/github-ticket-fields/github-board-item.ts';
 import type { GithubItemFields } from '#src/contracts/github-ticket-fields/github-item-field-reading.ts';
 import { GithubLifecycleStatus } from '#src/contracts/github-ticket-fields/github-lifecycle-status.ts';
 import type {
@@ -104,15 +105,11 @@ export class GithubTrackerRecords {
     itemFields?: GithubItemFields | undefined;
   }): Ticket {
     const { node, detail } = props;
-    const itemsWithStatus = detail.projectItems.filter(
-      ({ status }) => status !== null,
-    );
-    const boardStatus =
-      (
-        itemsWithStatus.find(
-          ({ projectId }) => projectId === props.projectId,
-        ) ?? itemsWithStatus[0]
-      )?.status ?? null;
+    const boardItem = GithubBoardItem.of({
+      items: detail.projectItems,
+      projectId: props.projectId,
+    });
+    const boardStatus = boardItem?.status ?? null;
     const mapped = props.itemFields?.priority ?? null;
     const displayedStatus =
       node.state === 'open'
@@ -139,7 +136,10 @@ export class GithubTrackerRecords {
         priorityFieldId: mapped.field,
       }),
       dueDate: props.itemFields?.dueDate ?? null,
-      lastActivityAt: node.updatedAt,
+      lastActivityAt: GithubTrackerRecords.latest([
+        node.updatedAt,
+        ...(boardItem === undefined ? [] : [boardItem.updatedAt]),
+      ]),
       epicId: props.epicId,
       position: props.position,
       assignees: detail.assignees,

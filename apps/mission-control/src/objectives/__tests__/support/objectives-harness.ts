@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { InMemoryViewerTimeZones } from '#src/objectives/__tests__/support/attention/in-memory-viewer-time-zones.ts';
 import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-memory-artifact-comments.ts';
 import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
 import { InMemoryArtifactTickets } from '#src/artifacts/__tests__/support/tickets/in-memory-artifact-tickets.ts';
@@ -83,6 +84,7 @@ export class ObjectivesHarness {
     follows: this.follows,
   });
   readonly liveEvents = new InProcessLiveEvents();
+  readonly timeZones = new InMemoryViewerTimeZones();
   readonly artifacts = new InMemoryArtifacts();
   readonly artifactTickets = new InMemoryArtifactTickets({
     artifacts: this.artifacts,
@@ -142,6 +144,7 @@ export class ObjectivesHarness {
       writer: this.records,
       syncStates: this.records,
       dependencies: this.records,
+      timeZones: this.timeZones,
       overlays: this.overlays,
       orphans: this.orphans,
       settings: new InMemoryObjectivesSettings(),
