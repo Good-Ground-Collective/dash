@@ -57,7 +57,7 @@ class LibraryNames {
  * Mission Control's `GET /api/artifacts` and `GET /api/artifacts/:artifactId` for `MissionControlStub`. `POST /api/artifacts/__stub/library?name=`
  * picks `few` (the default: a page with a Settings page of two versions and two variants, release notes shown by an open question, and a sketch),
  * `many` (45 reports, so the list needs a second page), `none` (nothing published), `down` (every read answers 503) or `no-active-workspace` (every read answers 409).
- * `…/__stub/accept` accepts a third, one-variant version of the Settings page and says so on `/events`.
+ * Each `…/__stub/accept` accepts one more one-variant version of the Settings page, the third and then on, and says so on `/events`.
  * The list takes `limit`, `cursor`, `kind`, `query` and `taskId` as Mission Control does. A library is nobody's chat until `…/library?name=few&task=<id>` names the task whose agent published it, and a `taskId` that is not that one lists nothing; with a task named, the library also holds the mockups a question shows. `…&asked=0` has no question show any artifact, and `…&mockupsAt=<time>` has the mockups published then.
  */
 export class ArtifactLibraryStub {
@@ -66,7 +66,7 @@ export class ArtifactLibraryStub {
   private chatTaskId: string | null = null;
   private asked = true;
   private mockupsAt: string | null = null;
-  private acceptedAnother = false;
+  private acceptedCount = 0;
   private readonly events: EventStreamStub;
 
   constructor(props: { events: EventStreamStub }) {
@@ -78,7 +78,7 @@ export class ArtifactLibraryStub {
     this.chatTaskId = null;
     this.asked = true;
     this.mockupsAt = null;
-    this.acceptedAnother = false;
+    this.acceptedCount = 0;
   }
 
   serve(props: {
@@ -101,7 +101,7 @@ export class ArtifactLibraryStub {
       this.chatTaskId = searchParams.get('task');
       this.asked = searchParams.get('asked') !== '0';
       this.mockupsAt = searchParams.get('mockupsAt');
-      this.acceptedAnother = false;
+      this.acceptedCount = 0;
       return { status: 200, body: { scenario: this.scenario } };
     }
     if (pathname === acceptPath) {
@@ -123,7 +123,7 @@ export class ArtifactLibraryStub {
   }
 
   private accept(): StubJson {
-    this.acceptedAnother = true;
+    this.acceptedCount += 1;
     this.events.publish({
       type: 'artifact.version-accepted',
       data: { artifactId: libraryArtifactIds.settings },
@@ -133,17 +133,18 @@ export class ArtifactLibraryStub {
 
   private revised(artifact: StubArtifact): StubArtifact {
     if (
-      !this.acceptedAnother ||
+      this.acceptedCount === 0 ||
       artifact.artifactId !== libraryArtifactIds.settings
     ) {
       return artifact;
     }
-    const third = {
-      version: 3,
+    const held = LibraryNames.newest(artifact).version;
+    const accepted = Array.from({ length: this.acceptedCount }, (_, index) => ({
+      version: held + index + 1,
       title: 'Settings page',
       variants: [{ key: 'a', label: 'Dense table' }],
-    };
-    return { ...artifact, versions: [...artifact.versions, third] };
+    }));
+    return { ...artifact, versions: [...artifact.versions, ...accepted] };
   }
 
   /** What the library holds: the chat's artifacts too once a task is named, so the global list shows them as well. */

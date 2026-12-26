@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
@@ -17,6 +16,7 @@ import {
   heardAt,
   reportedBy,
 } from '#src/agents/__tests__/support/watchdog-scenario.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let scenario: WatchdogScenario;
 

@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -7,9 +6,10 @@ import {
   bench,
   otherBench,
   sessionId,
-  everyFoundingSessionFilter,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
+import { OtherWorkspaceKey } from '#src/agents/__tests__/support/workspaces/other-workspace-key.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: AgentsHarness;
 
@@ -106,6 +106,20 @@ describe('POST /api/agents/:reporterName/heartbeats audiences', () => {
       { type: 'needs-you.resolved', audience: owner },
     ]);
   });
+
+  it('publishes the session update to the workspace of the reporting key', async () => {
+    const { headers, workspaceId } = await OtherWorkspaceKey.create({
+      served,
+      account: otherBench,
+    });
+
+    await served.report({ reporterName: 'seth-laptop', headers });
+
+    expect(served.published.at(-1)).toMatchObject({
+      type: 'agent.session.updated',
+      audience: { kind: 'workspace', workspaceId },
+    });
+  });
 });
 
 describe('POST /api/agents/:reporterName/heartbeats reporters', () => {
@@ -181,16 +195,12 @@ describe('POST /api/agents/:reporterName/heartbeats session state', () => {
 
   it('updates a subagent’s own row under its parent session', async () => {
     await served.send(JSON.stringify(message({ seq: 1, status: 'working' })));
-    await served.send(
-      JSON.stringify(
-        message({
-          seq: 2,
-          agentId: 'explore-1',
-          status: 'complete',
-          summary: 'Found it.',
-        }),
-      ),
-    );
+    await served.heartbeat({
+      seq: 2,
+      agentId: 'explore-1',
+      status: 'complete',
+      summary: 'Found it.',
+    });
     const sessions = await served.sessions({
       headers: { cookie: served.cookie },
     });
@@ -221,16 +231,7 @@ describe('POST /api/agents/:reporterName/heartbeats stopped responding', () => {
     'resolves the session’s stopped_responding item on a heartbeat from %s',
     async (_label, agentId) => {
       await served.heartbeat({ seq: 1 });
-      const [state] = await served.records.listUpdatedSince(
-        everyFoundingSessionFilter,
-      );
-      await served.needsYouItems.open({
-        reportedBy: state?.reportedBy ?? '',
-        sessionId,
-        agentId: null,
-        question: null,
-        kind: 'stopped_responding',
-      });
+      await served.loseSession({ sessionId });
       expect(await served.openNeedsYou()).toMatchObject([
         { kind: 'stopped_responding', agentId: null },
       ]);

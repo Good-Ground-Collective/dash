@@ -1,7 +1,7 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ArtifactCommentsHarness } from '#src/artifacts/exposures/artifact-comments-routes/__tests__/support/artifact-comments-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: ArtifactCommentsHarness;
 

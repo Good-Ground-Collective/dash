@@ -29,6 +29,9 @@
 
   const liveEvents = getLiveEventStream();
 
+  /** Every accepted artifact version in the workspace, not only those of the artifacts shown here. The objective lists an artifact only once a version of it is accepted, so a new artifact’s first version names one the page has never heard of. */
+  const anyArtifactVersion = ArtifactLiveEvents.VERSION_ACCEPTED;
+
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
@@ -42,7 +45,7 @@
           data.detail.status === 'loaded' ? data.detail.objective.id : null,
         ),
         ArtifactLiveEvents.COMMENTS_CHANGED,
-        ArtifactLiveEvents.VERSION_ACCEPTED,
+        anyArtifactVersion,
         NeedsYouLiveEvents.OPENED,
         NeedsYouLiveEvents.RESOLVED,
         QuestionLiveEvents.CLOSED,

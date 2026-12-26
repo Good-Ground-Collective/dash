@@ -1,16 +1,18 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   agent,
   bench,
+  otherBench,
   sessionId,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
+import { OtherWorkspaceKey } from '#src/agents/__tests__/support/workspaces/other-workspace-key.ts';
 import {
   capturedSessionId,
   ClaudeCodeMetricsFixtures as metrics,
 } from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: AgentsHarness;
 
@@ -307,5 +309,34 @@ describe('POST /api/agents/otlp/v1/metrics what is kept', () => {
       inputTokens: 9,
       outputTokens: 0,
     });
+  });
+});
+
+describe('POST /api/agents/otlp/v1/metrics audiences', () => {
+  it('publishes the usage update to the workspace of the reporting key', async () => {
+    const { headers, workspaceId } = await OtherWorkspaceKey.create({
+      served,
+      account: {
+        ...otherBench,
+        scopes: ['heartbeat:write', 'telemetry:write'],
+      },
+    });
+
+    await served.sendMetrics({
+      headers,
+      payload: metrics.json({
+        points: [
+          metrics.tokens({ type: 'input', value: 10, start: 0, end: 10 }),
+        ],
+      }),
+    });
+
+    expect(workspaceId).not.toBe(foundingWorkspaceId);
+    expect(served.published).toMatchObject([
+      {
+        type: 'agent.session.usage.updated',
+        audience: { kind: 'workspace', workspaceId },
+      },
+    ]);
   });
 });

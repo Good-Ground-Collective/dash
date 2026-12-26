@@ -26,7 +26,7 @@ export class ArtifactMailboxWorld {
   module(props: {
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
-    workspaces: Pick<WorkspaceRepository, 'membership' | 'memberIds'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): ArtifactsModule {
     return new ArtifactsModule({
       authentication: props.auth.agentAuthentication,

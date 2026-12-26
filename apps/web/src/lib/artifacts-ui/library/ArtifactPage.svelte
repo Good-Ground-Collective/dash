@@ -28,7 +28,7 @@
   import StudioStage from '#lib/artifacts-ui/studio/StudioStage.svelte';
   import StudioThreadList from '#lib/artifacts-ui/studio/StudioThreadList.svelte';
 
-  /** One artifact on its own page, with no question around it: the variants of the version the person picked, at the width they picked, in the same sandboxed frames Studio draws, with the comments below and a field for a general note. The newest accepted version shows until another is chosen, and one that arrives while a comment on a frame is being written waits until that is posted or dropped. A comment goes to the agent as it is posted, there being no answer to send. A phone starts on one variant, as two do not fit side by side. Once it is open in the browser, the artifact's “to look at” card is marked as seen, which is an explicit request and not part of loading the page. */
+  /** One artifact on its own page, with no question around it: the variants of the version the person picked, at the width they picked, in the same sandboxed frames Studio draws, with the comments below and a field for a general note. The newest accepted version shows until another is chosen, and one that arrives while a comment on a frame is being written waits until that is posted or dropped, unless the person chooses a version after starting that comment. The comment stays on the version it was started on. A comment goes to the agent as it is posted, there being no answer to send. A phone starts on one variant, as two do not fit side by side. Once it is open in the browser, the artifact's “to look at” card is marked as seen, which is an explicit request and not part of loading the page. */
   let {
     artifact: detail,
     comments: initialComments,
@@ -57,12 +57,16 @@
   let view = $state<StudioViewChoice | null>(null);
   let widthChoice = $state<StudioWidth | null>(null);
   let viewing = $state<number | null>(null);
+  let overridden = $state.raw<readonly unknown[]>([]);
 
   let artifact = $derived(ArtifactLibraryView.asked(detail));
   let agent = $derived(detail.agent ?? 'the agent');
   let firstVariant = $derived(artifact?.variants[0]?.key ?? null);
+  let openComments = $derived([commenting.pending, passages.pending]);
   let writingOn = $derived(
-    commenting.pending?.version ?? passages.pending?.version ?? null,
+    openComments.find(
+      (comment) => comment !== null && !overridden.includes(comment),
+    )?.version ?? null,
   );
   let shownView = $derived(
     view ??
@@ -133,10 +137,7 @@
 
   function chooseVersion(version: number | null): void {
     viewing = version;
-  }
-
-  function followNewest(): void {
-    chooseVersion(writingOn === null ? null : (artifact?.version ?? null));
+    overridden = openComments;
   }
 
   function postComment(body: string): Promise<boolean> {
@@ -220,7 +221,7 @@
         onselect={() => undefined}
         oncomment={() => undefined}
         onchoose={() => undefined}
-        onlatest={followNewest}
+        onlatest={() => chooseVersion(null)}
       />
     </div>
     <section class="comments" aria-label={ArtifactLibraryWording.COMMENTS}>

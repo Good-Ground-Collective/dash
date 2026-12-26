@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   afterAll,
   afterEach,
@@ -17,6 +16,7 @@ import {
   settle,
 } from '#src/summaries/__tests__/support/session-summary-workflows-fixture.ts';
 import { SummaryWorkflowsNotRegisteredError } from '#src/summaries/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const fixture = new SessionSummaryWorkflowsFixture({ timeoutMs: 1000 });

@@ -1,9 +1,9 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export type EventData = z.infer<ReturnType<typeof z.json>>;
 

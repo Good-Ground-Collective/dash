@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -9,6 +8,7 @@ import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-ar
 import { PublishingArtifacts } from '#src/artifacts/services/publishing-artifacts/publishing-artifacts.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ARTIFACT_ID: artifactId, envelope, version } = ArtifactFixtures;
 
