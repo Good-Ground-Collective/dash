@@ -40,7 +40,7 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * its run draws on, and `author_user_id` is who asked for this task of it, which any member of the
  * workspace may do in a follow-up or a retry, or null once their account is deleted. It is deleted
  * with its thread, its owner or its workspace. So deleting the starter's account still deletes the
- * work, with colleagues' messages and follow-ups on it, until #1373.
+ * work, with colleagues' messages and follow-ups on it.
  *
  * A `chat` task is held only while its runner is alive. When the runner exits it becomes
  * `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot.
@@ -57,8 +57,8 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * sign-in.
  *
  * A `chat` task with `mission_objective_id` set is a mission, whose scope and settings are set with
- * it, and each person has at most one unended mission per objective across all their workspaces,
- * because a mission's status and handoff are kept per person and scope. The objective is named by its
+ * it, and each workspace has at most one unended mission per objective, whoever started it,
+ * because a mission's status and handoff are kept per workspace and scope. The objective is named by its
  * tracker node id and is not a foreign key, because objective rows are replaced on every sync.
  * `claude_token_pin_id` is the Claude token the owner chose for the task.
  *
@@ -158,7 +158,7 @@ export const taskTable = pgTable(
     index('task_owner_idx').on(table.ownerUserId),
     index('task_parent_idx').on(table.parentTaskId),
     uniqueIndex('task_open_mission_idx')
-      .on(table.ownerUserId, table.missionObjectiveId)
+      .on(table.workspaceId, table.missionObjectiveId)
       .where(
         sql`${table.missionObjectiveId} is not null and ${table.state} in ('queued', 'running', 'waiting_on_you', 'resumable')`,
       ),
