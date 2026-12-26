@@ -51,14 +51,17 @@ export class StubWaitingMessages {
   edit(props: { entry: StubEntry | undefined; body: string }): StubEditAnswer {
     const change = editBodySchema.safeParse(JSON.parse(props.body || '{}'));
     if (!change.success) return { status: 400, body: { code: 'VALIDATION' } };
+
     const { entry } = props;
     if (entry?.role !== 'owner') {
       return { status: 404, body: { code: 'TASK_MESSAGE_NOT_FOUND' } };
     }
+
     if (this.taken || entry.deliveredAt !== null) {
       this.taken = false;
       return { status: 409, body: { code: 'TASK_MESSAGE_ALREADY_TAKEN' } };
     }
+
     this.patched.push({ seq: entry.seq, ...change.data });
     this.rewrite(entry, change.data.text);
     return { status: 200, body: entry };

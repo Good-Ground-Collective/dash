@@ -67,6 +67,32 @@ describe('HttpTaskChat.transcriptAfter', () => {
   });
 });
 
+describe('HttpTaskChat.line', () => {
+  it('asks for the one line after the one before it and returns it', async () => {
+    const paged = new Paged({
+      pageAt: () => ({ entries: [ChatSamples.entry(3)], nextAfterSeq: 3 }),
+    });
+
+    const line = await paged.client.line({ taskId, seq: 3 });
+
+    expect(paged.asked).toEqual([
+      `https://api.example.test/api/tasks/${taskId}/transcript?afterSeq=2&limit=1`,
+    ]);
+    expect(line).toEqual(ChatSamples.entry(3));
+  });
+
+  it.each([
+    { held: 'no line', entries: [] },
+    { held: 'a later line', entries: [ChatSamples.entry(4)] },
+  ])('returns null when the page holds $held', async ({ entries }) => {
+    const paged = new Paged({
+      pageAt: () => ({ entries, nextAfterSeq: null }),
+    });
+
+    expect(await paged.client.line({ taskId, seq: 3 })).toBeNull();
+  });
+});
+
 describe('HttpTaskChat.send', () => {
   it.each([
     { sendNow: true, posted: true },

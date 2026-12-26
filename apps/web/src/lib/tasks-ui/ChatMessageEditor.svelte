@@ -6,7 +6,8 @@
 
   /**
    * A waiting message as a text box. Enter saves, Ctrl+Enter or Cmd+Enter saves and sends now,
-   * Shift+Enter starts a new line, and Escape leaves the message as it was.
+   * Shift+Enter starts a new line, and Escape leaves the message as it was. With no `onsave` the
+   * text stays in the box and can't be saved.
    */
   let {
     text,
@@ -14,7 +15,8 @@
     oncancel,
   }: {
     text: string;
-    onsave: (text: string, options: { sendNow: boolean }) => Promise<void>;
+    onsave:
+      ((text: string, options: { sendNow: boolean }) => Promise<void>) | null;
     oncancel: () => void;
   } = $props();
 
@@ -23,7 +25,7 @@
   const blank = $derived(draft.trim() === '');
 
   async function save(options: { sendNow: boolean }): Promise<void> {
-    if (blank || saving) return;
+    if (onsave === null || blank || saving) return;
     saving = true;
     await onsave(draft.trim(), options);
     saving = false;
@@ -62,7 +64,7 @@
     <button
       type="button"
       class="auth-button small"
-      disabled={blank || saving}
+      disabled={onsave === null || blank || saving}
       onclick={() => void save({ sendNow: false })}
     >
       {ChatWaitingWording.SAVE}

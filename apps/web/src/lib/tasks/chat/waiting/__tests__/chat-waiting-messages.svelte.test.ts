@@ -77,6 +77,17 @@ describe('TaskChatSvelte delivery', () => {
     ).toEqual([true, false]);
   });
 
+  it('stays delivered when a later read still has the line waiting', async () => {
+    const { chat, backend, stream } = Waiting.chat();
+    backend.stored = [{ ...entry(1, 'owner'), text: 'Read again' }];
+    stream.publish('task.message-delivered', { taskId, threadId, seqs: [1] });
+
+    stream.publish('task.message-edited', { taskId, threadId, seq: 1 });
+
+    await vi.waitFor(() => expect(Waiting.line(chat).text).toBe('Read again'));
+    expect(Waiting.pending(chat)).toBe(false);
+  });
+
   it('reads from the oldest waiting line when the stream opens, to catch a delivery it missed', async () => {
     const { chat, backend, stream } = Waiting.chat();
     backend.stored = [
@@ -98,6 +109,51 @@ describe('TaskChatSvelte.sendWaitingNow', () => {
 
     expect(backend.edited).toEqual([{ seq: 1, text: 'line 1', sendNow: true }]);
     expect(Waiting.pending(chat)).toBe(true);
+  });
+
+  it('sends the stored text, not an older one this chat still shows', async () => {
+    const { chat, backend } = Waiting.chat();
+    backend.stored = [{ ...entry(1, 'owner'), text: 'Newer elsewhere' }];
+
+    await chat.sendWaitingNow(1);
+
+    expect(backend.edited).toEqual([
+      { seq: 1, text: 'Newer elsewhere', sendNow: true },
+    ]);
+    expect(backend.stored[0]?.text).toBe('Newer elsewhere');
+    expect(Waiting.line(chat).text).toBe('Newer elsewhere');
+  });
+
+  it('sends nothing and says nothing when the stored line is already delivered', async () => {
+    const { chat, backend } = Waiting.chat();
+    backend.stored = [
+      { ...entry(1, 'owner'), deliveredAt: '2026-12-05T10:01:00.000Z' },
+    ];
+
+    await chat.sendWaitingNow(1);
+
+    expect(backend.edited).toEqual([]);
+    expect(chat.refusalOf(1)).toBeNull();
+    expect(Waiting.pending(chat)).toBe(false);
+  });
+
+  it('sends nothing when the line is no longer stored', async () => {
+    const { chat, backend } = Waiting.chat();
+    backend.stored = [];
+
+    await chat.sendWaitingNow(1);
+
+    expect(backend.edited).toEqual([]);
+  });
+
+  it('sends nothing and says why when the line can’t be read', async () => {
+    const { chat, backend } = Waiting.chat();
+    backend.failing = true;
+
+    await chat.sendWaitingNow(1);
+
+    expect(backend.edited).toEqual([]);
+    expect(chat.refusalOf(1)).toContain('couldn’t reach Mission Control');
   });
 
   it('says nothing when the agent had already fetched the message', async () => {

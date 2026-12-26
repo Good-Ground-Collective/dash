@@ -8,7 +8,8 @@
   /**
    * What a person said, in its bubble. While it waits for the agent the bubble is dashed, and its
    * author can send it now, by button or Ctrl+Enter on the bubble, or edit it in place. An edit
-   * left open stays open when the message is delivered, so nothing typed is lost.
+   * left open stays open when the message is delivered or the chat ends, so nothing typed is lost;
+   * after the chat ends it can't be saved.
    */
   let {
     text,
@@ -54,8 +55,12 @@
   }
 </script>
 
-{#if editing && changes !== null}
-  <ChatMessageEditor {text} onsave={save} oncancel={() => (editing = false)} />
+{#if editing}
+  <ChatMessageEditor
+    {text}
+    onsave={changes === null ? null : save}
+    oncancel={() => (editing = false)}
+  />
 {:else}
   <div
     class="message"

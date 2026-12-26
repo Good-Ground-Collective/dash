@@ -155,6 +155,24 @@ test('a refused edit keeps the delivered text and says so', async () => {
   await expect(page.getByRole('alert')).toContainText('already has this');
 });
 
+test('an edit left open when the chat ends keeps its text and can’t be saved', async () => {
+  await Chat.say('Draft');
+  await Chat.edit().click();
+  await Chat.editor().fill('Half typed');
+
+  await Chat.control('state?state=done');
+  await expect(page.getByText('This chat has ended.')).toBeVisible();
+
+  await expect(Chat.editor()).toHaveValue('Half typed');
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await Chat.editor().press('Enter');
+  await Chat.editor().press('Control+Enter');
+  await expect(Chat.editor()).toHaveValue('Half typed');
+  expect(await Chat.edits()).toEqual([]);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(Chat.editor()).toHaveCount(0);
+});
+
 test('an edit made in another tab shows here', async () => {
   await Chat.say('Before');
 

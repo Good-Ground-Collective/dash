@@ -3,6 +3,7 @@ import type {
   TaskChatReads,
   TaskChatWrites,
 } from '#lib/api/tasks/http-task-chat.ts';
+import type { TranscriptEntry } from '#lib/api/tasks/task-chat-contracts.ts';
 import { ChatLineStoreSvelte } from '#lib/tasks/chat/chat-line-store.svelte.ts';
 import { TaskChatRefusals } from '#lib/tasks/chat/task-chat-refusals.ts';
 
@@ -52,13 +53,18 @@ export class ChatWaitingMessagesSvelte {
   }
 
   /**
-   * A message the agent has already fetched needs no sending, so that refusal says nothing.
+   * Sends the text as it is stored now, so a newer edit from elsewhere is never overwritten. A
+   * message the agent has already fetched needs no sending, so that refusal says nothing.
    */
   async sendNow(seq: number): Promise<void> {
-    const line = this.lines.at(seq);
-    if (line === null || !ChatLineStoreSvelte.isWaiting(line)) return;
+    const held = this.lines.at(seq);
+    if (held === null || !ChatLineStoreSvelte.isWaiting(held)) return;
     this.refuse(seq, null);
+
     try {
+      const line = await this.readLine(seq);
+      if (line === null || !ChatLineStoreSvelte.isWaiting(line)) return;
+
       await this.change({ seq, text: line.text, sendNow: true });
     } catch (error) {
       if (TaskChatRefusals.isAlreadyTaken({ error })) return;
@@ -72,25 +78,50 @@ export class ChatWaitingMessagesSvelte {
     options: { sendNow?: boolean },
   ): Promise<boolean> {
     this.refuse(seq, null);
+
     try {
       await this.change({ seq, text, sendNow: options.sendNow ?? false });
       return true;
     } catch (error) {
-      this.refuse(seq, TaskChatRefusals.ofChange({ error }));
-      if (!TaskChatRefusals.isAlreadyTaken({ error })) return false;
-      await this.reread(seq);
-      return true;
+      return this.refuseEdit({ seq, error });
     }
   }
 
   /** Reads the line `seq` again. A read that fails leaves it as it was. */
   async reread(seq: number): Promise<void> {
     try {
-      const line = await this.reads.line({ taskId: this.taskId, seq });
-      if (line !== null) this.lines.keep([line]);
+      await this.readLine(seq);
     } catch {
       return;
     }
+  }
+
+  /**
+   * Reads the line `seq` as it is stored and keeps it. Answers the line now held, or `null` when
+   * none is stored.
+   */
+  private async readLine(seq: number): Promise<TranscriptEntry | null> {
+    const stored = await this.reads.line({ taskId: this.taskId, seq });
+    if (stored === null) return null;
+
+    this.lines.keep([stored]);
+    return this.lines.at(seq);
+  }
+
+  /**
+   * Says why an edit was not made. Resolves whether there is nothing left to edit, which is when
+   * the agent already has the message.
+   */
+  private async refuseEdit(props: {
+    seq: number;
+    error: unknown;
+  }): Promise<boolean> {
+    const { seq, error } = props;
+    this.refuse(seq, TaskChatRefusals.ofChange({ error }));
+    if (!TaskChatRefusals.isAlreadyTaken({ error })) return false;
+
+    await this.reread(seq);
+    return true;
   }
 
   private async change(props: {

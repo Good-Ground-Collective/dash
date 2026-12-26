@@ -28,6 +28,7 @@
     waiting?: boolean;
     /** What the reader can do with their own line while it waits, `null` when nothing. */
     changes?: WaitingMessageChanges | null;
+    /** Why the reader's last change to this waiting line was not made, or `null`. */
     refusal?: string | null;
   } = $props();
 </script>
