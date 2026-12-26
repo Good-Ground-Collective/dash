@@ -5,6 +5,8 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import {
   chatMessageBodySchema,
+  chatMessageEditBodySchema,
+  chatMessageParamsSchema,
   chatTaskViewSchema,
   transcriptEntryViewSchema,
   transcriptPageSchema,
@@ -31,7 +33,15 @@ const taskChatRoutesPropsSchema = z.object({
 });
 
 /**
- * For the chats of the signed-in person's active workspace, whoever started them: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, and interrupt it. A task of another workspace answers 404, a person with no active workspace gets 409, and a message or interrupt for a chat that ended answers 409, as does a message from someone else after the starter left the workspace. Interrupting a chat one started works from any workspace and with none, so a person can always stop their own work. A message naming more than 4 images, or one not uploaded for the chat, answers 422.
+ * For the chats of the signed-in person's active workspace, whoever started them: read a chat with
+ * the questions its agent is waiting on, read its transcript a page at a time, say something in it,
+ * edit a message of one's own that its bench has not fetched, and interrupt it. A task of another
+ * workspace answers 404, a person with no active workspace gets 409, and a message, edit or
+ * interrupt for a chat that ended answers 409, as does a message or edit from someone else after
+ * the starter left the workspace, and an edit of a message the bench has fetched. An edit of a line
+ * that is not the person's own message answers 404. Interrupting a chat one started works from any
+ * workspace and with none, so a person can always stop their own work. A message naming more than
+ * 4 images, or one not uploaded for the chat, answers 422.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
@@ -123,6 +133,26 @@ export class TaskChatRoutes {
           ...request.body,
         });
         return reply.code(201).send(TaskPresenter.transcriptEntry(entry));
+      },
+    );
+
+    app.patch(
+      '/api/tasks/:taskId/messages/:seq',
+      {
+        config: RouteWrites.browser(),
+        schema: {
+          params: chatMessageParamsSchema,
+          body: chatMessageEditBodySchema,
+          response: { 200: transcriptEntryViewSchema },
+        },
+      },
+      async (request) => {
+        const entry = await this.chats.edit({
+          ...(await this.member.of(request)),
+          ...request.params,
+          ...request.body,
+        });
+        return TaskPresenter.transcriptEntry(entry);
       },
     );
 
