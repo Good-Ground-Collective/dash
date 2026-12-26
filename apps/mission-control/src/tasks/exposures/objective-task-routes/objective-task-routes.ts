@@ -19,7 +19,7 @@ const objectiveTaskRoutesPropsSchema = z.object({
   factsLookup: z.custom<TaskViewFactsLookup>(),
 });
 
-/** `GET /objectives/:id/tasks`: the signed-in person's research threads linked to an initiative or epic, newest first, each with its latest task. Another person's threads never appear. */
+/** `GET /objectives/:id/tasks`: the signed-in person's research threads in their active workspace linked to an initiative or epic, newest first, each with its latest task. Another person's threads never appear. */
 export class ObjectiveTaskRoutes {
   private readonly threads: OwnedTaskThreads;
   private readonly member: TaskMember;
@@ -45,13 +45,11 @@ export class ObjectiveTaskRoutes {
         },
       },
       async (request) => {
-        const { ownerUserId, workspaceId } = await this.member.of(request);
         const listed = await this.threads.listForObjective({
-          ownerUserId,
+          ...(await this.member.of(request)),
           objectiveId: request.params.id,
         });
         const facts = await this.factsLookup.of({
-          workspaceId,
           tasks: listed.map((item) => item.latestTask),
         });
         return {

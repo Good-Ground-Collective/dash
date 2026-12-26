@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The queries the sweep uses to find tasks whose bench went quiet, and how it ends them. */
 export class SweepCases {
@@ -138,7 +139,7 @@ export class SweepCases {
       });
 
       const cancelled = await world().tasks.cancelQueued({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         taskId: queued.id,
         now: TaskFixtures.after(10),
       });
@@ -148,19 +149,19 @@ export class SweepCases {
       });
       expect(
         await world().tasks.cancelQueued({
-          ownerUserId: taskIds.ada,
+          workspaceId: foundingWorkspaceId,
           taskId: held.id,
           now: TaskFixtures.after(11),
         }),
       ).toBe(null);
 
       await world().tasks.requestCancel({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         taskId: held.id,
         now: TaskFixtures.after(20),
       });
       const again = await world().tasks.requestCancel({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         taskId: held.id,
         now: TaskFixtures.after(30),
       });
@@ -170,7 +171,7 @@ export class SweepCases {
       });
       expect(
         await world().tasks.requestCancel({
-          ownerUserId: taskIds.ada,
+          workspaceId: foundingWorkspaceId,
           taskId: queued.id,
           now: TaskFixtures.after(40),
         }),
@@ -179,31 +180,44 @@ export class SweepCases {
   }
 
   private static cancelsOnlyOwnTasks(world: () => TaskWorld): void {
-    it('leaves a task alone when another person asks to cancel it, and cancels it for its owner', async () => {
+    it('leaves a task alone when another workspace asks to cancel it, and cancels it for its own', async () => {
       const queued = await TaskQueueing.queue(world());
       const held = await TaskQueueing.claimed(world(), {
         now: TaskFixtures.after(0),
       });
-      const asGrace = {
-        ownerUserId: taskIds.grace,
+      const elsewhere = {
+        workspaceId: taskIds.otherWorkspace,
         now: TaskFixtures.after(5),
       };
 
       expect(
-        await world().tasks.cancelQueued({ ...asGrace, taskId: queued.id }),
+        await world().tasks.cancelQueued({ ...elsewhere, taskId: queued.id }),
       ).toBeNull();
       expect(
-        await world().tasks.requestCancel({ ...asGrace, taskId: held.id }),
+        await world().tasks.requestCancel({ ...elsewhere, taskId: held.id }),
       ).toBeNull();
-      expect(await world().tasks.find(taskIds.ada, queued.id)).toEqual(queued);
-      expect(await world().tasks.find(taskIds.ada, held.id)).toEqual(held);
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: queued.id,
+        }),
+      ).toEqual(queued);
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: held.id,
+        }),
+      ).toEqual(held);
 
-      const asAda = { ownerUserId: taskIds.ada, now: TaskFixtures.after(6) };
+      const own = {
+        workspaceId: foundingWorkspaceId,
+        now: TaskFixtures.after(6),
+      };
       expect(
-        await world().tasks.cancelQueued({ ...asAda, taskId: queued.id }),
+        await world().tasks.cancelQueued({ ...own, taskId: queued.id }),
       ).toMatchObject({ state: 'cancelled' });
       expect(
-        await world().tasks.requestCancel({ ...asAda, taskId: held.id }),
+        await world().tasks.requestCancel({ ...own, taskId: held.id }),
       ).toMatchObject({ cancelRequestedAt: TaskFixtures.after(6) });
     });
   }
@@ -231,7 +245,12 @@ export class SweepCases {
       });
 
       expect(spared).toBeNull();
-      expect(await world().tasks.find(taskIds.ada, task.id)).toMatchObject({
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+        }),
+      ).toMatchObject({
         state: 'running',
         leaseExpiresAt: TaskFixtures.after(241),
       });
@@ -281,7 +300,12 @@ export class SweepCases {
       });
 
       expect(spared).toBeNull();
-      expect(await world().tasks.find(taskIds.ada, task.id)).toMatchObject({
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+        }),
+      ).toMatchObject({
         state: 'running',
       });
     });

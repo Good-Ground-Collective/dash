@@ -203,6 +203,6 @@ describe('the artifact routes across workspaces', () => {
       statusCode: 200,
       body: { status: 'resolved' },
     });
-    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(4);
+    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(2);
   });
 });

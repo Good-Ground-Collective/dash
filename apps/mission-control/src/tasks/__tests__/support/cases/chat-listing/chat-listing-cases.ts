@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What a bench is told of its chats: every one that has not ended. */
 export class ChatListingCases {
@@ -41,7 +42,7 @@ export class ChatListingCases {
         queuedAt: TaskFixtures.after(6),
       });
       await world().tasks.cancelQueued({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         taskId: cancelled.id,
         now: TaskFixtures.after(7),
       });

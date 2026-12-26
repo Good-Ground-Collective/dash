@@ -81,7 +81,7 @@ describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
     await severities.read({ held: high });
     const value = { ...sevOne, ...high, priority: 'P2' } as const;
 
-    expect(await stored.repository().setValue(value)).toBe(false);
+    expect(await stored.repository().setValue(value)).toBeNull();
 
     expect(
       await stored.repository().overridesOf({ connectionId: jiraSiteId }),
@@ -102,7 +102,7 @@ describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
       .repository()
       .setValue({ ...sevOne, fieldId: impact.id, priority: 'P2' });
 
-    expect(changed).toBe(true);
+    expect(changed).toEqual({ workspaceId: foundingWorkspaceId });
     expect(await severities.priorities()).toEqual([null, null, null, null]);
   });
 });

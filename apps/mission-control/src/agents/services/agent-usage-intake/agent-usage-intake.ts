@@ -47,7 +47,10 @@ export class PublishingAgentUsageIntake implements AgentUsageIntake {
     for (const totals of changed) {
       this.liveEvents.publish({
         type: 'agent.session.usage.updated',
-        audience: { kind: 'workspace' },
+        audience: {
+          kind: 'workspace',
+          workspaceId: props.caller.workspaceId,
+        },
         data: z.json().parse(totals),
       });
     }

@@ -35,6 +35,9 @@ const inMemoryTasksPropsSchema = z.object({
     (value) => value instanceof Map,
   ),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
+  benchWorkspaceOf: z.custom<(benchId: string) => string | null>(
+    (value) => value instanceof Function,
+  ),
   benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
   claudeTokens: z.custom<Pick<TaskClaudeTokens, 'choose'>>(),
   benchSlots: z.custom<BenchSlotRepository>(),
@@ -45,7 +48,7 @@ const inMemoryTasksPropsSchema = z.object({
 export class InMemoryTasks implements TaskRepository {
   private readonly stored: Map<string, Task>;
   private readonly threads: Map<string, ResearchThread>;
-  private readonly benchOwners: Map<string, string>;
+  private readonly benchWorkspaceOf: (benchId: string) => string | null;
   private readonly limits: InMemoryTaskLimits;
   private readonly claudeTokens: Pick<TaskClaudeTokens, 'choose'>;
   private readonly benchSlots: BenchSlotRepository;
@@ -55,7 +58,7 @@ export class InMemoryTasks implements TaskRepository {
     const parsed = inMemoryTasksPropsSchema.parse(props);
     this.stored = parsed.stored;
     this.threads = parsed.threads;
-    this.benchOwners = parsed.benchOwners;
+    this.benchWorkspaceOf = parsed.benchWorkspaceOf;
     this.claudeTokens = parsed.claudeTokens;
     this.benchSlots = parsed.benchSlots;
     this.messages = parsed.messages;
@@ -66,12 +69,12 @@ export class InMemoryTasks implements TaskRepository {
   }
 
   async insert(task: NewTask): Promise<Task> {
-    if (this.threads.get(task.threadId)?.ownerUserId !== task.ownerUserId) {
+    if (this.threads.get(task.threadId)?.workspaceId !== task.workspaceId) {
       throw new TaskOwnershipError({ subject: 'thread' });
     }
     if (
       task.benchId !== null &&
-      this.benchOwners.get(task.benchId) !== task.ownerUserId
+      this.benchWorkspaceOf(task.benchId) !== task.workspaceId
     ) {
       throw new TaskOwnershipError({ subject: 'bench' });
     }
@@ -88,9 +91,24 @@ export class InMemoryTasks implements TaskRepository {
     return structuredClone(created);
   }
 
-  async find(ownerUserId: string, taskId: string): Promise<Task | null> {
-    const found = this.stored.get(taskId);
-    return found?.ownerUserId === ownerUserId ? structuredClone(found) : null;
+  async find(props: {
+    workspaceId: string;
+    taskId: string;
+  }): Promise<Task | null> {
+    const found = this.stored.get(props.taskId);
+    return found?.workspaceId === props.workspaceId
+      ? structuredClone(found)
+      : null;
+  }
+
+  async findStartedBy(props: {
+    ownerUserId: string;
+    taskId: string;
+  }): Promise<Task | null> {
+    const found = this.stored.get(props.taskId);
+    return found?.ownerUserId === props.ownerUserId
+      ? structuredClone(found)
+      : null;
   }
 
   async listForThread(threadId: string): Promise<Task[]> {
@@ -129,9 +147,10 @@ export class InMemoryTasks implements TaskRepository {
     limit: number,
     options: TaskOfferOptions = {},
   ): Promise<Task[]> {
+    const benchWorkspaceId = this.benchWorkspaceOf(benchId);
+    const claim = { benchId, benchWorkspaceId, ...options };
     return this.select(
-      (task) =>
-        TaskLeases.isClaimableBy(task, { benchId, ...options }, this.messages),
+      (task) => TaskLeases.isClaimableBy(task, claim, this.messages),
       'queuedAt',
     ).slice(0, limit);
   }
@@ -145,9 +164,11 @@ export class InMemoryTasks implements TaskRepository {
 
   async claim(props: TaskClaimProps): Promise<TaskClaimResult> {
     const found = this.stored.get(props.taskId);
+    const benchWorkspaceId = this.benchWorkspaceOf(props.benchId);
+    const claim = { ...props, benchWorkspaceId };
     if (
       found === undefined ||
-      !TaskLeases.isClaimableBy(found, props, this.messages)
+      !TaskLeases.isClaimableBy(found, claim, this.messages)
     ) {
       return { kind: 'unavailable' };
     }
@@ -220,7 +241,7 @@ export class InMemoryTasks implements TaskRepository {
 
   async requestCancel(props: TaskCancelProps): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
-    if (found?.ownerUserId !== props.ownerUserId || !TaskLeases.isHeld(found)) {
+    if (found?.workspaceId !== props.workspaceId || !TaskLeases.isHeld(found)) {
       return null;
     }
     found.cancelRequestedAt ??= props.now;
@@ -230,7 +251,7 @@ export class InMemoryTasks implements TaskRepository {
   async cancelQueued(props: TaskCancelProps): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
     if (
-      found?.ownerUserId !== props.ownerUserId ||
+      found?.workspaceId !== props.workspaceId ||
       !TaskLeases.isUnheldAndOpen(found)
     ) {
       return null;

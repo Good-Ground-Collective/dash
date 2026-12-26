@@ -5,16 +5,12 @@ import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.t
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type {
   MissionRunControlRepository,
-  OpenMission,
+  MissionControlProps,
   ServedMissionRunControl,
 } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const inMemoryMissionRunControlsPropsSchema = z.object({
   stored: z.custom<Map<string, Task>>((value) => value instanceof Map),
-  benchWorkspaces: z
-    .custom<Map<string, string>>((value) => value instanceof Map)
-    .describe('The benches outside the founding workspace.'),
 });
 
 /**
@@ -23,12 +19,9 @@ const inMemoryMissionRunControlsPropsSchema = z.object({
  */
 export class InMemoryMissionRunControls implements MissionRunControlRepository {
   private readonly stored: Map<string, Task>;
-  private readonly benchWorkspaces: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryMissionRunControlsPropsSchema>) {
-    const parsed = inMemoryMissionRunControlsPropsSchema.parse(props);
-    this.stored = parsed.stored;
-    this.benchWorkspaces = parsed.benchWorkspaces;
+    this.stored = inMemoryMissionRunControlsPropsSchema.parse(props).stored;
   }
 
   async openForObjective(props: {
@@ -44,24 +37,18 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
     return found === undefined ? null : structuredClone(found);
   }
 
-  async allOpen(): Promise<OpenMission[]> {
+  async allOpen(): Promise<Task[]> {
     return [...this.stored.values()]
       .filter(
         (task) =>
           task.mission !== null && InMemoryMissionRunControls.isOpen(task),
       )
       .sort((left, right) => left.queuedAt.getTime() - right.queuedAt.getTime())
-      .map((task) => ({
-        task: structuredClone(task),
-        workspaceId:
-          task.benchId === null
-            ? null
-            : (this.benchWorkspaces.get(task.benchId) ?? foundingWorkspaceId),
-      }));
+      .map((task) => structuredClone(task));
   }
 
-  async pause(props: { taskId: string; now: Date }): Promise<Task | null> {
-    return this.write(props.taskId, (task) => {
+  async pause(props: MissionControlProps): Promise<Task | null> {
+    return this.writeInWorkspace(props, (task) => {
       if (task.stopRequestedAt !== null) {
         return false;
       }
@@ -76,8 +63,8 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
     });
   }
 
-  async resume(props: { taskId: string; now: Date }): Promise<Task | null> {
-    return this.write(props.taskId, (task) => {
+  async resume(props: MissionControlProps): Promise<Task | null> {
+    return this.writeInWorkspace(props, (task) => {
       if (task.stopRequestedAt !== null) {
         return false;
       }
@@ -91,11 +78,8 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
     });
   }
 
-  async requestStop(props: {
-    taskId: string;
-    now: Date;
-  }): Promise<Task | null> {
-    return this.write(props.taskId, (task) => {
+  async requestStop(props: MissionControlProps): Promise<Task | null> {
+    return this.writeInWorkspace(props, (task) => {
       task.stopRequestedAt ??= props.now;
       task.pauseRequestedAt = null;
       task.resumeRequestedAt = null;
@@ -117,6 +101,15 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
       return control !== null;
     });
     return task === null || control === null ? null : { control, task };
+  }
+
+  private writeInWorkspace(
+    props: MissionControlProps,
+    change: (task: Task) => boolean,
+  ): Task | null {
+    return this.stored.get(props.taskId)?.workspaceId === props.workspaceId
+      ? this.write(props.taskId, change)
+      : null;
   }
 
   private write(taskId: string, change: (task: Task) => boolean): Task | null {

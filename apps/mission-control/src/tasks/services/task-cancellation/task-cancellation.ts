@@ -12,7 +12,7 @@ const storedTaskCancellationPropsSchema = z.object({
 });
 
 export interface TaskCancellation {
-  /** Cancels the person's `queued` task or `resumable` chat at once, or asks a held task to stop. Rejects with `TaskNotFoundError` for a task that is not theirs and with `TaskAlreadyEndedError` for one that ended. */
+  /** Cancels the person's `queued` task or `resumable` chat at once, or asks a held task to stop. It needs no workspace, so a person can always stop their own work. Rejects with `TaskNotFoundError` for a task that is not theirs and with `TaskAlreadyEndedError` for one that ended. */
   cancel(props: { ownerUserId: string; taskId: string }): Promise<Task>;
 }
 
@@ -27,13 +27,13 @@ export class StoredTaskCancellation implements TaskCancellation {
   }
 
   async cancel(props: { ownerUserId: string; taskId: string }): Promise<Task> {
-    const task = await this.tasks.find(props.ownerUserId, props.taskId);
+    const task = await this.tasks.findStartedBy(props);
     if (task === null) {
       throw new TaskNotFoundError({ taskId: props.taskId });
     }
 
     const now = new Date();
-    const request = { ownerUserId: props.ownerUserId, taskId: task.id, now };
+    const request = { workspaceId: task.workspaceId, taskId: task.id, now };
     const cancelled = unheldTaskStates.some((state) => state === task.state)
       ? await this.tasks.cancelQueued(request)
       : null;

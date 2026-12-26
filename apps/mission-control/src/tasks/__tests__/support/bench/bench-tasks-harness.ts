@@ -242,7 +242,10 @@ export class BenchTasksHarness {
   }
 
   async stored(taskId: string): Promise<Task> {
-    const task = await this.world.tasks.find(this.ownerUserId, taskId);
+    const task = await this.world.tasks.find({
+      workspaceId: foundingWorkspaceId,
+      taskId: taskId,
+    });
     if (task === null) {
       throw new TypeError(`No task ${taskId} is stored`);
     }

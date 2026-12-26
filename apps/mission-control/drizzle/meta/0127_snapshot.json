@@ -1,5 +1,5 @@
 {
-  "id": "73b19934-d4b4-4717-8684-a644ef6df3c4",
+  "id": "90f4b6cc-ae78-447f-8d17-f6b41fc87267",
   "prevId": "2807512b-f8a2-4202-85fb-871947ae4c20",
   "version": "7",
   "dialect": "postgresql",
@@ -1252,12 +1252,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "reported_by": {
           "name": "reported_by",
           "type": "uuid",
@@ -1443,33 +1437,6 @@
         }
       },
       "indexes": {
-        "needs_you_item_workspace_kind_resolved_idx": {
-          "name": "needs_you_item_workspace_kind_resolved_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "resolved_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "needs_you_item_open_idx": {
           "name": "needs_you_item_open_idx",
           "columns": [
@@ -1574,12 +1541,6 @@
           "name": "needs_you_item_open_mention_idx",
           "columns": [
             {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "owner_user_id",
               "isExpression": false,
               "asc": true,
@@ -1621,19 +1582,6 @@
         }
       },
       "foreignKeys": {
-        "needs_you_item_workspace_id_workspace_id_fk": {
-          "name": "needs_you_item_workspace_id_workspace_id_fk",
-          "tableFrom": "needs_you_item",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "needs_you_item_owner_user_id_user_id_fk": {
           "name": "needs_you_item_owner_user_id_user_id_fk",
           "tableFrom": "needs_you_item",
@@ -1647,32 +1595,28 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "needs_you_item_connection_workspace_fk": {
-          "name": "needs_you_item_connection_workspace_fk",
+        "needs_you_item_connection_id_connection_id_fk": {
+          "name": "needs_you_item_connection_id_connection_id_fk",
           "tableFrom": "needs_you_item",
           "tableTo": "connection",
           "columnsFrom": [
-            "connection_id",
-            "workspace_id"
+            "connection_id"
           ],
           "columnsTo": [
-            "id",
-            "workspace_id"
+            "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "needs_you_item_artifact_workspace_fk": {
-          "name": "needs_you_item_artifact_workspace_fk",
+        "needs_you_item_artifact_id_artifact_id_fk": {
+          "name": "needs_you_item_artifact_id_artifact_id_fk",
           "tableFrom": "needs_you_item",
           "tableTo": "artifact",
           "columnsFrom": [
-            "artifact_id",
-            "workspace_id"
+            "artifact_id"
           ],
           "columnsTo": [
-            "id",
-            "workspace_id"
+            "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -1688,7 +1632,7 @@
         },
         "needs_you_item_subject_check": {
           "name": "needs_you_item_subject_check",
-          "value": "\"needs_you_item\".\"workspace_id\" is not null and ((\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'major_break' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"break_repository\" is not null and \"needs_you_item\".\"break_workflow\" is not null and \"needs_you_item\".\"break_branch\" is not null and \"needs_you_item\".\"break_run_number\" is not null and \"needs_you_item\".\"break_run_url\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'mention' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"mention_provider\" is not null and \"needs_you_item\".\"mention_external_id\" is not null and \"needs_you_item\".\"mention_author\" is not null and \"needs_you_item\".\"mention_excerpt\" is not null and \"needs_you_item\".\"mention_url\" is not null and \"needs_you_item\".\"mention_subject\" is not null and \"needs_you_item\".\"mention_urgency\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'artifact_to_look_at' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"artifact_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null))"
+          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'major_break' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"break_repository\" is not null and \"needs_you_item\".\"break_workflow\" is not null and \"needs_you_item\".\"break_branch\" is not null and \"needs_you_item\".\"break_run_number\" is not null and \"needs_you_item\".\"break_run_url\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'mention' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"mention_provider\" is not null and \"needs_you_item\".\"mention_external_id\" is not null and \"needs_you_item\".\"mention_author\" is not null and \"needs_you_item\".\"mention_excerpt\" is not null and \"needs_you_item\".\"mention_url\" is not null and \"needs_you_item\".\"mention_subject\" is not null and \"needs_you_item\".\"mention_urgency\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"artifact_id\" is null) or (\"needs_you_item\".\"kind\" = 'artifact_to_look_at' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"artifact_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -2418,16 +2362,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "artifact_id_workspace_id_unique": {
-          "name": "artifact_id_workspace_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "workspace_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "artifact_kind_check": {
@@ -11056,6 +10991,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "owner_user_id": {
           "name": "owner_user_id",
           "type": "uuid",
@@ -11142,6 +11083,27 @@
           "method": "btree",
           "with": {}
         },
+        "research_thread_workspace_updated_idx": {
+          "name": "research_thread_workspace_updated_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "research_thread_scope_idx": {
           "name": "research_thread_scope_idx",
           "columns": [
@@ -11165,6 +11127,19 @@
         }
       },
       "foreignKeys": {
+        "research_thread_workspace_id_workspace_id_fk": {
+          "name": "research_thread_workspace_id_workspace_id_fk",
+          "tableFrom": "research_thread",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "research_thread_owner_user_id_user_id_fk": {
           "name": "research_thread_owner_user_id_user_id_fk",
           "tableFrom": "research_thread",
@@ -11180,7 +11155,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "research_thread_id_workspace_id_unique": {
+          "name": "research_thread_id_workspace_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "workspace_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "research_thread_status_check": {
@@ -11718,6 +11702,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "thread_id": {
           "name": "thread_id",
           "type": "uuid",
@@ -11988,6 +11978,27 @@
         }
       },
       "indexes": {
+        "task_workspace_queued_idx": {
+          "name": "task_workspace_queued_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "queued_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "task_claim_idx": {
           "name": "task_claim_idx",
           "columns": [
@@ -12105,12 +12116,12 @@
         }
       },
       "foreignKeys": {
-        "task_thread_id_research_thread_id_fk": {
-          "name": "task_thread_id_research_thread_id_fk",
+        "task_workspace_id_workspace_id_fk": {
+          "name": "task_workspace_id_workspace_id_fk",
           "tableFrom": "task",
-          "tableTo": "research_thread",
+          "tableTo": "workspace",
           "columnsFrom": [
-            "thread_id"
+            "workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -12194,6 +12205,21 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "task_thread_workspace_fk": {
+          "name": "task_thread_workspace_fk",
+          "tableFrom": "task",
+          "tableTo": "research_thread",
+          "columnsFrom": [
+            "thread_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

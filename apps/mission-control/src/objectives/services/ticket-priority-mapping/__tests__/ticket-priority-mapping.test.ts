@@ -14,6 +14,7 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { SeverityReads } from '#src/objectives/services/ticket-priority-mapping/__tests__/support/severity-reads.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('StoredTicketPriorityMapping on a Jira read', () => {
   it('maps each value by its own space’s choice, and the rest by the default rule', async () => {
@@ -179,7 +180,10 @@ describe('StoredTicketPriorityMapping on a personal GitHub account’s read', ()
 
     await github.sync();
 
-    expect([chosen, overridden]).toEqual([true, true]);
+    expect([chosen, overridden]).toEqual([
+      { workspaceId: foundingWorkspaceId },
+      { workspaceId: foundingWorkspaceId },
+    ]);
     expect(
       github
         .stored()

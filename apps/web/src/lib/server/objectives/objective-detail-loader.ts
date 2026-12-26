@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type {
   EpicObjective,
   InitiativeObjective,
+  Objectives,
 } from '#lib/api/objectives-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
@@ -59,6 +60,8 @@ export type ObjectiveDetailState =
       objective: InitiativeObjective | EpicObjective;
       /** Whether the last read of the objective's connection hit a cap, so lists are partial. */
       truncated: boolean;
+      /** The connection the objective was read from, with when and how it last synced. */
+      connection: Objectives['connections'][number] | null;
     }
   | { status: 'failed' };
 
@@ -154,12 +157,11 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const { initiatives } = read.objectives;
     const objective = ObjectiveDetail.find({ initiatives, id });
     if (objective === null) error(404, notAnObjective);
-    const truncated = ObjectiveConnections.truncatedRead({
-      connections: read.objectives.connections,
-      objective,
-    });
+    const from = { connections: read.objectives.connections, objective };
+    const truncated = ObjectiveConnections.truncatedRead(from);
+    const connection = ObjectiveConnections.of(from);
     return {
-      detail: { status: 'loaded', objective, truncated },
+      detail: { status: 'loaded', objective, truncated, connection },
       ...ShownObjectiveMission.on({ objective, initiatives, mission }),
       missionChat,
       missionStart,

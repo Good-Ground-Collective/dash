@@ -11,17 +11,15 @@ import {
 } from '#src/artifacts/errors.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const publishingArtifactCommentingPropsSchema = z.object({
   comments: z.custom<ArtifactComments>(),
   liveEvents: z.custom<LiveEvents>(),
-  workspaces: z.custom<Pick<WorkspaceRepository, 'memberIds'>>(),
 });
 
 /** What a member of a workspace does with comments on the workspace's artifacts. Each method rejects with `ArtifactCommentNotFoundError` for an artifact of another workspace, or a comment that is not on the artifact. `post` also rejects with `ArtifactTextAnchorNotAllowedError` for a text anchor on a version that is not a `document`. */
 export interface ArtifactCommenting {
-  /** Stores a new `open` comment by `userId`, waiting for delivery to the agent, and tells every member of the workspace that the comments changed. */
+  /** Stores a new `open` comment by `userId`, waiting for delivery to the agent, and tells the workspace that the comments changed. */
   post(props: {
     userId: string;
     workspaceId: string;
@@ -33,7 +31,7 @@ export interface ArtifactCommenting {
     workspaceId: string;
     artifactId: string;
   }): Promise<ArtifactCommentRecord[]>;
-  /** Resolves a comment, telling every member of the workspace that the comments changed unless it was already resolved. */
+  /** Resolves a comment, telling the workspace that the comments changed unless it was already resolved. */
   resolve(props: {
     workspaceId: string;
     artifactId: string;
@@ -44,13 +42,11 @@ export interface ArtifactCommenting {
 export class PublishingArtifactCommenting implements ArtifactCommenting {
   private readonly comments: ArtifactComments;
   private readonly liveEvents: LiveEvents;
-  private readonly workspaces: Pick<WorkspaceRepository, 'memberIds'>;
 
   constructor(props: z.input<typeof publishingArtifactCommentingPropsSchema>) {
     const parsed = publishingArtifactCommentingPropsSchema.parse(props);
     this.comments = parsed.comments;
     this.liveEvents = parsed.liveEvents;
-    this.workspaces = parsed.workspaces;
   }
 
   async post(props: {
@@ -60,8 +56,6 @@ export class PublishingArtifactCommenting implements ArtifactCommenting {
     request: ArtifactCommentRequest;
   }): Promise<ArtifactCommentRecord> {
     const { request, workspaceId, artifactId } = props;
-    const memberIds = await this.workspaces.memberIds({ workspaceId });
-
     const result = await this.comments.post({
       id: randomUUID(),
       workspaceId,
@@ -80,7 +74,9 @@ export class PublishingArtifactCommenting implements ArtifactCommenting {
       throw new ArtifactTextAnchorNotAllowedError();
     }
 
-    this.announce({ memberIds, artifactId });
+    this.liveEvents.publish(
+      ArtifactCommentEvents.changed({ workspaceId, artifactId }),
+    );
     return result.comment;
   }
 
@@ -100,33 +96,19 @@ export class PublishingArtifactCommenting implements ArtifactCommenting {
     artifactId: string;
     commentId: string;
   }): Promise<ArtifactCommentRecord> {
-    const memberIds = await this.workspaces.memberIds({
-      workspaceId: props.workspaceId,
-    });
-
     const result = await this.comments.resolve(props);
     if (result.outcome === 'notFound') {
       throw new ArtifactCommentNotFoundError();
     }
 
     if (result.outcome === 'resolved') {
-      this.announce({ memberIds, artifactId: props.artifactId });
-    }
-    return result.comment;
-  }
-
-  /** Takes the members as they were read before the write, so that failing to read them never turns a stored comment into an error the person would retry. */
-  private announce(props: {
-    memberIds: readonly string[];
-    artifactId: string;
-  }): void {
-    for (const userId of props.memberIds) {
       this.liveEvents.publish(
         ArtifactCommentEvents.changed({
-          userId,
+          workspaceId: props.workspaceId,
           artifactId: props.artifactId,
         }),
       );
     }
+    return result.comment;
   }
 }

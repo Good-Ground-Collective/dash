@@ -40,7 +40,10 @@ export class AgentTaskCases {
         .database.orm.delete(agentProfileTable)
         .where(eq(agentProfileTable.id, agent.id));
       await expect(
-        database().tasks.find(taskIds.ada, task.id),
+        database().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+        }),
       ).resolves.toMatchObject({ agentId: null });
     });
   }

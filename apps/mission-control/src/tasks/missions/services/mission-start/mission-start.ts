@@ -53,7 +53,7 @@ export interface MissionStart {
    * `AgentProfileNotFoundError`, `TaskBenchNotAssignedError`, `MissionBenchCannotChatError`,
    * `MissionClaudeTokenNotLentError`, `MissionTooLargeError`, `MissionScopeUnknownError`, as
    * `TaskRouting.route` does for the bench, and with `MissionAlreadyRunningError` while the person
-   * has an unended mission on the objective.
+   * has an unended mission on the objective in any workspace.
    */
   start(request: MissionStartRequest): Promise<StartedMission>;
 }
@@ -152,9 +152,10 @@ export class StoredMissionStart implements MissionStart {
     now: Date;
   }): NewMission {
     const { request, objective, mission, route, now } = props;
-    const { ownerUserId, claudeTokenId } = request;
+    const { ownerUserId, workspaceId, claudeTokenId } = request;
     return {
       thread: {
+        workspaceId,
         ownerUserId,
         title: MissionPrompt.title(mission),
         scopeKind: objective.scopeKind,
@@ -163,6 +164,7 @@ export class StoredMissionStart implements MissionStart {
         repository: objective.repository,
       },
       task: {
+        workspaceId,
         parentTaskId: null,
         origin: 'new',
         ownerUserId,

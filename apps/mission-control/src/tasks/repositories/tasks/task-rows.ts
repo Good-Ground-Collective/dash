@@ -12,6 +12,7 @@ export class TaskRows {
   static task(row: TaskRow): Task {
     return {
       id: row.id,
+      workspaceId: row.workspaceId,
       threadId: row.threadId,
       parentTaskId: row.parentTaskId,
       origin: row.origin,
@@ -58,6 +59,7 @@ export class TaskRows {
 
   static values(task: NewTask): typeof taskTable.$inferInsert {
     return {
+      workspaceId: task.workspaceId,
       threadId: task.threadId,
       parentTaskId: task.parentTaskId,
       origin: task.origin,

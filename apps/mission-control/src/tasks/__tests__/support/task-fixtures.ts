@@ -1,4 +1,5 @@
 import type { NewResearchThread, NewTask } from '#src/tasks/contracts/task.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 /** The people and benches in the task tests: Ada owns two benches, and Grace owns one. */
@@ -8,7 +9,7 @@ export const taskIds = {
   deskBench: '00000000-0000-4000-8000-0000000000f1',
   spareBench: '00000000-0000-4000-8000-0000000000f2',
   graceBench: '00000000-0000-4000-8000-0000000000f3',
-  graceWorkspace: otherWorkspaceId,
+  otherWorkspace: otherWorkspaceId,
 } as const;
 
 /** Whose each bench is, as the bench's service account records. */
@@ -30,6 +31,7 @@ export class TaskFixtures {
 
   static thread(changes: Partial<NewResearchThread> = {}): NewResearchThread {
     return {
+      workspaceId: foundingWorkspaceId,
       ownerUserId: taskIds.ada,
       title: 'Which queue suits a long run?',
       scopeKind: null,
@@ -42,6 +44,7 @@ export class TaskFixtures {
 
   static task(threadId: string, changes: Partial<NewTask> = {}): NewTask {
     return {
+      workspaceId: foundingWorkspaceId,
       threadId,
       parentTaskId: null,
       origin: 'new',

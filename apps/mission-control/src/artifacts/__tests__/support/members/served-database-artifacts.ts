@@ -156,7 +156,6 @@ export class ServedDatabaseArtifacts {
           commenting: new PublishingArtifactCommenting({
             comments: database.comments,
             liveEvents,
-            workspaces: accounts.workspaces,
           }),
           identity: accounts.auth.identity,
           workspaces: accounts.workspaces,

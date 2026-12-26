@@ -31,10 +31,10 @@ export class ThreadedTaskAnnouncements implements TaskAnnouncements {
 
   async announce(props: { task: Task; now: Date }): Promise<void> {
     await this.threads.touch({ threadId: props.task.threadId, now: props.now });
-    const thread = await this.threads.find(
-      props.task.ownerUserId,
-      props.task.threadId,
-    );
+    const thread = await this.threads.find({
+      workspaceId: props.task.workspaceId,
+      threadId: props.task.threadId,
+    });
     if (thread === null) {
       throw new ThreadNotFoundError({ threadId: props.task.threadId });
     }

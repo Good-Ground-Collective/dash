@@ -43,7 +43,7 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
   ): Promise<TaskSettings> {
     if (
       defaultBenchId !== null &&
-      !(await BenchOwnership.owns({
+      !(await BenchOwnership.isPairedBy({
         database: this.database,
         ownerUserId,
         benchId: defaultBenchId,

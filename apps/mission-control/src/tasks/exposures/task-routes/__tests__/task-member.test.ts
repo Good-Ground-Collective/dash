@@ -20,13 +20,11 @@ describe('a task route for someone without an active workspace', () => {
     'answers 409 to someone who %s, creating no thread and queuing no task',
     async (situation) => {
       let cookie = harness.cookie;
-      let personId = harness.ownerId();
       if (situation === 'is in none') {
         cookie = await harness.accounts.signIn({
           email: 'eve@example.com',
           inNoWorkspace: true,
         });
-        personId = harness.accounts.personIdOf({ email: 'eve@example.com' });
       } else {
         harness.accounts.tables.workspaceMember.splice(0);
       }
@@ -48,13 +46,15 @@ describe('a task route for someone without an active workspace', () => {
           body: { code: 'NO_ACTIVE_WORKSPACE' },
         });
       }
-      expect(await harness.world.threads.list(personId)).toEqual([]);
+      expect(
+        await harness.world.threads.list({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([]);
       expect(await harness.world.tasks.queuedWithBench()).toEqual([]);
     },
   );
 });
 
-describe('the task routes that name agents, after their reader leaves the workspace', () => {
+describe('the task reads, after their reader leaves the workspace', () => {
   it('answer 409 NO_ACTIVE_WORKSPACE', async () => {
     const created = await harness.createTask({
       question: 'Which queue?',
@@ -82,8 +82,35 @@ describe('the task routes that name agents, after their reader leaves the worksp
   });
 });
 
+describe('a task started after switching workspace', () => {
+  it('is stored in the active workspace, thread and all', async () => {
+    const { accounts, cookie, world } = harness;
+    const { id: workspaceId } = await accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: harness.ownerId(),
+    });
+    await accounts.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId,
+    });
+    const benchId = await harness.pairBench({ benchId: 'laptop' });
+    await world.moveBench({ benchId, workspaceId });
+
+    const answer = await harness.createTask({ question: 'Why?', benchId });
+
+    expect(answer.statusCode).toBe(201);
+    const { task, thread } = createdTaskSchema.parse(answer.body);
+    await expect(
+      world.tasks.find({ workspaceId, taskId: task.id }),
+    ).resolves.toMatchObject({ workspaceId });
+    await expect(
+      world.threads.find({ workspaceId, threadId: thread.id }),
+    ).resolves.toMatchObject({ workspaceId });
+  });
+});
+
 describe('stopping your own work after leaving the workspace', () => {
-  it('cancels a queued agent task and names no agent', async () => {
+  it('cancels a queued agent task and names its agent', async () => {
     const agentId = harness.agents.add({ name: 'Researcher' });
     const created = await harness.request({
       method: 'POST',
@@ -100,7 +127,7 @@ describe('stopping your own work after leaving the workspace', () => {
       harness.request({ method: 'POST', url: `/api/tasks/${taskId}/cancel` }),
     ).resolves.toMatchObject({
       statusCode: 200,
-      body: { state: 'cancelled', agentId, agentName: null },
+      body: { state: 'cancelled', agentId, agentName: 'Researcher' },
     });
     await expect(harness.storedTask(taskId)).resolves.toMatchObject({
       state: 'cancelled',

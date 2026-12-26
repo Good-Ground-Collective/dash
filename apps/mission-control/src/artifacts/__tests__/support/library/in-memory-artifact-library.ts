@@ -9,6 +9,7 @@ import type {
   ArtifactLibraryPosition,
 } from '#src/artifacts/contracts/artifact-library-records.ts';
 import type { ArtifactLibrary } from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 type LibraryArtifacts = Pick<
   InMemoryArtifacts,
@@ -39,6 +40,12 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
     .describe(
       'The agent session of each task, by task id. A task not listed has none.',
     ),
+  taskWorkspaces: z
+    .record(z.string(), z.string())
+    .default({})
+    .describe(
+      'The workspace of each task outside the founding one, by task id.',
+    ),
 });
 
 /** The artifact library held in memory, with the same rules as the Postgres repository. */
@@ -47,6 +54,7 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
   private readonly owners: Record<string, string>;
   private readonly names: Record<string, string>;
   private readonly taskSessions: Record<string, string>;
+  private readonly taskWorkspaces: Record<string, string>;
 
   constructor(props: z.input<typeof inMemoryArtifactLibraryPropsSchema>) {
     const parsed = inMemoryArtifactLibraryPropsSchema.parse(props);
@@ -54,6 +62,7 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
     this.owners = parsed.owners;
     this.names = parsed.names;
     this.taskSessions = parsed.taskSessions;
+    this.taskWorkspaces = parsed.taskWorkspaces;
   }
 
   async list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage> {
@@ -69,7 +78,8 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
       .filter(
         ({ artifact }) =>
           props.taskId === undefined ||
-          artifact.sessionId === this.taskSessions[props.taskId],
+          artifact.sessionId ===
+            this.sessionOfTask(props.taskId, props.workspaceId),
       )
       .filter(
         ({ position }) =>
@@ -128,6 +138,15 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
           ? this.artifacts.links.openQuestionOf(found.artifact.id)
           : null,
     };
+  }
+
+  /** The session of the workspace's task, or `undefined` for a task with none or of another workspace. */
+  private sessionOfTask(
+    taskId: string,
+    workspaceId: string,
+  ): string | undefined {
+    const held = this.taskWorkspaces[taskId] ?? foundingWorkspaceId;
+    return held === workspaceId ? this.taskSessions[taskId] : undefined;
   }
 
   /** The workspace's artifacts that have an accepted version, newest accepted version first. */

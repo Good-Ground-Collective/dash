@@ -73,7 +73,7 @@ describe('GET …/messages interrupt', () => {
   it('returns the interrupt once', async () => {
     const { task, claimId } = await harness.chat.claimed({ bench: desk });
     await harness.world.chatTasks.requestInterrupt({
-      ownerUserId: harness.ownerUserId,
+      workspaceId: task.workspaceId,
       taskId: task.id,
       now: new Date(),
     });

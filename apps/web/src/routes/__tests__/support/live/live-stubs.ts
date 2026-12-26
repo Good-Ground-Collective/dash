@@ -20,7 +20,9 @@ export class LiveStubs {
   private readonly artifactComments = new ArtifactCommentsStub({
     events: this.events,
   });
-  private readonly artifactLibrary = new ArtifactLibraryStub();
+  private readonly artifactLibrary = new ArtifactLibraryStub({
+    events: this.events,
+  });
   private readonly reviewPicks = new ReviewPicksStub({ events: this.events });
   private readonly summaries = new SummariesStub();
   private readonly presence = new PresenceStub({ events: this.events });

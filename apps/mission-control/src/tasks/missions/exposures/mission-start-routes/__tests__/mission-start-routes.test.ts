@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let missions: MissionStartHarness;
 beforeEach(async () => {
@@ -174,6 +178,59 @@ describe('POST /objectives/:id/mission/start refusals', () => {
   });
 });
 
+describe('POST /objectives/:id/mission/start across workspaces', () => {
+  it('answers with the person’s mission open in another workspace, which they can stop from here to start', async () => {
+    const { harness } = missions;
+    const running = await TaskQueueing.queue(harness.world, {
+      workspaceId: taskIds.otherWorkspace,
+      kind: 'chat',
+      ownerUserId: harness.ownerId(),
+      benchId: null,
+      mission: {
+        ...MissionFixtures.ASKED,
+        objectiveId: taskObjectives.githubEpic,
+      },
+    });
+
+    const refused = await missions.begin();
+    expect(refused.body).toMatchObject({
+      code: 'MISSION_ALREADY_RUNNING',
+      threadId: running.threadId,
+      taskId: running.id,
+    });
+    expect(refused.statusCode).toBe(409);
+
+    const stopped = await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${running.id}/stop`,
+    });
+    expect(stopped.statusCode).toBe(202);
+    expect((await missions.begin()).statusCode).toBe(201);
+  });
+
+  it('refuses a bench of another workspace the agent is assigned to', async () => {
+    const { accounts, cookie, agents } = missions.harness;
+    const switchTo = (workspaceId: string) =>
+      accounts.auth.identity.switchWorkspace({
+        headers: new Headers({ cookie }),
+        workspaceId,
+      });
+    const other = await accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: missions.harness.ownerId(),
+    });
+    await switchTo(other.id);
+    const benchId = await missions.harness.pairBench({ benchId: 'elsewhere' });
+    await switchTo(foundingWorkspaceId);
+    const agentId = agents.add({ benchIds: [benchId] });
+
+    await missions.expectRefusal(await missions.begin({ agentId, benchId }), {
+      statusCode: 404,
+      code: 'BENCH_NOT_FOUND',
+    });
+  });
+});
+
 describe('POST /objectives/:id/mission/start refusals of the run', () => {
   it('refuses a token that is not lent to the agent', async () => {
     await missions.expectRefusal(
@@ -273,7 +330,10 @@ describe('a mission thread afterwards', () => {
     await expectNothingAdded(threadId);
     expect(missions.harness.published).toHaveLength(announced);
     await expect(
-      missions.harness.world.threads.find(missions.harness.ownerId(), threadId),
+      missions.harness.world.threads.find({
+        workspaceId: foundingWorkspaceId,
+        threadId: threadId,
+      }),
     ).resolves.toMatchObject({ status: 'answered' });
   });
 });

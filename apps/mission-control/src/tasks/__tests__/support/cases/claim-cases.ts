@@ -7,6 +7,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Offering queued tasks to a bench and letting it claim them. */
 export class ClaimCases {
@@ -76,7 +77,10 @@ export class ClaimCases {
       });
 
       expect(result).toEqual({ kind: 'unavailable' });
-      const unchanged = await world().tasks.find(taskIds.ada, queued.id);
+      const unchanged = await world().tasks.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: queued.id,
+      });
       expect(unchanged?.state).toBe('queued');
     });
   }

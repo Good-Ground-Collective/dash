@@ -10,6 +10,7 @@ import {
   ArtifactLibraryHarness,
   chatSessionId,
   chatTaskId,
+  elsewhereTaskId,
 } from '#src/artifacts/exposures/artifact-library-routes/__tests__/support/artifact-library-harness.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -270,10 +271,14 @@ it('GET /api/artifacts?taskId= lists only what the agent session of that task pu
     '/api/artifacts?taskId=20000000-0000-4000-8000-0000000000ff',
   );
   const malformed = await served.get('/api/artifacts?taskId=nope');
+  const elsewhere = await served.get(
+    `/api/artifacts?taskId=${elsewhereTaskId}`,
+  );
 
   expect(pageSchema.parse(response.body).artifacts).toEqual([
     expect.objectContaining({ artifactId: first }),
   ]);
   expect(pageSchema.parse(unknown.body).artifacts).toEqual([]);
+  expect(pageSchema.parse(elsewhere.body).artifacts).toEqual([]);
   expect(malformed.statusCode).toBe(400);
 });

@@ -18,6 +18,12 @@ export type ActiveMember = Pick<
   'userId' | 'workspaceId' | 'role'
 >;
 
+/** A signed-in person, and the workspace they are acting in as a member, if any. */
+export interface SignedInViewer {
+  userId: string;
+  workspaceId: string | null;
+}
+
 /** Who sent a request and the workspace they are acting in, for routes over a workspace's data. */
 export class SignedInMember {
   private readonly person: SignedInPerson;
@@ -41,6 +47,23 @@ export class SignedInMember {
           userId: session.principalId,
           workspaceId: props.workspaceId ?? session.workspaceId,
         });
+  }
+
+  /** The signed-in person and their active workspace, which is `null` when they have none or aren't a member of it. `null` only when signed out or for a service principal. */
+  async viewerOf(request: FastifyRequest): Promise<SignedInViewer | null> {
+    const session = await this.person.sessionOf(request);
+    if (session === null) {
+      return null;
+    }
+
+    const member = await this.memberOf({
+      userId: session.principalId,
+      workspaceId: session.workspaceId,
+    });
+    return {
+      userId: session.principalId,
+      workspaceId: member?.workspaceId ?? null,
+    };
   }
 
   /** As `of`, but tells a person who has no active workspace apart: `null` only when signed out or for a service principal, and rejects with `ActiveWorkspaceRequiredError` when the person isn't a member of their active workspace. */

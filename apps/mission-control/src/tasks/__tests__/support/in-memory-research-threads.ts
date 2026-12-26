@@ -44,23 +44,25 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
     return structuredClone(created);
   }
 
-  async find(
-    ownerUserId: string,
-    threadId: string,
-  ): Promise<ResearchThread | null> {
-    const found = this.stored.get(threadId);
-    return found?.ownerUserId === ownerUserId ? structuredClone(found) : null;
+  async find(props: {
+    workspaceId: string;
+    threadId: string;
+  }): Promise<ResearchThread | null> {
+    const found = this.stored.get(props.threadId);
+    return found?.workspaceId === props.workspaceId
+      ? structuredClone(found)
+      : null;
   }
 
-  async list(
-    ownerUserId: string,
-    status?: ThreadStatus,
-  ): Promise<ResearchThread[]> {
+  async list(props: {
+    workspaceId: string;
+    status?: ThreadStatus | undefined;
+  }): Promise<ResearchThread[]> {
     return [...this.stored.values()]
       .filter(
         (thread) =>
-          thread.ownerUserId === ownerUserId &&
-          (status === undefined || thread.status === status),
+          thread.workspaceId === props.workspaceId &&
+          (props.status === undefined || thread.status === props.status),
       )
       .sort(
         (left, right) => right.updatedAt.getTime() - left.updatedAt.getTime(),
@@ -68,15 +70,15 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
       .map((thread) => structuredClone(thread));
   }
 
-  async listForObjective(
-    ownerUserId: string,
-    scopeId: string,
-  ): Promise<ResearchThread[]> {
+  async listForObjective(props: {
+    workspaceId: string;
+    scopeId: string;
+  }): Promise<ResearchThread[]> {
     return [...this.stored.values()]
       .filter(
         (thread) =>
-          thread.ownerUserId === ownerUserId &&
-          thread.scopeId === scopeId &&
+          thread.workspaceId === props.workspaceId &&
+          thread.scopeId === props.scopeId &&
           !this.holdsMission(thread.id),
       )
       .sort(
@@ -86,13 +88,13 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
   }
 
   async setStatus(props: {
-    ownerUserId: string;
+    workspaceId: string;
     threadId: string;
     status: ThreadStatus;
     now: Date;
   }): Promise<ResearchThread | null> {
     const found = this.stored.get(props.threadId);
-    if (found?.ownerUserId !== props.ownerUserId) {
+    if (found?.workspaceId !== props.workspaceId) {
       return null;
     }
     found.status = props.status;

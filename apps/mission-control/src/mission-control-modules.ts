@@ -112,7 +112,7 @@ export class MissionControlModules {
         ...props.workspaces.guards(),
         connections: props.connectionRepository,
       }),
-      new LiveModule({ liveEvents, identity: auth.identity }),
+      new LiveModule({ liveEvents, ...props.workspaces.guards() }),
       props.briefing,
       props.push,
       props.artifacts,

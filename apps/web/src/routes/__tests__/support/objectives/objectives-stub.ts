@@ -13,6 +13,7 @@ import type {
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import { StatusStagesStub } from '#support/objectives/status-stages/status-stages-stub.ts';
 import { FieldMappingStub } from '#support/objectives/field-mapping/field-mapping-stub.ts';
+import { ObjectivesSyncStub } from '#support/objectives/sync/objectives-sync-stub.ts';
 import { ObjectivesDetailItems } from './detail/objectives-detail-items.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
 import { ScenarioObjectivesItems } from './scenario-objectives-items.ts';
@@ -64,6 +65,7 @@ export class ObjectivesStub {
   private readonly filter = new ObjectivesFilterStub();
   private readonly statusStages: StatusStagesStub;
   private readonly fieldMapping: FieldMappingStub;
+  private readonly sync = new ObjectivesSyncStub();
 
   constructor(props: {
     githubConnected: () => boolean;
@@ -84,6 +86,7 @@ export class ObjectivesStub {
     this.filter.reset();
     this.statusStages.reset();
     this.fieldMapping.reset();
+    this.sync.reset();
   }
 
   /** Whether any initiative exists in any status, as the setup checklist asks. */
@@ -151,6 +154,9 @@ export class ObjectivesStub {
     if (FieldMappingStub.handles(url.pathname)) {
       return this.fieldMapping.answer({ ...props, scenario: this.current() });
     }
+    if (ObjectivesSyncStub.handles(url.pathname)) {
+      return this.sync.start(url.pathname);
+    }
     if (url.pathname === '/objectives/orphans') {
       return { status: 200, body: { orphans: this.orphans.list() } };
     }
@@ -175,6 +181,7 @@ export class ObjectivesStub {
       this.orphans.hook(props.url) ??
       this.statusStages.hook(props.url) ??
       this.fieldMapping.hook(props.url) ??
+      this.sync.hook({ url: props.url, publish: this.publish }) ??
       this.agentWork.answer({ ...props, publish: this.publish })
     );
   }
@@ -194,6 +201,7 @@ export class ObjectivesStub {
         scenario === 'sync-error' ? 'GitHub rate-limited the read.' : null,
       truncated:
         scenario === 'first-sync' ? null : scenario === 'overview-truncated',
+      ...this.sync.overrides(),
     };
     const items = ScenarioObjectivesItems.of(scenario);
     const shown = (wire: { status: string }) => statuses.includes(wire.status);

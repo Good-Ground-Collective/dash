@@ -8,8 +8,9 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskClaimResult } from '#src/tasks/contracts/task-operations.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const { ada, grace, deskBench, graceBench } = taskIds;
+const { grace, deskBench, graceBench } = taskIds;
 
 /** The Claude token a claim gives an agent task. */
 export class ClaudeTokenClaimCases {
@@ -77,9 +78,12 @@ export class ClaudeTokenClaimCases {
             now: TaskFixtures.after(5),
           }),
         ).resolves.toEqual({ kind: 'no_claude_token' });
-        await expect(world().tasks.find(grace, task.id)).resolves.toMatchObject(
-          { state: 'queued', claudeTokenId: null },
-        );
+        await expect(
+          world().tasks.find({
+            workspaceId: foundingWorkspaceId,
+            taskId: task.id,
+          }),
+        ).resolves.toMatchObject({ state: 'queued', claudeTokenId: null });
       }
       await expect(claudeTokens.tokens.find({ id })).resolves.toMatchObject({
         lastUsedAt: null,
@@ -111,7 +115,12 @@ export class ClaudeTokenClaimCases {
       const result = await ClaudeTokenClaimCases.claim(world(), task, 5);
 
       expect(result).toEqual({ kind: 'no_claude_token' });
-      await expect(world().tasks.find(ada, task.id)).resolves.toMatchObject({
+      await expect(
+        world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+        }),
+      ).resolves.toMatchObject({
         state: 'queued',
         claimId: null,
         claudeTokenId: null,
@@ -219,7 +228,10 @@ export class ClaudeTokenClaimCases {
         state: 'resumable',
         now: TaskFixtures.after(3),
       });
-      await chatTasks.resume({ ownerUserId: ada, taskId: task.id });
+      await chatTasks.resume({
+        workspaceId: foundingWorkspaceId,
+        taskId: task.id,
+      });
       const second = await ClaudeTokenClaimCases.claim(world(), task, 4);
 
       expect(second).toMatchObject({ kind: 'claimed' });

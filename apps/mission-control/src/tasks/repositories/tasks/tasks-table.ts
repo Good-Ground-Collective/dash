@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -28,12 +29,15 @@ import {
   taskStates,
   threadScopeKinds,
 } from '#src/tasks/definitions/task-states/task-states.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * One row per run of a question on a bench. A bench claims a `queued` task under a claim id and
  * holds it with a lease it must keep renewing; the claim id fences every later call. The row
  * outlives its bench: removing the bench's service account nulls `service_profile_id` and
- * `bench_name` keeps the name. It is deleted with its thread or its owner.
+ * `bench_name` keeps the name. It belongs to `workspace_id`, the same workspace as its thread, and
+ * runs only on a bench of that workspace; `owner_user_id` is who started it. It is deleted with its
+ * thread, its owner or its workspace.
  *
  * A `chat` task is held only while its runner is alive. When the runner exits it becomes
  * `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot.
@@ -50,7 +54,8 @@ import {
  * sign-in.
  *
  * A `chat` task with `mission_objective_id` set is a mission, whose scope and settings are set with
- * it, and each person has at most one unended mission per objective. The objective is named by its
+ * it, and each person has at most one unended mission per objective across all their workspaces,
+ * because a mission's status and handoff are kept per person and scope. The objective is named by its
  * tracker node id and is not a foreign key, because objective rows are replaced on every sync.
  * `claude_token_pin_id` is the Claude token the owner chose for the task.
  *
@@ -61,9 +66,10 @@ export const taskTable = pgTable(
   'task',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    threadId: uuid('thread_id')
+    workspaceId: uuid('workspace_id')
       .notNull()
-      .references(() => researchThreadTable.id, { onDelete: 'cascade' }),
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
+    threadId: uuid('thread_id').notNull(),
     parentTaskId: uuid('parent_task_id').references(
       (): AnyPgColumn => taskTable.id,
       { onDelete: 'set null' },
@@ -130,6 +136,12 @@ export const taskTable = pgTable(
     missionSettings: jsonb('mission_settings').$type<MissionSettings>(),
   },
   (table) => [
+    foreignKey({
+      name: 'task_thread_workspace_fk',
+      columns: [table.threadId, table.workspaceId],
+      foreignColumns: [researchThreadTable.id, researchThreadTable.workspaceId],
+    }).onDelete('cascade'),
+    index('task_workspace_queued_idx').on(table.workspaceId, table.queuedAt),
     index('task_claim_idx').on(
       table.serviceProfileId,
       table.state,

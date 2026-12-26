@@ -77,7 +77,7 @@ export class DrizzleTaskBenchSettingsRepository implements TaskBenchSettingsRepo
   ): Promise<TaskBenchSettings> {
     const chosen = taskBenchSettingsChangeSchema.parse(settings);
     if (
-      !(await BenchOwnership.owns({
+      !(await BenchOwnership.isPairedBy({
         database: this.database,
         ownerUserId,
         benchId,

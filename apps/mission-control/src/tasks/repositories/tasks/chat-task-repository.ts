@@ -20,12 +20,12 @@ const drizzleChatTaskRepositoryPropsSchema = z.object({
  * What a chat needs of its task row beyond a research task: the owner's request to interrupt, the way back from `resumable`, the close of a chat nobody came back to, and finding the chat a session belongs to.
  */
 export interface ChatTaskRepository {
-  /** Notes that the owner asked their held chat to stop its current turn, or returns `null` when it is not the owner's, not a chat, or not held. Asking again keeps the first time. */
+  /** Notes that the held chat was asked to stop its current turn, or returns `null` when it is not the workspace's, not a chat, or not held. Asking again keeps the first time. */
   requestInterrupt(props: TaskCancelProps): Promise<Task | null>;
   /** Whether an interrupt waited under the claim, and clears it, so the bench hears of an interrupt once. */
   takeInterrupt(props: { taskId: string; claimId: string }): Promise<boolean>;
-  /** Queues the owner's `resumable` chat again, with no claim, and returns it, or returns `null` when it is not the owner's or not resumable. */
-  resume(props: { ownerUserId: string; taskId: string }): Promise<Task | null>;
+  /** Queues the `resumable` chat again, with no claim, and returns it, or returns `null` when it is not the workspace's or not resumable. */
+  resume(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
   /**
    * Takes a held mission off the bench whose lease ended before `leaseExpiredBefore`, keeping its
    * session: it becomes `resumable`, or `cancelled` when a stop or cancel waits. A pause the bench
@@ -74,7 +74,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
       .where(
         and(
           eq(taskTable.id, props.taskId),
-          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(taskTable.workspaceId, props.workspaceId),
           eq(taskTable.kind, 'chat'),
           inArray(taskTable.state, heldTaskStates),
           isNotNull(taskTable.claimId),
@@ -103,7 +103,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
   }
 
   async resume(props: {
-    ownerUserId: string;
+    workspaceId: string;
     taskId: string;
   }): Promise<Task | null> {
     const [row] = await this.database.orm
@@ -118,7 +118,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
       .where(
         and(
           eq(taskTable.id, props.taskId),
-          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(taskTable.workspaceId, props.workspaceId),
           eq(taskTable.kind, 'chat'),
           eq(taskTable.state, 'resumable'),
         ),

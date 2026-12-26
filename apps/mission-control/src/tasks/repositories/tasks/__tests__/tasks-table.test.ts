@@ -9,15 +9,13 @@ import {
   it,
 } from 'vitest';
 
-import {
-  taskIds,
-  TaskFixtures,
-} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskFixtures } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 
@@ -85,9 +83,9 @@ describe.skipIf(databaseUrl === null)(
         .set({ missionSettings: { ...settings, ticketsInFlight: 0 } })
         .where(eq(taskTable.id, task.id));
 
-      await expect(store.tasks.find(taskIds.ada, task.id)).rejects.toThrow(
-        'ticketsInFlight',
-      );
+      await expect(
+        store.tasks.find({ workspaceId: foundingWorkspaceId, taskId: task.id }),
+      ).rejects.toThrow('ticketsInFlight');
     });
   },
 );

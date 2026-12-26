@@ -224,7 +224,7 @@ describe('LiveNeedsYouPushBridge for everything else', () => {
     });
     bridged.liveEvents.publish({
       type: 'needs-you.opened',
-      audience: { kind: 'workspace' },
+      audience: NeedsYouEvents.WHOLE_WORKSPACE,
       data: NeedsYouEvents.needsInput(),
     });
 
@@ -299,7 +299,7 @@ describe('LiveNeedsYouPushBridge clearing what resolved or closed', () => {
     });
     bridged.liveEvents.publish({
       ...NeedsYouEvents.questionClosed({ userId: adaId, questionId: 'q-1' }),
-      audience: { kind: 'workspace' },
+      audience: NeedsYouEvents.WHOLE_WORKSPACE,
     });
 
     expect(bridged.deliveries.clears).toEqual([]);

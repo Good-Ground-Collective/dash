@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const lapse = taskLimits.leaseTtlMs + 1000;
 
@@ -38,6 +39,7 @@ class QuietMissions {
   /** The owner asks for a pause, which the bench does not take. */
   static askToPause(services: TaskServicesWorld, taskId: string) {
     return services.world.missionRunControls.pause({
+      workspaceId: foundingWorkspaceId,
       taskId,
       now: services.clock.now(),
     });
@@ -77,6 +79,7 @@ export class MissionSweepCases {
       it('cancels a mission asked to stop', async () => {
         const { task } = await QuietMissions.quiet(services());
         await services().world.missionRunControls.requestStop({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           now: services().clock.now(),
         });

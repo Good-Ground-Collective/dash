@@ -5,14 +5,16 @@ import {
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-/** Research threads: listing, answering, who can see them, and what happens to them with their owner. */
+/** Research threads: listing, answering, which workspace sees them, and what happens to them with their owner. */
 export class ThreadCases {
   static define(world: () => TaskWorld): void {
     ThreadCases.listsOwnThreadsNewestFirst(world);
     ThreadCases.listsAnObjectivesThreads(world);
     ThreadCases.answersAndReopens(world);
     ThreadCases.keepsThreadsApart(world);
+    ThreadCases.listsAWholeWorkspace(world);
     ThreadCases.deletesThreadsWithTheirOwner(world);
   }
 
@@ -31,15 +33,16 @@ export class ThreadCases {
         now: TaskFixtures.after(20),
       });
       await world().threads.setStatus({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         threadId: second.id,
         status: 'answered',
         now: TaskFixtures.after(5),
       });
 
-      const all = await world().threads.list(taskIds.ada);
+      const workspaceId = foundingWorkspaceId;
+      const all = await world().threads.list({ workspaceId });
       expect(all.map((thread) => thread.title)).toEqual(['First', 'Second']);
-      const open = await world().threads.list(taskIds.ada, 'open');
+      const open = await world().threads.list({ workspaceId, status: 'open' });
       expect(open.map((thread) => thread.title)).toEqual(['First']);
     });
   }
@@ -73,10 +76,21 @@ export class ThreadCases {
         thread: linked('Grace', { ownerUserId: taskIds.grace }),
         now: TaskFixtures.after(40),
       });
+      await world().threads.insert({
+        thread: linked('Elsewhere', { workspaceId: taskIds.otherWorkspace }),
+        now: TaskFixtures.after(50),
+      });
 
-      const listed = await world().threads.listForObjective(taskIds.ada, '662');
+      const listed = await world().threads.listForObjective({
+        workspaceId: foundingWorkspaceId,
+        scopeId: '662',
+      });
 
-      expect(listed.map((thread) => thread.title)).toEqual(['Newer', 'Older']);
+      expect(listed.map((thread) => thread.title)).toEqual([
+        'Grace',
+        'Newer',
+        'Older',
+      ]);
     });
   }
 
@@ -99,7 +113,7 @@ export class ThreadCases {
       });
 
       const answered = await world().threads.setStatus({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         threadId: thread.id,
         status: 'answered',
         now: TaskFixtures.after(30),
@@ -111,7 +125,7 @@ export class ThreadCases {
       });
 
       const reopened = await world().threads.setStatus({
-        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
         threadId: thread.id,
         status: 'open',
         now: TaskFixtures.after(60),
@@ -121,22 +135,61 @@ export class ThreadCases {
   }
 
   private static keepsThreadsApart(world: () => TaskWorld): void {
-    it("does not show or change one person's thread for another", async () => {
+    it("does not show or change one workspace's thread for another", async () => {
       const thread = await world().threads.insert({
         thread: TaskFixtures.thread(),
         now: TaskFixtures.after(0),
       });
+      const workspaceId = taskIds.otherWorkspace;
+      const threadId = thread.id;
 
-      expect(await world().threads.find(taskIds.grace, thread.id)).toBeNull();
-      expect(await world().threads.list(taskIds.grace)).toEqual([]);
+      expect(thread.workspaceId).toBe(foundingWorkspaceId);
+      expect(await world().threads.find({ workspaceId, threadId })).toBeNull();
+      expect(await world().threads.list({ workspaceId })).toEqual([]);
       expect(
         await world().threads.setStatus({
-          ownerUserId: taskIds.grace,
-          threadId: thread.id,
+          workspaceId,
+          threadId,
           status: 'answered',
           now: TaskFixtures.after(1),
         }),
       ).toBeNull();
+      expect(
+        await world().threads.find({
+          workspaceId: foundingWorkspaceId,
+          threadId,
+        }),
+      ).toEqual(thread);
+    });
+  }
+
+  private static listsAWholeWorkspace(world: () => TaskWorld): void {
+    it('lists every member’s threads of one workspace, and none of another', async () => {
+      const titles = async (workspaceId: string) =>
+        (await world().threads.list({ workspaceId })).map(
+          (thread) => thread.title,
+        );
+      await world().threads.insert({
+        thread: TaskFixtures.thread({ title: 'Ada’s' }),
+        now: TaskFixtures.after(0),
+      });
+      await world().threads.insert({
+        thread: TaskFixtures.thread({
+          title: 'Grace’s',
+          ownerUserId: taskIds.grace,
+        }),
+        now: TaskFixtures.after(1),
+      });
+      await world().threads.insert({
+        thread: TaskFixtures.thread({
+          title: 'Elsewhere',
+          workspaceId: taskIds.otherWorkspace,
+        }),
+        now: TaskFixtures.after(2),
+      });
+
+      expect(await titles(foundingWorkspaceId)).toEqual(['Grace’s', 'Ada’s']);
+      expect(await titles(taskIds.otherWorkspace)).toEqual(['Elsewhere']);
     });
   }
 
@@ -153,11 +206,15 @@ export class ThreadCases {
 
       await world().removeUser(taskIds.ada);
 
-      expect(await world().threads.find(taskIds.ada, mine.id)).toBeNull();
-      expect(await world().threads.list(taskIds.ada)).toEqual([]);
       expect(
-        await world().threads.find(taskIds.grace, theirs.id),
-      ).not.toBeNull();
+        await world().threads.find({
+          workspaceId: foundingWorkspaceId,
+          threadId: mine.id,
+        }),
+      ).toBeNull();
+      expect(
+        await world().threads.list({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([theirs]);
     });
   }
 }

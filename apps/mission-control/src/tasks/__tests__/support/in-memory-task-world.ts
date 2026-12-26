@@ -95,6 +95,7 @@ export class InMemoryTaskWorld implements TaskWorld {
       stored: this.taskRows,
       threads: this.threadRows,
       benchOwners: this.benchOwners,
+      benchWorkspaceOf: (benchId: string) => this.benchWorkspaceOf(benchId),
       benchSettings: this.benchSettings,
       claudeTokens: this.claudeTokens,
       benchSlots: this.benchSlots,
@@ -103,7 +104,6 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.chatTasks = new InMemoryChatTasks({ stored: this.taskRows });
     this.missionRunControls = new InMemoryMissionRunControls({
       stored: this.taskRows,
-      benchWorkspaces: this.benchWorkspaces,
     });
     this.settings = new InMemoryTaskSettings({
       stored: this.settingRows,
@@ -125,8 +125,17 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.benchOwners.set(props.benchId, props.ownerUserId);
   }
 
-  /** Puts a bench in a workspace other than the founding one. */
-  moveBench(props: { benchId: string; workspaceId: string }): void {
+  /** The workspace of the bench, or `null` for one that is not there. */
+  benchWorkspaceOf(benchId: string): string | null {
+    return this.benchOwners.has(benchId)
+      ? (this.benchWorkspaces.get(benchId) ?? foundingWorkspaceId)
+      : null;
+  }
+
+  async moveBench(props: {
+    benchId: string;
+    workspaceId: string;
+  }): Promise<void> {
     this.benchWorkspaces.set(props.benchId, props.workspaceId);
   }
 
@@ -147,6 +156,7 @@ export class InMemoryTaskWorld implements TaskWorld {
 
   async removeBench(benchId: string): Promise<void> {
     this.benchOwners.delete(benchId);
+    this.benchWorkspaces.delete(benchId);
     for (const task of this.taskRows.values()) {
       if (task.benchId === benchId) {
         task.benchId = null;

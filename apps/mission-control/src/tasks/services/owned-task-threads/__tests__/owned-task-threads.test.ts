@@ -7,6 +7,12 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { ThreadNotFoundError } from '#src/tasks/errors.ts';
 import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+
+const asAda = {
+  ownerUserId: taskIds.ada,
+  workspaceId: foundingWorkspaceId,
+};
 
 describe('RepositoryOwnedTaskThreads', () => {
   const start = () => {
@@ -23,11 +29,8 @@ describe('RepositoryOwnedTaskThreads', () => {
       threadId: first.threadId,
     });
 
-    const listed = await reads.list({ ownerUserId: taskIds.ada });
-    const detail = await reads.detail({
-      ownerUserId: taskIds.ada,
-      threadId: first.threadId,
-    });
+    const listed = await reads.list(asAda);
+    const detail = await reads.detail({ ...asAda, threadId: first.threadId });
 
     expect(listed.map((entry) => entry.latestTask?.id)).toEqual([second.id]);
     expect(detail.tasks.map((task) => task.id)).toEqual([first.id, second.id]);
@@ -46,7 +49,7 @@ describe('RepositoryOwnedTaskThreads', () => {
       now: TaskFixtures.after(0),
     });
 
-    const listed = await reads.list({ ownerUserId: taskIds.ada });
+    const listed = await reads.list(asAda);
     const latestByThread = new Map(
       listed.map((entry) => [entry.thread.id, entry.latestTask?.id ?? null]),
     );
@@ -59,12 +62,22 @@ describe('RepositoryOwnedTaskThreads', () => {
   it("rejects another person's thread as not found and lists none of it", async () => {
     const { world, reads } = start();
     const task = await world.asked();
+    const asGrace = { ...asAda, ownerUserId: taskIds.grace };
 
     await expect(
-      reads.detail({ ownerUserId: taskIds.grace, threadId: task.threadId }),
+      reads.detail({ ...asGrace, threadId: task.threadId }),
     ).rejects.toBeInstanceOf(ThreadNotFoundError);
-    await expect(reads.list({ ownerUserId: taskIds.grace })).resolves.toEqual(
-      [],
-    );
+    await expect(reads.list(asGrace)).resolves.toEqual([]);
+  });
+
+  it('keeps one’s own thread of another workspace out of the list and unfound', async () => {
+    const { world, reads } = start();
+    const task = await world.asked();
+    const elsewhere = { ...asAda, workspaceId: taskIds.otherWorkspace };
+
+    await expect(
+      reads.detail({ ...elsewhere, threadId: task.threadId }),
+    ).rejects.toBeInstanceOf(ThreadNotFoundError);
+    await expect(reads.list(elsewhere)).resolves.toEqual([]);
   });
 });

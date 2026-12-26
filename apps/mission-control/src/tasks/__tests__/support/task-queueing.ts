@@ -5,6 +5,7 @@ import {
   TaskFixtures,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
 /** Sets up the queued and claimed tasks the cases work on. */
@@ -16,6 +17,7 @@ export class TaskQueueing {
   ): Promise<Task> {
     const thread = await world.threads.insert({
       thread: TaskFixtures.thread({
+        workspaceId: changes.workspaceId ?? foundingWorkspaceId,
         ownerUserId: changes.ownerUserId ?? taskIds.ada,
       }),
       now: changes.queuedAt ?? new Date(),

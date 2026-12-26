@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Tasks: listing a thread's tasks, who can see them, and what happens to them with their bench or owner. */
 export class TaskCases {
@@ -132,11 +133,29 @@ export class TaskCases {
   }
 
   private static keepsTasksApart(world: () => TaskWorld): void {
-    it("does not show one person's task to another", async () => {
+    it("does not show one workspace's task to another, and finds a person's own in any", async () => {
       const task = await TaskQueueing.queue(world());
+      const taskId = task.id;
 
-      expect(await world().tasks.find(taskIds.grace, task.id)).toBeNull();
-      expect(await world().tasks.find(taskIds.ada, task.id)).not.toBeNull();
+      expect(task.workspaceId).toBe(foundingWorkspaceId);
+      expect(
+        await world().tasks.find({
+          workspaceId: taskIds.otherWorkspace,
+          taskId,
+        }),
+      ).toBeNull();
+      expect(
+        await world().tasks.find({ workspaceId: foundingWorkspaceId, taskId }),
+      ).toEqual(task);
+      expect(
+        await world().tasks.findStartedBy({ ownerUserId: taskIds.ada, taskId }),
+      ).toEqual(task);
+      expect(
+        await world().tasks.findStartedBy({
+          ownerUserId: taskIds.grace,
+          taskId,
+        }),
+      ).toBeNull();
     });
   }
 
@@ -146,7 +165,10 @@ export class TaskCases {
 
       await world().removeBench(taskIds.deskBench);
 
-      const kept = await world().tasks.find(taskIds.ada, task.id);
+      const kept = await world().tasks.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: task.id,
+      });
       expect(kept).toMatchObject({ benchId: null, benchName: 'desk-bench' });
     });
   }
@@ -162,8 +184,18 @@ export class TaskCases {
 
       await world().removeUser(taskIds.ada);
 
-      expect(await world().tasks.find(taskIds.ada, mine.id)).toBeNull();
-      expect(await world().tasks.find(taskIds.grace, theirs.id)).not.toBeNull();
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: mine.id,
+        }),
+      ).toBeNull();
+      expect(
+        await world().tasks.find({
+          workspaceId: foundingWorkspaceId,
+          taskId: theirs.id,
+        }),
+      ).not.toBeNull();
     });
   }
 }

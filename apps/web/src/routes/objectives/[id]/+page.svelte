@@ -19,6 +19,7 @@
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
   import ObjectiveOverview from '#lib/objectives-ui/overview/ObjectiveOverview.svelte';
+  import ObjectiveSyncControl from '#lib/objectives-ui/ObjectiveSyncControl.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
   import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
@@ -29,11 +30,15 @@
 
   const liveEvents = getLiveEventStream();
 
+  /** Every accepted artifact version in the workspace, not only those of the artifacts shown here. The objective lists an artifact only once a version of it is accepted, so a new artifact’s first version names one the page has never heard of. */
+  const anyArtifactVersion = ArtifactLiveEvents.VERSION_ACCEPTED;
+
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
       definitions: [
         ObjectivesLiveEvents.SYNCED,
+        ObjectivesLiveEvents.SYNC_FINISHED,
         ObjectivesLiveEvents.OVERLAY_CHANGED,
         MissionLiveEvents.UPDATED,
         NotesLiveEvents.changedIn(() =>
@@ -43,6 +48,7 @@
           data.detail.status === 'loaded' ? data.detail.objective.id : null,
         ),
         ArtifactLiveEvents.COMMENTS_CHANGED,
+        anyArtifactVersion,
         NeedsYouLiveEvents.OPENED,
         NeedsYouLiveEvents.RESOLVED,
         QuestionLiveEvents.CLOSED,
@@ -99,6 +105,15 @@
   {:else}
     <ObjectiveDetailHeader {detail} titleId="objective-title">
       {#snippet actions()}
+        {#if data.detail.status === 'loaded' && data.detail.connection !== null}
+          {#key data.detail.connection.id}
+            <ObjectiveSyncControl
+              objectiveId={data.detail.objective.id}
+              connection={data.detail.connection}
+              answer={form?.objectiveSync ?? null}
+            />
+          {/key}
+        {/if}
         <MissionHeaderControls
           offer={data.missionStart}
           chat={data.missionChat}

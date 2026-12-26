@@ -32,8 +32,8 @@ export interface StatusStageSettings {
 
 /**
  * Reads and changes the stage mapping. A change re-stages the stored objectives at once and
- * then tells every open browser that the connection’s objectives changed, the same event a
- * read sends, so Objectives shows the new stages without a reload.
+ * then tells the workspace’s open browsers that the connection’s objectives changed, the same
+ * event a read sends, so Objectives shows the new stages without a reload.
  */
 export class TrackedStatusStageSettings implements StatusStageSettings {
   private readonly statusStages: StatusStageRepository;

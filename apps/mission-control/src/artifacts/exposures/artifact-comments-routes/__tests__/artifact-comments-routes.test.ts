@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ArtifactCommentsHarness } from '#src/artifacts/exposures/artifact-comments-routes/__tests__/support/artifact-comments-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let served: ArtifactCommentsHarness;
 
@@ -65,16 +66,16 @@ describe('POST /api/artifacts/:artifactId/comments storing', () => {
     });
   });
 
-  it('tells every member of the workspace, and nobody else, that the comments changed', async () => {
+  it('tells the workspace once that the comments changed', async () => {
     await served.postComment('Too small');
 
-    expect(served.eventsOf('artifact.comments-changed')).toEqual(
-      [served.adaId, served.linusId].toSorted().map((userId) => ({
+    expect(served.eventsOf('artifact.comments-changed')).toEqual([
+      {
         type: 'artifact.comments-changed',
-        audience: { kind: 'person', userId },
+        audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
         data: { artifactId: served.artifactId },
-      })),
-    );
+      },
+    ]);
   });
 
   it("answers 404 for another workspace's artifact and for one that does not exist, telling no one", async () => {
@@ -249,7 +250,7 @@ describe('GET /api/artifacts/:artifactId/comments', () => {
 });
 
 describe('POST /api/artifacts/:artifactId/comments/:commentId/resolve', () => {
-  it('resolves the comment and tells each member once, however many times it is asked', async () => {
+  it('resolves the comment and tells the workspace once, however many times it is asked', async () => {
     const id = await served.postComment('Fix this');
     served.published.length = 0;
     const path = `${served.commentsPath(served.artifactId)}/${id}/resolve`;
@@ -265,7 +266,7 @@ describe('POST /api/artifacts/:artifactId/comments/:commentId/resolve', () => {
       statusCode: 200,
       body: { status: 'resolved' },
     });
-    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(2);
+    expect(served.eventsOf('artifact.comments-changed')).toHaveLength(1);
   });
 
   it('answers 404 for a comment that does not exist and for another workspace’s artifact', async () => {
