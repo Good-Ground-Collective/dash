@@ -8,14 +8,20 @@ export interface StageCounts {
   total: number;
 }
 
-/** What an epic's tickets being in To do, Doing, Review, Verification, Done or Won't do means for its progress and for what to pick up next. */
+/**
+ * What an epic's tickets being in To do, Doing, Review, Verification, Done or Won't do means for
+ * its progress and for what to pick up next.
+ */
 export class TicketStages {
   /** Done and Won't do are over. Anything else, Verification included, is still open work. */
   static finished(ticket: Pick<TicketRecord, 'stage'>): boolean {
     return ticket.stage === 'done' || ticket.stage === 'wont_do';
   }
 
-  /** Only To do and Doing work is for the person to pick up; Review and Verification are already past them. */
+  /**
+   * Only To do and Doing work is for the person to pick up; Review and Verification are already
+   * past them.
+   */
   static pickable(ticket: Pick<TicketRecord, 'stage'>): boolean {
     return ticket.stage === 'todo' || ticket.stage === 'doing';
   }
