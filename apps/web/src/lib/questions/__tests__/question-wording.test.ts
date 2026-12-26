@@ -223,7 +223,7 @@ describe('QuestionCard', () => {
     expect(html.match(/<span class="key[^"]*">\d<\/span>/gu)).toHaveLength(4);
     expect(html.match(/Recommended/gu)).toHaveLength(1);
     expect(html.match(/Pick any/gu)).toHaveLength(1);
-    expect(html.match(/Other…/gu)).toHaveLength(2);
+    expect(html.match(/Something else…/gu)).toHaveLength(2);
   });
 
   it('previews only a single-choice question, showing the recommended option', () => {

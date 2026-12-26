@@ -82,8 +82,12 @@ test('keys 1 to 4 pick on the question that holds focus, else the first still un
 test('typing in Other is never taken for an option key, and its text is sent as other', async () => {
   await stack.open();
 
-  await stack.dialog().getByRole('button', { name: 'Other…' }).first().click();
-  const field = stack.dialog().getByLabel('Other', { exact: true });
+  await stack
+    .dialog()
+    .getByRole('button', { name: 'Something else…' })
+    .first()
+    .click();
+  const field = stack.dialog().getByLabel('Something else', { exact: true });
   await expect(field).toBeFocused();
   await page.keyboard.type('1 grouped by owner');
 
@@ -248,7 +252,7 @@ for (const look of looks) {
     await expect(page.locator('html')).toHaveAttribute('data-mode', look.mode);
     await stack
       .dialog()
-      .getByRole('button', { name: 'Other…' })
+      .getByRole('button', { name: 'Something else…' })
       .first()
       .click();
 

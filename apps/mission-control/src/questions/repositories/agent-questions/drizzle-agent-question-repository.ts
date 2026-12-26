@@ -40,6 +40,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       drizzleAgentQuestionRepositoryPropsSchema.parse(props).database;
   }
 
+  readonly listForSession: AgentQuestionRepository['listForSession'] = (
+    props,
+  ) => AgentQuestionLookup.ofSession({ executor: this.database.orm, ...props });
+
   readonly findInWorkspace: AgentQuestionRepository['findInWorkspace'] = (
     props,
   ) =>

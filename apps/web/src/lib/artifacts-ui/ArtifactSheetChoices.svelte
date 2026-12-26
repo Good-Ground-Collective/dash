@@ -6,7 +6,12 @@
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import QuestionText from '#lib/questions-ui/QuestionText.svelte';
 
-  /** Dash's own answer controls under the live artifact: each question's options as buttons, with “Other…” for a free-text reply. An option that stands for a variant reads “Choose A”. The keys 1 to 4 pick for the question holding focus, as on the card, unless focus is in a text field. */
+  /**
+   * Dash's own answer controls under the live artifact: each question's options as buttons, with
+   * “Something else…” for a free-text reply. An option that stands for a variant reads “Choose A”.
+   * The keys 1 to 4 pick for the question holding focus, as on the card, unless focus is in a text
+   * field.
+   */
   let {
     ask,
     draft,

@@ -189,7 +189,7 @@ test('the box stays inside the window with images and refusals at 390 px', async
 });
 
 for (const size of [desktop, phone]) {
-  test(`an open question shows in full inside the window at ${size.width} px`, async () => {
+  test(`an open question shows in the transcript above the box at ${size.width} px`, async () => {
     const stack = new QuestionStackDriver({ page, missionControl, briefing });
     await page.setViewportSize(size);
     await stack.post('answer-mode?mode=ok');
@@ -199,15 +199,9 @@ for (const size of [desktop, phone]) {
     await Chat.control('ask');
     await stack.post('open?item=ask-layout');
 
-    const asked = page.locator('[data-part="chat-asked"]');
+    const asked = Chat.transcript().locator('[data-part="chat-decision"]');
     await expect(asked).toContainText('Which layout');
-    const hidden = await asked.evaluate(
-      (part) => part.scrollHeight - part.clientHeight,
-    );
-    expect(hidden).toBeLessThanOrEqual(0);
-    const question = await Chat.box(asked);
-    const box = await Chat.box(Chat.composer());
-    expect(question.y + question.height).toBeLessThanOrEqual(box.y);
+    await expect.poll(async () => (await Chat.scroll()).below).toBeLessThan(2);
     await Chat.expectComposerInside();
   });
 }

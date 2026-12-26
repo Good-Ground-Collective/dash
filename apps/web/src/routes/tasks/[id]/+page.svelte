@@ -6,6 +6,7 @@
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+  import { QuestionLiveEvents } from '#lib/questions/answering/closing/question-live-events.ts';
   import PageTitle from '#lib/shell/PageTitle.svelte';
   import TaskChat from '#lib/tasks-ui/TaskChat.svelte';
   import FollowUpBox from '#lib/tasks-ui/FollowUpBox.svelte';
@@ -32,6 +33,7 @@
       definitions: [
         TasksLiveEvents.updatedIn(openThreadId),
         TasksLiveEvents.threadChangedIn(openThreadId),
+        QuestionLiveEvents.CLOSED,
       ],
       refresh: () => TaskThreadRefresh.reload(),
     }).start(),

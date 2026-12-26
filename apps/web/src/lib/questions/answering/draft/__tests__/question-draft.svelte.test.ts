@@ -63,7 +63,7 @@ describe('QuestionDraftSvelte building the answer', () => {
   });
 });
 
-describe('QuestionDraftSvelte typing under Other…', () => {
+describe('QuestionDraftSvelte typing under free text', () => {
   it('sends the typed text as other, trimmed, instead of a single pick', () => {
     const answering = Drafts.fresh();
     answering.pick(0, 0);

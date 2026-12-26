@@ -146,7 +146,9 @@ test('a card shows who asked, the links, safe context and every question', async
   await expect(dialog.getByText('Which columns should it show?')).toBeVisible();
   await expect(dialog.getByText('Pick any')).toBeVisible();
   await expect(dialog.getByText('Recommended')).toHaveCount(1);
-  await expect(dialog.getByRole('button', { name: 'Other…' })).toHaveCount(2);
+  await expect(
+    dialog.getByRole('button', { name: 'Something else…' }),
+  ).toHaveCount(2);
   await expect(dialog.getByRole('button', { name: 'Later' })).toBeVisible();
   const preview = dialog.getByLabel('Preview of Dense table');
   await expect(preview).toContainText('SESSIONS');

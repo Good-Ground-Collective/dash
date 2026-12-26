@@ -9,7 +9,11 @@
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import QuestionText from '#lib/questions-ui/QuestionText.svelte';
 
-  /** One question of an ask: its options to pick from, "Other…" for free text, and the preview of the option picked. An option that stands for a variant of one of the ask's artifacts shows the variant's key. */
+  /**
+   * One question of an ask: its options to pick from, “Something else…” for free text, and the
+   * preview of the option picked. An option that stands for a variant of one of the ask's artifacts
+   * shows the variant's key.
+   */
   let {
     question,
     index,
@@ -114,7 +118,7 @@
           disabled={locked}
           onclick={toggleOther}
         >
-          Other…
+          {QuestionWording.SOMETHING_ELSE}
         </button>
       </li>
     </ul>
@@ -124,7 +128,7 @@
   </div>
   {#if otherOpen}
     <div class="free-text" data-part="question-other">
-      <label for={fieldId}>Other</label>
+      <label for={fieldId}>{QuestionWording.SOMETHING_ELSE_FIELD}</label>
       <textarea
         id={fieldId}
         bind:this={field}
@@ -229,6 +233,13 @@
 
   .pick:hover:not(:disabled) {
     border-color: var(--ink-muted);
+  }
+
+  .option[data-recommended='true'] .pick[aria-pressed='false'] {
+    border-color: var(--ink-muted);
+    box-shadow:
+      inset 0 0 0 1px var(--ink-muted),
+      0 0 0 3px var(--mark);
   }
 
   .pick[aria-pressed='true'] {

@@ -34,7 +34,7 @@ const taskChatRoutesPropsSchema = z.object({
 
 /**
  * For the chats of the signed-in person's active workspace, whoever started them: read a chat with
- * the questions its agent is waiting on, read its transcript a page at a time, say something in it,
+ * the questions its agent asked, read its transcript a page at a time, say something in it,
  * edit a message of one's own that its bench has not fetched, and interrupt it. A task of another
  * workspace answers 404, a person with no active workspace gets 409, and a message, edit or
  * interrupt for a chat that ended answers 409, as does a message or edit from someone else after

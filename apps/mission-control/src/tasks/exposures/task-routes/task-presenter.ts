@@ -5,7 +5,10 @@ import type {
 } from '#src/tasks/contracts/task-chat-routes.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
 import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/task-view-facts.ts';
-import type { TaskOpenQuestion } from '#src/tasks/chat/services/task-questions/task-questions.ts';
+import type {
+  TaskOpenQuestion,
+  TaskQuestion,
+} from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import type {
   TaskView,
   ThreadView,
@@ -86,6 +89,7 @@ export class TaskPresenter {
   static chatTask(props: {
     task: Task;
     openQuestions: TaskOpenQuestion[];
+    questions: TaskQuestion[];
     imagesAvailable: boolean;
     facts: TaskViewFacts;
   }): ChatTaskView {
@@ -95,6 +99,11 @@ export class TaskPresenter {
         props.task.interruptRequestedAt?.toISOString() ?? null,
       imagesAvailable: props.imagesAvailable,
       openQuestions: props.openQuestions,
+      questions: props.questions.map((question) => ({
+        ...question,
+        askedAt: question.askedAt.toISOString(),
+        closedAt: question.closedAt?.toISOString() ?? null,
+      })),
     };
   }
 

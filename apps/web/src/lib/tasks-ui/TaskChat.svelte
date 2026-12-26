@@ -8,16 +8,23 @@
     TranscriptEntry,
   } from '#lib/api/tasks/task-chat-contracts.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
+  import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
   import ChatComposer from '#lib/tasks-ui/ChatComposer.svelte';
   import ChatEntry from '#lib/tasks-ui/ChatEntry.svelte';
-  import ChatQuestion from '#lib/tasks-ui/ChatQuestion.svelte';
   import ChatArtifactEntry from '#lib/tasks-ui/chat-artifacts/ChatArtifactEntry.svelte';
+  import ChatDecisionCard from '#lib/tasks-ui/chat-decisions/ChatDecisionCard.svelte';
+  import { ChatDecisions } from '#lib/tasks/chat/chat-decisions.ts';
   import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
   import { ChatScrollPinSvelte } from '#lib/tasks/chat/chat-scroll-pin.svelte.ts';
   import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
-  /** A chat: its lines in order with what the agent published among them, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
+  /**
+   * A chat: its lines in order with what the agent published and asked among them, the text the
+   * agent is writing now, and the box to write back in. Writing to a paused chat picks it back up;
+   * a chat that has ended takes no more.
+   */
   let {
     task,
     entries = [],
@@ -53,8 +60,22 @@
     library: HttpArtifactLibrary.inBrowser({ baseUrl: API_BASE_URL }),
   });
 
+  const deck = getQuestionDeck();
+  const closings = getQuestionClosings();
+
   const items = $derived(
-    ChatTranscriptItems.of({ entries: chat.entries, cards: artifacts.cards }),
+    ChatTranscriptItems.of({
+      entries: chat.entries,
+      cards: artifacts.cards,
+      questions: task.questions,
+    }),
+  );
+  const keyedQuestionId = $derived(
+    ChatDecisions.newestOpen({
+      questions: task.questions,
+      cards: deck.cards,
+      closings,
+    }),
   );
 
   $effect(() => (owned ? chat.follow(stream) : undefined));
@@ -104,8 +125,15 @@
             ? item.entry.author.name
             : null}
         />
-      {:else}
+      {:else if item.kind === 'artifact'}
         <ChatArtifactEntry card={item.card} />
+      {:else}
+        <li class="asked">
+          <ChatDecisionCard
+            question={item.question}
+            keys={item.question.questionId === keyedQuestionId}
+          />
+        </li>
       {/if}
     {/each}
     {#each chat.unsent as message (message.key)}
@@ -120,12 +148,6 @@
       <ChatEntry role="agent" text={chat.streaming} pending />
     {/if}
   </ol>
-
-  <div class="asked" data-part="chat-asked">
-    <ChatQuestion
-      questionIds={task.openQuestions.map(({ questionId }) => questionId)}
-    />
-  </div>
 
   {#if ended}
     <p class="ended" data-part="chat-ended">This chat has ended.</p>
@@ -160,8 +182,9 @@
     min-width: 0;
   }
 
-  .asked:not(:has(:global(*))) {
-    display: none;
+  .asked {
+    min-width: 0;
+    list-style: none;
   }
 
   .ended {

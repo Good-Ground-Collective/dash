@@ -153,7 +153,7 @@ test('the tabs switch the frame between the variants', async () => {
 test('the controls are pinned under the frame: Choose A, Choose B, Other, Later and Send', async () => {
   await sheet.open();
 
-  for (const name of ['Choose A', 'Choose B', 'Other…', 'Later']) {
+  for (const name of ['Choose A', 'Choose B', 'Something else…', 'Later']) {
     await expect(sheet.pick(name)).toBeVisible();
   }
   await expect(sheet.send()).toBeDisabled();
@@ -187,7 +187,7 @@ test('a note the artifact proposes fills in the reply and sends nothing', async 
 
   await sheet.frame().getByRole('button', { name: 'Propose a note' }).click();
 
-  await expect(sheet.dialog().getByLabel('Other')).toHaveValue(
+  await expect(sheet.dialog().getByLabel('Something else')).toHaveValue(
     'Tighten the rows',
   );
   await expect(sheet.status()).toContainText('Nothing goes to kestrel');

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { taskSchema } from '#lib/api/tasks/task-contracts.ts';
+import { questionAnswerEntrySchema } from '#lib/questions/answering/question-answer-contracts.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -43,6 +44,17 @@ export const transcriptPageSchema = z.object({
     .describe('Where the next page starts, `null` once the last line is in.'),
 });
 
+export const chatQuestionSchema = z.object({
+  questionId: z.string(),
+  askedAt: timestampSchema,
+  status: z.enum(['open', 'answered', 'delivered', 'withdrawn', 'cancelled']),
+  header: z.string(),
+  answer: z
+    .array(questionAnswerEntrySchema)
+    .nullable()
+    .describe('What was chosen, `null` while open or when nobody answered.'),
+});
+
 export const chatTaskSchema = taskSchema.extend({
   interruptRequestedAt: timestampSchema.nullable(),
   imagesAvailable: z
@@ -55,6 +67,12 @@ export const chatTaskSchema = taskSchema.extend({
     .describe(
       "The questions the chat's agent is waiting on, which Needs you lists too.",
     ),
+  questions: z
+    .array(chatQuestionSchema)
+    .default([])
+    .describe(
+      "Every question the chat's agent asked, open and closed, oldest first.",
+    ),
 });
 
 export const storedImageSchema = z.object({
@@ -65,4 +83,5 @@ export type TranscriptRole = z.infer<typeof transcriptRoleSchema>;
 export type TranscriptEntry = z.infer<typeof transcriptEntrySchema>;
 export type TranscriptPage = z.infer<typeof transcriptPageSchema>;
 export type StoredImage = z.infer<typeof storedImageSchema>;
+export type ChatQuestion = z.infer<typeof chatQuestionSchema>;
 export type ChatTask = z.infer<typeof chatTaskSchema>;

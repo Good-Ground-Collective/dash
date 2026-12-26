@@ -21,6 +21,7 @@ import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-imag
 import type { TaskChatEvents } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 import type {
   TaskOpenQuestion,
+  TaskQuestion,
   TaskQuestions,
 } from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import {
@@ -80,10 +81,15 @@ export interface OwnedTaskChats {
       limit: number;
     },
   ): Promise<TranscriptEntry[]>;
-  /** The workspace's task with the open questions its agent asked. Rejects with `TaskNotFoundError` for a task that is not of the workspace. */
-  view(
-    props: TaskRequester & { taskId: string },
-  ): Promise<{ task: Task; openQuestions: TaskOpenQuestion[] }>;
+  /**
+   * The workspace's task with the questions its agent asked: the open ones, and all of them with
+   * their answers. Rejects with `TaskNotFoundError` for a task that is not of the workspace.
+   */
+  view(props: TaskRequester & { taskId: string }): Promise<{
+    task: Task;
+    openQuestions: TaskOpenQuestion[];
+    questions: TaskQuestion[];
+  }>;
 }
 
 /** A member's side of a chat. Every call but `interrupt` is scoped to their active workspace: another one's task is "not found", never "forbidden". */
@@ -217,11 +223,17 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     });
   }
 
-  async view(
-    props: TaskRequester & { taskId: string },
-  ): Promise<{ task: Task; openQuestions: TaskOpenQuestion[] }> {
+  async view(props: TaskRequester & { taskId: string }): Promise<{
+    task: Task;
+    openQuestions: TaskOpenQuestion[];
+    questions: TaskQuestion[];
+  }> {
     const task = await this.required(props);
-    return { task, openQuestions: await this.questions.openFor(task) };
+    const [openQuestions, questions] = await Promise.all([
+      this.questions.openFor(task),
+      this.questions.allFor(task),
+    ]);
+    return { task, openQuestions, questions };
   }
 
   private async isOwnLine(props: {

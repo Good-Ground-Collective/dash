@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { agentQuestionStatuses } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import { missionRunControlSchema } from '#src/tasks/contracts/task-mission.ts';
 import {
   taskParamsSchema,
@@ -120,6 +121,30 @@ export const transcriptPageSchema = z.object({
     ),
 });
 
+export const chatQuestionViewSchema = z.object({
+  questionId: z.uuid(),
+  needsYouItemId: z.uuid().nullable(),
+  askedAt: timestampSchema,
+  status: z.enum(agentQuestionStatuses),
+  header: z.string().describe('The header of the first question asked.'),
+  closedAt: timestampSchema
+    .nullable()
+    .describe(
+      '`null` while the question is open, and while an answer given in Dash waits for the agent.',
+    ),
+  answer: z
+    .array(
+      z.object({
+        selected: z.array(z.string()).describe('The labels chosen.'),
+        other: z.string().optional().describe('Free text the person typed.'),
+      }),
+    )
+    .nullable()
+    .describe(
+      'What was chosen, one entry per question, or `null` while open and when nobody answered or the answer is not known.',
+    ),
+});
+
 export const chatTaskViewSchema = taskViewSchema.extend({
   interruptRequestedAt: timestampSchema.nullable(),
   imagesAvailable: z
@@ -136,6 +161,11 @@ export const chatTaskViewSchema = taskViewSchema.extend({
     )
     .describe(
       "The open questions the chat's agent asked, so the page can show them beside the conversation.",
+    ),
+  questions: z
+    .array(chatQuestionViewSchema)
+    .describe(
+      "Every question the chat's agent asked, open and closed, oldest first, so the page can show each where it was asked. At most 200, the newest ones.",
     ),
 });
 

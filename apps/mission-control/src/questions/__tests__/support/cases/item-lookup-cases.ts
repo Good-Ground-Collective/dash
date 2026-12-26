@@ -12,6 +12,7 @@ export class ItemLookupCases {
     ItemLookupCases.listsOpenQuestionsNewestFirst(subject);
     ItemLookupCases.listsNothingForUnlinkedItem(subject);
     ItemLookupCases.listsOpenQuestionsOfASession(subject);
+    ItemLookupCases.listsEveryQuestionOfASession(subject);
   }
 
   private static listsOpenQuestionsNewestFirst(
@@ -93,6 +94,37 @@ export class ItemLookupCases {
             })
           ).map(({ id }) => id),
         ).toEqual([elsewhere.id]);
+      },
+    );
+  }
+
+  private static listsEveryQuestionOfASession(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      "lists all of a session's questions, open and closed, oldest first",
+      subject,
+      async (repository) => {
+        const closed = AgentQuestionFixtures.recording();
+        await repository().record(closed);
+        await repository().close(closed.id, 'withdrawn', 'terminal');
+        const open = AgentQuestionFixtures.recording({
+          sessionId: closed.sessionId,
+        });
+        await repository().record(open);
+        await repository().record(
+          AgentQuestionFixtures.recording({ sessionId: 'another-session' }),
+        );
+
+        const listed = await repository().listForSession({
+          principalId: closed.principalId,
+          sessionId: closed.sessionId,
+        });
+
+        expect(listed.map(({ id, status }) => ({ id, status }))).toEqual([
+          { id: closed.id, status: 'withdrawn' },
+          { id: open.id, status: 'open' },
+        ]);
       },
     );
   }
