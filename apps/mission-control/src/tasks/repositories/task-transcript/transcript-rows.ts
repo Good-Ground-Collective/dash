@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
 import type { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
@@ -31,9 +32,22 @@ export class TranscriptRows {
     return last?.seq ?? 0;
   }
 
+  /** The person as a line names them now, or `null` once their account is deleted. */
+  static async authorOf(
+    transaction: TaskTransaction,
+    userId: string,
+  ): Promise<TranscriptEntry['author']> {
+    const [author] = await transaction
+      .select({ userId: userTable.id, name: userTable.name })
+      .from(userTable)
+      .where(eq(userTable.id, userId));
+    return author ?? null;
+  }
+
   static entryOf(
     row: typeof taskTranscriptEntryTable.$inferSelect,
     message: typeof taskChatMessageTable.$inferSelect | null = null,
+    author: TranscriptEntry['author'] = null,
   ): TranscriptEntry {
     return {
       id: row.id,
@@ -44,6 +58,7 @@ export class TranscriptRows {
       toolName: row.toolName,
       imageIds: row.imageIds,
       createdAt: row.createdAt,
+      author,
       sendNow: message?.sendNow ?? null,
       servedAt: message?.servedAt ?? null,
       ackedAt: message?.ackedAt ?? null,

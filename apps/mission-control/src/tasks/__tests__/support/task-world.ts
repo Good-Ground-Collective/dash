@@ -23,6 +23,8 @@ export interface TaskWorld {
   benchSettings: TaskBenchSettingsRepository;
   benchSlots: BenchSlotRepository;
   claudeTokens: TaskClaudeTokens;
+  /** Who saved the bench's settings last, or `null` once their account is deleted. */
+  benchSettingsSavedBy(benchId: string): Promise<string | null>;
   /** Puts the bench in a workspace other than the founding one, as if it had been paired there. */
   moveBench(props: { benchId: string; workspaceId: string }): Promise<void>;
   /** Takes the person out of the founding workspace, as leaving it does. */

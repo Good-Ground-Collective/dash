@@ -14,12 +14,14 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
 
 const reportedBy = '00000000-0000-4000-8000-0000000000f1';
 const lostCount = 130;
+const asAda = { workspaceId: foundingWorkspaceId, userId: adaId };
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -43,6 +45,7 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
   it('still lists a major break when more than 100 newer lost agents are open', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     await needsYou.replaceMajorBreaks({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       connectionId: ownedId,
       broken: [
@@ -61,6 +64,7 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
     const later = Date.now() + 60_000;
     await database.orm.insert(needsYouItemTable).values(
       Array.from({ length: lostCount }, (_, index) => ({
+        workspaceId: foundingWorkspaceId,
         kind: 'stopped_responding' as const,
         reportedBy,
         sessionId: `lost-${String(index)}`,
@@ -68,7 +72,7 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
       })),
     );
 
-    const open = await needsYou.listOpen({ userId: adaId });
+    const open = await needsYou.listOpen(asAda);
 
     expect(open.filter(({ kind }) => kind === 'major_break')).toHaveLength(1);
   });
@@ -76,19 +80,23 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
   it('lists no objective or Jira item, even one that is still open', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     await database.orm.insert(needsYouItemTable).values({
+      workspaceId: foundingWorkspaceId,
       kind: 'orphaned_objective',
       ownerUserId: adaId,
       nodeId: 'node-1',
     });
 
-    expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
+    expect(await needsYou.listOpen(asAda)).toEqual([]);
   });
+});
 
+describe.skipIf(databaseUrl === null)('Open Needs you items ordered', () => {
   it('lists items of both kinds opened in the same instant by descending id', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     const openedAt = new Date();
     const kinds = ['needs_input', 'stopped_responding'] as const;
     const inserted = Array.from({ length: 12 }, (_, index) => ({
+      workspaceId: foundingWorkspaceId,
       kind: kinds[index % kinds.length] ?? 'needs_input',
       reportedBy,
       sessionId: `same-instant-${String(index)}`,
@@ -96,9 +104,7 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
     }));
     await database.orm.insert(needsYouItemTable).values(inserted);
 
-    const ids = (await needsYou.listOpen({ userId: adaId })).map(
-      ({ id }) => id,
-    );
+    const ids = (await needsYou.listOpen(asAda)).map(({ id }) => id);
 
     expect(ids).toHaveLength(inserted.length);
     expect(ids).toEqual(ids.toSorted((a, b) => b.localeCompare(a)));

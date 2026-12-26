@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { PushDeliveryFixture } from '#src/push/__tests__/support/push-delivery-fixture.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const laptop = 'https://fcm.googleapis.com/fcm/send/send/laptop';
@@ -174,3 +175,27 @@ describe.skipIf(databaseUrl === null)('Push clearing with APNs only', () => {
     ).toEqual([otherPhone]);
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'Push clearing for someone who left the workspace',
+  () => {
+    it('still clears a push delivered to them while they were a member', async () => {
+      fixture.begin();
+      await fixture.registerApns({ userId: fixture.owner, apnsToken: phone });
+      const item = await fixture.openQuestion('Ship it?');
+      await fixture.untilApnsPushed(1);
+      await fixture.untilSettled();
+
+      fixture.workspaces.removeMember({
+        userId: fixture.owner,
+        workspaceId: foundingWorkspaceId,
+      });
+      await fixture.resolveQuestions();
+      await fixture.untilApnsCleared(1);
+
+      expect(fixture.apnsSender.cleared).toEqual([
+        { apnsToken: phone, collapseIds: [item.id] },
+      ]);
+    });
+  },
+);

@@ -2,11 +2,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ChatEditHarness } from '#src/tasks/__tests__/support/chat/chat-edit-harness.ts';
+import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const transcriptSchema = z.object({
   entries: z.array(z.object({ deliveredAt: z.unknown() })),
 });
+
+const workspaceAudience = {
+  kind: 'workspace',
+  workspaceId: foundingWorkspaceId,
+};
 
 let harness: TasksHarness;
 let chat: ChatEditHarness;
@@ -21,7 +28,7 @@ afterEach(async () => {
 });
 
 describe('owner message delivery', () => {
-  it('shows deliveredAt on a line once the bench acknowledges it, and tells the owner', async () => {
+  it('shows deliveredAt on a line once the bench acknowledges it, and tells the workspace', async () => {
     const sent = await chat.say('One');
     await chat.storeReply();
     const before = await chat.transcript();
@@ -44,7 +51,7 @@ describe('owner message delivery', () => {
     ).toBe(true);
     expect(harness.eventsOf('task.message-delivered')).toMatchObject([
       {
-        audience: { kind: 'person', userId: harness.ownerId() },
+        audience: workspaceAudience,
         data: { taskId: chat.taskId, seqs: [1] },
       },
     ]);
@@ -52,7 +59,7 @@ describe('owner message delivery', () => {
 });
 
 describe('PATCH /api/tasks/:taskId/messages/:seq', () => {
-  it('answers the edited line, tells the owner, and gives the bench the new text', async () => {
+  it('answers the edited line, tells the workspace, and gives the bench the new text', async () => {
     await chat.say('Old');
 
     const answer = await chat.edit({ seq: 1 });
@@ -68,7 +75,7 @@ describe('PATCH /api/tasks/:taskId/messages/:seq', () => {
     expect(harness.eventsOf('task.message-edited')).toEqual([
       {
         type: 'task.message-edited',
-        audience: { kind: 'person', userId: harness.ownerId() },
+        audience: workspaceAudience,
         data: { taskId: chat.taskId, threadId: stored?.threadId, seq: 1 },
       },
     ]);
@@ -104,14 +111,15 @@ describe('PATCH /api/tasks/:taskId/messages/:seq refusals', () => {
     expect(harness.eventsOf('task.message-edited')).toEqual([]);
   });
 
-  it('answers 404 for a line that is not the owner’s, for none and for another person', async () => {
+  it('answers 404 for a line that is not one’s own, for none and for another workspace', async () => {
     await chat.say('Old');
     await chat.storeReply();
+    const outsider = await HarnessPeople.outsider(harness);
 
     const answers = [
       await chat.edit({ seq: 2 }),
       await chat.edit({ seq: 9 }),
-      await chat.edit({ seq: 1, cookie: harness.otherCookie }),
+      await chat.edit({ seq: 1, cookie: outsider.cookie }),
     ];
 
     expect(answers).toMatchObject([
@@ -119,6 +127,51 @@ describe('PATCH /api/tasks/:taskId/messages/:seq refusals', () => {
       { statusCode: 404, body: { code: 'TASK_MESSAGE_NOT_FOUND' } },
       { statusCode: 404, body: { code: 'TASK_NOT_FOUND' } },
     ]);
+  });
+});
+
+describe('PATCH /api/tasks/:taskId/messages/:seq by another member', () => {
+  it('answers a member 404 for someone else’s message, waiting or fetched, and changes nothing', async () => {
+    await chat.say('Old');
+    const colleague = { seq: 1, cookie: harness.otherCookie };
+    const notTheirs = {
+      statusCode: 404,
+      body: { code: 'TASK_MESSAGE_NOT_FOUND' },
+    };
+
+    const waiting = await chat.edit(colleague);
+    const served = await chat.fetch('all');
+    const fetched = await chat.edit(colleague);
+
+    expect([waiting, fetched]).toMatchObject([notTheirs, notTheirs]);
+    expect(served).toMatchObject([{ text: 'Old' }]);
+    expect((await chat.transcript()).body).toMatchObject({
+      entries: [{ text: 'Old' }],
+    });
+    expect(harness.eventsOf('task.message-edited')).toEqual([]);
+  });
+
+  it('answers 409 to a member editing their own message once the starter left', async () => {
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${chat.taskId}/messages`,
+      payload: { text: 'Old' },
+      cookie: harness.otherCookie,
+    });
+    harness.accounts.workspaces.removeMember({
+      userId: harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+    });
+
+    const answer = await chat.edit({ seq: 1, cookie: harness.otherCookie });
+
+    expect(answer).toMatchObject({
+      statusCode: 409,
+      body: { code: 'TASK_STARTER_LEFT' },
+    });
+    expect(await harness.world.chatMessages.pending(chat.taskId)).toMatchObject(
+      [{ text: 'Old' }],
+    );
   });
 
   it('answers 409 for an ended chat, and 400 for an empty text or a seq that is no number', async () => {

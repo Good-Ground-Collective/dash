@@ -5,6 +5,7 @@ import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-f
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
+import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
 import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -51,16 +52,12 @@ describe('POST /objectives/:id/mission/start', () => {
 
   it('runs a GitHub initiative and a Jira epic by their own ids', async () => {
     const initiative = await missions.begin({}, taskObjectives.initiative);
-    await missions.harness.world.benchSettings.put(
-      missions.harness.ownerId(),
-      missions.deskId,
-      {
-        taskTimeLimitMinutes: 60,
-        chatSilenceLimitMinutes: 60,
-        chatIdleTimeoutMinutes: 10,
-        maxSlots: 4,
-      },
-    );
+    await missions.harness.world.benchSettings.put({
+      updatedBy: missions.harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+      benchId: missions.deskId,
+      settings: { ...defaultTaskBenchLimits, maxSlots: 4 },
+    });
     const jira = await missions.begin({}, taskObjectives.jiraEpic);
 
     for (const [answer, scope] of [

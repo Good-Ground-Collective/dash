@@ -2,11 +2,14 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, it } from 'vitest';
 
-import { TaskFixtures } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  TaskFixtures,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
-/** Editing a message the owner sent while it still waits for the chat's bench. */
+/** Editing a message a person sent while it still waits for the chat's bench. */
 export class ChatMessageEditCases {
   static define(world: () => TaskWorld): void {
     ChatMessageEditCases.changesMessageAndLine(world);
@@ -17,8 +20,9 @@ export class ChatMessageEditCases {
 
   private static async said(world: TaskWorld, sendNow = false) {
     const { id: taskId } = await TaskQueueing.queue(world, { kind: 'chat' });
-    const { message } = await world.chatMessages.recordOwnerMessage({
+    const { message } = await world.chatMessages.recordMessage({
       taskId,
+      authorUserId: taskIds.ada,
       text: 'Old',
       imageIds: ['image-1'],
       sendNow,
@@ -46,12 +50,14 @@ export class ChatMessageEditCases {
 
       const entry = await world().chatMessages.editWaiting({
         taskId,
+        authorUserId: taskIds.ada,
         seq: message.seq,
         text: 'New',
         sendNow: false,
       });
 
       expect(entry).toMatchObject({
+        author: { userId: taskIds.ada },
         seq: message.seq,
         role: 'owner',
         text: 'New',
@@ -80,6 +86,7 @@ export class ChatMessageEditCases {
       const edit = (sendNow: boolean) =>
         world().chatMessages.editWaiting({
           taskId,
+          authorUserId: taskIds.ada,
           seq: message.seq,
           text: 'New',
           sendNow,
@@ -98,7 +105,7 @@ export class ChatMessageEditCases {
   }
 
   private static refusesTakenAndUnknownLines(world: () => TaskWorld): void {
-    it('changes nothing for a fetched message, an acknowledged one, an agent line, another task or no line', async () => {
+    it('changes nothing for a fetched or acknowledged message, another’s, an agent line or no line', async () => {
       const fetched = await ChatMessageEditCases.said(world());
       await world().chatMessages.serve({
         taskId: fetched.taskId,
@@ -121,6 +128,7 @@ export class ChatMessageEditCases {
 
       const refused = await Promise.all(
         [
+          { taskId: waiting.taskId, seq: 1, authorUserId: taskIds.grace },
           { taskId: fetched.taskId, seq: 1 },
           { taskId: acknowledged.taskId, seq: 1 },
           { taskId: waiting.taskId, seq: 2 },
@@ -128,6 +136,7 @@ export class ChatMessageEditCases {
           { taskId: randomUUID(), seq: 1 },
         ].map((target) =>
           world().chatMessages.editWaiting({
+            authorUserId: taskIds.ada,
             ...target,
             text: 'New',
             sendNow: true,
@@ -135,7 +144,7 @@ export class ChatMessageEditCases {
         ),
       );
 
-      expect(refused).toEqual([null, null, null, null, null]);
+      expect(refused).toEqual([null, null, null, null, null, null]);
       expect(
         await ChatMessageEditCases.textsOf(world(), waiting.taskId),
       ).toEqual({ lines: ['Old', 'Hi'], messages: ['Old'] });
@@ -152,6 +161,7 @@ export class ChatMessageEditCases {
         const edit = () =>
           world().chatMessages.editWaiting({
             taskId,
+            authorUserId: taskIds.ada,
             seq: message.seq,
             text: 'New',
             sendNow: false,

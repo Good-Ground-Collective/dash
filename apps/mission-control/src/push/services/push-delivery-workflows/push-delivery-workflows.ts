@@ -13,6 +13,7 @@ import {
   type PushTarget,
 } from '#src/push/contracts/push-target.ts';
 import { PushDeliveryNotRegisteredError } from '#src/push/errors.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { ApnsRegistrationRepository } from '#src/push/repositories/apns-registrations/apns-registration-repository.ts';
 import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
 import type { ApnsSender } from '#src/push/services/push-sender/apns-sender.ts';
@@ -41,6 +42,7 @@ const pushDeliveryWorkflowsPropsSchema = z.object({
   apnsRegistrations: z.custom<ApnsRegistrationRepository>(),
   webPushSender: z.custom<PushSender>().nullable(),
   apnsSender: z.custom<ApnsSender>().nullable(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 type StartOptions = NonNullable<Parameters<typeof DBOS.startWorkflow>[1]>;
@@ -48,14 +50,16 @@ type StartOptions = NonNullable<Parameters<typeof DBOS.startWorkflow>[1]>;
 type DeliverWorkflow = (
   userId: string,
   notification: PushNotification,
+  workspaceId?: string,
 ) => Promise<void>;
 
 type ClearWorkflow = (userId: string, collapseIds: string[]) => Promise<void>;
 
 export interface PushDeliveryWorkflows extends WorkflowModule {
-  /** Queues a notification to every browser and iPhone the person registered. A push for the same `questionId` is queued once, however often it is asked for, and it is queued even when a push for its item already went out. Without a `questionId`, a push for the same non-null `itemId` is queued once. */
+  /** Queues a notification to every browser and iPhone the person registered, sent only if they are a member of `workspaceId` when it goes out. A push for the same `questionId` is queued once, however often it is asked for, and it is queued even when a push for its item already went out. Without a `questionId`, a push for the same non-null `itemId` is queued once. */
   deliver(props: {
     userId: string;
+    workspaceId: string;
     notification: PushNotification;
     itemId: string | null;
     questionId?: string;
@@ -75,7 +79,9 @@ export interface PushDeliveryWorkflows extends WorkflowModule {
  * for each kind that has a sender, then sends to each in a step of its own: a device whose push
  * service keeps failing is logged and skipped after three attempts and never holds up the others,
  * a push service that refuses the notification for good is logged and not retried, and a
- * subscription or registration the push service reports gone is deleted.
+ * subscription or registration the push service reports gone is deleted. Before reading the
+ * targets it checks, in a step of its own, that the person is still in the item's workspace. A
+ * workflow queued without a workspace runs no such step.
  */
 export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
   private readonly targets: DeliveryTargetLister;
@@ -84,6 +90,7 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
   private readonly apnsRegistrations: ApnsRegistrationRepository;
   private readonly webPushSender: PushSender | null;
   private readonly apnsSender: ApnsSender | null;
+  private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
   private registered: DeliverWorkflow | null = null;
   private registeredClear: ClearWorkflow | null = null;
 
@@ -93,6 +100,7 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
     this.apnsRegistrations = parsed.apnsRegistrations;
     this.webPushSender = parsed.webPushSender;
     this.apnsSender = parsed.apnsSender;
+    this.workspaces = parsed.workspaces;
     this.targets = new RepositoryDeliveryTargetLister({
       subscriptions: parsed.subscriptions,
       apnsRegistrations: parsed.apnsRegistrations,
@@ -117,8 +125,11 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
 
   registerWorkflows(): void {
     this.registered = DBOS.registerWorkflow(
-      async (userId: string, notification: PushNotification) =>
-        this.deliverTo({ userId, notification }),
+      async (
+        userId: string,
+        notification: PushNotification,
+        workspaceId?: string,
+      ) => this.deliverTo({ userId, notification, workspaceId }),
       { name: deliverWorkflowName },
     );
     const { apnsSender } = this;
@@ -150,6 +161,7 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
 
   async deliver(props: {
     userId: string;
+    workspaceId: string;
     notification: PushNotification;
     itemId: string | null;
     questionId?: string;
@@ -166,13 +178,24 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
     await DBOS.startWorkflow(this.registered, options)(
       props.userId,
       props.notification,
+      props.workspaceId,
     );
   }
 
   private async deliverTo(props: {
     userId: string;
     notification: PushNotification;
+    workspaceId: string | undefined;
   }): Promise<void> {
+    if (
+      props.workspaceId !== undefined &&
+      !(await this.isMember({
+        userId: props.userId,
+        workspaceId: props.workspaceId,
+      }))
+    ) {
+      return;
+    }
     const recorded = await DBOS.runStep(
       () => this.targets.listForUser({ userId: props.userId }),
       { name: 'pushSubscriptions' },
@@ -193,6 +216,16 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
         await this.forget(target);
       }
     }
+  }
+
+  private async isMember(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<boolean> {
+    return DBOS.runStep(
+      async () => (await this.workspaces.membership(props)) !== null,
+      { name: 'pushMembership' },
+    );
   }
 
   private async clearFor(props: {

@@ -93,6 +93,14 @@ export class TasksDatabase implements TaskWorld {
     this.images = new DrizzleTaskImageRepository({ database: this.database });
   }
 
+  async benchSettingsSavedBy(benchId: string): Promise<string | null> {
+    const [row] = await this.database.orm
+      .select({ updatedBy: taskBenchSettingsTable.updatedBy })
+      .from(taskBenchSettingsTable)
+      .where(eq(taskBenchSettingsTable.benchId, benchId));
+    return row?.updatedBy ?? null;
+  }
+
   async moveBench(props: {
     benchId: string;
     workspaceId: string;

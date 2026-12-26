@@ -15,6 +15,7 @@ import { GateThumbnails } from '#src/questions/services/question-artifact-gate/_
 import { ArtifactGateRetry } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-retry.ts';
 import { ArtifactGateComments } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-comments.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -50,12 +51,18 @@ describe.skipIf(databaseUrl === null)(
     it('holds a question, then opens its item with the accepted artifacts', async () => {
       const pending = await world.pending();
       const questionId = await world.hold([pending]);
-      const held = await world.items.listOpen({ userId: questionIds.ada });
+      const held = await world.items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
 
       await world.accept(pending);
 
       expect(held).toEqual([]);
-      const [item] = await world.items.listOpen({ userId: questionIds.ada });
+      const [item] = await world.items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
       expect(item).toMatchObject({
         kind: 'needs_input',
         asks: [
@@ -117,7 +124,10 @@ describe.skipIf(databaseUrl === null)(
         ],
       };
       expect(
-        await world.items.listOpen({ userId: questionIds.ada }),
+        await world.items.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: questionIds.ada,
+        }),
       ).toMatchObject([thumbnails]);
       expect(world.published).toMatchObject([
         { type: 'needs-you.opened', data: thumbnails },
@@ -140,7 +150,10 @@ describe.skipIf(databaseUrl === null)(
 
       const counted = { asks: [{ artifacts: [{ openComments: 2 }] }] };
       expect(
-        await world.items.listOpen({ userId: questionIds.ada }),
+        await world.items.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: questionIds.ada,
+        }),
       ).toMatchObject([counted]);
       expect(world.published).toMatchObject([
         { type: 'needs-you.opened', data: counted },
@@ -158,9 +171,12 @@ describe.skipIf(databaseUrl === null)(
         answeredIn: null,
         needsYouItemId: null,
       });
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual(
-        [],
-      );
+      expect(
+        await world.items.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: questionIds.ada,
+        }),
+      ).toEqual([]);
       expect(world.published.map(({ type }) => type)).toEqual([
         'question.closed',
       ]);
@@ -189,7 +205,10 @@ describe.skipIf(databaseUrl === null)(
         await world.artifacts.questionIdsOf({ artifactId: other.artifactId }),
       ).toEqual([]);
       expect(
-        await world.items.listOpen({ userId: questionIds.ada }),
+        await world.items.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: questionIds.ada,
+        }),
       ).toMatchObject([
         { asks: [{ questionId, artifacts: [{ artifactId: own.artifactId }] }] },
       ]);
@@ -214,7 +233,10 @@ describe.skipIf(databaseUrl === null)(
         status: 'open',
         needsYouItemId: expect.any(String),
       });
-      const [item] = await world.items.listOpen({ userId: questionIds.ada });
+      const [item] = await world.items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
       expect(item).toMatchObject({
         asks: [
           { artifacts: [{ artifactId: pending.artifactId }] },
@@ -230,7 +252,10 @@ describe.skipIf(databaseUrl === null)(
       const second = await world.revise(first, { title: 'B', kind: 'image' });
       await world.reject(second);
 
-      const [item] = await world.items.listOpen({ userId: questionIds.ada });
+      const [item] = await world.items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
 
       expect(item).toMatchObject({
         asks: [

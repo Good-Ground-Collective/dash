@@ -37,6 +37,8 @@ export class InMemoryMajorBreaks {
       sources: Map<string, { userId: string; connectionId: string }>;
       /** The last failing run seen for each item, by item id, as the repository keeps it on the row. */
       lastRuns: Map<string, Date>;
+      /** The workspace of each item, by item id. */
+      workspaceIds: Map<string, string>;
     },
   ): MajorBreakReplacement {
     const { items } = props;
@@ -62,6 +64,7 @@ export class InMemoryMajorBreaks {
 
       const item = InMemoryMajorBreaks.itemOf(broken);
       items.push(item);
+      props.workspaceIds.set(item.id, props.workspaceId);
       props.lastRuns.set(item.id, broken.ranAt);
       props.sources.set(item.id, {
         userId: props.userId,

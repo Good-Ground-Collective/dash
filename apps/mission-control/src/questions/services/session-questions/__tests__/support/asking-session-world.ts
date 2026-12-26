@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
@@ -25,6 +24,7 @@ import { HeldTriage } from '#src/questions/services/session-questions/__tests__/
 import type { AgentQuestionClosingResult } from '#src/questions/contracts/agent-question-closing-result.ts';
 import { AgentQuestionClosing } from '#src/questions/repositories/agent-question-closing/agent-question-closing.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 type HeartbeatPayload = Parameters<typeof AgentHeartbeatFixtures.message>[0];
 
@@ -95,6 +95,7 @@ export class AskingSessionWorld {
     const payload =
       agentId === null ? message.payload : { ...message.payload, agentId };
     const asked = await this.intake.intake.intake({
+      workspaceId: foundingWorkspaceId,
       principalId: questionIds.studioMac,
       message: { ...message, payload },
     });
@@ -138,7 +139,10 @@ export class AskingSessionWorld {
 
   /** The agent items Needs you lists to Ada, who owns the studio Mac. */
   async listed(): Promise<AgentNeedsYouItem[]> {
-    const open = await this.items.listOpen({ userId: questionIds.ada });
+    const open = await this.items.listOpen({
+      workspaceId: foundingWorkspaceId,
+      userId: questionIds.ada,
+    });
     return open.filter(
       (item): item is AgentNeedsYouItem =>
         item.kind === 'needs_input' || item.kind === 'stopped_responding',
@@ -176,6 +180,7 @@ export class AskingSessionWorld {
   /** Opens a session-level item with no mailbox question, as a `question` heartbeat does, and answers its id. */
   async openUnaskedItem(): Promise<string> {
     const item = await this.items.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy: questionIds.studioMac,
       sessionId: AgentQuestionFixtures.SESSION,
       agentId: null,

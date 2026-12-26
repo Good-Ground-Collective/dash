@@ -12,7 +12,7 @@ import type {
   ThreadSummaryView,
 } from '#src/tasks/contracts/task-routes.ts';
 
-/** Tasks and threads as the owner's browser reads them: times as ISO strings, and nothing of the bench's claim. */
+/** Tasks and threads as a member's browser reads them: times as ISO strings, and nothing of the bench's claim. */
 export class TaskPresenter {
   static thread(thread: ResearchThread): ThreadView {
     return {
@@ -107,6 +107,7 @@ export class TaskPresenter {
       toolName: entry.toolName,
       imageIds: entry.imageIds,
       createdAt: entry.createdAt.toISOString(),
+      author: entry.author,
       sendNow: entry.sendNow,
       servedAt: entry.servedAt?.toISOString() ?? null,
       ackedAt: entry.ackedAt?.toISOString() ?? null,

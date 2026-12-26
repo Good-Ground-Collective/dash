@@ -16,6 +16,8 @@ import type { DatabaseExecutor } from '#src/platform/services/database/database.
 export interface MajorBreakRead {
   userId: string;
   connectionId: string;
+  /** The connection's workspace, which the items belong to. */
+  workspaceId: string;
   broken: readonly BrokenWorkflow[];
   isOver: (workflow: WatchedWorkflow) => boolean;
   /** A workflow with no failing run since this moment is over: nothing is left to pass it. */
@@ -116,12 +118,14 @@ export class NeedsYouItemMajorBreaks {
     executor: DatabaseExecutor;
     userId: string;
     connectionId: string;
+    workspaceId: string;
     workflow: BrokenWorkflow;
   }) {
     const [row] = await props.executor
       .insert(needsYouItemTable)
       .values({
         kind: 'major_break',
+        workspaceId: props.workspaceId,
         ownerUserId: props.userId,
         connectionId: props.connectionId,
         breakRepository: props.workflow.repository,

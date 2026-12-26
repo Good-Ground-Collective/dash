@@ -47,7 +47,9 @@ export class BenchTaskApp {
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
     const changes = new ListenedTaskChanges();
-    changes.listen(new TaskQuestionCloser({ questions }));
+    changes.listen(
+      new TaskQuestionCloser({ questions, principals: accounts.repository }),
+    );
     const { threads, tasks } = world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const wiring = new BenchTaskRoutesWiring({

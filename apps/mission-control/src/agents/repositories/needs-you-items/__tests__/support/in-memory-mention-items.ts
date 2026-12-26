@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   MentionNeedsYouItem,
   NeedsYouItem,
@@ -10,17 +12,32 @@ import type {
 
 interface MentionItemKey {
   userId: string;
+  workspaceId: string;
   provider: string;
   externalId: string;
 }
 
-/** The `mention` items kept in a list shared with `InMemoryNeedsYouItems`, held open once per person and mention as the Drizzle repository holds them. */
+const inMemoryMentionItemsPropsSchema = z.object({
+  items: z
+    .custom<NeedsYouItem[]>()
+    .describe(
+      'The list shared with `InMemoryNeedsYouItems`, kept by reference.',
+    ),
+  workspaceIds: z
+    .custom<Map<string, string>>()
+    .describe('The workspace of each item by id, shared likewise.'),
+});
+
+/** The `mention` items kept in a list shared with `InMemoryNeedsYouItems`, held open once per workspace, person and mention as the Drizzle repository holds them. */
 export class InMemoryMentionItems implements NeedsYouItemMentions {
   private readonly keys = new Map<string, MentionItemKey>();
   private readonly items: NeedsYouItem[];
+  private readonly workspaceIds: Map<string, string>;
 
-  constructor(props: { items: NeedsYouItem[] }) {
-    this.items = props.items;
+  constructor(props: z.input<typeof inMemoryMentionItemsPropsSchema>) {
+    const parsed = inMemoryMentionItemsPropsSchema.parse(props);
+    this.items = parsed.items;
+    this.workspaceIds = parsed.workspaceIds;
   }
 
   /** Whether the item is a mention raised for the person. */
@@ -30,6 +47,7 @@ export class InMemoryMentionItems implements NeedsYouItemMentions {
 
   async raise(props: {
     userId: string;
+    workspaceId: string;
     mention: MentionItemSubject;
   }): Promise<MentionItemChange | null> {
     const { mention } = props;
@@ -62,9 +80,11 @@ export class InMemoryMentionItems implements NeedsYouItemMentions {
     this.items.push(item);
     this.keys.set(item.id, {
       userId: props.userId,
+      workspaceId: props.workspaceId,
       provider: mention.provider,
       externalId: mention.externalId,
     });
+    this.workspaceIds.set(item.id, props.workspaceId);
     return { item, isNew: true };
   }
 
@@ -88,6 +108,7 @@ export class InMemoryMentionItems implements NeedsYouItemMentions {
         item.kind === 'mention' &&
         item.resolvedAt === null &&
         held?.userId === key.userId &&
+        held.workspaceId === key.workspaceId &&
         held.provider === key.provider &&
         held.externalId === key.externalId
       );

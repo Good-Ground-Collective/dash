@@ -95,7 +95,7 @@ describe('GET …/messages interrupt', () => {
 });
 
 describe('POST …/transcript', () => {
-  it('stores the lines once by seq and tells the owner with ids only', async () => {
+  it('stores the lines once by seq and tells the workspace with ids only', async () => {
     const { task, claimId } = await harness.chat.claimed({ bench: desk });
     const entries = [
       TranscriptLines.agent(1),
@@ -131,7 +131,7 @@ describe('POST …/transcript', () => {
     expect(events).toEqual([
       {
         type: 'task.transcript-updated',
-        audience: { kind: 'person', userId: harness.ownerUserId },
+        audience: harness.workspaceAudience,
         data: { taskId: task.id, threadId: task.threadId, seq: 2 },
       },
     ]);
@@ -139,7 +139,7 @@ describe('POST …/transcript', () => {
 });
 
 describe('POST …/transcript after the owner spoke', () => {
-  it('keeps a bench line that carries the number of an owner line, and tells the owner of the last stored seq', async () => {
+  it('keeps a bench line that carries the number of an owner line, and tells the workspace of the last stored seq', async () => {
     const { task, claimId } = await harness.chat.claimed({ bench: desk });
     await harness.chat.say({ taskId: task.id, text: 'Question' });
     const reply = [TranscriptLines.agent(1, 'Answer')];
@@ -176,7 +176,7 @@ describe('POST …/transcript after the owner spoke', () => {
     ).toEqual([
       {
         type: 'task.transcript-updated',
-        audience: { kind: 'person', userId: harness.ownerUserId },
+        audience: harness.workspaceAudience,
         data: { taskId: task.id, threadId: task.threadId, seq: 2 },
       },
     ]);
@@ -224,7 +224,7 @@ describe('POST …/transcript caps', () => {
 });
 
 describe('POST …/deltas', () => {
-  it('publishes the text to the owner alone, stores nothing and does not renew the lease', async () => {
+  it('publishes the text to the workspace, stores nothing and does not renew the lease', async () => {
     const { task, claimId } = await harness.chat.claimed({ bench: desk });
     const before = await harness.stored(task.id);
 
@@ -241,7 +241,7 @@ describe('POST …/deltas', () => {
     ).toEqual([
       {
         type: 'task.text-delta',
-        audience: { kind: 'person', userId: harness.ownerUserId },
+        audience: harness.workspaceAudience,
         data: {
           taskId: task.id,
           threadId: task.threadId,

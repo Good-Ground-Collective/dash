@@ -32,6 +32,7 @@ class HeldMissions {
       tasks: services.world.tasks,
       controls: services.world.missionRunControls,
       chatTasks: services.world.chatTasks,
+      workspaces: services.world.workspaces,
       announcements: new ThreadedTaskAnnouncements({
         threads: services.world.threads,
         changes: services.changes,
@@ -43,7 +44,7 @@ class HeldMissions {
   static async paused() {
     const { task, claimId } = await services.missionClaimed();
     const request = {
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       taskId: task.id,
     };
@@ -73,7 +74,8 @@ describe('a mission its bench reports resumable', () => {
   it('is cancelled, not queued, when asked to stop', async () => {
     const { task, claimId } = await services.missionClaimed();
     await HeldMissions.controls().stop({
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
     });
 
@@ -119,7 +121,7 @@ describe('a paused mission its bench reports resumable', () => {
   it('stays resumable on a pause its bench never took, until resumed', async () => {
     const { task, claimId } = await services.missionClaimed();
     const request = {
-      ownerUserId: taskIds.ada,
+      userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
       taskId: task.id,
     };

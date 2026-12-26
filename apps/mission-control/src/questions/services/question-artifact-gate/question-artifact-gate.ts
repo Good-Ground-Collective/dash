@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { NeedsYouArtifactAttention } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
-import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { AgentItemFinder } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
 import type {
   ArtifactRecord,
   ArtifactVersionRecord,
@@ -19,7 +19,7 @@ const publishingQuestionArtifactGatePropsSchema = z.object({
   questions:
     z.custom<Pick<AgentQuestionRepository, 'findForPrincipal' | 'close'>>(),
   intake: z.custom<Pick<AgentQuestionIntakeRepository, 'release'>>(),
-  items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
+  items: z.custom<Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>>(),
   announcements: z.custom<QuestionAnnouncements>(),
   cards: z.custom<Pick<NeedsYouArtifactAttention, 'close'>>(),
 });
@@ -61,7 +61,7 @@ export class PublishingQuestionArtifactGate
     'findForPrincipal' | 'close'
   >;
   private readonly intake: Pick<AgentQuestionIntakeRepository, 'release'>;
-  private readonly items: Pick<NeedsYouItemRepository, 'findAgentItem'>;
+  private readonly items: Pick<AgentItemFinder, 'findAgentItemInAnyWorkspace'>;
   private readonly announcements: QuestionAnnouncements;
   private readonly cards: Pick<NeedsYouArtifactAttention, 'close'>;
 
@@ -290,7 +290,9 @@ export class PublishingQuestionArtifactGate
     if (needsYouItemId === null) {
       return;
     }
-    const item = await this.items.findAgentItem({ id: needsYouItemId });
+    const item = await this.items.findAgentItemInAnyWorkspace({
+      id: needsYouItemId,
+    });
     if (item === null || item.resolvedAt !== null) {
       return;
     }

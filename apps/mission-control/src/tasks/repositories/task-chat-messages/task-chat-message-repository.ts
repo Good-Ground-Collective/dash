@@ -17,9 +17,10 @@ const drizzleTaskChatMessageRepositoryPropsSchema = z.object({
 });
 
 export interface TaskChatMessageRepository {
-  /** Records what the owner said: one line after the task's last in the transcript, and the message that waits for the bench to acknowledge it, in one transaction. Both carry the same `seq`, whichever lines the bench stored before. */
-  recordOwnerMessage(props: {
+  /** Records what `authorUserId` said: one line after the task's last in the transcript, and the message that waits for the bench to acknowledge it, in one transaction. Both carry the same `seq`, whichever lines the bench stored before. */
+  recordMessage(props: {
     taskId: string;
+    authorUserId: string;
     text: string;
     imageIds: string[];
     sendNow: boolean;
@@ -52,13 +53,14 @@ export interface TaskChatMessageRepository {
     now: Date;
   }): Promise<ChatMessage[]>;
   /**
-   * Changes the text of the message a bench has neither fetched nor acknowledged and of its line in
-   * the transcript, in one transaction, and answers the line. `sendNow` also marks the message to
-   * be read at once; false leaves the mark as it was. Answers `null`, changing nothing, when the
-   * task has no such message still waiting.
+   * Changes the text of a message `authorUserId` sent that a bench has neither fetched nor
+   * acknowledged, and of its line in the transcript, in one transaction, and answers the line.
+   * `sendNow` also marks the message to be read at once; false leaves the mark as it was. Answers
+   * `null`, changing nothing, when the task has no such message of theirs still waiting.
    */
   editWaiting(props: {
     taskId: string;
+    authorUserId: string;
     seq: number;
     text: string;
     sendNow: boolean;
@@ -75,8 +77,9 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       drizzleTaskChatMessageRepositoryPropsSchema.parse(props).database;
   }
 
-  async recordOwnerMessage(props: {
+  async recordMessage(props: {
     taskId: string;
+    authorUserId: string;
     text: string;
     imageIds: string[];
     sendNow: boolean;
@@ -104,6 +107,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           taskId: props.taskId,
           seq,
           text: props.text,
+          authorUserId: props.authorUserId,
           imageIds: props.imageIds,
           sendNow: props.sendNow,
           createdAt: props.now,
@@ -115,7 +119,14 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       if (message === undefined) {
         throw new TaskStoreWriteError({ record: 'chat message' });
       }
-      return { entry: TranscriptRows.entryOf(entryRow, message), message };
+      const author = await TranscriptRows.authorOf(
+        transaction,
+        props.authorUserId,
+      );
+      return {
+        entry: TranscriptRows.entryOf(entryRow, message, author),
+        message,
+      };
     });
   }
 
@@ -188,6 +199,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
 
   async editWaiting(props: {
     taskId: string;
+    authorUserId: string;
     seq: number;
     text: string;
     sendNow: boolean;
@@ -203,6 +215,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           and(
             eq(taskChatMessageTable.taskId, props.taskId),
             eq(taskChatMessageTable.seq, props.seq),
+            eq(taskChatMessageTable.authorUserId, props.authorUserId),
             isNull(taskChatMessageTable.servedAt),
             isNull(taskChatMessageTable.ackedAt),
           ),
@@ -226,7 +239,11 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       if (entryRow === undefined) {
         throw new TaskStoreWriteError({ record: 'transcript entry' });
       }
-      return TranscriptRows.entryOf(entryRow, message);
+      const author = await TranscriptRows.authorOf(
+        transaction,
+        props.authorUserId,
+      );
+      return TranscriptRows.entryOf(entryRow, message, author);
     });
   }
 }

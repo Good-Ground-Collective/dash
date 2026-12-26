@@ -22,6 +22,7 @@ import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-q
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
 import { GateThumbnails } from '#src/questions/services/question-artifact-gate/__tests__/support/gate-thumbnails.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -47,6 +48,8 @@ beforeEach(async () => {
   }
 });
 
+const asAda = { workspaceId: foundingWorkspaceId, userId: questionIds.ada };
+
 describe.skipIf(databaseUrl === null)(
   'PublishingNeedsYouArtifactAttention on Postgres',
   () => {
@@ -69,16 +72,14 @@ describe.skipIf(databaseUrl === null)(
         openedAt: expect.stringMatching(/Z$/),
         resolvedAt: null,
       };
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual([
-        card,
-      ]);
-      expect(await world.items.listOpen({ userId: questionIds.grace })).toEqual(
-        [],
-      );
+      expect(await world.items.listOpen(asAda)).toEqual([card]);
+      expect(
+        await world.items.listOpen({ ...asAda, userId: questionIds.grace }),
+      ).toEqual([]);
       expect(world.published).toEqual([
         expect.objectContaining({
           type: 'needs-you.opened',
-          audience: { kind: 'person', userId: questionIds.ada },
+          audience: { kind: 'person', ...asAda },
           data: card,
         }),
       ]);
@@ -89,7 +90,7 @@ describe.skipIf(databaseUrl === null)(
 
       await world.accept(pending);
 
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual([
+      expect(await world.items.listOpen(asAda)).toEqual([
         expect.objectContaining({ thumbnailUrl: null }),
       ]);
     });
@@ -99,9 +100,7 @@ describe.skipIf(databaseUrl === null)(
 
       await world.accept(pending);
 
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual(
-        [],
-      );
+      expect(await world.items.listOpen(asAda)).toEqual([]);
       expect(world.published).toEqual([]);
     });
   },
@@ -116,7 +115,7 @@ describe.skipIf(databaseUrl === null)(
 
       await world.accept(pending);
 
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual([
+      expect(await world.items.listOpen(asAda)).toEqual([
         expect.objectContaining({ kind: 'needs_input' }),
       ]);
     });
@@ -124,17 +123,17 @@ describe.skipIf(databaseUrl === null)(
     it('closes the open card, and tells the owner, when a question later names the artifact', async () => {
       const pending = await world.pending({ audience: 'owner' });
       await world.accept(pending);
-      const [card] = await world.items.listOpen({ userId: questionIds.ada });
+      const [card] = await world.items.listOpen(asAda);
 
       await world.hold([pending]);
 
-      const listed = await world.items.listOpen({ userId: questionIds.ada });
+      const listed = await world.items.listOpen(asAda);
       expect(listed.map(({ kind }) => kind)).toEqual(['needs_input']);
       expect(
         world.published.filter(({ type }) => type === 'needs-you.resolved'),
       ).toEqual([
         expect.objectContaining({
-          audience: { kind: 'person', userId: questionIds.ada },
+          audience: { kind: 'person', ...asAda },
           data: { ...card, resolvedAt: expect.stringMatching(/Z$/) },
         }),
       ]);
@@ -148,9 +147,7 @@ describe.skipIf(databaseUrl === null)(
         .delete(artifactTable)
         .where(eq(artifactTable.id, pending.artifactId));
 
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual(
-        [],
-      );
+      expect(await world.items.listOpen(asAda)).toEqual([]);
     });
   },
 );
@@ -161,11 +158,8 @@ describe.skipIf(databaseUrl === null)(
     it('does not bring back a card the owner dismissed when the version is sent again or a newer one is accepted', async () => {
       const pending = await world.pending({ audience: 'owner' });
       await world.accept(pending);
-      const [card] = await world.items.listOpen({ userId: questionIds.ada });
-      await world.items.dismissArtifactCard({
-        id: card?.id ?? '',
-        userId: questionIds.ada,
-      });
+      const [card] = await world.items.listOpen(asAda);
+      await world.items.dismissArtifactCard({ ...asAda, id: card?.id ?? '' });
 
       await world.redeliver(pending);
       const newer = await world.revise(pending, {
@@ -175,9 +169,7 @@ describe.skipIf(databaseUrl === null)(
       });
       await world.accept(newer);
 
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual(
-        [],
-      );
+      expect(await world.items.listOpen(asAda)).toEqual([]);
     });
 
     it('does not open a card again after a question closed it', async () => {
@@ -201,19 +193,20 @@ describe.skipIf(databaseUrl === null)(
     it('lets only the owner dismiss the card', async () => {
       const pending = await world.pending({ audience: 'owner' });
       await world.accept(pending);
-      const [card] = await world.items.listOpen({ userId: questionIds.ada });
+      const [card] = await world.items.listOpen(asAda);
 
       const stranger = await world.items.dismissArtifactCard({
+        ...asAda,
         id: card?.id ?? '',
         userId: questionIds.grace,
       });
       const owner = await world.items.dismissArtifactCard({
+        ...asAda,
         id: card?.id ?? '',
-        userId: questionIds.ada,
       });
       const again = await world.items.dismissArtifactCard({
+        ...asAda,
         id: card?.id ?? '',
-        userId: questionIds.ada,
       });
 
       expect(stranger).toEqual({ outcome: 'notYours' });
@@ -235,6 +228,7 @@ describe.skipIf(databaseUrl === null)(
         artifactIds: [pending.artifactId],
       });
       await world.intake.intake({
+        workspaceId: foundingWorkspaceId,
         principalId: world.principalId,
         message,
         hold: true,
@@ -277,9 +271,7 @@ describe.skipIf(databaseUrl === null)(
         version,
       });
 
-      expect(await world.items.listOpen({ userId: questionIds.ada })).toEqual(
-        [],
-      );
+      expect(await world.items.listOpen(asAda)).toEqual([]);
       expect(published).toEqual(['needs-you.opened', 'needs-you.resolved']);
     });
   },
@@ -292,9 +284,7 @@ describe.skipIf(databaseUrl === null)(
       const asked = await world.pending();
       await world.hold([asked]);
       await world.accept(asked);
-      const [question] = await world.items.listOpen({
-        userId: questionIds.ada,
-      });
+      const [question] = await world.items.listOpen(asAda);
       if (question === undefined) throw new TypeError('The question is open');
       await world.accept(await world.pending({ audience: 'owner' }));
       if (store === undefined) throw new TypeError('The database is open');
@@ -304,7 +294,7 @@ describe.skipIf(databaseUrl === null)(
         ownerUserId: questionIds.ada,
       }).open({ count: 100, after: new Date(question.openedAt) });
 
-      const items = await world.items.listOpen({ userId: questionIds.ada });
+      const items = await world.items.listOpen(asAda);
 
       expect(items.filter(({ kind }) => kind === 'needs_input')).toHaveLength(
         1,

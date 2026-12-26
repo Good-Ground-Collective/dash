@@ -17,8 +17,8 @@ import {
   taskViewSchema,
 } from '#src/tasks/contracts/task-routes.ts';
 import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
-import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
+import { TaskViewer } from '#src/tasks/exposures/task-routes/task-viewer.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
@@ -33,19 +33,20 @@ const taskChatRoutesPropsSchema = z.object({
 });
 
 /**
- * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read
- * its transcript a page at a time, say something in it, edit a message its bench has not fetched,
- * and interrupt it. Every route is scoped to the person and their active workspace, so a task that
- * is not theirs there answers 404, a person with no active workspace gets 409, and a message, edit
- * or interrupt for a chat that ended answers 409, as does an edit of a message the bench has
- * fetched. An edit of a line that is not an owner message answers 404. Interrupting a chat is
- * scoped to the person alone, so they can always stop their own work. A message naming more than 4
- * images, or one the person did not upload for the chat, answers 422.
+ * For the chats of the signed-in person's active workspace, whoever started them: read a chat with
+ * the questions its agent is waiting on, read its transcript a page at a time, say something in it,
+ * edit a message of one's own that its bench has not fetched, and interrupt it. A task of another
+ * workspace answers 404, a person with no active workspace gets 409, and a message, edit or
+ * interrupt for a chat that ended answers 409, as does a message or edit from someone else after
+ * the starter left the workspace, and an edit of a message the bench has fetched. An edit of a line
+ * that is not the person's own message answers 404. Interrupting a chat one started works from any
+ * workspace and with none, so a person can always stop their own work. A message naming more than
+ * 4 images, or one not uploaded for the chat, answers 422.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
   private readonly images: Pick<OwnedTaskImages, 'available'>;
-  private readonly owner: TaskOwner;
+  private readonly viewer: TaskViewer;
   private readonly member: TaskMember;
   private readonly factsLookup: TaskViewFactsLookup;
 
@@ -53,7 +54,7 @@ export class TaskChatRoutes {
     const parsed = taskChatRoutesPropsSchema.parse(props);
     this.chats = parsed.chats;
     this.images = parsed.images;
-    this.owner = new TaskOwner({ identity: parsed.identity });
+    this.viewer = new TaskViewer(parsed);
     this.member = new TaskMember({
       identity: parsed.identity,
       workspaces: parsed.workspaces,
@@ -166,7 +167,7 @@ export class TaskChatRoutes {
       },
       async (request) => {
         const task = await this.chats.interrupt({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.viewer.of(request)),
           taskId: request.params.taskId,
         });
         return TaskPresenter.task(

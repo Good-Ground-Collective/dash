@@ -108,6 +108,7 @@ export class AgentsModule implements HttpModule, WorkflowModule {
       principals: props.principals,
       liveEvents: props.liveEvents,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     this.plugin = async (app) => {
       heartbeatRoutes.register(app);

@@ -9,6 +9,7 @@ import {
 } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import type { ArtifactScenario } from '#src/questions/__tests__/support/artifacts/artifact-scenario.ts';
 import type { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const ownerArtifactCardsPropsSchema = z.object({
   served: z.custom<QuestionsHarness>(),
@@ -49,6 +50,7 @@ export class OwnerArtifactCards {
   /** Every item open for the owner, of any kind. */
   openItems(): Promise<NeedsYouItem[]> {
     return this.served.needsYouItems.listOpen({
+      workspaceId: foundingWorkspaceId,
       userId: this.served.ownerId(),
     });
   }

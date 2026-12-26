@@ -17,7 +17,7 @@ export class ClaimedAgentRun {
     const claudeTokens = services.world.claudeTokens;
     const claudeTokenId = await claudeTokens.lend({ agentId });
     const { task } = await services.queue.create({
-      ownerUserId: ada,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       question: 'What broke?',
       agentId,

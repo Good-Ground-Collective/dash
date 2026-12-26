@@ -20,7 +20,7 @@ const benchTaskChatRoutesPropsSchema = z.object({
 });
 
 /**
- * The chat routes under `/api/benches/:benchId/tasks/:taskId`, for the key of the bench that holds the chat with `bench:tasks`. The bench reads the owner's messages and acknowledges them once it has handed them to the agent, stores the agent's finished lines, and streams the text it is writing. Each call names the claim, so a bench that lost its lease gets 409 `TASK_LEASE_LOST`, and a task that is not a chat gets 409 `TASK_NOT_CHAT`.
+ * The chat routes under `/api/benches/:benchId/tasks/:taskId`, for the key of the bench that holds the chat with `bench:tasks`. The bench reads the messages sent to the chat and acknowledges them once it has handed them to the agent, stores the agent's finished lines, and streams the text it is writing. Each call names the claim, so a bench that lost its lease gets 409 `TASK_LEASE_LOST`, and a task that is not a chat gets 409 `TASK_NOT_CHAT`.
  */
 export class BenchTaskChatRoutes {
   private readonly authentication: AgentAuthentication;

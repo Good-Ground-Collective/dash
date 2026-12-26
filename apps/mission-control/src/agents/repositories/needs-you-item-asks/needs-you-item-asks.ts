@@ -85,10 +85,11 @@ export class NeedsYouItemAsks {
     return row !== undefined;
   }
 
-  /** The items, each carrying every open question linked to it, newest first. Items with no open question linked are left as they are. */
+  /** The items of the workspace, each carrying every open question linked to it, newest first, with those of their artifacts that are in the workspace. Items with no open question linked are left as they are. */
   static async attach(props: {
     executor: DatabaseExecutor;
     items: AgentNeedsYouItem[];
+    workspaceId: string;
     thumbnailOrigin: string | null;
   }): Promise<AgentNeedsYouItem[]> {
     if (props.items.length === 0) return props.items;
@@ -115,6 +116,7 @@ export class NeedsYouItemAsks {
     const histories = await ArtifactHistories.forQuestions({
       executor: props.executor,
       questionIds: questions.map((question) => question.id),
+      workspaceId: props.workspaceId,
     });
     const openComments = await DrizzleArtifactComments.openCountsIn({
       executor: props.executor,

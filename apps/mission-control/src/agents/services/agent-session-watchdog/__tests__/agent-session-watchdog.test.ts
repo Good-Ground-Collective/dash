@@ -118,18 +118,27 @@ describe('PublishingAgentSessionWatchdog parent liveness', () => {
   });
 });
 
+const owner = {
+  kind: 'person',
+  userId: reporterOwnerId,
+  workspaceId: foundingWorkspaceId,
+};
+
+const subagentQuestion = {
+  workspaceId: foundingWorkspaceId,
+  reportedBy,
+  sessionId,
+  agentId: 'plan-1',
+  question: { text: 'Which?' },
+  kind: 'needs_input' as const,
+};
+
 describe('PublishingAgentSessionWatchdog Needs you', () => {
   it('resolves every open Needs you item of a session whose own row goes lost, and opens one stopped_responding item', async () => {
     await scenario.hear({ seq: 1 });
     await scenario.hear({ seq: 2, agentId: 'plan-1' });
     await scenario.hear({ seq: 3, agentId: 'plan-2' });
-    await scenario.needsYouItems.open({
-      reportedBy,
-      sessionId,
-      agentId: 'plan-1',
-      question: { text: 'Which?' },
-      kind: 'needs_input',
-    });
+    await scenario.needsYouItems.open(subagentQuestion);
 
     await scenario.sweepAfter(31);
     await scenario.sweepAfter(32);
@@ -145,10 +154,7 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
       scenario.published
         .filter((event) => event.type.startsWith('needs-you.'))
         .map((event) => event.audience),
-    ).toEqual([
-      { kind: 'person', userId: reporterOwnerId },
-      { kind: 'person', userId: reporterOwnerId },
-    ]);
+    ).toEqual([owner, owner]);
   });
 
   it('leaves a silent parent live while a subagent waits on a question, keeping the question open', async () => {
@@ -159,13 +165,7 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
       status: 'question',
       question: { text: 'Which?' },
     });
-    await scenario.needsYouItems.open({
-      reportedBy,
-      sessionId,
-      agentId: 'plan-1',
-      question: { text: 'Which?' },
-      kind: 'needs_input',
-    });
+    await scenario.needsYouItems.open(subagentQuestion);
 
     const changed = await scenario.sweepAfter(45);
 

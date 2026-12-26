@@ -22,12 +22,12 @@ export class TaskOwnershipError extends Error {
   readonly subject: 'bench' | 'thread';
 
   constructor(props: { subject: 'bench' | 'thread' }) {
-    super(`The ${props.subject} belongs to another person or workspace.`);
+    super(`The ${props.subject} belongs to another workspace.`);
     this.subject = props.subject;
   }
 }
 
-/** The task is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+/** The task is unknown, or of a workspace the signed-in person can't reach it in. Fastify answers with `statusCode` and `code`. */
 export class TaskNotFoundError extends Error {
   override name = 'TaskNotFoundError';
   readonly statusCode = 404;
@@ -38,7 +38,7 @@ export class TaskNotFoundError extends Error {
   }
 }
 
-/** The thread is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+/** The thread is unknown, or of another workspace than the signed-in person's. Fastify answers with `statusCode` and `code`. */
 export class ThreadNotFoundError extends Error {
   override name = 'ThreadNotFoundError';
   readonly statusCode = 404;
@@ -60,7 +60,7 @@ export class TaskNoBenchError extends Error {
   }
 }
 
-/** The person's own bench was not paired to run tasks, so nothing can be queued to it or made its default. Fastify answers with `statusCode` and `code`. */
+/** A bench was not paired to run tasks, so nothing can be queued to it or made its default. Fastify answers with `statusCode` and `code`. */
 export class TaskBenchNotPairedForTasksError extends Error {
   override name = 'TaskBenchNotPairedForTasksError';
   readonly statusCode = 422;
@@ -161,6 +161,19 @@ export class TaskAlreadyEndedError extends Error {
   }
 }
 
+/** Someone else asked for more of a person's work after its starter left the workspace, whose Claude token the run would draw on. Fastify answers with `statusCode` and `code`. */
+export class TaskStarterLeftError extends Error {
+  override name = 'TaskStarterLeftError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_STARTER_LEFT';
+
+  constructor() {
+    super(
+      "The person who started this is no longer in the workspace, so it can't run.",
+    );
+  }
+}
+
 /** The task sweep workflow was activated before it was registered. */
 export class TaskWorkflowsNotRegisteredError extends Error {
   override name = 'TaskWorkflowsNotRegisteredError';
@@ -193,7 +206,7 @@ export class TaskBenchCannotChatError extends Error {
 }
 
 /**
- * An edit named a line of the chat that is not one of the owner's messages. Fastify answers with
+ * An edit named a line of the chat that is not a message the person sent. Fastify answers with
  * `statusCode` and `code`.
  */
 export class TaskMessageNotFoundError extends Error {

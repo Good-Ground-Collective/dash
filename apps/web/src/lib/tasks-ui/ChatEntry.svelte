@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { TranscriptRole } from '#lib/api/tasks/task-chat-contracts.ts';
 
-  /** One line of a chat: what the owner said, what the agent wrote, or a tool the agent ran. A tool line shows its name and folds its input away, and never shows what the tool printed. The agent wrote all of it, so none of it is read as markup. */
+  /** One line of a chat: what a person said, what the agent wrote, or a tool the agent ran. A tool line shows its name and folds its input away, and never shows what the tool printed. The agent wrote all of it, so none of it is read as markup. */
   let {
     role,
     text,
     toolName = null,
     imageUrls = [],
     pending = false,
+    author = null,
   }: {
     role: TranscriptRole;
     text: string;
@@ -16,6 +17,8 @@
     imageUrls?: readonly string[];
     /** Whether the line is the owner's and still on its way to Mission Control, or the agent's and still being written. */
     pending?: boolean;
+    /** The name of the person who wrote an `owner` line, when it was someone other than the one reading. */
+    author?: string | null;
   } = $props();
 </script>
 
@@ -27,8 +30,16 @@
     </details>
   </li>
 {:else}
-  <li class="line {role}" data-part={`chat-${role}`} data-pending={pending}>
+  <li
+    class="line {role}"
+    class:theirs={author !== null}
+    data-part={`chat-${role}`}
+    data-pending={pending}
+  >
     <div class="body">
+      {#if author !== null}
+        <span class="author" data-part="chat-author">{author}</span>
+      {/if}
       {#if imageUrls.length > 0}
         <ul class="images" aria-label="Attached images" data-part="chat-images">
           {#each imageUrls as url, index (index)}
@@ -87,6 +98,24 @@
 
   .owner {
     justify-content: flex-end;
+  }
+
+  .owner.theirs {
+    justify-content: flex-start;
+  }
+
+  .theirs .body {
+    justify-items: start;
+  }
+
+  .theirs .images {
+    justify-content: flex-start;
+  }
+
+  .author {
+    font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
   }
 
   .owner p {

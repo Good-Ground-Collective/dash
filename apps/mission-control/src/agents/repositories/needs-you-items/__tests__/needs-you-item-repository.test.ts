@@ -11,13 +11,14 @@ import {
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import {
   AgentRecordsDatabase,
+  benchSession as session,
   reporterIds,
 } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentRecordsDatabase | undefined;
 
-const session = { reportedBy: reporterIds.bench, sessionId: 'session-1' };
 const question = { text: 'Which database?' };
 const kind = 'needs_input' as const;
 
@@ -88,6 +89,7 @@ describe.skipIf(databaseUrl === null)(
       await needsYou.open({ ...session, agentId: null, question, kind });
       await needsYou.open({ ...session, agentId: 'plan-1', question, kind });
       await needsYou.open({
+        workspaceId: foundingWorkspaceId,
         reportedBy: reporterIds.other,
         sessionId: 'session-1',
         agentId: null,
@@ -304,10 +306,11 @@ describe.skipIf(databaseUrl === null)(
         kind: 'stopped_responding',
       });
 
+      const lostId = lost?.id ?? '';
       const refused = await needsYou.dismissStopped({ id: asked?.id ?? '' });
-      const dismissed = await needsYou.dismissStopped({ id: lost?.id ?? '' });
-      const again = await needsYou.dismissStopped({ id: lost?.id ?? '' });
-      const found = await needsYou.findAgentItem({ id: lost?.id ?? '' });
+      const dismissed = await needsYou.dismissStopped({ id: lostId });
+      const again = await needsYou.dismissStopped({ id: lostId });
+      const found = await needsYou.findAgentItem({ ...session, id: lostId });
       const lostAgain = await needsYou.open({
         ...session,
         agentId: null,
@@ -315,9 +318,8 @@ describe.skipIf(databaseUrl === null)(
         kind: 'stopped_responding',
       });
 
-      expect(refused).toEqual([]);
+      expect([refused, again]).toEqual([[], []]);
       expect(dismissed).toMatchObject([{ id: lost?.id }]);
-      expect(again).toEqual([]);
       expect(found).toMatchObject({
         id: lost?.id,
         resolvedAt: expect.any(String),

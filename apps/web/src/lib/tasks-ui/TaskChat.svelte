@@ -22,11 +22,14 @@
     entries,
     ended,
     paused,
+    viewerId,
   }: {
     task: ChatTask;
     entries: TranscriptEntry[];
     ended: boolean;
     paused: boolean;
+    /** Who is reading, so their own lines carry no name. */
+    viewerId: string | null;
   } = $props();
 
   const stream = getLiveEventStream();
@@ -68,6 +71,9 @@
           text={item.entry.text}
           toolName={item.entry.toolName}
           imageUrls={item.entry.imageIds.map((id) => chat.imageUrl(id))}
+          author={item.entry.author && item.entry.author.userId !== viewerId
+            ? item.entry.author.name
+            : null}
         />
       {:else}
         <ChatArtifactEntry card={item.card} />

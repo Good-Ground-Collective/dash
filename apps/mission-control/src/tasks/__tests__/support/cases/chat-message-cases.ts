@@ -31,24 +31,14 @@ export class ChatMessageCases {
     it('tells a message again until it is acknowledged, and acknowledges only its own task’s messages', async () => {
       const chat = await ChatMessageCases.chat(world());
       const other = await ChatMessageCases.chat(world());
-      const first = (
-        await world().chatMessages.recordOwnerMessage({
+      const said = (text: string) =>
+        ChatMessageCases.said(world(), {
           taskId: chat.id,
-          text: 'One',
-          imageIds: [],
+          text,
           sendNow: false,
-          now: TaskFixtures.after(1),
-        })
-      ).message;
-      const second = (
-        await world().chatMessages.recordOwnerMessage({
-          taskId: chat.id,
-          text: 'Two',
-          imageIds: ['image-1'],
-          sendNow: false,
-          now: TaskFixtures.after(2),
-        })
-      ).message;
+        });
+      const first = await said('One');
+      const second = await said('Two');
 
       expect(
         (await world().chatMessages.pending(chat.id)).map(
@@ -98,7 +88,8 @@ export class ChatMessageCases {
         now: TaskFixtures.after(1),
       });
 
-      const recorded = await world().chatMessages.recordOwnerMessage({
+      const recorded = await world().chatMessages.recordMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: ['image-1'],
@@ -126,7 +117,8 @@ export class ChatMessageCases {
   private static deletesMessagesWithTheirTask(world: () => TaskWorld): void {
     it('keeps no message of a chat once its owner is deleted', async () => {
       const chat = await ChatMessageCases.chat(world());
-      await world().chatMessages.recordOwnerMessage({
+      await world().chatMessages.recordMessage({
+        authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
         imageIds: [],
@@ -144,7 +136,8 @@ export class ChatMessageCases {
     world: TaskWorld,
     props: { taskId: string; text: string; sendNow: boolean },
   ) {
-    const recorded = await world.chatMessages.recordOwnerMessage({
+    const recorded = await world.chatMessages.recordMessage({
+      authorUserId: taskIds.ada,
       ...props,
       imageIds: [],
       now: TaskFixtures.after(1),
@@ -210,6 +203,7 @@ export class ChatMessageCases {
       const before = await serveUrgent(2);
       await world().chatMessages.editWaiting({
         taskId,
+        authorUserId: taskIds.ada,
         seq: message.seq,
         text: 'Later',
         sendNow: true,

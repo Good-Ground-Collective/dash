@@ -11,7 +11,7 @@ export class TaskImagesUnavailableError extends Error {
   }
 }
 
-/** A message named more images than it may carry, or an image the person did not upload for this task. Fastify answers with `statusCode` and `code`. */
+/** A message named more images than it may carry, or an image that was not uploaded for this chat. Fastify answers with `statusCode` and `code`. */
 export class TaskImageRefusedError extends Error {
   override name = 'TaskImageRefusedError';
   readonly statusCode = 422;
@@ -22,7 +22,7 @@ export class TaskImageRefusedError extends Error {
   }
 }
 
-/** An image that was asked for is not there to give: the bench looked one up on a task it does not hold, or that the task it holds does not have, or the owner read one with `GET /api/tasks/:taskId/images/:sha256` that is not stored for a task of theirs. Fastify answers with `statusCode` and `code`. */
+/** An image that was asked for is not there to give: the bench looked one up on a task it does not hold, or that the task it holds does not have, or a member read one with `GET /api/tasks/:taskId/images/:sha256` that is not stored for a task of their workspace. Fastify answers with `statusCode` and `code`. */
 export class TaskImageNotFoundError extends Error {
   override name = 'TaskImageNotFoundError';
   readonly statusCode = 404;

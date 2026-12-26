@@ -74,11 +74,12 @@ export class LentClaudeTokenWorld {
     agentId: string;
     pinned?: boolean;
     ownerUserId?: string;
+    label?: string;
   }): Promise<string> {
     const lenderUserId = props.ownerUserId ?? this.ownerUserId;
     const { id } = await this.vault.hold({
       ownerUserId: lenderUserId,
-      label: 'Laptop',
+      label: props.label ?? 'Laptop',
       token: 'sk-ant-oat01-test-lent-value-CCCC',
     });
     await this.store.addLoan({

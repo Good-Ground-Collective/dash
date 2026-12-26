@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import {
+  NeedsYouEvent,
+  type NeedsYouLiveEvent,
+} from '#src/agents/contracts/needs-you-event.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
@@ -12,14 +16,20 @@ import type {
 } from '#src/agents/services/session-questions/session-questions.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 
 const rulesNeedsYouTriagePropsSchema = z.object({
   repository: z.custom<NeedsYouItemRepository>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<NeedsYouLiveEvent>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   questions: z.custom<SessionQuestions>(),
 });
+
+/** Who is told about a reporting account's items, and the workspace those items belong to. */
+interface ItemOwner {
+  userId: string;
+  workspaceId: string;
+}
 
 /** What a lost session did to its Needs you items, held until the change has committed. `reportedBy` is the reporting service account, whose owner is looked up only when the items are announced. `cancelled` holds the session's open questions, moved to cancelled in the same transaction, each of which `announceSessionLost` publishes as `question.closed`. */
 export interface SessionLostOutcome {
@@ -56,7 +66,7 @@ export interface NeedsYouTriage {
 
 export class RulesNeedsYouTriage implements NeedsYouTriage {
   private readonly repository: NeedsYouItemRepository;
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<NeedsYouLiveEvent>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly questions: SessionQuestions;
   private readonly supersession: DismissedRequestSupersession;
@@ -109,14 +119,14 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     ) {
       return;
     }
-    const ownerUserId = await this.ownerOf(outcome.reportedBy);
+    const owner = await this.ownerOf(outcome.reportedBy);
     for (const item of outcome.resolved) {
-      this.publish({ type: 'needs-you.resolved', ownerUserId, item });
+      this.publish({ type: 'needs-you.resolved', owner, item });
     }
     for (const item of outcome.opened) {
-      this.publish({ type: 'needs-you.opened', ownerUserId, item });
+      this.publish({ type: 'needs-you.opened', owner, item });
     }
-    this.announceCancelled({ ownerUserId, cancelled: outcome.cancelled });
+    this.announceCancelled({ owner, cancelled: outcome.cancelled });
   }
 
   async sessionLost(props: {
@@ -143,6 +153,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
       agentId: null,
       question: null,
       kind: 'stopped_responding',
+      workspaceId: state.workspaceId,
       transaction,
     });
     const cancelled = await this.questions.cancel({
@@ -162,18 +173,18 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     ) {
       return;
     }
-    const ownerUserId = await this.ownerOf(outcome.reportedBy);
+    const owner = await this.ownerOf(outcome.reportedBy);
     for (const item of outcome.resolved) {
-      this.publish({ type: 'needs-you.resolved', ownerUserId, item });
+      this.publish({ type: 'needs-you.resolved', owner, item });
     }
     if (outcome.opened !== null) {
       this.publish({
         type: 'needs-you.opened',
-        ownerUserId,
+        owner,
         item: outcome.opened,
       });
     }
-    this.announceCancelled({ ownerUserId, cancelled: outcome.cancelled });
+    this.announceCancelled({ owner, cancelled: outcome.cancelled });
   }
 
   private async apply(props: {
@@ -209,20 +220,25 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   }
 
   private announceCancelled(props: {
-    ownerUserId: string | null;
+    owner: ItemOwner | null;
     cancelled: CancelledSessionQuestion[];
   }): void {
-    if (props.ownerUserId !== null && props.cancelled.length > 0) {
+    if (props.owner !== null && props.cancelled.length > 0) {
       this.questions.announce({
-        ownerUserId: props.ownerUserId,
+        ownerUserId: props.owner.userId,
         cancelled: props.cancelled,
       });
     }
   }
 
-  private async ownerOf(principalId: string): Promise<string | null> {
+  private async ownerOf(principalId: string): Promise<ItemOwner | null> {
     const principal = await this.principals.find({ id: principalId });
-    return principal?.ownerUserId ?? null;
+    return principal === null
+      ? null
+      : {
+          userId: principal.ownerUserId,
+          workspaceId: principal.workspaceId,
+        };
   }
 
   private async resolve(props: {
@@ -262,16 +278,18 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
 
   private publish(props: {
     type: 'needs-you.opened' | 'needs-you.resolved';
-    ownerUserId: string | null;
+    owner: ItemOwner | null;
     item: NeedsYouItem;
   }): void {
-    if (props.ownerUserId === null) {
+    if (props.owner === null) {
       return;
     }
-    this.liveEvents.publish({
-      type: props.type,
-      audience: { kind: 'person', userId: props.ownerUserId },
-      data: z.json().parse(props.item),
-    });
+    this.liveEvents.publish(
+      NeedsYouEvent.of({
+        type: props.type,
+        item: props.item,
+        ...props.owner,
+      }),
+    );
   }
 }

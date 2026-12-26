@@ -12,7 +12,7 @@ import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-tran
 /** A transcript line with the number its bench gave it, which owner lines do not have. */
 export type HeldTranscriptLine = Omit<
   TranscriptEntry,
-  'sendNow' | 'servedAt' | 'ackedAt'
+  'author' | 'sendNow' | 'servedAt' | 'ackedAt'
 > & {
   claimId: string | null;
   benchSeq: number | null;
@@ -21,6 +21,7 @@ export type HeldTranscriptLine = Omit<
 const inMemoryTaskTranscriptPropsSchema = z.object({
   stored: z.custom<HeldTranscriptLine[]>((value) => Array.isArray(value)),
   messages: z.custom<ChatMessage[]>((value) => Array.isArray(value)),
+  people: z.custom<Map<string, string>>((value) => value instanceof Map),
 });
 
 /** Transcript lines held in memory, numbered and de-duplicated as the Postgres repository does. The owner's lines are written through the message twin, which asks this one to number them. */
@@ -28,11 +29,19 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
   private readonly stored: HeldTranscriptLine[];
 
   private readonly messages: ChatMessage[];
+  private readonly people: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryTaskTranscriptPropsSchema>) {
     const parsed = inMemoryTaskTranscriptPropsSchema.parse(props);
     this.stored = parsed.stored;
     this.messages = parsed.messages;
+    this.people = parsed.people;
+  }
+
+  /** The person as a line names them, or `null` when there is none. */
+  authorOf(userId: string | null): TranscriptEntry['author'] {
+    const name = userId === null ? undefined : this.people.get(userId);
+    return userId === null || name === undefined ? null : { userId, name };
   }
 
   /** Adds the owner's line after the task's last, as recording an owner message does. */
@@ -169,6 +178,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       toolName: line.toolName,
       imageIds: line.imageIds,
       createdAt: line.createdAt,
+      author: this.authorOf(message?.authorUserId ?? null),
       sendNow: message?.sendNow ?? null,
       servedAt: message?.servedAt ?? null,
       ackedAt: message?.ackedAt ?? null,
