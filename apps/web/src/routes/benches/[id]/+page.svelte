@@ -100,7 +100,9 @@
 <section class="bench" aria-labelledby="bench-title">
   <a class="back" href="/benches">← All benches</a>
 
-  {#if !feed.loaded || bench === null || view === null}
+  {#if data.benches.status === 'no-active-workspace'}
+    <p class="muted" role="status">No active workspace</p>
+  {:else if !feed.loaded || bench === null || view === null}
     <div class="notice" role="status">
       <p class="title">This bench didn’t load</p>
       <p class="body">

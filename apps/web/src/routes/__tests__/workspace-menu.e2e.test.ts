@@ -75,7 +75,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize(desktop);
 });
 
-test('the menu lists your workspaces with the active one marked, and no New workspace yet', async ({
+test('the menu lists your workspaces with the active one marked, then New workspace', async ({
   page,
 }) => {
   await Switching.open(page, { scenario: 'two-workspaces' });
@@ -87,6 +87,7 @@ test('the menu lists your workspaces with the active one marked, and no New work
   await expect(menu.getByRole('menuitem')).toHaveText([
     'Good Ground Collective',
     'ThinkLP Staging',
+    'New workspace',
   ]);
   await expect(Switching.current(page)).toHaveText('Good Ground Collective');
   await ShellParts.expectInsideWindow(page, menu);
@@ -309,14 +310,14 @@ test('when the workspaces can’t be listed the shell keeps the Dash link', asyn
   await expect(page.locator('.workspace-trigger')).toHaveCount(0);
 });
 
-test('someone with no workspaces has the Dash link and no workspace menu', async ({
+test('someone with no workspaces can still make one from the menu', async ({
   page,
 }) => {
   await Switching.open(page, { scenario: 'no-workspaces' });
 
   await expect(ShellParts.account(page)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Dash' })).toBeVisible();
-  await expect(page.locator('.workspace-trigger')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['New workspace']);
 });
 
 test('signed out, the top left is the Dash link', async ({ page }) => {

@@ -5,6 +5,8 @@ const dayMs = 24 * 60 * 60 * 1000;
 export interface GithubGuestExpiryWarning {
   kind: 'soon' | 'expired';
   message: string;
+  /** What someone who may manage connections does about it. */
+  remedy: string;
 }
 
 /** The warning on a guest token, from two weeks before GitHub stops accepting it. */
@@ -23,7 +25,9 @@ export class GithubGuestExpiry {
       return {
         kind: 'expired',
         message:
-          'This token has expired, so Dash can no longer read the organization. Create a new token, remove this organization and add it again with the new token.',
+          'This token has expired, so Dash can no longer read the organization.',
+        remedy:
+          'Create a new token, remove this organization and add it again with the new token.',
       };
     }
     const days = Math.ceil(left / dayMs);
@@ -32,7 +36,9 @@ export class GithubGuestExpiry {
     }
     return {
       kind: 'soon',
-      message: `This token expires in ${days === 1 ? '1 day' : `${String(days)} days`}. Before then, create a new token, remove this organization and add it again with the new token.`,
+      message: `This token expires in ${days === 1 ? '1 day' : `${String(days)} days`}.`,
+      remedy:
+        'Before then, create a new token, remove this organization and add it again with the new token.',
     };
   }
 }

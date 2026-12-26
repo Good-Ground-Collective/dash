@@ -49,6 +49,8 @@ export const baseStubProjects: {
   { name: 'objectives-collapse', port: 4371 },
   { name: 'status-mapping', port: 4381 },
   { name: 'settings-phone', port: 4366 },
+  { name: 'workspace-settings', port: 4558 },
+  { name: 'connection-controls', port: 4559 },
   { name: 'time-zone', port: 4332 },
   { name: 'needs-you', port: 4333 },
   { name: 'needs-you-agreement', port: 4357 },

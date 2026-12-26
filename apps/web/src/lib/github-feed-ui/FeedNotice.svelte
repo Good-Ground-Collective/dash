@@ -1,5 +1,6 @@
 <script lang="ts">
   import { connectGithubPath } from '#lib/auth/onboarding-route.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     kind,
@@ -7,6 +8,8 @@
     /** `failed` when Mission Control didn't send the feed. */
     kind: 'failed' | 'not-connected' | 'first-sync';
   } = $props();
+
+  const management = getConnectionManagement();
 </script>
 
 {#if kind === 'failed'}
@@ -20,11 +23,13 @@
 {:else if kind === 'not-connected'}
   <div class="notice">
     <p class="title">GitHub isn’t connected yet</p>
-    <p class="body">
-      Connect an account to see review requests, your pull requests, failed runs
-      and assigned issues here.
-    </p>
-    <a class="action" href={connectGithubPath}>Connect GitHub</a>
+    {#if management.allowed}
+      <p class="body">
+        Connect an account to see review requests, your pull requests, failed
+        runs and assigned issues here.
+      </p>
+      <a class="action" href={connectGithubPath}>Connect GitHub</a>
+    {/if}
   </div>
 {:else}
   <div class="notice" role="status">

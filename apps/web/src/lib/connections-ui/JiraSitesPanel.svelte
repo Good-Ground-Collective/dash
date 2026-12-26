@@ -12,10 +12,13 @@
     type JiraSiteOutcome,
   } from '#lib/connections/jira-site-flow.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   const flow = new JiraSiteFlow({
     sites: HttpJiraSites.inBrowser({ baseUrl: API_BASE_URL }),
   });
+
+  const management = getConnectionManagement();
 
   let sites = $state<JiraSite[] | null>(null);
   let site = $state('');
@@ -71,10 +74,12 @@
 <section class="panel" aria-labelledby="jira-sites-title">
   <header>
     <h2 id="jira-sites-title">Jira sites</h2>
-    <p class="muted">
-      Atlassian sites Dash reads with an API token of yours. Access is
-      read-only, and Dash keeps each token encrypted and never shows it again.
-    </p>
+    {#if management.allowed}
+      <p class="muted">
+        Atlassian sites Dash reads with an API token of yours. Access is
+        read-only, and Dash keeps each token encrypted and never shows it again.
+      </p>
+    {/if}
   </header>
 
   {#if sites === null}
@@ -94,7 +99,7 @@
               Checked {RelativeTime.since(new Date(connected.checkedAt))}
             </span>
           </div>
-          {#if confirming === connected.id}
+          {#if management.allowed && confirming === connected.id}
             <div
               class="confirm"
               role="group"
@@ -122,7 +127,7 @@
                 Keep<span class="visually-hidden"> {connected.site}</span>
               </button>
             </div>
-          {:else}
+          {:else if management.allowed}
             <button
               class="auth-button quiet"
               type="button"
@@ -139,81 +144,83 @@
     </ul>
   {/if}
 
-  <form
-    class="form"
-    aria-labelledby="jira-add-title"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void run(async () => flow.add({ site, email, token }));
-    }}
-  >
-    <h3 id="jira-add-title">Add a site</h3>
-    <a
-      class="quiet-link"
-      href={jiraTokenPageUrl}
-      target="_blank"
-      rel="noreferrer"
+  {#if management.allowed}
+    <form
+      class="form"
+      aria-labelledby="jira-add-title"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void run(async () => flow.add({ site, email, token }));
+      }}
     >
-      Create an API token on Atlassian<span class="visually-hidden">
-        (opens Atlassian)
-      </span>
-    </a>
+      <h3 id="jira-add-title">Add a site</h3>
+      <a
+        class="quiet-link"
+        href={jiraTokenPageUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        Create an API token on Atlassian<span class="visually-hidden">
+          (opens Atlassian)
+        </span>
+      </a>
 
-    <div class="auth-field">
-      <label for="jira-site">Site</label>
-      <input
-        id="jira-site"
-        type="text"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        placeholder="example.atlassian.net"
-        aria-invalid={inputRefused}
-        aria-describedby="jira-site-hint"
-        bind:value={site}
-      />
-      <span class="hint" id="jira-site-hint">
-        The address you sign in at, or just its first part.
-      </span>
-    </div>
-    <div class="auth-field">
-      <label for="jira-email">Atlassian email</label>
-      <input
-        id="jira-email"
-        type="email"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        placeholder="you@example.com"
-        aria-invalid={inputRefused}
-        bind:value={email}
-      />
-    </div>
-    <div class="auth-field">
-      <label for="jira-token">API token</label>
-      <input
-        id="jira-token"
-        type="password"
-        class="mono"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        aria-invalid={inputRefused}
-        aria-describedby="jira-token-hint"
-        bind:value={token}
-      />
-      <span class="hint" id="jira-token-hint">
-        Paste it here once. It must be a classic API token: tokens made with
-        “Create API token with scopes” aren’t supported. Dash checks it with
-        Atlassian before keeping it.
-      </span>
-    </div>
-    <div class="actions">
-      <button class="auth-button" type="submit" disabled={busy || !mounted}>
-        Add site
-      </button>
-    </div>
-  </form>
+      <div class="auth-field">
+        <label for="jira-site">Site</label>
+        <input
+          id="jira-site"
+          type="text"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="example.atlassian.net"
+          aria-invalid={inputRefused}
+          aria-describedby="jira-site-hint"
+          bind:value={site}
+        />
+        <span class="hint" id="jira-site-hint">
+          The address you sign in at, or just its first part.
+        </span>
+      </div>
+      <div class="auth-field">
+        <label for="jira-email">Atlassian email</label>
+        <input
+          id="jira-email"
+          type="email"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="you@example.com"
+          aria-invalid={inputRefused}
+          bind:value={email}
+        />
+      </div>
+      <div class="auth-field">
+        <label for="jira-token">API token</label>
+        <input
+          id="jira-token"
+          type="password"
+          class="mono"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-invalid={inputRefused}
+          aria-describedby="jira-token-hint"
+          bind:value={token}
+        />
+        <span class="hint" id="jira-token-hint">
+          Paste it here once. It must be a classic API token: tokens made with
+          “Create API token with scopes” aren’t supported. Dash checks it with
+          Atlassian before keeping it.
+        </span>
+      </div>
+      <div class="actions">
+        <button class="auth-button" type="submit" disabled={busy || !mounted}>
+          Add site
+        </button>
+      </div>
+    </form>
+  {/if}
 
   <div role="alert" class="region">
     {#if problem !== null}

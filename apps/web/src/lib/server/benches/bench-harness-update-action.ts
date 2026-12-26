@@ -33,11 +33,9 @@ export interface BenchHarnessUpdateResult {
 type Reply = BenchHarnessUpdateResult | ActionFailure<BenchHarnessUpdateResult>;
 
 const refusals = new Map<string, string>([
+  ['NO_ACTIVE_WORKSPACE', 'No active workspace'],
   ['SIGN_IN_REQUIRED', 'Sign in again to update this.'],
-  [
-    'BENCH_NOT_FOUND',
-    'That bench is gone, or isn’t yours. Reload to see the latest.',
-  ],
+  ['BENCH_NOT_FOUND', 'That bench is gone. Reload to see the latest.'],
   [
     'BENCH_HARNESS_UPDATE_NOT_GRANTED',
     'This bench wasn’t paired with permission to update harnesses. Pair it again and approve updates.',

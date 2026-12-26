@@ -6,6 +6,7 @@ import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts
 import type { BenchHarnessMatrix } from '#lib/api/benches/harness-updates-contracts.ts';
 import { type BenchReads, HttpBenches } from '#lib/api/benches/http-benches.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type {
   BenchOverview,
   BenchOverviewsState,
@@ -27,7 +28,7 @@ import {
   MissionControlHarnessUpdatesReader,
 } from '#lib/server/benches/harness-updates-reader.ts';
 
-const notYours = 'That bench isn’t yours, or it’s gone.';
+const notFound = 'That bench isn’t in this workspace, or it’s gone.';
 
 export const benchesLoaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -56,11 +57,16 @@ export interface BenchPageData {
   settings: BenchSettings | null;
 }
 
+type ListedBenches =
+  | { status: 'loaded'; states: BenchState[] }
+  | { status: 'no-active-workspace' }
+  | { status: 'failed' };
+
 /** Reads the benches for the Benches pages. A failed read never fails the page. */
 export interface BenchesLoader {
   /** `/benches`, for a signed-in person. */
   readonly page: (event: AuthPageLoadEvent) => Promise<BenchesPageData>;
-  /** `/benches/[id]`, for a signed-in person. Answers 404 for a bench that isn't theirs. */
+  /** `/benches/[id]`, for a signed-in person. Answers 404 for a bench the active workspace doesn't have. */
   readonly bench: (event: BenchPageEvent) => Promise<BenchPageData>;
   /** The benches for a page that already knows the person is signed in, such as Home. */
   readonly read: (event: AuthPageLoadEvent) => Promise<BenchOverviewsState>;
@@ -106,7 +112,7 @@ export class MissionControlBenchesLoader implements BenchesLoader {
   readonly bench = async (event: BenchPageEvent): Promise<BenchPageData> => {
     await this.signedIn(event);
     const benchId = event.params['id'];
-    if (benchId === undefined) error(404, notYours);
+    if (benchId === undefined) error(404, notFound);
 
     const reads = this.reads(event);
     const [listed, settings] = await Promise.all([
@@ -115,10 +121,13 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     ]);
     const samplingIntervalSeconds =
       BenchSamplingIntervals.of(settings).get(benchId) ?? null;
-    let benches: BenchOverviewsState = { status: 'failed' };
-    if (listed !== null) {
-      const state = listed.find((candidate) => candidate.benchId === benchId);
-      if (state === undefined) error(404, notYours);
+    let benches: BenchOverviewsState =
+      listed.status === 'loaded' ? { status: 'failed' } : listed;
+    if (listed.status === 'loaded') {
+      const state = listed.states.find(
+        (candidate) => candidate.benchId === benchId,
+      );
+      if (state === undefined) error(404, notFound);
       benches = {
         status: 'loaded',
         benches: [
@@ -172,13 +181,18 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     return new HttpBenches({ baseUrl: this.apiBaseUrl, fetch: event.fetch });
   }
 
-  /** `null` when Mission Control could not list the benches. */
-  private async list(reads: BenchReads): Promise<BenchState[] | null> {
+  private async list(reads: BenchReads): Promise<ListedBenches> {
     try {
-      return await reads.list();
+      return { status: 'loaded', states: await reads.list() };
     } catch (failure) {
+      if (
+        failure instanceof MissionControlError &&
+        failure.code === 'NO_ACTIVE_WORKSPACE'
+      ) {
+        return { status: 'no-active-workspace' };
+      }
       console.warn(`Mission Control did not list benches: ${String(failure)}`);
-      return null;
+      return { status: 'failed' };
     }
   }
 
@@ -186,14 +200,14 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     event: AuthPageLoadEvent,
   ): Promise<BenchOverviewsState> {
     const reads = this.reads(event);
-    const [states, settings] = await Promise.all([
+    const [listed, settings] = await Promise.all([
       this.list(reads),
       this.settings(event),
     ]);
-    if (states === null) return { status: 'failed' };
+    if (listed.status !== 'loaded') return { status: listed.status };
     const samplingIntervals = BenchSamplingIntervals.of(settings);
     const benches: BenchOverview[] = await Promise.all(
-      states.map(async (state) => {
+      listed.states.map(async (state) => {
         const samplingIntervalSeconds =
           samplingIntervals.get(state.benchId) ?? null;
         return {

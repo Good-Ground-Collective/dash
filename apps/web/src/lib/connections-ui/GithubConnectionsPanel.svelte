@@ -15,10 +15,15 @@
   import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
   import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
   import { githubConnectionsSection } from '#lib/settings/settings-sections.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let { github }: { github: GithubFeedState | null } = $props();
 
+  const management = getConnectionManagement();
+
   let accounts = $state<ConnectableAccount[]>([]);
+  /** Whether Dash has no GitHub account of the person's to offer them to link. */
+  let unlinked = $state(false);
   let addAccountUrl = $state<string | null>(null);
   let result = $state<ConnectResult | null>(null);
 
@@ -44,6 +49,7 @@
       returnTo: githubConnectionsSection.href,
     });
     void flow.load().then((loaded) => {
+      unlinked = loaded.state === 'authorize' || loaded.state === 'failed';
       if (loaded.state !== 'linked') return;
       accounts = loaded.accounts;
       addAccountUrl = loaded.addAccountUrl;
@@ -78,11 +84,11 @@
             {#if row.error !== null}
               <span class="error">{row.error}</span>
             {/if}
-            {#if row.note !== null}
+            {#if row.note !== null && management.allowed}
               <span class="note">{row.note}</span>
             {/if}
           </div>
-          {#if row.manageUrl !== null}
+          {#if row.manageUrl !== null && management.allowed}
             <a class="quiet-link" href={row.manageUrl}>
               Manage on GitHub<span class="visually-hidden"> {row.login}</span>
             </a>
@@ -92,6 +98,7 @@
               connectionId={row.id}
               login={row.login}
               tokens={projectsTokens}
+              canManage={management.allowed}
             />
           {/if}
         </li>
@@ -99,18 +106,24 @@
     </ul>
   {/if}
 
-  <div class="actions">
-    {#if github?.status === 'loaded' && rows.length === 0}
+  {#if management.allowed}
+    <div class="actions">
+      {#if github?.status === 'loaded' && rows.length === 0}
+        <a class="auth-button" href={connectGithubPath}>Connect GitHub</a>
+      {:else}
+        <a
+          class="auth-button quiet"
+          href={OwnedConnectionRows.addAccountHref(addAccountUrl)}
+        >
+          Add another account
+        </a>
+      {/if}
+    </div>
+  {:else if unlinked}
+    <div class="actions">
       <a class="auth-button" href={connectGithubPath}>Connect GitHub</a>
-    {:else}
-      <a
-        class="auth-button quiet"
-        href={OwnedConnectionRows.addAccountHref(addAccountUrl)}
-      >
-        Add another account
-      </a>
-    {/if}
-  </div>
+    </div>
+  {/if}
 
   <GithubGuestsSection
     connections={github?.status === 'loaded' ? github.feed.connections : []}

@@ -2,11 +2,14 @@
   import type { ReviewBotsClient } from '#lib/api/review-bots/review-bots.ts';
   import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
   import ReviewBotsConnection from '#lib/review-bots-ui/ReviewBotsConnection.svelte';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     github,
     client,
   }: { github: GithubFeedState | null; client: ReviewBotsClient } = $props();
+
+  const management = getConnectionManagement();
 </script>
 
 <p class="intro">
@@ -24,8 +27,9 @@
 {:else if github.feed.connections.length === 0}
   <section class="panel" aria-label="Review bots">
     <p class="muted">
-      You have no GitHub connections yet. Connect one under Connections, then
-      choose its review bots here.
+      {management.allowed
+        ? 'You have no GitHub connections yet. Connect one under Connections, then choose its review bots here.'
+        : 'No GitHub connections'}
     </p>
   </section>
 {:else}

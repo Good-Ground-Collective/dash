@@ -24,11 +24,9 @@ export interface BenchSettingsResult {
 type Reply = BenchSettingsResult | ActionFailure<BenchSettingsResult>;
 
 const refusals = new Map<string, string>([
+  ['NO_ACTIVE_WORKSPACE', 'No active workspace'],
   ['SIGN_IN_REQUIRED', 'Sign in again to change this.'],
-  [
-    'BENCH_NOT_FOUND',
-    'That bench is gone, or isn’t yours. Reload to see the latest.',
-  ],
+  ['BENCH_NOT_FOUND', 'That bench is gone. Reload to see the latest.'],
   [
     'FST_ERR_VALIDATION',
     'Dash can’t save that. Use process names up to 256 characters and an interval from 1 to 3600 seconds.',

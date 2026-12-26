@@ -4,6 +4,7 @@
     createProjectHelpUrl,
     type ObjectivesStatus,
   } from '#lib/objectives/objectives-view.ts';
+  import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let {
     kind,
@@ -13,6 +14,8 @@
     /** The facets in use, so a filtered-out list can name what hid everything. */
     filters?: readonly string[];
   } = $props();
+
+  const management = getConnectionManagement();
 </script>
 
 {#if kind === 'failed'}
@@ -25,12 +28,16 @@
   </div>
 {:else if kind === 'not-connected'}
   <div class="notice">
-    <p class="title">Connect GitHub to see your objectives</p>
-    <p class="body">
-      Dash reads initiatives and epics from GitHub Projects once an account is
-      connected.
-    </p>
-    <a class="action" href={connectGithubPath}>Connect GitHub</a>
+    {#if management.allowed}
+      <p class="title">Connect GitHub to see your objectives</p>
+      <p class="body">
+        Dash reads initiatives and epics from GitHub Projects once an account is
+        connected.
+      </p>
+      <a class="action" href={connectGithubPath}>Connect GitHub</a>
+    {:else}
+      <p class="title">No GitHub account is connected</p>
+    {/if}
   </div>
 {:else if kind === 'first-sync'}
   <div class="notice" role="status">
@@ -58,18 +65,21 @@
 {:else}
   <div class="notice">
     <p class="title">No initiatives yet</p>
-    <p class="body">
-      An initiative is a Project in a GitHub organisation that you follow. Open
-      <strong>Track new</strong> to follow one. Issues in it labelled
-      <code>epic</code> become its epics, and their sub-issues are the tickets that
-      track progress.
-    </p>
-    <p class="body">
-      Add a <strong>Priority</strong> single-select field with options P1, P2
-      and P3, and a <strong>Target date</strong> date field, and Dash will sort by
-      them. A personal account’s Projects are read once you add a Projects token in
-      Settings › GitHub.
-    </p>
+    {#if management.allowed}
+      <p class="body">
+        An initiative is a Project in a GitHub organisation that you follow.
+        Open
+        <strong>Track new</strong> to follow one. Issues in it labelled
+        <code>epic</code> become its epics, and their sub-issues are the tickets that
+        track progress.
+      </p>
+      <p class="body">
+        Add a <strong>Priority</strong> single-select field with options P1, P2
+        and P3, and a <strong>Target date</strong> date field, and Dash will sort
+        by them. A personal account’s Projects are read once you add a Projects token
+        in Settings › GitHub.
+      </p>
+    {/if}
     <a
       class="action"
       href={createProjectHelpUrl}

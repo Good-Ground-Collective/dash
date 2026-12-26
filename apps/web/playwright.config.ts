@@ -71,6 +71,8 @@ export default defineConfig({
       name: 'chromium',
       testIgnore: [
         '**/passkeys.e2e.test.ts',
+        '**/workspace-settings.e2e.test.ts',
+        '**/connection-controls.e2e.test.ts',
         '**/service-accounts.e2e.test.ts',
         '**/appearance.e2e.test.ts',
         '**/visual.e2e.test.ts',

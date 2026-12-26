@@ -190,6 +190,26 @@ describe('MissionControlBenchesLoader', () => {
   });
 });
 
+describe('MissionControlBenchesLoader without a workspace', () => {
+  it('says there is no active workspace on every Benches page', async () => {
+    const event = {
+      ...Visit.of({ viewer: ada }),
+      fetch: async () =>
+        Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+    };
+    const none = { status: 'no-active-workspace' };
+
+    await expect(loader.page(event)).resolves.toMatchObject({
+      benches: none,
+    });
+    await expect(loader.bench(event)).resolves.toMatchObject({
+      benches: none,
+      settings: null,
+    });
+    await expect(loader.read(event)).resolves.toEqual(none);
+  });
+});
+
 describe('MissionControlBenchesLoader sampling intervals', () => {
   it('carries each bench’s sampling interval, and none for a bench without settings', async () => {
     const { benches } = await loader.page(Visit.of({ viewer: ada }));
