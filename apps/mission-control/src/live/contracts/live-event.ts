@@ -2,7 +2,16 @@ import { z } from 'zod';
 
 export const liveEventAudienceSchema = z
   .discriminatedUnion('kind', [
-    z.object({ kind: z.literal('person'), userId: z.uuid() }),
+    z.object({
+      kind: z.literal('person'),
+      userId: z.uuid(),
+      workspaceId: z
+        .uuid()
+        .optional()
+        .describe(
+          'The workspace of what the event is about, named by Needs you events so a push reaches only its members',
+        ),
+    }),
     z.object({
       kind: z.literal('workspace'),
       workspaceId: z

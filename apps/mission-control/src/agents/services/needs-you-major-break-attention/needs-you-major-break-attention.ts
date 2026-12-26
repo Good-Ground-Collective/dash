@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
 import type { MajorBreakNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
   DrizzleNeedsYouItemRepository,
@@ -37,6 +38,7 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
   async replace(props: {
     userId: string;
     connectionId: string;
+    workspaceId: string;
     broken: readonly BrokenWorkflow[];
     isOver: (workflow: WatchedWorkflow) => boolean;
     idleBefore: Date;
@@ -44,10 +46,10 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
     const { opened, resolved } = await this.items.replaceMajorBreaks(props);
 
     for (const item of opened) {
-      this.publish({ type: 'needs-you.opened', userId: props.userId, item });
+      this.publish({ ...props, type: 'needs-you.opened', item });
     }
     for (const item of resolved) {
-      this.publish({ type: 'needs-you.resolved', userId: props.userId, item });
+      this.publish({ ...props, type: 'needs-you.resolved', item });
     }
   }
 
@@ -68,13 +70,17 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
   private publish(props: {
     type: 'needs-you.opened' | 'needs-you.resolved';
     userId: string;
+    workspaceId: string;
     item: MajorBreakNeedsYouItem;
   }): void {
-    this.liveEvents.publish({
-      type: props.type,
-      audience: { kind: 'person', userId: props.userId },
-      data: z.json().parse(props.item),
-    });
+    this.liveEvents.publish(
+      NeedsYouEvent.of({
+        type: props.type,
+        userId: props.userId,
+        workspaceId: props.workspaceId,
+        item: props.item,
+      }),
+    );
   }
 
   /** Wires the attention from what the composition root already holds. */

@@ -7,6 +7,7 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Ada's reads of her organisation, with her rules, as the scheduled reconcile makes them. */
 export class AdaReads {
@@ -38,7 +39,10 @@ export class AdaReads {
   }
 
   static async open(harness: GithubFeedHarness) {
-    const open = await harness.needsYou.listOpen({ userId: adaId });
+    const open = await harness.needsYou.listOpen({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+    });
     return open.flatMap((item) => (item.kind === 'major_break' ? [item] : []));
   }
 

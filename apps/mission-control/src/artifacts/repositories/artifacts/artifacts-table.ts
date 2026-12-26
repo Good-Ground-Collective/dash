@@ -7,6 +7,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -53,6 +54,7 @@ export const artifactTable = pgTable(
       table.updatedAt,
     ),
     index('artifact_workspace_idx').on(table.workspaceId),
+    unique('artifact_id_workspace_id_unique').on(table.id, table.workspaceId),
     check(
       'artifact_kind_check',
       sql`${table.kind} in ('html', 'image', 'markdown', 'document', 'mermaid')`,

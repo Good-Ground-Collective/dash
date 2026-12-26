@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
@@ -113,7 +114,11 @@ export class NeedsYouEvents {
     ];
   }
 
-  static opened(props: { userId: string; data: EventData }): LiveEvent {
+  static opened(props: {
+    userId: string;
+    data: EventData;
+    workspaceId?: string;
+  }): LiveEvent {
     return NeedsYouEvents.event({ type: 'needs-you.opened', ...props });
   }
 
@@ -142,10 +147,15 @@ export class NeedsYouEvents {
     type: string;
     userId: string;
     data: EventData;
+    workspaceId?: string;
   }): LiveEvent {
     return {
       type: props.type,
-      audience: { kind: 'person', userId: props.userId },
+      audience: {
+        kind: 'person',
+        userId: props.userId,
+        workspaceId: props.workspaceId ?? foundingWorkspaceId,
+      },
       data: props.data,
     };
   }

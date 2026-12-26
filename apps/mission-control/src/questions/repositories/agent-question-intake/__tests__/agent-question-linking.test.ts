@@ -16,6 +16,7 @@ import {
 import { AgentQuestionIntakeWorld } from '#src/questions/__tests__/support/agent-question-intake-world.ts';
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
 import { LockGate } from '#src/questions/__tests__/support/lock-gate.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -47,6 +48,7 @@ class LostSession {
   /** Opens the `stopped_responding` item that holds the session's slot, answering its id. */
   static async open(): Promise<string> {
     const lost = await world.items.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy: principalId,
       sessionId: AgentQuestionFixtures.SESSION,
       agentId: null,
@@ -66,7 +68,11 @@ describe.skipIf(databaseUrl === null)(
       const lostId = await LostSession.open();
       const message = AgentQuestionFixtures.message();
 
-      const result = await intake.intake({ principalId, message });
+      const result = await intake.intake({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        message,
+      });
 
       expect(result).toMatchObject({
         kind: 'recorded',
@@ -77,7 +83,10 @@ describe.skipIf(databaseUrl === null)(
       expect(stored?.needsYouItemId).toBe(
         result.kind === 'recorded' ? result.item?.id : undefined,
       );
-      const open = await items.listOpen({ userId: questionIds.ada });
+      const open = await items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
       expect(open).toHaveLength(1);
       expect(open[0]).toMatchObject({
         kind: 'needs_input',
@@ -97,9 +106,13 @@ describe.skipIf(databaseUrl === null)(
         .mockRejectedValueOnce(new Error('The item could not be opened'));
       const message = AgentQuestionFixtures.message();
 
-      await expect(intake.intake({ principalId, message })).rejects.toThrow(
-        'The item could not be opened',
-      );
+      await expect(
+        intake.intake({
+          workspaceId: foundingWorkspaceId,
+          principalId,
+          message,
+        }),
+      ).rejects.toThrow('The item could not be opened');
 
       expect(await questions.find(message.id)).toBeNull();
       expect(
@@ -129,8 +142,16 @@ describe.skipIf(databaseUrl === null)(
       const second = AgentQuestionFixtures.message();
 
       const results = await Promise.all([
-        intake.intake({ principalId, message: first }),
-        intake.intake({ principalId, message: second }),
+        intake.intake({
+          workspaceId: foundingWorkspaceId,
+          principalId,
+          message: first,
+        }),
+        intake.intake({
+          workspaceId: foundingWorkspaceId,
+          principalId,
+          message: second,
+        }),
       ]);
 
       const stored = await Promise.all([
@@ -140,7 +161,10 @@ describe.skipIf(databaseUrl === null)(
       const itemId = stored[0]?.needsYouItemId;
       expect(itemId).toEqual(expect.any(String));
       expect(stored[1]?.needsYouItemId).toBe(itemId);
-      const open = await items.listOpen({ userId: questionIds.ada });
+      const open = await items.listOpen({
+        workspaceId: foundingWorkspaceId,
+        userId: questionIds.ada,
+      });
       expect(open).toHaveLength(1);
       expect(open[0]).toMatchObject({ id: itemId, kind: 'needs_input' });
       expect((await items.findAgentItem({ id: lostId }))?.resolvedAt).not.toBe(
@@ -166,17 +190,32 @@ describe.skipIf(databaseUrl === null)(
       const { intake, items, questions } = world;
       const message = AgentQuestionFixtures.message();
 
-      const result = await intake.intake({ principalId, message, hold: true });
+      const result = await intake.intake({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        message,
+        hold: true,
+      });
 
       expect(result).toMatchObject({ kind: 'recorded', item: null });
       expect((await questions.find(message.id))?.needsYouItemId).toBeNull();
-      expect(await items.listOpen({ userId: questionIds.ada })).toEqual([]);
+      expect(
+        await items.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: questionIds.ada,
+        }),
+      ).toEqual([]);
     });
 
     it('releases a held question into a new needs_input item, once', async () => {
       const { intake, items, questions } = world;
       const message = AgentQuestionFixtures.message();
-      await intake.intake({ principalId, message, hold: true });
+      await intake.intake({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        message,
+        hold: true,
+      });
       const release = { principalId, questionId: message.id };
 
       const released = await intake.release(release);
@@ -187,7 +226,12 @@ describe.skipIf(databaseUrl === null)(
         item: { kind: 'needs_input' },
       });
       expect(again).toEqual({ kind: 'not_held' });
-      expect(await items.listOpen({ userId: questionIds.ada })).toHaveLength(1);
+      expect(
+        await items.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: questionIds.ada,
+        }),
+      ).toHaveLength(1);
       expect((await questions.find(message.id))?.needsYouItemId).toBe(
         released.kind === 'released' ? released.item?.id : undefined,
       );
@@ -202,7 +246,12 @@ describe.skipIf(databaseUrl === null)(
       const { intake, items } = world;
       const lostId = await LostSession.open();
       const message = AgentQuestionFixtures.message();
-      await intake.intake({ principalId, message, hold: true });
+      await intake.intake({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        message,
+        hold: true,
+      });
 
       const released = await intake.release({
         principalId,
@@ -213,13 +262,23 @@ describe.skipIf(databaseUrl === null)(
         kind: 'released',
         resolved: [{ id: lostId }],
       });
-      expect(await items.listOpen({ userId: questionIds.ada })).toHaveLength(1);
+      expect(
+        await items.listOpen({
+          workspaceId: foundingWorkspaceId,
+          userId: questionIds.ada,
+        }),
+      ).toHaveLength(1);
     });
 
     it('releases nothing for a question that is closed, unknown or another principal’s', async () => {
       const { intake, questions } = world;
       const message = AgentQuestionFixtures.message();
-      await intake.intake({ principalId, message, hold: true });
+      await intake.intake({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        message,
+        hold: true,
+      });
       await questions.close(message.id, 'withdrawn', null);
       const release = (props: { principalId: string; questionId: string }) =>
         intake.release(props);

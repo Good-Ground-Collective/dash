@@ -10,17 +10,24 @@ import type {
 
 interface MentionItemKey {
   userId: string;
+  workspaceId: string;
   provider: string;
   externalId: string;
 }
 
-/** The `mention` items kept in a list shared with `InMemoryNeedsYouItems`, held open once per person and mention as the Drizzle repository holds them. */
+/** The `mention` items kept in a list shared with `InMemoryNeedsYouItems`, held open once per workspace, person and mention as the Drizzle repository holds them. */
 export class InMemoryMentionItems implements NeedsYouItemMentions {
   private readonly keys = new Map<string, MentionItemKey>();
   private readonly items: NeedsYouItem[];
 
-  constructor(props: { items: NeedsYouItem[] }) {
+  private readonly workspaceIds: Map<string, string>;
+
+  constructor(props: {
+    items: NeedsYouItem[];
+    workspaceIds: Map<string, string>;
+  }) {
     this.items = props.items;
+    this.workspaceIds = props.workspaceIds;
   }
 
   /** Whether the item is a mention raised for the person. */
@@ -30,6 +37,7 @@ export class InMemoryMentionItems implements NeedsYouItemMentions {
 
   async raise(props: {
     userId: string;
+    workspaceId: string;
     mention: MentionItemSubject;
   }): Promise<MentionItemChange | null> {
     const { mention } = props;
@@ -62,9 +70,11 @@ export class InMemoryMentionItems implements NeedsYouItemMentions {
     this.items.push(item);
     this.keys.set(item.id, {
       userId: props.userId,
+      workspaceId: props.workspaceId,
       provider: mention.provider,
       externalId: mention.externalId,
     });
+    this.workspaceIds.set(item.id, props.workspaceId);
     return { item, isNew: true };
   }
 
@@ -88,6 +98,7 @@ export class InMemoryMentionItems implements NeedsYouItemMentions {
         item.kind === 'mention' &&
         item.resolvedAt === null &&
         held?.userId === key.userId &&
+        held.workspaceId === key.workspaceId &&
         held.provider === key.provider &&
         held.externalId === key.externalId
       );

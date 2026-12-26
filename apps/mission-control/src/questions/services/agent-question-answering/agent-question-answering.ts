@@ -2,6 +2,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { AgentAnswer } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -114,7 +115,12 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
       envelope,
       userId: props.userId,
     });
-    await this.settle({ item, userId: props.userId, envelope });
+    await this.settle({
+      item,
+      userId: props.userId,
+      workspaceId: principal.workspaceId,
+      envelope,
+    });
     return envelope;
   }
 
@@ -143,20 +149,23 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
   private async settle(props: {
     item: AgentNeedsYouItem;
     userId: string;
+    workspaceId: string;
     envelope: AgentAnswer;
   }): Promise<void> {
     try {
       const resolved = await this.settlement.resolveWhenNothingIsAsked(
         props.item,
       );
-      const audience = { kind: 'person', userId: props.userId } as const;
 
       for (const item of resolved) {
-        this.liveEvents.publish({
-          type: 'needs-you.resolved',
-          audience,
-          data: z.json().parse(item),
-        });
+        this.liveEvents.publish(
+          NeedsYouEvent.of({
+            type: 'needs-you.resolved',
+            userId: props.userId,
+            workspaceId: props.workspaceId,
+            item,
+          }),
+        );
       }
       this.liveEvents.publish(
         QuestionClosedEvent.of({

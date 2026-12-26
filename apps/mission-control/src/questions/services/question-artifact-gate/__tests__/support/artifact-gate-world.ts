@@ -43,7 +43,9 @@ import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import { LiveQuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
 import { PublishingQuestionArtifactGate } from '#src/questions/services/question-artifact-gate/question-artifact-gate.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
+const held = { workspaceId: foundingWorkspaceId, hold: true };
 const artifactGateWorldPropsSchema = z.object({
   principalId: z.uuid(),
   questions: z.custom<AgentQuestionRepository>(),
@@ -147,7 +149,7 @@ export class ArtifactGateWorld {
       if (checked.kind !== 'checked') {
         throw new TypeError(`The question was not checked: ${checked.kind}`);
       }
-      await this.intake.intake({ principalId, message, hold: true });
+      await this.intake.intake({ ...held, principalId, message });
     }
     for (const message of messages) {
       await this.gate.attach({ principalId, questionId: message.id, message });
@@ -157,11 +159,7 @@ export class ArtifactGateWorld {
         verdict: null,
       });
     }
-    const [first, second] = messages;
-    if (first === undefined || second === undefined) {
-      throw new TypeError('Two questions were made');
-    }
-    return [first.id, second.id];
+    return z.tuple([z.uuid(), z.uuid()]).parse(messages.map(({ id }) => id));
   }
 
   /** Takes in a question about `artifacts` as the mailbox does while any of them is unchecked, and answers its id. */
@@ -184,7 +182,7 @@ export class ArtifactGateWorld {
     if (checked.kind !== 'checked') {
       throw new TypeError(`The question was not checked: ${checked.kind}`);
     }
-    await this.intake.intake({ principalId, message, hold: true });
+    await this.intake.intake({ ...held, principalId, message });
     await this.gate.attach({ principalId, questionId: message.id, message });
     await this.gate.reconsider({
       principalId,

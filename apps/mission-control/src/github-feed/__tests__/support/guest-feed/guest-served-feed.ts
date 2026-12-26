@@ -8,6 +8,7 @@ import {
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { guestFixtureToken } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Ada's guest connection to the acme organization, read as the guest reader reports the default branch of `acme/app`: a passing `codecov/patch` and a failing `build` are the checks in view. */
 export class GuestServedFeed {
@@ -69,7 +70,10 @@ export class GuestServedFeed {
   }
 
   static async openBreaks(harness: GithubFeedHarness) {
-    const open = await harness.needsYou.listOpen({ userId: adaId });
+    const open = await harness.needsYou.listOpen({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+    });
     return open.filter(({ kind }) => kind === 'major_break');
   }
 }

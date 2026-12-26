@@ -39,11 +39,13 @@ export class InMemoryItemAsks {
     return new Set(asking.filter(({ asked }) => asked).map(({ id }) => id));
   }
 
-  /** The item carrying every open question linked to it in `lookup`, or as it is when none is open or there is no lookup. */
-  static async attach(
-    lookup: ItemAskLookup | undefined,
-    item: AgentNeedsYouItem,
-  ): Promise<AgentNeedsYouItem> {
+  /** The item carrying every open question linked to it in `lookup`, with those of their artifacts that are in the workspace, or as it is when none is open or there is no lookup. */
+  static async attach(props: {
+    lookup: ItemAskLookup | undefined;
+    item: AgentNeedsYouItem;
+    workspaceId: string;
+  }): Promise<AgentNeedsYouItem> {
+    const { lookup, item } = props;
     if (lookup === undefined) {
       return item;
     }
@@ -53,6 +55,7 @@ export class InMemoryItemAsks {
     }
     const histories = await lookup.artifacts.historiesForQuestions({
       questionIds: open.map(({ id }) => id),
+      workspaceId: props.workspaceId,
     });
     const openComments = await lookup.comments.openCounts({
       artifactIds: histories.map(({ artifact }) => artifact.id),

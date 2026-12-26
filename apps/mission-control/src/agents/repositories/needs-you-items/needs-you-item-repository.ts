@@ -46,13 +46,14 @@ const drizzleNeedsYouItemPropsSchema = z.object({
 });
 
 export interface NeedsYouItemRepository {
-  /** Opens an item of `kind` for the session or subagent unless it already has an open one, and answers `null` when it has. A subagent's item is not opened once its session's own row has ended; a session-level item is, so a caller that must not open one for an ended session checks the answer of `lockParent` itself. The caller takes that row's lock first with `lockParent`, before any item write, so no item row lock is ever held before the session row lock; `open` reads the row again under the same lock, and the session's ending heartbeat either comes first or finds the item and resolves it. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
+  /** Opens an item of `kind` for the session or subagent unless it already has an open one, and answers `null` when it has. A subagent's item is not opened once its session's own row has ended; a session-level item is, so a caller that must not open one for an ended session checks the answer of `lockParent` itself. The caller takes that row's lock first with `lockParent`, before any item write, so no item row lock is ever held before the session row lock; `open` reads the row again under the same lock, and the session's ending heartbeat either comes first or finds the item and resolves it. The item belongs to `workspaceId`, the reporting account's workspace. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
   open(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
     question: AgentHeartbeatQuestion | null;
     kind: AgentNeedsYouKind;
+    workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
   /** Locks the session's own row `FOR SHARE` until `transaction` ends, so its ending heartbeat's upsert waits, and when `agentId` names a subagent then that subagent's own row too, after the session's. Call it before the first item write of a subagent's or question's state, so the row locks always come before any item row lock. Answers whether the session's row, or the named subagent's, has ended, `false` when there is no such row. Runs on `transaction` when given. */
@@ -92,8 +93,11 @@ export interface NeedsYouItemRepository {
     reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item. */
-  findAgentItem(props: { id: string }): Promise<AgentNeedsYouItem | null>;
+  /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item, or when `workspaceId` is named and the item belongs to another workspace. */
+  findAgentItem(props: {
+    id: string;
+    workspaceId?: string | undefined;
+  }): Promise<AgentNeedsYouItem | null>;
   /** Dismisses the open `stopped_responding` item with this id, which resolves it for good as `dismissed`, and answers it, or nothing when it is not open or is of another kind. A later loss of the session opens a new item, as `open` does for any resolved one. Runs on `transaction` when given. */
   dismissStopped(props: {
     id: string;
@@ -111,23 +115,31 @@ export interface NeedsYouItemRepository {
   replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement>;
-  /** Closes the artifact to look at card for `userId` when it is theirs, and answers the card, or `notYours` for another person's and `notFound` for an id that is no such card. A card already closed is answered as it is. */
+  /** Closes the artifact to look at card for `userId` when it is theirs, and answers the card, or `notYours` for another person's and `notFound` for an id that is no such card of the workspace. A card already closed is answered as it is. */
   dismissArtifactCard(props: {
     id: string;
     userId: string;
+    workspaceId: string;
   }): Promise<ArtifactCardDismissal>;
-  /** The 100 newest open items of each group, newest first: every agent item, and only `userId`'s own major break and mention items, leaving out the agent items `userId` dismissed unless an open mailbox question is linked to them; and separately the 100 newest lost agents and the 100 newest of `userId`'s own artifacts to look at. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
-  listOpen(props: { userId: string }): Promise<NeedsYouItem[]>;
+  /** The 100 newest open items of the workspace in each group, newest first: every agent item, and only `userId`'s own major break and mention items, leaving out the agent items `userId` dismissed unless an open mailbox question is linked to them; and separately the 100 newest lost agents and the 100 newest of `userId`'s own artifacts to look at. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
+  listOpen(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<NeedsYouItem[]>;
   /** The person's open major break items for the connection, newest first. */
   openMajorBreaks(props: {
     userId: string;
     connectionId: string;
   }): Promise<MajorBreakNeedsYouItem[]>;
-  /** Every agent question opened since `since` or still open, newest first, at most 200, each with why it closed. Needs you lists agent items for everyone, and so does this. */
-  agentQuestionsSince(props: { since: Date }): Promise<AgentQuestionRecord[]>;
-  /** How many lost agents, which Needs you lists for everyone, and how many of the person's Jira due issues were opened since `since`. Neither is raised any more. */
+  /** Every agent question of the workspace opened since `since` or still open, newest first, at most 200, each with why it closed. Needs you lists agent items for everyone in the workspace, and so does this. */
+  agentQuestionsSince(props: {
+    workspaceId: string;
+    since: Date;
+  }): Promise<AgentQuestionRecord[]>;
+  /** How many of the workspace's lost agents, which Needs you lists for everyone in it, and how many of the person's Jira due issues there were opened since `since`. Neither is raised any more. */
   retiredSince(props: {
     userId: string;
+    workspaceId: string;
     since: Date;
   }): Promise<RetiredItemCounts>;
 }
@@ -158,6 +170,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     agentId: string | null;
     question: AgentHeartbeatQuestion | null;
     kind: AgentNeedsYouKind;
+    workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
     return NeedsYouItemOpening.open({
@@ -222,6 +235,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
 
   async findAgentItem(props: {
     id: string;
+    workspaceId?: string | undefined;
   }): Promise<AgentNeedsYouItem | null> {
     return NeedsYouItemLookup.agentItem({
       executor: this.database.orm,
@@ -260,10 +274,13 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return this.artifactCards.dismiss(props);
   }
 
-  async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
+  async listOpen(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<NeedsYouItem[]> {
     return NeedsYouItemListing.openFor({
       executor: this.database.orm,
-      userId: props.userId,
+      ...props,
       thumbnailOrigin: this.thumbnailOrigin,
     });
   }
@@ -282,7 +299,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   ): Promise<AgentQuestionRecord[]> {
     return NeedsYouItemDiagnostics.questionsSince({
       executor: this.database.orm,
-      since: props.since,
+      ...props,
     });
   }
 

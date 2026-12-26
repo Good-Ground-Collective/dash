@@ -19,6 +19,7 @@ export class NeedsYouItemOpening {
     agentId: string | null;
     question: AgentHeartbeatQuestion | null;
     kind: AgentNeedsYouKind;
+    workspaceId: string;
   }): Promise<AgentNeedsYouItem | null> {
     const { executor } = props;
     if (
@@ -40,6 +41,7 @@ export class NeedsYouItemOpening {
         agentId: NeedsYouItemRows.agentId(props.agentId),
         question: props.question,
         kind: props.kind,
+        workspaceId: props.workspaceId,
       })
       .onConflictDoNothing({
         target: [

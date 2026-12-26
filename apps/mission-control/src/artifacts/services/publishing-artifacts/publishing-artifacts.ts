@@ -134,6 +134,7 @@ export class PublishingArtifacts implements Artifacts {
 
   historiesForQuestions(props: {
     questionIds: string[];
+    workspaceId: string;
   }): Promise<ArtifactHistory[]> {
     return this.artifacts.historiesForQuestions(props);
   }

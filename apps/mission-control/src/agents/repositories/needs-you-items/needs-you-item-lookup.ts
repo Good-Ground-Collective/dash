@@ -8,10 +8,11 @@ import type { DatabaseExecutor } from '#src/platform/services/database/database.
 
 /** Finding Needs you items by their id. */
 export class NeedsYouItemLookup {
-  /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item. */
+  /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item, or when `workspaceId` is named and the item belongs to another workspace. */
   static async agentItem(props: {
     executor: DatabaseExecutor;
     id: string;
+    workspaceId?: string | undefined;
   }): Promise<AgentNeedsYouItem | null> {
     const rows = await props.executor
       .select()
@@ -20,6 +21,9 @@ export class NeedsYouItemLookup {
         and(
           eq(needsYouItemTable.id, props.id),
           inArray(needsYouItemTable.kind, agentNeedsYouKinds),
+          props.workspaceId === undefined
+            ? undefined
+            : eq(needsYouItemTable.workspaceId, props.workspaceId),
         ),
       );
     const [item] = await NeedsYouItemSessions.itemsOf({

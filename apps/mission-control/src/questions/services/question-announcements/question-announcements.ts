@@ -1,6 +1,7 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
+import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
@@ -79,28 +80,33 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
       if (principal?.ownerUserId == null) {
         return;
       }
-      const audience = {
-        kind: 'person',
+      const to = {
         userId: principal.ownerUserId,
-      } as const;
+        workspaceId: principal.workspaceId,
+      };
       for (const stale of props.resolved) {
-        this.liveEvents.publish({
-          type: 'needs-you.resolved',
-          audience,
-          data: z.json().parse(stale),
-        });
+        this.liveEvents.publish(
+          NeedsYouEvent.of({
+            type: 'needs-you.resolved',
+            item: stale,
+            ...to,
+          }),
+        );
       }
       if (props.item === null) {
         return;
       }
-      this.liveEvents.publish({
-        type: 'needs-you.opened',
-        audience,
-        data: z.json().parse({
-          ...props.item,
-          asks: await this.asksOf(props.item),
-        }),
+      const asks = await this.asksOf({
+        item: props.item,
+        workspaceId: to.workspaceId,
       });
+      this.liveEvents.publish(
+        NeedsYouEvent.of({
+          type: 'needs-you.opened',
+          item: { ...props.item, asks },
+          ...to,
+        }),
+      );
     } catch (error) {
       DBOS.logger.warn(
         `Could not announce a committed agent question: ${String(error)}`,
@@ -123,11 +129,14 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
       }
       const userId = principal.ownerUserId;
       if (props.item !== null) {
-        this.liveEvents.publish({
-          type: 'needs-you.resolved',
-          audience: { kind: 'person', userId },
-          data: z.json().parse(props.item),
-        });
+        this.liveEvents.publish(
+          NeedsYouEvent.of({
+            type: 'needs-you.resolved',
+            userId,
+            workspaceId: principal.workspaceId,
+            item: props.item,
+          }),
+        );
       }
       this.liveEvents.publish(
         QuestionClosedEvent.of({
@@ -147,10 +156,14 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
     }
   }
 
-  private async asksOf(item: AgentNeedsYouItem) {
-    const open = await this.questions.listOpenForNeedsYouItem(item.id);
+  private async asksOf(props: {
+    item: AgentNeedsYouItem;
+    workspaceId: string;
+  }) {
+    const open = await this.questions.listOpenForNeedsYouItem(props.item.id);
     const histories = await this.artifacts.historiesForQuestions({
       questionIds: open.map((question) => question.id),
+      workspaceId: props.workspaceId,
     });
     const openComments = await this.comments.openCounts({
       artifactIds: histories.map(({ artifact }) => artifact.id),

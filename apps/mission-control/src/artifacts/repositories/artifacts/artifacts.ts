@@ -117,9 +117,10 @@ export interface Artifacts {
   questionIdsOf(props: { artifactId: string }): Promise<string[]>;
   /** The artifacts attached to a question, oldest first. */
   forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]>;
-  /** The artifacts attached to any of the questions, oldest first, each with its versions, oldest first, and the questions among `questionIds` it is attached to. */
+  /** The workspace's artifacts attached to any of the questions, oldest first, each with its versions, oldest first, and the questions among `questionIds` it is attached to. */
   historiesForQuestions(props: {
     questionIds: string[];
+    workspaceId: string;
   }): Promise<ArtifactHistory[]>;
   /** Attaches the principal's artifacts among `artifactIds` to the question, in addition to any question they are attached to already. Answers the ids of the artifacts that are attached to this question afterwards, so a caller can tell when one was not the principal's. */
   linkQuestion(props: {
@@ -295,10 +296,11 @@ export class DrizzleArtifacts implements Artifacts {
 
   async historiesForQuestions(props: {
     questionIds: string[];
+    workspaceId: string;
   }): Promise<ArtifactHistory[]> {
     return ArtifactHistories.forQuestions({
       executor: this.database.orm,
-      questionIds: props.questionIds,
+      ...props,
     });
   }
 

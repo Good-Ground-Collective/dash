@@ -135,6 +135,7 @@ export class DecidingMentionClassification implements MentionClassification {
     if (!MentionVerdictRule.shown(verdict)) {
       await this.attention.close({
         userId: mention.userId,
+        workspaceId: mention.workspaceId,
         provider: mention.provider,
         externalId: mention.externalId,
       });
@@ -142,6 +143,7 @@ export class DecidingMentionClassification implements MentionClassification {
     }
     await this.attention.raise({
       userId: mention.userId,
+      workspaceId: mention.workspaceId,
       mention: {
         provider: mention.provider,
         externalId: mention.externalId,

@@ -31,6 +31,12 @@ export default [
     },
   },
   {
+    files: ['src/agents/__tests__/needs-you-workspaces.test.ts'],
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
     files: iosFixtureGenerators,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],

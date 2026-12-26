@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { NeedsYouEvent } from '#src/agents/contracts/needs-you-event.ts';
 import type { ArtifactToLookAtNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
   DrizzleNeedsYouItemArtifactCards,
@@ -73,16 +74,12 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
       return;
     }
 
-    const item = await this.cards.raise({
+    const raised = await this.cards.raise({
       artifactId: artifact.id,
       userId: principal.ownerUserId,
     });
-    if (item !== null) {
-      this.publish({
-        type: 'needs-you.opened',
-        userId: principal.ownerUserId,
-        item,
-      });
+    if (raised !== null) {
+      this.publish({ type: 'needs-you.opened', ...raised });
     }
 
     if (await this.isAsked(artifact.id)) {
@@ -92,8 +89,8 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
 
   async close(props: { artifactIds: string[] }): Promise<void> {
     const closings = await this.cards.closeForArtifacts(props);
-    for (const { userId, item } of closings) {
-      this.publish({ type: 'needs-you.resolved', userId, item });
+    for (const closing of closings) {
+      this.publish({ type: 'needs-you.resolved', ...closing });
     }
   }
 
@@ -105,13 +102,10 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
   private publish(props: {
     type: 'needs-you.opened' | 'needs-you.resolved';
     userId: string;
+    workspaceId: string;
     item: ArtifactToLookAtNeedsYouItem;
   }): void {
-    this.liveEvents.publish({
-      type: props.type,
-      audience: { kind: 'person', userId: props.userId },
-      data: z.json().parse(props.item),
-    });
+    this.liveEvents.publish(NeedsYouEvent.of(props));
   }
 
   /** Wires the attention from what the composition root already holds. Thumbnails on the cards are served from `thumbnailOrigin`. */

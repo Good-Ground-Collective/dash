@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
@@ -32,6 +31,8 @@ import {
   reporterId,
 } from '#src/push/__tests__/support/needs-you-events.ts';
 import { PushModule } from '#src/push/module.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const pushDeliveryFixturePropsSchema = z.object({
   webPush: z.boolean().default(true),
@@ -50,6 +51,18 @@ export class PushDeliveryFixture {
   readonly items = new InMemoryNeedsYouItems();
   /** The person who owns the reporting service account the fixture's items come from. */
   readonly owner = reporterOwnerId;
+  /** Who is in which workspace, which delivery checks. The owner starts in the founding one. */
+  readonly workspaces = new InMemoryWorkspaces({
+    members: [
+      {
+        workspaceId: foundingWorkspaceId,
+        userId: reporterOwnerId,
+        role: 'member',
+        lastUsedAt: null,
+        createdAt: new Date(),
+      },
+    ],
+  });
   private readonly records = new InMemoryAgentRecords();
   private triage: RulesNeedsYouTriage | undefined;
   private publisher: ((event: LiveEvent) => Promise<void>) | undefined;
@@ -68,17 +81,7 @@ export class PushDeliveryFixture {
     database: string;
     whileStarting?: () => void;
   }) {
-    const url = new URL(props.databaseUrl);
-    const server = new pg.Client({ connectionString: url.toString() });
-    await server.connect();
-    try {
-      await server.query(
-        `drop database if exists ${props.database} with (force)`,
-      );
-    } finally {
-      await server.end();
-    }
-    url.pathname = `/${props.database}`;
+    const url = await this.emptyDatabase(props);
 
     const principals = await ReporterOwners.of([reporterId]);
     this.triage = new RulesNeedsYouTriage({
@@ -108,6 +111,7 @@ export class PushDeliveryFixture {
       devices: new RegistryDeviceAuthentication({
         registry: { verify: async () => null },
       }),
+      workspaces: this.workspaces,
       webPush: this.configured.webPush
         ? { publicKey: 'B'.repeat(87), sender: this.sender }
         : null,
@@ -162,6 +166,7 @@ export class PushDeliveryFixture {
   /** Opens a question for the owner, as the heartbeat triage does, and announces it. */
   async openQuestion(text: string): Promise<NeedsYouItem> {
     const item = await this.items.open({
+      workspaceId: foundingWorkspaceId,
       reportedBy: reporterId,
       sessionId: 'session-1',
       agentId: 'code-reviewer',
@@ -270,6 +275,25 @@ export class PushDeliveryFixture {
       ...(await DBOS.listWorkflows({ workflowName: 'pushDeliver', status })),
       ...(await DBOS.listWorkflows({ workflowName: 'pushClear', status })),
     ];
+  }
+
+  /** Drops `database` from the server at `databaseUrl`, for DBOS to create again, and answers its URL. */
+  private async emptyDatabase(props: {
+    databaseUrl: string;
+    database: string;
+  }): Promise<URL> {
+    const url = new URL(props.databaseUrl);
+    const server = new pg.Client({ connectionString: url.toString() });
+    await server.connect();
+    try {
+      await server.query(
+        `drop database if exists ${props.database} with (force)`,
+      );
+    } finally {
+      await server.end();
+    }
+    url.pathname = `/${props.database}`;
+    return url;
   }
 
   private registerWatchdog(

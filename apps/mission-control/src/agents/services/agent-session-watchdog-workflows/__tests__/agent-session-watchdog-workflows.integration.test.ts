@@ -19,6 +19,7 @@ import {
   agentSessionWatchdogScheduleName,
   retiredExampleScheduleName,
 } from '#src/agents/services/agent-session-watchdog-workflows/agent-session-watchdog-workflows.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const fixture = new DbosWatchdogFixture({
@@ -83,6 +84,7 @@ describe.skipIf(databaseUrl === null)(
     it('resolves a lost session’s open items and opens one stopped_responding item', async () => {
       await fixture.hear({ sessionId: 'quiet', seq: 1 });
       const asked = await fixture.records.needsYou.open({
+        workspaceId: foundingWorkspaceId,
         reportedBy: reporterIds.bench,
         sessionId: 'quiet',
         agentId: 'plan-1',
