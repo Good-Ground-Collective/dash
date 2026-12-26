@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { z } from 'zod';
 import { ConnectionControlsVisitor } from '#support/connections/connection-controls-visitor.ts';
-import { FollowPanel } from '#support/github-follows/follow-panel.ts';
+import { FollowPanel } from '#support/follows/follow-panel.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const profileId = 'a0000000-0000-4000-8000-000000000001';
