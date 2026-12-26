@@ -10,8 +10,8 @@ import type {
 } from '#src/tasks/contracts/task.ts';
 import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
-import { TaskOwnershipError, TaskStoreWriteError } from '#src/tasks/errors.ts';
-import { BenchOwnership } from '#src/tasks/repositories/benches/bench-ownership.ts';
+import { TaskStoreWriteError } from '#src/tasks/errors.ts';
+import { BenchAdmission } from '#src/tasks/repositories/benches/bench-admission.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
@@ -41,7 +41,8 @@ export interface MissionTaskRepository {
    * unended mission of the mission's workspace on the objective when there is one, whoever started
    * it: a mission's status and handoff are kept per workspace and scope, so two of one workspace
    * would overwrite each other's. Throws `TaskOwnershipError` for a bench that is not of the
-   * mission's workspace.
+   * mission's workspace, and `TaskBenchPersonalError` for a Personal bench that the mission's
+   * owner did not pair.
    */
   start(mission: NewMission): Promise<MissionTaskStart>;
   /**
@@ -67,7 +68,6 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
   }
 
   async start(mission: NewMission): Promise<MissionTaskStart> {
-    await this.requireWorkspaceBench(mission.task);
     try {
       return await this.insert(mission);
     } catch (error) {
@@ -101,23 +101,19 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  private async requireWorkspaceBench(task: NewMission['task']): Promise<void> {
-    const { workspaceId, benchId } = task;
-    if (
-      benchId !== null &&
-      !(await BenchOwnership.owns({
-        database: this.database,
-        workspaceId,
-        benchId,
-      }))
-    ) {
-      throw new TaskOwnershipError({ subject: 'bench' });
-    }
-  }
-
   private async insert(mission: NewMission): Promise<MissionTaskStart> {
     const { now } = mission;
     return this.database.orm.transaction(async (transaction) => {
+      const { workspaceId, benchId, ownerUserId } = mission.task;
+      if (benchId !== null) {
+        await BenchAdmission.require({
+          transaction,
+          workspaceId,
+          benchId,
+          workOwnerId: ownerUserId,
+        });
+      }
+
       const [thread] = await transaction
         .insert(researchThreadTable)
         .values({ ...mission.thread, createdAt: now, updatedAt: now })

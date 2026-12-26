@@ -58,6 +58,7 @@ export class ReadyBench {
       hue: 'blue',
       scopes: ['bench:tasks'],
       createdAt: '2026-12-01T00:00:00Z',
+      personal: false,
     };
   }
 

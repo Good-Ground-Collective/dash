@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   pgTable,
@@ -30,6 +31,8 @@ export const serviceProfileTable = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** A bench its pairer keeps to their own work. Every other bench is shared. */
+    personal: boolean('personal').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

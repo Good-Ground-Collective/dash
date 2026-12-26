@@ -7,7 +7,10 @@ import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/missio
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
-import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
+import {
+  personalBenchReason,
+  type TaskBenchPicker,
+} from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 
 const agentBenchCheckPropsSchema = z.object({
@@ -72,7 +75,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
 
   /**
    * The bench task routing would queue to: the chosen one, else the agent's default, else the
-   * person's default when it is one of `benches`.
+   * person's default when it is one of `benches` and not someone else's Personal bench.
    */
   private async routedBenchId(
     mission: ProposedMission,
@@ -85,10 +88,12 @@ export class AgentBenchCheck implements MissionReadinessCheck {
       return named;
     }
     const settings = await this.settings.get(mission);
-    return (
-      benches.find((bench) => bench.benchId === settings?.defaultBenchId)
-        ?.benchId ?? null
+    const chosen = benches.find(
+      (bench) =>
+        bench.benchId === settings?.defaultBenchId &&
+        bench.reason !== personalBenchReason,
     );
+    return chosen?.benchId ?? null;
   }
 
   private async crowded(
@@ -132,6 +137,9 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     }
     if (!bench.online) {
       return `${name} is offline.`;
+    }
+    if (bench.reason === personalBenchReason) {
+      return `${name} is Personal to the person who paired it.`;
     }
     if (!bench.allowed) {
       return `${name} is not paired to run tasks.`;

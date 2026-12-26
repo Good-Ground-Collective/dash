@@ -147,3 +147,40 @@ describe('StoredOwnedTaskSettings in another workspace of the same person', () =
     ).toMatchObject({ defaultBenchId: null });
   });
 });
+
+describe('StoredOwnedTaskSettings with a Personal bench', () => {
+  const graces = { ...requester, userId: taskIds.grace };
+
+  it('refuses it as a colleague’s default, and takes it as its pairer’s', async () => {
+    const services = new TaskServicesWorld({
+      personalBenches: new Set([taskIds.deskBench]),
+    });
+
+    await expect(
+      services.settings.save({
+        ...graces,
+        defaultBenchId: taskIds.deskBench,
+      }),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'TASK_BENCH_PERSONAL' });
+    const mine = await services.settings.save({
+      ...requester,
+      defaultBenchId: taskIds.deskBench,
+    });
+
+    expect((await services.settings.read(graces)).defaultBenchId).toBeNull();
+    expect(mine.defaultBenchId).toBe(taskIds.deskBench);
+  });
+
+  it('reads a colleague’s saved default as none once the bench turns Personal', async () => {
+    const personal = new Set<string>();
+    const services = new TaskServicesWorld({ personalBenches: personal });
+    await services.settings.save({
+      ...graces,
+      defaultBenchId: taskIds.deskBench,
+    });
+
+    personal.add(taskIds.deskBench);
+
+    expect((await services.settings.read(graces)).defaultBenchId).toBeNull();
+  });
+});

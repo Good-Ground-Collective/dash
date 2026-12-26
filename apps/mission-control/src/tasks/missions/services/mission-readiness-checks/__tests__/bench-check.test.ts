@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
+import { personalBenchReason } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import {
   missionFixtureIds,
   ProposedMissionFixtures,
@@ -45,6 +46,10 @@ describe('AgentBenchCheck', () => {
     ],
     [{ bench: { chat: false } }, '“Desk” can’t run chats.'],
     [{ free: 1 }, '“Desk” has 1 free slot and the mission needs 2.'],
+    [
+      { bench: { allowed: false, reason: personalBenchReason } },
+      '“Desk” is Personal to the person who paired it.',
+    ],
   ])('fails %o with its own detail', async (change, detail) => {
     await expect(BenchRun.of(change)).resolves.toEqual({
       status: 'fail',
@@ -133,6 +138,24 @@ describe('AgentBenchCheck choosing the bench', () => {
       BenchRun.of({ state: ReadyBench.state([]) }),
     ).resolves.toMatchObject({
       status: 'warn',
+    });
+  });
+});
+
+describe('AgentBenchCheck and a Personal default bench', () => {
+  it('reads a colleague’s Personal default as none', async () => {
+    const proposed = mission({ agent: { ...mission().agent, benches: [] } });
+
+    await expect(
+      BenchRun.of({
+        proposed,
+        defaultBenchId: missionFixtureIds.desk,
+        bench: { allowed: false, reason: personalBenchReason },
+      }),
+    ).resolves.toEqual({
+      status: 'fail',
+      detail:
+        'No bench is chosen and neither the agent nor you have a default bench.',
     });
   });
 });

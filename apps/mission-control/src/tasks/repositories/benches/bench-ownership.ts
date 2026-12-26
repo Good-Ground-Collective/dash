@@ -5,7 +5,7 @@ import type { Database } from '#src/platform/services/database/database.ts';
 
 /** Which workspace a bench is of: the one its service account belongs to, which never changes. */
 export class BenchOwnership {
-  /** Whether the bench is of the workspace, so the workspace's work may be queued to it and its members may set it up. */
+  /** Whether the bench is of the workspace, so its members may set it up and choose it. Whether new work may be stored for it is `BenchAdmission`'s to say. */
   static async owns(props: {
     database: Database;
     workspaceId: string;

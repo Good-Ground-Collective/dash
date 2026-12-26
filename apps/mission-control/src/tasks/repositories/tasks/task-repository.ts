@@ -30,7 +30,6 @@ import {
   openTaskStates,
   unheldTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
-import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import {
   DrizzleTaskClaimRepository,
   type TaskClaimRepository,
@@ -44,7 +43,7 @@ import {
   type TaskLimitRepository,
 } from '#src/tasks/repositories/tasks/task-limit-repository.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
-import { TaskOwnership } from '#src/tasks/repositories/tasks/task-ownership.ts';
+import { TaskInsertion } from '#src/tasks/repositories/task-insertion/task-insertion.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskRepositoryPropsSchema = z.object({
@@ -54,7 +53,7 @@ const drizzleTaskRepositoryPropsSchema = z.object({
 
 export interface TaskRepository
   extends TaskClaimRepository, TaskLimitRepository, TaskOfferQuery {
-  /** Queues a task at its `queuedAt`. Throws `TaskOwnershipError` and stores nothing when the task's bench or thread is not of its workspace. A task with no bench is allowed. */
+  /** Queues a task at its `queuedAt`. Stores nothing and throws `TaskOwnershipError` when the task's bench or thread is not of its workspace, or `TaskBenchPersonalError` when the bench is Personal and the task's owner did not pair it. A task with no bench is allowed. */
   insert(task: NewTask): Promise<Task>;
   /** The workspace's task, or `null` when the workspace has none with that id. */
   find(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
@@ -102,15 +101,7 @@ export class DrizzleTaskRepository implements TaskRepository {
   }
 
   async insert(task: NewTask): Promise<Task> {
-    await TaskOwnership.require({ database: this.database, task });
-    const [row] = await this.database.orm
-      .insert(taskTable)
-      .values(TaskRows.values(task))
-      .returning();
-    if (row === undefined) {
-      throw new TaskStoreWriteError({ record: 'task' });
-    }
-    return TaskRows.task(row);
+    return TaskInsertion.store({ database: this.database, task });
   }
 
   async find(props: {

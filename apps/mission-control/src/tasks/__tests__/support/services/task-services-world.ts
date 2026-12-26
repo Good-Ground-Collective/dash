@@ -56,6 +56,12 @@ const taskServicesWorldPropsSchema = z.object({
     .custom<ReadonlySet<string>>()
     .optional()
     .describe('Benches that belong to another workspace.'),
+  personalBenches: z
+    .custom<ReadonlySet<string>>()
+    .optional()
+    .describe(
+      'Benches their pairer marked Personal. A test may add to the set as it runs.',
+    ),
 });
 
 /** The task services over the in-memory repositories, a `Date` that `startClock()` fakes from `taskEpoch` until the test calls `vi.useRealTimers()`, and a listener that records what it hears. */
@@ -92,6 +98,7 @@ export class TaskServicesWorld {
     this.principals = new TaskBenchPrincipals({
       unpaired: parsed.unpairedBenches,
       elsewhere: parsed.benchesElsewhere,
+      personal: parsed.personalBenches,
     });
     const { principals, changes } = this;
     changes.listen(this.heard);
