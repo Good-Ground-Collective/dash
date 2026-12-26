@@ -83,7 +83,29 @@ describe('POST /objectives/:id/mission/stop from a workspace the person has left
   });
 });
 
-describe('POST /objectives/:id/mission/stop by someone who has left the workspace', () => {
+/** The ways a session stops naming the mission task's workspace. */
+class PersonElsewhere {
+  static async leaves(): Promise<void> {
+    served.accounts.tables.workspaceMember.splice(0);
+  }
+
+  static async switches(): Promise<void> {
+    const { accounts, cookie } = served;
+    const workspace = await accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: served.ownerId(),
+    });
+    await accounts.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId: workspace.id,
+    });
+  }
+}
+
+describe.each([
+  { who: 'has left the workspace', go: PersonElsewhere.leaves },
+  { who: 'has switched to another workspace', go: PersonElsewhere.switches },
+])('POST /objectives/:id/mission/stop by someone who $who', ({ go }) => {
   it('still stops their own mission task', async () => {
     const taskId = '00000000-0000-4000-8000-0000000000aa';
     served = await MissionsHarness.start({
@@ -94,7 +116,7 @@ describe('POST /objectives/:id/mission/stop by someone who has left the workspac
         }),
       },
     });
-    served.accounts.tables.workspaceMember.splice(0);
+    await go();
 
     const response = await served.requestStop({ id: 'epicNode' });
 

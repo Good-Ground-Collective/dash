@@ -175,6 +175,30 @@ describe('POST /objectives/:id/mission/start refusals', () => {
   });
 });
 
+describe('POST /objectives/:id/mission/start across workspaces', () => {
+  it('refuses a bench of another workspace the agent is assigned to', async () => {
+    const { accounts, cookie, agents } = missions.harness;
+    const switchTo = (workspaceId: string) =>
+      accounts.auth.identity.switchWorkspace({
+        headers: new Headers({ cookie }),
+        workspaceId,
+      });
+    const other = await accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: missions.harness.ownerId(),
+    });
+    await switchTo(other.id);
+    const benchId = await missions.harness.pairBench({ benchId: 'elsewhere' });
+    await switchTo(foundingWorkspaceId);
+    const agentId = agents.add({ benchIds: [benchId] });
+
+    await missions.expectRefusal(await missions.begin({ agentId, benchId }), {
+      statusCode: 404,
+      code: 'BENCH_NOT_FOUND',
+    });
+  });
+});
+
 describe('POST /objectives/:id/mission/start refusals of the run', () => {
   it('refuses a token that is not lent to the agent', async () => {
     await missions.expectRefusal(

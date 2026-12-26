@@ -82,6 +82,33 @@ describe('the task reads, after their reader leaves the workspace', () => {
   });
 });
 
+describe('a task started after switching workspace', () => {
+  it('is stored in the active workspace, thread and all', async () => {
+    const { accounts, cookie, world } = harness;
+    const { id: workspaceId } = await accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: harness.ownerId(),
+    });
+    await accounts.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId,
+    });
+    const benchId = await harness.pairBench({ benchId: 'laptop' });
+    await world.moveBench({ benchId, workspaceId });
+
+    const answer = await harness.createTask({ question: 'Why?', benchId });
+
+    expect(answer.statusCode).toBe(201);
+    const { task, thread } = createdTaskSchema.parse(answer.body);
+    await expect(
+      world.tasks.find({ workspaceId, taskId: task.id }),
+    ).resolves.toMatchObject({ workspaceId });
+    await expect(
+      world.threads.find({ workspaceId, threadId: thread.id }),
+    ).resolves.toMatchObject({ workspaceId });
+  });
+});
+
 describe('stopping your own work after leaving the workspace', () => {
   it('cancels a queued agent task and names its agent', async () => {
     const agentId = harness.agents.add({ name: 'Researcher' });

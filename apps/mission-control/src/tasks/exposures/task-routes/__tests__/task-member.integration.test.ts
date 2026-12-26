@@ -8,11 +8,15 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 let harness: TasksHarness;
 let taskId: string;
 let threadId: string;
+let imageUrl: string;
 beforeEach(async () => {
   harness = await TasksHarness.start();
   const deskId = await harness.pairBench({ benchId: 'desk' });
   ({ taskId } = await ChatScenarios.held(harness, deskId));
   threadId = (await harness.storedTask(taskId))?.threadId ?? '';
+  const sent = await TaskImageFixtures.png(1);
+  await harness.putImage({ taskId, body: sent });
+  imageUrl = `/api/tasks/${taskId}/images/${TaskImageFixtures.sha256(sent)}`;
 });
 afterEach(async () => {
   await harness.stop();
@@ -25,6 +29,7 @@ class OwnedChat {
       `/api/tasks/threads/${threadId}`,
       `/api/tasks/${taskId}`,
       `/api/tasks/${taskId}/transcript`,
+      imageUrl,
     ];
   }
 
@@ -77,6 +82,16 @@ class OwnedChat {
 }
 
 describe('the task routes of one workspace, asked from another', () => {
+  it('give the person their image while the chat’s workspace is active', async () => {
+    const answer = await harness.app.inject({
+      method: 'GET',
+      url: imageUrl,
+      headers: { cookie: harness.cookie },
+    });
+
+    expect(answer.statusCode).toBe(200);
+  });
+
   it('answer 404 to the person who switched, and list nothing', async () => {
     await OwnedChat.switchAway();
 

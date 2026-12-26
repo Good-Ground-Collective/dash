@@ -59,8 +59,9 @@ export interface TaskQueue {
    * Queues another question in the person's thread, following the thread's latest `done` task, and
    * reopens the thread when it was answered. It runs as the agent of the thread's most recently
    * queued task, whatever its state, unless `agentId` names another or is `null` to run as the
-   * person. Rejects with `ThreadNotFoundError` for a thread that is not the person's, and as
-   * `create` does for the bench. Rejects with `ThreadIsMissionError` for a mission's thread.
+   * person. Rejects with `ThreadNotFoundError` for a thread that is not the person's in the
+   * workspace, and as `create` does for the bench. Rejects with `ThreadIsMissionError` for a
+   * mission's thread.
    */
   followUp(props: {
     ownerUserId: string;
@@ -75,8 +76,8 @@ export interface TaskQueue {
    * parent, to `benchId`, else the task's bench, else the person's default bench. It keeps the
    * task's agent when `agentId` is left out. An `agentId`, or `null` to run as the person, replaces
    * the agent and is routed as a new task is. Rejects with `TaskNotFoundError` for a task that is
-   * not the person's and with `TaskNotRetryableError` for any other state. Rejects with
-   * `TaskIsMissionError` for a mission.
+   * not the person's in the workspace and with `TaskNotRetryableError` for any other state. Rejects
+   * with `TaskIsMissionError` for a mission.
    */
   retry(props: {
     ownerUserId: string;

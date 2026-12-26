@@ -37,8 +37,9 @@ export type MemberMissionTaskRequest = TaskRequester & { taskId: string };
 
 /**
  * The owner's pause, resume and stop of a mission. Each rejects with `TaskNotFoundError` for a task
- * that is not the person's, with `TaskNotMissionError` for one that runs no mission, and with
- * `MissionTaskEndedError` for one that ended.
+ * that is not the person's, and pause and resume also for one of another workspace than theirs; with
+ * `TaskNotMissionError` for one that runs no mission, and with `MissionTaskEndedError` for one that
+ * ended.
  */
 export interface MissionRunControls extends MissionTaskStops {
   /**
