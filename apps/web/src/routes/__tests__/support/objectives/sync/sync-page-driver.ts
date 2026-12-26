@@ -63,9 +63,21 @@ export class SyncPageDriver {
     return requestsSchema.parse(await reply.json()).requests;
   }
 
-  /** Presses Sync now and waits for Mission Control to hear it. */
+  /**
+   * Presses Sync now, then waits for Mission Control to hear it and for the page to receive the
+   * action's answer, so a clock moved next can't run ahead of it. The page reads the answer as
+   * soon as its body arrives, which is before it runs the evaluation asked for afterwards.
+   */
   async press(): Promise<void> {
+    const { page } = this.props;
+    const answer = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().includes('/syncNow'),
+    );
     await this.button().click();
+    await (await answer).finished();
+    await page.evaluate(() => Promise.resolve());
     await expect.poll(() => this.requests()).toHaveLength(1);
   }
 }

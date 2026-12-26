@@ -33,6 +33,13 @@ export interface ObjectiveSyncNotice {
 
 export const objectiveSyncButtonStatePropsSchema = z.object({
   waitingSince: z.date().nullable().default(null),
+  pressedAt: z
+    .date()
+    .nullable()
+    .default(null)
+    .describe(
+      'When Sync now was last pressed, which an accepted read’s cooldown runs from',
+    ),
   outcome: z.custom<ObjectiveSyncFinished>().nullable().default(null),
   refusal: z.string().nullable().default(null),
   askedOn: z
@@ -72,11 +79,16 @@ export class ObjectiveSyncButtonState {
   pressed(props: { now: Date; objectiveId: string }): ObjectiveSyncButtonState {
     return new ObjectiveSyncButtonState({
       waitingSince: props.now,
+      pressedAt: props.now,
       askedOn: props.objectiveId,
     });
   }
 
-  /** Takes the action's answer. An accepted read starts the cooldown and keeps waiting. */
+  /**
+   * Takes the action's answer. An accepted read starts the cooldown and keeps waiting. Mission
+   * Control's cooldown began at the press, so a late answer doesn't push its end back. An answer
+   * to a post made without JavaScript has no press to go by, and counts from `now`.
+   */
   answered(answer: ObjectiveSyncAnswer, now: Date): ObjectiveSyncButtonState {
     const { message, retryAfterSeconds } = answer;
     if (retryAfterSeconds !== null) {
@@ -89,9 +101,10 @@ export class ObjectiveSyncButtonState {
       const { askedOn } = this.props;
       return new ObjectiveSyncButtonState({ refusal: message, askedOn });
     }
+    const acceptedAt = this.props.pressedAt ?? now;
     return this.with({
       cooldownUntil: new Date(
-        now.getTime() + objectiveSyncCooldownMilliseconds,
+        acceptedAt.getTime() + objectiveSyncCooldownMilliseconds,
       ),
     });
   }
