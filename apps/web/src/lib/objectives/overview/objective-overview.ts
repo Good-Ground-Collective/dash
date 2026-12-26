@@ -1,16 +1,19 @@
 import { z } from 'zod';
+import type { ObjectiveAttentionReport } from '#lib/api/objective-attention/objective-attention-contracts.ts';
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type {
   EpicObjective,
   InitiativeObjective,
 } from '#lib/api/objectives-contracts.ts';
 import { MissionEpicMatch } from '#lib/objectives/mission/mission-epic-match.ts';
+import { AttentionRows } from '#lib/objectives/overview/attention-rows.ts';
 import {
   ObjectiveDetail,
   type ObjectiveDetailProgress,
 } from '#lib/objectives/objective-detail.ts';
 import { ObjectiveOverviewMission } from '#lib/objectives/overview/objective-overview-mission.ts';
 import type {
+  OverviewAttentionRow,
   OverviewEpicRow,
   OverviewEpicState,
   OverviewIncompleteEpic,
@@ -40,6 +43,11 @@ const githubTicketsPerEpic = 50;
 export const objectiveOverviewPropsSchema = z.object({
   objective: z.custom<Objective>(),
   mission: z.custom<ObjectiveMissionReport>().nullable().default(null),
+  attention: z
+    .custom<ObjectiveAttentionReport>()
+    .nullable()
+    .default(null)
+    .describe('`null` when the read failed.'),
   truncated: z
     .boolean()
     .default(false)
@@ -58,12 +66,15 @@ export class ObjectiveOverview {
   readonly epics: OverviewEpicRow[] | null;
   /** An epic's own tickets; `null` on an initiative's page. */
   readonly tickets: OverviewTicketList | null;
+  /** The stuck tickets, in the order Mission Control ranks them. */
+  readonly attention: OverviewAttentionRow[];
+  /** As the attention read says, or judged from the capped read when that one failed. */
   readonly incomplete: OverviewIncompleteEpic[];
   /** The running mission's current epic and wave. */
   readonly current: string | null;
 
   constructor(props: ObjectiveOverviewProps) {
-    const { objective, mission, truncated } =
+    const { objective, mission, attention, truncated } =
       objectiveOverviewPropsSchema.parse(props);
     const initiative =
       'epics' in objective && !objective.standalone ? objective : null;
@@ -83,9 +94,13 @@ export class ObjectiveOverview {
       initiative === null
         ? ObjectiveOverview.ticketList(objective, null)
         : null;
-    this.incomplete = listed.flatMap((epic) =>
-      ObjectiveOverview.incompleteOf(epic, truncated),
-    );
+    this.attention = AttentionRows.of(attention?.items ?? []);
+    this.incomplete =
+      attention === null
+        ? listed.flatMap((epic) =>
+            ObjectiveOverview.incompleteOf(epic, truncated),
+          )
+        : attention.incomplete.map(ObjectiveOverview.noticeOf);
   }
 
   /** Next is the first unfinished epic after the one in flight, or the first of all with none. */
@@ -200,10 +215,23 @@ export class ObjectiveOverview {
       (epic.provider === 'github' && read < githubTicketsPerEpic);
     if (uncut) return [];
 
-    const notice = ObjectiveOverviewWording.incomplete({
-      epicTitle: epic.title,
-      read,
-    });
-    return [{ id: epic.id, notice }];
+    return [
+      ObjectiveOverview.noticeOf({
+        epicId: epic.id,
+        epicTitle: epic.title,
+        read,
+      }),
+    ];
+  }
+
+  private static noticeOf(epic: {
+    epicId: string;
+    epicTitle: string;
+    read: number;
+  }): OverviewIncompleteEpic {
+    return {
+      id: epic.epicId,
+      notice: ObjectiveOverviewWording.incomplete(epic),
+    };
   }
 }
