@@ -147,6 +147,7 @@ describe('LiveModule audiences', () => {
 
 describe('LiveModule person events that name a workspace', () => {
   it('reaches only the person’s stream opened in that workspace, and none opened in no workspace', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     served = await LiveHarness.start();
 
     const frames = await served.framesOfPersonEvents(
@@ -257,6 +258,38 @@ describe('LiveModule workspaces', () => {
     await reader.cancel();
 
     expect(frames).toBe(markerFrame);
+  });
+});
+
+describe('LiveModule departures', () => {
+  it('ends a departed person’s stream at once, and leaves their colleague’s open', async () => {
+    served = await LiveHarness.start();
+    const userId = served.accounts.personIdOf({ email: ada });
+    const adaReader = await served.watch(served.cookie);
+    const colleagueReader = await served.watch(served.colleagueCookie);
+    served.accounts.workspaces.removeMember({
+      userId,
+      workspaceId: foundingWorkspaceId,
+    });
+
+    await served.membershipChanges.departed({
+      workspaceId: foundingWorkspaceId,
+      userIds: [userId],
+    });
+    const ended = await adaReader.read();
+    served.liveEvents.publish({
+      type: 'objective.updated',
+      audience: { kind: 'workspace', workspaceId: foundingWorkspaceId },
+      data: { id: 'shared' },
+    });
+    const colleagueFrames = await LiveHarness.readThrough(
+      colleagueReader,
+      'shared',
+    );
+    await colleagueReader.cancel();
+
+    expect(ended.done).toBe(true);
+    expect(colleagueFrames).toBe(sharedFrame);
   });
 });
 

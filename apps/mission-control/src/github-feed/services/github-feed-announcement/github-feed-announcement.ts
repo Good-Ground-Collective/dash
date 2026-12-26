@@ -5,7 +5,8 @@ import {
   githubFeedSyncedEventType,
 } from '#src/github-feed/contracts/github-feed-live-events.ts';
 import type { SyncOutcome } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { WorkspacePersonLiveEvent } from '#src/live/contracts/live-event.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 /** Tells the people who read a connection's feed that a read changed it. */
@@ -18,7 +19,7 @@ export interface GithubFeedAnnouncement {
 }
 
 const liveGithubFeedAnnouncementPropsSchema = z.object({
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<WorkspacePersonLiveEvent>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'memberIds'>>(),
 });
 
@@ -30,7 +31,7 @@ const liveGithubFeedAnnouncementPropsSchema = z.object({
  * id. A read that stored nothing announces nothing.
  */
 export class LiveGithubFeedAnnouncement implements GithubFeedAnnouncement {
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<WorkspacePersonLiveEvent>;
   private readonly workspaces: Pick<WorkspaceRepository, 'memberIds'>;
 
   constructor(props: z.input<typeof liveGithubFeedAnnouncementPropsSchema>) {
@@ -57,7 +58,11 @@ export class LiveGithubFeedAnnouncement implements GithubFeedAnnouncement {
     for (const userId of memberIds) {
       this.liveEvents.publish({
         type: githubFeedSyncedEventType,
-        audience: { kind: 'person', userId },
+        audience: {
+          kind: 'person',
+          userId,
+          workspaceId: outcome.workspaceId,
+        },
         data,
       });
     }

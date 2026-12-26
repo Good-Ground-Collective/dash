@@ -16,7 +16,6 @@ export class TaskCases {
     TaskCases.findsFirstLinks(world);
     TaskCases.keepsTasksApart(world);
     TaskCases.keepsTasksWhenBenchIsRemoved(world);
-    TaskCases.deletesTasksWithTheirOwner(world);
   }
 
   private static listsTasksAndLatestDone(world: () => TaskWorld): void {
@@ -170,32 +169,6 @@ export class TaskCases {
         taskId: task.id,
       });
       expect(kept).toMatchObject({ benchId: null, benchName: 'desk-bench' });
-    });
-  }
-
-  private static deletesTasksWithTheirOwner(world: () => TaskWorld): void {
-    it("deletes a person's tasks with them, and no one else's", async () => {
-      const mine = await TaskQueueing.queue(world());
-      const theirs = await TaskQueueing.queue(world(), {
-        ownerUserId: taskIds.grace,
-        benchId: taskIds.graceBench,
-        benchName: 'grace-bench',
-      });
-
-      await world().removeUser(taskIds.ada);
-
-      expect(
-        await world().tasks.find({
-          workspaceId: foundingWorkspaceId,
-          taskId: mine.id,
-        }),
-      ).toBeNull();
-      expect(
-        await world().tasks.find({
-          workspaceId: foundingWorkspaceId,
-          taskId: theirs.id,
-        }),
-      ).not.toBeNull();
     });
   }
 }

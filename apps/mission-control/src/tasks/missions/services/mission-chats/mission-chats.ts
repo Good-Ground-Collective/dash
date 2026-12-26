@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
+import type { ClaudeTokenLabels } from '#src/agent-profiles/services/claude-token-labels/claude-token-labels.ts';
+import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   MissionChat,
   MissionChats,
@@ -10,16 +12,19 @@ import type { MissionTaskRepository } from '#src/tasks/missions/repositories/mis
 const storedMissionChatsPropsSchema = z.object({
   missions: z.custom<Pick<MissionTaskRepository, 'latestForObjective'>>(),
   agents: z.custom<Pick<AgentProfileLookup, 'namesFor'>>(),
+  tokens: z.custom<ClaudeTokenLabels>(),
 });
 
 export class StoredMissionChats implements MissionChats {
   private readonly missions: Pick<MissionTaskRepository, 'latestForObjective'>;
   private readonly agents: Pick<AgentProfileLookup, 'namesFor'>;
+  private readonly tokens: ClaudeTokenLabels;
 
   constructor(props: z.input<typeof storedMissionChatsPropsSchema>) {
     const parsed = storedMissionChatsPropsSchema.parse(props);
     this.missions = parsed.missions;
     this.agents = parsed.agents;
+    this.tokens = parsed.tokens;
   }
 
   async forObjective(props: {
@@ -37,6 +42,16 @@ export class StoredMissionChats implements MissionChats {
       workspaceId: task.workspaceId,
       agentProfileIds: agentId === null ? [] : [agentId],
     });
+    const agentName = agentId === null ? null : (names.get(agentId) ?? null);
+    const claudeTokenId =
+      task.ownerUserId === props.readerUserId ? task.claudeTokenPinId : null;
+    const claudeTokenLabel =
+      claudeTokenId === null
+        ? null
+        : await this.tokens.labelOf({
+            ownerUserId: props.readerUserId,
+            id: claudeTokenId,
+          });
 
     return {
       ...task.mission.settings,
@@ -44,11 +59,14 @@ export class StoredMissionChats implements MissionChats {
       taskId: task.id,
       state: task.state,
       agentId,
-      agentName: agentId === null ? null : (names.get(agentId) ?? null),
+      agentName,
+      agentHue:
+        agentName === null ? 'neutral' : characterHues.forIdentifier(agentName),
       benchId: task.benchId,
       benchName: task.benchName,
-      claudeTokenId:
-        task.ownerUserId === props.readerUserId ? task.claudeTokenPinId : null,
+      claudeTokenId,
+      claudeTokenLabel,
+      spendUsd: task.costUsd ?? 0,
       pausedAt: task.pausedAt?.toISOString() ?? null,
       pauseRequestedAt: task.pauseRequestedAt?.toISOString() ?? null,
       stopRequestedAt: task.stopRequestedAt?.toISOString() ?? null,

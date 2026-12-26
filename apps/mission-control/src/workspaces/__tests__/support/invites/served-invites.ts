@@ -1,10 +1,22 @@
+import { z } from 'zod';
+
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
+import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
+
+const servedInvitesPropsSchema = z.object({
+  accounts: z.instanceof(ServiceAccountHarness),
+  app: z.custom<ZodFastifyInstance>(),
+  ada: z.string(),
+  grace: z.string(),
+});
 
 /** The workspaces module over the auth harness, with Ada owning the shared workspace and Grace a member of it. */
 export class ServedInvites {
@@ -13,16 +25,12 @@ export class ServedInvites {
   readonly grace: string;
   private readonly app: ZodFastifyInstance;
 
-  private constructor(props: {
-    accounts: ServiceAccountHarness;
-    app: ZodFastifyInstance;
-    ada: string;
-    grace: string;
-  }) {
-    this.accounts = props.accounts;
-    this.app = props.app;
-    this.ada = props.ada;
-    this.grace = props.grace;
+  private constructor(props: z.input<typeof servedInvitesPropsSchema>) {
+    const parsed = servedInvitesPropsSchema.parse(props);
+    this.accounts = parsed.accounts;
+    this.app = parsed.app;
+    this.ada = parsed.ada;
+    this.grace = parsed.grace;
   }
 
   async send(props: {
@@ -66,6 +74,10 @@ export class ServedInvites {
           workspaces: accounts.workspaces,
           invites: accounts.invites,
           identity: accounts.auth.identity,
+          administration: new DrizzleWorkspaceAdministrationRepository({
+            database: new UnconnectedDatabase(),
+          }),
+          changes: new InProcessMembershipChanges(),
         }),
       ],
       carriesNativeCredential: () => false,

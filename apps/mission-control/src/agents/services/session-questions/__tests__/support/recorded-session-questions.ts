@@ -20,6 +20,7 @@ export class RecordedSessionQuestions implements SessionQuestions {
   }[] = [];
   readonly announced: {
     ownerUserId: string;
+    workspaceId: string;
     cancelled: CancelledSessionQuestion[];
   }[] = [];
 
@@ -52,6 +53,7 @@ export class RecordedSessionQuestions implements SessionQuestions {
 
   announce(props: {
     ownerUserId: string;
+    workspaceId: string;
     cancelled: CancelledSessionQuestion[];
   }): void {
     this.announced.push(props);

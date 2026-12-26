@@ -1,5 +1,5 @@
 {
-  "id": "b7b757e0-fc0c-4d06-8219-5d1e309cf334",
+  "id": "0757ba93-d18d-4c79-ac8e-1d0c7b6eb50c",
   "prevId": "a4c4f23b-9131-4978-aee8-d690719b77c0",
   "version": "7",
   "dialect": "postgresql",
@@ -293,7 +293,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "agent_profile_workspace_id_workspace_id_fk": {
@@ -1826,7 +1826,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -3994,7 +3994,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -4417,12 +4417,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "trigger": {
           "name": "trigger",
           "type": "text",
@@ -4539,17 +4533,11 @@
         }
       },
       "indexes": {
-        "briefing_user_id_workspace_id_started_at_idx": {
-          "name": "briefing_user_id_workspace_id_started_at_idx",
+        "briefing_user_id_started_at_idx": {
+          "name": "briefing_user_id_started_at_idx",
           "columns": [
             {
               "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4594,19 +4582,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "briefing_workspace_id_workspace_id_fk": {
-          "name": "briefing_workspace_id_workspace_id_fk",
-          "tableFrom": "briefing",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -5044,7 +5019,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "connection_github_guest_credential_connection_workspace_fk": {
@@ -5420,7 +5395,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "connection_jira_credential_connection_workspace_fk": {
@@ -9106,7 +9081,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -11382,7 +11357,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -11725,7 +11700,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "task_image_task_id_task_id_fk": {
@@ -12428,7 +12403,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "task_service_profile_id_service_profile_principal_id_fk": {

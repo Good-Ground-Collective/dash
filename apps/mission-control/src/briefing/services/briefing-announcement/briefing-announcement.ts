@@ -7,11 +7,11 @@ import {
   briefingReadyEventSchema,
 } from '#src/briefing/contracts/briefings.ts';
 import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
-import type { LiveEventAudience } from '#src/live/contracts/live-event.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { WorkspacePersonLiveEvent } from '#src/live/contracts/live-event.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 
 const liveBriefingAnnouncementPropsSchema = z.object({
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<WorkspacePersonLiveEvent>>(),
 });
 
 /** Tells a person how their run in one workspace is going. Only their clients acting in that workspace are told. */
@@ -21,7 +21,7 @@ export interface BriefingAnnouncement {
 }
 
 export class LiveBriefingAnnouncement implements BriefingAnnouncement {
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<WorkspacePersonLiveEvent>;
 
   constructor(props: z.input<typeof liveBriefingAnnouncementPropsSchema>) {
     this.liveEvents =
@@ -44,7 +44,9 @@ export class LiveBriefingAnnouncement implements BriefingAnnouncement {
     });
   }
 
-  private audienceOf(owner: BriefingOwner): LiveEventAudience {
+  private audienceOf(
+    owner: BriefingOwner,
+  ): WorkspacePersonLiveEvent['audience'] {
     return {
       kind: 'person',
       userId: owner.userId,

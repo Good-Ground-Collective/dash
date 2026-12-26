@@ -150,6 +150,7 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
       this.liveEvents.publish(
         QuestionClosedEvent.of({
           userId,
+          workspaceId: principal.workspaceId,
           questionId: props.question.id,
           sessionId: props.question.sessionId,
           needsYouItemId: props.question.needsYouItemId,

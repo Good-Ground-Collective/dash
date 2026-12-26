@@ -16,6 +16,7 @@ import {
   failed,
   VerdictsDatabase,
 } from '#src/mentions/repositories/mention-verdicts/__tests__/support/verdicts-database.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -180,6 +181,7 @@ describe.skipIf(databaseUrl === null)(
         verdicts,
         spend,
         attention: { raise: async () => {}, close: async () => {} },
+        workspaces: new DepartableMembers(),
         classifier: null,
         budget: null,
       });

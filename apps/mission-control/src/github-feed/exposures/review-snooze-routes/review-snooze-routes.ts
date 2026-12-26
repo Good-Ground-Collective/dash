@@ -1,5 +1,4 @@
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
   reviewSnoozeBodySchema,
   reviewSnoozeParamsSchema,
@@ -14,20 +13,26 @@ import {
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  SignedInMember,
+  type SignedInViewer,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const snoozePath = '/integrations/github/review-requests/:pullRequestId/snooze';
 
 /** Snoozes and unsnoozes the signed-in person's review requests. A snooze only affects their own feed, so the pull request id is not checked against stored records. */
 export class ReviewSnoozeRoutes {
   private readonly snoozes: ReviewSnoozes;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(props: {
     snoozes: ReviewSnoozes;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }) {
     this.snoozes = props.snoozes;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -45,7 +50,7 @@ export class ReviewSnoozeRoutes {
       },
       async (request) =>
         this.snoozes.snooze({
-          userId: await this.signedIn(request),
+          ...(await this.signedIn(request)),
           pullRequestId: request.params.pullRequestId,
           headSha: request.body.headSha,
           until: new Date(request.body.until),
@@ -60,20 +65,20 @@ export class ReviewSnoozeRoutes {
       },
       async (request) =>
         this.snoozes.unsnooze({
-          userId: await this.signedIn(request),
+          ...(await this.signedIn(request)),
           pullRequestId: request.params.pullRequestId,
         }),
     );
   }
 
   private async signedIn(
-    request: Parameters<SignedInPerson['of']>[0],
-  ): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+    request: Parameters<SignedInMember['viewerOf']>[0],
+  ): Promise<SignedInViewer> {
+    const viewer = await this.members.viewerOf(request);
+    if (viewer === null) {
       throw new ReviewSnoozeSignInRequiredError();
     }
-    return userId;
+    return viewer;
   }
 
   /** Snoozes stored in `snoozes` and announced to the person's devices through `liveEvents`. */
@@ -81,6 +86,7 @@ export class ReviewSnoozeRoutes {
     snoozes: ReviewSnoozeRepository;
     liveEvents: LiveEvents;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): ReviewSnoozeRoutes {
     return new ReviewSnoozeRoutes({
       snoozes: new PublishingReviewSnoozes({
@@ -88,6 +94,7 @@ export class ReviewSnoozeRoutes {
         liveEvents: props.liveEvents,
       }),
       identity: props.identity,
+      workspaces: props.workspaces,
     });
   }
 }

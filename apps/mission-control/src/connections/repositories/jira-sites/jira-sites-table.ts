@@ -17,7 +17,7 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  *
  * A person stores a site and email once in each workspace; `workspaceId` repeats the
  * connection's workspace so the database can enforce that. `connectedBy` is who added the
- * token. `lastFour` is what the web may show of the token; the token itself never leaves
+ * token, and their account can't be deleted while it exists. `lastFour` is what the web may show of the token; the token itself never leaves
  * Mission Control.
  */
 export const connectionJiraCredentialTable = pgTable(
@@ -29,7 +29,7 @@ export const connectionJiraCredentialTable = pgTable(
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     connectedBy: uuid('connected_by')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => userTable.id, { onDelete: 'restrict' }),
     site: text('site').notNull(),
     email: text('email').notNull(),
     sealedToken: text('sealed_token').notNull(),

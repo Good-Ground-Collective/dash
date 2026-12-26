@@ -9,7 +9,7 @@ export const liveEventAudienceSchema = z
         .uuid()
         .optional()
         .describe(
-          'The workspace of what the event is about, when it belongs to one. The stream then delivers it only to the streams the person opened while acting in that workspace; without it, to all of theirs',
+          'The workspace of what the event is about, when it belongs to one. The stream then delivers it only to the streams the person opened while acting in that workspace, and only while they are a member of it; without it, to all of theirs',
         ),
     }),
     z.object({
@@ -37,3 +37,8 @@ export const liveEventSchema = z.object({
 });
 
 export type LiveEvent = z.infer<typeof liveEventSchema>;
+
+/** An event for one person about something of a workspace's, which reaches only their streams opened in it, while they are a member of it. */
+export interface WorkspacePersonLiveEvent extends LiveEvent {
+  audience: { kind: 'person'; userId: string; workspaceId: string };
+}

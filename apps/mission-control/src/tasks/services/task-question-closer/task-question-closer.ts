@@ -40,7 +40,11 @@ export class TaskQuestionCloser implements TaskChangeListener {
 
     const bench = await this.principals.find({ id: task.benchId });
     if (bench !== null) {
-      this.questions.announce({ ownerUserId: bench.ownerUserId, cancelled });
+      this.questions.announce({
+        ownerUserId: bench.ownerUserId,
+        workspaceId: task.workspaceId,
+        cancelled,
+      });
     }
   }
 }

@@ -20,7 +20,7 @@ import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-t
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
 /**
- * Each comment a person made on an artifact, pinned to an element, to a passage of a document, or general. It is deleted with its artifact or its author.
+ * Each comment a person made on an artifact, pinned to an element, to a passage of a document, or general. It is deleted with its artifact, and its author’s account can’t be deleted while it exists.
  *
  * `id` becomes the envelope id of the `artifact.comment` message that carries it to the agent. `version` is the version it was made on, and `anchor` or `text_anchor` holds what is needed to find the element or passage again on a newer one; a comment has at most one of them. `number` counts the artifact's comments from 1 and labels its pin. A comment is `open` until a version lists it in `addresses`, which makes it `addressed` in that version (`addressed_in_version`), or its author resolves it. `delivered_at` stays null until the comment has been written to the agent's inbox.
  */
@@ -35,7 +35,7 @@ export const artifactCommentTable = pgTable(
     variantKey: text('variant_key'),
     authorUserId: uuid('author_user_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => userTable.id, { onDelete: 'restrict' }),
     body: text('body').notNull(),
     anchor: jsonb('anchor').$type<ArtifactCommentAnchor>(),
     textAnchor: jsonb('text_anchor').$type<ArtifactCommentTextAnchor>(),

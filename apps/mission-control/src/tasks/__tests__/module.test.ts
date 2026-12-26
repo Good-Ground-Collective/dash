@@ -22,6 +22,7 @@ import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 
 const databaseUrl = inject('databaseUrl');
 
@@ -61,6 +62,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       auth: new ServiceAccountHarness().auth,
       workspaces: new InMemoryWorkspaces(),
       liveEvents: new InProcessLiveEvents(),
+      membershipChanges: new InProcessMembershipChanges(),
       sessionQuestions,
       store: null,
       agents: {
@@ -84,7 +86,11 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       },
     ]);
     expect(sessionQuestions.announced).toEqual([
-      { ownerUserId: taskIds.ada, cancelled: [] },
+      {
+        ownerUserId: taskIds.ada,
+        workspaceId: foundingWorkspaceId,
+        cancelled: [],
+      },
     ]);
   });
 });

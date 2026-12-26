@@ -901,8 +901,15 @@
     {
       "idx": 131,
       "version": "7",
-      "when": 1798266663432,
-      "tag": "0131_briefing_workspaces",
+      "when": 1798257967912,
+      "tag": "0131_restrict_shared_work_owners",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798270306499,
+      "tag": "0132_briefing_workspaces",
       "breakpoints": true
     }
   ]

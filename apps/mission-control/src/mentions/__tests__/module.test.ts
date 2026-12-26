@@ -30,7 +30,10 @@ new MentionsModule({
   },
   connections: { connectionsForInstallations: async () => new Map() },
   webhookEvents,
-  verdicts: new InMemoryMentionVerdicts({ mentions }),
+  verdicts: new InMemoryMentionVerdicts({
+    mentions,
+    members: new InMemoryWorkspaces(),
+  }),
   spend: { record: async () => undefined, spentSince: async () => 0 },
   attention: new RecordingMentionAttention(),
   classifier: null,

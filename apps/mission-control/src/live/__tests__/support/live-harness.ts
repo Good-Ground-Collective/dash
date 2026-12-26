@@ -6,6 +6,7 @@ import {
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { LiveModule } from '#src/live/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
@@ -19,6 +20,7 @@ export const markerFrame = 'event: briefing.ready\ndata: {"id":"marker"}\n\n';
 
 const liveHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
+  membershipChanges: z.instanceof(InProcessMembershipChanges),
   liveEvents: z.instanceof(InProcessLiveEvents),
   app: z.custom<ZodFastifyInstance>(),
   address: z.url(),
@@ -30,6 +32,7 @@ const liveHarnessPropsSchema = z.object({
 /** Mission Control with auth and live events, listening on a free port, with the cookies of Ada and their colleague Linus, who share a workspace, and an agent's API key. Both sign in before any request, because the memory adapter may replace the tables a request touches. Sessions are checked every `sessionCheckMilliseconds`. */
 export class LiveHarness {
   readonly accounts: ServiceAccountHarness;
+  readonly membershipChanges: InProcessMembershipChanges;
   readonly liveEvents: InProcessLiveEvents;
   readonly app: ZodFastifyInstance;
   readonly address: string;
@@ -40,6 +43,7 @@ export class LiveHarness {
   private constructor(props: z.input<typeof liveHarnessPropsSchema>) {
     const parsed = liveHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
+    this.membershipChanges = parsed.membershipChanges;
     this.liveEvents = parsed.liveEvents;
     this.app = parsed.app;
     this.address = parsed.address;
@@ -176,6 +180,7 @@ export class LiveHarness {
   static async start(): Promise<LiveHarness> {
     const accounts = new ServiceAccountHarness();
     const liveEvents = new InProcessLiveEvents();
+    const membershipChanges = new InProcessMembershipChanges();
     const app = await new HttpServer({
       config: {
         corsOrigins: [harnessWebOrigin],
@@ -188,6 +193,7 @@ export class LiveHarness {
           liveEvents,
           identity: accounts.auth.identity,
           workspaces: accounts.workspaces,
+          membershipChanges,
           sessionCheckMilliseconds,
         }),
       ],
@@ -209,6 +215,7 @@ export class LiveHarness {
 
     return new LiveHarness({
       accounts,
+      membershipChanges,
       liveEvents,
       app,
       address: await app.listen({ host: '127.0.0.1', port: 0 }),

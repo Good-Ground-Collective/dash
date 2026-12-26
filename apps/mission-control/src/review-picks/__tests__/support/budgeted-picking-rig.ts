@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   PullDiffRead,
   PullDiffReader,
@@ -10,6 +12,8 @@ import { BudgetedReviewPicking } from '#src/review-picks/services/review-picking
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const settings = {
   model: 'gpt-test',
@@ -22,8 +26,17 @@ const settings = {
   maxInputBytes: 120_000,
 };
 
+const budgetedPickingRigPropsSchema = z.object({
+  workspaces: z
+    .custom<Pick<WorkspaceRepository, 'membership'>>()
+    .default(() => new DepartableMembers()),
+});
+
 class SmallPullDiffs implements PullDiffReader {
+  count = 0;
+
   async read(): Promise<PullDiffRead> {
+    this.count += 1;
     return {
       target: {
         connectionId: 'connection-1',
@@ -46,15 +59,18 @@ export class BudgetedPickingRig {
   });
   readonly spend = new InMemoryReviewPickSpend();
   readonly pickSets = new InMemoryReviewPickSets();
+  readonly diffs = new SmallPullDiffs();
   readonly picking: BudgetedReviewPicking;
 
-  constructor() {
+  constructor(props: z.input<typeof budgetedPickingRigPropsSchema> = {}) {
+    const { workspaces } = budgetedPickingRigPropsSchema.parse(props);
     const picker = new OpenAiReviewPicker({
       client: this.openai.client({ timeoutMs: 200 }),
       settings,
     });
     this.picking = new BudgetedReviewPicking({
-      diffs: new SmallPullDiffs(),
+      diffs: this.diffs,
+      workspaces,
       pickSets: this.pickSets,
       spend: this.spend,
       picker,

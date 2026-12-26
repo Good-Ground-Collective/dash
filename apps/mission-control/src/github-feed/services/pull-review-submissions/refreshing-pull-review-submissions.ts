@@ -15,7 +15,8 @@ import {
   type BookkeepingLogger,
 } from '#src/github-feed/services/pull-review-submissions/after-answer.ts';
 import type { PullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { WorkspacePersonLiveEvent } from '#src/live/contracts/live-event.ts';
+import type { LiveEventPublisher } from '#src/live/services/live-events/live-events.ts';
 
 const refreshingPullReviewSubmissionsPropsSchema = z.object({
   inner: z.custom<PullReviewSubmissions>(),
@@ -24,7 +25,7 @@ const refreshingPullReviewSubmissionsPropsSchema = z.object({
     owned(connectionId: string): Promise<void>;
     guest(connectionId: string): Promise<void>;
   }>(),
-  liveEvents: z.custom<LiveEvents>(),
+  liveEvents: z.custom<LiveEventPublisher<WorkspacePersonLiveEvent>>(),
   logger: z
     .custom<BookkeepingLogger>()
     .optional()
@@ -50,7 +51,7 @@ export class RefreshingPullReviewSubmissions implements PullReviewSubmissions {
   private readonly reconcile: z.output<
     typeof refreshingPullReviewSubmissionsPropsSchema
   >['reconcile'];
-  private readonly liveEvents: LiveEvents;
+  private readonly liveEvents: LiveEventPublisher<WorkspacePersonLiveEvent>;
   private readonly afterAnswer: AfterAnswer;
 
   constructor(
@@ -85,7 +86,11 @@ export class RefreshingPullReviewSubmissions implements PullReviewSubmissions {
     await this.afterAnswer.bestEffort('publish the reviewed event', () => {
       this.liveEvents.publish({
         type: githubPullRequestReviewedEventType,
-        audience: { kind: 'person', userId: input.userId },
+        audience: {
+          kind: 'person',
+          userId: input.userId,
+          workspaceId: input.workspaceId,
+        },
         data: githubPullRequestReviewedEventSchema.parse({
           pullRequestId: input.id,
           event: posted.event,

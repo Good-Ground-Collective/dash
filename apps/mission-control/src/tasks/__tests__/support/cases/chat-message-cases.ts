@@ -14,7 +14,6 @@ export class ChatMessageCases {
   static define(world: () => TaskWorld): void {
     ChatMessageCases.keepsMessagesPendingUntilAcknowledged(world);
     ChatMessageCases.recordsLineAndMessageTogether(world);
-    ChatMessageCases.deletesMessagesWithTheirTask(world);
     ChatMessageCases.servesByUrgency(world);
     ChatMessageCases.readsSendNowAtFetch(world);
     ChatMessageCases.marksServedOnce(world);
@@ -111,24 +110,6 @@ export class ChatMessageCases {
         text: 'Hello',
         imageIds: ['image-1'],
       });
-    });
-  }
-
-  private static deletesMessagesWithTheirTask(world: () => TaskWorld): void {
-    it('keeps no message of a chat once its owner is deleted', async () => {
-      const chat = await ChatMessageCases.chat(world());
-      await world().chatMessages.recordMessage({
-        authorUserId: taskIds.ada,
-        taskId: chat.id,
-        text: 'Hello',
-        imageIds: [],
-        sendNow: false,
-        now: TaskFixtures.after(1),
-      });
-
-      await world().removeUser(taskIds.ada);
-
-      expect(await world().chatMessages.pending(chat.id)).toEqual([]);
     });
   }
 
