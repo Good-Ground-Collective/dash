@@ -27,8 +27,7 @@ type TaskAssignedV1 struct {
 }
 
 type TaskAssignedV1Payload struct {
-	// The agent the task runs as. Absent: the task runs with the bench's own
-	// credentials.
+	// The agent the task runs as. Present on agent work, never on personal work.
 	AgentID *string `json:"agentId,omitempty,omitzero"`
 
 	// The fencing token for this claim. Every later bench call for the task sends it.
@@ -82,6 +81,12 @@ type TaskAssignedV1Payload struct {
 
 	// The thread the task belongs to.
 	ThreadID string `json:"threadId"`
+
+	// Whose credentials the run uses. Open: `agent` (the agent's GitHub App and a
+	// Claude token its starter lent it), `personal` (the starter's own Claude token
+	// and linked GitHub account), or a newer value. A daemon refuses a value it does
+	// not know. Never the bench's own logins.
+	Work *string `json:"work,omitempty,omitzero"`
 }
 
 type TaskAssignedV1PayloadEarlierElem struct {
@@ -446,6 +451,12 @@ func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if utf8.RuneCountInString(string(plain.ThreadID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "threadId", 256)
+	}
+	if plain.Work != nil && utf8.RuneCountInString(string(*plain.Work)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "work", 1)
+	}
+	if plain.Work != nil && utf8.RuneCountInString(string(*plain.Work)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "work", 64)
 	}
 	*j = TaskAssignedV1Payload(plain)
 	return nil

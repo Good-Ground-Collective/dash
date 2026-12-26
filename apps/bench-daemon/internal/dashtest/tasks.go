@@ -314,7 +314,7 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 		limits.SilenceLimitSeconds, limits.IdleTimeoutSeconds = new(600), new(300)
 	}
 	writeJSON(w, standards.TaskAssignedV1{
-		SchemaVersion: "1.3",
+		SchemaVersion: standards.TaskAssignedV1Version,
 		Kind:          "task.assigned",
 		ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", s.tasks.assignments),
 		EmittedAt:     time.Now().UTC(),

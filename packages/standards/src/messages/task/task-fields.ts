@@ -13,6 +13,7 @@ import {
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,
   knownTaskStates,
+  knownTaskWorkTypes,
   taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
@@ -189,7 +190,12 @@ export const taskFields = {
     .uuid()
     .optional()
     .describe(
-      "The agent the task runs as. Absent: the task runs with the bench's own credentials.",
+      'The agent the task runs as. Present on agent work, never on personal work.',
+    ),
+  work: openStringSchema(knownTaskWorkTypes)
+    .optional()
+    .describe(
+      "Whose credentials the run uses. Open: `agent` (the agent's GitHub App and a Claude token its starter lent it), `personal` (the starter's own Claude token and linked GitHub account), or a newer value. A daemon refuses a value it does not know. Never the bench's own logins.",
     ),
   mission: taskMissionSchema
     .optional()

@@ -65,7 +65,8 @@
                 "daemon_restarted",
                 "unknown_kind",
                 "claude_auth_failed",
-                "credentials_unavailable"
+                "credentials_unavailable",
+                "credentials_revoked"
               ],
               "maxLength": 64,
               "minLength": 1,

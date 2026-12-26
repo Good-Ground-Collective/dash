@@ -193,6 +193,7 @@ export {
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,
   knownTaskStates,
+  knownTaskWorkTypes,
   taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
