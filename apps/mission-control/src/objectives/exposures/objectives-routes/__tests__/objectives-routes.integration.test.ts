@@ -39,7 +39,7 @@ describe('GET /objectives/orphans', () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it('lists the person’s orphans with what each overlay holds, and nobody else’s', async () => {
+  it('lists the workspace’s orphans with what each overlay holds, and none of them to another workspace’s member', async () => {
     const harness = await Served.synced();
     await Served.orphan(harness, { parked: true, priority: 'P2' });
 

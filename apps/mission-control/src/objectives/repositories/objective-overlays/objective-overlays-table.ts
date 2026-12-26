@@ -12,18 +12,23 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * What a person keeps in Dash beside their trackers: parking, manual progress, and the
- * priority or due date a tracker lacks. Keyed on the tracker's node id and never touched by
- * a sync, so it outlives re-reads and even a reconnect.
+ * What a workspace keeps in Dash beside its trackers: parking, manual progress, and the
+ * priority or due date a tracker lacks. Every member sees and edits the same one, and
+ * `updatedBy` is who last did. Keyed on the tracker's node id and never touched by a sync, so
+ * it outlives re-reads and even a reconnect.
  */
 export const objectiveOverlayTable = pgTable(
   'objective_overlay',
   {
-    userId: uuid('user_id')
+    workspaceId: uuid('workspace_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
+    updatedBy: uuid('updated_by').references(() => userTable.id, {
+      onDelete: 'set null',
+    }),
     nodeId: text('node_id').notNull(),
     parked: boolean('parked').notNull().default(false),
     manualProgress: integer('manual_progress'),
@@ -35,7 +40,7 @@ export const objectiveOverlayTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    primaryKey({ columns: [table.userId, table.nodeId] }),
+    primaryKey({ columns: [table.workspaceId, table.nodeId] }),
     check(
       'objective_overlay_manual_progress_check',
       sql`${table.manualProgress} between 0 and 100`,
@@ -54,9 +59,12 @@ export const objectiveOverlayTable = pgTable(
 export const objectiveOverlayOrphanTable = pgTable(
   'objective_overlay_orphan',
   {
-    userId: uuid('user_id')
+    workspaceId: uuid('workspace_id')
       .notNull()
-      .references(() => userTable.id, { onDelete: 'cascade' }),
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
+    updatedBy: uuid('updated_by').references(() => userTable.id, {
+      onDelete: 'set null',
+    }),
     nodeId: text('node_id').notNull(),
     kind: text('kind', { enum: ['initiative', 'epic'] }),
     title: text('title'),
@@ -67,7 +75,7 @@ export const objectiveOverlayOrphanTable = pgTable(
     keptAt: timestamp('kept_at', { withTimezone: true }),
   },
   (table) => [
-    primaryKey({ columns: [table.userId, table.nodeId] }),
+    primaryKey({ columns: [table.workspaceId, table.nodeId] }),
     check(
       'objective_overlay_orphan_kind_check',
       sql`${table.kind} is null or ${table.kind} in ('initiative', 'epic')`,

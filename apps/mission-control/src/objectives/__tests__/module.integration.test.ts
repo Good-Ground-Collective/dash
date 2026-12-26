@@ -1,15 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
-import {
-  adaId,
-  graceId,
-} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { graceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
+import { DeploymentBeforeOverlayWorkspaces } from '#src/objectives/__tests__/support/workspaces/deployment-before-overlay-workspaces.ts';
+import {
+  personalOverlayIds,
+  PersonalOverlayDeployments,
+} from '#src/objectives/__tests__/support/workspaces/personal-overlay-deployments.ts';
+import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
+import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 Served.install();
 
+const databaseUrl = inject('databaseUrl');
+
+const { ada, grace, older } = personalOverlayIds;
+
 describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () => {
-  it('answers 404 to another person and leaves the orphan alone', async () => {
+  it('answers 404 to another workspace and leaves the orphan alone', async () => {
     const harness = await Served.synced();
     await Served.orphan(harness);
 
@@ -37,7 +46,10 @@ describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () 
       const list = harness.orphans.listFor.bind(harness.orphans);
       harness.orphans.listFor = async (props) => {
         const listed = await list(props);
-        harness.orphans.vanish({ userId: adaId, nodeId: 'PVT_gone' });
+        harness.orphans.vanish({
+          workspaceId: foundingWorkspaceId,
+          nodeId: 'PVT_gone',
+        });
         return listed;
       };
 
@@ -45,7 +57,9 @@ describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () 
 
       expect(response.statusCode).toBe(404);
       expect(response.json()).toMatchObject({ code: 'ORPHAN_NOT_FOUND' });
-      expect(harness.overlays.stored.has(`${adaId}/PVT_docs`)).toBe(false);
+      expect(
+        harness.overlays.stored.has(`${foundingWorkspaceId}/PVT_docs`),
+      ).toBe(false);
     },
   );
 });
@@ -76,7 +90,9 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent', () => {
       },
       droppedFields: [],
     });
-    expect([...harness.overlays.stored.keys()]).toEqual([`${adaId}/PVT_docs`]);
+    expect([...harness.overlays.stored.keys()]).toEqual([
+      `${foundingWorkspaceId}/PVT_docs`,
+    ]);
     expect(await Served.orphaned(harness)).toEqual([]);
   });
 
@@ -121,7 +137,9 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent onto an owned field'
       droppedFields: ['priority'],
       overlay: { id: 'E1', priority: null },
     });
-    expect(harness.overlays.stored.get(`${adaId}/E1`)?.priority).toBe(null);
+    expect(
+      harness.overlays.stored.get(`${foundingWorkspaceId}/E1`)?.priority,
+    ).toBe(null);
   });
 });
 
@@ -155,3 +173,54 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent refusals', () => {
     expect(await Served.orphaned(harness)).toHaveLength(1);
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'the orphan sweep after objective overlays gain a workspace',
+  () => {
+    let deployment: DeploymentBeforeOverlayWorkspaces | undefined;
+
+    beforeAll(async () => {
+      deployment = await DeploymentBeforeOverlayWorkspaces.open({
+        serverUrl: databaseUrl!,
+        name: 'dash_test_overlay_sweep',
+      });
+      await PersonalOverlayDeployments.threeWorkspaces(deployment);
+      await deployment.hold({
+        workspaceId: older,
+        connectedBy: ada,
+        level: 'epic',
+        nodeId: 'held-where-no-member',
+      });
+      await deployment.addOverlay({
+        userId: grace,
+        nodeId: 'held-where-no-member',
+      });
+      await deployment.upgrade();
+    }, 60_000);
+
+    afterAll(async () => {
+      await deployment?.database.close();
+    });
+
+    it('records an overlay placed where no connection holds its node as an orphan, and keeps the overlay', async () => {
+      const sweeping = new TrackedObjectiveOrphans({
+        orphans: new DrizzleObjectiveOrphanRepository({
+          database: deployment!.database,
+        }),
+      });
+
+      const swept = await sweeping.sweep({ now: new Date() });
+
+      const placed = {
+        nodeId: 'held-where-no-member',
+        workspaceId: foundingWorkspaceId,
+        updatedBy: grace,
+      };
+      expect(swept).toEqual({ recorded: 1, removed: 0 });
+      expect(await deployment!.orphans()).toEqual([
+        { ...placed, title: null, kept: false },
+      ]);
+      expect(await deployment!.overlays()).toEqual([placed]);
+    });
+  },
+);

@@ -1,3 +1,10 @@
+import { z } from 'zod';
+
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import {
+  objectivesOverlayChangedEventSchema,
+  objectivesOverlayChangedEventType,
+} from '#src/objectives/contracts/objectives-live-events.ts';
 import type { DroppedField } from '#src/objectives/contracts/orphan-resolution.ts';
 import type {
   Overlay,
@@ -20,7 +27,7 @@ interface Found {
 }
 
 export interface ObjectiveOverlays {
-  /** Applies `changes` to the person's overlay for one of the workspace's initiatives or epics. */
+  /** Applies `changes` to the workspace's overlay for one of its initiatives or epics, as `userId`, and tells its open pages. */
   edit(props: {
     userId: string;
     workspaceId: string;
@@ -28,6 +35,12 @@ export interface ObjectiveOverlays {
     changes: OverlayChanges;
   }): Promise<Overlay>;
 }
+
+const trackedObjectiveOverlaysPropsSchema = z.object({
+  reader: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
+  overlays: z.custom<ObjectiveOverlayRepository>(),
+  liveEvents: z.custom<LiveEvents>(),
+});
 
 /**
  * Dash's own fields beside the tracker. Parking is always Dash's; priority, due date and
@@ -37,13 +50,13 @@ export interface ObjectiveOverlays {
 export class TrackedObjectiveOverlays implements ObjectiveOverlays {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
   private readonly overlays: ObjectiveOverlayRepository;
+  private readonly liveEvents: LiveEvents;
 
-  constructor(props: {
-    reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
-    overlays: ObjectiveOverlayRepository;
-  }) {
-    this.reader = props.reader;
-    this.overlays = props.overlays;
+  constructor(props: z.input<typeof trackedObjectiveOverlaysPropsSchema>) {
+    const parsed = trackedObjectiveOverlaysPropsSchema.parse(props);
+    this.reader = parsed.reader;
+    this.overlays = parsed.overlays;
+    this.liveEvents = parsed.liveEvents;
   }
 
   async edit(props: {
@@ -72,7 +85,18 @@ export class TrackedObjectiveOverlays implements ObjectiveOverlays {
     if (owned !== undefined) {
       throw new TrackerOwnsFieldError({ field: owned });
     }
-    return this.overlays.save({ userId: props.userId, id: props.id, changes });
+    const saved = await this.overlays.save({
+      workspaceId: props.workspaceId,
+      userId: props.userId,
+      id: props.id,
+      changes,
+    });
+    this.liveEvents.publish({
+      type: objectivesOverlayChangedEventType,
+      audience: { kind: 'workspace', workspaceId: props.workspaceId },
+      data: objectivesOverlayChangedEventSchema.parse({ nodeId: props.id }),
+    });
+    return saved;
   }
 
   /**
