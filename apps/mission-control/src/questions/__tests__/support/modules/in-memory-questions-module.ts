@@ -3,6 +3,7 @@ import { StoredArtifactRenderPlanning } from '#src/artifacts/services/artifact-r
 import { SharpImageThumbnails } from '#src/artifacts/services/image-thumbnails/sharp-image-thumbnails.ts';
 import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/object-thumbnail-store.ts';
 import type { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
 import {
   harnessWebOrigin,
   type ServiceAccountHarness,
@@ -18,7 +19,6 @@ import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in
 import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
-import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
 import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
 
 /** The questions module wired over in-memory records. */

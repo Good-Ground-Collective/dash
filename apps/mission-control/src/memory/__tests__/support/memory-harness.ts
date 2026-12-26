@@ -1,6 +1,7 @@
 import { WorkspaceSwitch } from '#src/auth/__tests__/support/workspaces/workspace-switch.ts';
 import { z } from 'zod';
 
+import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
@@ -8,7 +9,6 @@ import {
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MissionNoteDraft } from '#src/memory/contracts/mission-note.ts';
-import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
 import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-fixtures.ts';

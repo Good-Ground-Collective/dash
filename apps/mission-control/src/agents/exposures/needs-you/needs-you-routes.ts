@@ -8,11 +8,11 @@ import {
 } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouSignInRequiredError } from '#src/agents/errors.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import { NeedsYouAskPermissions } from '#src/agents/services/needs-you-ask-permissions/needs-you-ask-permissions.ts';
 import {
   type NeedsYouDismissal,
   PublishingNeedsYouDismissal,
 } from '#src/agents/services/needs-you-dismissal/needs-you-dismissal.ts';
-import { NeedsYouAskPermissions } from '#src/agents/services/needs-you-ask-permissions/needs-you-ask-permissions.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';

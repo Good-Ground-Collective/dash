@@ -17,12 +17,12 @@ import type {
   RecordQuestionResult,
 } from '#src/questions/contracts/agent-question-results.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import { AgentQuestionLookup } from '#src/questions/repositories/agent-questions/agent-question-lookup.ts';
 import {
   agentQuestionClaimLimit,
   type AgentQuestionRepository,
 } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import { AgentQuestionRows } from '#src/questions/repositories/agent-questions/agent-question-rows.ts';
-import { AgentQuestionLookup } from '#src/questions/repositories/agent-questions/agent-question-lookup.ts';
 import { AgentQuestionSessionScope } from '#src/questions/repositories/agent-questions/agent-question-session-scope.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 

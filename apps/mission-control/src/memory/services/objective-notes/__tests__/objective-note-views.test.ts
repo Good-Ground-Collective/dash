@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import {
   MissionNoteFixtures,
   noteIds,
 } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
-import { ObjectiveNoteViews } from '#src/memory/services/objective-notes/objective-note-views.ts';
-import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
-import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { TrackedEpics } from '#src/memory/__tests__/support/tracked-epics.ts';
 import type { MissionNoteDraft } from '#src/memory/contracts/mission-note.ts';
+import { ObjectiveNoteViews } from '#src/memory/services/objective-notes/objective-note-views.ts';
 import { StoredObjectiveNotes } from '#src/memory/services/objective-notes/objective-notes.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';

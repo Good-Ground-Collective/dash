@@ -16,6 +16,7 @@ import { DatabaseTaskClaudeTokens } from '#src/tasks/__tests__/support/claude-to
 import { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
 import { DrizzleBenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
@@ -27,7 +28,6 @@ import { taskBenchSettingsTable } from '#src/tasks/repositories/task-bench-setti
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { taskImageTable } from '#src/tasks/repositories/task-images/task-images-table.ts';
 import { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
-import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
 import { taskSettingsTable } from '#src/tasks/repositories/task-settings/task-settings-table.ts';
 import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';

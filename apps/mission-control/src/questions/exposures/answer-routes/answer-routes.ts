@@ -3,12 +3,12 @@ import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import { questionAnswerRequestSchema } from '#src/questions/contracts/question-answer-request.ts';
 import {
   answerForbiddenResponseSchema,
   answerRefusedResponseSchema,
   questionClosedResponseSchema,
 } from '#src/questions/contracts/answer-responses/answer-responses.ts';
+import { questionAnswerRequestSchema } from '#src/questions/contracts/question-answer-request.ts';
 import {
   QuestionClosedError,
   QuestionExpiredError,

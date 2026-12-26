@@ -6,9 +6,9 @@ import { z } from 'zod';
 
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
+import { harnessWebOrigin } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import { harnessWebOrigin } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
@@ -17,11 +17,11 @@ import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-qu
 import type { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
 import { SharedQuestionsApp } from '#src/questions/__tests__/support/members/shared-questions-app.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   workspaceMemberTable,
   workspaceTable,
 } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /**
  * The founding workspace holds Ada, who paired the studio Mac, and their colleagues Grace and

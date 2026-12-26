@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { NewTask } from '#src/tasks/contracts/task.ts';
 import {
   TaskFixtures,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import type { NewTask } from '#src/tasks/contracts/task.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const session = {

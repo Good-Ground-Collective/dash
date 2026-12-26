@@ -4,9 +4,9 @@ import {
   type ArtifactCommentReads,
   HttpArtifactComments,
 } from '#lib/api/artifact-comments/http-artifact-comments.ts';
-import type { PersonName } from '#lib/api/people/person-name-contracts.ts';
 import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import type { PersonName } from '#lib/api/people/person-name-contracts.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';

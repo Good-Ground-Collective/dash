@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import PermissionAnswerBar from '#lib/questions-ui/PermissionAnswerBar.svelte';
+  import PermissionCard from '#lib/questions-ui/PermissionCard.svelte';
   import { QuestionCardClosingSvelte } from '#lib/questions/answering/closing/question-card-closing.svelte.ts';
   import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
-  import PermissionAnswerBar from '#lib/questions-ui/PermissionAnswerBar.svelte';
-  import PermissionCard from '#lib/questions-ui/PermissionCard.svelte';
 
   /** A permission ask on its own page for a viewer who may not decide it: the card, and how it ended once it has. */
   let {

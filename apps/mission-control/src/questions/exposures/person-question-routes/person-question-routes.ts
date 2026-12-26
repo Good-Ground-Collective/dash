@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import type { AgentItemFinder } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { PersonNames } from '#src/auth/repositories/person-names/person-names.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { QuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';

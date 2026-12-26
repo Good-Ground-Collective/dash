@@ -4,13 +4,13 @@ import { z } from 'zod';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import {
-  DrizzleServicePrincipalRepository,
-  type ServicePrincipalRepository,
-} from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import {
   DrizzlePersonNames,
   type PersonNames,
 } from '#src/auth/repositories/person-names/person-names.ts';
+import {
+  DrizzleServicePrincipalRepository,
+  type ServicePrincipalRepository,
+} from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { MissionMemoryRoutes } from '#src/memory/exposures/mission-memory-routes/mission-memory-routes.ts';

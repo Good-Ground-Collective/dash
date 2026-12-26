@@ -39,9 +39,9 @@ import type { MemoryModule } from '#src/memory/module.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import { PersonQuestionRoutes } from '#src/questions/exposures/person-question-routes/person-question-routes.ts';
 import { InboxRoutes } from '#src/questions/exposures/inbox-routes/inbox-routes.ts';
 import { MailboxRoutes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';
+import { PersonQuestionRoutes } from '#src/questions/exposures/person-question-routes/person-question-routes.ts';
 import {
   type AgentQuestionIntakeRepository,
   DrizzleAgentQuestionIntakeRepository,
@@ -59,8 +59,8 @@ import {
   DrizzleAgentQuestionLinkRepository,
 } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
-import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
+import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import type { AgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import { PrincipalAgentInbox } from '#src/questions/services/agent-inbox/agent-inbox.ts';
 import { PrincipalAgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
