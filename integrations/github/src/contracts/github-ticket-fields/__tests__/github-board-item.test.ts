@@ -16,22 +16,32 @@ describe('GithubBoardItem ticket last activity', () => {
   const newer = '2026-11-24T09:00:00Z';
   const newest = '2026-11-26T09:00:00Z';
 
+  const inProgress = { name: 'In progress' };
+
   it.each([
-    ['a newer placement item', [[1, newer]], newer],
-    ['an older placement item', [[1, older]], issue],
+    ['a newer placement item', [[1, newer, inProgress]], newer],
+    ['an older placement item', [[1, older, inProgress]], issue],
     [
       'the placement item over another',
       [
-        [2, newest],
-        [1, newer],
+        [2, newest, inProgress],
+        [1, newer, inProgress],
       ],
       newer,
     ],
     [
       'the first item outside the placement',
       [
-        [2, newer],
-        [3, newest],
+        [2, newer, inProgress],
+        [3, newest, inProgress],
+      ],
+      newer,
+    ],
+    [
+      'another item when the placement item has no Status',
+      [
+        [1, newest, null],
+        [2, newer, inProgress],
       ],
       newer,
     ],
@@ -40,10 +50,10 @@ describe('GithubBoardItem ticket last activity', () => {
     const ticket = {
       ...TrackerNodes.ticket({ number: 11, updatedAt: issue }),
       projectItems: {
-        nodes: items.map(([project, updatedAt]) => ({
+        nodes: items.map(([project, updatedAt, status]) => ({
           project: { id: `PVT_${String(project)}` },
           updatedAt,
-          status: { name: 'In progress' },
+          status,
         })),
       },
     };

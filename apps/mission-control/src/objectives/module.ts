@@ -265,10 +265,10 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * each person's time zone, the orphaned overlays, each person's chosen filter, the stages chosen
-   * for statuses and the priority and due date mapping. It reads the artifacts, comments and
-   * questions of the person's agents from the same database, with thumbnails served from `config`'s
-   * artifact origin when there is one.
+   * the orphaned overlays, each person's chosen filter, the stages chosen for statuses and the
+   * priority and due date mapping. It reads each person's time zone from auth's `user` table. It
+   * reads the artifacts, comments and questions of the person's agents from the same database, with
+   * thumbnails served from `config`'s artifact origin when there is one.
    */
   static storedIn(props: {
     database: Database;
