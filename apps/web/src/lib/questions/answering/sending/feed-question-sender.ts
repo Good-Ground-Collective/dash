@@ -24,7 +24,7 @@ export type FeedQuestionSenderProps = z.input<
   typeof feedQuestionSenderPropsSchema
 >;
 
-/** Sends through the Needs you feed, which takes the question off the list once Mission Control accepts the answer. A permission ask goes only with a decision, and never once it has expired: the card then closes as Expired without asking Mission Control. */
+/** Sends through the Needs you feed, which takes the question off the list once Mission Control accepts the answer. A question the viewer may not answer is never sent. A permission ask goes only with a decision, and never once it has expired: the card then closes as Expired without asking Mission Control. */
 export class FeedQuestionSender implements QuestionSender {
   private readonly feed: Pick<NeedsYouFeed, 'answer'>;
   private readonly closings: QuestionClosings;
@@ -44,6 +44,8 @@ export class FeedQuestionSender implements QuestionSender {
     const { question, draft } = props;
     if (draft.sendState === 'sending') return;
     const { questionId } = question.ask;
+
+    if (!question.ask.mayAnswer) return;
 
     if (this.lacksDecision({ question, draft })) return;
 

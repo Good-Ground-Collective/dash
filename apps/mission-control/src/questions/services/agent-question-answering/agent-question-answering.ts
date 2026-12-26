@@ -20,6 +20,7 @@ import type { AgentQuestionRecord } from '#src/questions/contracts/agent-questio
 import type { QuestionAnswerRequest } from '#src/questions/contracts/question-answer-request.ts';
 import { PermissionAsk } from '#src/questions/definitions/permission-ask/permission-ask.ts';
 import {
+  PermissionAskNotYoursError,
   QuestionClosedError,
   QuestionExpiredError,
   QuestionNotFoundError,
@@ -28,6 +29,7 @@ import type { AgentQuestionLinkRepository } from '#src/questions/repositories/ag
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import type { AgentQuestionSettlementRepository } from '#src/questions/repositories/agent-question-settlement/agent-question-settlement-repository.ts';
 import { AgentAnswerEnvelopes } from '#src/questions/services/agent-question-answering/agent-answer-envelopes.ts';
+import type { QuestionAnswerers } from '#src/questions/services/question-answerers/question-answerers.ts';
 
 const publishingAgentQuestionAnsweringPropsSchema = z.object({
   questions: z.custom<Pick<AgentQuestionRepository, 'answer'>>(),
@@ -38,10 +40,11 @@ const publishingAgentQuestionAnsweringPropsSchema = z.object({
   liveEvents:
     z.custom<LiveEventPublisher<NeedsYouLiveEvent | QuestionClosedLiveEvent>>(),
   decisions: z.custom<QuestionDecisions>(),
+  answerers: z.custom<QuestionAnswerers>(),
 });
 
 export interface AgentQuestionAnswering {
-  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item, as any member of `workspaceId`, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, `needs-you.resolved` and `question.closed` go to the agent's owner, and to the member when that is someone else, and each part marked `keepDecision` is kept as the member's decision. Rejects with `QuestionNotFoundError` for an item that does not exist, is not the workspace's or does not ask that question, `QuestionClosedError` when the question is no longer open, `QuestionExpiredError` when a permission ask is past its `expiresAt`, `AnswerDecisionRequiredError` or `AnswerDecisionNotAskedError` when a permission ask has no decision or another question has one, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
+  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item, as any member of `workspaceId`, or for a permission ask only as the agent's owner or whoever started the work, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, `needs-you.resolved` and `question.closed` go to the agent's owner, and to the member when that is someone else, and each part marked `keepDecision` is kept as the member's decision. Rejects with `QuestionNotFoundError` for an item that does not exist, is not the workspace's or does not ask that question, `PermissionAskNotYoursError` for a permission ask the person may not answer, whatever state it is in and with nothing stored, `QuestionClosedError` when the question is no longer open, `QuestionExpiredError` when a permission ask is past its `expiresAt`, `AnswerDecisionRequiredError` or `AnswerDecisionNotAskedError` when a permission ask has no decision or another question has one, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
   answer(props: {
     itemId: string;
     userId: string;
@@ -60,6 +63,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     NeedsYouLiveEvent | QuestionClosedLiveEvent
   >;
   private readonly decisions: QuestionDecisions;
+  private readonly answerers: QuestionAnswerers;
 
   constructor(
     props: z.input<typeof publishingAgentQuestionAnsweringPropsSchema>,
@@ -72,6 +76,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     this.principals = parsed.principals;
     this.liveEvents = parsed.liveEvents;
     this.decisions = parsed.decisions;
+    this.answerers = parsed.answerers;
   }
 
   async answer(props: {
@@ -91,6 +96,8 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     const question = await this.answerable({
       id: props.request.questionId,
       needsYouItemId: item.id,
+      userId: props.userId,
+      workspaceId: props.workspaceId,
     });
 
     const envelope = AgentAnswerEnvelopes.answeredInDash({
@@ -124,14 +131,29 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     return envelope;
   }
 
-  /** The question asked under the item, while it still takes an answer. */
+  /** The question asked under the item, while it still takes an answer from the person. Who may answer is read from the stored question, never from the request. */
   private async answerable(props: {
     id: string;
     needsYouItemId: string;
+    userId: string;
+    workspaceId: string;
   }): Promise<AgentQuestionRecord> {
-    const question = await this.links.findLinked(props);
+    const question = await this.links.findLinked({
+      id: props.id,
+      needsYouItemId: props.needsYouItemId,
+    });
     if (question === null) {
       throw new QuestionNotFoundError();
+    }
+    const allowed = await this.answerers.mayAnswer({
+      userId: props.userId,
+      workspaceId: props.workspaceId,
+      principalId: question.principalId,
+      sessionId: question.sessionId,
+      asksPermission: question.message.payload.permission !== undefined,
+    });
+    if (!allowed) {
+      throw new PermissionAskNotYoursError();
     }
     if (question.status !== 'open') {
       throw new QuestionClosedError(question);

@@ -5,9 +5,12 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { questionAnswerRequestSchema } from '#src/questions/contracts/question-answer-request.ts';
 import {
+  answerForbiddenResponseSchema,
   answerRefusedResponseSchema,
-  QuestionClosedError,
   questionClosedResponseSchema,
+} from '#src/questions/contracts/answer-responses/answer-responses.ts';
+import {
+  QuestionClosedError,
   QuestionExpiredError,
   QuestionSignInRequiredError,
 } from '#src/questions/errors.ts';
@@ -25,7 +28,8 @@ const answerRoutesPropsSchema = z.object({
 /**
  * `POST /api/needs-you/:id/answer`, for a signed-in person in their active workspace: answers the question asked under a
  * Needs you item of the workspace with the `agent.answer` Dash writes. The body is JSON from a Dash web origin only,
- * and a question that is no longer open, or a permission ask past its `expiresAt`, answers 409 with how it ended.
+ * and a question that is no longer open, or a permission ask past its `expiresAt`, answers 409 with how it ended. A permission
+ * ask answered by anyone but the agent's owner or whoever started the work answers 403 `PERMISSION_ASK_NOT_YOURS`.
  */
 export class AnswerRoutes {
   private readonly answering: AgentQuestionAnswering;
@@ -62,6 +66,7 @@ export class AnswerRoutes {
           body: questionAnswerRequestSchema,
           response: {
             200: agentAnswer.schema,
+            403: answerForbiddenResponseSchema,
             409: z.union([
               questionClosedResponseSchema,
               answerRefusedResponseSchema,

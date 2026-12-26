@@ -46,6 +46,7 @@ export class QuestionRoutes {
         }
         return this.reading.read({
           questionId: request.params.id,
+          userId: member.userId,
           workspaceId: member.workspaceId,
         });
       },

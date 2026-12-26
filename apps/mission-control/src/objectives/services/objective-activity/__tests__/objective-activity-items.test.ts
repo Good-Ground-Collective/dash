@@ -1,4 +1,3 @@
-import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -7,6 +6,7 @@ import {
   adaId,
   linusId,
   fixedNow,
+  otherWorkspaceId,
   thumbnailOrigin,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/activity/objective-activity-world.ts';

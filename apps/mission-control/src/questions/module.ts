@@ -59,6 +59,7 @@ import {
   DrizzleAgentQuestionLinkRepository,
 } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
 import type { AgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import { PrincipalAgentInbox } from '#src/questions/services/agent-inbox/agent-inbox.ts';
@@ -91,6 +92,7 @@ const questionsModulePropsSchema = z.object({
   items: z.custom<Pick<AgentItemFinder, 'findAgentItem'>>(),
   people: z.custom<PersonNames>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  starters: z.custom<SessionStarters>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   memory: z.custom<Pick<MemoryModule, 'notes' | 'decisions'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
@@ -127,7 +129,7 @@ const questionsModulePropsSchema = z.object({
  * question that names artifacts back from Needs you until all of them are accepted and rendered,
  * so the first announcement already carries their thumbnails. The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
  * withdrew the question, and closes the question and its item. A session that ends or is lost
- * cancels its open questions. `POST /api/needs-you/:id/answer` lets any member of the agent's workspace answer it, and `GET /api/needs-you/:id/question` lets them read one question in any state,
+ * cancels its open questions. `POST /api/needs-you/:id/answer` lets any member of the agent's workspace answer it, though a permission ask only its agent's owner or whoever started the work, and `GET /api/needs-you/:id/question` lets them read one question in any state,
  * and the same forwarder key fetches the answer from `GET /api/agents/:reporterName/mailbox/answers`
  * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`. The same key also fetches
  * everything waiting for its agents, answers, `artifact.status` verdicts and `artifact.comment` comments, from
@@ -203,6 +205,7 @@ export class QuestionsModule implements HttpModule {
     webOrigin: string;
     memory: Pick<MemoryModule, 'notes' | 'decisions'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
+    starters: SessionStarters;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -230,6 +233,7 @@ export class QuestionsModule implements HttpModule {
       items,
       people: new DrizzlePersonNames({ database }),
       workspaces: props.workspaces,
+      starters: props.starters,
       settlement: new DrizzleAgentQuestionSettlementRepository({
         database,
         questions: links,

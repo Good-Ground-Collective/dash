@@ -72,7 +72,9 @@
       {/if}
     </dl>
 
-    <p class="scope">{PermissionWording.SCOPE}</p>
+    {#if question.ask.mayAnswer}
+      <p class="scope">{PermissionWording.SCOPE}</p>
+    {/if}
   </article>
 {/if}
 

@@ -19,6 +19,7 @@ import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/suppor
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { InMemoryPersonNames } from '#src/auth/__tests__/support/people/in-memory-person-names.ts';
+import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
 
 /** The questions module wired over in-memory records. */
 export class InMemoryQuestionsModule {
@@ -48,6 +49,7 @@ export class InMemoryQuestionsModule {
       items: needsYouItems,
       people: new InMemoryPersonNames({ users: accounts.tables.user }),
       workspaces: accounts.workspaces,
+      starters: new InMemorySessionStarters(),
       settlement: new InMemoryAgentQuestionSettlement({
         questions,
         items: needsYouItems,

@@ -32,6 +32,7 @@ import {
 import { InMemoryTaskImages } from '#src/tasks/__tests__/support/images/in-memory-task-images.ts';
 import type { TaskImage } from '#src/tasks/images/contracts/task-image.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
+import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
 const inMemoryTaskWorldPropsSchema = z.object({
@@ -56,6 +57,7 @@ const inMemoryTaskWorldPropsSchema = z.object({
 export class InMemoryTaskWorld implements TaskWorld {
   readonly threads: InMemoryResearchThreads;
   readonly tasks: InMemoryTasks;
+  readonly starters: InMemorySessionStarters;
   readonly chatTasks: InMemoryChatTasks;
   readonly missionRunControls: InMemoryMissionRunControls;
   readonly settings: InMemoryTaskSettings;
@@ -135,6 +137,7 @@ export class InMemoryTaskWorld implements TaskWorld {
       transcript: this.transcript,
     });
     this.images = new InMemoryTaskImages({ stored: this.imageRows });
+    this.starters = new InMemorySessionStarters({ stored: this.taskRows });
   }
 
   /** Records a bench account the owner holds, as the database does for the account a pairing creates. */

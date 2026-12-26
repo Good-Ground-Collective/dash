@@ -5,6 +5,7 @@ import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { Wire } from '#lib/needs-you/__tests__/support/wire.ts';
 import { Following } from '#lib/needs-you/__tests__/support/following.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
+import { AnswerRefusalCases } from '#lib/needs-you/__tests__/support/cases/answer-refusal-cases.ts';
 
 const newer = 'c0000000-0000-4000-8000-000000000002';
 const older = 'c0000000-0000-4000-8000-000000000001';
@@ -347,3 +348,5 @@ describe('LiveNeedsYou events of an unknown kind', () => {
     );
   });
 });
+
+AnswerRefusalCases.define();

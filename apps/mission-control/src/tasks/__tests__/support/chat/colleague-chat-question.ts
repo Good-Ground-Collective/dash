@@ -79,11 +79,15 @@ export class ColleagueChatQuestion {
   static async asked(props: {
     harness: TasksHarness;
     benchId: string;
+    permission?: boolean;
   }): Promise<AskedChatQuestion> {
     const { harness, benchId } = props;
     const { accounts, questions, liveEvents } = harness;
     const items = new InMemoryNeedsYouItems();
-    const message = AgentQuestionFixtures.message();
+    const message =
+      props.permission === true
+        ? AgentQuestionFixtures.permissionMessage()
+        : AgentQuestionFixtures.message();
     message.payload.sessionId = sessionId;
     await new InMemoryAgentQuestionIntake({ questions, items }).intake({
       principalId: benchId,
@@ -111,6 +115,7 @@ export class ColleagueChatQuestion {
       }),
       identity: accounts.auth.identity,
       workspaces: accounts.workspaces,
+      starters: harness.world.starters,
     });
     const app = await new HttpServer({
       config: {

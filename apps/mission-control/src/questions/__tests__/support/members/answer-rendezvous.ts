@@ -1,6 +1,5 @@
 /** Holds each answer that arrives until a second one has, so both find the question open before either stores. */
 export class AnswerRendezvous {
-  /** While `false`, nobody is held. */
   holding = false;
   private waiting: (() => void)[] = [];
 

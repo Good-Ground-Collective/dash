@@ -7,7 +7,7 @@ import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 /** How a question ended, who answered it in Dash and who is looking. */
 interface AnsweredProps {
   closed: QuestionClosedState;
-  answeredBy: PersonName;
+  answeredBy: PersonName | null;
   viewerId: string | null;
 }
 
@@ -59,7 +59,7 @@ export class StudioAnsweredWording {
 
   /** “You” when the person is the viewer, otherwise their name, and `null` when nobody is named. */
   static person(props: {
-    answeredBy: PersonName;
+    answeredBy: PersonName | null;
     viewerId: string | null;
   }): string | null {
     const { answeredBy, viewerId } = props;

@@ -4,29 +4,19 @@ import type { InjectOptions } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { NeedsYouRoutes } from '#src/agents/exposures/needs-you/needs-you-routes.ts';
-import { DrizzleNeedsYouItemQuestions } from '#src/agents/repositories/needs-you-items/needs-you-item-questions.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { DrizzlePersonNames } from '#src/auth/repositories/person-names/person-names.ts';
-import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { harnessWebOrigin } from '#src/auth/__tests__/support/service-account-harness.ts';
-import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { DrizzleMissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
-import { StoredQuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';
-import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import type { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
-import { PersonQuestionRoutes } from '#src/questions/exposures/person-question-routes/person-question-routes.ts';
+import { SharedQuestionsApp } from '#src/questions/__tests__/support/members/shared-questions-app.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
-import { DrizzleAgentQuestionSettlementRepository } from '#src/questions/repositories/agent-question-settlement/agent-question-settlement-repository.ts';
-import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
   workspaceMemberTable,
   workspaceTable,
@@ -161,6 +151,25 @@ export class SharedQuestionsWorld {
     });
   }
 
+  decide(
+    sender: Sender,
+    asked: Pick<AskedUnderItem, 'itemId' | 'questionId'>,
+    behavior: 'allow' | 'deny',
+  ): Promise<Answered> {
+    return this.send({
+      sender,
+      method: 'POST',
+      url: `/api/needs-you/${asked.itemId}/answer`,
+      payload: AgentQuestionFixtures.decisionBody(asked.questionId, {
+        behavior,
+      }),
+    });
+  }
+
+  list(sender: Sender): Promise<Answered> {
+    return this.send({ sender, method: 'GET', url: '/api/needs-you' });
+  }
+
   /** The ids of the items Needs you lists for the person. */
   async listed(sender: Sender): Promise<string[]> {
     const items = await this.items.listOpen({
@@ -170,7 +179,6 @@ export class SharedQuestionsWorld {
     return items.map(({ id }) => id);
   }
 
-  /** When the item was resolved, or `null` while it is open. */
   async resolvedAt(itemId: string): Promise<Date | null> {
     const [row] = await this.store.database.orm
       .select({ resolvedAt: needsYouItemTable.resolvedAt })
@@ -179,7 +187,6 @@ export class SharedQuestionsWorld {
     return row?.resolvedAt ?? null;
   }
 
-  /** The events of `type` published so far. */
   eventsOf(type: string): LiveEvent[] {
     return this.published.filter((event) => event.type === type);
   }
@@ -225,7 +232,7 @@ export class SharedQuestionsWorld {
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
     liveEvents.subscribe((event) => published.push(event));
-    const app = await SharedQuestionsWorld.serve({
+    const app = await SharedQuestionsApp.serve({
       store,
       items,
       liveEvents,
@@ -238,67 +245,6 @@ export class SharedQuestionsWorld {
       liveEvents,
       published,
     });
-  }
-
-  private static serve(props: {
-    store: AgentQuestionsDatabase;
-    items: DrizzleNeedsYouItemRepository;
-    liveEvents: InProcessLiveEvents;
-    links: Pick<AgentQuestionLinkRepository, 'findLinked'>;
-  }): Promise<ZodFastifyInstance> {
-    const { store, items, liveEvents } = props;
-    const { database } = store;
-    const workspaces = new DrizzleWorkspaceRepository({ database });
-    const identity: Pick<Identity, 'session'> = {
-      session: async ({ headers }) => ({
-        kind: 'user',
-        expiresAt: new Date(Date.now() + 60_000),
-        principalId: headers.get('x-person') ?? '',
-        workspaceId: headers.get('x-workspace') || null,
-      }),
-    };
-    const needsYou = new NeedsYouRoutes({
-      items,
-      principals: new DrizzleServicePrincipalRepository({ database }),
-      liveEvents,
-      identity,
-      workspaces,
-    });
-    const questions = new PersonQuestionRoutes({
-      questions: store.questions,
-      links: props.links,
-      items,
-      settlement: new DrizzleAgentQuestionSettlementRepository({
-        database,
-        questions: store.links,
-        items,
-        questionItems: new DrizzleNeedsYouItemQuestions({ database }),
-      }),
-      principals: new DrizzleServicePrincipalRepository({ database }),
-      people: new DrizzlePersonNames({ database }),
-      liveEvents,
-      decisions: new StoredQuestionDecisions({
-        notes: new DrizzleMissionNoteRepository({ database }),
-        liveEvents,
-      }),
-      identity,
-      workspaces,
-    });
-    return new HttpServer({
-      config: {
-        corsOrigins: [harnessWebOrigin],
-        environment: 'test',
-        logLevel: 'silent',
-      },
-      modules: [
-        {
-          plugin: async (app) => {
-            needsYou.register(app);
-            questions.register(app);
-          },
-        },
-      ],
-    }).build();
   }
 
   private static async seed(store: AgentQuestionsDatabase): Promise<void> {

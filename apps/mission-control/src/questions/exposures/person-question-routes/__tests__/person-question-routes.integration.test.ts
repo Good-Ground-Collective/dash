@@ -22,7 +22,6 @@ import {
   SharedQuestionsWorld,
   workspaceB,
 } from '#src/questions/__tests__/support/members/shared-questions-world.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -175,7 +174,6 @@ describe.skipIf(databaseUrl === null)(
           await world.dismiss(sender, asked.itemId),
         ];
 
-        expect(sender.workspaceId).not.toBe(foundingWorkspaceId);
         expect(responses).toEqual([refusal, refusal, refusal]);
       },
     );

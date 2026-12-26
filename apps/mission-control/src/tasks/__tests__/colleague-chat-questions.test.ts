@@ -69,3 +69,34 @@ describe('a question of the chat a colleague started on the bench Ada paired', (
     ).toEqual([{ kind: 'workspace', workspaceId: foundingWorkspaceId }]);
   });
 });
+
+describe('a permission ask of that chat', () => {
+  it('lets the colleague allow a permission ask of the chat they started', async () => {
+    harness = await TasksHarness.start();
+    const { benchId } = await ColleagueChatQuestion.runningChat(harness);
+    const { app, questionId, itemId } = await ColleagueChatQuestion.asked({
+      harness,
+      benchId,
+      permission: true,
+    });
+    const headers = { origin: harnessWebOrigin, cookie: harness.otherCookie };
+
+    const read = await app.inject({
+      method: 'GET',
+      url: `/api/needs-you/${questionId}/question`,
+      headers,
+    });
+    const answered = await app.inject({
+      method: 'POST',
+      url: `/api/needs-you/${itemId}/answer`,
+      headers: { ...headers, 'content-type': 'application/json' },
+      payload: AgentQuestionFixtures.decisionBody(questionId, {
+        behavior: 'allow',
+      }),
+    });
+    await app.close();
+
+    expect(read.json()).toMatchObject({ mayAnswer: true });
+    expect(answered.statusCode).toBe(200);
+  });
+});

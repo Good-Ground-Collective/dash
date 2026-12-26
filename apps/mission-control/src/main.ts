@@ -55,6 +55,7 @@ import { PushModule } from '#src/push/module.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
+import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 
 const config = AppConfig.fromEnvironment();
@@ -145,10 +146,10 @@ const summaries = SummariesModule.on({
   liveEvents,
 });
 const sessionQuestions = StoredSessionQuestions.on({ database, liveEvents });
+const sessionStarters = new DrizzleSessionStarters({ database });
 const agents = new AgentsModule({
   authentication: auth.agentAuthentication,
-  identity: auth.identity,
-  workspaces: workspaces.workspaces,
+  ...workspaces.guards(),
   heartbeatRepository: new DrizzleAgentHeartbeatRepository({ database }),
   sessionRepository: agentSessions,
   usageRepository: new DrizzleAgentSessionUsageRepository({ database }),
@@ -160,11 +161,11 @@ const agents = new AgentsModule({
   principals: servicePrincipals,
   summaries: summaries.requests,
   sessionQuestions,
+  starters: sessionStarters,
 });
 const benches = new BenchesModule({
   authentication: auth.agentAuthentication,
-  identity: auth.identity,
-  workspaces: workspaces.workspaces,
+  ...workspaces.guards(),
   liveEvents,
   ...DrizzleBenchRepositories.on(database),
   principals: servicePrincipals,
@@ -218,13 +219,12 @@ const artifacts = ArtifactsModule.on({
 const memory = MemoryModule.on({ ...signedIn, liveEvents });
 
 const questions = QuestionsModule.on({
-  database,
-  auth,
+  ...signedIn,
   liveEvents,
   artifacts,
   webOrigin: config.webOrigin,
   memory,
-  workspaces: workspaces.workspaces,
+  starters: sessionStarters,
 });
 const renderer = RendererModule.on({
   auth,

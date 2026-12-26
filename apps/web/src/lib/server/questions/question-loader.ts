@@ -46,7 +46,7 @@ export type QuestionPageState =
       /** How the question ended. */
       closed: QuestionClosedState;
       /** Who answered it in Dash, `null` when nobody is named. */
-      answeredBy: PersonName;
+      answeredBy: PersonName | null;
       /** When it was answered, `null` when no person answered it. */
       answeredAt: string | null;
       /** When the question left the waiting state, whether answered, withdrawn or cancelled. */

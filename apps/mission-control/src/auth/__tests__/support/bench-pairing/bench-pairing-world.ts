@@ -27,6 +27,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
 
 const addressSchema = z.object({ port: z.number() });
 
@@ -256,6 +257,7 @@ export class BenchPairingWorld {
           principals: servicePrincipals,
           summaries: new RecordedSessionSummaryRequests(),
           sessionQuestions: new RecordedSessionQuestions(),
+          starters: new DrizzleSessionStarters({ database }),
         }),
       ],
     }).build();

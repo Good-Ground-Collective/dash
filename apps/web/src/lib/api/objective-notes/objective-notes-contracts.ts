@@ -3,7 +3,7 @@ import {
   missionScopeKeySchema,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
-import { personNameSchema } from '#lib/api/people/person-name-contracts.ts';
+import { answererSchema } from '#lib/api/people/person-name-contracts.ts';
 
 const [decisionNote, problemNote, observationNote, handoffNote] =
   missionMemory.schema['shape'].notes.element.options;
@@ -15,8 +15,8 @@ const replacingFields = {
 } as const;
 
 const authoredFields = {
-  answeredBy: personNameSchema.describe(
-    'Whose answer an owner’s note keeps. `null` for an agent’s note.',
+  answeredBy: answererSchema.describe(
+    'Whose answer an owner’s note keeps. `null` for an agent’s note, or when their account is gone.',
   ),
 };
 

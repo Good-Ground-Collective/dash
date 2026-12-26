@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { personNameSchema } from '#lib/api/people/person-name-contracts.ts';
+import { answererSchema } from '#lib/api/people/person-name-contracts.ts';
 import {
   questionAnsweredInSchema,
   questionOutcomeSchema,
@@ -17,6 +17,12 @@ export const questionReadSchema = z.object({
     .nullable()
     .describe('How it ended. `null` while the question is open.'),
   answeredIn: questionAnsweredInSchema,
+  mayAnswer: z
+    .boolean()
+    .default(true)
+    .describe(
+      'Whether the viewer may answer it. An absent value means they may.',
+    ),
   answeredAt: z.iso
     .datetime({ offset: true })
     .nullable()
@@ -26,7 +32,7 @@ export const questionReadSchema = z.object({
     .nullable()
     .describe('When it stopped waiting. `null` while it is open.'),
   answers: questionWinningAnswersSchema,
-  answeredBy: personNameSchema.describe(
+  answeredBy: answererSchema.describe(
     'Who answered it in Dash. `null` when nobody did, or their account is gone.',
   ),
 });

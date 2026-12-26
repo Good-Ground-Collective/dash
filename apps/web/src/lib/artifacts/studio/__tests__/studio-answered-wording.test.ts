@@ -35,8 +35,10 @@ describe('StudioAnsweredWording', () => {
   });
 
   it('says who answered: you, a colleague by name, Dash when nobody is named, the terminal there, and nobody for a question that ended unanswered', () => {
-    const by = (closed: QuestionClosedState, answeredBy: PersonName = ada) =>
-      StudioAnsweredWording.answeredBy({ closed, answeredBy, viewerId });
+    const by = (
+      closed: QuestionClosedState,
+      answeredBy: PersonName | null = ada,
+    ) => StudioAnsweredWording.answeredBy({ closed, answeredBy, viewerId });
 
     expect([
       by(answeredInDash),
@@ -51,8 +53,10 @@ describe('StudioAnsweredWording', () => {
 
 describe('StudioAnsweredWording about a closed question', () => {
   it('tells the line of each way a question closed', () => {
-    const line = (closed: QuestionClosedState, answeredBy: PersonName = ada) =>
-      StudioAnsweredWording.line({ closed, answeredBy, viewerId });
+    const line = (
+      closed: QuestionClosedState,
+      answeredBy: PersonName | null = ada,
+    ) => StudioAnsweredWording.line({ closed, answeredBy, viewerId });
 
     expect([
       line(answeredInDash),

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   PersonWorkspace,
   WorkspaceMembership,
@@ -24,20 +26,25 @@ export interface MemoryWorkspaceTables {
   workspaceMember: MemoryMemberRow[];
 }
 
+const inMemoryWorkspacesPropsSchema = z.object({
+  workspaces: z
+    .custom<MemoryWorkspaceRow[]>((value) => Array.isArray(value))
+    .optional(),
+  members: z
+    .custom<MemoryMemberRow[]>((value) => Array.isArray(value))
+    .optional(),
+  tables: z.custom<MemoryWorkspaceTables>().optional(),
+});
+
 /** The workspaces and memberships held in memory, listed in the order they were created. Given Better Auth's memory tables, it reads and writes those, as the Drizzle repository shares Postgres with it. */
 export class InMemoryWorkspaces implements WorkspaceRepository {
   private readonly tables: MemoryWorkspaceTables;
 
-  constructor(
-    props: {
-      workspaces?: MemoryWorkspaceRow[];
-      members?: MemoryMemberRow[];
-      tables?: MemoryWorkspaceTables;
-    } = {},
-  ) {
-    this.tables = props.tables ?? {
-      workspace: props.workspaces ?? [],
-      workspaceMember: props.members ?? [],
+  constructor(props: z.input<typeof inMemoryWorkspacesPropsSchema> = {}) {
+    const parsed = inMemoryWorkspacesPropsSchema.parse(props);
+    this.tables = parsed.tables ?? {
+      workspace: parsed.workspaces ?? [],
+      workspaceMember: parsed.members ?? [],
     };
   }
 

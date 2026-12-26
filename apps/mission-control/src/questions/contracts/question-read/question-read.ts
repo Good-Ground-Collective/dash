@@ -2,7 +2,6 @@ import { agentAnswer } from '@good-ground-collective/agentic-communication-stand
 import { z } from 'zod';
 
 import { personNameSchema } from '#src/auth/contracts/person-name.ts';
-
 import { agentQuestionAnsweredInSchema } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import {
   agentQuestionOutcomes,
@@ -32,6 +31,11 @@ export const questionReadSchema = agentAnswer.payload
       .nullable()
       .describe(
         'Who answered it in Dash. `null` when nobody did, or their account is gone.',
+      ),
+    mayAnswer: z
+      .boolean()
+      .describe(
+        'Whether the person reading may answer it in Dash. `false` only for a permission ask of someone who neither owns the agent nor started its work.',
       ),
     answeredAt: timestampSchema
       .nullable()

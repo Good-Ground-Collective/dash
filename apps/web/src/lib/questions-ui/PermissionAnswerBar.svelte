@@ -16,6 +16,7 @@
     onLater,
     onMoveOn,
     lastCard = false,
+    answerable = true,
   }: {
     draft: QuestionDraft;
     closing: QuestionClosingLine | null;
@@ -24,6 +25,8 @@
     onMoveOn: () => void;
     /** Whether no other card remains, so moving on closes the stack. */
     lastCard?: boolean;
+    /** Whether the viewer may decide the ask. When not, the bar offers no way to answer it. */
+    answerable?: boolean;
   } = $props();
 
   const armDelayMs = 600;
@@ -66,6 +69,10 @@
         ? QuestionClosingWording.CLOSE_STACK
         : QuestionClosingWording.MOVE_ON}
     </button>
+  </footer>
+{:else if !answerable}
+  <footer class="bar" data-part="permission-bar">
+    <button type="button" class="plain later" onclick={onLater}>Later</button>
   </footer>
 {:else if failed}
   <footer class="bar" data-tone="bad" data-part="permission-bar">

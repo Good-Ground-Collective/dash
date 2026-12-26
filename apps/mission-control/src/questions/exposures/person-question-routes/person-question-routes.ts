@@ -12,7 +12,9 @@ import { QuestionRoutes } from '#src/questions/exposures/question-routes/questio
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import type { AgentQuestionSettlementRepository } from '#src/questions/repositories/agent-question-settlement/agent-question-settlement-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { SessionStarters } from '#src/questions/repositories/session-starters/session-starters.ts';
 import { PublishingAgentQuestionAnswering } from '#src/questions/services/agent-question-answering/agent-question-answering.ts';
+import { OwnerOrStarterQuestionAnswerers } from '#src/questions/services/question-answerers/question-answerers.ts';
 import { WorkspaceQuestionReading } from '#src/questions/services/question-reading/question-reading.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
@@ -28,6 +30,7 @@ const personQuestionRoutesPropsSchema = z.object({
   decisions: z.custom<QuestionDecisions>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  starters: z.custom<SessionStarters>(),
 });
 
 /** The routes a signed-in person reads and answers their workspace's questions through. */
@@ -38,6 +41,7 @@ export class PersonQuestionRoutes {
   constructor(input: z.input<typeof personQuestionRoutesPropsSchema>) {
     const props = personQuestionRoutesPropsSchema.parse(input);
     const { identity, workspaces, questions } = props;
+    const answerers = new OwnerOrStarterQuestionAnswerers(props);
     this.answers = new AnswerRoutes({
       answering: new PublishingAgentQuestionAnswering({
         questions,
@@ -47,6 +51,7 @@ export class PersonQuestionRoutes {
         principals: props.principals,
         liveEvents: props.liveEvents,
         decisions: props.decisions,
+        answerers,
       }),
       identity,
       workspaces,
@@ -55,6 +60,7 @@ export class PersonQuestionRoutes {
       reading: new WorkspaceQuestionReading({
         questions,
         people: props.people,
+        answerers,
       }),
       identity,
       workspaces,

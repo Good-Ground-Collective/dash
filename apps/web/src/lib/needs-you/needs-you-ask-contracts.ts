@@ -144,6 +144,12 @@ export const needsYouAskSchema = z.object({
     .uuid()
     .describe('The id of the `agent.question` message, which an answer names.'),
   openedAt: timestampSchema.describe('When the agent asked this question.'),
+  mayAnswer: z
+    .boolean()
+    .default(true)
+    .describe(
+      'Whether the viewer may answer it. `false` only for a permission ask of someone else’s agent and work. An absent value means they may.',
+    ),
 });
 
 export type NeedsYouAskArtifact = z.infer<typeof needsYouAskArtifactSchema>;

@@ -16,7 +16,7 @@
   }: {
     closed: QuestionClosedState;
     /** Who answered it in Dash, `null` when nobody is named. */
-    answeredBy: PersonName;
+    answeredBy: PersonName | null;
     viewerId: string | null;
     /** When a person answered it, `null` when none did. */
     answeredAt: string | null;

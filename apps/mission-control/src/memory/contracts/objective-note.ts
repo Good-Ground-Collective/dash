@@ -5,7 +5,6 @@ import {
 import { z } from 'zod';
 
 import { personNameSchema } from '#src/auth/contracts/person-name.ts';
-
 import { missionMemoryNoteSchema } from '#src/memory/contracts/mission-memory-note.ts';
 
 export const objectiveNotesParamsSchema = z.object({
