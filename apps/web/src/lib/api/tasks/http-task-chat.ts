@@ -37,6 +37,10 @@ export interface TaskChatReads {
     taskId: string;
     afterSeq: number;
   }): Promise<TranscriptEntry[]>;
+  /**
+   * The line numbered `seq` as it is stored now, or `null` when there is none.
+   */
+  line(props: { taskId: string; seq: number }): Promise<TranscriptEntry | null>;
   /** Where the image `imageId` of the chat is drawn from: Mission Control's owner route, which answers the signed-in owner and nobody else. */
   imageUrl(props: { taskId: string; imageId: string }): string;
 }
@@ -53,6 +57,18 @@ export interface TaskChatWrites {
     taskId: string;
     text: string;
     imageIds?: readonly string[];
+    sendNow?: boolean;
+  }): Promise<TranscriptEntry>;
+  /**
+   * Changes the owner's waiting line `seq` to say `text`, and with `sendNow` has the agent read it
+   * at once. Answers the stored line. Rejects with a `MissionControlError` when refused (409
+   * `TASK_MESSAGE_ALREADY_TAKEN` once the agent has fetched it), or a network error when it can't
+   * be reached.
+   */
+  edit(props: {
+    taskId: string;
+    seq: number;
+    text: string;
     sendNow?: boolean;
   }): Promise<TranscriptEntry>;
   /** Sends one image to Mission Control, named by the sha256 of its bytes, and answers the id a message names to attach it. Sending the same image again answers the same id. Rejects with a `MissionControlError` when refused (422 for a size or type it won't take, 503 without artifact storage), or a network error when it can't be reached. */
@@ -98,6 +114,35 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
       afterSeq = read.nextAfterSeq;
     }
     return entries;
+  }
+
+  async line(props: {
+    taskId: string;
+    seq: number;
+  }): Promise<TranscriptEntry | null> {
+    const read = await this.request({
+      path: `${HttpTaskChat.pathOf(props.taskId)}/transcript?afterSeq=${props.seq - 1}&limit=1`,
+      method: 'GET',
+      schema: transcriptPageSchema,
+    });
+    return read.entries.find(({ seq }) => seq === props.seq) ?? null;
+  }
+
+  edit(props: {
+    taskId: string;
+    seq: number;
+    text: string;
+    sendNow?: boolean;
+  }): Promise<TranscriptEntry> {
+    return this.request({
+      path: `${HttpTaskChat.pathOf(props.taskId)}/messages/${props.seq}`,
+      method: 'PATCH',
+      body: {
+        text: props.text,
+        ...(props.sendNow === true && { sendNow: true }),
+      },
+      schema: transcriptEntrySchema,
+    });
   }
 
   send(props: {
@@ -152,7 +197,7 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
 
   private async request<T>(props: {
     path: string;
-    method: 'GET' | 'POST';
+    method: 'GET' | 'POST' | 'PATCH';
     body?: object;
     schema: z.ZodType<T>;
   }): Promise<T> {

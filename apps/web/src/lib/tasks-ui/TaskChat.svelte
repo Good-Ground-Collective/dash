@@ -13,9 +13,11 @@
   import ChatQuestion from '#lib/tasks-ui/ChatQuestion.svelte';
   import ChatArtifactEntry from '#lib/tasks-ui/chat-artifacts/ChatArtifactEntry.svelte';
   import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
+  import { ChatLinesSvelte } from '#lib/tasks/chat/waiting/chat-lines.svelte.ts';
   import { ChatScrollPinSvelte } from '#lib/tasks/chat/chat-scroll-pin.svelte.ts';
   import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
+  import type { WaitingMessageChanges } from '#lib/tasks/chat/waiting/chat-waiting-messages.svelte.ts';
 
   /** A chat: its lines in order with what the agent published among them, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
   let {
@@ -68,6 +70,28 @@
     if (owned) chat.release();
   });
 
+  /**
+   * Who else wrote an owner line, or `null` for the reader's own.
+   */
+  function otherAuthor(entry: TranscriptEntry): string | null {
+    return entry.author && entry.author.userId !== viewerId
+      ? entry.author.name
+      : null;
+  }
+
+  /**
+   * Only its author can change a waiting message, and only while the chat takes messages.
+   */
+  function changesTo(entry: TranscriptEntry): WaitingMessageChanges | null {
+    if (ended || entry.role !== 'owner' || otherAuthor(entry) !== null) {
+      return null;
+    }
+    return {
+      sendNow: () => chat.sendWaitingNow(entry.seq),
+      save: (text, options) => chat.edit(entry.seq, text, options),
+    };
+  }
+
   function ownChat(): TaskChatSvelte {
     const browserChat = HttpTaskChat.inBrowser({ baseUrl: API_BASE_URL });
     return new TaskChatSvelte({
@@ -100,9 +124,10 @@
           text={item.entry.text}
           toolName={item.entry.toolName}
           imageUrls={item.entry.imageIds.map((id) => chat.imageUrl(id))}
-          author={item.entry.author && item.entry.author.userId !== viewerId
-            ? item.entry.author.name
-            : null}
+          author={otherAuthor(item.entry)}
+          waiting={ChatLinesSvelte.isWaiting(item.entry)}
+          changes={changesTo(item.entry)}
+          refusal={chat.refusalOf(item.entry.seq)}
         />
       {:else}
         <ChatArtifactEntry card={item.card} />

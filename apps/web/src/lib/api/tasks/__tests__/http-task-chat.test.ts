@@ -93,6 +93,41 @@ describe('HttpTaskChat.send', () => {
   });
 });
 
+describe('HttpTaskChat.edit', () => {
+  it.each([
+    { sendNow: true, body: { text: 'Hello', sendNow: true } },
+    { sendNow: undefined, body: { text: 'Hello' } },
+  ])('patches the line with $body', async (given) => {
+    const asked: unknown[] = [];
+    const client = new HttpTaskChat({
+      baseUrl: 'https://api.example.test',
+      fetch: async (input, init) => {
+        asked.push({
+          url: String(input),
+          method: init?.method,
+          body: JSON.parse(String(init?.body)),
+        });
+        return Response.json(ChatSamples.entry(3, 'owner'));
+      },
+    });
+
+    await client.edit({
+      taskId,
+      seq: 3,
+      text: 'Hello',
+      ...(given.sendNow !== undefined && { sendNow: given.sendNow }),
+    });
+
+    expect(asked).toEqual([
+      {
+        url: `https://api.example.test/api/tasks/${taskId}/messages/3`,
+        method: 'PATCH',
+        body: given.body,
+      },
+    ]);
+  });
+});
+
 const helloSha256 =
   '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
 

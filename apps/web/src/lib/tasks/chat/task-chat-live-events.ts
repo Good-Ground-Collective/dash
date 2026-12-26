@@ -7,6 +7,18 @@ const textDeltaSchema = z.object({
   text: z.string(),
 });
 
+const messageDeliveredSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  seqs: z.array(z.int()),
+});
+
+const messageEditedSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  seq: z.int(),
+});
+
 const transcriptUpdatedSchema = z.object({
   taskId: z.uuid(),
   threadId: z.uuid(),
@@ -24,4 +36,18 @@ export class TaskChatLiveEvents {
   static readonly TRANSCRIPT_UPDATED: LiveEventDefinition<
     z.infer<typeof transcriptUpdatedSchema>
   > = { name: 'task.transcript-updated', schema: transcriptUpdatedSchema };
+
+  /**
+   * The agent's session took these owner lines in, so they no longer wait.
+   */
+  static readonly MESSAGE_DELIVERED: LiveEventDefinition<
+    z.infer<typeof messageDeliveredSchema>
+  > = { name: 'task.message-delivered', schema: messageDeliveredSchema };
+
+  /**
+   * A waiting message was changed. It carries the line's number, never the text.
+   */
+  static readonly MESSAGE_EDITED: LiveEventDefinition<
+    z.infer<typeof messageEditedSchema>
+  > = { name: 'task.message-edited', schema: messageEditedSchema };
 }
