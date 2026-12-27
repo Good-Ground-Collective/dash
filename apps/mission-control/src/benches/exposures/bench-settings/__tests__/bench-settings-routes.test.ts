@@ -212,3 +212,17 @@ describe('PUT /api/benches/:benchId/settings access', () => {
     expect(served.configs.records.size).toBe(0);
   });
 });
+
+describe('PUT /api/benches/:benchId/personal', () => {
+  it('answers 400 to a flag that is not a boolean', async () => {
+    await served.keyFor(studioMac);
+
+    const response = await served.put({
+      url: '/api/benches/studio-mac/personal',
+      headers: { cookie: served.cookie },
+      body: { personal: 'yes' },
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+});

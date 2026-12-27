@@ -17,6 +17,7 @@ import type { BenchCommandRepository } from '#src/benches/repositories/bench-com
 import type { BenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
 import type { BenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
 import type { BenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
+import type { PersonalBenchRepository } from '#src/benches/repositories/personal-benches/personal-bench-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import { CallerCheckedBenchCommands } from '#src/benches/services/bench-commands/bench-commands.ts';
 import { StoredBenchConfigPulls } from '#src/benches/services/bench-config-pulls/bench-config-pulls.ts';
@@ -45,6 +46,7 @@ const benchesModulePropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   configRepository: z.custom<BenchConfigRepository>(),
   commandRepository: z.custom<BenchCommandRepository>(),
+  personalBenches: z.custom<PersonalBenchRepository>(),
   latestVersions: z
     .custom<LatestReleaseVersions>()
     .default(() => new CachedLatestReleaseVersions()),
@@ -75,6 +77,10 @@ const benchesModulePropsSchema = z.object({
  * only what it changes from them, so a change to the defaults reaches every bench that hasn't
  * overridden them. A bench's daemon pulls its `bench.config` from `GET /api/benches/:benchId/config`,
  * and any member of a bench's workspace reads and changes its settings at `/api/benches/settings`.
+ *
+ * Benches are shared by default: any member may queue work to them. The person who paired a bench
+ * may mark it Personal, so that it takes only their work, once no one else's work on it is
+ * unfinished.
  *
  * A bench paired with the harness update permission can be asked to update a harness. A member
  * asks at `/api/benches/:benchId/harness-updates`, which also shows each harness against its latest
@@ -125,6 +131,7 @@ export class BenchesModule implements HttpModule, WorkflowModule {
       settings: new RepositoryOwnedBenchSettings({
         repository: props.configRepository,
         principals: props.principals,
+        personalBenches: props.personalBenches,
       }),
     });
     const commandRoutes = new BenchCommandsRoutes({

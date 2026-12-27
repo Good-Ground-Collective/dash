@@ -5,7 +5,7 @@ import { ThreadNotFoundError } from '#src/tasks/errors.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 
 const storedThreadAccessPropsSchema = z.object({
-  threads: z.custom<Pick<ResearchThreadRepository, 'find' | 'setStatus'>>(),
+  threads: z.custom<Pick<ResearchThreadRepository, 'find'>>(),
 });
 
 export interface ThreadAccess {
@@ -14,15 +14,10 @@ export interface ThreadAccess {
     workspaceId: string;
     threadId: string;
   }): Promise<ResearchThread>;
-  /** Opens the thread again when it was closed as answered. */
-  reopen(props: { thread: ResearchThread; now: Date }): Promise<void>;
 }
 
 export class StoredThreadAccess implements ThreadAccess {
-  private readonly threads: Pick<
-    ResearchThreadRepository,
-    'find' | 'setStatus'
-  >;
+  private readonly threads: Pick<ResearchThreadRepository, 'find'>;
 
   constructor(props: z.input<typeof storedThreadAccessPropsSchema>) {
     this.threads = storedThreadAccessPropsSchema.parse(props).threads;
@@ -37,16 +32,5 @@ export class StoredThreadAccess implements ThreadAccess {
       throw new ThreadNotFoundError({ threadId: props.threadId });
     }
     return thread;
-  }
-
-  async reopen(props: { thread: ResearchThread; now: Date }): Promise<void> {
-    if (props.thread.status === 'answered') {
-      await this.threads.setStatus({
-        workspaceId: props.thread.workspaceId,
-        threadId: props.thread.id,
-        status: 'open',
-        now: props.now,
-      });
-    }
   }
 }

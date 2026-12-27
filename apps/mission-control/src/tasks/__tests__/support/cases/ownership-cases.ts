@@ -6,12 +6,67 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A task, its thread and its bench all belong to one workspace. */
 export class OwnershipCases {
   static define(world: () => TaskWorld): void {
     OwnershipCases.refusesAnotherWorkspacesBenchAndThread(world);
     OwnershipCases.allowsOwnBenchAndNoBench(world);
+    OwnershipCases.changesTheThreadOnlyWithItsTask(world);
+  }
+
+  private static changesTheThreadOnlyWithItsTask(world: () => TaskWorld): void {
+    const founding = { workspaceId: foundingWorkspaceId };
+
+    it('reopens an answered thread only when the task is stored', async () => {
+      const { id } = await world().threads.insert({
+        thread: TaskFixtures.thread(),
+        now: TaskFixtures.after(0),
+      });
+      const thread = { ...founding, threadId: id };
+      const answered = await world().threads.setStatus({
+        ...thread,
+        status: 'answered',
+        now: TaskFixtures.after(1),
+      });
+      await world().moveBench({
+        benchId: taskIds.graceBench,
+        workspaceId: taskIds.otherWorkspace,
+      });
+      const queuedAt = TaskFixtures.after(2);
+
+      await expect(
+        world().tasks.insert(
+          TaskFixtures.task(id, { benchId: taskIds.graceBench, queuedAt }),
+        ),
+      ).rejects.toThrow(TaskOwnershipError);
+      await expect(world().threads.find(thread)).resolves.toEqual(answered);
+
+      await world().tasks.insert(TaskFixtures.task(id, { queuedAt }));
+      await expect(world().threads.find(thread)).resolves.toMatchObject({
+        status: 'open',
+        updatedAt: queuedAt,
+        answeredAt: null,
+      });
+    });
+
+    it('starts no thread for a task it refuses', async () => {
+      await world().moveBench({
+        benchId: taskIds.graceBench,
+        workspaceId: taskIds.otherWorkspace,
+      });
+      const { workspaceId, ...thread } = TaskFixtures.thread();
+      const { threadId, ...task } = TaskFixtures.task('unused', {
+        benchId: taskIds.graceBench,
+      });
+
+      await expect(
+        world().tasks.insertInNewThread({ thread, task }),
+      ).rejects.toThrow(TaskOwnershipError);
+
+      await expect(world().threads.list(founding)).resolves.toEqual([]);
+    });
   }
 
   private static refusesAnotherWorkspacesBenchAndThread(

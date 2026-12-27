@@ -41,7 +41,8 @@ const taskThreadRoutesPropsSchema = z.object({
  * task one started works from any workspace and with none, so a person can always stop their own
  * work. Following up or retrying someone else's work after they left the workspace answers 409
  * `TASK_STARTER_LEFT`. Starting, following up and retrying run on a bench of the workspace, and any
- * other bench answers 404.
+ * other bench answers 404. A Personal bench that the thread's starter did not pair answers 409
+ * `TASK_BENCH_PERSONAL`.
  */
 export class TaskThreadRoutes {
   private readonly queue: TaskQueue;

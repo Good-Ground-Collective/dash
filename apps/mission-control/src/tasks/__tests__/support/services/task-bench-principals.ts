@@ -13,6 +13,8 @@ const taskBenchPrincipalsPropsSchema = z.object({
 export class TaskBenchPrincipals {
   /** The bench ids `find` was asked for, in order. */
   readonly lookups: string[] = [];
+  /** The bench ids their pairer marked Personal, which a test adds to as it runs. */
+  readonly markedPersonal = new Set<string>();
   private readonly unpaired: ReadonlySet<string>;
   private readonly elsewhere: ReadonlySet<string>;
 
@@ -50,6 +52,7 @@ export class TaskBenchPrincipals {
       scopes: this.unpaired.has(id)
         ? ['heartbeat:write']
         : ['heartbeat:write', 'bench:tasks'],
+      personal: this.markedPersonal.has(id),
       createdAt: '2026-03-01T09:00:00.000Z',
     }));
   }

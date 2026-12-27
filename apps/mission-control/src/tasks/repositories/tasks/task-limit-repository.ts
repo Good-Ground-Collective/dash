@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
@@ -15,9 +15,11 @@ const drizzleTaskLimitRepositoryPropsSchema = z.object({
 });
 
 /**
- * The tasks that ran past what their bench allows, whoever started them. A bench with no chosen limits is held to the defaults.
+ * The tasks that ran out of time, whoever started them: their lease lapsed, or they ran past what their bench allows. A bench with no chosen limits is held to the defaults.
  */
 export interface TaskLimitRepository {
+  /** The held tasks whose lease ran out before `now`. */
+  lapsed(now: Date): Promise<Task[]>;
   /** The held research tasks that started more than their bench's task time limit and one lease before `now`. */
   overTime(now: Date): Promise<Task[]>;
   /**
@@ -32,6 +34,20 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
 
   constructor(props: z.input<typeof drizzleTaskLimitRepositoryPropsSchema>) {
     this.database = drizzleTaskLimitRepositoryPropsSchema.parse(props).database;
+  }
+
+  async lapsed(now: Date): Promise<Task[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          inArray(taskTable.state, heldTaskStates),
+          lt(taskTable.leaseExpiresAt, now),
+        ),
+      )
+      .orderBy(asc(taskTable.leaseExpiresAt));
+    return rows.map((row) => TaskRows.task(row));
   }
 
   async overTime(now: Date): Promise<Task[]> {
