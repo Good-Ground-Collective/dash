@@ -6,6 +6,7 @@ import type { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-mem
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import type { InMemoryMissionObjectives } from '#src/tasks/__tests__/support/missions/in-memory-mission-objectives.ts';
 import { InMemoryMissionTasks } from '#src/tasks/__tests__/support/missions/in-memory-mission-tasks.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-run-control-routes/mission-run-control-routes.ts';
@@ -34,6 +35,7 @@ export class MissionModuleWiring {
     records: InMemoryBenchRecords;
     agents: AgentProfileLookup;
     changes: TaskChanges;
+    holdings: InMemoryMissionObjectives;
   }): HttpModule {
     const { accounts, world, agents } = props;
     const benches = new PrincipalOwnedTaskBenches({
@@ -64,6 +66,7 @@ export class MissionModuleWiring {
             visibleTo: () => foundingWorkspaceId,
           }),
         }),
+        holdings: props.holdings,
         routing: new AgentTaskRouting({ benches, agents }),
         capabilities: new ReportedBenchCapabilities({
           principals: accounts.repository,

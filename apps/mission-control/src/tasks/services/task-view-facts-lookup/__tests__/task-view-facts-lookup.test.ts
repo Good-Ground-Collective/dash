@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CapableBenches } from '#src/tasks/__tests__/support/benches/capable-benches.ts';
 import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
+import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
@@ -94,5 +95,32 @@ describe('CombinedTaskViewFactsLookup', () => {
     ]);
 
     expect(waitingIds).toEqual([]);
+  });
+});
+
+describe('CombinedTaskViewFactsLookup and a mission on the host', () => {
+  it('counts it as waiting until its bench reports it is a Mac', async () => {
+    const { benches, personal, waiting } = await LookupWorld.start();
+    const mission = {
+      ...personal,
+      kind: 'chat' as const,
+      mission: {
+        ...MissionFixtures.ASKED,
+        settings: {
+          ...MissionFixtures.ASKED.settings,
+          sandbox: 'host' as const,
+        },
+      },
+    };
+    benches.allowPersonal(deskBench);
+    benches.allowChat(deskBench);
+
+    benches.reportOs(deskBench, 'linux');
+    const onLinux = await waiting([mission]);
+    benches.reportOs(deskBench, 'darwin');
+    const onMac = await waiting([mission]);
+
+    expect(onLinux).toEqual(['personal-task']);
+    expect(onMac).toEqual([]);
   });
 });

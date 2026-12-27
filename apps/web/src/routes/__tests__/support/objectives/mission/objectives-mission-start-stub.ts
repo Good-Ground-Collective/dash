@@ -104,6 +104,13 @@ export class ObjectivesMissionStartStub {
             }
           : { id: 'github', status: 'pass', detail: null },
         { id: 'bench', status: 'pass', detail: null },
+        this.readiness === 'warning'
+          ? {
+              id: 'host',
+              status: 'warn',
+              detail: 'Marked for a Mac host: acme/app#7.',
+            }
+          : { id: 'host', status: 'pass', detail: null },
         {
           id: 'claude',
           status: this.readiness === 'warning' ? 'warn' : 'pass',

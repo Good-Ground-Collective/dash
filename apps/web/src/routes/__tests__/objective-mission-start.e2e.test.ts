@@ -187,6 +187,9 @@ test('a warning shows its reset time and leaves Start enabled', async () => {
   await expect(row).toContainText('Warning');
   await expect(row).toContainText(/resets \d{1,2}:\d{2}/u);
   await expect(row.getByRole('link')).toHaveCount(0);
+  await expect(sheet.locator('[data-check="host"]')).toContainText(
+    'Marked for a Mac host: acme/app#7.',
+  );
   await expect(start.submit()).toBeEnabled();
 });
 
@@ -262,7 +265,7 @@ for (const viewport of [
       const sheet = await start.open(epicPath);
       await expect(page.locator('html')).toHaveAttribute('data-mode', scheme);
       await sheet.getByText('Run settings').click();
-      await expect(sheet.locator('[data-check]')).toHaveCount(4);
+      await expect(sheet.locator('[data-check]')).toHaveCount(5);
 
       const box = await sheet.boundingBox();
       expect(box?.width).toBe(

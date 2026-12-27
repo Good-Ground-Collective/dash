@@ -10,7 +10,7 @@ const reportedBenchCapabilitiesPropsSchema = z.object({
 });
 
 export interface BenchCapabilities {
-  /** What the bench's daemon said in its latest `bench.info`. A bench that never reported, or reported without saying, can do none of them. `benchId` is the bench's service account id. */
+  /** What the bench's daemon said in its latest `bench.info`. A bench that never reported, or reported without saying, can do none of them, and has no known `os` unless it reported one. `benchId` is the bench's service account id. */
   of(props: { benchId: string }): Promise<ReportedCapabilities>;
 }
 
@@ -39,6 +39,7 @@ export class ReportedBenchCapabilities implements BenchCapabilities {
       chat: reported?.chat === true,
       agents: reported?.agents === true,
       personal: reported?.personal === true,
+      os: state?.info?.os?.name ?? null,
     };
   }
 }

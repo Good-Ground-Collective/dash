@@ -16,6 +16,7 @@ export class MissionFixtures {
       trustedLogins: ['octocat'],
       baseBranch: 'main',
       ticketsInFlight: 1,
+      sandbox: 'container',
     },
   };
 

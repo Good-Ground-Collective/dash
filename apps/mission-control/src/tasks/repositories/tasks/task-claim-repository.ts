@@ -47,7 +47,7 @@ export interface TaskClaimRepository {
    * bench's slots, and with `unavailable` when the task is not queued for that bench or another
    * claim took it, or is of another workspace than the bench. A chat is also `unavailable` when
    * `chat` is `false`, as is an agent task when `agents` is `false`, a task with no agent when
-   * `personal` is `false`, and a paused task with no unread owner message. A `resumable` chat holds
+   * `personal` is `false`, a mission that runs on the host when `os` is not a Mac's, and a paused task with no unread owner message. A `resumable` chat holds
    * no slot. Every claim chooses the Claude token for the run again: for an agent task from those
    * its owner lent the agent, where a token pinned on the task is the one chosen while it is
    * usable, and for a task with no agent from its owner's own. With none usable the claim is

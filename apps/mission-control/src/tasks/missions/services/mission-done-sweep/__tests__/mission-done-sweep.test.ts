@@ -131,6 +131,7 @@ class SyncedObjectives {
           trustedLogins: ['octocat'],
           baseBranch: 'main',
           ticketsInFlight: 1,
+          sandbox: 'container',
         },
       },
     });
