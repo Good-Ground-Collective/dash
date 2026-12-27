@@ -216,6 +216,29 @@ func runHelper(behaviour string) int {
 		return 1
 	case "wait-for-cancel":
 		return waitForCancel(stdin, out, taskID)
+	case "idle-revoked-then-idle":
+		return idleRevokedThenIdle(stdin, out, taskID)
+	case "done-after-cancel":
+		return doneAfterCancel(stdin, out, taskID)
+	case "done-on-release":
+		return doneOnRelease(stdin, out, taskID)
+	case "revoked-then-idle":
+		return revokedThenIdle(stdin, out, taskID)
+	case "held-then-idle":
+		return heldThenIdle(stdin, out, taskID)
+	case "claude-refused-then-idle":
+		return gaveUpThenIdle(out, taskID, `{"type":"result","outcome":"failed","failureCode":"claude_auth_failed","errors":["refused"],"durationMs":10}`)
+	case "cancelled-unasked-then-idle":
+		return gaveUpThenIdle(out, taskID, `{"type":"result","outcome":"cancelled","errors":[],"durationMs":10}`)
+	case "idle-line-then-wait":
+		return idleLineThenWait(stdin, out, taskID)
+	case "done-then-wait":
+		return doneThenWait(stdin, out, taskID)
+	case "leave-when-token-gone":
+		waitForTokenGone()
+		return 1
+	case "cancel-then-release":
+		return cancelThenRelease(stdin, out, taskID)
 	case "stubborn":
 		return stayWithGrandchild(out, taskID)
 	case "converse":

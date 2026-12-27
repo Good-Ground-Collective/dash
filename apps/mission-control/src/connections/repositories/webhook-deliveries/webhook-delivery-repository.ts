@@ -1,5 +1,5 @@
 import type { WebhookDelivery } from '@dash/integrations-core';
-import { and, asc, eq, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, lt } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { DispatchedDelivery } from '#src/connections/contracts/webhook-events.ts';
@@ -28,6 +28,10 @@ export interface WebhookDeliveryRepository {
     limit: number;
   }): Promise<DispatchedDelivery[]>;
   deleteReceivedBefore(props: { cutoff: Date }): Promise<number>;
+  /** The provider's most recently received delivery still kept, or null when none is. */
+  latest(props: {
+    provider: string;
+  }): Promise<{ event: string; receivedAt: Date } | null>;
 }
 
 export class DrizzleWebhookDeliveryRepository implements WebhookDeliveryRepository {
@@ -97,6 +101,21 @@ export class DrizzleWebhookDeliveryRepository implements WebhookDeliveryReposito
       )
       .orderBy(asc(webhookDeliveryTable.receivedAt))
       .limit(props.limit);
+  }
+
+  async latest(props: {
+    provider: string;
+  }): Promise<{ event: string; receivedAt: Date } | null> {
+    const [delivery] = await this.database.orm
+      .select({
+        event: webhookDeliveryTable.event,
+        receivedAt: webhookDeliveryTable.receivedAt,
+      })
+      .from(webhookDeliveryTable)
+      .where(eq(webhookDeliveryTable.provider, props.provider))
+      .orderBy(desc(webhookDeliveryTable.receivedAt))
+      .limit(1);
+    return delivery ?? null;
   }
 
   async deleteReceivedBefore(props: { cutoff: Date }): Promise<number> {

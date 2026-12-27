@@ -12,6 +12,10 @@ import (
 // outcome decides what the task's result says, from what the runner reported,
 // how the daemon stopped it and how it exited.
 func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
+	if result, decided := t.revokedResult(); decided {
+		return result
+	}
+
 	reported := t.result
 	switch {
 	case t.restriction.refused:

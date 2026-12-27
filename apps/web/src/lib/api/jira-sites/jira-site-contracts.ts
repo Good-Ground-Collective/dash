@@ -33,3 +33,18 @@ export const jiraTokenPageUrl =
 
 export type JiraSite = z.infer<typeof jiraSiteSchema>;
 export type JiraSiteList = z.infer<typeof jiraSiteListSchema>;
+
+/** `GET`, `POST` and rotate on `/api/jira/sites/:id/webhook`. The secret never reaches the page. */
+export const jiraSiteWebhookSchema = z.discriminatedUnion('registered', [
+  z.object({ registered: z.literal(false) }),
+  z.object({
+    registered: z.literal(true),
+    lastDeliveryAt: z.iso
+      .datetime({ offset: true })
+      .nullable()
+      .describe('When Jira last delivered, or null before its first delivery.'),
+    lastDeliveryEvent: z.string().nullable(),
+  }),
+]);
+
+export type JiraSiteWebhook = z.infer<typeof jiraSiteWebhookSchema>;

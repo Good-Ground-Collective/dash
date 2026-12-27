@@ -24,6 +24,10 @@ var ErrTaskNotClaimable = errors.New("Dash will not give this bench the task")
 // stale or the lease ran out. The runner is stopped and no result is sent.
 var ErrTaskLeaseLost = errors.New("this bench no longer holds the task")
 
+// ErrCredentialsRevoked means Dash revoked the credentials of the run, so it
+// hands out no more of them.
+var ErrCredentialsRevoked = errors.New("the credentials of this run were revoked")
+
 // ErrTasksNotPermitted means Dash accepts the bench's key but the bench was
 // paired without permission to run tasks.
 var ErrTasksNotPermitted = errors.New("this bench was not paired with permission to run tasks")
@@ -31,6 +35,7 @@ var ErrTasksNotPermitted = errors.New("this bench was not paired with permission
 const (
 	taskNotClaimableCode = "TASK_NOT_CLAIMABLE"
 	taskLeaseLostCode    = "TASK_LEASE_LOST"
+	revokedCode          = "CREDENTIALS_REVOKED"
 	taskAssignedKind     = "task.assigned"
 )
 
@@ -72,6 +77,9 @@ type TaskOffers struct {
 type TaskLease struct {
 	LeaseExpiresAt  time.Time `json:"leaseExpiresAt"`
 	CancelRequested bool      `json:"cancelRequested"`
+	// CredentialsRevoked says the run is to stop and use its credentials no
+	// more. A Dash that does not say means they stand.
+	CredentialsRevoked bool `json:"credentialsRevoked"`
 }
 
 // FetchTasks asks Dash which tasks the bench may claim, oldest first, and which
@@ -272,6 +280,8 @@ func (c *Client) taskExchange(ctx context.Context, exchange exchangeRequest) (ta
 			return taskAnswer{}, ErrTaskNotClaimable
 		case taskLeaseLostCode:
 			return taskAnswer{}, ErrTaskLeaseLost
+		case revokedCode:
+			return taskAnswer{}, ErrCredentialsRevoked
 		}
 	}
 	return taskAnswer{}, &StatusError{Path: target.Path, Status: response.StatusCode, Code: refusal.Code}

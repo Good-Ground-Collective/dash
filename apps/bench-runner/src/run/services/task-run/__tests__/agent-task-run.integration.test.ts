@@ -28,7 +28,13 @@ afterEach(() => {
 });
 
 describe('AgentTaskRun stopping', () => {
-  it('cancels on a cancel line with exit 3', async () => {
+  it.each([
+    ['the owner cancelled', cancelText],
+    [
+      'the credentials were revoked',
+      '{"type":"cancel","reason":"credentials_revoked"}',
+    ],
+  ])('cancels with exit 3 when %s', async (_name, line) => {
     const { harness } = TaskHarness.create([
       { yield: fixtures.init({}) },
       { hang: true },
@@ -37,7 +43,7 @@ describe('AgentTaskRun stopping', () => {
     const done = harness.run();
     await harness.untilLines(2);
 
-    harness.send(cancelText);
+    harness.send(line);
 
     expect(await done).toBe(3);
     expect(harness.stdoutLines.at(-1)).toBe(

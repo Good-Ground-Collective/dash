@@ -156,6 +156,16 @@ export class JiraSiteRefusedError extends Error {
   }
 }
 
+/**
+ * Fastify answers with `statusCode` and `code`. Atlassian refused the site's stored email and
+ * token, or Dash can no longer read them, while changing its webhook.
+ */
+export class JiraCredentialsRejectedError extends Error {
+  override name = 'JiraCredentialsRejectedError';
+  readonly statusCode = 422;
+  readonly code = 'JIRA_CREDENTIALS_REJECTED';
+}
+
 /** Fastify answers with `statusCode` and `code`. Atlassian gave no usable answer, so the credentials are neither accepted nor refused. */
 export class JiraSiteUnavailableError extends Error {
   override name = 'JiraSiteUnavailableError';

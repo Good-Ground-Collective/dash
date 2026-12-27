@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 
 import { JiraFollowsStub } from '#support/jira/jira-follows-stub.ts';
+import { JiraWebhooksStub } from '#support/jira/jira-webhooks-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
 
 const siteBodySchema = z.object({
@@ -28,23 +29,31 @@ interface JiraSitesAnswer {
 const sitesPath = '/api/jira/sites';
 const sitePathPattern = /^\/api\/jira\/sites\/(?<id>[\w-]+)$/u;
 const sentPath = '/__stub/jira-sites';
+const webhookChangesPath = '/__stub/jira-webhooks';
+const webhookDeliverPath = '/__stub/jira-webhooks/deliver';
 
 /**
  * Mission Control's `/api/jira/sites` for the e2e tests, in memory. A token containing
  * `revoked` is refused as rejected credentials, `nosite` as no such site, `nojira` as an
  * account with no Jira access, and `down` as Atlassian not answering. Any other token is
  * kept for the site named, on a synthetic account. The sites' follows and searches are answered by `JiraFollowsStub`. `GET /__stub/jira-sites` lists the tokens
- * browsers sent, so a test can prove what reached Mission Control.
+ * browsers sent, so a test can prove what reached Mission Control. The sites' webhooks are
+ * `JiraWebhooksStub`: `GET /__stub/jira-webhooks` lists the changes asked for, and
+ * `POST /__stub/jira-webhooks/deliver` delivers to the registered ones.
  */
 export class JiraSitesStub {
   private held: HeldSite[] = [];
   private posts: string[] = [];
   private readonly follows = new JiraFollowsStub();
+  private readonly webhooks = new JiraWebhooksStub();
+  private readonly tokens = new Map<string, string>();
 
   reset(): void {
     this.held = [];
     this.posts = [];
     this.follows.reset();
+    this.webhooks.reset();
+    this.tokens.clear();
   }
 
   /** Answers the request when `url` is one of the stub's, and says whether it did. */
@@ -81,8 +90,22 @@ export class JiraSitesStub {
     if (props.pathname === sentPath) {
       return { status: 200, body: { tokens: this.posts } };
     }
+    if (props.pathname === webhookChangesPath) {
+      return { status: 200, body: { changes: this.webhooks.changes } };
+    }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
+    }
+    if (props.pathname === webhookDeliverPath) {
+      this.webhooks.deliver();
+      return { status: 200, body: {} };
+    }
+    if (JiraWebhooksStub.handles(props.pathname)) {
+      const id = props.pathname.split('/')[4] ?? '';
+      return this.webhooks.reply({
+        ...props,
+        token: this.tokens.get(id) ?? null,
+      });
     }
     if (props.method === 'POST') {
       return this.add(props.body);
@@ -138,6 +161,7 @@ export class JiraSitesStub {
       connectedAt: now,
     };
     this.held.push(added);
+    this.tokens.set(added.id, token);
     return { status: 201, body: JiraSitesStub.shown(added) };
   }
 
@@ -146,7 +170,10 @@ export class JiraSitesStub {
     return (
       pathname === sitesPath ||
       sitePathPattern.test(pathname) ||
-      pathname === sentPath
+      JiraWebhooksStub.handles(pathname) ||
+      pathname === sentPath ||
+      pathname === webhookChangesPath ||
+      pathname === webhookDeliverPath
     );
   }
 

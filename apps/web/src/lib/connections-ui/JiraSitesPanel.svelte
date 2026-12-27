@@ -22,7 +22,16 @@
 
   const management = getConnectionManagement();
 
-  let sites = $state<JiraSite[] | null>(null);
+  let {
+    sites = $bindable(null),
+    unlisted = $bindable(false),
+  }: {
+    /** The sites listed, for the panels beside this one; null until they are read. */
+    sites?: JiraSite[] | null;
+    /** Whether listing them failed. */
+    unlisted?: boolean;
+  } = $props();
+
   let site = $state('');
   let email = $state('');
   let token = $state('');
@@ -69,6 +78,7 @@
       } else if (outcome.kind === 'problem') {
         problem = outcome.message;
       }
+      unlisted = outcome.kind !== 'sites';
     });
   });
 </script>

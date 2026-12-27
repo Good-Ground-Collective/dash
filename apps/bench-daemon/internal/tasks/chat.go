@@ -13,42 +13,80 @@ import (
 func (t *taskRun) isChat() bool { return t.assigned.Kind == chatKind }
 
 // leavesIdle says whether the runner left a chat that can be resumed: it went
-// idle on its own, with no result and no stop from the daemon or the owner.
+// idle on its own, with no result, no stop from the daemon or the owner and its
+// credentials still standing.
 func (t *taskRun) leavesIdle() bool {
-	return t.isChat() && t.idle != nil && t.result == nil && !t.stopping
+	return t.isChat() && t.idle != nil && t.result == nil && !t.stopping && !t.credentialsRevoked
 }
 
 // keepsFolder says whether the task's folder outlives runTask. A research
-// task's never does. Before its runner starts, a chat's does unless Dash has
-// accepted a terminal result for it, since a chat whose lease lapsed or whose
-// result never arrived can be offered again. Once the runner has started, it
-// does while the chat waits to be resumed and while the daemon stops, and is
-// removed once the task has ended or its runner is stopped or cancelled. A
-// resumable chat is released when Dash stops listing it as open, or else by its
+// task's never does. A chat's, and so a mission's, is removed only once Dash
+// has accepted a result that ends the chat for good. Every other way a life can
+// end leaves a chat Dash may offer again, whose folder holds its unpushed work:
+// it went idle, its lease lapsed, its result never arrived, the daemon is
+// stopping, or Dash resumes it despite the result, as endsChat says. A kept
+// folder is released when Dash stops listing the chat as open, or else by its
 // expiry.
-func (t *taskRun) keepsFolder() bool {
-	switch {
-	case !t.isChat():
-		return false
-	case !t.started:
-		return !t.delivered
+func (t *taskRun) keepsFolder() bool { return t.isChat() && !t.ended }
+
+// endsChat says whether a result Dash accepted ends the chat for good. When
+// Dash revoked a chat's credentials, which the bench may not have heard, it
+// resumes a chat whose bench only reports that it could not go on: with the
+// revocation itself, refused credentials, a Claude token that was refused, or a
+// cancel its owner did not ask for.
+func (t *taskRun) endsChat(result standards.TaskResultV1Payload) bool {
+	if result.Outcome == standards.TaskResultV1PayloadOutcomeCancelled {
+		return t.ownerCancelled
 	}
-	return t.suspended || t.shutDown
+	if result.Failure == nil {
+		return true
+	}
+	switch result.Failure.Code {
+	case codeCredentialsRevoked, codeCredentials, codeClaudeAuth:
+		return false
+	}
+	return true
+}
+
+// keepForResume records a chat's session and totals, as its result carries
+// them, as resumable. It is written before the result is reported, so that the
+// entry is whole whether or not Dash takes the result. A stopping daemon leaves
+// the entry to its next start.
+func (t *taskRun) keepForResume(ctx context.Context, result standards.TaskResultV1Payload) {
+	if !t.isChat() || t.shutDown {
+		return
+	}
+	if result.SessionID != nil {
+		t.sessionID = *result.SessionID
+	}
+	if result.CostUsd != nil {
+		t.costUSD = *result.CostUsd
+	}
+	if result.NumTurns != nil {
+		t.turns = *result.NumTurns
+	}
+	t.remember(ctx, sessionResumable)
 }
 
 // suspend ends a chat's runner life: the session is written to the ledger and
 // only then reported resumable, because Dash refuses everything the bench says
-// of the chat after that. The life's cost replaces the chat's, which the Agent
-// SDK keeps cumulative across resume, and its turns add to the chat's.
+// of the chat after that.
 func (t *taskRun) suspend(ctx context.Context) {
+	t.addIdleLife()
+	t.suspended = true
+	t.remember(ctx, sessionResumable)
+	t.reportState(ctx, stateResumable)
+}
+
+// addIdleLife takes the session and totals of the life the idle line ends. The
+// life's cost replaces the chat's, which the Agent SDK keeps cumulative across
+// resume, and its turns add to the chat's.
+func (t *taskRun) addIdleLife() {
 	t.sessionID = cmp.Or(t.idle.SessionID, t.sessionID)
 	if t.idle.CostUSD != nil {
 		t.costUSD = *t.idle.CostUSD
 	}
 	t.turns += t.idle.turns()
-	t.suspended = true
-	t.remember(ctx, sessionResumable)
-	t.reportState(ctx, stateResumable)
 }
 
 // totalLives makes the payload's cost and turns those of the whole chat: the

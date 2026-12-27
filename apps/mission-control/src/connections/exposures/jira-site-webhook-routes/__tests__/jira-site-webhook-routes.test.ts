@@ -203,7 +203,7 @@ describe('jira site webhook refusals by Atlassian', () => {
     {
       failure: new SiteCredentialsRejectedError(where),
       status: 422,
-      code: 'JIRA_SITE_REFUSED',
+      code: 'JIRA_CREDENTIALS_REJECTED',
     },
     {
       failure: new SiteUnavailableError(where),

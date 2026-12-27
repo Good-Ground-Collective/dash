@@ -172,5 +172,29 @@ describe.skipIf(databaseUrl === null)(
       ).resolves.toBe(1);
       expect(await Deliveries.stored()).toMatchObject([{ deliveryId: 'd-2' }]);
     });
+
+    it('finds the provider’s newest delivery, and none for a provider without one', async () => {
+      const deliveries = Deliveries.repository();
+      for (const [provider, deliveryId, event, minutes] of [
+        ['github', 'd-1', 'issues', 10],
+        ['github', 'd-2', 'pull_request', 5],
+        ['jira', 'd-3', 'jira:issue_updated', 1],
+      ] as const) {
+        await deliveries.record({
+          provider,
+          delivery: { ...opened, deliveryId, event },
+          dispatchPending: false,
+        });
+        await Deliveries.receivedAt(deliveryId, Deliveries.minutesAgo(minutes));
+      }
+
+      await expect(deliveries.latest({ provider: 'github' })).resolves.toEqual({
+        event: 'pull_request',
+        receivedAt: Deliveries.minutesAgo(5),
+      });
+      await expect(
+        deliveries.latest({ provider: 'gitlab' }),
+      ).resolves.toBeNull();
+    });
   },
 );

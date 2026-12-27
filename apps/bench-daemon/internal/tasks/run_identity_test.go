@@ -374,9 +374,11 @@ func TestSupervisorFetchesCredentialsBeforeItPreparesTheWorkspace(t *testing.T) 
 	}
 }
 
-func TestSupervisorReleasesAResumedChatsFolderWhenItCannotFetchCredentials(t *testing.T) {
+func TestSupervisorKeepsAResumedChatsFolderWhenItCannotFetchCredentialsUntilDashStopsListingIt(t *testing.T) {
 	b := newBench(t, "idle-exit")
 	b.server.HideOpenChats(true)
+	busy := &tasks.Busy{}
+	b.supervisor.Busy = busy
 	chat := b.server.QueuePersonalTask("Hello?", "chat", personalCredentials())
 	b.start()
 	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
@@ -391,6 +393,13 @@ func TestSupervisorReleasesAResumedChatsFolderWhenItCannotFetchCredentials(t *te
 	if got.Failure == nil || got.Failure.Code != "credentials_unavailable" {
 		t.Errorf("result = %q %+v, want failed credentials_unavailable", got.Outcome, got.Failure)
 	}
+	waitFor(t, "the run to have ended", func() bool { return busy.Running() == 0 })
+	if kept, err := b.workspaces.Sessions(t.Context()); err != nil || len(kept) != 1 || kept[0].State != "resumable" {
+		t.Fatalf("Sessions() = %+v, %v; want the chat kept as resumable", kept, err)
+	}
+
+	b.server.HideOpenChats(false)
+
 	waitFor(t, "the folder to be released", func() bool { return b.workspaces.wasReleased(chat) })
 	chats, err := b.workspaces.Sessions(t.Context())
 	if err != nil || len(chats) != 0 {
