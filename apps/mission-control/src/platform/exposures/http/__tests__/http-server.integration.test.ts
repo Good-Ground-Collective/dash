@@ -141,6 +141,8 @@ describe('the write routes main.ts serves', () => {
       'PUT /api/agents/:reporterName/presence': 'machine',
       'POST /integrations/github/webhooks': 'machine',
       'POST /integrations/jira/webhooks/:hookId': 'machine',
+      'POST /api/jira/sites/:id/webhook': 'browser',
+      'POST /api/jira/sites/:id/webhook/rotate': 'browser',
       'PUT /api/people/me/presence': 'browser',
       'POST /api/needs-you/:id/answer': 'browser',
       'POST /api/people/me/time-zone': 'browser',

@@ -172,7 +172,54 @@ export class JiraSiteUnavailableError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. Adding or removing a site is limited so a stolen session can't use Dash to test guessed tokens. */
+/**
+ * Fastify answers with `statusCode` and `code`. The person's Atlassian account may not administer
+ * the site, so it can't manage its webhooks.
+ */
+export class JiraWebhookAdminRequiredError extends Error {
+  override name = 'JiraWebhookAdminRequiredError';
+  readonly statusCode = 403;
+  readonly code = 'JIRA_ADMIN_REQUIRED';
+
+  constructor(props: { site: string; cause: unknown }) {
+    super(
+      `Only a Jira admin can manage webhooks on ${props.site}. Ask one to register it from their own account.`,
+      { cause: props.cause },
+    );
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. There is no webhook to rotate yet. */
+export class JiraWebhookNotRegisteredError extends Error {
+  override name = 'JiraWebhookNotRegisteredError';
+  readonly statusCode = 409;
+  readonly code = 'JIRA_WEBHOOK_NOT_REGISTERED';
+
+  constructor(props: { site: string }) {
+    super(`${props.site} has no webhook registered. Register it first.`);
+  }
+}
+
+/**
+ * Fastify answers with `statusCode` and `code`. The workspace is already registering or
+ * rotating the same site's webhook.
+ */
+export class JiraWebhookBusyError extends Error {
+  override name = 'JiraWebhookBusyError';
+  readonly statusCode = 409;
+  readonly code = 'JIRA_WEBHOOK_BUSY';
+
+  constructor(props: { site: string }) {
+    super(
+      `The webhook for ${props.site} is already being changed. Try again in a moment.`,
+    );
+  }
+}
+
+/**
+ * Fastify answers with `statusCode` and `code`. Adding or removing a site is limited so a stolen
+ * session can't use Dash to test guessed tokens, and changing its webhook counts too.
+ */
 export class JiraSiteRateLimitedError extends Error {
   override name = 'JiraSiteRateLimitedError';
   readonly statusCode = 429;

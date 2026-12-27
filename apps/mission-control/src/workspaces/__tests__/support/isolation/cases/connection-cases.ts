@@ -12,22 +12,7 @@ export class ConnectionCases {
         list: true,
         call: () => ({ url: '/api/github/guests' }),
       },
-      {
-        route: 'GET /api/jira/sites',
-        list: true,
-        call: () => ({ url: '/api/jira/sites' }),
-      },
-      {
-        route: 'GET /api/jira/sites/:id/follows',
-        call: (t) => ({ url: `/api/jira/sites/${t.id(24)}/follows` }),
-      },
-      {
-        route: 'GET /api/jira/sites/:id/follow-search',
-        arrange: (stage) => ConnectionArrangements.jiraSite(stage),
-        call: (t) => ({
-          url: `/api/jira/sites/${t.id(24)}/follow-search?q=abc`,
-        }),
-      },
+      ...ConnectionCases.jiraReads(),
       {
         route: 'GET /api/connections/:id/github-project-follows',
         call: (t) => ({
@@ -69,7 +54,34 @@ export class ConnectionCases {
     return [
       ...ConnectionCases.guests(),
       ...ConnectionCases.follows(),
+      ...ConnectionCases.webhooks(),
       ...ConnectionCases.settings(),
+    ];
+  }
+
+  private static jiraReads(): RouteCase[] {
+    return [
+      {
+        route: 'GET /api/jira/sites',
+        list: true,
+        call: () => ({ url: '/api/jira/sites' }),
+      },
+      {
+        route: 'GET /api/jira/sites/:id/webhook',
+        ownEmpty: 'a webhook state names nothing of its site',
+        call: (t) => ({ url: `/api/jira/sites/${t.id(24)}/webhook` }),
+      },
+      {
+        route: 'GET /api/jira/sites/:id/follows',
+        call: (t) => ({ url: `/api/jira/sites/${t.id(24)}/follows` }),
+      },
+      {
+        route: 'GET /api/jira/sites/:id/follow-search',
+        arrange: (stage) => ConnectionArrangements.jiraSite(stage),
+        call: (t) => ({
+          url: `/api/jira/sites/${t.id(24)}/follow-search?q=abc`,
+        }),
+      },
     ];
   }
 
@@ -134,6 +146,21 @@ export class ConnectionCases {
             token: `ATATT3${'x'.repeat(180)}`,
           },
         }),
+      },
+    ];
+  }
+
+  private static webhooks(): RouteCase[] {
+    return [
+      {
+        route: 'POST /api/jira/sites/:id/webhook',
+        arrange: (stage) => ConnectionArrangements.newJiraWebhook(stage),
+        call: (t) => ({ url: `/api/jira/sites/${t.id(24)}/webhook` }),
+      },
+      {
+        route: 'POST /api/jira/sites/:id/webhook/rotate',
+        arrange: (stage) => ConnectionArrangements.jiraWebhook(stage),
+        call: (t) => ({ url: `/api/jira/sites/${t.id(24)}/webhook/rotate` }),
       },
     ];
   }

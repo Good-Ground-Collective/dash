@@ -29,6 +29,7 @@ import {
   InMemoryJiraFollowRepository,
   RecordingJiraFollowListener,
 } from '#src/connections/__tests__/support/jira-follow-support.ts';
+import { FakeSiteWebhookAdministration } from '#src/connections/__tests__/support/jira-webhooks/fake-site-webhook-administration.ts';
 import { InMemoryJiraSiteWebhookRepository } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
 import {
   InMemoryConnectionRepository,
@@ -152,6 +153,7 @@ export class ConnectionsHarness {
     webhooks: this.jiraWebhookRows,
     cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
   });
+  readonly webhookAdministration = new FakeSiteWebhookAdministration();
   readonly jiraFollowRows = new InMemoryJiraFollowRepository();
   readonly followableWorkSearch = new FakeFollowableWorkSearch();
   readonly followListener = new RecordingJiraFollowListener();
@@ -192,6 +194,7 @@ export class ConnectionsHarness {
                 new FakeJiraIntegration({
                   inspector: this.siteCredentialInspector,
                   finder: this.followableWorkSearch,
+                  administration: this.webhookAdministration,
                 }),
               ],
       }),

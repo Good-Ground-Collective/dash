@@ -28,6 +28,7 @@ import type {
   PullRequestReviewWriter,
 } from '#src/contracts/pull-request-review/pull-request-review.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
+import type { SiteWebhookAdministration } from '#src/contracts/site-webhooks/site-webhook-admin.ts';
 import type { SiteWebhooks } from '#src/contracts/site-webhooks/site-webhooks.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
 import type { TaskTracker } from '#src/contracts/task-tracker.ts';
@@ -108,6 +109,12 @@ export const siteCredentialCapability = new Capability<SiteCredentialInspector>(
 export const siteWebhooksCapability = new Capability<SiteWebhooks>({
   name: 'site-webhooks',
 });
+
+/** Registering and rotating a webhook on one of the provider's sites, as an administrator of it. */
+export const siteWebhookAdministrationCapability =
+  new Capability<SiteWebhookAdministration>({
+    name: 'site-webhook-administration',
+  });
 
 /** Listing the Projects an installation of the provider's app can read, for a person to follow, for `owned` connections. */
 export const followableProjectsCapability = new Capability<FollowableProjects>({

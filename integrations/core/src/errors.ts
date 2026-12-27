@@ -128,6 +128,20 @@ export class SiteAccessDeniedError extends Error {
   }
 }
 
+/**
+ * The credentials are valid, but the account may not administer the provider's product on that
+ * site.
+ */
+export class JiraAdminRequiredError extends Error {
+  override name = 'JiraAdminRequiredError';
+
+  constructor(props: { provider: string; site: string }) {
+    super(
+      `The account is not a ${props.provider} administrator on ${props.site}`,
+    );
+  }
+}
+
 /** The site gave no usable answer, such as a timeout or a server error, so the credentials are neither accepted nor refused. */
 export class SiteUnavailableError extends Error {
   override name = 'SiteUnavailableError';

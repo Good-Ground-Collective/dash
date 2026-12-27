@@ -30,13 +30,7 @@ export class ConnectionArrangements {
 
   /** Seals the seeded Jira token as the vault does, and answers the search. */
   static async jiraSite(stage: CaseStage): Promise<void> {
-    const connectionId = stage.side.id(24);
-    const sealed = new AesGcmTokenCipher({
-      secret: stage.config.jiraTokenSecret ?? '',
-    }).seal({ plaintext: 'jira-token', context: `${connectionId}:jira` });
-    await stage.run(
-      `update connection_jira_credential set sealed_token = '${sealed}' where connection_id = '${connectionId}'`,
-    );
+    await ConnectionArrangements.jiraToken(stage);
     stage.answering(
       GithubAnswers.at(/\/rest\/api\/3\/search\/jql$/, {
         issues: [
@@ -53,6 +47,27 @@ export class ConnectionArrangements {
         ],
         isLast: true,
       }),
+    );
+  }
+
+  /** Answers Jira's admin API for a site's first registration. */
+  static async newJiraWebhook(stage: CaseStage): Promise<void> {
+    await ConnectionArrangements.jiraToken(stage);
+    stage.answering(
+      GithubAnswers.at(/\/rest\/webhooks\/1\.0\/webhook$/, {
+        self: 'https://jira.invalid/rest/webhooks/1.0/webhook/7',
+      }),
+    );
+  }
+
+  /** Stores a registered webhook for the seeded site, and answers its replacement. */
+  static async jiraWebhook(stage: CaseStage): Promise<void> {
+    await ConnectionArrangements.jiraToken(stage);
+    await stage.run(
+      `insert into jira_site_webhook (id, workspace_id, site, sealed_secret, jira_webhook_id) values ('${stage.side.id(28)}', '${stage.side.workspaceId}', '${stage.side.marker}', 'sealed', '7')`,
+    );
+    stage.answering(
+      GithubAnswers.at(/\/rest\/webhooks\/1\.0\/webhook\/7$/, {}),
     );
   }
 
@@ -79,6 +94,17 @@ export class ConnectionArrangements {
         accountId: 'shared-account',
         displayName: 'Shared',
       }),
+    );
+  }
+
+  /** Seals the seeded Jira token as the vault does. */
+  private static async jiraToken(stage: CaseStage): Promise<void> {
+    const connectionId = stage.side.id(24);
+    const sealed = new AesGcmTokenCipher({
+      secret: stage.config.jiraTokenSecret ?? '',
+    }).seal({ plaintext: 'jira-token', context: `${connectionId}:jira` });
+    await stage.run(
+      `update connection_jira_credential set sealed_token = '${sealed}' where connection_id = '${connectionId}'`,
     );
   }
 }

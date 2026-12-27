@@ -29,6 +29,17 @@ describe('ConnectPaths', () => {
     );
   });
 
+  it('places a site webhook beside the callback, keeping the proxy path prefix', () => {
+    const paths = new ConnectPaths({
+      provider: 'jira',
+      baseUrl: 'https://dash.doublel.studio/mc',
+    });
+
+    expect(paths.siteWebhookUrl('hook-1')).toBe(
+      'https://dash.doublel.studio/mc/integrations/jira/webhooks/hook-1',
+    );
+  });
+
   it.each([
     { provider: 'github', baseUrl: 'not a url' },
     { provider: 'github', baseUrl: 'ftp://api.example.com' },
