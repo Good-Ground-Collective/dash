@@ -60,6 +60,8 @@ type fakeTask struct {
 	// session the latest applied update named.
 	revoked   bool
 	sessionID *string
+	// stopRequested says the owner stopped the mission.
+	stopRequested bool
 
 	kind            string
 	claims          int
@@ -211,10 +213,12 @@ func (s *Server) RequestTaskCancel(taskID string) {
 // update answer then carries credentialsRevoked, the lease is extended no more
 // and the run-credentials route answers 409 CREDENTIALS_REVOKED.
 //
-// A chat or mission so marked that reports failed with credentials_revoked,
-// reports itself resumable or lets its lease lapse is made resumable with its
-// session and no claim, and a mission is queued again at once. An owner's
-// cancel wins over that, and a done result still ends the task.
+// A chat or mission so marked that only reports that it could not go on (failed
+// with credentials_revoked, credentials_unavailable or claude_auth_failed, or
+// cancelled), reports itself resumable or lets its lease lapse is made resumable
+// with its session and no claim, and a mission is queued again at once. An
+// owner's cancel or stop wins over that, and every other result still ends the
+// task.
 func (s *Server) RevokeTaskCredentials(taskID string) {
 	s.tasks.mu.Lock()
 	defer s.tasks.mu.Unlock()
@@ -230,7 +234,7 @@ func (t *fakeTask) makeResumable(sessionID *string) {
 	t.resumeSessionID = cmp.Or(sessionID, t.sessionID, t.resumeSessionID)
 	t.revoked, t.claimID = false, ""
 	switch {
-	case t.cancelRequested:
+	case t.cancelRequested || t.stopRequested:
 		t.state = taskCancelled
 	case t.mission != nil || t.chat.hasPending():
 		t.state = taskQueued
@@ -582,7 +586,7 @@ func (s *Server) handleTaskResult(w http.ResponseWriter, r *http.Request) {
 	case taskFinished:
 		w.WriteHeader(http.StatusNoContent)
 	case taskClaimed:
-		if task.revoked && task.kind == "chat" && revokedFailure(message.Payload) {
+		if task.revoked && task.kind == "chat" && gaveUp(message.Payload) {
 			task.makeResumable(message.Payload.SessionID)
 		} else {
 			task.state = taskFinished
@@ -594,6 +598,12 @@ func (s *Server) handleTaskResult(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func revokedFailure(result standards.TaskResultV1Payload) bool {
-	return result.Failure != nil && result.Failure.Code == "credentials_revoked"
+// gaveUp says whether the result of a marked chat only says that its bench could
+// not go on.
+func gaveUp(result standards.TaskResultV1Payload) bool {
+	if result.Outcome != standards.TaskResultV1PayloadOutcomeFailed {
+		return result.Outcome == standards.TaskResultV1PayloadOutcomeCancelled
+	}
+	return result.Failure != nil && slices.Contains(
+		[]string{"credentials_revoked", "credentials_unavailable", "claude_auth_failed"}, result.Failure.Code)
 }

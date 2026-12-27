@@ -24,6 +24,13 @@ type hookedLink struct {
 	beforeUpdate      func(standards.TaskUpdateV1)
 	// loseReply says the next result Dash takes is answered as a failed call.
 	loseReply bool
+	// renewal runs what is armed before a lease renewal reaches Dash.
+	renewal stepHook
+}
+
+func (l *hookedLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error) {
+	_ = l.renewal.run(ctx)
+	return l.Link.RenewTaskLease(ctx, taskID, claimID)
 }
 
 func (l *hookedLink) RunCredentials(ctx context.Context, taskID, claimID string) (dash.RunCredentials, error) {
@@ -289,8 +296,8 @@ func TestSupervisorResumesARevokedChatOnItsBench(t *testing.T) {
 			b.lived(taskID, 2)
 			waitFor(t, "the resumed chat to be resumable", func() bool { return b.server.IsResumable(taskID) })
 			got, ok := b.entry(taskID)
-			if !ok || got.Dir != first.Dir || got.SessionID != "session-1" || got.CostUSD != 0.75 || got.Turns != 5 {
-				t.Errorf("entry after the resume = %+v, %v; want the folder of %+v, session-1, 0.75 and 5 turns", got, ok, first)
+			if !ok || got.Dir != first.Dir || got.SessionID != "session-1" || got.CostUSD != 0.75 || got.Turns != 2 {
+				t.Errorf("entry after the resume = %+v, %v; want the folder of %+v, session-1, 0.75 and 2 turns", got, ok, first)
 			}
 			b.wantWork(first.Dir)
 		})
@@ -301,6 +308,7 @@ func TestSupervisorKeepsARevokedChatsFolderWhenTheLeaseIsLostWhileItStops(t *tes
 	b := newKeptBench(t)
 	b.runner.behaviour = "cancel-then-release"
 	b.supervisor.CancelGrace = time.Hour
+	ended := b.runs()
 	chat := b.server.QueueChat("Are you there?")
 	b.start()
 	b.waitForState("running")
@@ -314,11 +322,10 @@ func TestSupervisorKeepsARevokedChatsFolderWhenTheLeaseIsLostWhileItStops(t *tes
 	waitFor(t, "the lost lease to be heard", func() bool { return b.link.renewed() >= renewed+3 })
 	b.release(chat)
 
-	b.said("stopped, nothing reported")
-	waitFor(t, "the entry to be resumable", func() bool {
-		entry, ok := b.entry(chat)
-		return ok && entry.State == "resumable"
-	})
+	ended()
+	if entry, ok := b.entry(chat); !ok || entry.State != "resumable" {
+		t.Errorf("entry = %+v, %v; want it kept as resumable", entry, ok)
+	}
 	b.wantWork(first.Dir)
 	if results := b.server.TaskResults(); len(results) != 0 {
 		t.Errorf("reported %d results after the lease was lost, want 0", len(results))
@@ -368,6 +375,7 @@ func TestSupervisorKeepsTheResultOfARunnerThatHadFinishedWhenTheCredentialsAreRe
 			if !tc.delivered {
 				b.link.resultFailures = 5
 			}
+			ended := b.runs()
 			chat := b.server.QueueChat("Are you there?")
 			b.start()
 			b.waitForState("waiting-on-you")
@@ -378,7 +386,7 @@ func TestSupervisorKeepsTheResultOfARunnerThatHadFinishedWhenTheCredentialsAreRe
 			if !tc.delivered {
 				b.said("could not report the result")
 				b.server.ExpireTaskLease(chat)
-				waitFor(t, "the chat to be resumable", func() bool { return b.server.IsResumable(chat) })
+				ended()
 				got, ok := b.entry(chat)
 				if _, err := os.Stat(first.Dir); err != nil || !ok || got.State != "resumable" {
 					t.Errorf("entry = %+v, %v and folder %v; want both kept as resumable", got, ok, err)

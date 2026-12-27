@@ -29,6 +29,7 @@ const (
 	codeNoClone       = "no_clone"
 	codeChatStateLost = "chat_state_lost"
 	codeCredentials   = "credentials_unavailable"
+	codeClaudeAuth    = "claude_auth_failed"
 	outcomeDone       = "done"
 	outcomeCancelled  = "cancelled"
 	outcomeTimedOut   = "timed_out"
@@ -85,10 +86,10 @@ type taskRun struct {
 	idle      *idleLine
 	suspended bool
 
-	// started says this claim's runner was started, and delivered that Dash
-	// accepted a terminal result for the claim.
-	started   bool
-	delivered bool
+	// started says this claim's runner was started, and ended that Dash accepted
+	// a result that ends the task for good.
+	started bool
+	ended   bool
 
 	// waitingOnPermission says the runner waits on a permission prompt, so the
 	// chat's silence limit is stopped.
@@ -111,10 +112,10 @@ type unsentUpdate struct {
 // runTask runs one claimed task to its end and reports it, unless the lease was
 // lost or the daemon is stopping, when it reports nothing. A chat whose runner
 // leaves idle does not end: it is reported resumable and keeps its folder, and
-// runTask returns, which gives the slot back. A chat that stops before its
-// runner starts, with no result Dash accepted, keeps its folder too, recorded
-// as resumable, because Dash may offer it again. So does a chat whose
-// credentials were revoked, whether or not Dash accepted its result.
+// runTask returns, which gives the slot back. Any other chat that Dash may
+// offer again, as keepsFolder says, keeps its folder too, recorded as
+// resumable. A daemon that stops while the runner lives leaves that record to
+// its next start.
 func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssignedV1) {
 	run := &taskRun{supervisor: s, assigned: assigned.Payload, startedAt: s.now()}
 	s.say("task %s: claimed", run.assigned.TaskID)
@@ -147,7 +148,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 				if err := s.Workspaces.Release(context.WithoutCancel(ctx), run.assigned.TaskID); err != nil {
 					s.say("task %s: %v", run.assigned.TaskID, err)
 				}
-			case !run.started && !run.awaitsResume():
+			case !run.started:
 				run.remember(ctx, sessionResumable)
 			}
 		}()
@@ -156,9 +157,6 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	run.streamed = run.secrets.Stream()
 	run.leaseLost = run.leaseLost || errors.Is(prepared.err, dash.ErrTaskLeaseLost)
 	run.credentialsRevoked = run.credentialsRevoked || errors.Is(prepared.err, dash.ErrCredentialsRevoked)
-	if run.awaitsResume() {
-		run.remember(ctx, sessionResumable)
-	}
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped before the runner started, nothing reported", run.assigned.TaskID)
 		return
@@ -168,6 +166,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 	if run.credentialsRevoked {
+		run.remember(ctx, sessionResumable)
 		run.fail(ctx, codeCredentialsRevoked, messageCredentialsRevoked)
 		return
 	}
@@ -227,8 +226,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}
-	run.folder.release()
-	run.noteRefusedRefresh()
+	run.closeRunFolder()
 	run.adoptRefreshedMasking()
 	runner.stderr.secrets = run.secrets
 	run.relay.finish(ctx)
@@ -236,7 +234,11 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		s.say("task %s: mask what the run left in the mailbox: %v", run.assigned.TaskID, err)
 	}
 
-	if run.awaitsResume() && run.result == nil && run.idle != nil {
+	if run.leavesIdle() {
+		run.suspend(ctx)
+		return
+	}
+	if run.result == nil && run.idle != nil {
 		run.addIdleLife()
 	}
 	result := run.outcome(runner)
@@ -244,10 +246,6 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped, nothing reported", run.assigned.TaskID)
-		return
-	}
-	if run.leavesIdle() {
-		run.suspend(ctx)
 		return
 	}
 	run.report(ctx, result)

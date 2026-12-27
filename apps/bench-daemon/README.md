@@ -751,9 +751,21 @@ token file at once, asks the runner to stop, kills the runner's process group if
 it has not stopped after the grace, and reports the task failed with
 `credentials_revoked`. A revocation heard while the task is being prepared ends
 it the same way, and no runner starts. An owner's cancel wins over a
-revocation, and a runner that had already finished keeps its result. A chat or
-mission stopped this way keeps its folder, session and totals on the bench, so
-it carries on when Mission Control offers it again.
+revocation, and a runner that had already finished keeps its result.
+
+A research task's folder, a worktree or an empty scratch folder, is removed when
+the task ends. A chat's or mission's folder holds work that may not be pushed,
+so it is removed only once Dash has accepted a result that ends the chat.
+Otherwise the folder stays, recorded with its session and totals, and the chat
+carries on in it when Mission Control offers it again. That covers a chat that
+went idle, a lost lease, a result that could not be delivered and a stopping
+daemon. It also covers results that Mission Control answers with a resume when
+it has revoked the chat's credentials, whether or not the bench heard of it:
+`credentials_revoked`, `credentials_unavailable`, `claude_auth_failed` and a
+cancellation the owner did not ask for. A kept folder is removed once Dash no
+longer lists its chat as open, or after seven days without a resume. The bench
+leaves a task it is offered alone while an earlier life of that task is still
+running on it.
 
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger

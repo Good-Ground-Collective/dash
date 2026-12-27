@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"crypto/rand"
 	"testing"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
@@ -41,5 +42,21 @@ func TestOutcomeOfARunWhoseCredentialsWereRevoked(t *testing.T) {
 				t.Errorf("outcome() = %q %q, want %q %q", got.Outcome, code, tc.want, tc.wantCode)
 			}
 		})
+	}
+}
+
+func TestClosingTheRunFolderPicksUpARevocationOnlyARefreshHeardOf(t *testing.T) {
+	folder, err := newRunFolder(t.TempDir(), "task-1", rand.Reader)
+	if err != nil {
+		t.Fatalf("newRunFolder() failed: %v", err)
+	}
+	refused := make(chan struct{})
+	close(refused)
+	run := taskRun{folder: &folderKeeper{supervisor: &Supervisor{}, identity: runIdentity{folder: folder}, revoked: refused}}
+
+	run.closeRunFolder()
+
+	if !run.credentialsRevoked {
+		t.Error("closeRunFolder() left the credentials standing, want them revoked")
 	}
 }

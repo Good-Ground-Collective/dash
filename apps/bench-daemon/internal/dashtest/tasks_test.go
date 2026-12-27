@@ -321,6 +321,9 @@ func TestServerResumesAChatWhoseCredentialsWereRevoked(t *testing.T) {
 		}
 	}
 	lapse := func(_ *testing.T, server *dashtest.Server, _ *dash.Client, id, _ string) { server.ExpireTaskLease(id) }
+	failed := func(code string) *standards.TaskResultV1PayloadFailure {
+		return &standards.TaskResultV1PayloadFailure{Code: code, Message: "could not go on"}
+	}
 	chat := func(server *dashtest.Server) string { return server.QueueChat("hello?") }
 	mission := func(server *dashtest.Server) string {
 		return server.QueueMission("run", standards.TaskAssignedV1PayloadMission{
@@ -332,6 +335,7 @@ func TestServerResumesAChatWhoseCredentialsWereRevoked(t *testing.T) {
 		name      string
 		queue     func(*dashtest.Server) string
 		cancel    bool
+		stop      bool
 		end       func(*testing.T, *dashtest.Server, *dash.Client, string, string)
 		resumable bool
 		queued    bool
@@ -343,6 +347,11 @@ func TestServerResumesAChatWhoseCredentialsWereRevoked(t *testing.T) {
 		{name: "a chat whose lease lapsed", queue: chat, end: lapse, resumable: true},
 		{name: "a mission reported revoked", queue: mission, end: result(standards.TaskResultV1PayloadOutcomeFailed, revoked), queued: true, named: true},
 		{name: "a mission whose lease lapsed", queue: mission, end: lapse, queued: true},
+		{name: "a chat refused the run's credentials", queue: chat, end: result(standards.TaskResultV1PayloadOutcomeFailed, failed("credentials_unavailable")), resumable: true, named: true},
+		{name: "a chat whose Claude token was refused", queue: chat, end: result(standards.TaskResultV1PayloadOutcomeFailed, failed("claude_auth_failed")), resumable: true, named: true},
+		{name: "a chat reported cancelled with no cancel asked", queue: chat, end: result(standards.TaskResultV1PayloadOutcomeCancelled, nil), resumable: true, named: true},
+		{name: "a chat that failed for another reason", queue: chat, end: result(standards.TaskResultV1PayloadOutcomeFailed, failed("runner_error"))},
+		{name: "a mission the owner stopped", queue: mission, stop: true, end: result(standards.TaskResultV1PayloadOutcomeCancelled, nil)},
 		{name: "a chat the owner cancelled", queue: chat, cancel: true, end: result(standards.TaskResultV1PayloadOutcomeFailed, revoked)},
 		{name: "a chat that had finished", queue: chat, end: result(standards.TaskResultV1PayloadOutcomeDone, nil)},
 	}
@@ -355,6 +364,9 @@ func TestServerResumesAChatWhoseCredentialsWereRevoked(t *testing.T) {
 			server.RevokeTaskCredentials(id)
 			if tc.cancel {
 				server.RequestTaskCancel(id)
+			}
+			if tc.stop {
+				server.ControlChat(id, dash.ControlStop)
 			}
 
 			tc.end(t, server, client, id, claim)

@@ -45,7 +45,7 @@ func revokedThenIdle(stdin *bufio.Reader, out, taskID string) int {
 	if !awaitCancel(stdin, out, taskID) {
 		return 2
 	}
-	line(`{"type":"result","outcome":"cancelled","sessionId":"session-1","errors":[],"costUsd":0.5,"numTurns":3,"durationMs":10}`)
+	line(`{"type":"result","outcome":"cancelled","sessionId":"session-1","errors":[],"durationMs":10}`)
 	return 3
 }
 
@@ -85,6 +85,37 @@ func cancelThenRelease(stdin *bufio.Reader, out, taskID string) int {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+// heldThenIdle is cancelThenRelease in its first life, and goes idle at once
+// in every later one.
+func heldThenIdle(stdin *bufio.Reader, out, taskID string) int {
+	if !firstLife(out, taskID) {
+		line(`{"type":"idle","sessionId":"session-1"}`)
+		return 0
+	}
+	return cancelThenRelease(stdin, out, taskID)
+}
+
+// gaveUpThenIdle reports result in its first life, once the test has released
+// it, though nobody asked it to stop. It goes idle at once in every later one.
+func gaveUpThenIdle(out, taskID, result string) int {
+	if !firstLife(out, taskID) {
+		line(`{"type":"idle","sessionId":"session-1"}`)
+		return 0
+	}
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	waitForRelease(out, taskID)
+	line(result)
+	return 1
+}
+
+// firstLife leaves the marker of this runner life of the task, and says whether
+// it is the first.
+func firstLife(out, taskID string) bool {
+	life := countLives(out, taskID) + 1
+	keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+	return life == 1
 }
 
 func waitForTokenGone() {

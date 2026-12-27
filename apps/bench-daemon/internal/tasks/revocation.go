@@ -1,8 +1,6 @@
 package tasks
 
 import (
-	"context"
-
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -45,6 +43,14 @@ func (t *taskRun) noteCredentialsRevoked() {
 	t.folder.revoke()
 }
 
+// closeRunFolder stops the refreshing of the token and removes the run's
+// folder, once the runner has ended, and then picks up a revocation that only a
+// refresh heard of.
+func (t *taskRun) closeRunFolder() {
+	t.folder.release()
+	t.noteRefusedRefresh()
+}
+
 // noteRefusedRefresh picks up a revocation that only a refresh of the token
 // heard of, when the runner ended before the loop reading it got to it.
 func (t *taskRun) noteRefusedRefresh() {
@@ -69,32 +75,6 @@ func (t *taskRun) revokedResult() (standards.TaskResultV1Payload, bool) {
 		Code:    codeCredentialsRevoked,
 		Message: messageCredentialsRevoked,
 	}), true
-}
-
-// awaitsResume says whether the task is a chat that Dash resumes, unless it
-// takes a finished result of it first: its credentials were revoked and its
-// owner did not cancel it.
-func (t *taskRun) awaitsResume() bool {
-	return t.isChat() && t.credentialsRevoked && !t.ownerCancelled
-}
-
-// keepForResume records a chat that awaits its resume as resumable, with the
-// session and totals its result carries. It is written before the result is
-// reported, because Dash may offer the chat again as soon as it has it.
-func (t *taskRun) keepForResume(ctx context.Context, result standards.TaskResultV1Payload) {
-	if !t.awaitsResume() {
-		return
-	}
-	if result.SessionID != nil {
-		t.sessionID = *result.SessionID
-	}
-	if result.CostUsd != nil {
-		t.costUSD = *result.CostUsd
-	}
-	if result.NumTurns != nil {
-		t.turns = *result.NumTurns
-	}
-	t.remember(ctx, sessionResumable)
 }
 
 // revoke stops refreshing the token for good and removes the token file, and
