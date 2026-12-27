@@ -85,7 +85,6 @@ export class ConnectedHttpModules {
     return new ObjectivesModule({
       identity: sources.auth.identity,
       workspaces: sources.workspaces.workspaces,
-      authorization: sources.workspaces.authorization,
       reader: sources.objectiveRecords,
       writer: new DrizzleObjectiveRecordWriter({
         database: sources.database,

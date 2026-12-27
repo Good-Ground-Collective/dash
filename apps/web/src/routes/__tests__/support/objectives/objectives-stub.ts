@@ -8,11 +8,8 @@ import { ObjectivesOrphansStub } from './objectives-orphans-stub.ts';
 import type {
   StubObjective,
   StubOverlay,
-  TaskRestager,
 } from '#support/objectives/stub-objective-types.ts';
-import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
-import { StatusStagesStub } from '#support/objectives/status-stages/status-stages-stub.ts';
-import { FieldMappingStub } from '#support/objectives/field-mapping/field-mapping-stub.ts';
+import { TrackerMappingsStub } from '#support/objectives/tracker-mappings/tracker-mappings-stub.ts';
 import { ObjectivesSyncStub } from '#support/objectives/sync/objectives-sync-stub.ts';
 import { ObjectivesDetailItems } from './detail/objectives-detail-items.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
@@ -43,8 +40,7 @@ interface StubJson {
  * tab, and `overview-truncated` is that initiative after a read that hit a cap,
  * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`,
  * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
- * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500,
- * `FieldMappingStub` serves the priority and due date mapping, and
+ * `TrackerMappingsStub` serves the mappings of each organization and space, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone
  * set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
@@ -63,8 +59,7 @@ export class ObjectivesStub {
   private readonly orphans = new ObjectivesOrphansStub();
   private readonly agentWork = new ObjectivesAgentWorkStub();
   private readonly filter = new ObjectivesFilterStub();
-  private readonly statusStages: StatusStagesStub;
-  private readonly fieldMapping: FieldMappingStub;
+  private readonly mappings: TrackerMappingsStub;
   private readonly sync = new ObjectivesSyncStub();
 
   constructor(props: {
@@ -73,8 +68,7 @@ export class ObjectivesStub {
   }) {
     this.githubConnected = props.githubConnected;
     this.publish = props.publish;
-    this.statusStages = new StatusStagesStub({ publish: props.publish });
-    this.fieldMapping = new FieldMappingStub({ publish: props.publish });
+    this.mappings = new TrackerMappingsStub({ publish: props.publish });
   }
 
   reset(): void {
@@ -84,8 +78,7 @@ export class ObjectivesStub {
     this.orphans.reset();
     this.agentWork.reset();
     this.filter.reset();
-    this.statusStages.reset();
-    this.fieldMapping.reset();
+    this.mappings.reset();
     this.sync.reset();
   }
 
@@ -143,16 +136,13 @@ export class ObjectivesStub {
       return { status: 503, body: { code: 'UNAVAILABLE' } };
     }
 
-    if (StatusStagesStub.handles(url.pathname)) {
-      return this.statusStages.answer({
+    if (TrackerMappingsStub.handles(url.pathname)) {
+      return this.mappings.answer({
         method: props.method,
-        url,
+        pathname: url.pathname,
         body: props.body,
-        sources: StatusStagesStub.sources(this.current()),
+        scenario: this.current(),
       });
-    }
-    if (FieldMappingStub.handles(url.pathname)) {
-      return this.fieldMapping.answer({ ...props, scenario: this.current() });
     }
     if (ObjectivesSyncStub.handles(url.pathname)) {
       return this.sync.start(url.pathname);
@@ -179,8 +169,7 @@ export class ObjectivesStub {
     return (
       ObjectivesDetailItems.answer(props.url) ??
       this.orphans.hook(props.url) ??
-      this.statusStages.hook(props.url) ??
-      this.fieldMapping.hook(props.url) ??
+      this.mappings.hook(props.url) ??
       this.sync.hook({ url: props.url, publish: this.publish }) ??
       this.agentWork.answer({ ...props, publish: this.publish })
     );
@@ -206,22 +195,18 @@ export class ObjectivesStub {
     const items = ScenarioObjectivesItems.of(scenario);
     const shown = (wire: { status: string }) => statuses.includes(wire.status);
     const initiatives = items
-      .map((item) => {
-        const restage = this.statusStages.restagerOf(item);
-        return {
-          ...this.wire(item, restage),
-          tasks: ObjectivesItems.tasks(item, restage),
-          standalone:
-            item.provider === 'jira' && (item.epics ?? []).length === 0,
-          epics: (item.epics ?? [])
-            .map((epic) => ({
-              ...this.wire(epic, restage),
-              tasks: ObjectivesItems.tasks(epic, restage),
-              dueAfterInitiative: epic.dueAfterInitiative ?? false,
-            }))
-            .filter(shown),
-        };
-      })
+      .map((item) => ({
+        ...this.wire(item),
+        tasks: ObjectivesItems.tasks(item),
+        standalone: item.provider === 'jira' && (item.epics ?? []).length === 0,
+        epics: (item.epics ?? [])
+          .map((epic) => ({
+            ...this.wire(epic),
+            tasks: ObjectivesItems.tasks(epic),
+            dueAfterInitiative: epic.dueAfterInitiative ?? false,
+          }))
+          .filter(shown),
+      }))
       .filter(shown);
     return {
       connections:
@@ -314,15 +299,11 @@ export class ObjectivesStub {
     return { status: 200, body: { id, ...saved } };
   }
 
-  private wire(item: StubObjective, restage: TaskRestager) {
-    return StatusStagesRestaging.restaged({
+  private wire(item: StubObjective) {
+    return ObjectivesItems.wire({
       item,
-      restage,
-      wired: ObjectivesItems.wire({
-        item,
-        overlay: this.overlays.get(item.id),
-        claimed: this.claimed.has(item.id),
-      }),
+      overlay: this.overlays.get(item.id),
+      claimed: this.claimed.has(item.id),
     });
   }
 

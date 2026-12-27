@@ -22,7 +22,6 @@ import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/o
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-import { RoleBasedWorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /** The real reader, except that the scheduled reconcile finds nothing due, so only a connect starts reads even when a quarter hour passes mid-test. */
 class NothingDueRecordReader extends DrizzleObjectiveRecordReader {
@@ -153,10 +152,6 @@ export class DbosConnectFixture {
       ...ObjectivesModule.storedIn({ database }),
       identity,
       workspaces,
-      authorization: new RoleBasedWorkspaceAuthorization({
-        identity,
-        workspaces,
-      }),
       reader: new NothingDueRecordReader({ database }),
       writer: store.writer,
       overlays: store.overlays,

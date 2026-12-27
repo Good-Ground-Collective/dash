@@ -61,7 +61,7 @@ export const baseStubProjects: {
   { name: 'objectives-filter', port: 4367 },
   { name: 'objectives-jira', port: 4368 },
   { name: 'objectives-collapse', port: 4371 },
-  { name: 'status-mapping', port: 4381 },
+  { name: 'tracker-mappings', port: 4381 },
   { name: 'settings-phone', port: 4366 },
   { name: 'workspace-settings', port: 4558 },
   { name: 'connection-controls', port: 4559 },

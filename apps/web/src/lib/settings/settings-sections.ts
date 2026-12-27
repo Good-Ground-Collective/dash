@@ -71,10 +71,6 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     ],
   },
   {
-    label: 'Objectives',
-    sections: [{ label: 'Status mapping', href: '/settings/status-mapping' }],
-  },
-  {
     label: 'Agents',
     sections: [
       { label: 'Agents', href: '/settings/agents' },

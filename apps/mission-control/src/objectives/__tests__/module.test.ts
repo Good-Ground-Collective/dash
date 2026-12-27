@@ -89,30 +89,6 @@ describe('a member who connected nothing', () => {
       `${foundingWorkspaceId}/PVT_billing`,
     ]);
   });
-
-  it('reads the workspace’s status stages and may not change them', async () => {
-    const harness = await Served.synced();
-    const app = await harness.start();
-    const headers = ObjectivesHarness.cookie(linusId);
-
-    const read = await app.inject({
-      url: '/objectives/status-stages',
-      headers,
-    });
-    const changed = await app.inject({
-      method: 'PUT',
-      url: '/objectives/status-stages',
-      headers,
-      payload: {
-        connectionId: ownedId,
-        scopeNodeId: 'PVT_launch',
-        statusName: 'Ready for Refinement',
-        stage: 'review',
-      },
-    });
-
-    expect([read.statusCode, changed.statusCode]).toEqual([200, 403]);
-  });
 });
 
 describe('a member of another workspace', () => {
@@ -139,8 +115,7 @@ describe('a person who left the workspace their session is in', () => {
     expect([
       await Requests.get(harness, '/objectives', adaId),
       await Requests.get(harness, '/objectives/orphans', adaId),
-      await Requests.get(harness, '/objectives/status-stages', adaId),
-    ]).toEqual([409, 409, 409]);
+    ]).toEqual([409, 409]);
   });
 
   it('can neither edit an overlay nor list or resolve an orphan', async () => {

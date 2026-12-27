@@ -78,17 +78,6 @@ export class ObjectiveSyncCooldownError extends Error {
   }
 }
 
-/** The workspace holds no such status to move. */
-export class StatusStageNotFoundError extends Error {
-  override name = 'StatusStageNotFoundError';
-  readonly statusCode = 404;
-  readonly code = 'STATUS_NOT_FOUND';
-
-  constructor(props: { statusName: string }) {
-    super(`No status ${props.statusName} in this workspace’s connections`);
-  }
-}
-
 /** Dash keeps a priority, due date or manual progress only while the tracker has none of its own. */
 export class TrackerOwnsFieldError extends Error {
   override name = 'TrackerOwnsFieldError';
@@ -245,19 +234,5 @@ export class FieldMappingProjectUnreadableError extends Error {
       'A followed Project can’t be read. Stop following it or restore access to it.',
       { cause: props.cause },
     );
-  }
-}
-
-/**
- * The connection is not the signed-in person's, the scope is none of its organizations or spaces,
- * or Dash has never seen that value: one answer for all, so ids can't be probed.
- */
-export class FieldMappingNotFoundError extends Error {
-  override name = 'FieldMappingNotFoundError';
-  readonly statusCode = 404;
-  readonly code = 'FIELD_MAPPING_NOT_FOUND';
-
-  constructor(props: { scope: string }) {
-    super(`No such mapping under ${props.scope} in your connections`);
   }
 }

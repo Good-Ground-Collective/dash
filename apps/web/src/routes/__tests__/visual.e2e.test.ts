@@ -16,8 +16,8 @@ import { ScreenShot } from './support/visual/screen-shot.ts';
 import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts';
 import { screens } from './support/visual/screens/visual-screens.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
-import { StatusMappingCapture } from '#support/visual/status-mapping/status-mapping-capture.ts';
 import { TaskWaitingCapture } from '#support/visual/tasks/task-waiting-capture.ts';
+import { TrackerMappingsCapture } from '#support/visual/integrations/tracker-mappings-capture.ts';
 import { InviteCapture } from './support/workspaces/invite-capture.ts';
 import { WorkspaceMenuCapture } from './support/workspaces/workspace-menu-capture.ts';
 
@@ -246,7 +246,7 @@ for (const theme of themes) {
       await MissionChatCapture.capture(capture);
       await QuestionStudioCapture.capture(capture);
       await SidebarStartCapture.capture({ ...capture, theme, mode });
-      await StatusMappingCapture.capture(capture);
+      await TrackerMappingsCapture.capture(capture);
       await WorkspaceMenuCapture.capture({ ...capture, theme, mode });
     });
 

@@ -3,6 +3,7 @@
   import GithubMark from '#lib/connections-ui/GithubMark.svelte';
   import GithubWebhooksPanel from '#lib/connections-ui/webhooks/GithubWebhooksPanel.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
+  import MappingsPanel from '#lib/tracker-mappings-ui/MappingsPanel.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -16,3 +17,5 @@
 
 <GithubConnectionsPanel github={data.github} />
 <GithubWebhooksPanel state={data.webhook} />
+
+<MappingsPanel provider="github" />

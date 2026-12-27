@@ -36,7 +36,6 @@ import {
   type ObjectiveDependencyCycles,
   StoredObjectiveDependencyCycles,
 } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
-import { FieldMappingRoutes } from '#src/objectives/exposures/field-mapping-routes/field-mapping-routes.ts';
 import { ObjectiveSyncRoutes } from '#src/objectives/exposures/objective-sync-routes/objective-sync-routes.ts';
 import {
   DrizzleObjectiveSyncStateReader,
@@ -54,7 +53,6 @@ import {
   TrackerMappingRoutes,
   type TrackerMappingStores,
 } from '#src/objectives/exposures/tracker-mapping-routes/tracker-mapping-routes.ts';
-import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
 import { ObjectivesSettingsRoutes } from '#src/objectives/exposures/objectives-settings-routes/objectives-settings-routes.ts';
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import {
@@ -94,13 +92,9 @@ import {
   DrizzleAgentQuestionTickets,
 } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
-import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const objectivesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
-  authorization: z
-    .custom<WorkspaceAuthorization>()
-    .describe('Who may change the stages chosen for statuses.'),
   workspaces: z
     .custom<Pick<WorkspaceRepository, 'membership'>>()
     .describe('Who belongs to each workspace.'),
@@ -159,11 +153,8 @@ const objectivesModulePropsSchema = z.object({
  * beside them, a read after each webhook that reports a changed ticket, and `GET /objectives` and
  * `GET /objectives/:id` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`,
  * `GET /objectives/:id/detail`, `GET /objectives/:id/attention`, the resolve route for orphaned
- * overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and
- * `GET`/`PUT`/`DELETE /objectives/status-stages`, which lists no status, `GET`/`PUT`/
- * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
- * and Jira space, `GET /objectives/field-mapping/fields` for the fields a tracker offers to
- * map, the workspace's mappings under `/objectives/mappings`, and
+ * overlays, `GET`/`PUT /objectives/settings` for the filter the person last chose, the
+ * workspace's stage, priority and due date mappings under `/objectives/mappings`, and
  * `POST /objectives/:id/sync`, which reads an objective's connection now.
  */
 export class ObjectivesModule
@@ -218,8 +209,6 @@ export class ObjectivesModule
         settings: props.settings,
         identity: props.identity,
       }),
-      new StatusStageRoutes(props),
-      FieldMappingRoutes.on(props),
       TrackerMappingRoutes.on({ ...props, applier }),
       ObjectiveAttentionRoutes.on(props),
       ObjectiveSyncRoutes.on({ ...props, workflows: this.workflows }),
