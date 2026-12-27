@@ -1,12 +1,10 @@
+import {
+  type WorkItemStage,
+  workItemStageSchema,
+} from '@dash/integrations-core';
+
 /** The Dash stages a mapping places tracker values in, furthest along last. */
-export const trackerMappingStages = [
-  'todo',
-  'doing',
-  'review',
-  'verification',
-  'done',
-  'wont_do',
-] as const;
+export const trackerMappingStages = workItemStageSchema.options;
 
 /** Where a placed value is read from: a GitHub label or Project Status, or a Jira status. */
 export const trackerValueSources = [
@@ -19,7 +17,7 @@ export const trackerValueKinds = [...trackerValueSources, 'priority'] as const;
 
 export const trackerMappingProviders = ['github', 'jira'] as const;
 
-export type TrackerMappingStage = (typeof trackerMappingStages)[number];
+export type TrackerMappingStage = WorkItemStage;
 export type TrackerValueSource = (typeof trackerValueSources)[number];
 export type TrackerValueKind = (typeof trackerValueKinds)[number];
 export type TrackerMappingProvider = (typeof trackerMappingProviders)[number];

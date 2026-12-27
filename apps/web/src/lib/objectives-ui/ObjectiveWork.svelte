@@ -163,6 +163,11 @@
     background: var(--warn);
   }
 
+  .mark.verification {
+    border-color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 50%, var(--surface));
+  }
+
   .mark.doing {
     background: var(--ink-muted);
   }

@@ -6,9 +6,9 @@ import { externalRecordSchema } from '#src/contracts/external-record.ts';
 export const workItemStateSchema = z.enum(['open', 'closed']);
 
 export const workItemStageSchema = z
-  .enum(['todo', 'doing', 'review', 'done', 'wont_do'])
+  .enum(['todo', 'doing', 'review', 'verification', 'done', 'wont_do'])
   .describe(
-    'Where the work stands in Dash’s five stages. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.',
+    'Where the work stands in Dash’s six stages. `verification` is work awaiting QA or release, which counts as done in progress but is still open. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.',
   );
 
 export const prioritySchema = z.enum(['P1', 'P2', 'P3']);
