@@ -42,6 +42,7 @@ export class RevocationBench {
     const capabilities = new CapableBenches();
     capabilities.allowChat(taskIds.deskBench);
     capabilities.allowPersonal(taskIds.deskBench);
+    capabilities.allowAgents(taskIds.deskBench);
     this.queue = new LeasedBenchTaskQueue({
       tasks: store.tasks,
       slots: new StoredBenchSlots({ repository: store.benchSlots }),

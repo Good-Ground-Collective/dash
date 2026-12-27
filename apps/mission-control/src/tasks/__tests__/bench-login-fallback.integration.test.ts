@@ -22,6 +22,26 @@ beforeEach(async () => {
   }
 });
 
+const kindsOfWork = [
+  ['a task with no agent', false],
+  ['an agent’s task', true],
+] as const;
+
+/** Work with no agent, or for an agent, and the Claude token each person brings to it. */
+class Work {
+  static agentId(agent: boolean): Promise<string | null> {
+    return agent ? world.store.claudeTokens.addAgent() : Promise.resolve(null);
+  }
+
+  /** A token of the person's own, lent to the agent when there is one. */
+  static token(agentId: string | null, ownerUserId: string): Promise<string> {
+    const { claudeTokens } = world.store;
+    return agentId === null
+      ? claudeTokens.hold({ ownerUserId })
+      : claudeTokens.lend({ agentId, ownerUserId });
+  }
+}
+
 /** What the desk bench is offered. */
 class DeskOffers {
   static async taskIds(): Promise<string[]> {
@@ -33,30 +53,34 @@ class DeskOffers {
 describe.skipIf(withoutDatabase)(
   'no work reaches a bench to run on another person’s login',
   () => {
-    it('neither offers nor hands over the task of a member with no token, until they hold one', async () => {
-      const task = await TaskQueueing.queue(world.store, {
-        ownerUserId: taskIds.grace,
-      });
+    it.each(kindsOfWork)(
+      'neither offers nor hands over %s of a member with no token, until they hold one',
+      async (_, agent) => {
+        const agentId = await Work.agentId(agent);
+        await Work.token(agentId, taskIds.ada);
+        const task = await TaskQueueing.queue(world.store, {
+          ownerUserId: taskIds.grace,
+          agentId,
+        });
 
-      const before = await DeskOffers.taskIds();
-      const chosen = await world.claim(task);
-      await expect(
-        bench.queue.claim({ benchId, taskId: task.id }),
-      ).rejects.toThrow(TaskNotClaimableError);
-      const graceTokenId = await world.store.claudeTokens.hold({
-        ownerUserId: taskIds.grace,
-      });
-      const after = await DeskOffers.taskIds();
-      const claimed = await world.claim(task);
+        const before = await DeskOffers.taskIds();
+        const chosen = await world.claim(task);
+        await expect(
+          bench.queue.claim({ benchId, taskId: task.id }),
+        ).rejects.toThrow(TaskNotClaimableError);
+        const graceTokenId = await Work.token(agentId, taskIds.grace);
+        const after = await DeskOffers.taskIds();
+        const claimed = await world.claim(task);
 
-      expect(before).toEqual([]);
-      expect(chosen).toEqual({ kind: 'no_claude_token' });
-      expect(after).toEqual([task.id]);
-      expect(claimed).toMatchObject({
-        kind: 'claimed',
-        task: { claudeTokenId: graceTokenId },
-      });
-    });
+        expect(before).toEqual([]);
+        expect(chosen).toEqual({ kind: 'no_claude_token' });
+        expect(after).toEqual([task.id]);
+        expect(claimed).toMatchObject({
+          kind: 'claimed',
+          task: { claudeTokenId: graceTokenId },
+        });
+      },
+    );
 
     it('tells the holder of a run whose token was revoked, and serves it no other token', async () => {
       const run = await world.claimed();
@@ -79,25 +103,31 @@ describe.skipIf(withoutDatabase)(
 );
 
 describe.skipIf(withoutDatabase)('a Personal bench', () => {
-  it('neither offers nor hands a colleague’s task to a Personal bench, only its pairer’s own', async () => {
-    await world.store.claudeTokens.hold({ ownerUserId: taskIds.grace });
-    const theirs = await TaskQueueing.queue(world.store, {
-      ownerUserId: taskIds.grace,
-    });
-    const own = await TaskQueueing.queue(world.store);
-    const shared = await DeskOffers.taskIds();
+  it.each(kindsOfWork)(
+    'neither offers nor hands %s of a colleague’s to a Personal bench, only its pairer’s own',
+    async (_, agent) => {
+      const agentId = await Work.agentId(agent);
+      await Work.token(agentId, taskIds.ada);
+      await Work.token(agentId, taskIds.grace);
+      const theirs = await TaskQueueing.queue(world.store, {
+        ownerUserId: taskIds.grace,
+        agentId,
+      });
+      const own = await TaskQueueing.queue(world.store, { agentId });
+      const shared = await DeskOffers.taskIds();
 
-    await world.store.markPersonal(benchId);
-    const personal = await DeskOffers.taskIds();
-    const refused = await world.claim(theirs);
-    await expect(
-      bench.queue.claim({ benchId, taskId: theirs.id }),
-    ).rejects.toThrow(TaskNotClaimableError);
-    const claimed = await world.claim(own);
+      await world.store.markPersonal(benchId);
+      const personal = await DeskOffers.taskIds();
+      const refused = await world.claim(theirs);
+      await expect(
+        bench.queue.claim({ benchId, taskId: theirs.id }),
+      ).rejects.toThrow(TaskNotClaimableError);
+      const claimed = await world.claim(own);
 
-    expect(shared.toSorted()).toEqual([theirs.id, own.id].toSorted());
-    expect(personal).toEqual([own.id]);
-    expect(refused).toEqual({ kind: 'unavailable' });
-    expect(claimed).toMatchObject({ kind: 'claimed' });
-  });
+      expect(shared.toSorted()).toEqual([theirs.id, own.id].toSorted());
+      expect(personal).toEqual([own.id]);
+      expect(refused).toEqual({ kind: 'unavailable' });
+      expect(claimed).toMatchObject({ kind: 'claimed' });
+    },
+  );
 });

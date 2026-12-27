@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -136,8 +137,15 @@ func runHelper(behaviour string) int {
 		line(`{"type":"artifact","artifactId":"artifact-1","version":3,"verdict":"accepted"}`)
 		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Because.","artifactId":"artifact-1","version":3,"errors":[],"costUsd":0.25,"numTurns":4,"durationMs":10}`)
 	case "done-when-released":
-		waitForRelease(out, taskID)
-		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+		doneWhenReleased(stdin, out, taskID)
+	case "idle-then-done-when-released":
+		if countLives(out, taskID) == 0 {
+			keep(out, fmt.Sprintf("life-%s-1", taskID), "")
+			line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+			line(`{"type":"idle","sessionId":"session-1"}`)
+			return 0
+		}
+		doneWhenReleased(stdin, out, taskID)
 	case "idle-exit":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"idle","sessionId":"session-1"}`)
@@ -280,6 +288,18 @@ func runHelper(behaviour string) int {
 		return answerThenIdleOnRelease(stdin, out, taskID)
 	}
 	return runWantedBehaviour(behaviour, stdin, out, taskID)
+}
+
+// doneWhenReleased finishes the task once the test releases it. It ends the
+// runner if its input closes first, as it does when the test process is killed,
+// so that a runner waiting for a release does not outlive it.
+func doneWhenReleased(stdin *bufio.Reader, out, taskID string) {
+	go func() {
+		_, _ = io.Copy(io.Discard, stdin)
+		os.Exit(2)
+	}()
+	waitForRelease(out, taskID)
+	line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
 }
 
 // describeFolder answers the mode of the folder and how many entries it holds

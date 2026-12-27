@@ -17,8 +17,14 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const minute = 60_000;
 const claudeToken = 'sk-ant-oat01-test-owned-value-DDDD';
+const claudeTokenUnavailable = {
+  statusCode: 409,
+  code: 'CLAUDE_TOKEN_UNAVAILABLE',
+  error: 'Conflict',
+  message: expect.any(String),
+};
 
-/** The bench routes, whose answers the bench daemon's tests stand in for, so each is compared whole. */
+/** Serves the bench routes that the bench daemon's tests fake, so an answer the daemon reads is compared whole. */
 let harness: BenchTasksHarness;
 let desk: PairedBench;
 let runs: CredentialRuns;
@@ -115,14 +121,35 @@ describe('no run of a member with no Claude token falls back to another’s', ()
       const answer = await runs.fetch(run);
 
       expect(answer.statusCode).toBe(409);
-      expect(answer.body).toEqual({
-        statusCode: 409,
-        code: 'CLAUDE_TOKEN_UNAVAILABLE',
-        error: 'Conflict',
-        message: expect.any(String),
-      });
+      expect(answer.body).toEqual(claudeTokenUnavailable);
     },
   );
+});
+
+describe('no run draws on a Claude token that is not its starter’s', () => {
+  it('refuses a run whose recorded token is the pairer’s, though it still opens', async () => {
+    const { claudeTokens } = harness.world;
+    const id = await claudeTokens.hold({ ownerUserId: taskIds.grace });
+    const run = await runs.claimed({
+      agent: false,
+      starterUserId: taskIds.grace,
+    });
+    const recorded = await claudeTokens.tokens.find({ id });
+    await claudeTokens.tokens.remove({ id, ownerUserId: taskIds.grace });
+    await claudeTokens.tokens.create({
+      id,
+      ownerUserId: harness.ownerUserId,
+      label: 'Laptop',
+      sealedToken: recorded?.sealedToken ?? '',
+      lastFour: 'DDDD',
+    });
+
+    const answer = await runs.fetch(run);
+
+    expect(run.claudeTokenId).toBe(id);
+    expect(answer.statusCode).toBe(409);
+    expect(answer.body).toEqual(claudeTokenUnavailable);
+  });
 });
 
 describe('no run of a member whose linked GitHub account lapsed gets another person’s', () => {
@@ -136,7 +163,9 @@ describe('no run of a member whose linked GitHub account lapsed gets another per
       LinkedAccounts.linkColleagueToAuthorizeAgain,
     ],
   ])('answers a null GitHub for %s', async (_, lapse) => {
-    await harness.world.claudeTokens.holdOwnTokens([taskIds.grace]);
+    const graceTokenId = await harness.world.claudeTokens.hold({
+      ownerUserId: taskIds.grace,
+    });
     await LinkedAccounts.linkPairer();
     await lapse();
     const own = await runs.claimed({ agent: false });
@@ -162,7 +191,7 @@ describe('no run of a member whose linked GitHub account lapsed gets another per
     expect(answer.body).toEqual({
       work: 'personal',
       restricted: true,
-      claude: { tokenId: lapsed.claudeTokenId, token: claudeToken },
+      claude: { tokenId: graceTokenId, token: claudeToken },
       github: null,
     });
   });
