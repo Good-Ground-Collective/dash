@@ -214,6 +214,7 @@ export class PluginApiKeys implements ApiKeys {
           value: [...props.principalIds],
         },
       ],
+      sortBy: { field: 'createdAt', direction: 'asc' },
     });
     const oldestFirst = z
       .array(storedApiKeySchema)
