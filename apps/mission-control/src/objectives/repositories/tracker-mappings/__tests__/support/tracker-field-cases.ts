@@ -18,6 +18,7 @@ const githubOrganization = {
 export class TrackerFieldCases {
   static define(repository: () => TrackerMappingRepository): void {
     TrackerFieldCases.fields(repository);
+    TrackerFieldCases.reset(repository);
     TrackerFieldCases.rows(repository);
     TrackerFieldCases.seen(repository);
     TrackerFieldCases.removal(repository);
@@ -91,7 +92,11 @@ export class TrackerFieldCases {
           seenPriorities: [],
         });
       });
+    });
+  }
 
+  private static reset(repository: () => TrackerMappingRepository): void {
+    describe('resetting the priority field', () => {
       it('no longer applies a chosen field’s rows once the choice is reset', async () => {
         const mappings = repository();
         const { id, read, see } = await TrackerFieldCases.mappingOf(
