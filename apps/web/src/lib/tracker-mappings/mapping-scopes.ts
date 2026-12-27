@@ -22,11 +22,17 @@ export class MappingScopes {
     return `/settings/integrations/${summary.provider}/${path.map((part) => encodeURIComponent(part)).join('/')}`;
   }
 
-  /** An organization's Projects and repositories, or the site a space is on. */
+  /**
+   * An organization's Projects and repositories, or a space's name and the site it is on. The
+   * site stands alone until the space's name has been read.
+   */
   static detail(
-    summary: Pick<TrackerMappingSummary, 'github' | 'site'>,
+    summary: Pick<TrackerMappingSummary, 'github' | 'name' | 'site'>,
   ): string {
-    if (summary.github === null) return summary.site ?? '';
+    if (summary.github === null) {
+      const site = summary.site ?? '';
+      return summary.name === null ? site : `${summary.name} · ${site}`;
+    }
 
     const { projectCount, repositoryCount } = summary.github;
     const projects = projectCount === 1 ? 'Project' : 'Projects';

@@ -19,6 +19,7 @@ import type {
 
 /** A mapping's priority and due date fields, its P rows and the priority values reads have met. */
 export interface TrackerFieldMapping extends TrackerMapping {
+  scopeName: string | null;
   priorityField: MappedField | null;
   dueDateField: MappedField | null;
   priorities: { value: string; priority: Priority }[];
@@ -114,6 +115,7 @@ export class DrizzleTrackerFieldRepository implements TrackerFieldRepository {
       workspaceId: row.workspaceId,
       provider: row.provider,
       scopeKey: row.scopeKey,
+      scopeName: row.scopeName,
       priorityField: field(row.priorityField, row.priorityFieldName),
       dueDateField: field(row.dueDateField, row.dueDateFieldName),
       priorities: placed

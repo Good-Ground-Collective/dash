@@ -8,6 +8,7 @@ import {
   stageMapping,
   type StatusCategory,
   type Ticket,
+  type TrackerSnapshot,
   type WorkItemStage,
   type WorkItemState,
 } from '@dash/integrations-core';
@@ -95,6 +96,38 @@ export class JiraTrackerRecords {
           : [issue.fields.assignee.displayName],
       blockedByIds: JiraBlockerReader.blockersOf(issue),
     };
+  }
+
+  /** What a site that follows nothing reads as. */
+  static emptySnapshot(): TrackerSnapshot {
+    return {
+      initiatives: [],
+      epics: [],
+      tickets: [],
+      activity: [],
+      truncated: false,
+      droppedKeys: [],
+    };
+  }
+
+  /** The name of each space the issues are in, by scope key. A space is a Jira project. */
+  static scopeNames(props: {
+    site: string;
+    issues: readonly JiraIssue[];
+  }): Record<string, string> {
+    return Object.fromEntries(
+      props.issues.flatMap((issue) => {
+        const { projectName } = issue.fields;
+        return projectName === null
+          ? []
+          : [
+              [
+                JiraTrackerRecords.scopeKey({ site: props.site, issue }),
+                projectName,
+              ],
+            ];
+      }),
+    );
   }
 
   /** Jira's To Do and In Progress are open and only Done is closed, because Dash tracks two states. */

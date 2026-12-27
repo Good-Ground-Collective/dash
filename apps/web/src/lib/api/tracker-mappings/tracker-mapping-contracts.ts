@@ -24,6 +24,12 @@ const identityFields = {
   provider: z.enum(['github', 'jira']),
   scopeKey: z.string(),
   title: z.string().describe('The organization’s login, or the space’s key.'),
+  name: z
+    .string()
+    .nullable()
+    .describe(
+      'What Jira calls the space. Null for GitHub, and until it has been read.',
+    ),
   site: z
     .string()
     .nullable()

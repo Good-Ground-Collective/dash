@@ -13,6 +13,7 @@ export const jiraSearchFields = [
   'priority',
   'duedate',
   'parent',
+  'project',
   'updated',
 ] as const;
 

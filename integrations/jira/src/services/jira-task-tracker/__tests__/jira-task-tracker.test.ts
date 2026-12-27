@@ -118,6 +118,7 @@ describe('JiraTaskTracker request shape', () => {
       'priority',
       'duedate',
       'parent',
+      'project',
       'updated',
       'description',
       'issuelinks',
@@ -326,5 +327,23 @@ describe('JiraTaskTracker refusals', () => {
     await expect(jira.tracker(['IDEA-1']).read()).rejects.toBeInstanceOf(
       TrackerRateLimitedError,
     );
+  });
+});
+
+describe('JiraTaskTracker space names', () => {
+  it('names each space after its Jira project, and leaves one sent without a project unnamed', async () => {
+    jira = await TrackerJira.start(
+      roadmap.map((issue) =>
+        issue.key.startsWith('IDEA-')
+          ? { ...issue, projectName: 'Discovery' }
+          : issue,
+      ),
+    );
+
+    const snapshot = await jira.tracker(['IDEA-1']).read();
+
+    expect(snapshot.scopeNames).toEqual({
+      'jira:example.atlassian.net/IDEA': 'Discovery',
+    });
   });
 });

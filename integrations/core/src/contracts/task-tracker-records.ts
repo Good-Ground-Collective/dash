@@ -86,6 +86,12 @@ export const trackerSnapshotSchema = z.object({
     .describe(
       'Followed keys the provider says do not exist or cannot be seen, which the read skipped. Only trackers that read followed keys report them.',
     ),
+  scopeNames: z
+    .record(z.string(), z.string().min(1))
+    .optional()
+    .describe(
+      'The name the tracker gives each scope its items follow, by scope key. Absent from a tracker whose scopes are already named by their keys.',
+    ),
   ...readBudgetFields,
 });
 
