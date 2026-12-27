@@ -18,9 +18,16 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { GithubProjectFollowListener } from '#src/connections/contracts/github-project-follow-listener.ts';
 import type { JiraFollowListener } from '#src/connections/contracts/jira-follow-listener.ts';
+import {
+  DrizzleJiraSiteWebhookRepository,
+  type JiraSiteWebhookRepository,
+} from '#src/connections/repositories/jira-site-webhooks/jira-site-webhook-repository.ts';
 import type { WebhookEventHandler } from '#src/connections/contracts/webhook-events.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
+import {
+  jiraObjectiveWebhookEvents,
+  objectiveWebhookEvents,
+} from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
 import {
   DrizzleObjectiveDependencyReader,
   type ObjectiveDependencyReader,
@@ -56,6 +63,7 @@ import {
   TrackedFieldMappingFields,
 } from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
+import { JiraObjectiveRefreshHandler } from '#src/objectives/services/jira-objective-refresh-handler/jira-objective-refresh-handler.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
@@ -91,6 +99,9 @@ const objectivesModulePropsSchema = z.object({
       'Which workspace each connection belongs to and how its last read went.',
     ),
   dependencies: z.custom<ObjectiveDependencyReader>(),
+  jiraSiteWebhooks: z
+    .custom<Pick<JiraSiteWebhookRepository, 'findByHook'>>()
+    .describe('Which workspace and Jira site each Jira webhook belongs to.'),
   overlays: z.custom<ObjectiveOverlayRepository>(),
   timeZones: z.custom<ViewerTimeZoneReader>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
@@ -174,16 +185,7 @@ export class ObjectivesModule
         pauses: props.tracking.pauses,
       }),
     });
-    this.webhookHandlers = objectiveWebhookEvents.map(
-      ({ provider, event, actions }) =>
-        new ObjectiveRefreshHandler({
-          provider,
-          event,
-          actions,
-          reconcile: this.reconcile,
-          workflows: this.workflows,
-        }),
-    );
+    this.webhookHandlers = this.refreshHandlers(props.jiraSiteWebhooks);
     const routes = [
       ObjectivesRoutes.on(props),
       new ObjectivesSettingsRoutes({
@@ -237,6 +239,26 @@ export class ObjectivesModule
     this.workflows.registerWorkflows();
   }
 
+  private refreshHandlers(
+    jiraSiteWebhooks: Pick<JiraSiteWebhookRepository, 'findByHook'>,
+  ): WebhookEventHandler[] {
+    const shared = { reconcile: this.reconcile, workflows: this.workflows };
+    return [
+      ...objectiveWebhookEvents.map(
+        (subscribed) =>
+          new ObjectiveRefreshHandler({ ...subscribed, ...shared }),
+      ),
+      ...jiraObjectiveWebhookEvents.map(
+        (event) =>
+          new JiraObjectiveRefreshHandler({
+            event,
+            webhooks: jiraSiteWebhooks,
+            ...shared,
+          }),
+      ),
+    ];
+  }
+
   /**
    * How the module reads each provider's tracker: for objectives, and for the fields a tracker
    * offers to map.
@@ -254,11 +276,11 @@ export class ObjectivesModule
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
    * each connection's sync state, each person's chosen filter and the priority and due date
-   * mapping. It keeps the orphaned overlays there too, which
-   * needs-you-diagnostics also reads. It reads each person's time zone from auth's `user` table. It
-   * reads the workspace's artifacts and their comments, and the questions of the person's agents,
-   * from the same database, with thumbnails served from `config`'s artifact origin when there is
-   * one.
+   * mapping. It reads each Jira webhook's workspace and site from connections. It keeps the
+   * orphaned overlays there too, which needs-you-diagnostics also reads. It reads each person's
+   * time zone from auth's `user` table. It reads the workspace's artifacts and their comments, and
+   * the questions of the person's agents, from the same database, with thumbnails served from
+   * `config`'s artifact origin when there is one.
    */
   static storedIn(props: {
     database: Database;
@@ -267,6 +289,7 @@ export class ObjectivesModule
     const { database } = props;
     return {
       dependencies: new DrizzleObjectiveDependencyReader({ database }),
+      jiraSiteWebhooks: new DrizzleJiraSiteWebhookRepository({ database }),
       timeZones: new DrizzleViewerTimeZoneReader({ database }),
       syncStates: new DrizzleObjectiveSyncStateReader({ database }),
       orphans: new DrizzleObjectiveOrphanRepository(props),

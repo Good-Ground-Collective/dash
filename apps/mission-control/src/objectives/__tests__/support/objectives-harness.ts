@@ -1,3 +1,4 @@
+import { InMemoryJiraSiteWebhookRepository } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
 import { z } from 'zod';
 
 import { InMemoryViewerTimeZones } from '#src/objectives/__tests__/support/attention/in-memory-viewer-time-zones.ts';
@@ -142,6 +143,7 @@ export class ObjectivesHarness {
       writer: this.records,
       syncStates: this.records,
       dependencies: this.records,
+      jiraSiteWebhooks: new InMemoryJiraSiteWebhookRepository(),
       timeZones: this.timeZones,
       overlays: this.overlays,
       orphans: this.orphans,
