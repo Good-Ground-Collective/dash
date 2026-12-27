@@ -28,7 +28,7 @@ export interface MappedRow extends MappedItem {
 }
 
 /** The stored initiative, epic and ticket rows that follow a mapping. */
-export interface TrackerMappedRows {
+export interface TrackerMappedRowRepository {
   /**
    * Waits for every read the workspace's connections are storing to finish, a connection's first
    * one included, and holds off new ones until the transaction ends. A read that is storing may
@@ -52,11 +52,13 @@ export interface TrackerMappedRows {
   }): Promise<void>;
 }
 
-const drizzleTrackerMappedRowsPropsSchema = z.object({});
+const drizzleTrackerMappedRowRepositoryPropsSchema = z.object({});
 
-export class DrizzleTrackerMappedRows implements TrackerMappedRows {
-  constructor(props: z.input<typeof drizzleTrackerMappedRowsPropsSchema> = {}) {
-    drizzleTrackerMappedRowsPropsSchema.parse(props);
+export class DrizzleTrackerMappedRowRepository implements TrackerMappedRowRepository {
+  constructor(
+    props: z.input<typeof drizzleTrackerMappedRowRepositoryPropsSchema> = {},
+  ) {
+    drizzleTrackerMappedRowRepositoryPropsSchema.parse(props);
   }
 
   /** Locks in connection order, so two mapping changes never deadlock. */

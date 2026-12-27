@@ -17,7 +17,7 @@ import { GithubConnectionTracker } from '#src/objectives/services/connection-tra
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
 import { TrackedMappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
-import { InMemoryTrackerMappedRows } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-rows.ts';
+import { InMemoryTrackerMappedRowRepository } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-row-repository.ts';
 import { InMemoryTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mappings.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
@@ -82,7 +82,7 @@ export class Reconciling {
       }),
       stages: new TrackedMappingApplier({
         mappings: this.trackerMappings,
-        rows: new InMemoryTrackerMappedRows(),
+        rows: new InMemoryTrackerMappedRowRepository(),
       }),
     });
     const target = props.target ?? ObjectivesFixtures.target();

@@ -6,7 +6,7 @@ import {
   type TrackerScope,
   TrackerScopes,
 } from '#src/objectives/definitions/tracker-scopes/tracker-scopes.ts';
-import type { TrackerMappedRows } from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-rows.ts';
+import type { TrackerMappedRowRepository } from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-row-repository.ts';
 import type { TrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
 import {
   MappedStageResolver,
@@ -52,14 +52,14 @@ const trackedMappingApplierPropsSchema = z.object({
         'findOrCreate' | 'stageValues' | 'recordSeen'
       >
     >(),
-  rows: z.custom<TrackerMappedRows>(),
+  rows: z.custom<TrackerMappedRowRepository>(),
 });
 
 export class TrackedMappingApplier implements MappingApplier {
   private readonly mappings: z.output<
     typeof trackedMappingApplierPropsSchema
   >['mappings'];
-  private readonly rows: TrackerMappedRows;
+  private readonly rows: TrackerMappedRowRepository;
 
   constructor(props: z.input<typeof trackedMappingApplierPropsSchema>) {
     const parsed = trackedMappingApplierPropsSchema.parse(props);

@@ -47,9 +47,9 @@ import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes
 import { ObjectivesSettingsRoutes } from '#src/objectives/exposures/objectives-settings-routes/objectives-settings-routes.ts';
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import {
-  DrizzleTrackerMappedRows,
-  type TrackerMappedRows,
-} from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-rows.ts';
+  DrizzleTrackerMappedRowRepository,
+  type TrackerMappedRowRepository,
+} from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-row-repository.ts';
 import {
   DrizzleTrackerMappingRepository,
   type TrackerMappingRepository,
@@ -113,7 +113,7 @@ const objectivesModulePropsSchema = z.object({
     .custom<TrackerMappingRepository>()
     .describe('The stages each workspace mapped tracker values to.'),
   mappedRows: z
-    .custom<TrackerMappedRows>()
+    .custom<TrackerMappedRowRepository>()
     .describe('The stored rows a mapping change restages.'),
   tracking: z
     .custom<ObjectiveTracking>()
@@ -292,7 +292,7 @@ export class ObjectivesModule
       settings: new DrizzleObjectivesSettingsRepository(props),
       fieldMappingRepository: new DrizzleFieldMappingRepository({ database }),
       trackerMappings: new DrizzleTrackerMappingRepository({ database }),
-      mappedRows: new DrizzleTrackerMappedRows(),
+      mappedRows: new DrizzleTrackerMappedRowRepository(),
       artifacts: new DrizzleArtifactTickets({ database }),
       artifactComments: new DrizzleArtifactComments({ database }),
       agentQuestions: new DrizzleAgentQuestionTickets({ database }),

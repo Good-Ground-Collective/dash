@@ -6,8 +6,8 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   type HeldMappedRow,
-  InMemoryTrackerMappedRows,
-} from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-rows.ts';
+  InMemoryTrackerMappedRowRepository,
+} from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-row-repository.ts';
 import { InMemoryTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mappings.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
 import type { TrackerMappingStage } from '#src/objectives/contracts/tracker-mappings/tracker-mappings.ts';
@@ -26,7 +26,7 @@ const transaction = {} as Transaction;
 
 class Applying {
   readonly mappings = new InMemoryTrackerMappings();
-  readonly rows = new InMemoryTrackerMappedRows();
+  readonly rows = new InMemoryTrackerMappedRowRepository();
   readonly applier = new TrackedMappingApplier({
     mappings: this.mappings,
     rows: this.rows,
@@ -139,7 +139,7 @@ describe('TrackedMappingApplier on a read', () => {
     const mappings = new SeenValues();
     const applier = new TrackedMappingApplier({
       mappings,
-      rows: new InMemoryTrackerMappedRows(),
+      rows: new InMemoryTrackerMappedRowRepository(),
     });
 
     await applier.apply({
@@ -162,7 +162,7 @@ describe('TrackedMappingApplier seen values', () => {
     const mappings = new SeenValues();
     const applier = new TrackedMappingApplier({
       mappings,
-      rows: new InMemoryTrackerMappedRows(),
+      rows: new InMemoryTrackerMappedRowRepository(),
     });
     const read = Read.records();
 

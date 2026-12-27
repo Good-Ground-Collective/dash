@@ -21,7 +21,7 @@ import {
   objectiveEpicTable,
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
-import { DrizzleTrackerMappedRows } from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-rows.ts';
+import { DrizzleTrackerMappedRowRepository } from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-row-repository.ts';
 import { DrizzleTrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
 import { trackerMappingTable } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
 import { TrackedMappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
@@ -55,7 +55,7 @@ class Stored {
   static applier() {
     return new TrackedMappingApplier({
       mappings: Stored.mappings(),
-      rows: new DrizzleTrackerMappedRows(),
+      rows: new DrizzleTrackerMappedRowRepository(),
     });
   }
 

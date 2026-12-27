@@ -2,8 +2,8 @@ import type { WorkItemStage } from '@dash/integrations-core';
 
 import type {
   MappedRow,
-  TrackerMappedRows,
-} from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-rows.ts';
+  TrackerMappedRowRepository,
+} from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-row-repository.ts';
 
 /** A stored row in memory, with the workspace and scope it is found by. */
 export type HeldMappedRow = MappedRow & {
@@ -11,7 +11,7 @@ export type HeldMappedRow = MappedRow & {
   scopeKey: string;
 };
 
-export class InMemoryTrackerMappedRows implements TrackerMappedRows {
+export class InMemoryTrackerMappedRowRepository implements TrackerMappedRowRepository {
   readonly held: HeldMappedRow[] = [];
   readonly heldWorkspaces: string[] = [];
 
