@@ -2,6 +2,8 @@ import { describe, expect, inject, it } from 'vitest';
 
 import { ClaudeTokenNotFoundError } from '#src/agent-profiles/errors.ts';
 import { Gate } from '#src/tasks/__tests__/support/revocation/gate.ts';
+import { QueuedBehindRow } from '#src/tasks/__tests__/support/revocation/queued-behind-row.ts';
+import { ReverseClaimedRuns } from '#src/tasks/__tests__/support/revocation/reverse-claimed-runs.ts';
 import { RevocationWorld } from '#src/tasks/__tests__/support/revocation/revocation-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
@@ -40,6 +42,19 @@ class SecondRun {
     });
     const kept = await world.store.claudeTokens.hold();
     return { task: await world.stored(first), removed, kept };
+  }
+
+  /** Breaks the kept token, which a claim then passes over for the one being removed. */
+  static async leaveOnlyTheRemoved(
+    world: RevocationWorld,
+    kept: string,
+  ): Promise<void> {
+    await world.store.claudeTokens.runReports.markBroken({
+      claudeTokenId: kept,
+      reason: 'Refused',
+      at: new Date(),
+      claimedAt: new Date(),
+    });
   }
 }
 
@@ -125,7 +140,8 @@ describe.skipIf(inject('databaseUrl') === null)(
     it.each(['chat', 'mission'] as const)(
       'waits for a claim of a %s last run on it, then marks that run',
       async (kind) => {
-        const { task, removed } = await SecondRun.queued(world, kind);
+        const { task, removed, kept } = await SecondRun.queued(world, kind);
+        await SecondRun.leaveOnlyTheRemoved(world, kept);
         const gate = new Gate();
         const claiming = world.claimPausedAt(task, 'before the tokens', () =>
           gate.pass(),
@@ -136,15 +152,16 @@ describe.skipIf(inject('databaseUrl') === null)(
         await world.blocked();
         gate.open();
 
-        await expect(claiming).resolves.toMatchObject({ kind: 'claimed' });
+        await expect(claiming).resolves.toMatchObject({
+          kind: 'claimed',
+          task: { claudeTokenId: removed },
+        });
         await removing;
-        const stored = await world.stored(task);
-        expect(stored.state).toBe('running');
-        expect(
-          stored.claudeTokenId === null
-            ? stored.credentialsRevokedAt
-            : 'kept token',
-        ).not.toBeNull();
+        await expect(world.stored(task)).resolves.toMatchObject({
+          state: 'running',
+          claudeTokenId: null,
+          credentialsRevokedAt: expect.any(Date),
+        });
       },
     );
 
@@ -220,6 +237,69 @@ describe.skipIf(inject('databaseUrl') === null)(
         kind: 'claimed',
         task: { claudeTokenId: kept, credentialsRevokedAt: null },
       });
+    });
+  },
+);
+
+describe.skipIf(inject('databaseUrl') === null)(
+  'two revocations over the same runs at once',
+  () => {
+    const world = RevocationWorld.use('dash_test_revoked_lock_order');
+
+    const expectMarked = async (runs: readonly Task[]) => {
+      for (const run of runs) {
+        await expect(world.stored(run)).resolves.toMatchObject({
+          credentialsRevokedAt: expect.any(Date),
+        });
+      }
+    };
+
+    it('do not deadlock when an unlink meets a token removal', async () => {
+      const removed = await world.store.claudeTokens.hold();
+      await world.triggers.linkGithub(taskIds.ada);
+      const runs = await ReverseClaimedRuns.claimed(world);
+
+      const outcomes = await QueuedBehindRow.outcomes(
+        world,
+        runs[1],
+        () =>
+          world.triggers.tokens.remove({
+            ownerUserId: taskIds.ada,
+            id: removed,
+          }),
+        () => world.triggers.unlinking.unlink({ userId: taskIds.ada }),
+      );
+
+      expect(outcomes).toEqual(['done', 'done']);
+      await expectMarked(runs);
+    });
+
+    it('do not deadlock when an App disconnect meets an unlending', async () => {
+      const agentId = await world.store.claudeTokens.addAgent();
+      await world.store.claudeTokens.lend({ agentId });
+      await world.triggers.connectApp(agentId);
+      const runs = await ReverseClaimedRuns.claimed(world, { agentId });
+
+      const outcomes = await QueuedBehindRow.outcomes(
+        world,
+        runs[1],
+        () =>
+          world.triggers.loans.replace({
+            workspaceId: foundingWorkspaceId,
+            agentProfileId: agentId,
+            lenderUserId: taskIds.ada,
+            loans: [],
+          }),
+        async () => {
+          await world.triggers.agents.disconnectGithubApp({
+            workspaceId: foundingWorkspaceId,
+            id: agentId,
+          });
+        },
+      );
+
+      expect(outcomes).toEqual(['done', 'done']);
+      await expectMarked(runs);
     });
   },
 );

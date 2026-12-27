@@ -88,8 +88,8 @@ export interface BenchTaskQueue {
   ): Promise<TaskLeaseGrant>;
   /**
    * Ends the task as the bench reported. A `claude_auth_failed` failure marks the run's Claude token
-   * broken, unless its owner replaced the value since the claim or the run's credentials were
-   * revoked. Sending the same ending again under the same claim changes nothing and answers the task
+   * broken, unless the token is gone or its owner replaced the value since the claim, whether or not
+   * the run's credentials were revoked. Sending the same ending again under the same claim changes nothing and answers the task
    * as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task.
    *
    * A chat whose credentials were revoked is released as `resumable`, and queued again as after an
@@ -233,9 +233,13 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
       return result.task;
     }
 
-    const task = (await this.requeue.requeue(result.task)) ?? result.task;
-    await this.announcements.announce({ task, now });
-    await this.markRefusedToken(result.task, now);
+    let task = result.task;
+    try {
+      await this.markRefusedToken(result.task, { ...props, now });
+    } finally {
+      task = (await this.requeue.requeue(result.task)) ?? result.task;
+      await this.announcements.announce({ task, now });
+    }
     return task;
   }
 
@@ -272,17 +276,25 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     }
   }
 
-  private async markRefusedToken(task: Task, now: Date): Promise<void> {
+  /**
+   * Goes by the failure the bench reported, not the one the task records: a chat released after a
+   * revocation records `credentials_revoked` though Claude may have refused a token that still
+   * exists.
+   */
+  private async markRefusedToken(
+    task: Task,
+    report: Pick<TaskFinishProps, 'outcome' | 'failure' | 'now'>,
+  ): Promise<void> {
     if (
       task.claudeTokenId !== null &&
       task.claimedAt !== null &&
-      task.credentialsRevokedAt === null &&
-      task.failureReason === 'claude_auth_failed'
+      report.outcome === 'failed' &&
+      report.failure?.code === 'claude_auth_failed'
     ) {
       await this.tokenRunReports.markBroken({
         claudeTokenId: task.claudeTokenId,
-        reason: task.failureMessage || 'Claude refused the token.',
-        at: now,
+        reason: report.failure.message || 'Claude refused the token.',
+        at: report.now,
         claimedAt: task.claimedAt,
       });
     }

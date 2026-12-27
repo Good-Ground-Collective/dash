@@ -106,13 +106,13 @@ export class RevocationWorld {
     };
   }
 
-  /** Resolves once some connection to the database waits for a lock another holds. */
-  async blocked(): Promise<void> {
+  /** Resolves once `connections` of those to the database wait for a lock another holds. */
+  async blocked(connections = 1): Promise<void> {
     await vi.waitFor(async () => {
       const { rows } = await this.store.database.orm.execute(
         sql`select count(*)::int as "waiting" from pg_stat_activity where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
       );
-      if (rows[0]?.['waiting'] === 0) {
+      if (Number(rows[0]?.['waiting']) < connections) {
         throw new TypeError('Nothing waits for a lock yet');
       }
     }, 4000);

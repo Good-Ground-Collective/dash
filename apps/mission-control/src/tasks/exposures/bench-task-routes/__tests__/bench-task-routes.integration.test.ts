@@ -4,6 +4,7 @@ import {
   BenchTasksHarness,
   type PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
+import { RevokedRunSignalCases } from '#src/tasks/__tests__/support/cases/revoked-runs/revoked-run-signal-cases.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let harness: BenchTasksHarness;
@@ -289,3 +290,5 @@ describe('the questions of a task that ended', () => {
     ]);
   });
 });
+
+RevokedRunSignalCases.define(() => ({ harness, desk }));

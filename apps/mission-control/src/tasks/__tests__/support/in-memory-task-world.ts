@@ -69,6 +69,8 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly benchSettings: InMemoryTaskBenchSettings;
   readonly benchSlots: InMemoryBenchSlots;
   readonly claudeTokens: TaskClaudeTokens;
+  /** Where `claudeTokens` keeps the loans, for a test that takes one back. */
+  readonly lentStore: InMemoryLentClaudeTokenStore;
 
   readonly workspaces: InMemoryWorkspaces;
   private readonly threadRows = new Map<string, ResearchThread>();
@@ -92,8 +94,11 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.people = parsed.people;
     const benchWorkspaceOf = (benchId: string) =>
       this.benchWorkspaceOf(benchId);
+    this.lentStore = new InMemoryLentClaudeTokenStore({
+      workspaces: this.workspaces,
+    });
     this.claudeTokens = new TaskClaudeTokens({
-      store: new InMemoryLentClaudeTokenStore({ workspaces: this.workspaces }),
+      store: this.lentStore,
     });
     this.threads = new InMemoryResearchThreads({
       stored: this.threadRows,

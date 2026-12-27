@@ -1,8 +1,7 @@
-import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, inject, it } from 'vitest';
 
-import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import { RevocationBench } from '#src/tasks/__tests__/support/revocation/revocation-bench.ts';
+import { RefusedTokenRuns } from '#src/tasks/__tests__/support/revocation/refused-token-runs.ts';
 import { RevocationWorld } from '#src/tasks/__tests__/support/revocation/revocation-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskLeaseLostError } from '#src/tasks/errors.ts';
@@ -157,34 +156,96 @@ describe.skipIf(inject('databaseUrl') === null)(
 );
 
 describe.skipIf(inject('databaseUrl') === null)(
-  'a marked run reporting a refused Claude token',
+  'a marked run reporting a failure of its Claude token',
   () => {
     const world = RevocationWorld.use('dash_test_revoked_runs');
+    let agentId: string;
 
-    it('never marks a token broken for a run it was revoked from', async () => {
-      const agentId = await world.store.claudeTokens.addAgent();
-      const taken = await world.store.claudeTokens.lend({ agentId });
-      const task = await world.claimed({ agentId, kind: 'research' });
-      await world.triggers.agents.disconnectGithubApp({
-        workspaceId: task.workspaceId,
-        id: agentId,
+    beforeEach(async () => {
+      agentId = await world.store.claudeTokens.addAgent();
+    });
+
+    it.each(['research', 'chat'] as const)(
+      'marks the token Claude refused a %s run as broken while the token exists',
+      async (kind) => {
+        const { task, taken, other } = await RefusedTokenRuns.disconnected(
+          world,
+          {
+            agentId,
+            kind,
+          },
+        );
+
+        await RefusedTokenRuns.report(world, task, 'claude_auth_failed');
+
+        await expect(
+          RefusedTokenRuns.brokenAt(world, taken),
+        ).resolves.toBeInstanceOf(Date);
+        await expect(
+          RefusedTokenRuns.brokenAt(world, other),
+        ).resolves.toBeNull();
+      },
+    );
+
+    it('has the released chat claim another token than the refused one', async () => {
+      const { task, other } = await RefusedTokenRuns.disconnected(world, {
+        agentId,
+        kind: 'chat',
       });
-      await world.stop.revokeAgentGithub({ agentProfileId: agentId });
+      await RefusedTokenRuns.report(world, task, 'claude_auth_failed');
+      await world.store.chatTasks.resume({
+        workspaceId: task.workspaceId,
+        taskId: task.id,
+      });
 
-      const bench = new RevocationBench({ world });
-      await bench.finish(
-        { ...task, benchId: taskIds.deskBench },
-        {
-          outcome: 'failed',
-          failure: { code: 'claude_auth_failed', message: 'Refused.' },
-        },
-      );
+      await expect(world.claimedAgain(task)).resolves.toMatchObject({
+        claudeTokenId: other,
+      });
+    });
+  },
+);
 
-      const [token] = await world.store.database.orm
-        .select({ brokenAt: claudeTokenTable.brokenAt })
-        .from(claudeTokenTable)
-        .where(eq(claudeTokenTable.id, taken));
-      expect(token?.brokenAt).toBeNull();
+describe.skipIf(inject('databaseUrl') === null)(
+  'a marked run whose Claude token was not refused, or is gone',
+  () => {
+    const world = RevocationWorld.use('dash_test_revoked_runs');
+    let agentId: string;
+
+    beforeEach(async () => {
+      agentId = await world.store.claudeTokens.addAgent();
+    });
+
+    it.each(['credentials_revoked', 'credentials_unavailable'])(
+      'marks no token broken for %s',
+      async (code) => {
+        const { task, taken } = await RefusedTokenRuns.disconnected(world, {
+          agentId,
+          kind: 'chat',
+        });
+
+        await RefusedTokenRuns.report(world, task, code);
+
+        await expect(
+          RefusedTokenRuns.brokenAt(world, taken),
+        ).resolves.toBeNull();
+      },
+    );
+
+    it('marks nothing broken when the refused token was removed', async () => {
+      const taken = await world.store.claudeTokens.lend({ agentId });
+      const task = await world.claimed({ agentId, kind: 'chat' });
+      const other = await world.store.claudeTokens.lend({ agentId });
+      await world.triggers.tokens.remove({
+        ownerUserId: taskIds.ada,
+        id: taken,
+      });
+
+      await RefusedTokenRuns.report(world, task, 'claude_auth_failed');
+
+      await expect(RefusedTokenRuns.brokenAt(world, other)).resolves.toBeNull();
+      await expect(world.stored(task)).resolves.toMatchObject({
+        state: 'resumable',
+      });
     });
   },
 );

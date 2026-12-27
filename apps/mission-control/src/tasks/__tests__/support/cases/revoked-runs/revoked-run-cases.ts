@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { MarkedRun } from '#src/tasks/__tests__/support/cases/revoked-runs/marked-run.ts';
+import { RevokedRunGaveUpCases } from '#src/tasks/__tests__/support/cases/revoked-runs/revoked-run-gave-up-cases.ts';
 import {
   TaskFixtures,
   taskIds,
@@ -26,6 +27,7 @@ export class RevokedRunCases {
     RevokedRunCases.standingChatEndings(world);
     RevokedRunCases.research(world);
     RevokedRunCases.askedToEnd(world);
+    RevokedRunGaveUpCases.define(world);
     RevokedRunCases.requeued(world);
   }
 

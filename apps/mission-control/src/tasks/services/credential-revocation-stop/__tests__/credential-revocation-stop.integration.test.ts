@@ -1,13 +1,15 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, inject, it } from 'vitest';
 
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { Gate } from '#src/tasks/__tests__/support/revocation/gate.ts';
+import { RevocationRelease } from '#src/tasks/__tests__/support/revocation/revocation-release.ts';
+import { RevocationRollbackCases } from '#src/tasks/__tests__/support/revocation/revocation-rollback-cases.ts';
 import { RevocationWorld } from '#src/tasks/__tests__/support/revocation/revocation-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const marked = { credentialsRevokedAt: expect.any(Date) };
 const unmarked = { credentialsRevokedAt: null };
@@ -116,6 +118,30 @@ describe.skipIf(inject('databaseUrl') === null)(
       await expect(world.stored(task)).resolves.toMatchObject(marked);
     });
 
+    it('serves no GitHub token to a run whose claim committed only after the whole unlink', async () => {
+      await world.triggers.linkLastingGithub(taskIds.ada);
+      const linked = await world.claimed({ benchId: taskIds.spareBench });
+      await expect(
+        RevocationRelease.credentialsOf(world, linked),
+      ).resolves.toMatchObject({ github: { token: expect.any(String) } });
+      const task = await TaskQueueing.queue(world.store);
+      const gate = new Gate();
+      const claiming = world.claimPausedAt(task, 'after the tokens', () =>
+        gate.pass(),
+      );
+      await gate.reached;
+
+      await unlink();
+      gate.open();
+      await claiming;
+      const run = await world.stored(task);
+
+      expect(run).toMatchObject(unmarked);
+      await expect(
+        RevocationRelease.credentialsOf(world, run),
+      ).resolves.toMatchObject({ work: 'personal', github: null });
+    });
+
     it('leaves a run claimed afterwards unmarked, with no account to reach', async () => {
       await unlink();
 
@@ -222,6 +248,32 @@ describe.skipIf(inject('databaseUrl') === null)(
       await expect(world.stored(task)).resolves.toMatchObject(marked);
     });
 
+    it('serves no GitHub token to a run whose claim committed only after the whole disconnect', async () => {
+      const connected = await world.claimed({
+        agentId,
+        benchId: taskIds.spareBench,
+      });
+      await expect(
+        RevocationRelease.credentialsOf(world, connected),
+      ).resolves.toMatchObject({ github: { token: expect.any(String) } });
+      const task = await TaskQueueing.queue(world.store, { agentId });
+      const gate = new Gate();
+      const claiming = world.claimPausedAt(task, 'after the tokens', () =>
+        gate.pass(),
+      );
+      await gate.reached;
+
+      await disconnect();
+      gate.open();
+      await claiming;
+      const run = await world.stored(task);
+
+      expect(run).toMatchObject(unmarked);
+      await expect(
+        RevocationRelease.credentialsOf(world, run),
+      ).resolves.toMatchObject({ work: 'agent', github: null });
+    });
+
     it('marks nothing when no App was connected, nor a run claimed afterwards', async () => {
       await disconnect();
       const before = await world.claimed({ agentId });
@@ -232,3 +284,5 @@ describe.skipIf(inject('databaseUrl') === null)(
     });
   },
 );
+
+RevocationRollbackCases.define();

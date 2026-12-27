@@ -102,6 +102,18 @@ export class RevocationTriggers {
     });
   }
 
+  /** Links GitHub with a grant that lasts long enough to be served to a run. */
+  async linkLastingGithub(userId: string): Promise<void> {
+    const lasting = new Date(Date.now() + 60 * 60_000).toISOString();
+    this.flow.grant = {
+      accessToken: 'access-lasting',
+      accessTokenExpiresAt: lasting,
+      refreshToken: 'refresh-lasting',
+      refreshTokenExpiresAt: lasting,
+    };
+    await this.linkGithub(userId);
+  }
+
   async connectApp(agentProfileId: string): Promise<void> {
     await this.appKeys.hold({
       agentProfileId,

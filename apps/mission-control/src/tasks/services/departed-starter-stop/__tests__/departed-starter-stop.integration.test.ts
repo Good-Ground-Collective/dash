@@ -153,6 +153,7 @@ describe.skipIf(databaseUrl === null)(
           state === 'running' ? 'running' : 'cancelled',
         );
         expect(mission.stopRequestedAt).toBeInstanceOf(Date);
+        expect(mission.failureReason).toBe('credentials_revoked');
       },
     );
   },

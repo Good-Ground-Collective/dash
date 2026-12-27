@@ -73,6 +73,19 @@ export class MarkedRun {
     world: TaskWorld,
     kind: 'research' | 'chat' | 'mission',
   ): Promise<MarkedRun> {
+    const run = await MarkedRun.unmarked(world, kind);
+    await world.revokeRunsOf({
+      userId: taskIds.ada,
+      now: TaskFixtures.after(10),
+    });
+    return run;
+  }
+
+  /** The same run with nothing revoked. */
+  static async unmarked(
+    world: TaskWorld,
+    kind: 'research' | 'chat' | 'mission',
+  ): Promise<MarkedRun> {
     const queued = await TaskQueueing.queue(world, {
       kind: kind === 'research' ? 'research' : 'chat',
       mission: kind === 'mission' ? mission : undefined,
@@ -85,10 +98,6 @@ export class MarkedRun {
     if (claimed.kind !== 'claimed') {
       throw new TypeError(`The claim came to ${claimed.kind}`);
     }
-    await world.revokeRunsOf({
-      userId: taskIds.ada,
-      now: TaskFixtures.after(10),
-    });
     return new MarkedRun({ world, task: claimed.task });
   }
 }

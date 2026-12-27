@@ -5,6 +5,16 @@ import type { TaskOutcome } from '#src/tasks/definitions/task-states/task-states
 export type RevokedRunEnding =
   'as_reported' | 'cancelled' | 'resumable' | 'failed';
 
+/**
+ * The failures that only say a marked run could not go on: the revocation itself, a bench refused
+ * the run's credentials (`credentials_unavailable`), and Claude refusing the token it held.
+ */
+const givingUpFailureCodes: readonly string[] = [
+  'credentials_revoked',
+  'credentials_unavailable',
+  'claude_auth_failed',
+];
+
 type RevokedRun = Pick<Task, 'kind' | 'cancelRequestedAt' | 'stopRequestedAt'>;
 
 /**
@@ -24,16 +34,22 @@ export class RevokedRunEndings {
     if (run.kind !== 'chat') {
       return report.outcome === 'done' ? 'as_reported' : 'failed';
     }
-    const gaveUp =
-      report.outcome === 'cancelled' ||
-      (report.outcome === 'failed' &&
-        report.failure?.code === 'credentials_revoked');
-    return gaveUp ? 'resumable' : 'as_reported';
+    return RevokedRunEndings.gaveUp(report) ? 'resumable' : 'as_reported';
   }
 
   /** For a chat whose bench reports it `resumable`. */
   static ofRelease(run: RevokedRun): 'cancelled' | 'resumable' {
     return RevokedRunEndings.askedToEnd(run) ? 'cancelled' : 'resumable';
+  }
+
+  private static gaveUp(report: {
+    outcome: TaskOutcome;
+    failure?: { code: string } | undefined;
+  }): boolean {
+    if (report.outcome !== 'failed') {
+      return report.outcome === 'cancelled';
+    }
+    return givingUpFailureCodes.includes(report.failure?.code ?? '');
   }
 
   private static askedToEnd(run: RevokedRun): boolean {

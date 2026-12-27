@@ -38,7 +38,10 @@ interface RevokedRuns {
   claimedBy?: Date | undefined;
 }
 
-/** Marks the held runs that hold a revoked credential. Each method answers the tasks it newly marked. */
+/**
+ * Marks the held runs that hold a revoked credential. Each method answers the tasks it newly marked,
+ * and takes the tasks it marks in id order, so revocations over the same tasks cannot deadlock.
+ */
 export interface RevokedRunRepository {
   /**
    * Marks the held runs on the tokens, only those of `loan`'s agent and lender when given. Until
@@ -93,23 +96,39 @@ export class DrizzleRevokedRunRepository implements RevokedRunRepository {
     return this.mark(eq(taskTable.agentProfileId, props.agentProfileId), props);
   }
 
+  /** Holds the tasks in id order and then marks them, in one transaction. */
   private async mark(
     which: SQL | undefined,
     props: RevokedRuns,
   ): Promise<Task[]> {
-    const rows = await (props.transaction ?? this.database.orm)
-      .update(taskTable)
-      .set({ credentialsRevokedAt: props.now })
-      .where(
-        and(
-          which,
-          inArray(taskTable.state, heldTaskStates),
-          isNull(taskTable.credentialsRevokedAt),
-          props.claimedBy && lte(taskTable.claimedAt, props.claimedBy),
-        ),
-      )
-      .returning();
-    return rows.map((row) => TaskRows.task(row));
+    return (props.transaction ?? this.database.orm).transaction(
+      async (transaction) => {
+        const held = await transaction
+          .select({ id: taskTable.id })
+          .from(taskTable)
+          .where(
+            and(
+              which,
+              inArray(taskTable.state, heldTaskStates),
+              isNull(taskTable.credentialsRevokedAt),
+              props.claimedBy && lte(taskTable.claimedAt, props.claimedBy),
+            ),
+          )
+          .orderBy(asc(taskTable.id))
+          .for('no key update');
+        const rows = await transaction
+          .update(taskTable)
+          .set({ credentialsRevokedAt: props.now })
+          .where(
+            inArray(
+              taskTable.id,
+              held.map(({ id }) => id),
+            ),
+          )
+          .returning();
+        return rows.map((row) => TaskRows.task(row));
+      },
+    );
   }
 
   /**
