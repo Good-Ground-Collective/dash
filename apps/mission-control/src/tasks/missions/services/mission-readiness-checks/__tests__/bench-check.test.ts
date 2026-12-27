@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
 import {
@@ -10,6 +11,8 @@ import { ReadyBench } from '#src/tasks/missions/__tests__/support/ready-bench.ts
 import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-checks/bench-check.ts';
 
 const { mission } = ProposedMissionFixtures;
+const colleague = '00000000-0000-4000-8000-00000000000c';
+const colleaguesPersonal = { personal: true, ownerUserId: colleague };
 
 /** Runs the check over a ready desk bench, changed as a test says. */
 class BenchRun {
@@ -19,6 +22,7 @@ class BenchRun {
       free?: number;
       state?: BenchState;
       defaultBenchId?: string;
+      account?: Partial<ServicePrincipal>;
       proposed?: ReturnType<typeof mission>;
     } = {},
   ) {
@@ -134,5 +138,64 @@ describe('AgentBenchCheck choosing the bench', () => {
     ).resolves.toMatchObject({
       status: 'warn',
     });
+  });
+});
+
+describe('AgentBenchCheck and a Personal bench', () => {
+  const unassigned = () =>
+    mission({ agent: { ...mission().agent, benches: [] } });
+  const turnedAway = {
+    status: 'fail',
+    detail: '“Desk” is Personal to the person who paired it.',
+  };
+
+  it.each([
+    ['chosen', mission({ benchId: missionFixtureIds.desk })],
+    ['agent’s default', mission()],
+  ])('fails a colleague’s Personal %s bench', async (_, proposed) => {
+    await expect(
+      BenchRun.of({
+        proposed,
+        bench: { allowed: false },
+        account: colleaguesPersonal,
+      }),
+    ).resolves.toEqual(turnedAway);
+  });
+
+  it('says a colleague’s Personal bench is offline before anything else', async () => {
+    await expect(
+      BenchRun.of({
+        bench: { online: false, allowed: false },
+        account: colleaguesPersonal,
+      }),
+    ).resolves.toEqual({ status: 'fail', detail: '“Desk” is offline.' });
+  });
+
+  it('reads a colleague’s Personal default of the person as none', async () => {
+    await expect(
+      BenchRun.of({
+        proposed: unassigned(),
+        defaultBenchId: missionFixtureIds.desk,
+        bench: { allowed: false },
+        account: colleaguesPersonal,
+      }),
+    ).resolves.toEqual({
+      status: 'fail',
+      detail:
+        'No bench is chosen and neither the agent nor you have a default bench.',
+    });
+  });
+
+  it.each([
+    ['agent’s default', mission()],
+    ['person’s default', unassigned()],
+  ])('passes the pairer’s own Personal %s bench', async (_, proposed) => {
+    await expect(
+      BenchRun.of({
+        proposed,
+        defaultBenchId: missionFixtureIds.desk,
+        account: { personal: true },
+      }),
+    ).resolves.toEqual({ status: 'pass', detail: null });
   });
 });

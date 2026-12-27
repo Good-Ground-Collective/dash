@@ -30,6 +30,7 @@ class Rule {
                 hue: 'blue',
                 scopes: [],
                 createdAt: '2026-01-01T00:00:00.000Z',
+                personal: false,
               },
       },
       starters: { starterOf: async () => props.starter ?? null },

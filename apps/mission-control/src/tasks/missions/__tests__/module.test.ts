@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
+
 import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { ServedReadiness } from '#src/tasks/missions/__tests__/support/served-readiness.ts';
 
@@ -58,5 +61,42 @@ describe('GET /objectives/:id/mission/readiness', () => {
 
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ code });
+  });
+});
+
+describe('POST /objectives/:id/mission/start on a Personal bench', () => {
+  let missions: MissionStartHarness;
+
+  beforeEach(async () => {
+    missions = await MissionStartHarness.start();
+    const { principals } = missions.harness.accounts.repository;
+    const desk = principals.get(missions.deskId);
+    if (desk === undefined) {
+      throw new TypeError('The desk bench is not paired');
+    }
+    principals.set(desk.id, { ...desk, personal: true });
+  });
+
+  afterEach(async () => {
+    await missions.harness.stop();
+  });
+
+  it('refuses a colleague and stores nothing', async () => {
+    const answer = await missions.begin(
+      {},
+      taskObjectives.githubEpic,
+      missions.harness.otherCookie,
+    );
+
+    await missions.expectRefusal(answer, {
+      statusCode: 409,
+      code: 'TASK_BENCH_PERSONAL',
+    });
+  });
+
+  it('starts its pairer’s mission', async () => {
+    const answer = await missions.begin();
+
+    expect(answer.statusCode).toBe(201);
   });
 });

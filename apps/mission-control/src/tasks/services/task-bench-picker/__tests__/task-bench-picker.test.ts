@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
-import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
+import {
+  OwnerTaskBenchPicker,
+  personalBenchReason,
+} from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 
 const ownerUserId = '00000000-0000-4000-8000-0000000000e0';
 const benchId = '00000000-0000-4000-8000-0000000000f1';
@@ -20,6 +23,7 @@ const principal: ServicePrincipal = {
   hue: 'neutral',
   scopes: ['bench:tasks'],
   createdAt: '2026-03-01T09:00:00.000Z',
+  personal: false,
 };
 
 const requester = { userId: ownerUserId, workspaceId: foundingWorkspaceId };
@@ -55,6 +59,7 @@ class BenchCases {
   static benches(
     found: BenchState | null,
     samplingIntervalSeconds?: number,
+    bench: ServicePrincipal = principal,
   ): OwnerTaskBenchPicker {
     const overrides = {
       added: [],
@@ -65,7 +70,7 @@ class BenchCases {
       slots: { of: async () => ({ capacity: 2, used: 0, free: 2 }) },
       principals: {
         listInWorkspace: async ({ workspaceId }) =>
-          workspaceId === principal.workspaceId ? [principal] : [],
+          workspaceId === bench.workspaceId ? [bench] : [],
       },
       states: {
         find: async ({ workspaceId, benchId }) =>
@@ -167,4 +172,32 @@ describe('OwnerTaskBenchPicker chat support', () => {
       expect(bench).toMatchObject({ ready: true, chat });
     },
   );
+});
+
+describe('OwnerTaskBenchPicker with a Personal bench', () => {
+  const personal = { ...principal, personal: true };
+  const colleague = {
+    ...requester,
+    userId: '00000000-0000-4000-8000-0000000000e1',
+  };
+  const reporting = BenchCases.state(null, {
+    ...BenchCases.reporting({}),
+    tasks: { ready: false, reason: 'No runner is installed' },
+  });
+
+  it('is not allowed for a colleague, and says so over the daemon’s own reason', async () => {
+    const benches = BenchCases.benches(reporting, undefined, personal);
+
+    await expect(benches.list(colleague)).resolves.toMatchObject([
+      { allowed: false, reason: personalBenchReason },
+    ]);
+  });
+
+  it('is allowed for its pairer, with the daemon’s reason', async () => {
+    const benches = BenchCases.benches(reporting, undefined, personal);
+
+    await expect(benches.list(requester)).resolves.toMatchObject([
+      { allowed: true, reason: 'No runner is installed' },
+    ]);
+  });
 });

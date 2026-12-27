@@ -7,6 +7,8 @@ import {
   TaskBenchNotPairedForTasksError,
   TaskNoBenchError,
 } from '#src/tasks/errors.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const ada = taskIds.ada;
@@ -143,5 +145,129 @@ describe('PrincipalOwnedTaskBenches in another workspace of the same person', ()
     ).rejects.toThrow(TaskNoBenchError);
 
     expect(services.heard.changes).toEqual([]);
+  });
+});
+
+const personalRefusal = { statusCode: 409, code: 'TASK_BENCH_PERSONAL' };
+const grace = {
+  userId: taskIds.grace,
+  workspaceId: foundingWorkspaceId,
+};
+const adas = { userId: ada, workspaceId: foundingWorkspaceId };
+
+/** The task services with benches a test marks Personal as it goes. */
+class PersonalBenchServices {
+  readonly services = new TaskServicesWorld();
+  readonly personal = this.services.principals.markedPersonal;
+
+  /** A task `requester` started on the desk bench, which failed. */
+  async failedTaskOf(requester: TaskRequester): Promise<Task> {
+    await this.services.allowPersonalWork();
+    const { task } = await this.services.queue.create({
+      ...requester,
+      question,
+      benchId: taskIds.deskBench,
+    });
+    const { payload } = await this.services.benchQueue.claim({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+    });
+    return this.services.benchQueue.finish({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId: payload.claimId,
+      outcome: 'failed',
+      failure: { code: 'runner_error', message: 'It crashed' },
+    });
+  }
+}
+
+describe('PrincipalOwnedTaskBenches on a Personal bench', () => {
+  it('refuses a colleague’s new task, named or their default, and stores nothing', async () => {
+    const { services, personal } = new PersonalBenchServices();
+    services.startClock();
+    await services.world.settings.put({
+      ownerUserId: taskIds.grace,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: taskIds.deskBench,
+    });
+    personal.add(taskIds.deskBench);
+
+    await expect(
+      services.queue.create({
+        ...grace,
+        question,
+        benchId: taskIds.deskBench,
+      }),
+    ).rejects.toMatchObject(personalRefusal);
+    await expect(services.queue.create({ ...grace, question })).rejects.toThrow(
+      TaskNoBenchError,
+    );
+
+    expect(services.heard.changes).toEqual([]);
+  });
+
+  it('still takes its pairer’s own task, named or their default', async () => {
+    const { services, personal } = new PersonalBenchServices();
+    services.startClock();
+    await services.world.settings.put({
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      defaultBenchId: taskIds.deskBench,
+    });
+    personal.add(taskIds.deskBench);
+
+    const { task } = await services.queue.create({ ...adas, question });
+
+    expect(task.benchId).toBe(taskIds.deskBench);
+  });
+});
+
+describe('PrincipalOwnedTaskBenches follow-ups and retries on a Personal bench', () => {
+  it('refuses its pairer’s follow-up and retry of a colleague’s work', async () => {
+    const world = new PersonalBenchServices();
+    const { services, personal } = world;
+    services.startClock();
+    const failed = await world.failedTaskOf(grace);
+    personal.add(taskIds.deskBench);
+    const heard = services.heard.changes.length;
+
+    await expect(
+      services.queue.followUp({
+        ...adas,
+        threadId: failed.threadId,
+        question,
+        benchId: taskIds.deskBench,
+      }),
+    ).rejects.toMatchObject(personalRefusal);
+    await expect(
+      services.queue.retry({ ...adas, taskId: failed.id }),
+    ).rejects.toMatchObject(personalRefusal);
+
+    expect(services.heard.changes).toHaveLength(heard);
+  });
+
+  it('takes a colleague’s follow-up and retry of its pairer’s own work', async () => {
+    const world = new PersonalBenchServices();
+    const { services, personal } = world;
+    services.startClock();
+    const failed = await world.failedTaskOf(adas);
+    personal.add(taskIds.deskBench);
+
+    const retried = await services.queue.retry({
+      ...grace,
+      taskId: failed.id,
+    });
+    const followed = await services.queue.followUp({
+      ...grace,
+      threadId: failed.threadId,
+      question,
+      benchId: taskIds.deskBench,
+    });
+
+    expect([retried.benchId, followed.benchId]).toEqual([
+      taskIds.deskBench,
+      taskIds.deskBench,
+    ]);
   });
 });

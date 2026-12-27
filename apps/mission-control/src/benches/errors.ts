@@ -11,6 +11,30 @@ export class BenchMismatchError extends Error {
   }
 }
 
+/** Only the person who paired a bench marks it Personal or Shared. Fastify answers with `statusCode` and `code`. */
+export class BenchPairerOnlyError extends Error {
+  override name = 'BenchPairerOnlyError';
+  readonly statusCode = 403;
+  readonly code = 'BENCH_PAIRER_ONLY';
+
+  constructor(props: { benchId: string }) {
+    super(`Only the person who paired “${props.benchId}” can change that.`);
+  }
+}
+
+/** A bench can't be marked Personal while another person's work on it is unfinished. Fastify answers with `statusCode` and `code`. */
+export class BenchHasOthersWorkError extends Error {
+  override name = 'BenchHasOthersWorkError';
+  readonly statusCode = 409;
+  readonly code = 'BENCH_HAS_OTHERS_WORK';
+
+  constructor(props: { benchId: string }) {
+    super(
+      `Other people have unfinished work on “${props.benchId}”. It can be Personal once that work has finished or been cancelled.`,
+    );
+  }
+}
+
 /** Fastify answers with `statusCode` and `code`. */
 export class BenchConfigForbiddenError extends Error {
   override name = 'BenchConfigForbiddenError';

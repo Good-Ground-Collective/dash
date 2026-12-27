@@ -220,14 +220,20 @@ export const taskBenchSchema = z.object({
   online: z
     .boolean()
     .describe('Whether Mission Control heard from the bench recently.'),
-  allowed: z.boolean().describe('Whether the bench holds `bench:tasks`.'),
+  allowed: z
+    .boolean()
+    .describe(
+      'Whether the person may queue work to the bench: it holds `bench:tasks`, and is not someone else’s Personal bench.',
+    ),
   ready: z
     .boolean()
     .describe("Whether the bench's daemon says it can run tasks."),
   reason: z
     .string()
     .nullable()
-    .describe('Why the bench cannot run tasks, when it cannot.'),
+    .describe(
+      'Why the bench cannot run the person’s tasks, when it cannot. A colleague’s Personal bench says so here, whatever its daemon reports.',
+    ),
   chat: z
     .boolean()
     .describe(

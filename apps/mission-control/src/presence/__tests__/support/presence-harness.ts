@@ -124,6 +124,7 @@ class KnownKeyOwners {
       hue: 'neutral',
       scopes: ['heartbeat:write'],
       createdAt: fixedNow.toISOString(),
+      personal: false,
     };
   }
 }
