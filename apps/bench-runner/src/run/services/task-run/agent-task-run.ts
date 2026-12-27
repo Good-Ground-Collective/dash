@@ -1,4 +1,3 @@
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
 import type { z } from 'zod';
 
 import { startLineSchema } from '#src/protocol/contracts/start-line.schema.ts';
@@ -10,11 +9,15 @@ import { exitCodes } from '#src/run/definitions/exit-codes/exit-codes.ts';
 import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
 import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
 import type {
-  FailedWork,
   SessionEnd,
   WorkOutcome,
 } from '#src/run/definitions/work-outcome/work-outcome.ts';
-import { ClaudeVersionTooOldError } from '#src/run/errors.ts';
+import {
+  BoxedRunAsRootError,
+  ClaudeVersionTooOldError,
+} from '#src/run/errors.ts';
+import type { SessionObserver } from '#src/run/services/session-observer/session-observer.ts';
+import { SdkSessionObserver } from '#src/run/services/session-observer/sdk-session-observer.ts';
 import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
 import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
@@ -39,6 +42,7 @@ export class AgentTaskRun implements TaskRun {
   private readonly props: AgentTaskRunProps;
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
   private readonly runTimeLimit = new RunTimeLimit();
+  private readonly sessionObserver: SessionObserver;
   private readonly runOptions: AgentRunOptions;
   private readonly restriction: RestrictionConfirmation;
   private readonly stepMessages: StepMessages;
@@ -54,6 +58,7 @@ export class AgentTaskRun implements TaskRun {
     this.restriction = new LineRestrictionConfirmation({
       writer: this.props.writer,
     });
+    this.sessionObserver = new SdkSessionObserver(this.props);
     this.runOptions = new SdkAgentRunOptions({
       stepMessages: this.stepMessages,
       taskPrompt: this.props.taskPrompt,
@@ -224,25 +229,26 @@ export class AgentTaskRun implements TaskRun {
     facts: SessionFacts,
   ): Promise<SessionEnd> {
     try {
-      await this.props.versionCheck.assertSupported(start.claudePath);
+      await this.assertCanStart(start);
       if (abort.reason !== null) {
         return { kind: 'aborted', reason: abort.reason };
       }
 
+      const run = { start, abort, facts };
       const { chat } = this;
       if (chat !== null) {
-        const options = this.runOptions.chat({ start, abort, facts });
+        const options = this.runOptions.chat(run);
         this.restriction.assertApplied(start, options);
         const query = this.props.query({ prompt: chat.prompt(), options });
         this.restriction.confirm(start, options);
         return await chat.drive({
           query,
-          observe: (message) => this.observe(message, facts),
+          observe: (message) => this.sessionObserver.observe(message, run),
           abort,
         });
       }
 
-      const options = this.runOptions.research({ start, abort, facts });
+      const options = this.runOptions.research(run);
       this.restriction.assertApplied(start, options);
       const messages = this.props.query({
         prompt: this.props.taskPrompt.prompt(start),
@@ -254,7 +260,7 @@ export class AgentTaskRun implements TaskRun {
           return { kind: 'aborted', reason: abort.reason };
         }
 
-        const failure = this.observe(message, facts);
+        const failure = this.sessionObserver.observe(message, run);
         if (failure !== null) {
           return failure;
         }
@@ -280,6 +286,14 @@ export class AgentTaskRun implements TaskRun {
     }
   }
 
+  /** Refuses a run that Claude Code cannot be started for. */
+  private async assertCanStart(start: StartLine): Promise<void> {
+    if (start.boxed !== undefined && process.getuid?.() === 0) {
+      throw new BoxedRunAsRootError();
+    }
+    await this.props.versionCheck.assertSupported(start.claudePath);
+  }
+
   private async finished(props: {
     start: StartLine;
     summary: SdkResultSummary;
@@ -298,22 +312,6 @@ export class AgentTaskRun implements TaskRun {
       signal: abort.controller.signal,
     });
     return { kind: 'finished', summary, artifact };
-  }
-
-  /** Records and reports what a message says about the run, and returns the failure it ends the run with, if any. */
-  private observe(message: SDKMessage, facts: SessionFacts): FailedWork | null {
-    const session = this.props.translator.session(message);
-    if (session !== null) {
-      facts.sessionId = session.sessionId;
-      facts.pluginErrors = session.pluginErrors;
-      this.props.writer.write(session);
-    }
-
-    const rateLimit = this.props.translator.rateLimit(message);
-    if (rateLimit !== null) {
-      this.props.writer.write(rateLimit);
-    }
-    return this.props.translator.failure(message);
   }
 
   private exitCode(outcome: string): number {

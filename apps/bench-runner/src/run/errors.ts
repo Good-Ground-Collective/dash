@@ -6,6 +6,16 @@ export class RestrictionNotAppliedError extends Error {
   }
 }
 
+export class BoxedRunAsRootError extends Error {
+  override name = 'BoxedRunAsRootError';
+
+  constructor() {
+    super(
+      'A boxed run cannot start: boxed runs must not run as root, since Claude Code refuses to bypass permissions as root',
+    );
+  }
+}
+
 export class ClaudeVersionTooOldError extends Error {
   override name = 'ClaudeVersionTooOldError';
 
