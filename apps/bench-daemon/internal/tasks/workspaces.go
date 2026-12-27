@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"time"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -19,9 +20,13 @@ type Workspaces interface {
 	// gets the folder its earlier runner worked in, when it still exists. It
 	// returns ErrNoClone when the task needs a clone the bench lacks.
 	Prepare(ctx context.Context, task standards.TaskAssignedV1) (dir string, err error)
-	// Release cleans up the task's folder. A folder it could not clean up is
-	// an error.
+	// Release cleans up the task's folder, saving first what a chat's work
+	// would otherwise lose. A folder it could not save or clean up is an error,
+	// and stays.
 	Release(ctx context.Context, taskID string) error
+	// Shelve is Release for a chat nobody has resumed for a while: it keeps what
+	// a later resume needs, when the saved work can be brought back.
+	Shelve(ctx context.Context, taskID string) error
 	// Started records the runner now working in the task's folder, so a later
 	// run of the daemon can stop it if this one dies first.
 	Started(ctx context.Context, taskID string, runner RunnerProcess) error
@@ -33,9 +38,9 @@ type Workspaces interface {
 	Sessions(ctx context.Context) ([]LedgerEntry, error)
 	// ReleaseAll cleans up every folder an earlier run of the daemon left,
 	// stopping the runners it left working in them first, except the folders of
-	// chats, which are kept and marked resumable. A folder it could not clean up
-	// is an error, and stays remembered.
-	ReleaseAll(ctx context.Context) error
+	// chats, which are kept and marked resumable; one that was running is dated
+	// now. A folder it could not clean up is an error, and stays remembered.
+	ReleaseAll(ctx context.Context, now time.Time) error
 }
 
 // TempWorkspaces gives each task an empty folder under Root and removes it on
@@ -86,6 +91,11 @@ func (w *TempWorkspaces) Release(_ context.Context, taskID string) error {
 	return nil
 }
 
+// Shelve is Release: there is no clone to save work in.
+func (w *TempWorkspaces) Shelve(ctx context.Context, taskID string) error {
+	return w.Release(ctx, taskID)
+}
+
 // Started does nothing: the folders are not remembered across runs of the
 // daemon, so there is nothing for a later run to stop.
 func (w *TempWorkspaces) Started(context.Context, string, RunnerProcess) error { return nil }
@@ -118,12 +128,12 @@ func (w *TempWorkspaces) Sessions(context.Context) ([]LedgerEntry, error) {
 
 // ReleaseAll removes every folder Prepare made that Release has not, except
 // the folders of chats.
-func (w *TempWorkspaces) ReleaseAll(context.Context) error {
+func (w *TempWorkspaces) ReleaseAll(_ context.Context, now time.Time) error {
 	w.mu.Lock()
 	var gone []LedgerEntry
 	for taskID, entry := range w.entries {
 		if entry.isChat() {
-			entry.State = sessionResumable
+			entry.apply(restartedSession(entry, now))
 			w.entries[taskID] = entry
 			continue
 		}

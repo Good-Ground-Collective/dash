@@ -155,7 +155,10 @@ type Supervisor struct {
 	prunedAt time.Time
 	// capacity is the latest Dash offered, read and written by Run's loop alone.
 	capacity *int
-	running  map[string]struct{}
+	// releaseFailed is when a closed chat's folder last could not be released,
+	// read and written by Run's loop alone.
+	releaseFailed map[string]time.Time
+	running       map[string]struct{}
 }
 
 // Clone answers a new Supervisor with the same connections and settings and

@@ -314,3 +314,65 @@ func TestGitWorkspacesRecordAStackAndKeepTheEntryUntilItIsGone(t *testing.T) {
 		t.Errorf("ForgetStack() with no entry = %v, want nil", err)
 	}
 }
+
+func TestGitWorkspacesKeepAChatsStackInTheLedgerUntilItIsGone(t *testing.T) {
+	f := newChatFixture(t)
+	f.write("unpushed.txt", unpushed)
+	for _, record := range []error{
+		f.workspaces.RecordImage("task-1", "image:1"), f.workspaces.RecordNetwork("task-1", "net"),
+		f.workspaces.RecordContainer("task-1", "db"),
+	} {
+		if record != nil {
+			t.Fatalf("recording failed: %v", record)
+		}
+	}
+	wantStack := func(when string) {
+		t.Helper()
+		entries := ledgerEntries(t, f.repos.root)
+		if len(entries) != 1 || entries[0].Network != "net" || !slices.Equal(entries[0].Containers, []string{"db"}) || entries[0].Image != "image:1" {
+			t.Errorf("entries %s = %+v, want the one with its stack", when, entries)
+		}
+	}
+
+	f.shelve()
+	wantStack("once shelved")
+	f.prepare("task-1")
+	wantStack("once resumed")
+
+	if err := f.workspaces.Release(t.Context(), "task-1"); err == nil || !strings.Contains(err.Error(), "its stack is not") {
+		t.Errorf("Release() before the stack is gone = %v, want an error", err)
+	}
+	f.wantGone()
+	wantStack("once released")
+	if err := f.workspaces.ForgetStack("task-1"); err != nil {
+		t.Fatalf("ForgetStack() failed: %v", err)
+	}
+	f.release()
+
+	if entries := ledgerEntries(t, f.repos.root); len(entries) != 0 {
+		t.Errorf("entries once the stack is gone = %+v, want none", entries)
+	}
+	if got := f.saved()["unpushed.txt"]; got != unpushed {
+		t.Errorf("saved unpushed.txt = %q, want %q", got, unpushed)
+	}
+}
+
+func TestSupervisorTellsTheStackThatAFolderMadeFromSavedWorkIsReused(t *testing.T) {
+	b := newKeptBench(t)
+	mission, first, stop := b.rest()
+	stop()
+	leaveWork(t, first.Dir)
+	if err := b.disk.Shelve(t.Context(), mission); err != nil {
+		t.Fatal(err)
+	}
+	stacks := &fakeStacks{}
+	b.restarted().Stacks = stacks
+	b.start()
+
+	b.server.ResumeChat(mission)
+	waitFor(t, "the stack", func() bool { return len(stacks.asked()) == 1 })
+
+	if request := stacks.asked()[0]; !request.ReusedFolder {
+		t.Errorf("request = %+v, want a reused folder", request)
+	}
+}

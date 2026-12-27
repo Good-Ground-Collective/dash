@@ -33,6 +33,17 @@ func (s *Supervisor) reusesFolder(ctx context.Context, taskID string) bool {
 	return slices.ContainsFunc(kept, func(entry LedgerEntry) bool { return entry.TaskID == taskID && exists(entry.Dir) })
 }
 
+// madeFromSavedWork says whether the folder just made for the task holds work
+// an agent did in an earlier one, so that it counts as reused. A ledger that
+// cannot be read counts as one that says so.
+func (s *Supervisor) madeFromSavedWork(ctx context.Context, taskID string) bool {
+	if s.Stacks == nil {
+		return false
+	}
+	kept, err := s.Workspaces.Sessions(ctx)
+	return err != nil || slices.ContainsFunc(kept, func(entry LedgerEntry) bool { return entry.TaskID == taskID && entry.FromSaved })
+}
+
 // buildStack builds the task's stack, and answers none when the Supervisor
 // builds none.
 func (s *Supervisor) buildStack(ctx context.Context, task standards.TaskAssignedV1Payload, dir string, reused bool) (*sandbox.Stack, error) {

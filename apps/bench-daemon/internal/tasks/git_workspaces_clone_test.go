@@ -36,7 +36,7 @@ func TestGitWorkspacesReleaseCleansTheMainCloneWhenTheMissionsWorktreeIsGone(t *
 		}},
 		{name: "ReleaseAll", release: func(t *testing.T, w *tasks.GitWorkspaces) {
 			t.Helper()
-			if err := w.ReleaseAll(t.Context()); err != nil {
+			if err := w.ReleaseAll(t.Context(), time.Now()); err != nil {
 				t.Fatalf("ReleaseAll() failed: %v", err)
 			}
 		}},

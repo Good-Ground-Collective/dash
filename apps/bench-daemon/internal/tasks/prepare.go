@@ -137,6 +137,7 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		return prepared
 	}
 	prepared.holdsFolder = true
+	reused = reused || s.madeFromSavedWork(ctx, assigned.Payload.TaskID)
 
 	prepared.stack, err = s.buildStack(ctx, assigned.Payload, prepared.dir, reused)
 	if err != nil {
