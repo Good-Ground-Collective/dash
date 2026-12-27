@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { startBoxedSchema } from '#src/protocol/contracts/boxed/start-boxed.schema.ts';
 import { startAgentSchema } from '#src/protocol/contracts/start-agent.schema.ts';
 import { startRestrictionSchema } from '#src/protocol/contracts/restriction/start-restriction.schema.ts';
 import { startMissionSchema } from '#src/protocol/contracts/mission/start-mission.schema.ts';
@@ -80,6 +81,11 @@ const startFieldsSchema = z.object({
     .optional()
     .describe(
       'What the run is kept from when its starter did not pair the bench; absent means nothing',
+    ),
+  boxed: startBoxedSchema
+    .optional()
+    .describe(
+      'Set when the run is inside a container, which is then its boundary; absent means a run on the bench machine',
     ),
 });
 

@@ -108,6 +108,13 @@ export class IsolatedClaude {
     await this.approveProjectServers();
   }
 
+  /** A plugin folder that no marketplace installed, as a container image holds them. */
+  async imagePlugin(name: string): Promise<string> {
+    const folder = path.join(this.props.root, 'image', name);
+    await this.writePlugin(folder, name, `image-${name}`);
+    return folder;
+  }
+
   /** The heartbeats plugin's server as the daemon hands it to a restricted run. */
   async heartbeatsServer() {
     const listed = listedPluginsSchema.parse(
@@ -183,16 +190,23 @@ export class IsolatedClaude {
       }),
     );
     for (const name of names) {
-      const plugin = path.join(market, name);
-      await this.write(
-        path.join(plugin, '.claude-plugin', 'plugin.json'),
-        JSON.stringify({ name, version: '1.0.0', description: name }),
-      );
-      await this.write(
-        path.join(plugin, '.mcp.json'),
-        JSON.stringify({ mcpServers: { dash: this.stub(`plugin-${name}`) } }),
-      );
+      await this.writePlugin(path.join(market, name), name, `plugin-${name}`);
     }
+  }
+
+  private async writePlugin(
+    folder: string,
+    name: string,
+    server: string,
+  ): Promise<void> {
+    await this.write(
+      path.join(folder, '.claude-plugin', 'plugin.json'),
+      JSON.stringify({ name, version: '1.0.0', description: name }),
+    );
+    await this.write(
+      path.join(folder, '.mcp.json'),
+      JSON.stringify({ mcpServers: { dash: this.stub(server) } }),
+    );
   }
 
   /** Claude Code starts a project's `.mcp.json` servers only once its owner has approved them. */

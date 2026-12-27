@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { StartOverrides } from '#src/protocol/__tests__/support/start-lines.ts';
 import type { StartAgent } from '#src/protocol/contracts/start-agent.schema.ts';
 import { LineStepMessages } from '#src/run/services/step-messages/line-step-messages.ts';
 import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
@@ -143,6 +144,120 @@ describe('SdkAgentRunOptions with a restriction', () => {
         expect(options).not.toHaveProperty('mcpServers');
         expect(options.hooks ?? {}).not.toHaveProperty('PreToolUse');
       }
+    }
+  });
+});
+
+const boxed = {
+  pluginPaths: ['/opt/dash/plugins/dash', '/opt/dash/plugins/flight-rules'],
+};
+/** The options of research, a chat and a resumed chat of one start line. */
+class Variants {
+  static of(overrides: StartOverrides = {}) {
+    const chat = { ...overrides, kind: 'chat' };
+    return [
+      runOptions.research(contexts.of(overrides)),
+      runOptions.chat(contexts.of(chat)),
+      runOptions.chat(contexts.of({ ...chat, resumeSessionId: 'session-1' })),
+    ];
+  }
+}
+
+describe('SdkAgentRunOptions in a box', () => {
+  it('bypasses permissions and loads the plugins of the image in order', () => {
+    for (const options of Variants.of({ boxed })) {
+      expect(options).toMatchObject({
+        permissionMode: 'bypassPermissions',
+        allowDangerouslySkipPermissions: true,
+        settingSources: ['user', 'project', 'local'],
+        plugins: boxed.pluginPaths.map((path) => ({ type: 'local', path })),
+        settings: { enabledPlugins: { 'dash-heartbeats@inline': true } },
+      });
+      expect(options.canUseTool).toBeTypeOf('function');
+    }
+  });
+
+  it('keeps the prompts and the installed plugins on the bench machine', () => {
+    for (const options of Variants.of()) {
+      expect(options.permissionMode).toBe('default');
+      expect(options).not.toHaveProperty('allowDangerouslySkipPermissions');
+      expect(options).not.toHaveProperty('plugins');
+      expect(options).not.toHaveProperty('settings');
+    }
+  });
+
+  it('tells research and a chat about the box after their instructions', () => {
+    const run = contexts.of({ agent, boxed });
+    const append = (instructions: string) =>
+      `You review changes.\n\n${instructions}\n\n${prompt.boxInstructions()}`;
+
+    expect(runOptions.research(run).systemPrompt).toEqual({
+      ...claudeCode,
+      append: append(prompt.instructions()),
+    });
+    expect(runOptions.chat(run).systemPrompt).toEqual({
+      ...claudeCode,
+      append: append(prompt.chatInstructions()),
+    });
+  });
+});
+
+describe('SdkAgentRunOptions plugin rules in a box', () => {
+  it('applies the rules of an agent to the plugins of the image too', () => {
+    for (const options of Variants.of({ agent, boxed })) {
+      expect(options.settings).toEqual({
+        enabledPlugins: {
+          'noise@acme': false,
+          'noise@inline': false,
+          'review@acme': true,
+          'review@inline': true,
+          'dash-heartbeats@inline': true,
+        },
+      });
+    }
+  });
+
+  it('keeps heartbeats on whatever a rule names', () => {
+    const run = contexts.of({
+      boxed,
+      agent: {
+        ...agent,
+        enablePlugins: [],
+        disablePlugins: ['dash-heartbeats@other'],
+      },
+    });
+
+    expect(runOptions.research(run).settings).toMatchObject({
+      enabledPlugins: { 'dash-heartbeats@inline': true },
+    });
+  });
+
+  it('loosens nothing that restricts a run', () => {
+    const onlyMcpServers = {
+      'plugin:dash-heartbeats:dash': {
+        command: '/plugins/dash/mcp.sh',
+        args: [],
+        env: {},
+        alwaysLoad: true,
+      },
+    };
+    const restriction = { disablePlugins: ['noise@acme'], onlyMcpServers };
+
+    for (const options of Variants.of({ protocol: 2, restriction, boxed })) {
+      expect(options).toMatchObject({
+        permissionMode: 'bypassPermissions',
+        strictMcpConfig: true,
+        mcpServers: onlyMcpServers,
+      });
+      expect(options.settings).toEqual({
+        enabledPlugins: {
+          'noise@acme': false,
+          'noise@inline': false,
+          'dash-heartbeats@inline': true,
+        },
+        disableClaudeAiConnectors: true,
+      });
+      expect(options.hooks?.PreToolUse).toHaveLength(1);
     }
   });
 });
