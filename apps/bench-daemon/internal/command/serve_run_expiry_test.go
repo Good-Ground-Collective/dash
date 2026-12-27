@@ -761,3 +761,35 @@ func TestServeSendsWhatAWeekOldRunLeftOnceItsFolderCanBeOpened(t *testing.T) {
 		}
 	}
 }
+
+func TestServeDoesNotTryARunAgainThatItReportedOnceItCanSend(t *testing.T) {
+	skipIfModesAreIgnored(t)
+	b := newRunBench(t, writingScript)
+	b.daemon.RunLastTry = shortTry
+	b.server.SetMailboxOutage(true)
+	b.server.SetOutage(true)
+	b.oldRun(t, "task-old", 8*24*time.Hour)
+	unlock := b.lockRuns(t)
+	b.start(t)
+	waitFor(t, "the removal to fail", func() bool { return strings.Contains(b.said.String(), notRemoved) })
+
+	letGo := b.anotherSender(t)
+	taken := time.Now()
+	waitFor(t, "the daemon to have noticed the other sender", func() bool { return time.Since(taken) > 2*time.Second })
+	b.server.SetMailboxOutage(false)
+	b.server.SetOutage(false)
+	letGo()
+	b.morePolls(t)
+	released := time.Now()
+	waitFor(t, "more tries to remove it", func() bool { return time.Since(released) > 2*shortTry })
+	unlock()
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	if questions, beats := len(b.server.MailboxQuestions()), len(b.server.Heartbeats()); questions != 0 || beats != 0 {
+		t.Errorf("Dash stored %d questions and %d heartbeats of a run reported as never sent", questions, beats)
+	}
+	if got := strings.Count(b.said.String(), "never sent"); got != 1 {
+		t.Errorf("reported the loss %d times, want once:\n%s", got, b.said.String())
+	}
+}
