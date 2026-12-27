@@ -95,6 +95,7 @@ describe('dash-heartbeats tool launcher keeps its install away from the server p
 
     expect(await launcher.exit()).toEqual(gaveUp);
     expect(launcher.stdout).toBe('');
+    await sandbox.waitForNpmCalls(1);
     expect(await sandbox.npmCalls()).toHaveLength(1);
     expect(await sandbox.installLock.exists()).toBe(true);
   });
