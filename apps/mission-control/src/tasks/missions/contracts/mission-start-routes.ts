@@ -6,7 +6,10 @@ export const missionStartParamsSchema = z.object({
   id: z.string().min(1).max(200),
 });
 
-export const missionStartBodySchema = missionSettingsSchema.extend({
+/** `sandbox` is left out because Mission Control decides it from the stored marks. */
+const askedSettingsSchema = missionSettingsSchema.omit({ sandbox: true });
+
+export const missionStartBodySchema = askedSettingsSchema.extend({
   agentId: z.uuid().describe('The agent profile the mission runs as.'),
   benchId: z
     .uuid()
@@ -19,6 +22,12 @@ export const missionStartBodySchema = missionSettingsSchema.extend({
     .optional()
     .describe(
       "A Claude token lent to the agent, to run the mission on. When left out: the agent's own choice.",
+    ),
+  hostConfirmed: z
+    .boolean()
+    .optional()
+    .describe(
+      'The person confirms the mission may run on the Mac itself. Needed when the objective or work under it is marked for the host; it never makes a mission run there.',
     ),
 });
 

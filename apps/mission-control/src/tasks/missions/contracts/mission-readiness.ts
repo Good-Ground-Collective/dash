@@ -4,6 +4,7 @@ export const missionReadinessCheckIds = [
   'breakdown',
   'github',
   'bench',
+  'host',
   'claude',
 ] as const;
 

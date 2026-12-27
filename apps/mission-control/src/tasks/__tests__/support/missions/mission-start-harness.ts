@@ -6,6 +6,7 @@ import {
   type TasksHttpAnswer,
   TasksHarness,
 } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import type { MissionStartBody } from '#src/tasks/missions/contracts/mission-start-routes.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -52,6 +53,24 @@ export class MissionStartHarness {
     const { world } = this.harness;
     return (await world.threads.list({ workspaceId: foundingWorkspaceId }))
       .length;
+  }
+
+  /** Has the desk bench report chat and the operating system `os`. */
+  async reportDesk(os: string): Promise<void> {
+    await this.harness.report({
+      benchPrincipalId: this.deskId,
+      payload: {
+        os: { name: os, version: '1' },
+        tasks: { ready: true, chat: true, personal: true },
+      },
+    });
+  }
+
+  /** Marks the ticket under the objective, the GitHub epic unless said otherwise, for the host. */
+  markHost(objectiveId: string = taskObjectives.githubEpic): void {
+    this.harness.holdings.store(objectiveId, {
+      tickets: [ProposedMissionFixtures.ticket({ sandbox: 'host' })],
+    });
   }
 
   /** Expects the start to have been refused as `expected`, with nothing stored. */

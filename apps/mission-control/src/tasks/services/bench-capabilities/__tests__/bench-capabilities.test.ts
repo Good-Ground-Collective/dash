@@ -39,13 +39,19 @@ describe('ReportedBenchCapabilities', () => {
 
     await expect(
       ReportingBench.saying({ ready: true, agents: true }).of({ benchId }),
-    ).resolves.toEqual({ chat: false, agents: true, personal: false });
+    ).resolves.toEqual({
+      chat: false,
+      agents: true,
+      personal: false,
+      os: 'darwin',
+    });
     await expect(
       ReportingBench.saying({ ready: true }).of({ benchId }),
     ).resolves.toEqual({
       chat: false,
       agents: false,
       personal: false,
+      os: 'darwin',
     });
   });
 
@@ -54,7 +60,12 @@ describe('ReportedBenchCapabilities', () => {
       ReportingBench.saying({ ready: true, personal: true }).of({
         benchId: taskIds.deskBench,
       }),
-    ).resolves.toEqual({ chat: false, agents: false, personal: true });
+    ).resolves.toEqual({
+      chat: false,
+      agents: false,
+      personal: true,
+      os: 'darwin',
+    });
   });
 
   it('can do neither for an unknown bench', async () => {
@@ -62,6 +73,11 @@ describe('ReportedBenchCapabilities', () => {
       ReportingBench.saying({ ready: true, agents: true }).of({
         benchId: '00000000-0000-4000-8000-0000000000a9',
       }),
-    ).resolves.toEqual({ chat: false, agents: false, personal: false });
+    ).resolves.toEqual({
+      chat: false,
+      agents: false,
+      personal: false,
+      os: null,
+    });
   });
 });

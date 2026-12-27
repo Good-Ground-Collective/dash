@@ -9,6 +9,33 @@ export class MissionBenchCannotChatError extends Error {
   }
 }
 
+/** The mission runs on the host, and only a Mac runs work there. Fastify answers with `statusCode` and `code`. */
+export class MissionHostNeedsMacError extends Error {
+  override name = 'MissionHostNeedsMacError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_HOST_NEEDS_MAC';
+
+  constructor(props: { benchId: string }) {
+    super(
+      `This mission runs on the host and bench “${props.benchId}” is not a Mac.`,
+    );
+  }
+}
+
+/**
+ * The mission runs on the Mac itself, outside any container, and the person did not confirm that.
+ * Fastify answers with `statusCode` and `code`.
+ */
+export class MissionHostNotConfirmedError extends Error {
+  override name = 'MissionHostNotConfirmedError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_HOST_NOT_CONFIRMED';
+
+  constructor() {
+    super('This mission runs on the host and was not confirmed.');
+  }
+}
+
 /** A mission named a Claude token that is not lent to its agent. Fastify answers with `statusCode` and `code`. */
 export class MissionClaudeTokenNotLentError extends Error {
   override name = 'MissionClaudeTokenNotLentError';

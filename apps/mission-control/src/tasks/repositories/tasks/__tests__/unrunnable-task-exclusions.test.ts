@@ -7,16 +7,21 @@ import {
   inject,
   it,
 } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
 
 import {
   taskEpoch,
   taskIds,
   TaskFixtures,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
+import type { MissionSettings } from '#src/tasks/contracts/task-mission.ts';
 import type { TaskClaimResult } from '#src/tasks/contracts/task-operations.ts';
 import { TaskBenchPersonalError } from '#src/tasks/errors.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const colleagues = { ownerUserId: taskIds.grace };
@@ -184,4 +189,72 @@ describe.skipIf(databaseUrl === null)('Queueing to a Personal bench', () => {
     });
     await expect(store.tasks.queuedWithBench()).resolves.toHaveLength(1);
   });
+});
+
+/** Mission settings as a row may hold them, whatever its `sandbox`. */
+type HandEditedSettings = Omit<MissionSettings, 'sandbox'> & {
+  sandbox?: string | number | null;
+};
+
+/** Queues a mission and overwrites its stored settings with `settings`, as only a hand edit could. */
+class StoredSettings {
+  static async queued(settings: HandEditedSettings): Promise<string> {
+    const task = await TaskQueueing.queue(store, {
+      kind: 'chat',
+      mission: MissionFixtures.ASKED,
+    });
+    await store.database.orm
+      .update(taskTable)
+      .set({ missionSettings: sql`${JSON.stringify(settings)}::jsonb` })
+      .where(eq(taskTable.id, task.id));
+    return task.id;
+  }
+
+  static async offeredTo(os: string): Promise<string[]> {
+    const offers = await store.tasks.offers(taskIds.deskBench, 10, { os });
+    return offers.map((task) => task.id);
+  }
+}
+
+const { sandbox: _sandbox, ...settingsBeforeSandbox } =
+  MissionFixtures.ASKED.settings;
+
+describe.skipIf(databaseUrl === null)('A stored mission sandbox', () => {
+  it('reads a row without one as container, for any bench', async () => {
+    const taskId = await StoredSettings.queued(settingsBeforeSandbox);
+
+    await expect(StoredSettings.offeredTo('linux')).resolves.toEqual([taskId]);
+    await expect(
+      store.tasks.find({ workspaceId: foundingWorkspaceId, taskId }),
+    ).resolves.toMatchObject({
+      mission: { settings: { sandbox: 'container' } },
+    });
+  });
+
+  it.each(['HOST', 'vm', '', null, 1])(
+    'gives a row storing %j to no bench, and never reads it as host',
+    async (sandbox) => {
+      const taskId = await StoredSettings.queued({
+        ...settingsBeforeSandbox,
+        sandbox,
+      });
+
+      for (const os of ['darwin', 'linux']) {
+        await expect(StoredSettings.offeredTo(os)).resolves.toEqual([]);
+        await expect(
+          store.tasks.claim({
+            benchId: taskIds.deskBench,
+            taskId,
+            now: taskEpoch,
+            os,
+          }),
+        ).resolves.toEqual({ kind: 'unavailable' });
+      }
+      await expect(
+        store.tasks.find({ workspaceId: foundingWorkspaceId, taskId }),
+      ).resolves.toMatchObject({
+        mission: { settings: { sandbox: 'container' } },
+      });
+    },
+  );
 });

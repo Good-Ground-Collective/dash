@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -101,6 +102,7 @@ describe('TaskAssignment mission', () => {
           trustedLogins: ['octocat'],
           baseBranch: 'main',
           ticketsInFlight: 1,
+          sandbox: 'container',
         },
       },
     });
@@ -130,5 +132,40 @@ describe('TaskAssignment mission', () => {
     expect(message.payload.slots).toBe(2);
     expect(other.payload.mission).toBeUndefined();
     expect(other.payload.slots).toBeUndefined();
+    expect(message.payload.sandbox).toBe('container');
+    expect(other.payload.sandbox).toBe('container');
+  });
+});
+
+describe('TaskAssignment sandbox', () => {
+  it('tells a Mac that a mission runs on the host, and a plain chat is in a container', async () => {
+    services.capableBenches.allowChat(bench);
+    services.capableBenches.reportOs(bench, 'darwin');
+    const mission = await TaskQueueing.queue(services.world, {
+      kind: 'chat',
+      mission: {
+        ...MissionFixtures.ASKED,
+        settings: { ...MissionFixtures.ASKED.settings, sandbox: 'host' },
+      },
+    });
+    const plain = await TaskQueueing.queue(services.world, { kind: 'chat' });
+
+    const hosted = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: mission.id,
+    });
+    await services.benchQueue.finish({
+      benchId: bench,
+      taskId: mission.id,
+      claimId: hosted.payload.claimId,
+      outcome: 'done',
+    });
+    const chatted = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: plain.id,
+    });
+
+    expect(hosted.payload.sandbox).toBe('host');
+    expect(chatted.payload.sandbox).toBe('container');
   });
 });
