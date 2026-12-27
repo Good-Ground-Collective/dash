@@ -1,6 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import type { ConnectableAccount } from '#lib/api/github-account-contracts.ts';
   import { HttpGithubAccounts } from '#lib/api/github-accounts.ts';
@@ -12,6 +12,7 @@
   import { OwnedConnectionRows } from '#lib/connections/owned-connection-rows.ts';
   import ConnectionPill from '#lib/connections-ui/ConnectionPill.svelte';
   import GithubGuestsSection from '#lib/connections-ui/GithubGuestsSection.svelte';
+  import GithubLinkedAccountRow from '#lib/connections-ui/GithubLinkedAccountRow.svelte';
   import ConnectResultBanner from '#lib/connections-ui/ConnectResultBanner.svelte';
   import ProjectsTokenSection from '#lib/connections-ui/ProjectsTokenSection.svelte';
   import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
@@ -24,11 +25,21 @@
   const management = getConnectionManagement();
 
   let accounts = $state<ConnectableAccount[]>([]);
+  let linkedLogin = $state<string | null>(null);
+  let connectLink = $state<HTMLAnchorElement>();
   /** Whether Dash holds no usable GitHub grant for the person, so they have an account to link. */
   let unlinked = $state(false);
   let loadError = $state<string | null>(null);
   let addAccountUrl = $state<string | null>(null);
   let result = $state<ConnectResult | null>(null);
+
+  const githubAccounts = HttpGithubAccounts.inBrowser({
+    baseUrl: API_BASE_URL,
+  });
+  const flow = new ConnectGithubFlow({
+    accounts: githubAccounts,
+    returnTo: githubIntegrationSection.href,
+  });
 
   const projectsTokens = HttpProjectsTokens.inBrowser({
     baseUrl: API_BASE_URL,
@@ -43,13 +54,20 @@
       : [],
   );
 
+  /** The row's button goes with the link, so focus it held moves to the way back. */
+  const showUnlinked = async (props: { moveFocus: boolean }): Promise<void> => {
+    result = null;
+    linkedLogin = null;
+    accounts = [];
+    addAccountUrl = null;
+    unlinked = true;
+    await tick();
+    if (props.moveFocus) connectLink?.focus();
+  };
+
   onMount(() => {
     ConnectResultFromAddressBar.show((found) => {
       result = found;
-    });
-    const flow = new ConnectGithubFlow({
-      accounts: HttpGithubAccounts.inBrowser({ baseUrl: API_BASE_URL }),
-      returnTo: githubIntegrationSection.href,
     });
     void flow.load().then((loaded) => {
       unlinked = loaded.state === 'authorize';
@@ -57,6 +75,7 @@
       if (loaded.state !== 'linked') return;
       accounts = loaded.accounts;
       addAccountUrl = loaded.addAccountUrl;
+      linkedLogin = loaded.login;
     });
   });
 </script>
@@ -67,6 +86,16 @@
   </header>
 
   <ConnectResultBanner {result} />
+
+  {#if linkedLogin !== null}
+    <GithubLinkedAccountRow
+      login={linkedLogin}
+      unlink={async () => flow.unlink({ accounts: githubAccounts })}
+      onUnlinked={(answer) => {
+        void showUnlinked(answer);
+      }}
+    />
+  {/if}
 
   {#if github?.status !== 'loaded'}
     <p class="muted">
@@ -104,24 +133,24 @@
     </ul>
   {/if}
 
-  {#if management.allowed}
+  {#if unlinked || (management.allowed && github?.status === 'loaded' && rows.length === 0)}
     <div class="actions">
-      {#if github?.status === 'loaded' && rows.length === 0}
-        <a class="auth-button" href={connectGithubPath}>Connect GitHub</a>
-      {:else}
-        <a
-          class="auth-button quiet"
-          href={OwnedConnectionRows.addAccountHref(addAccountUrl)}
-        >
-          Add another account
-        </a>
-      {/if}
+      <a class="auth-button" href={connectGithubPath} bind:this={connectLink}>
+        Connect GitHub
+      </a>
     </div>
-  {:else if unlinked}
+  {:else if management.allowed}
     <div class="actions">
-      <a class="auth-button" href={connectGithubPath}>Connect GitHub</a>
+      <a
+        class="auth-button quiet"
+        href={OwnedConnectionRows.addAccountHref(addAccountUrl)}
+      >
+        Add another account
+      </a>
     </div>
-  {:else if loadError !== null}
+  {/if}
+
+  {#if loadError !== null}
     <p class="auth-error" role="alert">{loadError}</p>
   {/if}
 

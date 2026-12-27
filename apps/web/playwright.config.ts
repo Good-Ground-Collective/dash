@@ -81,6 +81,7 @@ export default defineConfig({
         '**/recovery-codes.e2e.test.ts',
         '**/connect-github.e2e.test.ts',
         '**/connect-github-settings.e2e.test.ts',
+        '**/github-unlink.e2e.test.ts',
         '**/jira-settings.e2e.test.ts',
         '**/github-guests.e2e.test.ts',
         '**/jira-follows.e2e.test.ts',

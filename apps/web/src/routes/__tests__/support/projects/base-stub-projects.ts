@@ -11,6 +11,7 @@ export const baseStubProjects: {
   workers?: number;
 }[] = [
   { name: 'connect-github-settings', port: 4341 },
+  { name: 'github-unlink', port: 4562 },
   { name: 'jira-settings', port: 4347 },
   { name: 'github-guests', port: 4380 },
   { name: 'jira-follows', port: 4358 },
