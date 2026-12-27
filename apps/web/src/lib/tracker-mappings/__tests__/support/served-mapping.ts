@@ -68,6 +68,7 @@ export class ServedMapping {
       provider: 'github',
       scopeKey: 'github:acme',
       title: 'acme',
+      name: null,
       site: null,
       stages: [
         { stage: 'doing', source: 'label', values: ['in-progress'] },
@@ -113,6 +114,7 @@ export class ServedMapping {
       provider: 'jira',
       scopeKey: 'jira:acme.atlassian.net/OPS',
       title: 'OPS',
+      name: 'Operations',
       site: 'acme.atlassian.net',
       priority: {
         field,

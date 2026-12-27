@@ -28,6 +28,10 @@ export const fakeJiraIssueSchema = z.object({
   dueDate: z.string().optional(),
   updated: z.string().optional(),
   parent: z.string().optional().describe('The key of the parent epic.'),
+  projectName: z
+    .string()
+    .optional()
+    .describe('The name of the issue’s project. Left out, none is sent.'),
   implementedBy: z.array(z.string()).optional(),
   description: adfNodeSchema.optional(),
   customFields: z

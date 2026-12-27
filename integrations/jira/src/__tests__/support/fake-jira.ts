@@ -225,6 +225,10 @@ export class FakeJira {
           parent === undefined
             ? null
             : { id: this.idOf(parent), key: parent.key },
+        project:
+          asked.includes('project') && issue.projectName !== undefined
+            ? { name: issue.projectName }
+            : undefined,
         description: asked.includes('description')
           ? (issue.description ?? null)
           : undefined,
