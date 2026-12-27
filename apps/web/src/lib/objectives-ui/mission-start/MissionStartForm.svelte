@@ -41,11 +41,19 @@
     if (readinessKey !== null) untrack(() => void draft.check());
   });
 
+  const host = $derived({
+    confirmed: draft.hostConfirmed,
+    checking: draft.checking,
+    confirm: (confirmed: boolean) => draft.confirmHost(confirmed),
+  });
+
+  /** A refusal can mean readiness has changed since it was asked, so it is asked again. */
   const submitted: SubmitFunction = () => {
     starting = true;
     tried = true;
-    return async ({ update }) => {
+    return async ({ result, update }) => {
       await update({ reset: false });
+      if (result.type === 'failure') void draft.check();
       starting = false;
     };
   };
@@ -57,6 +65,10 @@
   novalidate
   use:enhance={submitted}
 >
+  {#if draft.hostConfirmed}
+    <input type="hidden" name="hostConfirmed" value="true" />
+  {/if}
+
   <div class="body">
     <MissionAgentPicker {draft} />
 
@@ -80,6 +92,7 @@
               <MissionReadinessRow
                 {check}
                 {timeZone}
+                {host}
                 fix={MissionStartWording.fix({
                   check: check.id,
                   agentId: draft.agentId,

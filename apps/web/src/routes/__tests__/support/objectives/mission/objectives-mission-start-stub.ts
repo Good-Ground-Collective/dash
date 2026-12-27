@@ -4,8 +4,15 @@ import { missionStartRequestSchema } from '#lib/api/objective-missions/objective
 /** The thread the stub's started and already running missions chat in, one `TasksStub` seeds. */
 export const missionThreadId = '10000000-0000-4000-8000-000000000001';
 
-const readinessSchema = z.enum(['ready', 'warning', 'failing']);
-const startSchema = z.enum(['ok', 'running', 'refused']);
+const markedForHost = 'acme/app#7';
+const readinessSchema = z.enum([
+  'ready',
+  'warning',
+  'failing',
+  'host',
+  'host-blocked',
+]);
+const startSchema = z.enum(['ok', 'running', 'refused', 'needs-mac']);
 
 interface Reply {
   status: number;
@@ -15,18 +22,22 @@ interface Reply {
 /**
  * Mission Control's `GET /objectives/:id/mission/readiness` and
  * `POST /objectives/:id/mission/start`. Hooks:
- * `POST /objectives/__stub/readiness?name=ready|warning|failing` picks the checks,
- * `__stub/mission-start?name=ok|running|refused` how a start is answered, and
- * `GET /objectives/__stub/mission-starts` what was asked and started.
+ * `POST /objectives/__stub/readiness?name=ready|warning|failing|host|host-blocked` picks the
+ * checks, `&marked=` naming the work a `host` answer finds marked for a Mac host,
+ * `__stub/mission-start?name=ok|running|refused|needs-mac` how a start is answered, and
+ * `GET /objectives/__stub/mission-starts` what was asked and started. A start of work marked for a
+ * host that doesn't confirm it is refused whatever `name` says.
  */
 export class ObjectivesMissionStartStub {
   private readiness: z.infer<typeof readinessSchema> = 'ready';
+  private marked = markedForHost;
   private start: z.infer<typeof startSchema> = 'ok';
   private asked: Record<string, string>[] = [];
   private started: object[] = [];
 
   reset(): void {
     this.readiness = 'ready';
+    this.marked = markedForHost;
     this.start = 'ok';
     this.asked = [];
     this.started = [];
@@ -59,6 +70,7 @@ export class ObjectivesMissionStartStub {
     const name = url.searchParams.get('name');
     if (url.pathname === '/objectives/__stub/readiness') {
       this.readiness = readinessSchema.parse(name);
+      this.marked = url.searchParams.get('marked') ?? markedForHost;
     } else if (url.pathname === '/objectives/__stub/mission-start') {
       this.start = startSchema.parse(name);
     } else if (url.pathname !== '/objectives/__stub/mission-starts') {
@@ -78,6 +90,12 @@ export class ObjectivesMissionStartStub {
     if (this.start === 'refused') {
       return { status: 409, body: { code: 'MISSION_TOO_LARGE' } };
     }
+    if (this.start === 'needs-mac') {
+      return { status: 409, body: { code: 'TASK_HOST_NEEDS_MAC' } };
+    }
+    if (this.readiness === 'host' && request.data.hostConfirmed !== true) {
+      return { status: 409, body: { code: 'TASK_HOST_NOT_CONFIRMED' } };
+    }
     const mission = { threadId: missionThreadId, taskId: missionThreadId };
     if (this.start === 'running') {
       return {
@@ -89,11 +107,27 @@ export class ObjectivesMissionStartStub {
     return { status: 201, body: mission };
   }
 
+  private hostCheck() {
+    const detail = `Marked for a Mac host: ${this.marked}.`;
+    if (this.readiness === 'host') {
+      return { id: 'host', status: 'warn', detail };
+    }
+    if (this.readiness === 'host-blocked') {
+      return {
+        id: 'host',
+        status: 'fail',
+        detail: `${detail} The bench is not a Mac.`,
+      };
+    }
+    return { id: 'host', status: 'pass', detail: null };
+  }
+
   private report() {
     const failing = this.readiness === 'failing';
+    const blocked = failing || this.readiness === 'host-blocked';
     const resetsAt = new Date(Date.now() + 2 * 60 * 60_000).toISOString();
     return {
-      ready: !failing,
+      ready: !blocked,
       checks: [
         { id: 'breakdown', status: 'pass', detail: null },
         failing
@@ -104,13 +138,7 @@ export class ObjectivesMissionStartStub {
             }
           : { id: 'github', status: 'pass', detail: null },
         { id: 'bench', status: 'pass', detail: null },
-        this.readiness === 'warning'
-          ? {
-              id: 'host',
-              status: 'warn',
-              detail: 'Marked for a Mac host: acme/app#7.',
-            }
-          : { id: 'host', status: 'pass', detail: null },
+        this.hostCheck(),
         {
           id: 'claude',
           status: this.readiness === 'warning' ? 'warn' : 'pass',

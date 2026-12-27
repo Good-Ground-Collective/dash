@@ -10,6 +10,7 @@
   import { BenchHarnessView } from '#lib/benches/harnesses/bench-harness-view.ts';
   import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
   import { LiveBenches } from '#lib/benches/live-benches.ts';
+  import BenchContainersRow from '#lib/benches-ui/BenchContainersRow.svelte';
   import BenchChartsSection from '#lib/benches-ui/BenchChartsSection.svelte';
   import BenchOutdatedSessions from '#lib/benches-ui/BenchOutdatedSessions.svelte';
   import BenchPresencePill from '#lib/benches-ui/BenchPresencePill.svelte';
@@ -161,6 +162,7 @@
             <dt>Daemon</dt>
             <dd>{bench.info.daemonVersion}</dd>
           </div>
+          <BenchContainersRow sandbox={bench.info.tasks?.sandbox} />
         </dl>
       {/if}
     </HomeSection>

@@ -4,6 +4,21 @@ import { reportedCharacterHueSchema } from '#lib/theme/character-hue.ts';
 const timestampSchema = z.iso.datetime({ offset: true });
 const byteCountSchema = z.number().min(0);
 
+const sandboxRuntimeSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+});
+
+const taskSandboxSchema = z.object({
+  ready: z.boolean(),
+  reason: z.string().optional().catch(undefined).optional(),
+  runtime: sandboxRuntimeSchema.optional().catch(undefined).optional(),
+});
+
+const benchTasksSchema = z.object({
+  sandbox: taskSandboxSchema.optional().catch(undefined).optional(),
+});
+
 export const benchInfoSchema = z.object({
   hostname: z.string(),
   os: z.object({ name: z.string(), version: z.string() }),
@@ -11,6 +26,13 @@ export const benchInfoSchema = z.object({
   cpu: z.object({ model: z.string(), cores: z.number() }),
   memoryTotalBytes: byteCountSchema,
   daemonVersion: z.string(),
+  tasks: benchTasksSchema
+    .optional()
+    .catch(undefined)
+    .optional()
+    .describe(
+      'What the bench can run tasks with. A part that can’t be read counts as unreported, so it never costs the rest of the report.',
+    ),
 });
 
 export const benchProcessSchema = z.object({
@@ -97,6 +119,7 @@ export const benchMetricSeriesSchema = z.object({
   rollups: z.array(benchMetricRollupSchema),
 });
 
+export type TaskSandbox = z.infer<typeof taskSandboxSchema>;
 export type BenchInfo = z.infer<typeof benchInfoSchema>;
 export type BenchProcess = z.infer<typeof benchProcessSchema>;
 export type BenchHarness = z.infer<typeof benchHarnessSchema>;

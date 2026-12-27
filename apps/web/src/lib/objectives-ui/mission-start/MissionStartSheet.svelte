@@ -58,12 +58,14 @@
               {/snippet}
             </Dialog.Close>
           </header>
-          <MissionStartForm
-            {offer}
-            {timeZone}
-            {message}
-            onCancel={() => (open = false)}
-          />
+          {#key offer.objectiveId}
+            <MissionStartForm
+              {offer}
+              {timeZone}
+              {message}
+              onCancel={() => (open = false)}
+            />
+          {/key}
         </div>
       {/snippet}
     </Dialog.Content>

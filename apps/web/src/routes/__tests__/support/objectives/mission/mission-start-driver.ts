@@ -51,11 +51,19 @@ export class MissionStartDriver {
     expect(saved.status()).toBe(200);
   }
 
-  async readiness(name: 'ready' | 'warning' | 'failing'): Promise<void> {
-    await this.post(`/objectives/__stub/readiness?name=${name}`);
+  async readiness(
+    name: 'ready' | 'warning' | 'failing' | 'host' | 'host-blocked',
+    marked?: string,
+  ): Promise<void> {
+    const query = new URLSearchParams(
+      marked === undefined ? { name } : { name, marked },
+    );
+    await this.post(`/objectives/__stub/readiness?${query.toString()}`);
   }
 
-  async answerStart(name: 'ok' | 'running' | 'refused'): Promise<void> {
+  async answerStart(
+    name: 'ok' | 'running' | 'refused' | 'needs-mac',
+  ): Promise<void> {
     await this.post(`/objectives/__stub/mission-start?name=${name}`);
   }
 
@@ -89,6 +97,27 @@ export class MissionStartDriver {
 
   sheet(): Locator {
     return this.page.getByRole('dialog');
+  }
+
+  hostRow(): Locator {
+    return this.sheet().locator('[data-check="host"]');
+  }
+
+  hostSwitch(): Locator {
+    return this.sheet().getByRole('switch', {
+      name: 'Run on Mac, outside a container',
+    });
+  }
+
+  /** Submits, and answers the `hostConfirmed` field the browser posted, `null` when it posted none. */
+  async postedHostConfirmation(): Promise<string | null> {
+    const request = this.page.waitForRequest(
+      (sent) => sent.method() === 'POST',
+    );
+    await this.submit().click();
+    return new URLSearchParams((await request).postData() ?? '').get(
+      'hostConfirmed',
+    );
   }
 
   submit(): Locator {
