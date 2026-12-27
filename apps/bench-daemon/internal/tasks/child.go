@@ -24,6 +24,9 @@ const (
 	// maxWaitingBytes is how much the runner may write while the daemon waits on
 	// Dash before the reading of its lines waits too.
 	maxWaitingBytes = 8 << 20
+	// lineOverhead is what a waiting line counts for besides its bytes, so that
+	// short and empty lines are limited too.
+	lineOverhead = 128
 )
 
 // lineEvent is one line of the runner's stdout, decoded, or why it could not be.
@@ -35,6 +38,9 @@ type lineEvent struct {
 	readAt time.Time
 	size   int
 }
+
+// cost is what the line counts for while it waits.
+func (e lineEvent) cost() int { return e.size + lineOverhead }
 
 // child is a running runner process. Its lines arrive on lines until its stdout
 // ends, and exited closes once the process has been waited for.
@@ -156,10 +162,11 @@ func queueLines(read <-chan lineEvent, handled chan<- lineEvent) {
 				continue
 			}
 			waiting = append(waiting, event)
-			size += event.size
+			size += event.cost()
 		case pass <- next:
-			waiting = slices.Delete(waiting, 0, 1)
-			size -= next.size
+			waiting[0] = lineEvent{}
+			waiting = waiting[1:]
+			size -= next.cost()
 		}
 	}
 }

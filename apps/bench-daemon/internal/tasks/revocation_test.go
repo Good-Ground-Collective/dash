@@ -427,3 +427,19 @@ func TestSupervisorKeepsADoneItsRunnerWroteWhileTheAnswerThatRevokesWasAwaited(t
 		t.Errorf("result = %q %+v, want done with the answer", got.Outcome, got.Failure)
 	}
 }
+
+func TestSupervisorReportsARevocationWhenTheRunnerFinishesOnceAskedToStop(t *testing.T) {
+	b := newBench(t, "done-after-cancel")
+	b.supervisor.CancelGrace = time.Hour
+	taskID := b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
+	b.start()
+	b.waitForState("running")
+
+	b.server.RevokeTaskCredentials(taskID)
+
+	got := b.waitForResult().Payload
+	b.wantRevoked(got)
+	if got.Answer != nil {
+		t.Errorf("answer = %q, want none", *got.Answer)
+	}
+}

@@ -98,6 +98,16 @@ func doneOnRelease(stdin *bufio.Reader, out, taskID string) int {
 	return 0
 }
 
+// doneAfterCancel finishes the task only once it is cancelled.
+func doneAfterCancel(stdin *bufio.Reader, out, taskID string) int {
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	if !awaitCancel(stdin, out, taskID) {
+		return 2
+	}
+	line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Too late.","errors":[],"durationMs":10}`)
+	return 0
+}
+
 // doneThenWait finishes the task and stays until it is cancelled.
 func doneThenWait(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
