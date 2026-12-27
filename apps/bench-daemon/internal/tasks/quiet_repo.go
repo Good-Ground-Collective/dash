@@ -26,7 +26,7 @@ const (
 var commitID = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
 
 // quietRepo runs git in one folder with everything its repository could have
-// git run turned off.
+// git run turned off, save for filters in one that withoutHooks answers.
 type quietRepo struct {
 	saver workSaver
 	dir   string
@@ -49,44 +49,86 @@ func (s workSaver) quiet(ctx context.Context, dir string, extra ...string) (quie
 	}
 	repo := quietRepo{saver: s, dir: dir, env: append(quietEnvironment(settings), extra...)}
 
-	configured, err := repo.list(ctx, "config", "-z", "--name-only", "--get-regexp", `^(filter|hook)\.`)
-	if exitCode(err) == 1 {
-		return repo, nil
-	}
+	filters, err := repo.configured(ctx, "filter")
 	if err != nil {
 		return quietRepo{}, err
 	}
-	for _, key := range configured {
-		section, rest, _ := strings.Cut(key, ".")
-		last := strings.LastIndex(rest, ".")
-		if last < 0 {
-			continue
-		}
-		named := section + "." + rest[:last] + "."
-		if section == "hook" {
-			settings = append(settings, [2]string{named + "enabled", "false"})
-			continue
-		}
+	for _, named := range filters {
 		settings = append(settings,
 			[2]string{named + "clean", ""}, [2]string{named + "smudge", ""},
 			[2]string{named + "process", ""}, [2]string{named + "required", "false"})
+	}
+	hooks, err := repo.configured(ctx, "hook")
+	if err != nil {
+		return quietRepo{}, err
+	}
+	for _, named := range hooks {
+		settings = append(settings, [2]string{named + "enabled", "false"})
 	}
 	repo.env = append(quietEnvironment(settings), extra...)
 	return repo, nil
 }
 
+// withoutHooks answers a quietRepo at dir that runs the repository's filters,
+// as an ordinary checkout does, but no hook or file system monitor. Its commands
+// also reach the files a sparse checkout leaves out.
+func (s workSaver) withoutHooks(ctx context.Context, dir string) (quietRepo, error) {
+	settings := [][2]string{
+		{"core.hooksPath", os.DevNull},
+		{"core.fsmonitor", "false"},
+		{"core.sparseCheckout", "false"},
+	}
+	repo := quietRepo{saver: s, dir: dir, env: configEnvironment(settings)}
+	hooks, err := repo.configured(ctx, "hook")
+	if err != nil {
+		return quietRepo{}, err
+	}
+	for _, named := range hooks {
+		settings = append(settings, [2]string{named + "enabled", "false"})
+	}
+	repo.env = configEnvironment(settings)
+	return repo, nil
+}
+
+// configured answers the prefix, such as `hook.<name>.`, of every setting the
+// repository has of the kind section.
+func (r quietRepo) configured(ctx context.Context, section string) ([]string, error) {
+	keys, err := r.list(ctx, "config", "-z", "--name-only", "--get-regexp", `^`+section+`\.`)
+	if exitCode(err) == 1 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var named []string
+	for _, key := range keys {
+		if last := strings.LastIndex(key, "."); last > len(section) {
+			named = append(named, key[:last+1])
+		}
+	}
+	return named, nil
+}
+
 func quietEnvironment(settings [][2]string) []string {
-	env := append(slices.Clone(gitEnvironment),
-		"GIT_NO_LAZY_FETCH=1", "GIT_LITERAL_PATHSPECS=0",
+	return append(configEnvironment(settings), "GIT_NO_LAZY_FETCH=1",
 		"GIT_AUTHOR_NAME="+saverName, "GIT_AUTHOR_EMAIL="+saverEmail,
-		"GIT_COMMITTER_NAME="+saverName, "GIT_COMMITTER_EMAIL="+saverEmail,
-		"GIT_CONFIG_COUNT="+strconv.Itoa(len(settings)))
+		"GIT_COMMITTER_NAME="+saverName, "GIT_COMMITTER_EMAIL="+saverEmail)
+}
+
+func configEnvironment(settings [][2]string) []string {
+	env := append(slices.Clone(gitEnvironment), "GIT_LITERAL_PATHSPECS=0", "GIT_CONFIG_COUNT="+strconv.Itoa(len(settings)))
 	for i, setting := range settings {
 		env = append(env,
 			"GIT_CONFIG_KEY_"+strconv.Itoa(i)+"="+setting[0],
 			"GIT_CONFIG_VALUE_"+strconv.Itoa(i)+"="+setting[1])
 	}
 	return env
+}
+
+// withIndex is r working on the index file at path.
+func (r quietRepo) withIndex(path string) quietRepo {
+	r.env = append(slices.Clone(r.env), "GIT_INDEX_FILE="+path)
+	return r
 }
 
 // output answers all that git printed, however much.
@@ -229,6 +271,27 @@ func (r quietRepo) savedCommits(ctx context.Context, branch string) (map[string]
 	return commits, nil
 }
 
+// holdsOwnVersion says whether tree has, at some path, a version that none of
+// others has there. A path tree merely lacks holds no content.
+func (r quietRepo) holdsOwnVersion(ctx context.Context, tree string, others ...string) (bool, error) {
+	var own map[string]bool
+	for _, other := range others {
+		changed, err := r.list(ctx, "diff-tree", "-r", "-z", "--name-only", "--no-renames",
+			"--ignore-submodules=none", "--diff-filter=d", other, tree)
+		if err != nil {
+			return false, err
+		}
+		differs := map[string]bool{}
+		for _, path := range changed {
+			if own == nil || own[path] {
+				differs[path] = true
+			}
+		}
+		own = differs
+	}
+	return len(own) > 0, nil
+}
+
 // reachable says whether commit is reached by tip, when there is one, or by a
 // branch matching none of except, a tag or a remote-tracking ref.
 func (r quietRepo) reachable(ctx context.Context, commit, tip string, except ...string) (bool, error) {
@@ -329,6 +392,53 @@ func (r quietRepo) showHiddenEdits(ctx context.Context, dir string) error {
 		}
 	}
 	return nil
+}
+
+// writeSettledTree writes the tree of r's index after settling its conflicts:
+// each conflicted path is as the tree saved has it, or gone when saved has none,
+// and every other entry stays.
+func (r quietRepo) writeSettledTree(ctx context.Context, conflicted []string, saved string) (string, error) {
+	listed, err := r.list(ctx, "ls-tree", "-r", "-z", "--full-tree", saved)
+	if err != nil {
+		return "", err
+	}
+	unsettled := make(map[string]bool, len(conflicted))
+	for _, path := range conflicted {
+		unsettled[path] = true
+	}
+	var settled []string
+	for _, line := range listed {
+		meta, path, _ := strings.Cut(line, "\t")
+		if !unsettled[path] {
+			continue
+		}
+		fields := strings.Fields(meta)
+		if len(fields) != 3 {
+			return "", fmt.Errorf("read the tree %s: unexpected entry %q", saved, line)
+		}
+		settled = append(settled, "--cacheinfo", fields[0]+","+fields[2]+","+path)
+	}
+
+	for chunk := range slices.Chunk(conflicted, pathsPerCommand) {
+		if _, err := r.run(ctx, append([]string{"update-index", "--force-remove", "--"}, chunk...)...); err != nil {
+			return "", err
+		}
+	}
+	for chunk := range slices.Chunk(settled, 2*pathsPerCommand) {
+		if _, err := r.run(ctx, append([]string{"update-index", "--add"}, chunk...)...); err != nil {
+			return "", err
+		}
+	}
+	return r.run(ctx, "write-tree")
+}
+
+// copyFile copies the content of the file at from to the file at to.
+func copyFile(from, to string) error {
+	content, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(to, content, 0o600)
 }
 
 // copyIndex copies the worktree's index to path with its time, and answers

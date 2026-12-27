@@ -345,6 +345,191 @@ func TestGitWorkspacesSavesTheStagedVersionOfAFileToo(t *testing.T) {
 	}
 }
 
+// conflict leaves the chat in a merge that conflicts in each of names, has also
+// merged merged.txt, and has the other side on a branch of the clone.
+func (f *chatFixture) conflict(names ...string) {
+	f.t.Helper()
+
+	commit := func(content string) {
+		for _, name := range names {
+			f.write(name, content)
+		}
+		git(f.t, f.dir, "add", "-A")
+		git(f.t, f.dir, "commit", "-m", content)
+	}
+	git(f.t, f.dir, "checkout", "--detach")
+	f.write("merged.txt", "merged")
+	commit("theirs")
+	git(f.t, f.dir, "branch", "other")
+	git(f.t, f.dir, "checkout", "--detach", "refs/remotes/origin/main")
+	commit("ours")
+	if printed, err := exec.Command("git", "-C", f.dir, "merge", "other").CombinedOutput(); err == nil {
+		f.t.Fatalf("git merge = %s, want a conflict", printed)
+	}
+}
+
+// wantBeside checks the files by which the branch beside the saved one differs
+// from it, as git names them, and that there is no such branch for none.
+func (f *chatFixture) wantBeside(want map[string]string) {
+	f.t.Helper()
+
+	branches := f.savedBranches()
+	got := map[string]string{}
+	for _, branch := range branches[1:] {
+		listed := strings.Split(printed(f.t, f.repos.clone, "diff", "--name-status", "-z", "--no-renames", savedRef, branch), "\x00")
+		for i := 0; i+1 < len(listed); i += 2 {
+			content := ""
+			if listed[i] != "D" {
+				content = printed(f.t, f.repos.clone, "cat-file", "blob", branch+":"+listed[i+1])
+			}
+			got[listed[i]+" "+listed[i+1]] = content
+		}
+	}
+	if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
+		f.t.Errorf("files that differ on the branches %v (-want +got):\n%s", branches, diff)
+	}
+}
+
+func TestGitWorkspacesSavesTheStagedVersionOfAFileDuringAConflict(t *testing.T) {
+	odd := []string{" lead", "new\nline", ":colon", ":(top)x", "*", "[a]", "-x", "ünï"}
+	for i := range 150 {
+		odd = append(odd, fmt.Sprintf("many/%03d", i))
+	}
+	stageThenDelete := func(t *testing.T, f *chatFixture) {
+		f.write("extra.txt", "staged")
+		git(t, f.dir, "add", "extra.txt")
+		removeAll(t, filepath.Join(f.dir, "extra.txt"))
+	}
+	cases := []struct {
+		name       string
+		conflicted []string
+		arrange    func(t *testing.T, f *chatFixture)
+		want       map[string]string
+	}{
+		{name: "nothing staged but what git merged", arrange: func(*testing.T, *chatFixture) {}},
+		{name: "an untracked file", arrange: func(_ *testing.T, f *chatFixture) { f.write("notes.txt", "notes") }},
+		{name: "an unstaged edit of a file git did not merge", conflicted: []string{"second.txt"},
+			arrange: func(_ *testing.T, f *chatFixture) { f.write("first.txt", "edited") }},
+		{name: "a file staged and then deleted", arrange: stageThenDelete,
+			want: map[string]string{"A extra.txt": "staged"}},
+		{name: "a file staged and then changed", want: map[string]string{"M extra.txt": "staged"},
+			arrange: func(t *testing.T, f *chatFixture) {
+				f.write("extra.txt", "staged")
+				git(t, f.dir, "add", "extra.txt")
+				f.write("extra.txt", "in the file")
+			}},
+		{name: "a merged file staged with another content and put back", want: map[string]string{"M merged.txt": "staged"},
+			arrange: func(t *testing.T, f *chatFixture) {
+				f.write("merged.txt", "staged")
+				git(t, f.dir, "add", "merged.txt")
+				f.write("merged.txt", "merged")
+			}},
+		{name: "many oddly named conflicts, some deleted in the folder", conflicted: odd, want: map[string]string{"A extra.txt": "staged"},
+			arrange: func(t *testing.T, f *chatFixture) {
+				stageThenDelete(t, f)
+				for i := 0; i < len(odd); i += 2 {
+					removeAll(t, filepath.Join(f.dir, odd[i]))
+				}
+			}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChatFixture(t)
+			conflicted := tc.conflicted
+			if conflicted == nil {
+				conflicted = []string{"first.txt"}
+			}
+			f.conflict(conflicted...)
+			tc.arrange(t, f)
+
+			f.release()
+
+			f.wantBeside(tc.want)
+		})
+	}
+}
+
+func TestGitWorkspacesAddsNoBranchForPathsTheStagedTreeOnlyLacksOrHasAsTheHeadDoes(t *testing.T) {
+	cases := []struct {
+		name    string
+		arrange func(t *testing.T, f *chatFixture)
+	}{
+		{name: "an untracked file", arrange: func(_ *testing.T, f *chatFixture) { f.write("notes.txt", "notes") }},
+		{name: "an unstaged edit of another file", arrange: func(_ *testing.T, f *chatFixture) { f.write("first.txt", "edited") }},
+		{name: "a file renamed and not staged", arrange: func(t *testing.T, f *chatFixture) {
+			if err := os.Rename(filepath.Join(f.dir, "first.txt"), filepath.Join(f.dir, "renamed.txt")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChatFixture(t)
+			f.write("added.txt", "added")
+			git(t, f.dir, "add", "added.txt")
+			tc.arrange(t, f)
+
+			f.release()
+
+			if diff := cmp.Diff([]string{savedRef}, f.savedBranches()); diff != "" {
+				t.Errorf("saved branches (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestGitWorkspacesSavesAStagedSubmoduleTheConfigIgnores(t *testing.T) {
+	f := newChatFixture(t)
+	head := git(t, f.dir, "rev-parse", "HEAD")
+	git(t, f.repos.clone, "config", "diff.ignoreSubmodules", "all")
+	writeFile(t, filepath.Join(f.repos.clone, ".gitmodules"), "[submodule \"module\"]\n\tpath = module\n\turl = ./module\n\tignore = all\n")
+	git(t, f.dir, "update-index", "--add", "--cacheinfo", "160000,"+head+",module")
+
+	f.release()
+
+	branches := f.savedBranches()
+	if len(branches) != 1 {
+		t.Fatalf("saved branches = %v, want the one with the staged version", branches)
+	}
+	if got := git(t, f.repos.clone, "rev-parse", branches[0]+":module"); got != head {
+		t.Errorf("module on %s = %s, want the staged commit %s", branches[0], got, head)
+	}
+}
+
+func TestGitWorkspacesSavesTheStagedVersionOfAFileDuringASubmoduleConflict(t *testing.T) {
+	f := newChatFixture(t)
+	inner := newInnerRepository(t)
+	start := git(t, inner, "rev-parse", "HEAD")
+	theirs := f.commit(inner, "theirs", "theirs")
+	git(t, inner, "checkout", "--detach", start)
+	ours := f.commit(inner, "ours", "ours")
+	git(t, inner, "branch", "ours")
+	git(t, inner, "branch", "theirs", theirs)
+	git(t, f.dir, "submodule", "add", inner, "module")
+	module := filepath.Join(f.dir, "module")
+	bump := func(commit string) {
+		git(t, module, "checkout", "--detach", commit)
+		git(t, f.dir, "add", "module")
+		git(t, f.dir, "commit", "-m", "module at "+commit)
+	}
+	bump(start)
+	base := git(t, f.dir, "rev-parse", "HEAD")
+	bump(theirs)
+	git(t, f.dir, "branch", "other")
+	git(t, f.dir, "checkout", "--detach", base)
+	bump(ours)
+	if printed, err := exec.Command("git", "-C", f.dir, "merge", "other").CombinedOutput(); err == nil {
+		t.Fatalf("git merge = %s, want a conflict", printed)
+	}
+	f.write("extra.txt", "staged")
+	git(t, f.dir, "add", "extra.txt")
+	removeAll(t, filepath.Join(f.dir, "extra.txt"))
+
+	f.release()
+
+	f.wantBeside(map[string]string{"A extra.txt": "staged"})
+}
+
 func TestGitWorkspacesSavesAnUnfinishedOperation(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -558,13 +743,14 @@ func TestGitWorkspacesKeepsTheCommitsOfAnEarlierSave(t *testing.T) {
 		branches int
 	}{
 		{name: "unchanged", branches: 1, want: map[string]string{"work": "first"}, again: func(*testing.T, *chatFixture) {}},
-		{name: "advanced", branches: 1, want: map[string]string{"work": "second"}, again: func(_ *testing.T, f *chatFixture) { f.write("work", "second") }},
+		{name: "advanced", branches: 2, want: map[string]string{"work": "second"}, again: func(_ *testing.T, f *chatFixture) { f.write("work", "second") }},
 		{name: "diverged", branches: 2, want: map[string]string{"other": "other"}, again: func(t *testing.T, f *chatFixture) {
-			git(t, f.dir, "checkout", "--detach", "refs/remotes/origin/main")
+			removeAll(t, filepath.Join(f.dir, "work"))
 			f.write("other", "other")
 		}},
-		{name: "superseded", branches: 0, again: func(t *testing.T, f *chatFixture) {
+		{name: "superseded", branches: 1, again: func(t *testing.T, f *chatFixture) {
 			git(t, f.dir, "checkout", "-b", "finished")
+			f.commit(f.dir, "work", "first")
 		}},
 	}
 	for _, tc := range cases {
@@ -574,9 +760,6 @@ func TestGitWorkspacesKeepsTheCommitsOfAnEarlierSave(t *testing.T) {
 			f.shelve()
 			first := git(t, f.repos.clone, "rev-parse", savedRef)
 			f.dir = f.prepare("task-1")
-			if got := git(t, f.dir, "rev-parse", "HEAD"); got != first {
-				t.Fatalf("resumed at %s, want the saved commit %s", got, first)
-			}
 			tc.again(t, f)
 
 			f.shelve()
@@ -887,6 +1070,180 @@ func TestGitWorkspacesChecksTheCommitsOfARepositoryStartedAmongTrackedFiles(t *t
 			}
 		})
 	}
+}
+
+func TestGitWorkspacesChecksARepositoryInPlaceOfATrackedFile(t *testing.T) {
+	const name = "first.txt"
+	start := func(t *testing.T, f *chatFixture) string {
+		dir := filepath.Join(f.dir, name)
+		removeAll(t, dir)
+		git(t, f.dir, "init", name)
+		return dir
+	}
+	clone := func(t *testing.T, f *chatFixture) string {
+		dir := filepath.Join(f.dir, name)
+		removeAll(t, dir)
+		git(t, f.dir, "clone", newInnerRepository(t), name)
+		return dir
+	}
+	edit := func(t *testing.T, dir, tracked string) {
+		writeFile(t, filepath.Join(dir, tracked), "changed")
+		writeFile(t, filepath.Join(dir, "u"), "untracked")
+	}
+	cases := []struct {
+		name    string
+		replace func(t *testing.T, f *chatFixture)
+		// kept is what the error says, or empty when the folder goes.
+		kept string
+		// want is the mode the saved branch has at the path, or empty for none.
+		want string
+	}{
+		{name: "one started there, with uncommitted work", kept: "uncommitted work", replace: func(t *testing.T, f *chatFixture) {
+			dir := start(t, f)
+			f.commit(dir, "a", "a")
+			edit(t, dir, "a")
+		}},
+		{name: "a clone with uncommitted work", kept: "uncommitted work", replace: func(t *testing.T, f *chatFixture) {
+			edit(t, clone(t, f), "inside.txt")
+		}},
+		{name: "a clone with nothing of its own", want: "160000", replace: func(t *testing.T, f *chatFixture) { clone(t, f) }},
+		{name: "one in place of a link, with an unpushed commit", kept: "not pushed", replace: func(t *testing.T, f *chatFixture) {
+			removeAll(t, filepath.Join(f.dir, name))
+			if err := os.Symlink("nowhere", filepath.Join(f.dir, name)); err != nil {
+				t.Fatal(err)
+			}
+			git(t, f.dir, "commit", "-am", "make it a link")
+			f.commit(start(t, f), "a", "a")
+		}},
+		{name: "one with no commit and no files", replace: func(t *testing.T, f *chatFixture) { start(t, f) }},
+		{name: "one with no commit and a file", kept: "uncommitted work", replace: func(t *testing.T, f *chatFixture) {
+			writeFile(t, filepath.Join(start(t, f), "u"), "untracked")
+		}},
+		{name: "one with uncommitted work in place of a conflicted file", kept: "uncommitted work", replace: func(t *testing.T, f *chatFixture) {
+			f.conflict(name)
+			edit(t, clone(t, f), "inside.txt")
+		}},
+		{name: "a clone in place of a conflicted file", want: "160000", replace: func(t *testing.T, f *chatFixture) {
+			f.conflict(name)
+			clone(t, f)
+		}},
+		{name: "one with no commit in place of a conflicted file", replace: func(t *testing.T, f *chatFixture) {
+			f.conflict(name)
+			start(t, f)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChatFixture(t)
+			tc.replace(t, f)
+			f.write("unpushed.txt", unpushed)
+
+			if tc.kept != "" {
+				f.wantKept(tc.kept)
+				return
+			}
+			f.release()
+
+			if got := f.saved()["unpushed.txt"]; got != unpushed {
+				t.Errorf("saved unpushed.txt = %q, want %q", got, unpushed)
+			}
+			mode, _, _ := strings.Cut(git(t, f.repos.clone, "ls-tree", savedRef, name), " ")
+			if mode != tc.want {
+				t.Errorf("mode of %s on the saved branch = %q, want %q", name, mode, tc.want)
+			}
+		})
+	}
+}
+
+func TestGitWorkspacesSavesAWorktreeInPlaceOfATrackedFileByItself(t *testing.T) {
+	f := newChatFixture(t)
+	nested := filepath.Join(f.dir, "first.txt")
+	removeAll(t, nested)
+	git(t, f.dir, "worktree", "add", "--detach", nested)
+	writeFile(t, filepath.Join(nested, "dirty"), "dirty")
+
+	f.release()
+
+	if got := filesOf(t, f.repos.clone, savedRef+"-worktree-first-txt")["dirty"]; got != "dirty" {
+		t.Errorf("dirty on the nested worktree's branch = %q", got)
+	}
+	if got := git(t, f.repos.clone, "ls-tree", savedRef, "first.txt"); got != "" {
+		t.Errorf("first.txt on the saved branch = %q, want it deleted", got)
+	}
+}
+
+func TestGitWorkspacesLeavesARepositoryATrackedPathReachesThroughALinkAlone(t *testing.T) {
+	f := newChatFixture(t)
+	f.commit(f.dir, filepath.Join("docs", "page"), "page")
+	other := t.TempDir()
+	git(t, other, "init", "page")
+	writeFile(t, filepath.Join(other, "page", "elsewhere"), "elsewhere")
+	removeAll(t, filepath.Join(f.dir, "docs"))
+	if err := os.Symlink(other, filepath.Join(f.dir, "docs")); err != nil {
+		t.Fatal(err)
+	}
+
+	f.release()
+
+	if got := f.saved()["docs"]; got != other {
+		t.Errorf("docs on the saved branch = %q, want the link to %q", got, other)
+	}
+}
+
+func TestGitWorkspacesLooksForNoRepositoryBelowAParentThatIsNoLongerAFolder(t *testing.T) {
+	replaceByLink := func(t *testing.T, f *chatFixture, target string) {
+		removeAll(t, filepath.Join(f.dir, "docs"))
+		if err := os.Symlink(target, filepath.Join(f.dir, "docs")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		name    string
+		replace func(t *testing.T, f *chatFixture)
+	}{
+		{name: "a file", replace: func(t *testing.T, f *chatFixture) {
+			removeAll(t, filepath.Join(f.dir, "docs"))
+			f.write("docs", "x")
+		}},
+		{name: "a link to another repository", replace: func(t *testing.T, f *chatFixture) {
+			other := newInnerRepository(t)
+			f.commit(other, "only-here", "only here")
+			replaceByLink(t, f, other)
+		}},
+		{name: "a link to a folder with a repository below", replace: func(t *testing.T, f *chatFixture) {
+			other := t.TempDir()
+			deep := filepath.Join(other, "deep")
+			if err := os.Mkdir(deep, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			git(t, deep, "init")
+			f.commit(deep, "only-here", "only here")
+			replaceByLink(t, f, other)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChatFixture(t)
+			f.commit(f.dir, filepath.Join("docs", "readme"), "readme")
+			f.commit(f.dir, filepath.Join("docs", "deep", "page"), "page")
+			tc.replace(t, f)
+			f.write("unpushed.txt", unpushed)
+
+			f.release()
+
+			if got := f.saved()["unpushed.txt"]; got != unpushed {
+				t.Errorf("saved unpushed.txt = %q, want %q", got, unpushed)
+			}
+		})
+	}
+}
+
+func TestGitWorkspacesKeepsAFolderWhenItCannotTellWhetherAParentIsAFolder(t *testing.T) {
+	f := newChatFixture(t)
+	blob := git(t, f.dir, "rev-parse", "HEAD:first.txt")
+	git(t, f.dir, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+strings.Repeat("n", 300)+"/file")
+
+	f.wantKept("file name too long")
 }
 
 func TestGitWorkspacesRepeatingASaveThatFailedAddsNothing(t *testing.T) {

@@ -82,7 +82,9 @@ type snapshot struct {
 	head     string
 	headTree string
 	tree     string
-	// staged is the tree of the index, or empty when it has conflicts.
+	// staged is the tree of the index, or empty when the files are gone. An
+	// index with conflicts has no tree, so it is then that of its other entries,
+	// with each conflicted path as tree has it.
 	staged   string
 	unmerged bool
 	on       string
@@ -233,7 +235,9 @@ func (s workSaver) goneSnapshot(ctx context.Context, task taskFolder, worktree l
 // snapshot reads the worktree at dir into trees, through a copy of its index.
 // common is the git folder it must belong to, or empty for a repository of its
 // own. The copy keeps the index's time, by which git tells an edit made in the
-// same second as the index was written.
+// same second as the index was written. The conflicts of an index are settled
+// in a second copy, as addAll finds the repositories in the folder by what its
+// own index does not list.
 func (s workSaver) snapshot(ctx context.Context, task taskFolder, dir, common string) (snapshot, error) {
 	repo, err := s.quiet(ctx, dir)
 	if err != nil {
@@ -276,7 +280,7 @@ func (s workSaver) snapshot(ctx context.Context, task taskFolder, dir, common st
 	if err != nil {
 		return snapshot{}, err
 	}
-	repo.env = append(slices.Clone(repo.env), "GIT_INDEX_FILE="+index)
+	repo = repo.withIndex(index)
 	if !copied {
 		tree := "--empty"
 		if held.head != "" {
@@ -291,22 +295,29 @@ func (s workSaver) snapshot(ctx context.Context, task taskFolder, dir, common st
 	if err != nil {
 		return snapshot{}, err
 	}
-	var gitlinks []string
+	var conflicted, gitlinks []string
 	for _, line := range staged {
 		meta, path, _ := strings.Cut(line, "\t")
 		fields := strings.Fields(meta)
 		if len(fields) != 3 {
 			return snapshot{}, fmt.Errorf("read the index of %s: unexpected entry %q", dir, line)
 		}
-		held.unmerged = held.unmerged || fields[2] != "0"
+		if fields[2] != "0" {
+			conflicted = append(conflicted, path)
+		}
 		if fields[0] == gitlinkMode && !slices.Contains(gitlinks, path) {
 			gitlinks = append(gitlinks, path)
 		}
 	}
-	if !held.unmerged {
-		if held.staged, err = repo.run(ctx, "write-tree"); err != nil {
-			return snapshot{}, err
-		}
+	held.unmerged = len(conflicted) > 0
+	stagedIndex := filepath.Join(scratch, "staged-index")
+	if held.unmerged {
+		err = copyFile(index, stagedIndex)
+	} else {
+		held.staged, err = repo.run(ctx, "write-tree")
+	}
+	if err != nil {
+		return snapshot{}, err
 	}
 	if err := repo.showHiddenEdits(ctx, dir); err != nil {
 		return snapshot{}, err
@@ -315,23 +326,38 @@ func (s workSaver) snapshot(ctx context.Context, task taskFolder, dir, common st
 	if err := s.addAll(ctx, task, repo, dir, gitlinks); err != nil {
 		return snapshot{}, err
 	}
-	held.tree, err = repo.run(ctx, "write-tree")
+	if held.tree, err = repo.run(ctx, "write-tree"); err != nil {
+		return snapshot{}, err
+	}
+	if held.unmerged {
+		held.staged, err = repo.withIndex(stagedIndex).writeSettledTree(ctx, slices.Compact(conflicted), held.tree)
+	}
 	return held, err
 }
 
 // addAll adds everything in the worktree that is not ignored to the index.
 // git is kept out of the repositories inside it, whose work cannot go in this
 // one: each is checked to hold nothing of its own, and a worktree of the
-// task's clone is saved by itself. A repository started in a folder with
-// tracked files does not keep git out, so its files are added, and only its
-// commits are checked.
+// task's clone is saved by itself. A repository in place of a tracked file is
+// checked too, and one with no commit, which git would refuse to add, is saved
+// as the file's deletion. A repository started in a folder with tracked files
+// does not keep git out, so its files are added, and only its commits are
+// checked.
 func (s workSaver) addAll(ctx context.Context, task taskFolder, repo quietRepo, dir string, gitlinks []string) error {
 	untracked, err := repo.list(ctx, "ls-files", "-o", "--exclude-standard", "-z")
 	if err != nil {
 		return err
 	}
 
-	if err := s.checkStartedRepositories(ctx, task, repo, dir, untracked); err != nil {
+	tracked, err := repo.list(ctx, "ls-files", "-z")
+	if err != nil {
+		return err
+	}
+	if err := s.checkStartedRepositories(ctx, task, dir, slices.Concat(tracked, untracked)); err != nil {
+		return err
+	}
+	replaced, err := replacedByRepositories(dir, tracked, gitlinks)
+	if err != nil {
 		return err
 	}
 
@@ -357,6 +383,23 @@ func (s workSaver) addAll(ctx context.Context, task taskFolder, repo quietRepo, 
 			if _, err := repo.run(ctx, "update-index", "--add", "--cacheinfo", gitlinkMode+","+head+","+path); err != nil {
 				return err
 			}
+		}
+		excluded = append(excluded, ":(exclude,literal,top)"+path)
+	}
+	for _, path := range replaced {
+		full := filepath.Join(dir, path)
+		var head string
+		if !task.own[resolvePath(full)] {
+			if head, err = s.checkInner(ctx, task, full); err != nil {
+				return err
+			}
+		}
+		record := []string{"update-index", "--force-remove", "--", path}
+		if head != "" {
+			record = []string{"update-index", "--add", "--cacheinfo", gitlinkMode + "," + head + "," + path}
+		}
+		if _, err := repo.run(ctx, record...); err != nil {
+			return err
 		}
 		excluded = append(excluded, ":(exclude,literal,top)"+path)
 	}
@@ -407,18 +450,17 @@ func (s workSaver) checkInner(ctx context.Context, task taskFolder, dir string) 
 // checkStartedRepositories checks the repository of every folder above a file
 // git listed: one made where files were already tracked is in no listing of
 // its own.
-func (s workSaver) checkStartedRepositories(ctx context.Context, task taskFolder, repo quietRepo, dir string, untracked []string) error {
-	tracked, err := repo.list(ctx, "ls-files", "-z")
-	if err != nil {
-		return err
-	}
-
+func (s workSaver) checkStartedRepositories(ctx context.Context, task taskFolder, dir string, files []string) error {
 	seen := map[string]bool{".": true}
-	for _, listed := range append(tracked, untracked...) {
+	for _, listed := range files {
 		for parent := filepath.Dir(strings.TrimSuffix(listed, "/")); !seen[parent]; parent = filepath.Dir(parent) {
 			seen[parent] = true
 			full := filepath.Join(dir, parent)
-			if !present(filepath.Join(full, ".git")) || task.own[resolvePath(full)] {
+			folder, err := isRealFolder(dir, parent)
+			if err != nil {
+				return err
+			}
+			if !folder || !present(filepath.Join(full, ".git")) || task.own[resolvePath(full)] {
 				continue
 			}
 			if err := s.checkStarted(ctx, full); err != nil {
@@ -427,6 +469,48 @@ func (s workSaver) checkStartedRepositories(ctx context.Context, task taskFolder
 		}
 	}
 	return nil
+}
+
+// replacedByRepositories answers those of the tracked paths, submodules aside,
+// that are now a folder with a repository in it. git lists such a path as the
+// file or link it was, and would add the repository unseen. A conflicted path
+// is tracked several times over and answered once.
+func replacedByRepositories(dir string, tracked, submodules []string) ([]string, error) {
+	var replaced []string
+	for _, path := range slices.Compact(tracked) {
+		full := filepath.Join(dir, path)
+		if info, err := os.Lstat(full); err == nil && !info.IsDir() {
+			continue
+		}
+		folder, err := isRealFolder(dir, path)
+		if err != nil {
+			return nil, err
+		}
+		if folder && present(filepath.Join(full, ".git")) && !slices.Contains(submodules, path) {
+			replaced = append(replaced, path)
+		}
+	}
+	return replaced, nil
+}
+
+// isRealFolder says whether the path below dir is a folder that is reached
+// through folders only. A file or a link on the way means that nothing of it is
+// in dir any more.
+func isRealFolder(dir, path string) (bool, error) {
+	for part := range strings.SplitSeq(path, string(filepath.Separator)) {
+		dir = filepath.Join(dir, part)
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if !info.IsDir() {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func (s workSaver) checkStarted(ctx context.Context, dir string) error {
@@ -545,12 +629,18 @@ func keep(ctx context.Context, task taskFolder, held snapshot, branch, taskID st
 	if old.id != "" {
 		extras = append(extras, old.id)
 	}
-	if held.staged != "" && held.staged != held.headTree && held.staged != held.tree {
-		staged, err := commit(held.staged)
+	if held.staged != "" {
+		unsaved, err := task.clone.holdsOwnVersion(ctx, held.staged, held.tree, held.headTree)
 		if err != nil {
 			return err
 		}
-		extras = append(extras, staged)
+		if unsaved {
+			staged, err := commit(held.staged)
+			if err != nil {
+				return err
+			}
+			extras = append(extras, staged)
+		}
 	}
 
 	for _, extra := range extras {

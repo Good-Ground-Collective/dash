@@ -162,6 +162,9 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	run.secrets = s.Masker.Protect(prepared.identity.secrets())
 	run.streamed = run.secrets.Stream()
+	if prepared.err != nil {
+		s.say("task %s: not started: %s", run.assigned.TaskID, run.secrets.Redact(prepared.err.Error()))
+	}
 	run.leaseLost = run.leaseLost || errors.Is(prepared.err, dash.ErrTaskLeaseLost)
 	run.credentialsRevoked = run.credentialsRevoked || errors.Is(prepared.err, dash.ErrCredentialsRevoked)
 	if run.leaseLost || run.shutDown {

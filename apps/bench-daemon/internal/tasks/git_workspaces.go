@@ -74,7 +74,7 @@ func (c *cloneLocks) lock(clone string) func() {
 // written to a ledger before it is made, so one left behind by a daemon that
 // was killed is found and removed by ReleaseAll. Before a chat's worktree is
 // removed, work in it that exists nowhere else is saved on a branch of the
-// clone, which a later folder for the chat starts from.
+// clone, which a later folder for the chat gets it back from.
 type GitWorkspaces struct {
 	// Root holds one folder per task, and the ledger.
 	Root string
@@ -199,9 +199,9 @@ func (g *GitWorkspaces) worktree(ctx context.Context, task standards.TaskAssigne
 	return dir, nil
 }
 
-// attach adds the task's worktree to the clone, from the branch a chat's work
-// was saved on when there is one, and else from the remote's default branch as
-// just fetched. It holds the clone's lock throughout. A chat's entry is
+// attach adds the task's worktree to the clone, with the work of the branch a
+// chat was saved on when there is one, and else from the remote's default
+// branch as just fetched. It holds the clone's lock throughout. A chat's entry is
 // disposable while the worktree is being added, so that a half-made folder is
 // never saved, where it would look like every file deleted, nor resumed in.
 func (g *GitWorkspaces) attach(ctx context.Context, clone string, task standards.TaskAssignedV1, earlier *LedgerEntry, dir string) error {
@@ -220,7 +220,7 @@ func (g *GitWorkspaces) attach(ctx context.Context, clone string, task standards
 	if err := g.ledger.Add(entry); err != nil {
 		return err
 	}
-	if _, err := g.git(ctx, clone, "worktree", "add", "--detach", dir, start); err != nil {
+	if err := g.addWorktree(ctx, clone, dir, start); err != nil {
 		return err
 	}
 	return g.ledger.SetDisposable(task.Payload.TaskID, false)

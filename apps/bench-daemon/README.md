@@ -778,10 +778,10 @@ Before the bench removes a chat's or mission's worktree, it saves the work that
 exists nowhere else: uncommitted and untracked files, and commits no branch, tag
 or remote-tracking ref reaches. Ignored files are not saved. The work goes on a
 local branch of the clone, `dash-task/<task id>`, which is never pushed. A
-staged version that differs from its file, an earlier save and the commits of a
-half-done merge or rebase go on branches named after it. A worktree inside the
-folder gets branches of its own, `dash-task/<task id>-worktree-<path>`. The
-branches stay until you delete them.
+staged version that is neither its file's nor the last commit's, an earlier save
+and the commits of a half-done merge or rebase go on branches named after it. A
+worktree inside the folder gets branches of its own,
+`dash-task/<task id>-worktree-<path>`. The branches stay until you delete them.
 
 Commits only the worktree's reflog still knows, such as amended or reset ones,
 or the originals of commits GitHub made again, go on a ref that is no branch.
@@ -792,12 +792,57 @@ folder has its own, `refs/dash-task/<task id>-worktree-<path>/reflog`.
 
 Saving runs no hook, filter, signing or file system monitor, and needs no git
 identity. git may still normalise line endings as your settings and the
-repository's attributes say. A filter's work is not done either, so a
-repository with a clean filter may get a saved branch with the unfiltered
-content, even for a file you did not change.
+repository's attributes say.
+
+With no filter run, a repository that uses Git LFS or git-crypt has a limit. A
+file git reads while saving is stored as it is in the folder: the whole file and
+not its LFS pointer, or decrypted content and not encrypted. git reads a file
+that was changed, and can also read an untouched one, such as one written in the
+same second as git's index, which is normal for a fresh checkout. So a task that
+changed nothing can leave a saved branch. A file git does not read stays as it
+was committed, so one branch can hold a mix. The bench never pushes it.
 
 A chat that expires keeps its session. When it is resumed, its new folder starts
-from the saved branch.
+at the last commit the bench did not make, and the saved files come back as
+uncommitted changes. So the bench's own commits, with their unfiltered content,
+are not in the history the run commits on and pushes, and the filters run when
+it adds files. Work saved before a first commit comes back on the remote's default
+branch. The saved branch stays where it is until the next save.
+
+When a task checked out its saved branch and committed on top of it, a resume
+starts below the bench's commit all the same. The changes of the task's own
+commits come back uncommitted, and the commits stay on the saved branch.
+
+A resume brings back edits, deletions, new files, modes and links, and a file
+that was half merged with its conflict markers. A changed submodule pointer
+comes back staged. It does not bring back:
+
+- a merge or rebase that was under way, or what else was staged;
+- ignored files that were not added to git;
+- worktrees inside the folder;
+- a repository inside the folder that was clean and fully pushed.
+
+Two details can differ. A file with CRLF line endings under `text=auto` comes
+back with LF. On macOS, a rename that changes only the case of letters is
+undone.
+
+A resume runs the repository's filters on the saved files. A filter that also
+changes content its own clean step did not write can garble them, in files the
+task did not touch too. Git LFS and git-crypt are documented to leave such
+content alone, but the bench has not been tested with either.
+
+If the saved work cannot be brought back, the resume fails, the half-made folder
+is removed, and the log names the branch the work is still on.
+
+Unfiltered content can still leave the clone in three ways:
+
+- The clone has no filter configured when the run commits. git then stores the
+  files as they are in the folder.
+- Someone pushes a saved branch, or commits built on one. `git push --all` and
+  `git push --mirror` push every saved branch, as does naming one.
+- The repository has a filter that also changes content its own clean step did
+  not write. An ordinary commit and push by a resumed run can then publish
+  unfiltered content.
 
 The bench keeps the folder, logs why and tries again later when it cannot save
 everything. That happens when:
@@ -806,6 +851,7 @@ everything. That happens when:
 - the clone's record of the task's worktree, or a submodule's repository, is
   damaged;
 - the saved branch is checked out outside the task's folder;
+- a submodule that was never checked out is in conflict;
 - a submodule or another repository in the folder has uncommitted work;
 - such a repository, or a submodule that was since removed or deinitialised,
   has a commit its remote-tracking refs lack, its stashes and reflogs included.

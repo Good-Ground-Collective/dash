@@ -251,3 +251,28 @@ func TestSupervisorKeepsAFolderItCannotSaveAndTriesAgainLater(t *testing.T) {
 		})
 	}
 }
+
+func TestSupervisorLogsThatWorkItCannotBringBackIsStillOnItsBranch(t *testing.T) {
+	b := newKeptBench(t)
+	mission, first, _ := b.rest()
+	if err := b.disk.Shelve(t.Context(), mission); err != nil {
+		t.Fatal(err)
+	}
+	saved := git(t, b.repos.clone, "rev-parse", "dash-task/"+mission)
+	git(t, b.repos.clone, "config", "filter.broken.smudge", "false")
+	git(t, b.repos.clone, "config", "filter.broken.required", "true")
+	writeFile(t, filepath.Join(b.repos.clone, ".git", "info", "attributes"), "unpushed.txt filter=broken\n")
+
+	b.server.ResumeChat(mission)
+
+	if got := b.waitForResult().Payload; got.Failure == nil || got.Failure.Code != "runner_error" {
+		t.Errorf("result = %q %+v, want failed runner_error", got.Outcome, got.Failure)
+	}
+	b.said("the saved work is still on the branch dash-task/" + mission)
+	if _, err := os.Lstat(first.Dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Lstat(%s) = %v, want no folder", first.Dir, err)
+	}
+	if got := git(t, b.repos.clone, "rev-parse", "dash-task/"+mission); got != saved {
+		t.Errorf("the saved branch moved from %s to %s", saved, got)
+	}
+}
