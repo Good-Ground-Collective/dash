@@ -23,6 +23,9 @@ interface SharedFields extends ExternalRecord {
   stage: WorkItemStage;
   priority: Priority | null;
   dueDate: string | null;
+  scopeKey: string;
+  labels: string[];
+  projectStatus: null;
 }
 
 /** Jira issues read as provider-neutral initiatives, epics and tickets. */
@@ -137,7 +140,16 @@ export class JiraTrackerRecords {
       stage: JiraTrackerRecords.stage(issue),
       priority: JiraTrackerRecords.priority(issue),
       dueDate: issue.fields.dueDate,
+      scopeKey: JiraTrackerRecords.scopeKey(props),
+      labels: [],
+      projectStatus: null,
     };
+  }
+
+  /** The mapping of the issue's space, which is its key's prefix. */
+  private static scopeKey(props: { site: string; issue: JiraIssue }): string {
+    const space = props.issue.key.replace(/-\d+$/u, '');
+    return `jira:${props.site.toLowerCase()}/${space}`;
   }
 
   private static latest(timestamps: readonly string[]): string {

@@ -40,6 +40,9 @@ export class HeldConnections {
           priorityFieldId: null,
           dueDate: null,
           lastActivityAt: '2026-12-01T00:00:00Z',
+          scopeKey: null,
+          statusLabels: null,
+          projectStatus: null,
         })),
         activity: epics.map((epicNodeId) => ({
           ticketNodeId: `ticket-of-${epicNodeId}`,

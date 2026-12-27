@@ -20,6 +20,8 @@ export const objectiveWebhookEvents: readonly {
       'unassigned',
       'deleted',
       'transferred',
+      'labeled',
+      'unlabeled',
     ],
   },
   { provider: 'github', event: 'sub_issues', actions: null },

@@ -39,6 +39,9 @@ class ObjectiveColumns {
       statusName: text('status_name').notNull(),
       stage: text('stage', stageEnum).notNull(),
       priority: text('priority', priorityEnum),
+      scopeKey: text('scope_key'),
+      statusLabels: text('status_labels').array(),
+      projectStatus: text('project_status'),
       lastActivityAt: timestamp('last_activity_at', {
         withTimezone: true,
       }).notNull(),

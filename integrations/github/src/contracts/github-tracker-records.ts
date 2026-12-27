@@ -28,6 +28,8 @@ interface StatusAndStage {
   stage: WorkItemStage;
 }
 
+const issueOwnerPattern = /^https?:\/\/[^/]+\/(?<login>[^/]+)\//u;
+
 /** GraphQL nodes read as provider-neutral initiatives, epics, tickets and ticket activity. */
 export class GithubTrackerRecords {
   static initiative(props: {
@@ -54,6 +56,9 @@ export class GithubTrackerRecords {
       }),
       priority: null,
       dueDate: project.targetDate,
+      scopeKey: null,
+      labels: [],
+      projectStatus: null,
       lastActivityAt: GithubTrackerRecords.latest([
         project.updatedAt,
         ...props.epics.map(({ lastActivityAt }) => lastActivityAt),
@@ -84,6 +89,9 @@ export class GithubTrackerRecords {
       }),
       priority: item.priority ?? issue.labels.priority,
       dueDate: item.targetDate,
+      scopeKey: GithubTrackerRecords.scopeKeyOf(issue),
+      labels: issue.labels.names,
+      projectStatus: item.status,
       lastActivityAt: GithubTrackerRecords.latest([
         issue.updatedAt,
         ...issue.subIssues.nodes.map(({ updatedAt }) => updatedAt),
@@ -136,6 +144,9 @@ export class GithubTrackerRecords {
         priorityFieldId: mapped.field,
       }),
       dueDate: props.itemFields?.dueDate ?? null,
+      scopeKey: GithubTrackerRecords.scopeKeyOf(node),
+      labels: detail.labels.names,
+      projectStatus: boardStatus,
       lastActivityAt: GithubTrackerRecords.latest([
         node.updatedAt,
         ...(boardItem === undefined ? [] : [boardItem.updatedAt]),
@@ -235,6 +246,17 @@ export class GithubTrackerRecords {
       });
     }
     return activity;
+  }
+
+  /**
+   * The repository owner's mapping, read from the issue's address when GitHub names
+   * no repository.
+   */
+  private static scopeKeyOf(issue: GithubTicketNode): string | null {
+    const owner =
+      issue.repository?.owner.login ??
+      issueOwnerPattern.exec(issue.url)?.groups?.['login'];
+    return owner === undefined ? null : `github:${owner.toLowerCase()}`;
   }
 
   /** The first assignee, named by display name or else login. */

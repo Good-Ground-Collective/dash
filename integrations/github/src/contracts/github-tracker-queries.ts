@@ -1,7 +1,7 @@
 import { githubRateLimitFields } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
 const ticketScalars =
-  'id number title url state stateReason closedAt updatedAt';
+  'id number title url state stateReason closedAt updatedAt repository { owner { login } }';
 
 const statusField = `status: fieldValueByName(name: "Status") {
             ... on ProjectV2ItemFieldSingleSelectValue { name }

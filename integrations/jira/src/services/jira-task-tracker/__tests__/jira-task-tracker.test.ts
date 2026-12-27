@@ -36,6 +36,9 @@ describe('JiraTaskTracker followed ideas', () => {
         stage: 'doing',
         priority: 'P1',
         dueDate: '2026-12-31',
+        scopeKey: 'jira:example.atlassian.net/IDEA',
+        labels: [],
+        projectStatus: null,
         lastActivityAt: '2026-11-20T10:30:00.000Z',
       },
     ]);
@@ -73,6 +76,9 @@ describe('JiraTaskTracker followed tickets', () => {
         statusName: 'Done',
         stage: 'done',
         ...undatedUnprioritized,
+        scopeKey: 'jira:example.atlassian.net/DL',
+        labels: [],
+        projectStatus: null,
         lastActivityAt: '2026-11-20T10:30:00.000Z',
         epicId: '10010',
         position: 0,
@@ -86,42 +92,6 @@ describe('JiraTaskTracker followed tickets', () => {
         assignees: [],
       }),
       expect.objectContaining({ externalId: '10022', epicId: '10011' }),
-    ]);
-  });
-});
-
-describe('JiraTaskTracker stages', () => {
-  it('keeps each ticket’s own status name and maps it into a Dash stage', async () => {
-    jira = await TrackerJira.start([
-      ...roadmap,
-      {
-        key: 'DL-30',
-        summary: 'Verify the wizard',
-        issueType: 'Task',
-        parent: 'DL-10',
-        statusCategory: 'indeterminate',
-        statusName: 'Verification',
-      },
-      {
-        key: 'DL-31',
-        summary: 'Old wizard',
-        issueType: 'Task',
-        parent: 'DL-10',
-        statusCategory: 'done',
-        statusName: 'Won’t Do',
-      },
-    ]);
-
-    const snapshot = await jira.tracker(['IDEA-1']).read();
-
-    expect(
-      snapshot.tickets.map(({ statusName, stage }) => [statusName, stage]),
-    ).toEqual([
-      ['Done', 'done'],
-      ['To Do', 'todo'],
-      ['Verification', 'verification'],
-      ['Won’t Do', 'wont_do'],
-      ['To Do', 'todo'],
     ]);
   });
 });

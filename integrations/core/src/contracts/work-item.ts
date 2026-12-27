@@ -31,6 +31,26 @@ const trackedItemSchema = externalRecordSchema.extend({
   lastActivityAt: z.iso
     .datetime({ offset: true })
     .describe('The most recent change to the item or its comments.'),
+  scopeKey: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      'Which tracker mapping the item follows, such as `github:<owner>` or `jira:<site>/<KEY>`. Null when it follows none, as for a GitHub Project.',
+    ),
+  labels: z
+    .array(z.string())
+    .default([])
+    .describe(
+      'The name of every label read on the item. Empty when it has none, or the provider doesn’t read them.',
+    ),
+  projectStatus: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      'The Project’s Status option as the tracker spells it, before `statusName` is worked out. Null when there is none.',
+    ),
 });
 
 export const objectiveEngineerSchema = z.object({
