@@ -107,16 +107,33 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
       bench: props.bench,
       workOwnerId: props.viewerId,
     });
+    const refusalCode = OwnerTaskBenchPicker.refusalCode({
+      bench: props.bench,
+      personal: refused,
+    });
     return {
       benchId: props.bench.id,
       name: props.bench.name,
       online: OwnerTaskBenchPicker.online(props),
-      allowed: !refused && props.bench.scopes.includes('bench:tasks'),
+      allowed: refusalCode === null,
+      refusalCode,
       ready: reported?.ready ?? false,
       reason: refused ? personalBenchReason : reportedReason,
       chat: reported?.chat === true,
       slots: props.slots,
     };
+  }
+
+  private static refusalCode(props: {
+    bench: ServicePrincipal;
+    personal: boolean;
+  }): TaskBenchView['refusalCode'] {
+    if (props.personal) {
+      return 'TASK_BENCH_PERSONAL';
+    }
+    return props.bench.scopes.includes('bench:tasks')
+      ? null
+      : 'TASK_BENCH_NOT_PAIRED';
   }
 
   private static online(props: {

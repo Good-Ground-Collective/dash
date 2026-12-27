@@ -36,6 +36,7 @@ import {
   launchProject,
 } from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
+import { InMemoryJiraSiteWebhookRepository } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
@@ -145,6 +146,7 @@ export class ObjectivesHarness {
       writer: this.records,
       syncStates: this.records,
       dependencies: this.records,
+      jiraSiteWebhooks: new InMemoryJiraSiteWebhookRepository(),
       timeZones: this.timeZones,
       overlays: this.overlays,
       orphans: this.orphans,

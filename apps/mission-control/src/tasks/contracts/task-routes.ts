@@ -225,6 +225,12 @@ export const taskBenchSchema = z.object({
     .describe(
       'Whether the person may queue work to the bench: it holds `bench:tasks`, and is not someone else’s Personal bench.',
     ),
+  refusalCode: z
+    .enum(['TASK_BENCH_PERSONAL', 'TASK_BENCH_NOT_PAIRED'])
+    .nullable()
+    .describe(
+      'Why the bench is not `allowed`, as the code queuing work to it is refused with, or `null` when it is. `TASK_BENCH_PERSONAL` when both apply.',
+    ),
   ready: z
     .boolean()
     .describe("Whether the bench's daemon says it can run tasks."),

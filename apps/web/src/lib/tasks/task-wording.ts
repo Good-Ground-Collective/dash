@@ -42,7 +42,11 @@ export class TaskWording {
     allowed: boolean;
     ready: boolean;
     reason: string | null;
+    refusalCode?: string | null | undefined;
   }): string | null {
+    if (bench.refusalCode === 'TASK_BENCH_PERSONAL') {
+      return 'Personal to the person who paired it';
+    }
     if (!bench.allowed) return 'Pair again to allow tasks';
     if (bench.ready) return null;
     return `Cannot run tasks: ${bench.reason ?? 'the bench is not ready'}`;

@@ -26,8 +26,10 @@ export type HttpBenchSettingsProps = z.input<
 >;
 
 /**
- * What each bench of the signed-in person watches. Failures are `MissionControlError`s: code
- * `SIGN_IN_REQUIRED` when signed out, `BENCH_NOT_FOUND` (404) for a bench the person doesn't own.
+ * What each bench of the person's active workspace watches, and whether it is Personal. Failures are
+ * `MissionControlError`s: code `SIGN_IN_REQUIRED` when signed out, `BENCH_NOT_FOUND` (404) for a
+ * bench that isn't in the workspace, and from `setPersonal` `BENCH_PAIRER_ONLY` (403) for anyone but
+ * the pairer and `BENCH_HAS_OTHERS_WORK` (409) while others have unfinished work on the bench.
  */
 export interface BenchSettingsClient {
   list(): Promise<BenchSettings[]>;
@@ -35,6 +37,11 @@ export interface BenchSettingsClient {
   change(props: {
     benchId: string;
     overrides: BenchOverrides;
+  }): Promise<BenchSettings>;
+  /** Marks the bench Personal or Shared and answers its settings afterwards. */
+  setPersonal(props: {
+    benchId: string;
+    personal: boolean;
   }): Promise<BenchSettings>;
 }
 
@@ -80,6 +87,24 @@ export class HttpBenchSettings implements BenchSettingsClient {
         'content-type': 'application/json',
       },
       body: JSON.stringify(props.overrides),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({ path, response, schema: benchSettingsSchema });
+  }
+
+  async setPersonal(props: {
+    benchId: string;
+    personal: boolean;
+  }): Promise<BenchSettings> {
+    const path = `api/benches/${encodeURIComponent(props.benchId)}/personal`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'PUT',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ personal: props.personal }),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     return this.endpoint.read({ path, response, schema: benchSettingsSchema });

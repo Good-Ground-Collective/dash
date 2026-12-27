@@ -1,3 +1,5 @@
+import { stubViewer } from '#support/stub-request.ts';
+
 interface StubHarness {
   id: string;
   installedVersion: string;
@@ -7,6 +9,8 @@ interface StubHarness {
 export interface StubBench {
   benchId: string;
   name: string;
+  pairerUserId: string;
+  personal: boolean;
   canUpdate: boolean;
   harnesses: StubHarness[];
   os: 'darwin' | 'linux' | null;
@@ -15,13 +19,17 @@ export interface StubBench {
   samplingIntervalSeconds: number | null;
 }
 
-/** The benches the stub starts with: `studio-mac`, `linux-box` and `new-bench`. */
+const colleagueUserId = '10000000-0000-4000-8000-0000000000b0';
+
+/** The benches the stub starts with: `studio-mac`, which the viewer paired and is Shared, `linux-box`, which someone else paired, and `new-bench`, which the viewer paired and is Personal. */
 export class StubBenches {
   static seed(): StubBench[] {
     return [
       {
         benchId: 'studio-mac',
         name: 'Studio Mac',
+        pairerUserId: stubViewer.id,
+        personal: false,
         canUpdate: true,
         harnesses: [
           {
@@ -39,6 +47,8 @@ export class StubBenches {
       {
         benchId: 'linux-box',
         name: 'Linux box',
+        pairerUserId: colleagueUserId,
+        personal: false,
         canUpdate: false,
         harnesses: [
           {
@@ -55,6 +65,8 @@ export class StubBenches {
       {
         benchId: 'new-bench',
         name: 'New bench',
+        pairerUserId: stubViewer.id,
+        personal: true,
         canUpdate: false,
         harnesses: [],
         os: null,

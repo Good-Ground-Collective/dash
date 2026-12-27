@@ -52,6 +52,10 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
     return [];
   }
 
+  async connectionIdsOfJiraSite(): Promise<string[]> {
+    return [];
+  }
+
   async lastAttemptedAt(props: { connectionId: string }): Promise<Date | null> {
     return this.attempted.get(props.connectionId) ?? null;
   }

@@ -119,7 +119,17 @@ export const taskBenchSchema = z.object({
   benchId: z.uuid(),
   name: z.string(),
   online: z.boolean(),
-  allowed: z.boolean().describe('Whether the bench holds `bench:tasks`.'),
+  allowed: z
+    .boolean()
+    .describe(
+      'Whether the person may queue work to the bench: it holds `bench:tasks`, and is not someone else’s Personal bench.',
+    ),
+  refusalCode: z
+    .string()
+    .nullish()
+    .describe(
+      'Why the bench is not `allowed`, as the code Mission Control refuses work with. `null` when it is allowed, and absent from a Mission Control that predates it.',
+    ),
   ready: z.boolean().describe('Whether the daemon says it can run tasks.'),
   reason: z.string().nullable(),
   chat: z
