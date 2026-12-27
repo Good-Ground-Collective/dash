@@ -15,6 +15,7 @@ import {
   objectiveOverlayOrphanTable,
   objectiveOverlayTable,
 } from '#src/objectives/repositories/objective-overlays/objective-overlays-table.ts';
+import { trackerMappingTable } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
@@ -58,6 +59,7 @@ export class ObjectiveRecordsDatabase {
       .where(inArray(connectionTable.provider, ['github', 'jira']));
     await orm.delete(objectiveOverlayOrphanTable);
     await orm.delete(objectiveOverlayTable);
+    await orm.delete(trackerMappingTable);
     await orm.delete(userTable).where(inArray(userTable.id, [adaId, graceId]));
     await orm.insert(userTable).values([
       { id: adaId, name: 'Ada', email: 'ada@example.com' },

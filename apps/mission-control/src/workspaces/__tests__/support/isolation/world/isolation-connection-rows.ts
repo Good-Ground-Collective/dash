@@ -86,17 +86,6 @@ export class IsolationConnectionRows {
         title: `${marker} cy board`,
         owner: `${marker}-cyorg`,
       }),
-      ...[
-        { connectionId: side.id(20), scopeNodeId: `${marker}-org` },
-        { connectionId: side.id(27), scopeNodeId: `${marker}-cyorg` },
-      ].map((scope) =>
-        rows.insert('tracker_field_choice', {
-          ...scope,
-          kind: 'priority',
-          fieldId: `field-${marker}`,
-          fieldName: `${marker} priority`,
-        }),
-      ),
       rows.insert('connection_jira_follow', {
         connectionId: side.id(24),
         issueKey: `${marker.toUpperCase()}-1`,

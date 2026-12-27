@@ -23,16 +23,20 @@ import {
   seenValues,
   StoredFieldMappings,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
-import {
-  trackerFieldChoiceTable,
-  trackerPriorityValueTable,
-} from '#src/objectives/repositories/field-mappings/field-mappings-table.ts';
+import { trackerMappingTable } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredFieldMappings();
 const founding = { workspaceId: foundingWorkspaceId };
+const owned = { connectionId: ownedId };
+const dueDate = {
+  ...nbnd,
+  setting: 'field',
+  kind: 'due_date',
+  field: { id: 'customfield_1', name: 'Ship date' },
+} as const;
 
 beforeAll(async () => {
   await stored.open({
@@ -74,12 +78,7 @@ describe.skipIf(databaseUrl === null)('listing field mappings', () => {
   it('keeps each Jira space’s choice to itself', async () => {
     const repository = stored.repository();
 
-    await repository.setChoice({
-      ...nbnd,
-      setting: 'field',
-      kind: 'due_date',
-      field: { id: 'customfield_1', name: 'Ship date' },
-    });
+    await repository.setChoice(dueDate);
     await repository.setChoice({
       ...nbnd,
       scopeNodeId: 'frt',
@@ -142,12 +141,10 @@ describe.skipIf(databaseUrl === null)('priority values', () => {
       { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'none' },
       { rawValue: 'Someday', defaultPriority: null, overridePriority: null },
     ]);
-    expect(await repository.overridesOf({ connectionId: ownedId })).toEqual([
-      { ...seenValues.high, priority: 'none' },
-    ]);
+    expect(await repository.prioritiesOf(owned)).toEqual([]);
   });
 
-  it('clears a value’s override and a field choice on reset', async () => {
+  it('returns a value to its default row, and drops the rows with their field, on reset', async () => {
     const repository = stored.repository();
     const value = { fieldId: severity.id, rawValue: 'High' };
     await stored.chooseSeverity();
@@ -160,10 +157,13 @@ describe.skipIf(databaseUrl === null)('priority values', () => {
     });
 
     await repository.reset({ ...acme, ...value, setting: 'value' });
-    expect(await repository.overridesOf({ connectionId: ownedId })).toEqual([]);
+    expect(await repository.prioritiesOf(owned)).toEqual([
+      { ...seenValues.high, priority: 'P1' },
+    ]);
 
     await repository.reset({ ...acme, setting: 'field', kind: 'priority' });
-    expect(await repository.choicesOf({ connectionId: ownedId })).toEqual([]);
+    expect(await repository.prioritiesOf(owned)).toEqual([]);
+    expect(await repository.choicesOf(owned)).toEqual([]);
   });
 });
 
@@ -226,7 +226,7 @@ describe.skipIf(databaseUrl === null)('refusing field mapping writes', () => {
     ];
 
     expect(answers).toEqual([null, null, null, null]);
-    expect(await repository.choicesOf({ connectionId: ownedId })).toEqual([]);
+    expect(await repository.choicesOf(owned)).toEqual([]);
   });
 
   it('answers the workspace of the connection it changed', async () => {
@@ -251,26 +251,19 @@ describe.skipIf(databaseUrl === null)('refusing field mapping writes', () => {
     expect(changed).toEqual({ workspaceId: otherWorkspaceId });
   });
 
-  it('deletes the choices and values with their connection', async () => {
+  it('keeps the workspace’s mapping when the connection goes', async () => {
     await stored.chooseSeverity();
     await stored.see('High');
     const { orm } = stored.database.database;
 
     await orm.delete(connectionTable).where(eq(connectionTable.id, ownedId));
 
-    expect(await orm.select().from(trackerFieldChoiceTable)).toEqual([]);
-    expect(await orm.select().from(trackerPriorityValueTable)).toEqual([]);
+    const kept = await orm.select().from(trackerMappingTable);
+    expect(kept.map(({ scopeKey }) => scopeKey)).toEqual(['github:acme']);
   });
 });
 
 describe.skipIf(databaseUrl === null)('writing during a read', () => {
-  const dueDate = {
-    ...nbnd,
-    setting: 'field',
-    kind: 'due_date',
-    field: { id: 'customfield_1', name: 'Ship date' },
-  } as const;
-
   it('waits for the read to finish storing', async () => {
     let isWritten = false;
     let written = Promise.resolve();

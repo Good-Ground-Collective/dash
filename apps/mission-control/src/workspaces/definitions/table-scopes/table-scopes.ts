@@ -41,7 +41,7 @@ const throughTask: TableScope = {
   parent: 'task',
 };
 
-/** A mapping's stage rows and seen values belong to the mapping's workspace. */
+/** A mapping's stage rows, priority rows and seen values belong to the mapping's workspace. */
 const throughTrackerMapping: TableScope = {
   kind: 'inherits',
   through: 'mapping_id',
@@ -115,8 +115,6 @@ export const tableScopes = {
   objective_sync: throughConnection,
   objective_ticket: throughConnection,
   objective_ticket_dependency: throughConnection,
-  tracker_field_choice: throughConnection,
-  tracker_priority_value: throughConnection,
   mention_sync: throughConnection,
   ticket_link_rule: throughConnection,
   major_break_decision: throughConnection,
@@ -130,6 +128,7 @@ export const tableScopes = {
 
   tracker_mapping: { kind: 'workspace' },
   tracker_mapping_stage_value: throughTrackerMapping,
+  tracker_mapping_priority_value: throughTrackerMapping,
   tracker_mapping_seen_value: throughTrackerMapping,
 
   review_pick_set: { kind: 'workspace' },
