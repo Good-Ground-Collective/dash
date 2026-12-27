@@ -179,8 +179,9 @@ type Daemon struct {
 	// second.
 	RunPoll time.Duration
 
-	// RunLastTry bounds each half of the last try to send what a run left that
-	// ended a week ago: its mailbox, then its heartbeats. Zero means ten minutes.
+	// RunLastTry is how long, a week after a task run ended, the daemon goes on
+	// trying to send what it left without getting any further. Zero means
+	// thirty minutes.
 	RunLastTry time.Duration
 
 	// TasksOff says why this build runs no tasks, for the owner to read in

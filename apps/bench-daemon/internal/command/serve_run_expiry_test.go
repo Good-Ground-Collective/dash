@@ -2,18 +2,24 @@ package command_test
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
 const lastTry = "trying one last time to send what it left"
+
+// shortTry is the last try of a test in which some of what is left never gets
+// through. It is long beside the test bench's polls and waits.
+const shortTry = 500 * time.Millisecond
 
 // anotherSender has a live process that is not the daemon hold the claim to
 // send, and answers a function that ends it.
@@ -96,6 +102,7 @@ func TestServeKeepsAWeekOldRunWhileAnotherProcessIsTheSender(t *testing.T) {
 
 func TestServeKeepsAnUnsentRunForAWeekAndNoLonger(t *testing.T) {
 	b := newRunBench(t, writingScript)
+	b.daemon.RunLastTry = shortTry
 	b.server.SetMailboxOutage(true)
 	b.server.SetOutage(true)
 	b.oldRun(t, "task-younger", 7*24*time.Hour-time.Hour)
@@ -159,7 +166,7 @@ func (b *runBench) slowFor(session string, stores bool) *slowDash {
 
 func TestServeGivesUpOnADashThatNeverAnswersForAWeekOldRun(t *testing.T) {
 	b := newRunBench(t, writingScript)
-	b.daemon.RunLastTry = 300 * time.Millisecond
+	b.daemon.RunLastTry = shortTry
 	b.slowFor("s-task-old", false)
 	b.oldRun(t, "task-old", 8*24*time.Hour)
 
@@ -216,5 +223,235 @@ func TestServeStopsDuringTheLastTryAndLosesNothing(t *testing.T) {
 	}
 	if got := b.said.String(); strings.Contains(got, "never sent") {
 		t.Errorf("output = %s, want nothing reported lost", got)
+	}
+}
+
+// interceptedDash is a Dash in front of which answer may answer a request
+// itself, by its path and body. Nil passes the request on.
+type interceptedDash struct {
+	mu     sync.Mutex
+	answer func(path string, body []byte) *http.Response
+}
+
+func (d *interceptedDash) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Body == nil {
+		return http.DefaultTransport.RoundTrip(r)
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, err
+	}
+	d.mu.Lock()
+	answer := d.answer(r.URL.Path, body)
+	d.mu.Unlock()
+	if answer != nil {
+		answer.Request = r
+		return answer, nil
+	}
+	again := r.Clone(r.Context())
+	again.Body = io.NopCloser(bytes.NewReader(body))
+	return http.DefaultTransport.RoundTrip(again)
+}
+
+func refusal(status int, body string) *http.Response {
+	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}
+}
+
+const (
+	backlog         = 250
+	backlogArtifact = "b0000000-0000-4000-8000-000000000001"
+)
+
+// leaveBacklog leaves an old run with several batches of envelopes waiting: a
+// question first, and the artifact it names last.
+func (b *runBench) leaveBacklog(t *testing.T) {
+	t.Helper()
+	outbox := filepath.Join(b.openRun(t, "task-old").MailboxRoot(), "s-old", "outbox")
+	if err := os.MkdirAll(outbox, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	question := func(number int, artifacts string) string {
+		return fmt.Sprintf(`{"schemaVersion":"1.0","kind":"agent.question","id":"c0000000-0000-4000-8000-%012d","emittedAt":"2026-12-04T10:00:00Z","payload":{"sessionId":"s-old"%s}}`, number, artifacts)
+	}
+	put := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(outbox, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("0.json", question(0, `,"artifacts":[{"artifactId":"`+backlogArtifact+`"}]`))
+	for i := 1; i < backlog-1; i++ {
+		put(fmt.Sprintf("5-%03d.json", i), question(i, ""))
+	}
+	put("9.json", `{"schemaVersion":"1.0","kind":"agent.artifact","id":"a0000000-0000-4000-8000-000000000001","emittedAt":"2026-12-04T10:00:00Z","payload":{"artifactId":"`+backlogArtifact+`","version":1,"sessionId":"s-old","variants":[]}}`)
+	b.endRun(t, "task-old", 8*24*time.Hour)
+}
+
+func TestServeSendsAllOfAWeekOldBacklogWhenDashTurnsABatchAway(t *testing.T) {
+	stored, failed := false, false
+	taken := 0
+	tests := map[string]func(body []byte) *http.Response{
+		"a question ahead of its artifact": func(body []byte) *http.Response {
+			stored = stored || bytes.Contains(body, []byte(`"agent.artifact"`))
+			if !stored && bytes.Contains(body, []byte(backlogArtifact)) {
+				return refusal(http.StatusConflict, `{"hashes":[],"artifactIds":["`+backlogArtifact+`"]}`)
+			}
+			return nil
+		},
+		"one failure in the middle": func([]byte) *http.Response {
+			taken++
+			if taken == 2 {
+				failed = true
+				return refusal(http.StatusBadGateway, "")
+			}
+			return nil
+		},
+	}
+	for name, answer := range tests {
+		t.Run(name, func(t *testing.T) {
+			b := newRunBench(t, writingScript)
+			b.daemon.RunLastTry = time.Hour
+			b.daemon.HTTPClient = &http.Client{Transport: &interceptedDash{answer: func(path string, body []byte) *http.Response {
+				if !strings.HasSuffix(path, "/mailbox") {
+					return nil
+				}
+				return answer(body)
+			}}}
+			b.leaveBacklog(t)
+
+			b.start(t)
+			b.stateRemoved(t, "task-old")
+			b.stop()
+
+			received := map[string]bool{}
+			for _, envelope := range b.server.MailboxEnvelopes() {
+				received[envelope] = true
+			}
+			if len(received) != backlog {
+				t.Errorf("Dash received %d of %d envelopes", len(received), backlog)
+			}
+			if got := b.said.String(); strings.Contains(got, "never sent") || strings.Count(got, lastTry) != 1 {
+				t.Errorf("output = %.900s, want one last try and nothing reported lost", got)
+			}
+		})
+	}
+	if !stored || !failed {
+		t.Errorf("artifact taken = %v, batch failed = %v; want both to have happened", stored, failed)
+	}
+}
+
+func beatsOf(session string, count int) []byte {
+	var lines bytes.Buffer
+	for seq := 1; seq <= count; seq++ {
+		fmt.Fprintf(&lines, `{"schemaVersion":"1.0","kind":"agent.heartbeat","id":"%s-%d","emittedAt":"2026-12-04T10:00:00Z","payload":{"sessionId":"%s","seq":%d,"harness":"claude-code","status":"working"}}`+"\n", session, seq, session, seq)
+	}
+	return lines.Bytes()
+}
+
+func TestServeSendsAWeekOldRunsHeartbeatsPastASessionThatFails(t *testing.T) {
+	tests := map[string]func(t *testing.T, b *runBench, outbox string){
+		"a file that cannot be read": func(t *testing.T, b *runBench, outbox string) {
+			if err := os.Symlink(filepath.Join(b.dir, "elsewhere"), filepath.Join(outbox, "a.jsonl")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a session Dash fails on": func(t *testing.T, b *runBench, outbox string) {
+			if err := os.WriteFile(filepath.Join(outbox, "a.jsonl"), beatsOf("s-failing", 1), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			b.daemon.HTTPClient = &http.Client{Transport: &interceptedDash{answer: func(_ string, body []byte) *http.Response {
+				if bytes.Contains(body, []byte("s-failing")) {
+					return refusal(http.StatusInternalServerError, "")
+				}
+				return nil
+			}}}
+		},
+	}
+	for name, plant := range tests {
+		t.Run(name, func(t *testing.T) {
+			b := newRunBench(t, writingScript)
+			b.daemon.RunLastTry = shortTry
+			outbox := filepath.Join(b.openRun(t, "task-old").HooksRoot(), "outbox")
+			if err := os.MkdirAll(outbox, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			plant(t, b, outbox)
+			for _, session := range []string{"s-1", "s-2"} {
+				if err := os.WriteFile(filepath.Join(outbox, session+".jsonl"), beatsOf(session, 1), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			b.endRun(t, "task-old", 8*24*time.Hour)
+
+			b.start(t)
+			b.stateRemoved(t, "task-old")
+			b.stop()
+
+			if got := len(b.server.Heartbeats()); got != 2 {
+				t.Errorf("Dash stored %d heartbeats, want those of both other sessions", got)
+			}
+			if got := b.said.String(); strings.Count(got, "never sent") != 1 {
+				t.Errorf("output = %s, want what could not be sent reported once", got)
+			}
+		})
+	}
+}
+
+func TestServeGoesOnWithAWeekOldBacklogThatIsStillShrinking(t *testing.T) {
+	b := newRunBench(t, writingScript)
+	b.daemon.RunLastTry = shortTry
+	b.daemon.HTTPClient = &http.Client{Transport: &interceptedDash{answer: func(path string, _ []byte) *http.Response {
+		if strings.HasSuffix(path, "/heartbeats/batch") {
+			time.Sleep(shortTry / 10)
+		}
+		return nil
+	}}}
+	outbox := filepath.Join(b.openRun(t, "task-old").HooksRoot(), "outbox")
+	const beats = 3000
+	if err := os.MkdirAll(outbox, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outbox, "s-old.jsonl"), beatsOf("s-old", beats), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.endRun(t, "task-old", 8*24*time.Hour)
+
+	b.start(t)
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	if got := len(b.server.Heartbeats()); got != beats {
+		t.Errorf("Dash stored %d of %d heartbeats, want all though they took several times the last try", got, beats)
+	}
+}
+
+func TestServeDoesNotCountTheTimeAnotherProcessIsTheSender(t *testing.T) {
+	b := newRunBench(t, writingScript)
+	const window = 2 * time.Second
+	b.daemon.RunLastTry = window
+	b.server.SetMailboxOutage(true)
+	b.server.SetOutage(true)
+	b.oldRun(t, "task-old", 8*24*time.Hour)
+
+	b.start(t)
+	waitFor(t, "the last try", func() bool { return strings.Contains(b.said.String(), lastTry) })
+	letGo := b.anotherSender(t)
+	const keeping = "keeping the state folders of task task-old"
+	waitFor(t, "the daemon to notice the other sender", func() bool { return strings.Contains(b.said.String(), keeping) })
+	lost := time.Now()
+	waitFor(t, "the last try to have been over", func() bool { return time.Since(lost) > window+window/4 })
+	if !b.heldRun(t, "task-old") {
+		t.Fatal("the run was removed while another process was the sender")
+	}
+
+	refused := b.server.MailboxRequests()
+	letGo()
+	waitFor(t, "the daemon to send again", func() bool { return b.server.MailboxRequests() > refused+1 })
+	b.server.SetMailboxOutage(false)
+	b.server.SetOutage(false)
+	b.stateRemoved(t, "task-old")
+	b.stop()
+	b.wantDelivered(t)
+	if got := b.said.String(); strings.Count(got, lastTry) != 1 || strings.Count(got, keeping) != 1 {
+		t.Errorf("output = %s, want each line once", got)
 	}
 }

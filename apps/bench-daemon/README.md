@@ -949,12 +949,13 @@ having any other.
   is waiting and then removes the roots. That includes the metrics a tee started
   by the run still holds.
 - **What cannot be sent.** While Dash is unreachable the roots stay, across
-  restarts. Seven days after the task ended the daemon tries once more, for at
-  most ten minutes each for the mailbox and the heartbeats. It then logs what was
-  never sent to its output and `relay.log`, and removes the roots. While another
-  process holds the claim to send, they stay. A run folder that cannot be
-  opened, or that a link has replaced, is logged and removed after the seven
-  days too, without another try.
+  restarts. Seven days after the task ended the daemon makes a last try: it goes
+  on sending for as long as less and less is left, and gives up after thirty
+  minutes without getting any further. It then logs what was never sent to its
+  output and `relay.log`, and removes the roots. While another process holds the
+  claim to send, they stay, and the thirty minutes start again once the daemon
+  has the claim back. A run folder that cannot be opened, or that a link has
+  replaced, is logged and removed after the seven days too, without another try.
 - **Deletion.** Removing a run's folder renames it to `runs/.removed-<random>`
   and drops the run from the ledger; one that cannot be renamed stays in the
   ledger. The renamed folders are deleted in the background, so a run that left

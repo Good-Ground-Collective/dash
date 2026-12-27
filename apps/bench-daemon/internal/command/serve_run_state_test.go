@@ -399,6 +399,7 @@ func restoreListing(t *testing.T, root string) {
 
 func TestServeReportsWhatAWeekOldRunNeverSentBeforeRemovingIt(t *testing.T) {
 	b := newRunBench(t, writingScript)
+	b.daemon.RunLastTry = shortTry
 	b.server.SetMailboxOutage(true)
 	b.template.States.Now = func() time.Time { return time.Now().Add(-8 * 24 * time.Hour) }
 	taskID := b.server.QueueTask("never sent")

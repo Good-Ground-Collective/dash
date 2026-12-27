@@ -27,7 +27,9 @@ const (
 	// something in them cannot be sent.
 	undeliveredFor = 7 * 24 * time.Hour
 
-	defaultRunLastTry = 10 * time.Minute
+	// defaultRunLastTry leaves room for several of the senders' longest waits:
+	// five minutes while Dash is unreachable, ten once it refuses the key.
+	defaultRunLastTry = 30 * time.Minute
 
 	maxReported = 20
 
@@ -148,10 +150,8 @@ func closed(done <-chan struct{}) bool {
 }
 
 // serve forwards one run's folders until ctx ends, or until the run has ended,
-// nothing is left waiting and the folders are removed. What is still waiting
-// undeliveredFor after the run ended is tried once more while the daemon holds
-// the claim, and then removed with the folders. When removing them fails they
-// are opened again, since what was open may be set aside for deletion.
+// nothing is left waiting and the folders are removed. When removing them fails
+// they are opened again, since what was open may be set aside for deletion.
 func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	tick := time.NewTicker(r.poll)
 	defer tick.Stop()
@@ -163,10 +163,10 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	}
 	defer func() { _ = confined.Close() }()
 
-	stop, tryOnce := r.forward(ctx, state, confined)
+	stop := r.forward(ctx, state, confined)
 	defer func() { stop() }()
 
-	kept := false
+	var try lastTry
 	for {
 		select {
 		case <-ctx.Done():
@@ -182,28 +182,16 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			return
 		}
 		if !current.Ended() {
+			try = lastTry{}
 			continue
 		}
-		expired := time.Since(current.EndedAt) > undeliveredFor
-		if !(expired && r.holding.Held()) && len(waiting(current, confined)) > 0 {
-			if !kept {
-				r.log("keeping the state folders of task %s until what it left waiting is sent", current.TaskID)
-				kept = true
-			}
+		if r.keeps(current, confined, waiting(current, confined), &try, &said) {
 			continue
 		}
 
 		stop()
 		left := waiting(current, confined)
-		if len(left) > 0 && expired && !said.lost {
-			r.log("task %s: ended over %s ago, trying one last time to send what it left", current.TaskID, undeliveredFor)
-			tryOnce(ctx)
-			if ctx.Err() != nil {
-				return
-			}
-			left = waiting(current, confined)
-		}
-		if len(left) == 0 || expired {
+		if !r.keeps(current, confined, left, &try, &said) {
 			if !said.lost {
 				r.report(current, left)
 				said.lost = len(left) > 0
@@ -218,13 +206,53 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			_ = confined.Close()
 			confined = reopened
 		}
-		stop, tryOnce = r.forward(ctx, current, confined)
+		stop = r.forward(ctx, current, confined)
 	}
+}
+
+// keeps reports whether an ended run's folders stay so that its senders can
+// send what is left. undeliveredFor after the run ended they stay only while
+// another process holds the claim, or until the last try is over.
+func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, try *lastTry, said *saidOfRemoval) bool {
+	if len(left) == 0 || said.lost {
+		return false
+	}
+	expired := time.Since(state.EndedAt) > undeliveredFor
+	if !expired || !r.holding.Held() {
+		*try = lastTry{}
+		if !said.kept {
+			r.log("keeping the state folders of task %s until what it left waiting is sent", state.TaskID)
+			said.kept = true
+		}
+		return true
+	}
+
+	if !said.trying {
+		r.log("task %s: ended over %s ago, trying one last time to send what it left", state.TaskID, undeliveredFor)
+		said.trying = true
+	}
+	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
+	return !try.over(int64(len(left))+hooks.Unsent(), r.daemon.runLastTry())
+}
+
+// lastTry times how long an expired run's senders have got no further.
+type lastTry struct {
+	since time.Time
+	least int64
+}
+
+// over takes how much is left and reports whether window has passed since that
+// was last less than ever before.
+func (t *lastTry) over(left int64, window time.Duration) bool {
+	if t.since.IsZero() || left < t.least {
+		t.since, t.least = time.Now(), left
+	}
+	return time.Since(t.since) >= window
 }
 
 // saidOfRemoval is what one worker has said about removing a run's folders,
 // so that it says each only once.
-type saidOfRemoval struct{ lost, failed bool }
+type saidOfRemoval struct{ kept, trying, lost, failed bool }
 
 // open answers the run's folder, trying again for as long as it cannot be
 // opened. It answers nil once there is nothing left to serve: ctx ended, or the
@@ -286,9 +314,8 @@ func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
 }
 
 // forward starts the run's senders. stop ends them and waits for them, and does
-// nothing when called again. tryOnce, for after stop, sends what is waiting once,
-// the heartbeats whatever became of the mailbox.
-func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined) (stop func(), tryOnce func(context.Context)) {
+// nothing when called again.
+func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined) (stop func()) {
 	running, cancel := context.WithCancel(ctx)
 	var working sync.WaitGroup
 
@@ -318,20 +345,10 @@ func (r *runServer) forward(ctx context.Context, state runstate.State, confined 
 		working.Go(func() { keeper.Run(running) })
 	}
 
-	stop = func() {
+	return func() {
 		cancel()
 		working.Wait()
 	}
-	tryOnce = func(ctx context.Context) {
-		for _, deliver := range []func(context.Context) error{forwarder.DeliverOnce, beats.DeliverOnce} {
-			trying, cancel := context.WithTimeout(ctx, r.daemon.runLastTry())
-			if err := deliver(trying); err != nil && ctx.Err() == nil {
-				r.log("task %s: %v", state.TaskID, err)
-			}
-			cancel()
-		}
-	}
-	return stop, tryOnce
 }
 
 // copyAwayCache gives a run the owner's "I'm away" flag as last read, ahead of
