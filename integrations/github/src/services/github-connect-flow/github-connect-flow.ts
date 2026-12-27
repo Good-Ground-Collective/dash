@@ -54,6 +54,10 @@ export class GithubConnectFlow implements ConnectFlow {
     return this.installations.installUrl(props);
   }
 
+  appPageUrl(): string {
+    return this.installations.appPageUrl();
+  }
+
   authorizeUrl(props: { state: string; redirectUrl: string }): string {
     return this.users.authorizeUrl(props);
   }

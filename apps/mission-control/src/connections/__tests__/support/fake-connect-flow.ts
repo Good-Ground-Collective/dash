@@ -174,6 +174,10 @@ export class FakeConnectFlow implements ConnectFlow {
     return url.toString();
   }
 
+  appPageUrl(): string {
+    return new URL('/app', providerHost).toString();
+  }
+
   authorizeUrl(props: { state: string; redirectUrl: string }): string {
     const url = new URL('/authorize', providerHost);
     url.searchParams.set('state', props.state);

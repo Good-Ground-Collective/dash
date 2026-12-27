@@ -9,6 +9,8 @@ export const personalRoutes = {
   'DELETE /api/push/subscriptions': 'the person’s own push channel',
   'PUT /api/push/apns': 'the device’s own push channel',
   'DELETE /api/push/apns': 'the device’s own push channel',
+  'GET /api/github/webhook':
+    'the deployment’s GitHub App and its last delivery, the same in every workspace',
   'POST /api/claude-tokens': 'Claude tokens belong to the person',
   'DELETE /api/claude-tokens/:id': 'Claude tokens belong to the person',
   'DELETE /api/connections/github/link':

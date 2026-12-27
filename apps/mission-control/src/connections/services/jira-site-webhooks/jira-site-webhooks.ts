@@ -13,6 +13,7 @@ import { z } from 'zod';
 
 import type { JiraSiteWebhook } from '#src/connections/contracts/jira-site-webhooks/jira-site-webhooks.ts';
 import {
+  JiraCredentialsRejectedError,
   JiraSiteNotFoundError,
   JiraSiteRefusedError,
   JiraSiteUnavailableError,
@@ -43,10 +44,10 @@ export interface JiraSiteWebhookOwner {
  * with the person's own email and API token. Every method throws `JiraSiteNotFoundError`
  * unless the site is one the person added to that workspace. The changes count against the
  * person's site rate limit, and throw `JiraWebhookAdminRequiredError` when their account is
- * no Jira admin there, `JiraSiteRefusedError` when Atlassian refuses the token or finds no
- * site or webhook, and `JiraSiteUnavailableError` when it gives no usable answer. A workspace
- * changes one site's webhook at a time: a change made during another of the same site throws
- * `JiraWebhookBusyError`.
+ * no Jira admin there, `JiraCredentialsRejectedError` when Atlassian refuses the token,
+ * `JiraSiteRefusedError` when it finds no site or webhook, and `JiraSiteUnavailableError` when
+ * it gives no usable answer. A workspace changes one site's webhook at a time: a change made
+ * during another of the same site throws `JiraWebhookBusyError`.
  */
 export interface JiraSiteWebhooks {
   state(props: JiraSiteWebhookOwner): Promise<JiraSiteWebhook>;
@@ -198,10 +199,9 @@ export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
   }): Promise<SiteWebhookAdmin> {
     const opened = await this.sites.open({ connectionId: props.connectionId });
     if (opened === null) {
-      throw new JiraSiteRefusedError({
-        reason: 'bad-credentials',
-        message: `Dash can’t read the stored token for ${props.site} any more. Remove the site and add it again.`,
-      });
+      throw new JiraCredentialsRejectedError(
+        `Dash can’t read the stored token for ${props.site} any more. Remove the site and add it again.`,
+      );
     }
     return this.administration.signedIn(opened);
   }
@@ -237,10 +237,9 @@ export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
         throw new JiraWebhookAdminRequiredError({ site, cause: error });
       }
       if (error instanceof SiteCredentialsRejectedError) {
-        throw new JiraSiteRefusedError({
-          reason: 'bad-credentials',
-          message: `Atlassian rejected the token for ${site}. Remove the site and add it again with a new token.`,
-        });
+        throw new JiraCredentialsRejectedError(
+          `Atlassian rejected the token for ${site}. Remove the site and add it again with a new token.`,
+        );
       }
       if (error instanceof SiteNotFoundError) {
         throw new JiraSiteRefusedError({

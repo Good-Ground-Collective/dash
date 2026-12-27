@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { GithubWebhooksSection } from './support/settings/github-webhooks-section.ts';
 import { SettingsSessions } from './support/settings/settings-sessions.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -52,6 +53,10 @@ test('Settings › GitHub adds an account and comes back to Settings', async () 
   ).toBeVisible();
   await page.reload();
   await expect(page.getByText('Request sent.')).toHaveCount(0);
+});
+
+test('the Webhooks panel says whether GitHub has delivered, and links the App', async () => {
+  await GithubWebhooksSection.verify({ page, missionControl });
 });
 
 test('Settings › GitHub announces a failed trip to GitHub as an alert', async () => {

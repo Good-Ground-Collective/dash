@@ -6,6 +6,7 @@ import { ArtifactFrameStub } from '#support/artifacts/artifact-frame-stub.ts';
 import { BenchReportsStub } from '#support/benches/bench-reports-stub.ts';
 import { BenchesStub } from '#support/benches/benches-stub.ts';
 import { GithubProjectFollowsStub } from '#support/github-follows/github-project-follows-stub.ts';
+import { GithubWebhookStub } from '#support/github/webhooks/github-webhook-stub.ts';
 import { PushStub } from '#support/push/push-stub.ts';
 import { ServiceAccountsStub } from '#support/service-accounts-stub.ts';
 import { type StubPerson, StubRequest } from '#support/stub-request.ts';
@@ -52,6 +53,7 @@ export class ApiStubs {
   private readonly benches = new BenchesStub();
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
+  private readonly githubWebhook = new GithubWebhookStub();
   private readonly artifactFrames = new ArtifactFrameStub();
   private readonly tasks: TasksStub;
   private readonly taskChat: StubTaskChat;
@@ -85,6 +87,7 @@ export class ApiStubs {
     this.benches.reset();
     this.benchReports.reset();
     this.githubFollows.reset();
+    this.githubWebhook.reset();
     this.tasks.reset();
     this.taskChat.reset();
     this.agentProfiles.reset();
@@ -105,17 +108,9 @@ export class ApiStubs {
       });
       return true;
     }
-    if (WorkspacesStub.handles(pathname)) {
-      return this.serveJson({ ...props, stub: this.workspaces });
-    }
-    if (GithubProjectFollowsStub.handles(pathname)) {
-      return this.serveJson({ ...props, stub: this.githubFollows });
-    }
-    if (ClaudeTokensStub.handles(pathname)) {
-      return this.serveJson({ ...props, stub: this.claudeTokens });
-    }
-    if (AgentProfilesStub.handles(pathname)) {
-      return this.serveJson({ ...props, stub: this.agentProfiles });
+    const json = this.jsonStub(pathname);
+    if (json !== null) {
+      return this.serveJson({ ...props, stub: json });
     }
     if (TasksStub.handles(pathname)) {
       return this.serveTasks(props);
@@ -149,6 +144,16 @@ export class ApiStubs {
       });
     StubRequest.respond({ response: props.response, answer });
     return true;
+  }
+
+  /** The stub that answers `pathname` with a status and a JSON body alone, or `null`. */
+  private jsonStub(pathname: string): JsonStub | null {
+    if (WorkspacesStub.handles(pathname)) return this.workspaces;
+    if (GithubProjectFollowsStub.handles(pathname)) return this.githubFollows;
+    if (GithubWebhookStub.handles(pathname)) return this.githubWebhook;
+    if (ClaudeTokensStub.handles(pathname)) return this.claudeTokens;
+    if (AgentProfilesStub.handles(pathname)) return this.agentProfiles;
+    return null;
   }
 
   private async serveJson(props: {

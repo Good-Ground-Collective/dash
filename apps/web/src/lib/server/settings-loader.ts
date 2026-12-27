@@ -8,6 +8,7 @@ import {
 } from '#lib/api/mission-control.ts';
 import type { BenchSettingsState } from '#lib/benches/bench-settings-view.ts';
 import type { BriefingState } from '#lib/briefing/briefing-view.ts';
+import type { GithubWebhookState } from '#lib/connections/webhooks/github-webhook-state.ts';
 import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
 import {
   type AuthPageLoader,
@@ -19,6 +20,10 @@ import {
   type BenchSettingsLoader,
   MissionControlBenchSettingsLoader,
 } from '#lib/server/benches/bench-settings-loader.ts';
+import {
+  type GithubWebhookLoader,
+  MissionControlGithubWebhookLoader,
+} from '#lib/server/connections/github-webhook-loader.ts';
 import {
   type BriefingLoader,
   MissionControlBriefingLoader,
@@ -62,6 +67,11 @@ export interface SettingsLoader {
   readonly github: (
     event: AuthPageLoadEvent,
   ) => Promise<{ github: GithubFeedState | null }>;
+  /** As `github`, with the App's webhook state for Settings › GitHub. */
+  readonly githubIntegration: (event: AuthPageLoadEvent) => Promise<{
+    github: GithubFeedState | null;
+    webhook: GithubWebhookState;
+  }>;
   /** The feed and the person's watch rules, `{ status: 'failed' }` when either couldn't be read. */
   readonly watchedChecks: (
     event: AuthPageLoadEvent,
@@ -84,6 +94,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   private readonly auth: AuthPageLoader;
   private readonly feeds: GithubFeedLoader;
   private readonly briefings: BriefingLoader;
+  private readonly githubWebhooks: GithubWebhookLoader;
   private readonly watchedChecksLoader: WatchedChecksLoader;
   private readonly benchSettings: BenchSettingsLoader;
   private readonly taskSettings: TaskSettingsLoader;
@@ -93,6 +104,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
     this.auth = new MissionControlAuthPageLoader({ apiBaseUrl });
     this.feeds = new MissionControlGithubFeedLoader({ apiBaseUrl });
     this.briefings = new MissionControlBriefingLoader({ apiBaseUrl });
+    this.githubWebhooks = new MissionControlGithubWebhookLoader({ apiBaseUrl });
     this.watchedChecksLoader = new MissionControlWatchedChecksLoader({
       apiBaseUrl,
     });
@@ -123,6 +135,20 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   ): Promise<{ github: GithubFeedState | null }> => {
     await this.viewer(event);
     return { github: await this.feeds.read(event) };
+  };
+
+  readonly githubIntegration = async (
+    event: AuthPageLoadEvent,
+  ): Promise<{
+    github: GithubFeedState | null;
+    webhook: GithubWebhookState;
+  }> => {
+    await this.viewer(event);
+    const [github, webhook] = await Promise.all([
+      this.feeds.read(event),
+      this.githubWebhooks.read(event),
+    ]);
+    return { github, webhook };
   };
 
   readonly watchedChecks = async (

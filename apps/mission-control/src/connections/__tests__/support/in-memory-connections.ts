@@ -294,6 +294,17 @@ export class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposit
       }));
   }
 
+  async latest(props: {
+    provider: string;
+  }): Promise<{ event: string; receivedAt: Date } | null> {
+    const [delivery] = this.deliveries
+      .filter(({ provider }) => provider === props.provider)
+      .toSorted((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
+    return delivery === undefined
+      ? null
+      : { event: delivery.event, receivedAt: delivery.receivedAt };
+  }
+
   async deleteReceivedBefore(props: { cutoff: Date }): Promise<number> {
     const kept = this.deliveries.filter(
       (stored) => stored.receivedAt >= props.cutoff,
