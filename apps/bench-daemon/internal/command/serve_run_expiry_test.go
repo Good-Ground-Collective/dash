@@ -557,13 +557,15 @@ func TestServeGivesARunThatGoesOnAfterAFailedRemovalAWeekOfItsOwn(t *testing.T) 
 
 	unlock()
 	b.openRun(t, "task-old")
-	b.endRun(t, "task-old", time.Hour)
+	if err := b.template.States.End("task-old"); err != nil {
+		t.Fatal(err)
+	}
 	const keeping = "keeping the state folders of task task-old"
 	waitFor(t, "the daemon to keep what the run left", func() bool {
 		return strings.Contains(b.said.String(), keeping) || !b.heldRun(t, "task-old")
 	})
 	if !b.heldRun(t, "task-old") {
-		t.Fatal("the run was removed with what it left an hour ago unsent")
+		t.Fatal("the run was removed with what it just left unsent")
 	}
 	b.server.SetMailboxOutage(false)
 	b.server.SetOutage(false)
