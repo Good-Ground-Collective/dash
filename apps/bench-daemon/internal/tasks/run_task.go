@@ -9,6 +9,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -65,6 +66,12 @@ type taskRun struct {
 	// folder keeps the run's folder, and the GitHub token in it current, and
 	// masks each new token.
 	folder *folderKeeper
+
+	// stateRoots are the run's own state folders, nil while it uses the
+	// bench-wide ones. recordedSession is the session the ledger held for a
+	// chat when it was claimed.
+	stateRoots      *runstate.State
+	recordedSession string
 
 	// relay carries a chat's messages and text while its runner lives. A
 	// research task has none.
@@ -213,7 +220,13 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	defer s.releaseMission(run.assigned.TaskID, mission)
 
-	env := s.runnerEnvironment(environment, run.assigned.TaskID, identity, mission)
+	own, err := run.openStateRoots(environment)
+	if err != nil {
+		run.folder.release()
+		run.fail(ctx, codeRunnerError, err.Error())
+		return
+	}
+	env := s.runnerEnvironment(own, run.assigned.TaskID, identity, mission)
 	runner, err := startChild(ctx, prepared.node, prepared.script, dir, env, run.secrets)
 	if err != nil {
 		run.folder.release()
@@ -245,7 +258,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	run.adoptRefreshedMasking()
 	runner.stderr.secrets = run.secrets
 	run.relay.finish(ctx)
-	if err := s.Masker.MaskWaiting(environment.AgenticStateDir); err != nil {
+	if err := run.maskWaiting(own.AgenticStateDir); err != nil {
 		s.say("task %s: mask what the run left in the mailbox: %v", run.assigned.TaskID, err)
 	}
 

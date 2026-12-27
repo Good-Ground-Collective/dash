@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -93,6 +94,7 @@ func newTaskBench(t *testing.T, script string) (*tasks.Supervisor, taskBench) {
 		Runner:      shellRunner{script: scriptPath},
 		Env:         fixedEnvironment{agenticStateDir: taskStateRoot(t, base)},
 		Workspaces:  &tasks.TempWorkspaces{Root: where.root},
+		States:      &runstate.Store{Dir: filepath.Join(base, "runs")},
 		Environ:     func() []string { return append(os.Environ(), "MARKER="+where.marker) },
 		PollEvery:   5 * time.Millisecond,
 		LeaseEvery:  10 * time.Millisecond,

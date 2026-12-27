@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -72,7 +70,7 @@ func (f *Forwarder) refuseArtifact(file envelopeFile, reason string, issues []da
 	if err != nil {
 		return fmt.Errorf("encode the refusal record: %w", err)
 	}
-	if err := atomicfile.Write(target, content, answerMode); err != nil {
+	if err := f.files().Write(target, content, answerMode); err != nil {
 		return fmt.Errorf("write the refusal record: %w", err)
 	}
 	return nil
@@ -90,7 +88,7 @@ func (f *Forwarder) deleteRefusalRecord(file envelopeFile, artifact artifactEnve
 	if err != nil {
 		return
 	}
-	if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := f.files().Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		f.logRelay("could not delete the refusal record %s: %v", target, err)
 	}
 }

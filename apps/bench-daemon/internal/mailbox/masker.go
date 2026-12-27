@@ -8,11 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"slices"
 	"sync"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -84,17 +83,23 @@ func (m *Masker) Envelopes(envelopes []json.RawMessage) ([]json.RawMessage, erro
 // MaskWaiting masks every envelope waiting in the outboxes under root, and the
 // content they name.
 func (m *Masker) MaskWaiting(root string) error {
+	return m.MaskWaitingIn(nil, root)
+}
+
+// MaskWaitingIn is MaskWaiting of a task run's root, read and written through
+// in. A nil in is MaskWaiting.
+func (m *Masker) MaskWaitingIn(in files.FS, root string) error {
 	if m == nil {
 		return nil
 	}
-	paths, err := (&Forwarder{Root: root}).outboxFiles(nil)
+	paths, err := (&Forwarder{Root: root, Files: in}).outboxFiles(nil)
 	if err != nil {
 		return err
 	}
 
 	var failed []error
 	for _, path := range paths {
-		if _, err := m.read(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if _, err := m.read(files.Or(in), path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			failed = append(failed, err)
 		}
 	}
@@ -106,23 +111,23 @@ func (m *Masker) MaskWaiting(root string) error {
 // and one that is not JSON is answered as it is, for the Forwarder to set aside.
 // Beside fs errors from reading the file itself, it fails with errMaskFailed,
 // answering nothing, or with errContentLeft, still answering the masked file.
-func (m *Masker) read(path string) ([]byte, error) {
+func (m *Masker) read(in files.FS, path string) ([]byte, error) {
 	if m == nil {
-		return os.ReadFile(path)
+		return in.ReadFile(path)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	raw, err := os.ReadFile(path)
+	raw, err := in.ReadFile(path)
 	if err != nil || len(m.secrets) == 0 || !json.Valid(raw) {
 		return raw, err
 	}
 
-	masked, replaced, err := m.rewrite(path, raw)
+	masked, replaced, err := m.rewrite(in, path, raw)
 	if err != nil {
 		return nil, fmt.Errorf("%w %s: %w", errMaskFailed, path, err)
 	}
-	if err := removeUnnamed(sessionOf(path), replaced); err != nil {
+	if err := removeUnnamed(in, sessionOf(path), replaced); err != nil {
 		return masked, fmt.Errorf("%w of %s: %w", errContentLeft, path, err)
 	}
 	return masked, nil
@@ -131,12 +136,12 @@ func (m *Masker) read(path string) ([]byte, error) {
 // rewrite masks the outbox file holding raw and the content it names, and
 // answers what the file holds now. replaced lists the content hashes it no
 // longer names.
-func (m *Masker) rewrite(path string, raw []byte) (masked []byte, replaced []string, err error) {
+func (m *Masker) rewrite(in files.FS, path string, raw []byte) (masked []byte, replaced []string, err error) {
 	masked, changed, err := m.replacer.RedactJSON(raw)
 	if err != nil {
 		return nil, nil, err
 	}
-	masked, replaced, err = m.maskContent(sessionOf(path), masked)
+	masked, replaced, err = m.maskContent(in, sessionOf(path), masked)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -144,7 +149,7 @@ func (m *Masker) rewrite(path string, raw []byte) (masked []byte, replaced []str
 		return raw, nil, nil
 	}
 
-	if err := atomicfile.Write(path, masked, maskedMode); err != nil {
+	if err := in.Write(path, masked, maskedMode); err != nil {
 		return nil, nil, err
 	}
 	return masked, replaced, nil
@@ -153,7 +158,7 @@ func (m *Masker) rewrite(path string, raw []byte) (masked []byte, replaced []str
 // maskContent masks the content an agent.artifact names. Content is named by
 // its hash, so masked content is a new file, and the envelope is answered
 // naming it. replaced lists the hashes it no longer names.
-func (m *Masker) maskContent(session string, envelope []byte) (masked []byte, replaced []string, err error) {
+func (m *Masker) maskContent(in files.FS, session string, envelope []byte) (masked []byte, replaced []string, err error) {
 	artifact, isArtifact := readArtifact(envelope)
 	if !isArtifact {
 		return envelope, nil, nil
@@ -161,7 +166,7 @@ func (m *Masker) maskContent(session string, envelope []byte) (masked []byte, re
 
 	renamed := map[string]maskedContent{}
 	for _, ref := range artifact.contents {
-		content, found, err := m.maskContentFile(session, ref.sha256)
+		content, found, err := m.maskContentFile(in, session, ref.sha256)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -188,12 +193,15 @@ type maskedContent struct {
 // maskContentFile writes a masked copy of the content with this hash, and is
 // false when there is nothing to mask. Content that is missing or too large is
 // never sent, so it is left for the Forwarder to refuse.
-func (m *Masker) maskContentFile(session, hash string) (maskedContent, bool, error) {
+func (m *Masker) maskContentFile(in files.FS, session, hash string) (maskedContent, bool, error) {
 	file, err := standards.ArtifactContentFile(session, hash)
 	if err != nil {
 		return maskedContent{}, false, nil
 	}
-	info, err := os.Stat(file)
+	info, err := in.Stat(file)
+	if _, host := in.(files.Host); !host && ((err != nil && !errors.Is(err, fs.ErrNotExist)) || (err == nil && !info.Mode().IsRegular())) {
+		return maskedContent{}, false, nil
+	}
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && info.Size() > maxContentBytes) {
 		return maskedContent{}, false, nil
 	}
@@ -201,7 +209,7 @@ func (m *Masker) maskContentFile(session, hash string) (maskedContent, bool, err
 		return maskedContent{}, false, fmt.Errorf("check the content file %s: %w", file, err)
 	}
 
-	content, err := os.ReadFile(file)
+	content, err := in.ReadFile(file)
 	if err != nil {
 		return maskedContent{}, false, fmt.Errorf("read the content file %s: %w", file, err)
 	}
@@ -216,7 +224,7 @@ func (m *Masker) maskContentFile(session, hash string) (maskedContent, bool, err
 	if err != nil {
 		return maskedContent{}, false, fmt.Errorf("name the masked content: %w", err)
 	}
-	if err := atomicfile.Write(target, redacted, maskedMode); err != nil {
+	if err := in.Write(target, redacted, maskedMode); err != nil {
 		return maskedContent{}, false, fmt.Errorf("mask the content file %s: %w", file, err)
 	}
 	return written, true, nil
@@ -252,11 +260,11 @@ func renameContent(envelope []byte, renamed map[string]maskedContent) ([]byte, e
 
 // removeUnnamed deletes the content files no envelope in the session's outbox
 // names any more.
-func removeUnnamed(session string, hashes []string) error {
+func removeUnnamed(in files.FS, session string, hashes []string) error {
 	if len(hashes) == 0 {
 		return nil
 	}
-	named, err := namedContent(session)
+	named, err := namedContent(in, session)
 	if err != nil {
 		return fmt.Errorf("find the content still named: %w", err)
 	}
@@ -269,7 +277,7 @@ func removeUnnamed(session string, hashes []string) error {
 		if err != nil {
 			continue
 		}
-		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := in.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("delete %s: %w", file, err)
 		}
 	}

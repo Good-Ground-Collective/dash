@@ -86,6 +86,9 @@ type Poller struct {
 	// AwayCache is the file the owner's "I'm away" flag is kept in.
 	AwayCache string
 
+	// Runs is the mailboxes of task runs, beside Root. Nil means there are none.
+	Runs RunMailboxes
+
 	// Questions is the set the Forwarder opens as it delivers questions and
 	// artifacts, kept in the file the hooks' relay keeps. The Poller moves a
 	// question to its pending acknowledgements once its answer is written, and

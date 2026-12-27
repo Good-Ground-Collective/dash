@@ -12,6 +12,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
 )
@@ -72,6 +73,7 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 
 	tracker := &activity.Tracker{}
 	d.seedActivity(tracker, out)
+	d.seedRunActivity(tracker, out)
 	var workers []worker
 	if updater := d.harnessUpdater(bench, tracker, out); updater != nil {
 		workers = append(workers, updater)
@@ -239,7 +241,13 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	}
 	link := benchLink{daemon: d, client: client, benchID: bench.settings.BenchID}
 	lease := &mailbox.ReaderLeaseKeeper{Root: d.MailboxRoot, Holding: holding, Out: out}
+	var runs mailbox.RunMailboxes
+	states := d.runStates()
+	if states != nil {
+		runs = runMailboxes{states: states}
+	}
 	poller := &mailbox.Poller{
+		Runs:      runs,
 		Lease:     lease,
 		Link:      link,
 		Root:      d.MailboxRoot,
@@ -267,31 +275,74 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		polled.Go(func() { keeper.Run(running) })
 	}
 
-	forwarder := &mailbox.Forwarder{
-		HasContent:    hasContent,
-		UploadContent: uploadContent,
-		Questions:     questions,
-		Holding:       holding,
-		Lease:         lease,
-		Root:          d.MailboxRoot,
-		Claim:         relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
-		Out:           out,
-		RelayLog:      d.HooksState.WriteRelayLog,
-		Masker:        d.masker(),
-		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.MailboxResult, error) {
-			current, err := d.loadPairedBench(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return client.SendMailbox(ctx, reporter, current.key, batch)
-		},
-		MinBackoff: d.Timing.MinBackoff,
-		MaxBackoff: d.Timing.MaxBackoff,
+	newForwarder := func() *mailbox.Forwarder {
+		return &mailbox.Forwarder{
+			HasContent:    hasContent,
+			UploadContent: uploadContent,
+			Questions:     questions,
+			Out:           out,
+			RelayLog:      d.HooksState.WriteRelayLog,
+			Masker:        d.masker(),
+			Send:          d.sendMailbox(client, reporter),
+			MinBackoff:    d.Timing.MinBackoff,
+			MaxBackoff:    d.Timing.MaxBackoff,
+		}
 	}
+	if states != nil {
+		server := &runServer{
+			daemon: d, states: states, poll: d.runPoll(), holding: holding, lease: lease, out: out,
+			forwarder: newForwarder,
+			heartbeats: func() *heartbeats.Forwarder {
+				return &heartbeats.Forwarder{
+					Out: out, Send: d.sendHeartbeats(client, reporter, tracker), RelayLog: d.HooksState.WriteRelayLog,
+					MinBackoff: d.Timing.MinBackoff, MaxBackoff: d.Timing.MaxBackoff,
+				}
+			},
+			reporter: func(holding *mailbox.Holding) *missions.Reporter {
+				return d.missionReporter(client, reporter, tracker, holding, out)
+			},
+			keeper: func(holding *mailbox.Holding) *missions.MemoryKeeper {
+				return d.missionMemoryKeeper(link, tracker, holding, out)
+			},
+		}
+		polled.Go(func() { server.Run(running) })
+	}
+
+	forwarder := newForwarder()
+	forwarder.Root = d.MailboxRoot
+	forwarder.Claim = relaylock.Lock{PIDPath: d.HooksState.RelayPID()}
+	forwarder.Holding, forwarder.Lease = holding, lease
 	err = forwarder.Run(running)
 	stop()
 	polled.Wait()
 	return err
+}
+
+func (d *Daemon) sendMailbox(client *dash.Client, reporter string) mailbox.SendFunc {
+	return func(ctx context.Context, batch []json.RawMessage) ([]dash.MailboxResult, error) {
+		current, err := d.loadPairedBench(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return client.SendMailbox(ctx, reporter, current.key, batch)
+	}
+}
+
+// sendHeartbeats masks a batch of heartbeats, notes what the agents are doing
+// and sends it under the bench's key.
+func (d *Daemon) sendHeartbeats(client *dash.Client, reporter string, tracker *activity.Tracker) heartbeats.SendFunc {
+	return func(ctx context.Context, batch []json.RawMessage) ([]dash.HeartbeatResult, error) {
+		batch, err := d.masker().Envelopes(batch)
+		if err != nil {
+			return nil, err
+		}
+		tracker.Observe(batch)
+		current, err := d.loadPairedBench(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return client.SendHeartbeats(ctx, reporter, current.key, batch)
+	}
 }
 
 // forwardHeartbeats sends the hooks' outbox to Dash under the bench's key until
@@ -311,20 +362,9 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 	reporter := d.reporterName(bench.settings.BenchID)
 
 	forwarder := &heartbeats.Forwarder{
-		Dir: d.HooksState,
-		Out: out,
-		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.HeartbeatResult, error) {
-			batch, err := d.masker().Envelopes(batch)
-			if err != nil {
-				return nil, err
-			}
-			tracker.Observe(batch)
-			current, err := d.loadPairedBench(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return client.SendHeartbeats(ctx, reporter, current.key, batch)
-		},
+		Dir:  d.HooksState,
+		Out:  out,
+		Send: d.sendHeartbeats(client, reporter, tracker),
 	}
 	return forwarder.Run(ctx)
 }

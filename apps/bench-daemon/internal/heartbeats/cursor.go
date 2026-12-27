@@ -5,9 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
-	"path/filepath"
-	"strconv"
 )
 
 // Cursor is how far Mission Control has acknowledged one session's outbox, in
@@ -37,7 +34,7 @@ func (c Cursor) same(other Cursor) bool {
 // loadCursor returns the session's cursor, or a fresh one at the start of the
 // outbox when it has none or the file is damaged.
 func (d Dir) loadCursor(stem string) Cursor {
-	raw, err := os.ReadFile(d.cursorFile(stem))
+	raw, err := d.files().ReadFile(d.cursorFile(stem))
 	if err != nil {
 		return Cursor{}
 	}
@@ -48,30 +45,21 @@ func (d Dir) loadCursor(stem string) Cursor {
 	return cursor
 }
 
-// saveCursor writes to a temporary file and renames it, so a crash mid-write
-// leaves the previous cursor whole.
+// saveCursor replaces the cursor atomically, so a crash mid-write leaves the
+// previous cursor whole.
 func (d Dir) saveCursor(stem string, cursor Cursor) error {
 	raw, err := json.Marshal(cursor)
 	if err != nil {
 		return fmt.Errorf("encode cursor: %w", err)
 	}
-
-	target := d.cursorFile(stem)
-	temporary := target + "." + strconv.Itoa(os.Getpid()) + ".tmp"
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return fmt.Errorf("create cursor directory: %w", err)
-	}
-	if err := os.WriteFile(temporary, raw, 0o644); err != nil {
-		return fmt.Errorf("write cursor: %w", err)
-	}
-	if err := os.Rename(temporary, target); err != nil {
+	if err := d.files().Write(d.cursorFile(stem), raw, 0o644); err != nil {
 		return fmt.Errorf("save cursor: %w", err)
 	}
 	return nil
 }
 
 func (d Dir) removeCursor(stem string) error {
-	if err := os.Remove(d.cursorFile(stem)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := d.files().Remove(d.cursorFile(stem)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove cursor: %w", err)
 	}
 	return nil

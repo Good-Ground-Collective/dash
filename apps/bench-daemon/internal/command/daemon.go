@@ -17,6 +17,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
@@ -169,6 +170,23 @@ type Daemon struct {
 	// for an update waits for its tasks. A nil Tasks means this daemon runs no
 	// tasks.
 	Tasks *tasks.Supervisor
+
+	// RunStates are the state folders task runs have of their own, which `run`
+	// forwards beside the bench-wide ones. A nil RunStates means those of Tasks.
+	RunStates *runstate.Store
+
+	// RunPoll is how often `run` looks at what a task run left. Zero means one
+	// second.
+	RunPoll time.Duration
+
+	// RunLastTry is how long, a week after a task run ended, the daemon goes on
+	// trying to send what it left without getting any further. Zero means
+	// thirty minutes.
+	RunLastTry time.Duration
+
+	// RunLastTryLimit is how long the daemon tries that in all, however much
+	// gets through. Zero means a day.
+	RunLastTryLimit time.Duration
 
 	// TasksOff says why this build runs no tasks, for the owner to read in
 	// bench.info. It is empty when Tasks is set, or when nothing needs saying.

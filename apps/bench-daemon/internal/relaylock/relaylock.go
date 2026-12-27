@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/filelease"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 )
 
 // Lock is the claim recorded in the pid file at PIDPath. The file holds the
@@ -23,6 +24,9 @@ import (
 // short filelease.Lock beside it, so two claimants started at once can't both win.
 type Lock struct {
 	PIDPath string
+
+	// Files is what Held reads the pid file through. Nil means files.Host.
+	Files files.FS
 }
 
 // Acquire reports whether this process now holds the claim, and false when
@@ -74,14 +78,14 @@ func (l Lock) Held() bool {
 }
 
 func (l Lock) holder() (int, bool) {
-	info, err := os.Stat(l.PIDPath)
+	info, err := files.Or(l.Files).Stat(l.PIDPath)
 	if err != nil {
 		return 0, false
 	}
 	if booted, known := bootTime(); known && info.ModTime().Before(booted) {
 		return 0, false
 	}
-	text, err := os.ReadFile(l.PIDPath)
+	text, err := files.Or(l.Files).ReadFile(l.PIDPath)
 	if err != nil {
 		return 0, false
 	}

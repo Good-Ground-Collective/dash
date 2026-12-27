@@ -90,9 +90,10 @@ func TestSupervisorWritesTheStartLineFirst(t *testing.T) {
 	if err := json.Unmarshal([]byte(b.file("env-"+taskID+".json")), &env); err != nil {
 		t.Fatalf("decode the environment: %v", err)
 	}
+	roots := b.stateRoots(taskID)
 	want := map[string]string{
-		"AGENTIC_STATE_DIR": b.agentic,
-		"DASH_STATE_DIR":    "/state/dash",
+		"AGENTIC_STATE_DIR": roots.MailboxRoot(),
+		"DASH_STATE_DIR":    roots.HooksRoot(),
 		"DASH_TASK_ID":      taskID,
 		"DASH_CLAUDE_PATH":  "/tools/claude",
 		"INHERITED":         "yes",

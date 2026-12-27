@@ -73,7 +73,7 @@ func (f *fakeStacks) allReleased() bool {
 }
 
 // stackedBench is a bench that builds stacks, and notes a stack released after
-// the task's folder was.
+// the task's folder was, or after its state ended.
 func stackedBench(t *testing.T, behaviour string) (*bench, *fakeStacks) {
 	t.Helper()
 
@@ -83,6 +83,9 @@ func stackedBench(t *testing.T, behaviour string) (*bench, *fakeStacks) {
 		for _, request := range stacks.asked() {
 			if b.workspaces.wasReleased(request.TaskID) {
 				t.Errorf("the folder of task %s was released before its stack", request.TaskID)
+			}
+			if state, _, err := b.supervisor.States.State(request.TaskID); err != nil || state.Ended() {
+				t.Errorf("state of task %s = %+v, %v; want it going on until its stack is gone", request.TaskID, state, err)
 			}
 		}
 	}

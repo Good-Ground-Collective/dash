@@ -16,6 +16,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 )
 
 // NotPermittedReason is what the bench tells its owner when Dash refuses its
@@ -50,6 +51,10 @@ type Supervisor struct {
 	Runner     RunnerSource
 	Workspaces Workspaces
 	Env        EnvSource
+
+	// States gives each run mailbox and hooks state folders of its own. A
+	// Supervisor without it runs nothing.
+	States *runstate.Store
 
 	// Stacks builds the stack each task runs in. Nil builds none.
 	Stacks Stacks
@@ -170,6 +175,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		Runner:           s.Runner,
 		Workspaces:       s.Workspaces,
 		Env:              s.Env,
+		States:           s.States,
 		Stacks:           s.Stacks,
 		Plugins:          s.Plugins,
 		ClaudeSettings:   s.ClaudeSettings,
@@ -229,6 +235,9 @@ func (s *Supervisor) Run(ctx context.Context) {
 		}
 
 		s.pruneWhenDue(ctx)
+		if s.swept {
+			s.settleRunStates(ctx)
+		}
 
 		if !sleep(ctx, wait) {
 			return
@@ -378,6 +387,7 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 			defer release()
 			defer finished()
 			s.runTask(ctx, assigned)
+			s.settleRunState(ctx, assigned.Payload.TaskID)
 		})
 	}
 	return nil
