@@ -200,6 +200,7 @@
   h2 {
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
   }
 
   h3 {
@@ -245,6 +246,7 @@
   code {
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
   }
 
   .list {

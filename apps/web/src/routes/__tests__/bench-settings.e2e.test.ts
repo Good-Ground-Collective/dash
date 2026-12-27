@@ -180,6 +180,20 @@ test('at 390 px the panels reflow without sideways scroll and every control is 4
   }
 });
 
+test('at 390 px a long unbroken bench name wraps and leaves the switch on screen', async () => {
+  const name = 'engineering_team_studio_macbook_pro_16_inch';
+  await page.request.post(`${missionControl}/api/benches/__stub/rename`, {
+    data: { name },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings/benches');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  await expect(Section.personalSwitch(name)).toBeInViewport({ ratio: 1 });
+  expect(await Section.overflow()).toBeLessThanOrEqual(0);
+});
+
 test('the pairer flips the Personal switch, and it persists', async () => {
   const bench = Section.bench('Studio Mac');
   const toggle = Section.personalSwitch('Studio Mac');
@@ -232,4 +246,31 @@ test('a bench’s own page has the same switch', async () => {
   await toggle.click();
 
   await expect(toggle).toBeChecked();
+});
+
+test('without JavaScript a refused flip on a bench’s own page says why and stays off', async ({
+  browser,
+  baseURL,
+}) => {
+  await page.request.post(
+    `${missionControl}/api/benches/__stub/others-working`,
+  );
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const bare = await context.newPage();
+  await bare.goto('/benches/studio-mac');
+  const toggle = bare.getByRole('switch', {
+    name: 'Personal bench Studio Mac',
+  });
+
+  await toggle.click();
+
+  await expect(bare.getByRole('alert')).toHaveText(
+    'Others still have unfinished work here',
+  );
+  await expect(toggle).not.toBeChecked();
+  await context.close();
 });

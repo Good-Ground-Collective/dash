@@ -33,6 +33,8 @@ const updateRequestSchema = z.object({ harnessId: z.string().min(1) });
 
 const personalRequestSchema = z.object({ personal: z.boolean() });
 
+const renameSchema = z.object({ name: z.string().min(1) });
+
 const overridesSchema = z.object({
   added: z.array(z.string().min(1).max(256)),
   removed: z.array(z.string().min(1).max(256)),
@@ -49,6 +51,7 @@ const overridesSchema = z.object({
  * finishes every pending update and installs the latest version.
  * `POST /api/benches/__stub/refuse` makes changes, and update requests, answer 503 until the next reset.
  * `POST /api/benches/__stub/others-working` makes marking a bench Personal answer 409 until the next reset.
+ * `POST /api/benches/__stub/rename` with `{ name }` renames `studio-mac` until the next reset.
  * `POST /api/benches/__stub/withhold-updates` makes reads of a bench's harness updates answer 503 until the next reset.
  */
 export class BenchesStub {
@@ -125,6 +128,9 @@ export class BenchesStub {
     if (props.pathname === '/api/benches/__stub/others-working') {
       this.othersWorking = true;
       return { status: 204, body: null };
+    }
+    if (props.pathname === '/api/benches/__stub/rename') {
+      return this.rename(props.body);
     }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
@@ -275,6 +281,15 @@ export class BenchesStub {
     }
     Object.assign(bench, parsed.data);
     return { status: 200, body: this.settings(bench) };
+  }
+
+  private rename(body: string): BenchesStubAnswer {
+    const { name } = renameSchema.parse(JSON.parse(body));
+    for (const bench of this.benches) {
+      if (bench.benchId === 'studio-mac') bench.name = name;
+    }
+
+    return { status: 204, body: null };
   }
 
   private setPersonal(props: {

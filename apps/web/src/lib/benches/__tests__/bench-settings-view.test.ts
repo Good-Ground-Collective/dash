@@ -24,6 +24,7 @@ class Settings {
 }
 
 const pairer = '10000000-0000-4000-8000-0000000000a0';
+const colleague = '10000000-0000-4000-8000-0000000000b0';
 
 /** Server-renders a bench's panel and returns its markup. */
 class Panel {
@@ -87,8 +88,6 @@ describe('BenchSettingsView', () => {
   it('lists only what the bench added while its OS is unknown', () => {
     const view = new BenchSettingsView({
       settings: Settings.of({
-        pairerUserId: '10000000-0000-4000-8000-0000000000a0',
-        personal: false,
         os: null,
         defaults: { watchList: null, samplingIntervalSeconds: 30 },
         overrides: {
@@ -120,7 +119,7 @@ describe('BenchSettingsView sharing', () => {
 
   it.each([
     [pairer, true],
-    ['10000000-0000-4000-8000-0000000000b0', false],
+    [colleague, false],
     [null, false],
   ])('reads viewer %s as the pairer: %s', (viewerId, isPairer) => {
     const view = new BenchSettingsView({ settings: Settings.of() });
@@ -135,15 +134,18 @@ describe('BenchSettingsPanel sharing', () => {
 
     expect(body).toContain('Personal bench Studio Mac');
     expect(body).toMatch(/role="switch" aria-checked="true"/u);
-    expect(body).toContain('Personal');
   });
 
-  it.each(['10000000-0000-4000-8000-0000000000b0', null])(
-    'draws only the pill for viewer %s',
-    (viewerId) => {
-      const body = Panel.draw({ viewerId });
+  it.each([
+    { viewerId: colleague, personal: false, pill: 'Shared' },
+    { viewerId: colleague, personal: true, pill: 'Personal' },
+    { viewerId: null, personal: false, pill: 'Shared' },
+  ])(
+    'draws only the $pill pill for viewer $viewerId',
+    ({ viewerId, personal, pill }) => {
+      const body = Panel.draw({ viewerId, personal });
 
-      expect(body).toContain('Shared');
+      expect(body).toContain(pill);
       expect(body).not.toContain('role="switch"');
     },
   );
