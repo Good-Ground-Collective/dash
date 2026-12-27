@@ -1,5 +1,5 @@
 {
-  "id": "c2fa9821-2107-4c71-b0c4-de945ee812b1",
+  "id": "12c55c72-41bc-4c27-994f-c17f9347c295",
   "prevId": "6d50ae64-d0c0-48e6-83d9-5123084332fc",
   "version": "7",
   "dialect": "postgresql",
@@ -9732,6 +9732,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "status_category": {
+          "name": "status_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "priority": {
           "name": "priority",
           "type": "text",
@@ -9850,6 +9856,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "status_category": {
+          "name": "status_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "priority": {
           "name": "priority",
@@ -10106,6 +10118,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "status_category": {
+          "name": "status_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "priority": {
           "name": "priority",
@@ -12501,12 +12519,6 @@
         },
         "stop_served_at": {
           "name": "stop_served_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "credentials_revoked_at": {
-          "name": "credentials_revoked_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

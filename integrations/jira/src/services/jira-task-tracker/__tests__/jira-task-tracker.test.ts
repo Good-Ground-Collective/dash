@@ -39,6 +39,7 @@ describe('JiraTaskTracker followed ideas', () => {
         scopeKey: 'jira:example.atlassian.net/IDEA',
         labels: [],
         projectStatus: null,
+        statusCategory: 'indeterminate',
         lastActivityAt: '2026-11-20T10:30:00.000Z',
       },
     ]);
@@ -79,6 +80,7 @@ describe('JiraTaskTracker followed tickets', () => {
         scopeKey: 'jira:example.atlassian.net/DL',
         labels: [],
         projectStatus: null,
+        statusCategory: 'done',
         lastActivityAt: '2026-11-20T10:30:00.000Z',
         epicId: '10010',
         position: 0,

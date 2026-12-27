@@ -202,6 +202,50 @@ test('the strip follows the chat: the tool step, then Waiting, then Paused', asy
   await expect(doing).toHaveText('Paused');
 });
 
+for (const [start, wait] of [
+  ['waitingFor=claude_token', 'Waiting for a Claude token'],
+  ['waitingFor=claude_token&benchOffline=1', 'Waiting for Attic'],
+] as const) {
+  test(`a queued mission started with ${start} says "${wait}" on its pill and the strip`, async () => {
+    await mission.setMission('none');
+    await StubChat.control(`start?state=queued&${start}`);
+    await mission.setChat('queued&chat=stub');
+    await page.goto(epicPath);
+
+    const row = mission.chatRow();
+    await expect(row).toHaveAttribute('data-standing', 'starting');
+    await expect(row).toContainText(wait);
+    await expect(row).not.toContainText('Starting');
+    await expect(
+      mission.strip().locator('[data-part="mission-strip-doing"]'),
+    ).toHaveText(wait);
+  });
+}
+
+test('a long bench name stays inside its row and the strip', async () => {
+  const bench = 'Studio Mac in the second floor east wing machine room rack 4';
+  await mission.setMission('none');
+  await StubChat.control(
+    `start?state=queued&waitingForBench=${encodeURIComponent(bench)}`,
+  );
+  await mission.setChat('queued&chat=stub');
+  await page.setViewportSize(phone);
+  await page.goto(epicPath);
+
+  const label = `Waiting for ${bench}`;
+  for (const holder of [mission.chatRow(), mission.strip()]) {
+    const text = holder.getByText(label, { exact: true });
+    await expect(text).toBeVisible();
+    const inner = await text.boundingBox();
+    const outer = await holder.boundingBox();
+    expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
+      (outer?.x ?? 0) + (outer?.width ?? 0),
+    );
+  }
+  expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+  await page.setViewportSize(desktop);
+});
+
 test('a mission started from a terminal has no strip and no run facts', async () => {
   await mission.setMission('running');
   await mission.setChat('none');

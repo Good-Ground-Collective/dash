@@ -23,6 +23,7 @@ const record = {
   scopeKey: null,
   statusLabels: null,
   projectStatus: null,
+  statusCategory: null,
 } as const;
 
 /**

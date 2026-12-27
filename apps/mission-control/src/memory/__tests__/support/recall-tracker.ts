@@ -65,6 +65,7 @@ export class RecallTracker {
       scopeKey: null,
       statusLabels: null,
       projectStatus: null,
+      statusCategory: null,
     });
     this.reads += 1;
     await this.records.replace({

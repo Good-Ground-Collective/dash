@@ -8,6 +8,8 @@ describe('TaskWording.failedLabel', () => {
     ['silence_limit', 'Failed: The chat went quiet for too long'],
     ['bench_removed', 'Failed: The bench was removed'],
     ['no_clone', 'Failed: No clone of the repository on that bench'],
+    ['credentials_unavailable', "Failed: Couldn't get its credentials"],
+    ['credentials_revoked', 'Failed: Its credentials were revoked'],
     ['runner_error', 'Failed'],
     [null, 'Failed'],
   ])('%s reads %s', (code, label) => {

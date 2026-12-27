@@ -11,6 +11,12 @@ export const workItemStageSchema = z
     'Where the work stands in Dash’s six stages. `verification` is work awaiting QA or release, which counts as done in progress but is still open. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.',
   );
 
+export const statusCategorySchema = z
+  .enum(['new', 'indeterminate', 'done'])
+  .describe(
+    'A tracker’s own grouping of statuses, as Jira’s status categories.',
+  );
+
 export const prioritySchema = z.enum(['P1', 'P2', 'P3']);
 
 const trackedItemSchema = externalRecordSchema.extend({
@@ -21,6 +27,12 @@ const trackedItemSchema = externalRecordSchema.extend({
     .min(1)
     .describe('The tracker’s own name for the status, such as “In Review”.'),
   stage: workItemStageSchema,
+  statusCategory: statusCategorySchema
+    .nullable()
+    .default(null)
+    .describe(
+      'The category the tracker puts the status in. Null for a tracker with no categories, such as GitHub.',
+    ),
   priority: prioritySchema
     .nullable()
     .describe('Null when the tracker has no priority for the item.'),

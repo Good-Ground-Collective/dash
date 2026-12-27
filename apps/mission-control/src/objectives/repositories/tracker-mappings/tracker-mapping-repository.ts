@@ -40,7 +40,10 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
   /** The workspace’s mappings, by scope key. */
   list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]>;
   /** The mapping’s rows that hold a value, furthest-along stage last. */
-  stageValues(props: { mappingId: string }): Promise<TrackerStageValues[]>;
+  stageValues(props: {
+    mappingId: string;
+    transaction?: Transaction | undefined;
+  }): Promise<TrackerStageValues[]>;
   /**
    * Replaces the values of one stage row. A row keeps one source until it is emptied, so other
    * values from a second source throw `TrackerStageSourceConflictError`. A value another row
@@ -94,22 +97,28 @@ export class DrizzleTrackerMappingRepository
   }): Promise<TrackerMapping> {
     const { workspaceId, provider, scopeKey } = props;
     const executor = props.transaction ?? this.database.orm;
+    const stored = () =>
+      executor
+        .select(mappingColumns)
+        .from(trackerMappingTable)
+        .where(
+          and(
+            eq(trackerMappingTable.workspaceId, workspaceId),
+            eq(trackerMappingTable.scopeKey, scopeKey),
+          ),
+        );
+    const [found] = await stored();
+    if (found !== undefined) {
+      return found;
+    }
+
     await executor
       .insert(trackerMappingTable)
       .values({ workspaceId, provider, scopeKey })
       .onConflictDoNothing();
-
-    const [mapping] = await executor
-      .select(mappingColumns)
-      .from(trackerMappingTable)
-      .where(
-        and(
-          eq(trackerMappingTable.workspaceId, workspaceId),
-          eq(trackerMappingTable.scopeKey, scopeKey),
-        ),
-      );
+    const [created] = await stored();
     // SAFETY: the insert above leaves a row for this workspace and scope key.
-    return mapping!;
+    return created!;
   }
 
   async list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]> {
@@ -149,8 +158,9 @@ export class DrizzleTrackerMappingRepository
 
   async stageValues(props: {
     mappingId: string;
+    transaction?: Transaction | undefined;
   }): Promise<TrackerStageValues[]> {
-    const rows = await this.database.orm
+    const rows = await (props.transaction ?? this.database.orm)
       .select()
       .from(trackerMappingStageValueTable)
       .where(eq(trackerMappingStageValueTable.mappingId, props.mappingId))

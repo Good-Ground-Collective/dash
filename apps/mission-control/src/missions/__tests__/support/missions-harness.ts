@@ -143,6 +143,7 @@ export class MissionsHarness {
       scopeKey: null,
       statusLabels: null,
       projectStatus: null,
+      statusCategory: null,
     });
     await this.records.replace({
       connectionId,

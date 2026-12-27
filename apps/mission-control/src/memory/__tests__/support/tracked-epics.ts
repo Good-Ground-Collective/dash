@@ -45,6 +45,7 @@ export class TrackedEpics {
             scopeKey: null,
             statusLabels: null,
             projectStatus: null,
+            statusCategory: null,
           },
         ],
       },

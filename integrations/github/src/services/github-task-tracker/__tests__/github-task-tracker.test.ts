@@ -43,6 +43,7 @@ describe('GithubTaskTracker initiatives', () => {
         scopeKey: null,
         labels: [],
         projectStatus: null,
+        statusCategory: null,
         lastActivityAt: '2026-11-20T09:00:00Z',
       },
       expect.objectContaining({
@@ -211,6 +212,7 @@ describe('GithubTaskTracker epic fields', () => {
       scopeKey: 'github:acme',
       labels: ['epic', 'P1'],
       projectStatus: null,
+      statusCategory: null,
       lastActivityAt: '2026-11-20T09:00:00Z',
       initiativeIds: ['PVT_1'],
     });

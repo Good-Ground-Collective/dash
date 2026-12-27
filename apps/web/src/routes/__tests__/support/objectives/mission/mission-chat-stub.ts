@@ -9,6 +9,7 @@ const epicId = 'E_passkeys';
 
 const scenarioSchema = z.enum([
   'none',
+  'queued',
   'running',
   'paused',
   'stopping',
@@ -26,8 +27,8 @@ export const objectivePaths =
 
 /**
  * The `missionChat` of one objective and the task controls over it.
- * `POST /objectives/__stub/mission-chat?state=` picks `none`, `running`, `paused`, `stopping` or
- * `ended`, on the passkeys epic unless `&on=` names another objective; with `&chat=stub` the block
+ * `POST /objectives/__stub/mission-chat?state=` picks `none`, `queued`, `running`, `paused`,
+ * `stopping` or `ended`, on the passkeys epic unless `&on=` names another objective; with `&chat=stub` the block
  * points at `StubTaskChat`'s thread and task, so the chat can be read. `GET
  * /objectives/__stub/mission-controls` lists the controls received.
  */
@@ -78,7 +79,7 @@ export class MissionChatStub {
     return {
       threadId: this.stubChat ? chatThreadId : missionChatThreadId,
       taskId: this.stubChat ? chatTaskId : missionChatTaskId,
-      state: this.scenario === 'ended' ? 'cancelled' : 'running',
+      state: this.taskState(),
       agentId: 'd0000000-0000-4000-8000-000000000003',
       agentName: 'Atlas',
       agentHue: 'violet',
@@ -94,5 +95,10 @@ export class MissionChatStub {
       pauseRequestedAt: null,
       stopRequestedAt: this.scenario === 'stopping' ? at : null,
     };
+  }
+
+  private taskState(): 'queued' | 'running' | 'cancelled' {
+    if (this.scenario === 'queued') return 'queued';
+    return this.scenario === 'ended' ? 'cancelled' : 'running';
   }
 }

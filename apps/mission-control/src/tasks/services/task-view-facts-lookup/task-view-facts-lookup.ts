@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import type { ReportedCapabilities } from '#src/tasks/services/bench-capabilities/reported-capabilities.ts';
 import type { TaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
 import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/task-view-facts.ts';
 
@@ -43,33 +44,44 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
     tasks: readonly (Task | null)[],
   ): Promise<ReadonlySet<string>> {
     const queued = tasks.flatMap((task) =>
-      task?.state === 'queued' && task.agentId !== null && task.benchId !== null
-        ? [{ taskId: task.id, benchId: task.benchId }]
+      task?.state === 'queued' && task.benchId !== null
+        ? [
+            {
+              taskId: task.id,
+              benchId: task.benchId,
+              needs: CombinedTaskViewFactsLookup.needsOf(task),
+            },
+          ]
         : [],
     );
 
-    const without = await this.benchesWithoutAgents(
+    const reported = await this.reportedBy(
       new Set(queued.map(({ benchId }) => benchId)),
     );
 
     return new Set(
-      queued.flatMap(({ taskId, benchId }) =>
-        without.has(benchId) ? [taskId] : [],
+      queued.flatMap(({ taskId, benchId, needs }) =>
+        needs.every((need) => reported.get(benchId)?.[need] === true)
+          ? []
+          : [taskId],
       ),
     );
   }
 
-  private async benchesWithoutAgents(
+  private async reportedBy(
     benchIds: ReadonlySet<string>,
-  ): Promise<ReadonlySet<string>> {
+  ): Promise<ReadonlyMap<string, ReportedCapabilities>> {
     const reports = await Promise.all(
-      [...benchIds].map(async (benchId) => ({
-        benchId,
-        ...(await this.capabilities.of({ benchId })),
-      })),
+      [...benchIds].map(
+        async (benchId) =>
+          [benchId, await this.capabilities.of({ benchId })] as const,
+      ),
     );
-    return new Set(
-      reports.flatMap(({ benchId, agents }) => (agents ? [] : [benchId])),
-    );
+    return new Map(reports);
+  }
+
+  private static needsOf(task: Task): (keyof ReportedCapabilities)[] {
+    const work = task.agentId === null ? 'personal' : 'agents';
+    return task.kind === 'chat' ? ['chat', work] : [work];
   }
 }

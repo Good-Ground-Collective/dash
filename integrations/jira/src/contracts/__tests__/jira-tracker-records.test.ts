@@ -71,13 +71,17 @@ describe('JiraTrackerRecords stages', () => {
     const snapshot = await jira.tracker(['IDEA-1']).read();
 
     expect(
-      snapshot.tickets.map(({ statusName, stage }) => [statusName, stage]),
+      snapshot.tickets.map(({ statusName, stage, statusCategory }) => [
+        statusName,
+        stage,
+        statusCategory,
+      ]),
     ).toEqual([
-      ['Done', 'done'],
-      ['To Do', 'todo'],
-      ['Verification', 'verification'],
-      ['Won’t Do', 'wont_do'],
-      ['To Do', 'todo'],
+      ['Done', 'done', 'done'],
+      ['To Do', 'todo', 'new'],
+      ['Verification', 'verification', 'indeterminate'],
+      ['Won’t Do', 'wont_do', 'done'],
+      ['To Do', 'todo', 'new'],
     ]);
   });
 });

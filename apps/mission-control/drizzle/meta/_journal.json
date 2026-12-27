@@ -957,8 +957,15 @@
     {
       "idx": 139,
       "version": "7",
-      "when": 1798336595276,
-      "tag": "0139_credentials_revoked",
+      "when": 1798335483050,
+      "tag": "0139_objective_status_category",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798337944979,
+      "tag": "0140_credentials_revoked",
       "breakpoints": true
     }
   ]

@@ -1,12 +1,14 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
+import { chatThreadId } from './support/tasks/stub-task-chat.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
 const importerThread = '20000000-0000-4000-8000-000000000001';
 const archiveThread = '20000000-0000-4000-8000-000000000002';
 const atticThread = '20000000-0000-4000-8000-000000000003';
+const tokenWaitThread = '20000000-0000-4000-8000-000000000004';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -100,7 +102,7 @@ test('the list shows open threads with their latest state, and Answered shows th
   await Tasks.openList();
 
   const threads = page.getByRole('list', { name: 'Research threads' });
-  await expect(threads.getByRole('listitem')).toHaveCount(2);
+  await expect(threads.getByRole('listitem')).toHaveCount(3);
   await expect(threads.getByRole('listitem').first()).toContainText(
     'Which queue should the importer use?',
   );
@@ -116,6 +118,43 @@ test('the list shows open threads with their latest state, and Answered shows th
   await expect(page).toHaveURL(/status=answered/u);
   await expect(threads).toContainText('How are the archives stored?');
   await expect(threads).not.toContainText('importer');
+});
+
+test('a queued task with no usable Claude token says it waits for one, on the list and its thread, and can be cancelled', async () => {
+  await Tasks.openList();
+  const row = page
+    .getByRole('list', { name: 'Research threads' })
+    .getByRole('listitem')
+    .filter({ hasText: 'nightly report' });
+  await expect(row).toContainText('Waiting for a Claude token');
+
+  await Tasks.openThread(tokenWaitThread);
+  const task = Tasks.task('nightly report');
+  const state = task.locator('[data-part="task-state"]');
+  await expect(state).toHaveText('Waiting for a Claude token');
+  await task.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(state).toHaveText('Cancelled');
+});
+
+test('a queued chat with no usable Claude token says it waits for one on its thread, and can be cancelled', async () => {
+  const chat = Tasks.task('Why is the importer slow?');
+  const start = async (query: string) => {
+    await page.request.post(
+      `${missionControl}/api/tasks/__stub/chat/start?state=queued${query}`,
+    );
+    await Tasks.openThread(chatThreadId);
+  };
+
+  const state = chat.locator('[data-part="task-state"]');
+  await start('');
+  await expect(state).toHaveText('Queued');
+
+  await start('&waitingFor=claude_token');
+  await expect(state).toHaveText('Waiting for a Claude token');
+  await chat.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(state).toHaveText('Cancelled');
 });
 
 test('an empty or over-long question shows an error and posts nothing', async () => {
