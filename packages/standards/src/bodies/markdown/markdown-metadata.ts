@@ -11,7 +11,7 @@ export type MetadataReading =
   | { malformed: false; value: MetadataMapping }
   | { malformed: true; reason: string };
 
-/** Reads the fenced yaml mapping of a metadata section. */
+/** Reads the fenced yaml mapping of a metadata section. It writes nothing to the log, since the yaml it reads comes from a tracker body; a value under an unknown tag reads as if untagged. */
 export interface MarkdownMetadata {
   metadata(markdown: string): MetadataReading;
 }
@@ -29,7 +29,7 @@ export class YamlFenceMarkdownMetadata implements MarkdownMetadata {
     let value: unknown;
 
     try {
-      value = parseYaml(yaml);
+      value = parseYaml(yaml, { logLevel: 'error' });
     } catch (error) {
       return {
         malformed: true,

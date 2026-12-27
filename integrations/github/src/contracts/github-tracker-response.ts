@@ -8,6 +8,10 @@ import {
   githubTicketProjectItemsSchema,
 } from '#src/contracts/github-ticket-fields/github-project-item-schemas.ts';
 import { githubRateLimitSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
+import {
+  GithubSandboxMark,
+  githubSandboxMarkSchema,
+} from '#src/contracts/github-sandbox-mark/github-sandbox-mark.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -75,13 +79,14 @@ export const githubNoTicketDetail = {
   comments: { nodes: [] },
   closedByPullRequestsReferences: null,
   blockedBy: [],
+  sandbox: null,
 };
 
 export const githubTicketNodeSchema = issueSchema;
 
-/** What the second query adds to a sub-issue: the connections GitHub prices once per parent. */
-export const githubTicketDetailSchema = z.object({
+const ticketDetailFieldsSchema = z.object({
   id: z.string().min(1),
+  body: githubSandboxMarkSchema,
   labels: labelsSchema.nullable().transform((labels) => labels ?? noLabels),
   projectItems: githubTicketProjectItemsSchema,
   assignees: z
@@ -122,6 +127,11 @@ export const githubTicketDetailSchema = z.object({
     ),
 });
 
+/** What the second query adds to a sub-issue: the connections GitHub prices once per parent, and the mark in its body. */
+export const githubTicketDetailSchema = ticketDetailFieldsSchema.transform(
+  ({ body, ...detail }) => ({ ...detail, sandbox: body }),
+);
+
 const epicContentSchema = z
   .discriminatedUnion('__typename', [
     issueSchema.extend({
@@ -145,7 +155,7 @@ const epicContentSchema = z
       return null;
     }
     const { __typename: typename, ...issue } = content;
-    return issue;
+    return { ...issue, sandbox: GithubSandboxMark.of(issue.body) };
   });
 
 const itemPrioritySchema = z
@@ -222,6 +232,7 @@ const projectSchema = z
   })
   .transform(({ statusUpdates, ...project }) => ({
     ...project,
+    sandbox: GithubSandboxMark.of(project.readme),
     ownerLogin:
       projectOwnerPattern.exec(project.url)?.groups?.['login'] ?? null,
     targetDate: statusUpdates.nodes[0]?.targetDate ?? null,

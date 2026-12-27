@@ -61,6 +61,7 @@ export class ObjectiveRecordRows {
       dueDate: row.dueDate,
       priorityRaw: row.priorityRaw,
       priorityFieldId: row.priorityFieldId,
+      sandbox: row.sandbox,
       title: row.title,
       url: row.url,
       state: row.state,

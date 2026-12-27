@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   date,
   integer,
   pgTable,
@@ -19,6 +21,7 @@ const statusCategoryEnum = {
   enum: ['new', 'indeterminate', 'done'] as const,
 };
 const priorityEnum = { enum: ['P1', 'P2', 'P3'] as const };
+const sandboxEnum = { enum: ['host', 'container'] as const };
 
 /** Columns every objective table repeats. Each call builds fresh columns, as Drizzle needs one per table. */
 class ObjectiveColumns {
@@ -116,8 +119,15 @@ export const objectiveTicketTable = pgTable(
     dueDate: date('due_date', { mode: 'string' }),
     priorityRaw: text('priority_raw'),
     priorityFieldId: text('priority_field_id'),
+    sandbox: text('sandbox', sandboxEnum),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.nodeId] }),
+    check(
+      'objective_ticket_sandbox_check',
+      sql`${table.sandbox} in ('host', 'container')`,
+    ),
+  ],
 );
 
 /** The newest of each kind of activity on a ticket, for an epic's latest update. */
@@ -141,7 +151,7 @@ export const objectiveActivityTable = pgTable(
   ],
 );
 
-/** The description and Engineer of an initiative or epic, apart from the tracked tables so reading the objectives never loads them. The Engineer columns are all null when the tracker names none. */
+/** The description, Engineer and sandbox mark of an initiative or epic, apart from the tracked tables so reading the objectives never loads them. The Engineer columns are all null when the tracker names none. */
 export const objectiveDetailTable = pgTable(
   'objective_detail',
   {
@@ -155,7 +165,14 @@ export const objectiveDetailTable = pgTable(
       enum: ['jira-epic', 'jira-idea', 'github-assignee'],
     }),
     engineerInherited: boolean('engineer_inherited'),
+    sandbox: text('sandbox', sandboxEnum),
     syncedAt: ObjectiveColumns.syncedAt(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.nodeId] }),
+    check(
+      'objective_detail_sandbox_check',
+      sql`${table.sandbox} in ('host', 'container')`,
+    ),
+  ],
 );

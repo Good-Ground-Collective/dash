@@ -1,6 +1,7 @@
 import {
   objectiveEngineerSchema,
   prioritySchema,
+  sandboxMarkSchema,
   statusCategorySchema,
   ticketActivityKindSchema,
   workItemStageSchema,
@@ -84,6 +85,9 @@ export const ticketRecordSchema = trackedRecordSchema.extend({
     .describe(
       'The tracker’s field `priorityRaw` was read from. Null when the tracker reports no raw value.',
     ),
+  sandbox: sandboxMarkSchema
+    .nullable()
+    .describe('The mark in the ticket’s body. Null when it has none.'),
 });
 
 /** One stored ticket blocked by another stored ticket of the same connection. */
@@ -100,9 +104,16 @@ export const activityRecordSchema = z.object({
   url: z.url(),
 });
 
-/** The description and engineer of one initiative or epic, kept apart from the rows every objective read loads. */
-export const detailRecordSchema = z.object({
+/** The sandbox mark of one initiative or epic. */
+export const objectiveMarkRecordSchema = z.object({
   nodeId: nodeIdSchema,
+  sandbox: sandboxMarkSchema
+    .nullable()
+    .describe('The mark in the objective’s body. Null when it has none.'),
+});
+
+/** The description, engineer and sandbox mark of one initiative or epic, kept apart from the rows every objective read loads. */
+export const detailRecordSchema = objectiveMarkRecordSchema.extend({
   level: z.enum(['initiative', 'epic']),
   description: z
     .string()
@@ -141,6 +152,7 @@ export type EpicRecord = z.infer<typeof epicRecordSchema>;
 export type PlacementRecord = z.infer<typeof placementRecordSchema>;
 export type TicketRecord = z.infer<typeof ticketRecordSchema>;
 export type DetailRecord = z.infer<typeof detailRecordSchema>;
+export type ObjectiveMarkRecord = z.infer<typeof objectiveMarkRecordSchema>;
 export type DependencyRecord = z.infer<typeof dependencyRecordSchema>;
 export type ActivityRecord = z.infer<typeof activityRecordSchema>;
 export type ObjectiveRecords = z.infer<typeof objectiveRecordsSchema>;

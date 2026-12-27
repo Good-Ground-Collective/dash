@@ -42,6 +42,7 @@ export class JiraTrackerRecords {
     return {
       ...JiraTrackerRecords.shared({ site: props.site, issue: idea }),
       level: 'initiative',
+      sandbox: idea.fields.sandbox,
       description: JiraMarkdown.fromDocument(idea.fields.description),
       engineer: props.engineer,
       lastActivityAt: JiraTrackerRecords.latest([
@@ -61,6 +62,7 @@ export class JiraTrackerRecords {
     return {
       ...JiraTrackerRecords.shared({ site: props.site, issue: props.epic }),
       level: 'epic',
+      sandbox: props.epic.fields.sandbox,
       description: JiraMarkdown.fromDocument(props.epic.fields.description),
       engineer: props.engineer,
       lastActivityAt: JiraTrackerRecords.latest([
@@ -83,6 +85,7 @@ export class JiraTrackerRecords {
       ...JiraTrackerRecords.shared({ site: props.site, issue }),
       ...JiraMappedFieldReader.read({ issue, mapping: props.fieldMapping }),
       level: 'ticket',
+      sandbox: issue.fields.sandbox,
       lastActivityAt: issue.fields.updated,
       epicId: props.epicId,
       position: props.position,
