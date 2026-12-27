@@ -37,6 +37,8 @@ On each `SessionStart` the launcher keeps that install current:
 
 Every other hook checks the pin too. When the installed `dash-hooks` is missing or below it, the hook starts an install in the background and carries on, never waiting for another install, so a session that missed its `SessionStart` install still gets one. It tries at most once every 5 minutes (`DASH_HOOKS_PIN_RETRY_MINUTES`; `pin-install.attempt` in the data directory records the last try), and a hook that finds an install below the pin adds a line to `hooks.log`.
 
+An image that ships the plugin can put the install inside the plugin's own folder, in `node_modules` beside `package.json`, as the [bench sandbox image](../../README.md#release-pipeline) does. It is used when the data directory holds no install, and while it is in use the hooks install and refresh nothing: a new `dash-hooks` arrives with a new image.
+
 So new 1.x releases reach existing installs on their own, with no plugin update. A 2.x release is outside the range and needs the pin raised in `package.json`, with `version` in `.claude-plugin/plugin.json` set to match so Claude Code picks the change up. A test in `packages/hooks` keeps the two in step.
 
 ## Waiting for answers from the Bash tool
@@ -45,7 +47,7 @@ The plugin's `bin/dash-hooks` is on the Bash tool's `PATH` while the plugin is e
 
 The same shim runs `dash-hooks away [on|off]` to read or set "I'm away" (see the [package README](../../packages/hooks/README.md#switching-im-away-from-the-command-line)); it passes every argument through, so no plugin change was needed for it.
 
-Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLUGIN_ROOT` nor `CLAUDE_PLUGIN_DATA` for Bash commands, so the shim finds the install under `${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/data/dash-heartbeats-*` and runs it, passing the exit code through. It shares its install lookup with `scripts/dash-hooks.sh` and `scripts/dash-mcp.sh` through `scripts/active-install.sh`. Only those two scripts check the pin. Unlike the hook launcher it reports a missing install with exit code 1 instead of doing nothing, because a waiter that exits quietly would wake the agent with no answer.
+Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLUGIN_ROOT` nor `CLAUDE_PLUGIN_DATA` for Bash commands, so the shim finds the install under `${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/data/dash-heartbeats-*` and runs it, or else the install inside the plugin's own folder, passing the exit code through. It shares its install lookup with `scripts/dash-hooks.sh` and `scripts/dash-mcp.sh` through `scripts/active-install.sh`. Only those two scripts check the pin. Unlike the hook launcher it reports a missing install with exit code 1 instead of doing nothing, because a waiter that exits quietly would wake the agent with no answer.
 
 ## Tools for Dash
 

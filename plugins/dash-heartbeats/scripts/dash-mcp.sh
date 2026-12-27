@@ -34,7 +34,7 @@ failed_install=
 install_started=
 
 find_ready_install() {
-  active=$(active_install "$current" "$data")
+  active=$(active_install "$current" "$data" "$root")
   [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ] || return 1
   [ "$active" != "$failed_install" ] || return 1
   satisfies_pin "$root" "$active" && return 0

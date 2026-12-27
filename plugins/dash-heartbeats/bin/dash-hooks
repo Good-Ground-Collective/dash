@@ -12,5 +12,10 @@ for data in "$config/plugins/data/dash-heartbeats-dash" "$config"/plugins/data/d
   fi
 done
 
+root=$(cd "$here/.." && pwd -P) || exit 1
+if [ -x "$root/node_modules/.bin/dash-hooks" ]; then
+  exec "$root/node_modules/.bin/dash-hooks" "$@"
+fi
+
 echo "dash-hooks: the dash-heartbeats plugin has not installed dash-hooks yet; start a new Claude Code session to install it" >&2
 exit 1
