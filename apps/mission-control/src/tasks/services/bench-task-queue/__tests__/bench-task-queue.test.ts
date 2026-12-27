@@ -117,6 +117,7 @@ describe('LeasedBenchTaskQueue leases', () => {
         services.clock.now().getTime() + taskLimits.leaseTtlMs,
       ),
       cancelRequested: false,
+      credentialsRevoked: false,
     });
     await expect(
       services.benchQueue.renew({

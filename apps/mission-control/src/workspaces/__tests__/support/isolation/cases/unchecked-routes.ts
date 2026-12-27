@@ -11,6 +11,8 @@ export const personalRoutes = {
   'DELETE /api/push/apns': 'the device’s own push channel',
   'POST /api/claude-tokens': 'Claude tokens belong to the person',
   'DELETE /api/claude-tokens/:id': 'Claude tokens belong to the person',
+  'DELETE /api/connections/github/link':
+    'the person’s own linked account and their own runs, in every workspace',
   'GET /api/workspaces/mine': 'the person’s own memberships',
   'POST /api/workspaces': 'makes a new, empty workspace',
   'GET /summaries/settings': 'whether the person wants summaries',

@@ -71,6 +71,8 @@ export interface TaskCancelProps {
   workspaceId: string;
   taskId: string;
   now: Date;
+  /** Set when the work ends because its starter's credentials are gone, as when they left the workspace: the task records `credentials_revoked`. A person's own cancel or stop leaves it unset. */
+  revoked?: boolean;
 }
 
 /** Which of a bench's queued tasks may be offered to it. Everything is, unless said otherwise. */

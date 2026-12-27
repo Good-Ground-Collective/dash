@@ -45,6 +45,7 @@ import {
   FakeProjectsTokenInspector,
   InMemoryProjectsTokenRepository,
 } from '#src/connections/__tests__/support/projects-token-support.ts';
+import { RecordedRevokedRuns } from '#src/agent-profiles/__tests__/support/revocation/recorded-revoked-runs.ts';
 import { ConnectionsModule } from '#src/connections/module.ts';
 import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
@@ -127,6 +128,8 @@ export class ConnectionsHarness {
   readonly flow = new FakeConnectFlow();
   readonly connections = new InMemoryConnectionRepository();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
+  /** What was stopped as people unlinked their accounts. */
+  readonly unlinkedRuns = new RecordedRevokedRuns();
   readonly installRequests = new InMemoryInstallRequests();
   readonly deliveries = new InMemoryWebhookDeliveryRepository();
   readonly projectsTokenRows = new InMemoryProjectsTokenRepository();
@@ -203,6 +206,7 @@ export class ConnectionsHarness {
       }),
       connections: this.connections,
       linkedAccounts: this.linkedAccounts,
+      unlinkedRuns: () => this.unlinkedRuns,
       installRequests: this.installRequests,
       deliveries: this.deliveries,
       webhookEvents: this.webhookEvents,

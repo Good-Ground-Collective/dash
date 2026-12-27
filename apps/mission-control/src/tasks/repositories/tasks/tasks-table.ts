@@ -62,6 +62,10 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * tracker node id and is not a foreign key, because objective rows are replaced on every sync.
  * `claude_token_pin_id` is the Claude token the owner chose for the task.
  *
+ * `credentials_revoked_at` is set on a held task when a credential its run draws on is taken away.
+ * Its lease is no longer extended, and the run ends as `RevokedRunEndings` says. It is cleared
+ * when the task is queued or claimed again.
+ *
  * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task
  * row must outlive them.
  */
@@ -119,6 +123,9 @@ export const taskTable = pgTable(
     resumeRequestedAt: timestamp('resume_requested_at', { withTimezone: true }),
     stopRequestedAt: timestamp('stop_requested_at', { withTimezone: true }),
     stopServedAt: timestamp('stop_served_at', { withTimezone: true }),
+    credentialsRevokedAt: timestamp('credentials_revoked_at', {
+      withTimezone: true,
+    }),
     sessionId: text('session_id'),
     questionId: text('question_id'),
     resultArtifactId: text('result_artifact_id'),

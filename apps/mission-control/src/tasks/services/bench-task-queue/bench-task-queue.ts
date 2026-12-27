@@ -86,7 +86,16 @@ export interface BenchTaskQueue {
       rateLimit?: ReportedRateLimit;
     },
   ): Promise<TaskLeaseGrant>;
-  /** Ends the task as the bench reported. A `claude_auth_failed` failure marks the run's Claude token broken, unless its owner replaced the value since the claim. Sending the same ending again under the same claim changes nothing and answers the task as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task. */
+  /**
+   * Ends the task as the bench reported. A `claude_auth_failed` failure marks the run's Claude token
+   * broken, unless its owner replaced the value since the claim or the run's credentials were
+   * revoked. Sending the same ending again under the same claim changes nothing and answers the task
+   * as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task.
+   *
+   * A chat whose credentials were revoked is released as `resumable`, and queued again as after an
+   * update. It gives up its claim, so a repeat of that ending is rejected with
+   * `TaskLeaseLostError`.
+   */
   finish(
     props: Omit<TaskFinishProps, 'now'> & { benchId: string },
   ): Promise<Task>;
@@ -178,7 +187,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     if (result.kind === 'lease_lost') {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
-    return LeasedBenchTaskQueue.grant(result.task);
+    return LeasedBenchTaskQueue.grant(result.task, new Date());
   }
 
   async update(
@@ -202,7 +211,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
 
-    const grant = LeasedBenchTaskQueue.grant(result.task);
+    const grant = LeasedBenchTaskQueue.grant(result.task, now);
     const task = (await this.requeue.requeue(result.task)) ?? result.task;
     if (task.state !== before.state || task.questionId !== before.questionId) {
       await this.announcements.announce({ task, now });
@@ -220,11 +229,14 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
 
-    if (result.transitioned) {
-      await this.announcements.announce({ task: result.task, now });
-      await this.markRefusedToken(result.task, now);
+    if (!result.transitioned) {
+      return result.task;
     }
-    return result.task;
+
+    const task = (await this.requeue.requeue(result.task)) ?? result.task;
+    await this.announcements.announce({ task, now });
+    await this.markRefusedToken(result.task, now);
+    return task;
   }
 
   /**
@@ -264,6 +276,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     if (
       task.claudeTokenId !== null &&
       task.claimedAt !== null &&
+      task.credentialsRevokedAt === null &&
       task.failureReason === 'claude_auth_failed'
     ) {
       await this.tokenRunReports.markBroken({
@@ -308,13 +321,18 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     return fitting;
   }
 
-  private static grant(task: Task): TaskLeaseGrant {
-    if (task.leaseExpiresAt === null) {
+  /** A revoked chat its report just released holds no lease, so its bench is told the lease ends `now`. */
+  private static grant(task: Task, now: Date): TaskLeaseGrant {
+    const credentialsRevoked = task.credentialsRevokedAt !== null;
+    const leaseExpiresAt =
+      task.leaseExpiresAt ?? (credentialsRevoked ? now : null);
+    if (leaseExpiresAt === null) {
       throw new TaskLeaseLostError({ taskId: task.id });
     }
     return {
-      leaseExpiresAt: task.leaseExpiresAt,
+      leaseExpiresAt,
       cancelRequested: task.cancelRequestedAt !== null,
+      credentialsRevoked,
     };
   }
 }

@@ -1,13 +1,12 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { TasksModuleSources } from '#src/tasks/contracts/tasks-module-sources.ts';
 import { z } from 'zod';
 
 import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
-import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
-import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
 import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
@@ -27,6 +26,10 @@ import { BenchTaskRouteSet } from '#src/tasks/exposures/bench-task-routes/bench-
 import { OwnerTaskRoutes } from '#src/tasks/exposures/owner-task-routes/owner-task-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
+import {
+  type CredentialRevocationStop,
+  StoredCredentialRevocationStop,
+} from '#src/tasks/services/credential-revocation-stop/credential-revocation-stop.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import type { BenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
@@ -103,24 +106,11 @@ const tasksModulePropsSchema = z.object({
   images: z.custom<OwnedTaskImages>(),
   benchImages: z.custom<BenchTaskImages>(),
   imageRemoval: z.custom<TaskImageRemoval>(),
+  credentialRevocations: z.custom<CredentialRevocationStop>(),
 });
 
-/** What the composition root hands the module to wire itself from. */
-export interface TasksModuleSources extends RunCredentialSources {
-  database: Database;
-  auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
-  workspaces: Pick<WorkspaceRepository, 'membership'>;
-  liveEvents: LiveEvents;
-  membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
-  sessionQuestions: SessionQuestions;
-  store: ObjectStore | null;
-  agents: AgentProfileLookup;
-  tokenSelection: ClaudeTokenSelection;
-  tokenRunReports: ClaudeTokenRunReports;
-}
-
 /**
- * Research tasks: questions a person queues to a bench of their workspace, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Any member of the workspace may queue to any of its benches, and may read, follow up, retry and stop any of its tasks; a run draws on the Claude token of whoever started the work. Only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while members talk to it: their messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches the open pages of the workspace's members. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the next message. A member may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. Work whose starter left its workspace is stopped as they leave, and again by the sweep. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
+ * Research tasks: questions a person queues to a bench of their workspace, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Any member of the workspace may queue to any of its benches, and may read, follow up, retry and stop any of its tasks; a run draws on the Claude token of whoever started the work. Only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while members talk to it: their messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches the open pages of the workspace's members. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the next message. A member may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. Work whose starter left its workspace is stopped as they leave, and again by the sweep. A held run whose Claude token is removed or unlent, whose starter unlinks the GitHub account it reaches or whose agent's GitHub App is disconnected is marked by `credentialRevocations`: its chat carries on later, and research fails. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
  */
 export class TasksModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -129,6 +119,8 @@ export class TasksModule implements HttpModule, WorkflowModule {
   readonly changes: TaskChanges;
   /** Clears a task's images out of the database and the object store, to run before a task is deleted. */
   readonly imageRemoval: TaskImageRemoval;
+  /** What agent profiles and connections stop runs through when a credential is taken away. */
+  readonly credentialRevocations: CredentialRevocationStop;
   private readonly workflows: DbosTaskSweepWorkflows;
 
   constructor(input: z.input<typeof tasksModulePropsSchema>) {
@@ -138,6 +130,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     this.benchQueue = props.benchQueue;
     this.changes = props.changes;
     this.imageRemoval = props.imageRemoval;
+    this.credentialRevocations = props.credentialRevocations;
     this.workflows = new DbosTaskSweepWorkflows({ sweep: props.sweep });
 
     props.changes.listen(
@@ -215,6 +208,10 @@ export class TasksModule implements HttpModule, WorkflowModule {
         principals,
       }),
       changes,
+      credentialRevocations: StoredCredentialRevocationStop.on({
+        database,
+        announcements,
+      }),
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
       identity: props.auth.identity,
       ...chat,

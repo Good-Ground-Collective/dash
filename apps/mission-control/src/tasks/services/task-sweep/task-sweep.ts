@@ -20,7 +20,7 @@ const endingTaskSweepPropsSchema = z.object({
         ChatTaskRepository,
         | 'resumableBefore'
         | 'closeIdle'
-        | 'releaseLapsedMission'
+        | 'releaseLapsed'
         | 'resumableMissions'
         | 'resume'
       >
@@ -35,7 +35,9 @@ export interface TaskSweep {
    * Ends the tasks nobody is working on, as of `now`, and answers how many it ended. A task whose
    * bench stopped renewing ends `failed` as `bench_lost`, or `cancelled` when its owner had asked
    * it to stop; a mission ends only that way, and otherwise becomes `resumable`, keeping its
-   * session. A `resumable` mission the owner has not paused or stopped is queued again. A research
+   * session. A task whose credentials were revoked ends for that instead: a chat becomes
+   * `resumable` like a mission, and only once its lease lapsed, and any other fails as
+   * `credentials_revoked`. A `resumable` mission the owner has not paused or stopped is queued again. A research
    * task past its bench's task time limit ends `failed` as `time_limit`, and a chat that its bench
    * has not reported on for longer than the bench's silence limit ends `failed` as `silence_limit`,
    * unless it is a mission; time a chat spends waiting on the owner never counts toward its
@@ -117,23 +119,25 @@ export class EndingTaskSweep implements TaskSweep {
   private async endLapsed(now: Date): Promise<number> {
     let ended = 0;
     for (const task of await this.tasks.lapsed(now)) {
-      ended +=
-        task.mission === null
-          ? await this.end({
-              taskId: task.id,
-              reason: 'bench_lost',
-              state: task.cancelRequestedAt === null ? 'failed' : 'cancelled',
-              leaseExpiredBefore: now,
-              now,
-            })
-          : await this.releaseMission(task.id, now);
+      const carriesOn =
+        task.mission !== null ||
+        (task.kind === 'chat' && task.credentialsRevokedAt !== null);
+      ended += !carriesOn
+        ? await this.end({
+            taskId: task.id,
+            reason: 'bench_lost',
+            state: task.cancelRequestedAt === null ? 'failed' : 'cancelled',
+            leaseExpiredBefore: now,
+            now,
+          })
+        : await this.release(task.id, now);
     }
     return ended;
   }
 
-  /** Answers 1 when the release ended the mission, because its owner had asked for that. */
-  private async releaseMission(taskId: string, now: Date): Promise<number> {
-    const released = await this.chatTasks.releaseLapsedMission({
+  /** Answers 1 when the release ended the task, because a stop or cancel waited. A mission is queued again with the others; a plain chat here, when a message waits. */
+  private async release(taskId: string, now: Date): Promise<number> {
+    const released = await this.chatTasks.releaseLapsed({
       taskId,
       leaseExpiredBefore: now,
       now,
@@ -142,6 +146,12 @@ export class EndingTaskSweep implements TaskSweep {
       return 0;
     }
     await this.announcements.announce({ task: released, now });
+    if (released.mission === null) {
+      const queued = await this.requeue.requeue(released);
+      if (queued !== null) {
+        await this.announcements.announce({ task: queued, now });
+      }
+    }
     return released.state === 'cancelled' ? 1 : 0;
   }
 

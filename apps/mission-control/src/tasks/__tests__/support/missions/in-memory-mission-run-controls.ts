@@ -94,6 +94,9 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
       task.stopRequestedAt ??= props.now;
       task.pauseRequestedAt = null;
       task.resumeRequestedAt = null;
+      if (props.revoked) {
+        TaskLeases.recordRevocation(task, props.now);
+      }
       return true;
     });
   }

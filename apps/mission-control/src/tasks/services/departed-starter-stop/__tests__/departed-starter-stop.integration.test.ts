@@ -44,12 +44,15 @@ describe.skipIf(databaseUrl === null)(
       for (const task of [queued, chat]) {
         await expect(harness.stored(task)).resolves.toMatchObject({
           state: 'cancelled',
+          failureReason: 'credentials_revoked',
         });
       }
       for (const task of [held, heldChat]) {
         await expect(harness.stored(task)).resolves.toMatchObject({
           state: 'running',
           cancelRequestedAt: now,
+          credentialsRevokedAt: now,
+          failureReason: 'credentials_revoked',
         });
       }
       await expect(harness.stored(colleagues)).resolves.toMatchObject({
@@ -65,6 +68,49 @@ describe.skipIf(databaseUrl === null)(
       ).resolves.toBe(0);
       await expect(harness.stored(held)).resolves.toMatchObject({
         cancelRequestedAt: now,
+      });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'what a stopped task records, in Postgres',
+  () => {
+    const harness = DepartedStarterStopHarness.use(
+      'dash_test_departed_starter_stop',
+    );
+    const { now, departure } = harness;
+
+    it('records credentials_revoked on a held run the sweep ends for its silent bench', async () => {
+      const held = await TaskQueueing.claimed(harness.store, { now });
+      await harness.store.leaveWorkspace(taskIds.ada);
+      await harness.stopping().stop({ now, departure });
+
+      await harness.store.tasks.failBySweep({
+        taskId: held.id,
+        reason: 'bench_lost',
+        state: 'failed',
+        now: TaskFixtures.after(600),
+      });
+
+      await expect(harness.stored(held)).resolves.toMatchObject({
+        state: 'cancelled',
+        failureReason: 'credentials_revoked',
+      });
+    });
+
+    it('records no revocation when a person cancels their own work', async () => {
+      const queued = await TaskQueueing.queue(harness.store);
+
+      await harness.store.tasks.cancelQueued({
+        workspaceId: queued.workspaceId,
+        taskId: queued.id,
+        now,
+      });
+
+      await expect(harness.stored(queued)).resolves.toMatchObject({
+        state: 'cancelled',
+        failureReason: null,
       });
     });
   },

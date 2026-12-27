@@ -184,7 +184,7 @@ export class InMemoryTasks implements TaskRepository {
     if (found === undefined) {
       return { kind: 'lease_lost' };
     }
-    found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
+    TaskLeases.extend(found, props.now);
     return { kind: 'held', task: structuredClone(found) };
   }
 
@@ -228,6 +228,9 @@ export class InMemoryTasks implements TaskRepository {
       return null;
     }
     found.cancelRequestedAt ??= props.now;
+    if (props.revoked) {
+      TaskLeases.recordRevocation(found, props.now);
+    }
     return structuredClone(found);
   }
 
@@ -241,6 +244,8 @@ export class InMemoryTasks implements TaskRepository {
     }
     found.state = 'cancelled';
     found.endedAt = props.now;
+    found.failureReason = props.revoked ? 'credentials_revoked' : null;
+    found.failureMessage = null;
     return structuredClone(found);
   }
 
@@ -277,8 +282,7 @@ export class InMemoryTasks implements TaskRepository {
     if (found === undefined || !TaskLeases.isAsSwept(found, props)) {
       return null;
     }
-    found.state = props.state;
-    found.failureReason = props.reason;
+    TaskLeases.fail(found, props);
     found.endedAt = props.now;
     found.claimId = null;
     found.leaseExpiresAt = null;

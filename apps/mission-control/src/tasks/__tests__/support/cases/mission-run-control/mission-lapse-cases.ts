@@ -20,7 +20,7 @@ class LapsedMissions {
   }
 
   static release(world: TaskWorld, taskId: string, seconds = 200) {
-    return world.chatTasks.releaseLapsedMission({
+    return world.chatTasks.releaseLapsed({
       taskId,
       leaseExpiredBefore: LapsedMissions.at(seconds),
       now: LapsedMissions.at(seconds),

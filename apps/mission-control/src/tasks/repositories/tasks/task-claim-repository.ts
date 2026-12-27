@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
@@ -15,12 +15,17 @@ import type {
   TaskLeaseResult,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
+import { RevokedRunEndings } from '#src/tasks/definitions/revoked-run-endings/revoked-run-endings.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
   type BenchSlotRepository,
   DrizzleBenchSlotRepository,
 } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
+import {
+  DrizzleTaskRunEndingRepository,
+  type TaskRunEndingRepository,
+} from '#src/tasks/repositories/run-endings/task-run-ending-repository.ts';
 import { MissionPauses } from '#src/tasks/repositories/tasks/mission-pauses.ts';
 import { PausedMissionExclusion } from '#src/tasks/repositories/tasks/paused-mission-exclusion.ts';
 import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
@@ -49,7 +54,7 @@ export interface TaskClaimRepository {
    * refused with `no_claude_token` and the task stays queued.
    */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
-  /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
+  /** Extends the lease of a task held under `claimId`, unless its credentials were revoked, so a bench that goes on renewing still loses the task within one lease. Changes nothing when the claim is not the task's. */
   renew(props: {
     taskId: string;
     claimId: string;
@@ -61,9 +66,18 @@ export interface TaskClaimRepository {
    * held: it keeps its session and takes no slot. A mission asked to stop or cancel ends
    * `cancelled` instead, and a pause its bench had not heard takes effect. Changes nothing when the
    * claim is not the task's.
+   *
+   * A task whose credentials were revoked keeps its lease as it is. Reported `resumable`, a chat
+   * also gives up its claim, and ends `cancelled` when it was asked to cancel or stop.
    */
   applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
-  /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's or the task is not `benchId`'s. */
+  /**
+   * Ends the task as the bench reported. Ending it again under the same claim returns it as it was
+   * ended. Changes nothing when the claim is not the task's or the task is not `benchId`'s.
+   *
+   * A task whose credentials were revoked ends as `RevokedRunEndings` says. A chat made
+   * `resumable` gives up its claim, so finishing it again finds no claim: `lease_lost`.
+   */
   finish(props: TaskFinishProps): Promise<TaskFinishResult>;
 }
 
@@ -79,6 +93,9 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   >;
 
   private readonly slots: BenchSlotRepository;
+
+  private readonly endings: TaskRunEndingRepository =
+    new DrizzleTaskRunEndingRepository();
 
   constructor(props: z.input<typeof drizzleTaskClaimRepositoryPropsSchema>) {
     const parsed = drizzleTaskClaimRepositoryPropsSchema.parse(props);
@@ -146,7 +163,9 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   }): Promise<TaskLeaseResult> {
     const [row] = await this.database.orm
       .update(taskTable)
-      .set({ leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now) })
+      .set({
+        leaseExpiresAt: DrizzleTaskClaimRepository.unlessRevoked(props.now),
+      })
       .where(DrizzleTaskClaimRepository.held(props))
       .returning();
     return row === undefined
@@ -170,6 +189,12 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       }
 
       const released = props.state === 'resumable';
+      if (released && current.credentialsRevokedAt !== null) {
+        return {
+          kind: 'held',
+          task: await this.endings.giveUp(transaction, current, props),
+        };
+      }
       const cancelledMission =
         current.missionObjectiveId !== null &&
         current.cancelRequestedAt !== null;
@@ -188,7 +213,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           resumableAt: released && !stopped ? props.now : null,
           lastSeq: props.seq ?? seen,
           lastProgressAt: props.now,
-          leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
+          leaseExpiresAt: DrizzleTaskClaimRepository.unlessRevoked(props.now),
           ...MissionPauses.afterReport(current, props),
         })
         .where(eq(taskTable.id, props.taskId))
@@ -221,35 +246,15 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         };
       }
 
-      const [row] = await transaction
-        .update(taskTable)
-        .set({
-          state: props.outcome,
-          endedAt: props.now,
-          failureReason:
-            props.outcome === 'failed'
-              ? (props.failure?.code ?? 'runner_error')
-              : null,
-          failureMessage:
-            props.outcome === 'failed'
-              ? (props.failure?.message ?? null)
-              : null,
-          resultArtifactId: props.artifact?.id ?? null,
-          resultArtifactVersion: props.artifact?.version ?? null,
-          answer: props.answer ?? null,
-          costUsd: props.costUsd ?? null,
-          numTurns: props.numTurns ?? null,
-          sessionId: props.sessionId ?? current.sessionId,
-          questionId: null,
-          leaseExpiresAt: null,
-        })
-        .where(eq(taskTable.id, props.taskId))
-        .returning();
-      return {
-        kind: 'ended',
-        task: TaskRows.task(row ?? current),
-        transitioned: true,
-      };
+      const ending =
+        current.credentialsRevokedAt === null
+          ? 'as_reported'
+          : RevokedRunEndings.ofFinish(current, props);
+      const task =
+        ending === 'resumable'
+          ? await this.endings.release(transaction, current, props)
+          : await this.endings.end(transaction, current, { ...props, ending });
+      return { kind: 'ended', task, transitioned: true };
     });
   }
 
@@ -295,6 +300,9 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         lastProgressAt: props.now,
         leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         stopServedAt: null,
+        credentialsRevokedAt: null,
+        failureReason: null,
+        failureMessage: null,
         pauseRequestedAt: MissionPauses.toTell(),
       })
       .where(eq(taskTable.id, props.taskId))
@@ -311,6 +319,12 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       eq(taskTable.claimId, props.claimId),
       inArray(taskTable.state, heldTaskStates),
     );
+  }
+
+  /** The lease as a renewal at `now` leaves it: extended, or as it was once the credentials were revoked. */
+  private static unlessRevoked(now: Date): SQL {
+    const end = DrizzleTaskClaimRepository.leaseEnd(now).toISOString();
+    return sql`case when ${taskTable.credentialsRevokedAt} is null then ${end}::timestamptz else ${taskTable.leaseExpiresAt} end`;
   }
 
   private static leaseEnd(now: Date): Date {

@@ -209,6 +209,7 @@ export class BenchTaskRoutes {
     return {
       leaseExpiresAt: grant.leaseExpiresAt.toISOString(),
       cancelRequested: grant.cancelRequested,
+      credentialsRevoked: grant.credentialsRevoked,
     };
   }
 }
