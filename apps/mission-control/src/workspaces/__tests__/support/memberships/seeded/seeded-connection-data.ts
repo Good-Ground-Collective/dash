@@ -43,6 +43,13 @@ export class SeededConnectionData {
         lastFour: 'AAAA',
         workspaceId: workspaceId,
       }),
+      rows.insert('jira_site_webhook', {
+        id: rows.id(21),
+        site: 'acme',
+        sealedSecret: 'sealed',
+        registeredBy: connectionId,
+        workspaceId: workspaceId,
+      }),
       rows.insert('install_request', {
         userId: ownerId,
         provider: 'github',

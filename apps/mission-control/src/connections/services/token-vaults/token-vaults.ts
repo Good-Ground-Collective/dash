@@ -1,8 +1,10 @@
+import { DrizzleJiraSiteWebhookRepository } from '#src/connections/repositories/jira-site-webhooks/jira-site-webhook-repository.ts';
 import { DrizzleJiraSiteRepository } from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
 import { DrizzleGithubGuestRepository } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 import { DrizzleProjectsTokenRepository } from '#src/connections/repositories/projects-tokens/projects-token-repository.ts';
 import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import { SealedJiraWebhookVault } from '#src/connections/services/jira-webhook-vault/jira-webhook-vault.ts';
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import type { AppConfig } from '#src/platform/definitions/config/app-config.ts';
@@ -13,6 +15,8 @@ export class TokenVaults {
   readonly projectsTokens: SealedProjectsTokenVault | null;
   readonly jiraSites: SealedJiraSiteVault | null;
   readonly githubGuests: SealedGithubGuestVault | null;
+  /** Sealed with the Jira token secret. */
+  readonly jiraWebhooks: SealedJiraWebhookVault | null;
 
   constructor(props: {
     database: Database;
@@ -38,6 +42,13 @@ export class TokenVaults {
             sites: new DrizzleJiraSiteRepository({ database }),
             cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
           });
+    this.jiraWebhooks =
+      jiraTokenSecret === null
+        ? null
+        : new SealedJiraWebhookVault({
+            webhooks: new DrizzleJiraSiteWebhookRepository({ database }),
+            cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
+          });
     this.githubGuests =
       githubGuestTokenSecret === null
         ? null
@@ -45,5 +56,15 @@ export class TokenVaults {
             guests: new DrizzleGithubGuestRepository({ database }),
             cipher: new AesGcmTokenCipher({ secret: githubGuestTokenSecret }),
           });
+  }
+
+  /** The vaults the connections module takes, under the names it takes them by. */
+  forConnections() {
+    return {
+      projectsTokenVault: this.projectsTokens,
+      jiraSiteVault: this.jiraSites,
+      jiraWebhookVault: this.jiraWebhooks,
+      githubGuestVault: this.githubGuests,
+    };
   }
 }

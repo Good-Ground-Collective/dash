@@ -9,8 +9,10 @@ import {
   SiteCredentialsRejectedError,
   type SiteCredentialInspector,
   siteCredentialCapability,
+  siteWebhooksCapability,
 } from '@dash/integrations-core';
 
+import { FakeSiteWebhooks } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
 import type {
   JiraSiteRepository,
   StoredJiraSite,
@@ -140,10 +142,9 @@ export class FakeJiraIntegration implements Integration {
     inspector: FakeSiteCredentialInspector;
     finder?: FollowableWorkSearch;
   }) {
-    const capabilities = CapabilitySet.empty().with(
-      siteCredentialCapability,
-      props.inspector,
-    );
+    const capabilities = CapabilitySet.empty()
+      .with(siteCredentialCapability, props.inspector)
+      .with(siteWebhooksCapability, new FakeSiteWebhooks());
     this.capabilities =
       props.finder === undefined
         ? capabilities

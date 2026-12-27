@@ -10,11 +10,12 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { GithubProjectFollowing } from '#src/connections/contracts/github-project-following.ts';
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
-import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
-import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
-import { ConnectStatusRoutes } from '#src/connections/exposures/connect-status-routes/connect-status-routes.ts';
-import { SettingsRoutes } from '#src/connections/exposures/settings-routes/settings-routes.ts';
-import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
+import { ConnectFlowRoutes } from '#src/connections/exposures/connect-flow-routes/connect-flow-routes.ts';
+import { JiraWebhookRoutes } from '#src/connections/exposures/jira-webhook-routes/jira-webhook-routes.ts';
+import {
+  type SettingsRoute,
+  SettingsRoutes,
+} from '#src/connections/exposures/settings-routes/settings-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
@@ -31,18 +32,16 @@ import {
 } from '#src/connections/services/github-guest-throttle/github-guest-throttle.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import type { JiraWebhookVault } from '#src/connections/services/jira-webhook-vault/jira-webhook-vault.ts';
 import {
   type ConnectionAccess,
   WorkspaceConnectionAccess,
 } from '#src/connections/services/connection-access/connection-access.ts';
-import { ConnectPaths } from '#src/connections/services/connect-paths/connect-paths.ts';
-import { ConnectableAccounts } from '#src/connections/services/connectable-accounts/connectable-accounts.ts';
 import {
   type ConnectState,
   SignedConnectState,
 } from '#src/connections/services/connect-state/connect-state.ts';
 import { OwnedInstallationChanges } from '#src/connections/services/installation-changes/installation-changes.ts';
-import { OrganizationLookup } from '#src/connections/services/organization-lookup/organization-lookup.ts';
 import { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { DbosSuspensionRecheck } from '#src/connections/services/suspension-recheck/suspension-recheck.ts';
 import {
@@ -52,10 +51,7 @@ import {
 } from '#src/connections/services/projects-token-throttle/projects-token-throttle.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
-import {
-  DbosWebhookDispatch,
-  type WebhookDispatch,
-} from '#src/connections/services/webhook-dispatch/webhook-dispatch.ts';
+import { DbosWebhookDispatch } from '#src/connections/services/webhook-dispatch/webhook-dispatch.ts';
 import type { WebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { DbosWebhookRetention } from '#src/connections/services/webhook-retention/webhook-retention.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
@@ -125,6 +121,13 @@ const connectionsModulePropsSchema = z.object({
     .describe(
       'Where Jira API tokens are kept sealed. Null leaves the Jira site routes off.',
     ),
+  jiraWebhookVault: z
+    .custom<JiraWebhookVault>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Where Jira webhook secrets are kept sealed. Null leaves the Jira webhook receiver off.',
+    ),
   jiraSiteThrottle: z
     .custom<JiraSiteThrottle>()
     .default(() => new WindowJiraSiteThrottle(defaultJiraSiteThrottleSettings))
@@ -156,7 +159,7 @@ const connectionsModulePropsSchema = z.object({
 
 type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 
-type ProviderRoutes = Pick<WebhookRoutes, 'register'>;
+type ProviderRoutes = Pick<SettingsRoute, 'register'>;
 
 /**
  * `owned` connections: for every registered integration that offers a connect flow, the
@@ -166,7 +169,8 @@ type ProviderRoutes = Pick<WebhookRoutes, 'register'>;
  * one that lifts a suspension the provider no longer reports, and, when a vault is given, the
  * routes for the personal Projects token of a personal-account connection. When a GitHub guest
  * vault is given and a provider checks guest tokens, the routes for a workspace's guest
- * connections, which are `guest` connections of their own. When a Jira vault
+ * connections, which are `guest` connections of their own. When a Jira webhook vault is given,
+ * the receiver for the webhooks of a workspace's Jira sites. When a Jira vault
  * is given and a provider checks site credentials, the routes for a workspace's Jira sites. When
  * Project follows are given and a provider lists an account's Projects, the routes to choose
  * which of a connection's Projects Dash reads.
@@ -218,7 +222,7 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       });
       owned.set(integration.provider, connections);
       routes.push(
-        ...ConnectionsModule.routesFor({
+        ...ConnectFlowRoutes.offered({
           module: props,
           flow,
           owned: connections,
@@ -229,7 +233,10 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       );
     }
 
-    routes.push(...SettingsRoutes.offered({ ...props, access }));
+    routes.push(
+      ...SettingsRoutes.offered({ ...props, access }),
+      ...JiraWebhookRoutes.offered({ ...props, dispatch }),
+    );
 
     this.owned = owned;
     this.plugin = async (app) => {
@@ -261,66 +268,6 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
         flows: props.flows,
         connections: props.module.connections,
         listeners: props.module.listeners,
-      }),
-    ];
-  }
-
-  private static routesFor(props: {
-    module: ConnectionsModuleProps;
-    flow: ConnectFlow;
-    owned: OwnedConnections;
-    state: ConnectState;
-    dispatch: WebhookDispatch;
-    access: ConnectionAccess;
-  }): ProviderRoutes[] {
-    const { module, flow, owned, state, access } = props;
-    const paths = new ConnectPaths({
-      provider: owned.provider,
-      baseUrl: module.baseUrl,
-    });
-    return [
-      new ConnectStatusRoutes({
-        connections: owned,
-        flow,
-        access,
-        state,
-        paths,
-      }),
-      new ConnectRoutes({
-        connections: owned,
-        flow,
-        identity: module.identity,
-        workspaces: module.workspaces,
-        authorization: module.authorization,
-        state,
-        paths,
-        webOrigin: module.webOrigin,
-        listeners: module.listeners,
-        requests: module.installRequests,
-      }),
-      new AccountsRoutes({
-        accounts: new ConnectableAccounts({
-          owned,
-          flow,
-          connections: module.connections,
-          requests: module.installRequests,
-        }),
-        lookup: new OrganizationLookup({
-          owned,
-          flow,
-          requests: module.installRequests,
-        }),
-        flow,
-        access,
-        state,
-        paths,
-      }),
-      new WebhookRoutes({
-        provider: owned.provider,
-        flow,
-        connections: module.connections,
-        deliveries: module.deliveries,
-        dispatch: props.dispatch,
       }),
     ];
   }
