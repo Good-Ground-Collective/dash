@@ -28,6 +28,7 @@ import type {
   PullRequestReviewWriter,
 } from '#src/contracts/pull-request-review/pull-request-review.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
+import type { SiteWebhooks } from '#src/contracts/site-webhooks/site-webhooks.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
 import type { TaskTracker } from '#src/contracts/task-tracker.ts';
 import { Capability } from '#src/definitions/capabilities/capability.ts';
@@ -102,6 +103,11 @@ export const projectsTokenCapability = new Capability<ProjectsTokenInspector>({
 export const siteCredentialCapability = new Capability<SiteCredentialInspector>(
   { name: 'site-credential' },
 );
+
+/** Verifying the deliveries of a webhook registered on one of the provider's sites. */
+export const siteWebhooksCapability = new Capability<SiteWebhooks>({
+  name: 'site-webhooks',
+});
 
 /** Listing the Projects an installation of the provider's app can read, for a person to follow, for `owned` connections. */
 export const followableProjectsCapability = new Capability<FollowableProjects>({

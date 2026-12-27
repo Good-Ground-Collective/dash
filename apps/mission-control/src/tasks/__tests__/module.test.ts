@@ -73,6 +73,8 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       tokenSelection: store.claudeTokens.selection,
       tokenRunReports: store.claudeTokens.runReports,
       runCredentialIssuer: new AgentRunCredentialIssuerWorld().issuer,
+      runClaudeTokens: new AgentRunCredentialIssuerWorld().runClaudeTokens(),
+      ownedGithub: () => undefined,
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
     const ended = { ...claimed, sessionId: 'session-1' };

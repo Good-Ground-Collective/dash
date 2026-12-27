@@ -4,6 +4,7 @@ import type {
   BenchTasksHarness,
   PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
+import type { NewTask } from '#src/tasks/contracts/task.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 
 const credentialRunsPropsSchema = z.object({
@@ -24,11 +25,21 @@ export class CredentialRuns {
     this.bench = parsed.bench;
   }
 
-  /** A task of an agent's, or of no agent's, that the bench claimed at `claimedAt`. */
+  /**
+   * A task of an agent's, or of no agent's, that the bench claimed at `claimedAt`. The bench's
+   * pairer starts it and asks for it unless `starterUserId` or `authorUserId` say otherwise.
+   */
   async claimed(
-    props: { agent?: boolean; identity?: boolean; claimedAt?: Date } = {},
+    props: {
+      agent?: boolean;
+      identity?: boolean;
+      claimedAt?: Date;
+      starterUserId?: string;
+      authorUserId?: string;
+    } = {},
   ) {
-    const { world, ownerUserId } = this.harness;
+    const { world } = this.harness;
+    const ownerUserId = props.starterUserId ?? this.harness.ownerUserId;
     const benchId = this.bench.principalId;
     let agentId: string | null = null;
     if (props.agent ?? true) {
@@ -42,11 +53,11 @@ export class CredentialRuns {
       });
     }
 
-    const queued = await TaskQueueing.queue(world, {
-      benchId,
-      ownerUserId,
-      agentId,
-    });
+    const changes: Partial<NewTask> = { benchId, ownerUserId, agentId };
+    if (props.authorUserId !== undefined) {
+      changes.authorUserId = props.authorUserId;
+    }
+    const queued = await TaskQueueing.queue(world, changes);
     await world.tasks.claim({
       benchId,
       taskId: queued.id,

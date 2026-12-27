@@ -7,6 +7,7 @@ import { ClaudeTokenClaimCases } from '#src/tasks/__tests__/support/cases/claude
 import { DepartedLenderCases } from '#src/tasks/__tests__/support/cases/claude-tokens/departed-lender-cases.ts';
 import { LenderClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/lender-claim-cases.ts';
 import { PinnedTokenClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/pinned-token-claim-cases.ts';
+import { WaitingTokenCases } from '#src/tasks/__tests__/support/cases/claude-tokens/waiting-token-cases.ts';
 import { ClaimCases } from '#src/tasks/__tests__/support/cases/claim-cases.ts';
 import { LeaseCases } from '#src/tasks/__tests__/support/cases/lease-cases.ts';
 import { OwnershipCases } from '#src/tasks/__tests__/support/cases/ownership-cases.ts';
@@ -23,7 +24,10 @@ import { TaskWorlds } from '#src/tasks/__tests__/support/task-worlds.ts';
 
 TaskWorlds.behaves({
   databaseName: 'dash_test_personal_claims',
-  cases: (world) => PersonalTokenClaimCases.define(world),
+  cases: (world) => {
+    PersonalTokenClaimCases.define(world);
+    WaitingTokenCases.define(world);
+  },
   databaseCases: (database) => PersonalTaskCases.define(database),
 });
 

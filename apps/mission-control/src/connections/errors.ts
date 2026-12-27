@@ -68,6 +68,16 @@ export class WebhookSignatureRejectedError extends Error {
   }
 }
 
+export class WebhookNotFoundError extends Error {
+  override name = 'WebhookNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'WEBHOOK_NOT_FOUND';
+
+  constructor() {
+    super('No webhook has this address.');
+  }
+}
+
 export class WebhookWorkflowsNotRegisteredError extends Error {
   override name = 'WebhookWorkflowsNotRegisteredError';
 

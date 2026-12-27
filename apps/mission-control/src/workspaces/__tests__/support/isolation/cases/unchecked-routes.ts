@@ -62,6 +62,8 @@ export const machineRoutes = {
     'the renderer’s deployment-wide key; a job names its artifact version',
   'GET /api/artifact-origin/versions/:versionId':
     'the artifact origin’s deployment-wide key; the web origin decides who reads',
+  'POST /integrations/jira/webhooks/:hookId':
+    'Jira’s signature under the hook’s secret; the hook’s record holds its workspace',
   'POST /integrations/github/webhooks':
     'GitHub’s signature; the installation’s connection holds its workspace',
 } satisfies Readonly<Record<string, string>>;
