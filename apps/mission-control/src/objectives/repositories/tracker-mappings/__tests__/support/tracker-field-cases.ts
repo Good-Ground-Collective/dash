@@ -94,7 +94,10 @@ export class TrackerFieldCases {
 
       it('no longer applies a chosen field’s rows once the choice is reset', async () => {
         const mappings = repository();
-        const { id, read, see } = await TrackerFieldCases.jiraMapping(mappings);
+        const { id, read, see } = await TrackerFieldCases.mappingOf(
+          mappings,
+          jiraSpace,
+        );
         await mappings.setPriorityField({ mappingId: id, field: severity });
         await mappings.setPriority({
           mappingId: id,
