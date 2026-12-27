@@ -4,6 +4,7 @@ import type { MissionActivityState } from '#lib/objectives/mission/chat/mission-
 export class MissionActivityWording {
   static label(activity: MissionActivityState): string {
     if (activity.kind === 'working') return activity.step ?? 'Working';
-    return activity.kind === 'paused' ? 'Paused' : 'Waiting';
+    if (activity.kind === 'paused') return 'Paused';
+    return activity.on ?? 'Waiting';
   }
 }

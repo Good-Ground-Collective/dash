@@ -39,7 +39,7 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * Studio Mac, served the way `GET /api/tasks/:taskId`, `GET .../transcript`, `POST .../messages`,
  * `PATCH .../messages/:seq` and `POST .../cancel` serve a real one. It does not exist until
  * `POST /api/tasks/__stub/chat/start?state=` makes it, with an owner line, an agent line and a
- * tool line stored; with `&objective=` its thread is linked to that objective, and each state change
+ * tool line stored; with `&waitingFor=claude_token` it waits for one while queued, and with `&waitingForBench=` a name it waits for the bench so named; with `&benchOffline=1` it is on Attic, which is offline; with `&objective=` its thread is linked to that objective, and each state change
  * publishes `task.thread-updated` too. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
  * `task.text-delta`, `says?text=&silent=` stores an agent line, or with `by=` an owner line
  * written by that other person, and publishes
@@ -61,6 +61,7 @@ export class StubTaskChat {
   private readonly publish: (frame: { type: string; data: object }) => void;
   private started = false;
   private state = 'running';
+  private startedWith = new URLSearchParams();
   private entries: StubEntry[] = [];
   private readonly questions = new StubChatQuestions();
   private sent: string[] = [];
@@ -79,6 +80,7 @@ export class StubTaskChat {
   reset(): void {
     this.started = false;
     this.state = 'running';
+    this.startedWith = new URLSearchParams();
     this.entries = [];
     this.questions.reset();
     this.sent = [];
@@ -115,7 +117,7 @@ export class StubTaskChat {
         status: 200,
         body: {
           thread: StubChatRecords.thread(),
-          tasks: [StubChatRecords.task(this.state)],
+          tasks: [this.taskRecord()],
         },
       };
     }
@@ -160,7 +162,7 @@ export class StubTaskChat {
     if (props.action === 'messages') return this.take(props.body);
     if (props.action === 'cancel') {
       this.moveTo('cancelled');
-      return { status: 200, body: StubChatRecords.task(this.state) };
+      return { status: 200, body: this.taskRecord() };
     }
     return { status: 404, body: { code: 'TASK_NOT_FOUND' } };
   }
@@ -249,6 +251,7 @@ export class StubTaskChat {
     this.reset();
     this.started = true;
     this.state = query.get('state') ?? 'running';
+    this.startedWith = query;
     this.objectiveId = query.get('objective');
     this.store('owner', 'Why is the importer slow?', {
       silent: true,
@@ -322,11 +325,18 @@ export class StubTaskChat {
 
   private chatView() {
     return {
-      ...StubChatRecords.task(this.state),
+      ...this.taskRecord(),
       interruptRequestedAt: null,
       imagesAvailable: this.images.imagesAvailable,
       ...this.questions.view(),
     };
+  }
+
+  private taskRecord() {
+    return StubChatRecords.task({
+      state: this.state,
+      startedWith: this.startedWith,
+    });
   }
 
   private tick(): string {

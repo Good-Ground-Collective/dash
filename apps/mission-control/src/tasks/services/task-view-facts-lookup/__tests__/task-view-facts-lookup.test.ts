@@ -9,8 +9,9 @@ import { CombinedTaskViewFactsLookup } from '#src/tasks/services/task-view-facts
 
 const { deskBench } = taskIds;
 
-describe('CombinedTaskViewFactsLookup', () => {
-  it('counts only a queued agent task on a bench without agents as waiting for it', async () => {
+/** A lookup over benches that report nothing until a test lets them, with a queued task with no agent and one with an agent. */
+class LookupWorld {
+  static async start() {
     const services = new TaskServicesWorld();
     const agents = new InMemoryTaskAgents();
     const benches = new CapableBenches();
@@ -19,27 +20,79 @@ describe('CombinedTaskViewFactsLookup', () => {
       capabilities: benches,
       tokenWaits: services.world.claudeTokens.waits,
     });
-    const own = await services.asked();
-    const queued = {
-      ...own,
-      id: 'agent-task',
-      agentId: agents.add({}),
-    };
-    const running = {
-      ...queued,
-      id: 'running-task',
-      state: 'running' as const,
-    };
-    const read = () =>
-      factsLookup.of({
-        tasks: [own, queued, running, null],
-      });
+    const personal = { ...(await services.asked()), id: 'personal-task' };
+    const agent = { ...personal, id: 'agent-task', agentId: agents.add({}) };
+    const waiting = async (tasks: readonly (typeof personal | null)[]) => [
+      ...(await factsLookup.of({ tasks })).waitingForBench,
+    ];
+    return { benches, personal, agent, waiting };
+  }
+}
 
-    const without = await read();
+describe('CombinedTaskViewFactsLookup', () => {
+  it.each([
+    {
+      reports: 'nothing',
+      personalWork: false,
+      agentWork: false,
+      expected: ['personal-task', 'agent-task'],
+    },
+    {
+      reports: 'only personal work',
+      personalWork: true,
+      agentWork: false,
+      expected: ['agent-task'],
+    },
+    {
+      reports: 'only agents',
+      personalWork: false,
+      agentWork: true,
+      expected: ['personal-task'],
+    },
+    {
+      reports: 'personal work and agents',
+      personalWork: true,
+      agentWork: true,
+      expected: [],
+    },
+  ])(
+    'on a bench that reports $reports, counts the queued tasks it cannot run as waiting for it',
+    async ({ personalWork, agentWork, expected }) => {
+      const { benches, personal, agent, waiting } = await LookupWorld.start();
+      if (personalWork) benches.allowPersonal(deskBench);
+      if (agentWork) benches.allowAgents(deskBench);
+
+      const waitingIds = await waiting([personal, agent, null]);
+
+      expect(waitingIds).toEqual(expected);
+    },
+  );
+
+  it('counts a queued chat as waiting for a bench that does not run chats, with an agent or without', async () => {
+    const { benches, personal, agent, waiting } = await LookupWorld.start();
+    const chats = [personal, agent].map((task) => ({
+      ...task,
+      kind: 'chat' as const,
+    }));
+    benches.allowPersonal(deskBench);
     benches.allowAgents(deskBench);
-    const withAgents = await read();
 
-    expect([...without.waitingForBench]).toEqual(['agent-task']);
-    expect([...withAgents.waitingForBench]).toEqual([]);
+    const withoutChat = await waiting(chats);
+    benches.allowChat(deskBench);
+    const withChat = await waiting(chats);
+
+    expect(withoutChat).toEqual(['personal-task', 'agent-task']);
+    expect(withChat).toEqual([]);
+  });
+
+  it('does not count a running task as waiting for its bench, with an agent or without', async () => {
+    const { personal, agent, waiting } = await LookupWorld.start();
+
+    const waitingIds = await waiting([
+      { ...personal, state: 'running' as const },
+      { ...agent, state: 'running' as const },
+    ]);
+
+    expect(waitingIds).toEqual([]);
   });
 });

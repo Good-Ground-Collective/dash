@@ -3,6 +3,7 @@ import {
   type TranscriptEntry,
   transcriptEntrySchema,
 } from '#lib/api/tasks/task-chat-contracts.ts';
+import { MissionActivityWording } from '#lib/objectives/mission/chat/mission-activity-wording.ts';
 import { MissionActivity } from '#lib/objectives/mission/chat/mission-activity.ts';
 import type { TaskStateKind } from '#lib/tasks/task-state-view.ts';
 
@@ -33,6 +34,7 @@ class Transcript {
       taskState?: TaskStateKind | null;
       streaming?: string;
       pausedAt?: Date;
+      wait?: string;
     } = {},
   ) {
     return MissionActivity.of({
@@ -40,6 +42,7 @@ class Transcript {
       streaming: props.streaming ?? '',
       taskState: props.taskState === undefined ? 'running' : props.taskState,
       pausedAt: props.pausedAt ?? null,
+      wait: props.wait ?? null,
     });
   }
 }
@@ -49,6 +52,15 @@ const turn = [
   Transcript.line(2, 'tool', { toolName: 'Read' }),
   Transcript.line(3, 'tool', { toolName: 'Bash' }),
 ];
+
+const notRunning = [
+  'waiting-on-you',
+  'resumable',
+  'queued',
+  'waiting-for-bench',
+  'waiting-for-token',
+  'done',
+] as const;
 
 describe('MissionActivity', () => {
   it('names the newest tool step while a turn runs', () => {
@@ -94,12 +106,7 @@ describe('MissionActivity', () => {
   });
 
   it('is waiting when the task is not running', () => {
-    for (const taskState of [
-      'waiting-on-you',
-      'resumable',
-      'queued',
-      'done',
-    ] as const) {
+    for (const taskState of notRunning) {
       expect(Transcript.activity(turn, { taskState }), taskState).toEqual({
         kind: 'waiting',
       });
@@ -117,5 +124,23 @@ describe('MissionActivity', () => {
 
   it('says nothing before the task is read', () => {
     expect(Transcript.activity(turn, { taskState: null })).toBeNull();
+  });
+});
+
+describe('MissionActivity for a queued mission', () => {
+  it('says what a queued mission waits for in place of Waiting, unless it is paused', () => {
+    const wait = 'Waiting for a Claude token';
+    const queued = { taskState: 'waiting-for-token', wait } as const;
+
+    const waiting = Transcript.activity(turn, queued);
+    const paused = Transcript.activity(turn, {
+      ...queued,
+      pausedAt: new Date(at),
+    });
+
+    expect(waiting).toEqual({ kind: 'waiting', on: wait });
+    expect(paused).toEqual({ kind: 'paused' });
+    expect(waiting && MissionActivityWording.label(waiting)).toBe(wait);
+    expect(MissionActivityWording.label({ kind: 'waiting' })).toBe('Waiting');
   });
 });
