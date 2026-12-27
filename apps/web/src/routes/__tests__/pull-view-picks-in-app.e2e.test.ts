@@ -92,3 +92,19 @@ test('a refusal shown on one pull request does not carry over to the next one op
   await expect(picks.panel().getByRole('alert')).toHaveCount(0);
   await expect(picks.reEvaluate()).toBeEnabled();
 });
+
+test('a page reload still in flight when the run finishes does not put the earlier picks back', async () => {
+  const reload = await picks.holdReload();
+  await picks.open();
+  await reload.read;
+  await picks.finish({ name: 'stale' });
+  await expect(picks.panel()).toContainText('The PR has new commits since');
+
+  const readAgain = await reload.deliver();
+
+  await expect(picks.panel()).toContainText('The PR has new commits since');
+  expect(
+    readAgain,
+    'got no read of the picks after the reload landed, wanted one',
+  ).toBe(true);
+});
