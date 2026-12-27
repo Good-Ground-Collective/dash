@@ -159,6 +159,7 @@ export class TrackerFieldCases {
       });
     });
   }
+
   private static removal(repository: () => TrackerMappingRepository): void {
     describe('clearing the priority field of a mapping with P rows', () => {
       it('leaves a GitHub organization no rows and no seen values', async () => {
