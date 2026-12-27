@@ -18,6 +18,11 @@ export const missionChatStatePropsSchema = z.object({
     .nullable()
     .default(null)
     .describe('What a starting mission waits for, said in place of Starting.'),
+  failure: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('Why a failed mission failed, said in place of Failed.'),
 });
 
 export type MissionChatStateProps = z.input<typeof missionChatStatePropsSchema>;
@@ -38,12 +43,13 @@ export class MissionChatState {
   readonly canStop: boolean;
 
   constructor(props: MissionChatStateProps) {
-    const { chat, wait } = missionChatStatePropsSchema.parse(props);
+    const { chat, wait, failure } = missionChatStatePropsSchema.parse(props);
     this.standing = MissionChatState.standingOf(chat);
-    this.label =
-      this.standing === 'starting' && wait !== null
-        ? wait
-        : MissionWording.chatLabel(this.standing);
+    this.label = MissionChatState.labelOf({
+      standing: this.standing,
+      wait,
+      failure,
+    });
     this.tone = MissionWording.chatTone(this.standing);
     this.href = `/tasks/${encodeURIComponent(chat.threadId)}`;
     this.taskId = chat.taskId;
@@ -53,6 +59,19 @@ export class MissionChatState {
     this.canPause = this.standing === 'running';
     this.canResume = this.standing === 'paused';
     this.canStop = this.open && this.standing !== 'stopping';
+  }
+
+  private static labelOf(props: {
+    standing: MissionChatStanding;
+    wait: string | null;
+    failure: string | null;
+  }): string {
+    const { standing } = props;
+    const told = new Map<MissionChatStanding, string | null>([
+      ['starting', props.wait],
+      ['failed', props.failure],
+    ]).get(standing);
+    return told ?? MissionWording.chatLabel(standing);
   }
 
   private static endedStateOf(chat: MissionChat) {

@@ -30,9 +30,10 @@ class Sample {
 class Harness {
   readonly returnTos: string[] = [];
   readonly flow: ConnectGithubFlow;
+  readonly accounts: HttpGithubAccounts;
 
   constructor(props: { answer: () => Response | Promise<Response> }) {
-    const accounts = new HttpGithubAccounts({
+    this.accounts = new HttpGithubAccounts({
       baseUrl: 'https://api.example.test',
       fetch: async (input) => {
         this.returnTos.push(
@@ -42,7 +43,7 @@ class Harness {
       },
     });
     this.flow = new ConnectGithubFlow({
-      accounts,
+      accounts: this.accounts,
       returnTo: '/settings/connections',
     });
   }
@@ -110,6 +111,7 @@ describe('ConnectGithubFlow', () => {
 
     expect(state.state).toBe('linked');
     expect(state.state === 'linked' && state.accounts).toHaveLength(2);
+    expect(state).toMatchObject({ login: 'ada' });
     expect(ConnectGithubFlow.summary(state)).toBe(
       '2 GitHub accounts, 1 installed.',
     );
@@ -147,5 +149,54 @@ describe('ConnectGithubFlow failures', () => {
       expect(state.state).toBe('failed');
       expect(ConnectGithubFlow.summary(state)).toBe('');
     }
+  });
+});
+
+describe('ConnectGithubFlow unlink', () => {
+  it('names no linked login when the list has no personal account', async () => {
+    const harness = new Harness({
+      answer: () =>
+        Response.json({
+          status: 'linked',
+          addAccountUrl: 'https://github.com/apps/dash/installations/new',
+          accounts: [
+            {
+              account: Sample.account('acme', 'organization'),
+              install: installed,
+            },
+          ],
+        }),
+    });
+
+    expect(await harness.flow.load()).toMatchObject({ login: null });
+  });
+
+  it.each([
+    {
+      response: () => new Response(null, { status: 204 }),
+      outcome: { kind: 'unlinked' },
+    },
+    {
+      response: () => Response.json({}, { status: 401 }),
+      outcome: { kind: 'signed-out' },
+    },
+    {
+      response: () =>
+        Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+      outcome: { kind: 'problem', message: 'No active workspace' },
+    },
+    {
+      response: () => new Response('down', { status: 503 }),
+      outcome: {
+        kind: 'problem',
+        message: 'Dash couldn’t unlink GitHub. Try again.',
+      },
+    },
+  ])('answers $outcome', async ({ response, outcome }) => {
+    const harness = new Harness({ answer: response });
+
+    expect(await harness.flow.unlink({ accounts: harness.accounts })).toEqual(
+      outcome,
+    );
   });
 });
