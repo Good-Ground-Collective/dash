@@ -29,6 +29,14 @@ export class PriorityView {
     return chosen?.id ?? fallback;
   }
 
+  /**
+   * A GitHub organization that chose no priority field, where each row reads the labels whose
+   * names start with its own name and no value can be placed by hand.
+   */
+  static readsLabels(mapping: TrackerMapping): boolean {
+    return PriorityView.fieldRead(mapping, mapping.priority.field) === null;
+  }
+
   /** The field's values that no row holds: the tracker's options, then any others reads met. */
   static unplaced(mapping: TrackerMapping): OfferedValue[] {
     const { field, rows, values } = mapping.priority;

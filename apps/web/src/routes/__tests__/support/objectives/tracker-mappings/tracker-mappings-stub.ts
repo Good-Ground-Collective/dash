@@ -69,9 +69,13 @@ export class TrackerMappingsStub {
 
   /**
    * `POST /objectives/__stub/claim-value?id&stage&source&value` places a value as someone else
-   * would, telling browsers only with `publish=true`.
+   * would, telling browsers only with `publish=true`. `POST /objectives/__stub/fail-fields?id`
+   * makes a mapping's fields unlistable.
    */
   hook(url: URL): StubJson | null {
+    if (url.pathname === '/objectives/__stub/fail-fields') {
+      return this.failFields(url.searchParams.get('id'));
+    }
     if (url.pathname !== '/objectives/__stub/claim-value') return null;
 
     const claim = claimSchema.parse(Object.fromEntries(url.searchParams));
@@ -113,6 +117,15 @@ export class TrackerMappingsStub {
     }
     const mapping = listed.find(({ id }) => props.pathname.endsWith(`/${id}`));
     return mapping === undefined ? notFound : { status: 200, body: mapping };
+  }
+
+  private failFields(id: string | null): StubJson {
+    const mapping = this.mappings.find((held) => held.id === id);
+    if (mapping === undefined) return notFound;
+
+    mapping.fields = [];
+    mapping.fieldsError = 'GitHub’s fields could not be listed.';
+    return { status: 200, body: mapping };
   }
 
   private setStage(

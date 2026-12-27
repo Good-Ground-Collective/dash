@@ -12,6 +12,7 @@
     onplace,
     onremove,
     source,
+    readOnly = false,
   }: {
     label: string;
     values: string[];
@@ -21,6 +22,8 @@
     onremove: (value: string) => void;
     /** A cell between the name and the values, as a GitHub stage row has. */
     source?: Snippet | undefined;
+    /** The values follow a fixed rule, so none can be removed or added. */
+    readOnly?: boolean;
   } = $props();
 </script>
 
@@ -35,28 +38,32 @@
     <div data-part="chip-row-chips">
       <ul data-part="chip-row-chip-list" aria-label="{label} values">
         {#each values as value (value)}
-          <li data-part="chip-row-chip">
+          <li data-part="chip-row-chip" data-read-only={readOnly || undefined}>
             <span data-part="chip-row-chip-name">{value}</span>
-            <button
-              type="button"
-              data-part="chip-row-chip-remove"
-              aria-label="Remove {value} from {label}"
-              {disabled}
-              onclick={() => {
-                onremove(value);
-              }}
-            >
-              <SolidIcon name="close" />
-            </button>
+            {#if !readOnly}
+              <button
+                type="button"
+                data-part="chip-row-chip-remove"
+                aria-label="Remove {value} from {label}"
+                {disabled}
+                onclick={() => {
+                  onremove(value);
+                }}
+              >
+                <SolidIcon name="close" />
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
-      <ValuePicker
-        label="Add a value to {label}"
-        {offered}
-        {disabled}
-        onpick={onplace}
-      />
+      {#if !readOnly}
+        <ValuePicker
+          label="Add a value to {label}"
+          {offered}
+          {disabled}
+          onpick={onplace}
+        />
+      {/if}
     </div>
   </td>
 </tr>
@@ -102,6 +109,10 @@
     border-radius: var(--radius-pill);
     background: var(--faint);
     font-size: var(--font-size-sm);
+  }
+
+  [data-part='chip-row-chip'][data-read-only] {
+    padding: var(--space-1) var(--space-3);
   }
 
   [data-part='chip-row-chip-name'] {

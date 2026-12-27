@@ -16,6 +16,16 @@ describe('PriorityView', () => {
     expect(PriorityView.unplaced(mapping)).toEqual([]);
   });
 
+  it('reads labels only for an organization with no priority field', () => {
+    const chosen = ServedMapping.seeded();
+    const organization = PriorityView.withField(chosen, null);
+    const space = { ...organization, provider: 'jira' as const };
+
+    expect(PriorityView.readsLabels(organization)).toBe(true);
+    expect(PriorityView.readsLabels(chosen)).toBe(false);
+    expect(PriorityView.readsLabels(space)).toBe(false);
+  });
+
   it('keeps a space’s rows when its system Priority is chosen by name', () => {
     const seeded = ServedMapping.seeded();
     const space = {

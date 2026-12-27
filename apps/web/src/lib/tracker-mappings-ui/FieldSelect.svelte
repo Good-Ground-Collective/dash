@@ -1,5 +1,4 @@
 <script lang="ts">
-  import '#lib/auth-ui/auth-form.css';
   import type { ChosenField } from '#lib/api/tracker-mappings/tracker-mapping-contracts.ts';
   import type { FieldChoice } from '#lib/tracker-mappings/field-choices.ts';
 
@@ -45,7 +44,7 @@
 </label>
 
 {#if error !== null}
-  <p class="auth-error">{error}</p>
+  <p data-part="field-select-error">{error}</p>
 {/if}
 
 <style>
@@ -71,6 +70,14 @@
     background: var(--surface);
     color: var(--ink);
     font: inherit;
+    font-size: var(--font-size-sm);
+  }
+
+  [data-part='field-select-error'] {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--bad-surface);
+    color: var(--bad);
     font-size: var(--font-size-sm);
   }
 </style>

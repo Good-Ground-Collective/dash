@@ -16,6 +16,8 @@
     flow.mapping.provider === 'github' ? 'GitHub' : 'Jira',
   );
 
+  const readsLabels = $derived(PriorityView.readsLabels(flow.mapping));
+
   let confirming = $state(false);
   let pending = $state<{ field: ChosenField | null } | null>(null);
 
@@ -46,8 +48,9 @@
     {#each flow.priorityRows as row (row.priority)}
       <ChipRow
         label={row.priority}
-        values={row.values}
+        values={readsLabels ? [row.priority] : row.values}
         offered={row.offered}
+        readOnly={readsLabels}
         {disabled}
         onplace={(value) => void flow.placePriority(row.priority, value)}
         onremove={(value) => void flow.removePriority(row.priority, value)}

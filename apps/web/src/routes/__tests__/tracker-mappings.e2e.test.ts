@@ -133,7 +133,7 @@ test('a Jira space’s mapping has no source column', async () => {
   await expect(mapping.values('Review')).toHaveText(['Code Review']);
 });
 
-test('choosing a priority field offers its values', async () => {
+test('labels show a fixed rule until a priority field is chosen', async () => {
   await page.goto('/settings/integrations/github/acme-labs');
   await mapping.tab('Priority').click();
   await expect(mapping.field('GitHub')).toHaveValue('');
@@ -142,11 +142,17 @@ test('choosing a priority field offers its values', async () => {
     'Severity',
     'Impact',
   ]);
-  await expect(mapping.add('P1')).toBeDisabled();
+  for (const priority of ['P1', 'P2', 'P3']) {
+    await expect(mapping.values(priority)).toHaveText([priority]);
+  }
+  await expect(mapping.editors()).toHaveCount(0);
+  await expect(mapping.priority()).not.toContainText('unmapped');
 
   await mapping.field('GitHub').selectOption('Severity');
 
   await expect(mapping.priority()).toContainText('3 unmapped');
+  await expect(mapping.editors()).toHaveCount(3);
+  await expect(mapping.values('P1')).toHaveCount(0);
   await expect(page.getByRole('rowheader')).toHaveText(['P1', 'P2', 'P3']);
 });
 
@@ -191,6 +197,17 @@ test('the due date field is chosen and turned off', async () => {
   await field.selectOption('');
   await page.reload();
   await expect(field).toHaveValue('');
+});
+
+test('fields that cannot be listed say why', async () => {
+  await page.request.post(
+    `${missionControl}/objectives/__stub/fail-fields?id=${githubMappingId}`,
+  );
+  await page.reload();
+
+  await expect(page.locator('[data-part="field-select-error"]')).toHaveText(
+    'GitHub’s fields could not be listed.',
+  );
 });
 
 test('a Jira space starts from Jira’s own Priority and Due date', async () => {

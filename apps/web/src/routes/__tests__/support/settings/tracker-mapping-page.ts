@@ -38,6 +38,11 @@ export class TrackerMappingPage {
     return this.page.getByRole('combobox', { name: `${tracker} field` });
   }
 
+  /** Every button that would add a value to a row or remove one from it. */
+  editors(): Locator {
+    return this.page.getByRole('button', { name: /^(?:Add a value|Remove) /u });
+  }
+
   values(stage: string): Locator {
     return this.page
       .getByRole('list', { name: `${stage} values` })
