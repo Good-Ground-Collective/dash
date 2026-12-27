@@ -10,13 +10,7 @@ import {
 } from 'vitest';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
-import { nbnd } from '#src/objectives/__tests__/support/field-mappings/jira-severity.ts';
-import {
-  adaId,
-  graceId,
-  otherWorkspaceId,
-  ownedId,
-} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { ownedId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   acme,
   severity,
@@ -24,19 +18,10 @@ import {
   StoredFieldMappings,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import { trackerMappingTable } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredFieldMappings();
-const founding = { workspaceId: foundingWorkspaceId };
 const owned = { connectionId: ownedId };
-const dueDate = {
-  ...nbnd,
-  setting: 'field',
-  kind: 'due_date',
-  field: { id: 'customfield_1', name: 'Ship date' },
-} as const;
 
 beforeAll(async () => {
   await stored.open({
@@ -53,66 +38,13 @@ afterAll(async () => {
   await stored.close();
 });
 
-describe.skipIf(databaseUrl === null)('listing field mappings', () => {
-  it('lists one mapping for an organization’s Projects and one for each Jira space', async () => {
-    const mappings = await stored
-      .repository()
-      .listFor({ userId: adaId, ...founding });
-
-    expect(
-      mappings.map(({ scopeNodeId, title, account }) => [
-        scopeNodeId,
-        title,
-        account,
-      ]),
-    ).toEqual([
-      ['acme', 'acme', 'acme'],
-      ['FRT', 'acme.atlassian.net', 'Ada Example'],
-      ['NBND', 'acme.atlassian.net', 'Ada Example'],
-    ]);
-    expect(
-      await stored.repository().listFor({ userId: graceId, ...founding }),
-    ).toEqual([]);
-  });
-
-  it('keeps each Jira space’s choice to itself', async () => {
-    const repository = stored.repository();
-
-    await repository.setChoice(dueDate);
-    await repository.setChoice({
-      ...nbnd,
-      scopeNodeId: 'frt',
-      setting: 'field',
-      kind: 'due_date',
-      field: { id: 'customfield_2', name: 'Freight date' },
-    });
-
-    const mappings = await repository.listFor({ userId: adaId, ...founding });
-    expect(
-      mappings.map(({ scopeNodeId, dueDateField }) => [
-        scopeNodeId,
-        dueDateField?.id ?? null,
-      ]),
-    ).toEqual([
-      ['acme', null],
-      ['FRT', 'customfield_2'],
-      ['NBND', 'customfield_1'],
-    ]);
-  });
-});
-
 describe.skipIf(databaseUrl === null)('an organization’s mapping', () => {
-  it('serves every Project of the organization with one choice and override', async () => {
+  it('serves every Project of the organization with one choice and row', async () => {
     await stored.chooseSeverity();
     await stored.see('High');
 
-    await stored.repository().setValue({
-      ...acme,
-      setting: 'value',
-      fieldId: severity.id,
-      rawValue: 'High',
-      priority: 'P3',
-    });
+    await stored.setRow(acme, 'P1', []);
+    await stored.setRow(acme, 'P3', ['High']);
 
     expect(await stored.highByProject()).toEqual([
       ['PVT_north', severity.id, 'P3'],
@@ -122,136 +54,37 @@ describe.skipIf(databaseUrl === null)('an organization’s mapping', () => {
 });
 
 describe.skipIf(databaseUrl === null)('priority values', () => {
-  it('stores each value with its default and keeps the override when it is seen again', async () => {
-    const repository = stored.repository();
+  it('places each value by default, and leaves one taken out when it is seen again', async () => {
     await stored.chooseSeverity();
     await stored.see('High', 'Someday', 'High');
-
-    await repository.setValue({
-      ...acme,
-      setting: 'value',
-      fieldId: severity.id,
-      rawValue: 'High',
-      priority: 'none',
-    });
-    await stored.see('High');
-
-    const [mapping] = await repository.listFor({ userId: adaId, ...founding });
-    expect(mapping?.values).toEqual([
-      { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'none' },
-      { rawValue: 'Someday', defaultPriority: null, overridePriority: null },
-    ]);
-    expect(await repository.prioritiesOf(owned)).toEqual([]);
-  });
-
-  it('returns a value to its default row, and drops the rows with their field, on reset', async () => {
-    const repository = stored.repository();
-    const value = { fieldId: severity.id, rawValue: 'High' };
-    await stored.chooseSeverity();
-    await stored.see('High');
-    await repository.setValue({
-      ...acme,
-      ...value,
-      setting: 'value',
-      priority: 'P3',
-    });
-
-    await repository.reset({ ...acme, ...value, setting: 'value' });
-    expect(await repository.prioritiesOf(owned)).toEqual([
+    expect(await stored.repository().prioritiesOf(owned)).toEqual([
       { ...seenValues.high, priority: 'P1' },
     ]);
 
-    await repository.reset({ ...acme, setting: 'field', kind: 'priority' });
-    expect(await repository.prioritiesOf(owned)).toEqual([]);
-    expect(await repository.choicesOf(owned)).toEqual([]);
-  });
-});
+    await stored.setRow(acme, 'P1', []);
+    await stored.see('High');
 
-describe.skipIf(databaseUrl === null)('a scope spelled in another case', () => {
-  it('keeps one value, open to change, however a read spells its scope', async () => {
-    const repository = stored.repository();
-    const value = { fieldId: severity.id, rawValue: 'High' };
-    const seeAs = (scopeNodeId: string) =>
-      repository.recordSeen({
-        connectionId: ownedId,
-        values: [{ ...value, scopeNodeId }],
-      });
-    const listedValues = async () =>
-      (await repository.listFor({ userId: adaId, ...founding }))[0]?.values;
-    const change = { ...acme, ...value, setting: 'value' } as const;
+    expect(await stored.repository().prioritiesOf(owned)).toEqual([]);
+  });
+
+  it('keeps one value, however a read spells its scope', async () => {
     await stored.chooseSeverity();
-    await seeAs('ACME');
 
-    expect(await repository.setValue({ ...change, priority: 'P3' })).toEqual(
-      founding,
-    );
-    await seeAs('acme');
-    expect(await listedValues()).toEqual([
-      { rawValue: 'High', defaultPriority: 'P1', overridePriority: 'P3' },
-    ]);
+    for (const scopeNodeId of ['ACME', 'acme']) {
+      await stored.repository().recordSeen({
+        connectionId: ownedId,
+        values: [{ ...seenValues.high, scopeNodeId }],
+      });
+    }
 
-    expect(await repository.reset(change)).toEqual(founding);
-    expect(await listedValues()).toEqual([
-      { rawValue: 'High', defaultPriority: 'P1', overridePriority: null },
+    expect(await stored.repository().prioritiesOf(owned)).toEqual([
+      { ...seenValues.high, priority: 'P1' },
     ]);
   });
 });
 
-describe.skipIf(databaseUrl === null)('refusing field mapping writes', () => {
-  it('changes nothing for another person, an unknown scope or an unseen value', async () => {
-    const repository = stored.repository();
-    const field = { setting: 'field', kind: 'priority' } as const;
-
-    const answers = [
-      await repository.setChoice({
-        ...acme,
-        ...field,
-        userId: graceId,
-        field: severity,
-      }),
-      await repository.reset({ ...acme, ...field, userId: graceId }),
-      await repository.setChoice({
-        ...acme,
-        ...field,
-        scopeNodeId: 'other',
-        field: severity,
-      }),
-      await repository.setValue({
-        ...acme,
-        setting: 'value',
-        fieldId: severity.id,
-        rawValue: 'Never seen',
-        priority: 'P1',
-      }),
-    ];
-
-    expect(answers).toEqual([null, null, null, null]);
-    expect(await repository.choicesOf(owned)).toEqual([]);
-  });
-
-  it('answers the workspace of the connection it changed', async () => {
-    const { orm } = stored.database.database;
-    await orm
-      .insert(workspaceTable)
-      .values({ id: otherWorkspaceId, name: 'Elsewhere' })
-      .onConflictDoNothing();
-    await orm
-      .update(connectionTable)
-      .set({ workspaceId: otherWorkspaceId })
-      .where(eq(connectionTable.id, ownedId));
-
-    const changed = await stored.repository().setChoice({
-      ...acme,
-      setting: 'field',
-      kind: 'priority',
-      workspaceId: otherWorkspaceId,
-      field: severity,
-    });
-
-    expect(changed).toEqual({ workspaceId: otherWorkspaceId });
-  });
-
-  it('keeps the workspace’s mapping when the connection goes', async () => {
+describe.skipIf(databaseUrl === null)('a connection that goes', () => {
+  it('leaves the workspace’s mapping behind', async () => {
     await stored.chooseSeverity();
     await stored.see('High');
     const { orm } = stored.database.database;
@@ -260,37 +93,5 @@ describe.skipIf(databaseUrl === null)('refusing field mapping writes', () => {
 
     const kept = await orm.select().from(trackerMappingTable);
     expect(kept.map(({ scopeKey }) => scopeKey)).toEqual(['github:acme']);
-  });
-});
-
-describe.skipIf(databaseUrl === null)('writing during a read', () => {
-  it('waits for the read to finish storing', async () => {
-    let isWritten = false;
-    let written = Promise.resolve();
-
-    await stored.whileJiraSiteIsStoring(async () => {
-      written = stored
-        .repository()
-        .setChoice(dueDate)
-        .then(() => {
-          isWritten = true;
-        });
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(isWritten).toBe(false);
-    });
-    await written;
-
-    expect(isWritten).toBe(true);
-  });
-
-  it('refuses another person without waiting on the read', async () => {
-    await stored.whileJiraSiteIsStoring(async () => {
-      const changed = await stored
-        .repository()
-        .setChoice({ ...dueDate, userId: graceId });
-
-      expect(changed).toBeNull();
-    });
   });
 });

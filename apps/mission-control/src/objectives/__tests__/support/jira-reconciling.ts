@@ -4,7 +4,6 @@ import type {
   TrackerSnapshot,
 } from '@dash/integrations-core';
 
-import { InMemoryGithubProjectFollowRepository } from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InMemoryFieldMappings } from '#src/objectives/__tests__/support/field-mappings/in-memory-field-mappings.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
@@ -60,10 +59,7 @@ export class JiraReconciling {
   readonly tracker = new FakeFollowedWorkTracker();
   readonly records = new InMemoryObjectiveRecords();
   readonly pauses = new InMemoryRateLimitPauses();
-  readonly fieldMappings = new InMemoryFieldMappings({
-    records: this.records,
-    follows: new InMemoryGithubProjectFollowRepository(),
-  });
+  readonly fieldMappings = new InMemoryFieldMappings();
   readonly trackerMappings = new InMemoryTrackerMappings();
   readonly reconcile: TrackedObjectiveReconcile;
 

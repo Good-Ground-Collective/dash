@@ -1,3 +1,4 @@
+import type { FollowedWorkFieldMapping } from '@dash/integrations-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { FakeJiraIssue } from '#src/__tests__/support/fake-jira-contracts.ts';
@@ -10,6 +11,7 @@ const bySpace = {
   },
   FRT: { dueDateFieldId: 'customfield_12' },
 };
+const fieldMapping: FollowedWorkFieldMapping = { bySpace };
 
 const epic: FakeJiraIssue = {
   key: 'NBND-1',
@@ -39,9 +41,9 @@ class MappedRead {
     };
   }
 
-  static async of(tickets: FakeJiraIssue[]) {
+  static async of(tickets: FakeJiraIssue[], mapped = fieldMapping) {
     jira = await TrackerJira.start([epic, ...tickets]);
-    return jira.tracker(['NBND-1'], { bySpace }).read();
+    return jira.tracker(['NBND-1'], mapped).read();
   }
 }
 
@@ -68,6 +70,14 @@ describe('JiraMappedFieldReader', () => {
       ['priority', 'Highest', '2026-11-03'],
       ['priority', 'Highest', '2026-11-01'],
     ]);
+  });
+
+  it('reads no due date for a space that turned it off', async () => {
+    const { tickets } = await MappedRead.of([MappedRead.child('OPS-4')], {
+      bySpace: { OPS: { dueDateFieldId: null } },
+    });
+
+    expect(tickets[0]?.dueDate).toBeNull();
   });
 
   it('reads an empty mapped field as none, never the system field’s value', async () => {

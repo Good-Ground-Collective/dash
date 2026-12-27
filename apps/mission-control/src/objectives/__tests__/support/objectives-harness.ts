@@ -81,10 +81,7 @@ export class ObjectivesHarness {
   readonly follows = new InMemoryGithubProjectFollowRepository();
   readonly overlays = new InMemoryObjectiveOverlays();
   readonly orphans = new InMemoryObjectiveOrphans({ overlays: this.overlays });
-  readonly fieldMappings = new InMemoryFieldMappings({
-    records: this.records,
-    follows: this.follows,
-  });
+  readonly fieldMappings = new InMemoryFieldMappings();
   readonly trackerMappings = new InMemoryTrackerMappings();
   readonly mappedRows = new InMemoryTrackerMappedRowRepository();
   readonly mappingChanges = new InMemoryTrackerMappingChanges({

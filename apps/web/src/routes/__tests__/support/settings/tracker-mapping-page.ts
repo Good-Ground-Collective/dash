@@ -5,7 +5,7 @@ export const trackerMappingPagePropsSchema = z.object({
   page: z.custom<Page>(),
 });
 
-/** A mapping's Statuses tab as a person placing tracker values sees it. */
+/** A mapping page as a person placing tracker values sees it. */
 export class TrackerMappingPage {
   private readonly page: Page;
 
@@ -28,6 +28,19 @@ export class TrackerMappingPage {
 
   statuses(): Locator {
     return this.page.getByRole('region', { name: 'Statuses' });
+  }
+
+  priority(): Locator {
+    return this.page.getByRole('region', { name: 'Priority' });
+  }
+
+  field(tracker: 'GitHub' | 'Jira'): Locator {
+    return this.page.getByRole('combobox', { name: `${tracker} field` });
+  }
+
+  /** Every button that would add a value to a row or remove one from it. */
+  editors(): Locator {
+    return this.page.getByRole('button', { name: /^(?:Add a value|Remove) /u });
   }
 
   values(stage: string): Locator {

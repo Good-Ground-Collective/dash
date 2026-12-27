@@ -57,6 +57,36 @@ describe('StoredFieldMappingResolver on a mapped scope', () => {
   });
 });
 
+describe('StoredFieldMappingResolver on a space that turned due dates off', () => {
+  const off = [ResolvedChoices.choice('NBND', 'due_date', 'none')];
+
+  it('gives its tickets no due date', async () => {
+    const fieldsOf = await ResolvedChoices.resolve({
+      provider: 'jira',
+      choices: off,
+    });
+
+    expect(fieldsOf('NBND').dueDateField).toBeNull();
+  });
+
+  it('asks a read for no due date field', async () => {
+    const mapping = await ResolvedChoices.jiraFields(off);
+
+    expect(mapping.bySpace).toEqual({ NBND: { dueDateFieldId: null } });
+  });
+});
+
+describe('StoredFieldMappingResolver on a GitHub field named none', () => {
+  it('keeps it as the due date field', async () => {
+    const fieldsOf = await ResolvedChoices.resolve({
+      provider: 'github',
+      choices: [ResolvedChoices.choice('acme', 'due_date', 'none')],
+    });
+
+    expect(fieldsOf('acme').dueDateField).toEqual({ id: 'none', name: 'none' });
+  });
+});
+
 describe('StoredFieldMappingResolver listing a Jira connection’s fields', () => {
   it('gathers the fields chosen for each space under its key', async () => {
     const mapping = await ResolvedChoices.jiraFields([

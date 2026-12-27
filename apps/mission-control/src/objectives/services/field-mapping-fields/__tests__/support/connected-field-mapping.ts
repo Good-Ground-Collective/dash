@@ -81,25 +81,30 @@ export class ConnectedFieldMapping {
   }
 
   /** A scope of the installation, whose connection id exists once it is connected. */
-  async githubScope(scopeNodeId: string, userId: string = adaId) {
+  async githubScope(scopeNodeId: string) {
     await this.connected();
-    return { userId, connectionId: this.connectionId, scopeNodeId };
+    return { connectionId: this.connectionId, scopeNodeId };
   }
 
-  jiraScope(scopeNodeId: string, userId: string = adaId) {
-    return { userId, connectionId: jiraSiteId, scopeNodeId };
+  jiraScope(scopeNodeId: string) {
+    return { connectionId: jiraSiteId, scopeNodeId };
   }
 
   async list(
-    props: Pick<
-      FieldMappingScope,
-      'userId' | 'connectionId' | 'scopeNodeId'
-    > & {
+    props: Pick<FieldMappingScope, 'connectionId' | 'scopeNodeId'> & {
       workspaceId?: string;
     },
   ): Promise<readonly MappableField[]> {
+    return (await this.trackedFields()).list({
+      workspaceId: foundingWorkspaceId,
+      ...props,
+    });
+  }
+
+  /** The field lister itself, over the same installation and site. */
+  async trackedFields(): Promise<TrackedFieldMappingFields> {
     await this.connected();
-    return this.fields.list({ workspaceId: foundingWorkspaceId, ...props });
+    return this.fields;
   }
 
   private async connected(): Promise<void> {

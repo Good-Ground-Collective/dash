@@ -1,3 +1,5 @@
+import type { MappedField } from '#src/objectives/contracts/field-mapping.ts';
+
 /**
  * Where a priority and due date mapping applies: a GitHub organization (or personal account) by
  * its login, covering every Project it owns, or one Jira space by its issue-key prefix. Nothing
@@ -6,6 +8,15 @@
 export class FieldMappingScopes {
   /** The id of Jira's system Priority, which a space with no chosen priority field reads. */
   static readonly JIRA_PRIORITY_FIELD_ID = 'priority';
+
+  /** Jira's own Due date, which a space with no chosen due date field reads. */
+  static readonly JIRA_DUE_DATE_FIELD = { id: 'duedate', name: 'Due date' };
+
+  /**
+   * What a Jira space that turned due dates off holds, since choosing nothing there means Jira's
+   * own. A GitHub organization turns them off by holding no field.
+   */
+  static readonly NO_DUE_DATE = { id: 'none', name: 'None' };
 
   /**
    * Matches a GitHub Project's address, capturing its owner's login. Both JavaScript and Postgres
@@ -41,6 +52,20 @@ export class FieldMappingScopes {
       ? FieldMappingScopes.JIRA_PRIORITY_FIELD_ID
       : null;
     return props.chosen ?? fallback;
+  }
+
+  /**
+   * The field a scope's due dates come from: the chosen one, else Jira's own Due date. Null for a
+   * Jira space that turned them off and for a GitHub scope with none chosen. A GitHub field's id is
+   * its name, so one named `none` there is a field like any other.
+   */
+  static dueDateFieldRead(props: {
+    provider: string;
+    chosen: MappedField | null;
+  }): MappedField | null {
+    if (!FieldMappingScopes.isJiraSpace(props.provider)) return props.chosen;
+    if (props.chosen?.id === FieldMappingScopes.NO_DUE_DATE.id) return null;
+    return props.chosen ?? FieldMappingScopes.JIRA_DUE_DATE_FIELD;
   }
 
   /** Whether two spellings name one scope, since neither logins nor space keys differ by case. */

@@ -1,5 +1,8 @@
 import type {
+  ChosenField,
+  MappableField,
   TrackerMapping,
+  TrackerPriority,
   TrackerValueSource,
   WorkItemStage,
 } from '#lib/api/tracker-mappings/tracker-mapping-contracts.ts';
@@ -40,6 +43,16 @@ export class StubMappings {
           QA: 1,
         }),
       ],
+      ...StubMappings.fieldSettings({
+        field: null,
+        dueDateField: null,
+        fields: [
+          StubMappings.choice('Severity', ['Sev 1', 'Sev 2', 'Cosmetic']),
+          StubMappings.choice('Impact', ['Major', 'Minor']),
+          StubMappings.date('Ship date'),
+        ],
+        seen: {},
+      }),
     };
   }
 
@@ -61,6 +74,59 @@ export class StubMappings {
         'Ready for QA': 1,
         Done: 9,
       }),
+      ...StubMappings.fieldSettings({
+        field: null,
+        dueDateField: { id: 'duedate', name: 'Due date' },
+        fields: [
+          StubMappings.choice(
+            'priority',
+            ['Highest', 'High', 'Medium', 'Low'],
+            'Priority',
+          ),
+          StubMappings.choice(
+            'customfield_10040',
+            ['Sev 1', 'Sev 2'],
+            'Severity',
+          ),
+          StubMappings.date('duedate', 'Due date'),
+          StubMappings.date('customfield_10050', 'Ship date'),
+        ],
+        seen: { High: 4, Medium: 2, Low: 1 },
+      }),
+    };
+  }
+
+  private static choice(
+    id: string,
+    options: string[],
+    name = id,
+  ): MappableField {
+    return { id, name, kind: 'choice', options };
+  }
+
+  private static date(id: string, name = id): MappableField {
+    return { id, name, kind: 'date', options: [] };
+  }
+
+  private static fieldSettings(props: {
+    field: ChosenField | null;
+    dueDateField: ChosenField | null;
+    fields: MappableField[];
+    seen: Record<string, number>;
+  }) {
+    const priorities: TrackerPriority[] = ['P1', 'P2', 'P3'];
+    return {
+      priority: {
+        field: props.field,
+        rows: priorities.map((priority) => ({ priority, values: [] })),
+        values: Object.entries(props.seen).map(([value, ticketCount]) => ({
+          value,
+          ticketCount,
+        })),
+      },
+      dueDateField: props.dueDateField,
+      fields: props.fields,
+      fieldsError: null,
     };
   }
 

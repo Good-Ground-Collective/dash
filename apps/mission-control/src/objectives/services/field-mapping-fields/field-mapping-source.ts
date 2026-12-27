@@ -1,7 +1,6 @@
 import type { MappableField } from '@dash/integrations-core';
 
 export interface FieldMappingScope {
-  userId: string;
   workspaceId: string;
   connectionId: string;
   scopeNodeId: string;
@@ -9,6 +8,6 @@ export interface FieldMappingScope {
 
 /** Lists what one provider's scope can be mapped with. */
 export interface FieldMappingSource {
-  /** Null when the connection is neither this provider's installation nor a site of this provider the person added, in the workspace. */
+  /** Null when the workspace has no installation or site of this provider under the connection. */
   fieldsOf(scope: FieldMappingScope): Promise<readonly MappableField[] | null>;
 }

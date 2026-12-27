@@ -1,26 +1,23 @@
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-import { eq } from 'drizzle-orm';
 
 import { connectionGithubProjectFollowTable } from '#src/connections/repositories/github-project-follows/github-project-follows-table.ts';
 import { jiraSiteId } from '#src/objectives/__tests__/support/jira-reconciling.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
-  adaId,
   fixedNow,
   ObjectivesFixtures,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { DrizzleFieldMappingRepository } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
-import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+import { DrizzleTrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
+import { TrackerPriorityRestaging } from '#src/objectives/repositories/tracker-mappings/tracker-priority-restaging.ts';
+import type { MappedField } from '#src/objectives/contracts/field-mapping.ts';
+import type { Priority } from '@dash/integrations-core';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
-export const acme = {
-  userId: adaId,
-  workspaceId: foundingWorkspaceId,
-  connectionId: ownedId,
-  scopeNodeId: 'acme',
-};
+export const acme = 'github:acme';
+export const nbndKey = 'jira:acme.atlassian.net/NBND';
 export const severity = { id: 'Severity', name: 'Severity' };
 export const seenValues = {
   high: { scopeNodeId: 'acme', fieldId: severity.id, rawValue: 'High' },
@@ -65,13 +62,27 @@ export class StoredFieldMappings {
     });
   }
 
-  /** Ada maps acme’s priority to its Severity field. */
+  /** acme’s priority is mapped to its Severity field. */
   async chooseSeverity(): Promise<void> {
-    await this.repository().setChoice({
-      ...acme,
-      setting: 'field',
-      kind: 'priority',
-      field: severity,
+    await this.choose(acme, severity);
+  }
+
+  /** Maps the scope’s priority to `field`, as a member of the founding workspace would. */
+  async choose(scopeKey: string, field: MappedField): Promise<void> {
+    const { mappings, mappingId } = await this.mappingOf(scopeKey);
+    await mappings.setPriorityField({ mappingId, field });
+  }
+
+  /** Replaces one P row of the scope and restages its stored tickets, as a change does. */
+  async setRow(
+    scopeKey: string,
+    priority: Priority,
+    values: string[],
+  ): Promise<void> {
+    const { mappings, mappingId } = await this.mappingOf(scopeKey);
+    await mappings.setPriority({ mappingId, priority, values });
+    await this.database.database.orm.transaction(async (transaction) => {
+      await TrackerPriorityRestaging.restage({ transaction, mappingId });
     });
   }
 
@@ -101,16 +112,16 @@ export class StoredFieldMappings {
     ]);
   }
 
-  /** Runs `act` while a read of the Jira site holds its stored read, as one does while storing. */
-  async whileJiraSiteIsStoring(act: () => Promise<void>): Promise<void> {
-    await this.database.database.orm.transaction(async (transaction) => {
-      await transaction
-        .select()
-        .from(objectiveSyncTable)
-        .where(eq(objectiveSyncTable.connectionId, jiraSiteId))
-        .for('update');
-      await act();
+  private async mappingOf(scopeKey: string) {
+    const mappings = new DrizzleTrackerMappingRepository({
+      database: this.database.database,
     });
+    const { id } = await mappings.findOrCreate({
+      workspaceId: foundingWorkspaceId,
+      provider: scopeKey === acme ? 'github' : 'jira',
+      scopeKey,
+    });
+    return { mappings, mappingId: id };
   }
 
   private async followProjects(): Promise<void> {

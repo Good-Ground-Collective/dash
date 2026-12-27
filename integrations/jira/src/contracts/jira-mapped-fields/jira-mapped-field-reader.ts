@@ -42,12 +42,12 @@ export class JiraMappedFieldReader {
   static searchFields(mapping: FollowedWorkFieldMapping): string[] {
     const mapped = Object.values(mapping.bySpace)
       .flatMap((ids) => [ids.priorityFieldId, ids.dueDateFieldId])
-      .filter((id) => id !== undefined);
+      .filter((id) => id !== undefined && id !== null);
     const asked = new Set<string>(jiraSearchFields);
     return [...new Set(mapped)].filter((id) => !asked.has(id));
   }
 
-  /** A space with nothing mapped reads the system Priority and Due date. */
+  /** A space with nothing mapped reads the system Priority and Due date. A null one reads none. */
   static read(props: {
     issue: JiraIssue;
     mapping: FollowedWorkFieldMapping;
@@ -56,7 +56,8 @@ export class JiraMappedFieldReader {
     const spaceKey = issue.key.slice(0, issue.key.lastIndexOf('-'));
     const ids: TicketFieldIds = props.mapping.bySpace[spaceKey] ?? {};
     const priority = ids.priorityFieldId ?? priorityFieldId;
-    const due = ids.dueDateFieldId ?? dueDateFieldId;
+    const due =
+      ids.dueDateFieldId === undefined ? dueDateFieldId : ids.dueDateFieldId;
 
     return {
       priorityFieldId: priority,
@@ -64,10 +65,20 @@ export class JiraMappedFieldReader {
         priority === priorityFieldId
           ? (issue.fields.priority?.name ?? null)
           : choiceFieldSchema.parse(issue.fields.customFields[priority]),
-      dueDate:
-        due === dueDateFieldId
-          ? issue.fields.dueDate
-          : dateFieldSchema.parse(issue.fields.customFields[due]),
+      dueDate: JiraMappedFieldReader.dueDate({ issue, fieldId: due }),
     };
+  }
+
+  private static dueDate(props: {
+    issue: JiraIssue;
+    fieldId: string | null;
+  }): string | null {
+    const { issue, fieldId } = props;
+    if (fieldId === null) {
+      return null;
+    }
+    return fieldId === dueDateFieldId
+      ? issue.fields.dueDate
+      : dateFieldSchema.parse(issue.fields.customFields[fieldId]);
   }
 }

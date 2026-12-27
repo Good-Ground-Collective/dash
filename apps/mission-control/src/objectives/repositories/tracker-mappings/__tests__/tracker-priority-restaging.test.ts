@@ -16,12 +16,10 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   acme,
+  nbndKey,
   StoredFieldMappings,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
-import {
-  sevOne,
-  StoredSeverities,
-} from '#src/objectives/repositories/field-mappings/__tests__/support/stored-severities.ts';
+import { StoredSeverities } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-severities.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -48,10 +46,10 @@ afterAll(async () => {
 });
 
 describe.skipIf(databaseUrl === null)('TrackerPriorityRestaging', () => {
-  it('moves only the space’s tickets that hold the value, and back on reset', async () => {
+  it('moves only the space’s tickets that hold the value, and back out of the row', async () => {
     await severities.choose();
 
-    await stored.repository().setValue({ ...sevOne, priority: 'P2' });
+    await stored.setRow(nbndKey, 'P2', ['Sev 1']);
 
     expect(await severities.tickets()).toEqual([
       ['NBND-1', 'P2', 'Sev 1', '2026-12-31'],
@@ -60,40 +58,26 @@ describe.skipIf(databaseUrl === null)('TrackerPriorityRestaging', () => {
       ['NBND-3', 'P1', 'Urgent', '2026-12-31'],
     ]);
 
-    await stored.repository().reset(sevOne);
+    await stored.setRow(nbndKey, 'P2', []);
 
     expect(await severities.priorities()).toEqual([null, null, null, 'P1']);
   });
 
-  it('returns tickets to the value’s default priority on reset', async () => {
-    const urgent = { ...sevOne, rawValue: 'Urgent' };
-    await severities.choose();
-    await stored.repository().setValue({ ...urgent, priority: 'P3' });
-    expect(await severities.priorities()).toEqual([null, null, null, 'P3']);
+  it('moves nothing while the space has chosen no priority field', async () => {
+    await severities.read({
+      held: { fieldId: 'priority', rawValue: 'High' },
+    });
 
-    await stored.repository().reset(urgent);
+    await stored.setRow(nbndKey, 'P1', []);
+    await stored.setRow(nbndKey, 'P2', ['High']);
 
-    expect(await severities.priorities()).toEqual([null, null, null, 'P1']);
-  });
-
-  it('stores and moves nothing while the space has chosen no priority field', async () => {
-    const high = { fieldId: 'priority', rawValue: 'High' };
-    await severities.read({ held: high });
-    const value = { ...sevOne, ...high, priority: 'P2' } as const;
-
-    expect(await stored.repository().setValue(value)).toBeNull();
-
-    expect(
-      await stored.repository().prioritiesOf({ connectionId: jiraSiteId }),
-    ).toEqual([]);
     expect(await severities.priorities()).toEqual([null, null, null, null]);
   });
 
   it('gives a value taken out of every row no priority when it is read again', async () => {
-    const urgent = { ...sevOne, rawValue: 'Urgent' };
     await severities.choose();
 
-    await stored.repository().setValue({ ...urgent, priority: 'none' });
+    await stored.setRow(nbndKey, 'P1', []);
     await severities.choose();
 
     expect(await severities.priorities()).toEqual([null, null, null, null]);
@@ -106,16 +90,9 @@ describe.skipIf(databaseUrl === null)('TrackerPriorityRestaging', () => {
     const impact = { id: 'customfield_2', name: 'Impact' };
     await severities.choose();
     await severities.choose(impact);
-    await stored.repository().recordSeen({
-      connectionId: jiraSiteId,
-      values: [{ ...sevOne, fieldId: impact.id }],
-    });
 
-    const changed = await stored
-      .repository()
-      .setValue({ ...sevOne, fieldId: impact.id, priority: 'P2' });
+    await stored.setRow(nbndKey, 'P2', ['Sev 1']);
 
-    expect(changed).toEqual({ workspaceId: foundingWorkspaceId });
     expect(await severities.priorities()).toEqual([null, null, null, null]);
   });
 });
@@ -141,13 +118,8 @@ describe.skipIf(databaseUrl === null)(
         await stored.chooseSeverity();
         await stored.see('High');
 
-        await stored.repository().setValue({
-          ...acme,
-          setting: 'value',
-          fieldId: 'Severity',
-          rawValue: 'High',
-          priority: 'P2',
-        });
+        await stored.setRow(acme, 'P1', []);
+        await stored.setRow(acme, 'P2', ['High']);
 
         const connection = (
           await stored.database.reader.recordsFor({

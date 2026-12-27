@@ -43,10 +43,7 @@ export class Reconciling {
   readonly tokens: HeldProjectsTokens;
   readonly follows = new InMemoryGithubProjectFollowRepository();
   readonly pauses = new InMemoryRateLimitPauses();
-  readonly fieldMappings = new InMemoryFieldMappings({
-    records: this.records,
-    follows: this.follows,
-  });
+  readonly fieldMappings = new InMemoryFieldMappings();
   readonly trackerMappings = new InMemoryTrackerMappings();
   readonly reconcile: TrackedObjectiveReconcile;
 

@@ -197,6 +197,18 @@ describe('the priority and due date writes', () => {
     expect(seeded.syncedConnections()).toHaveLength(4);
   });
 
+  it('turn a space’s due dates off and back to Jira’s own', async () => {
+    const path = `${seeded.spaceId}/due-date`;
+    const off = await requests.put(path, { field: null });
+    const jiraOwn = { id: 'duedate', name: 'Due date' };
+    const on = await requests.put(path, { field: jiraOwn });
+
+    expect([off.json().dueDateField, on.json().dueDateField]).toEqual([
+      null,
+      jiraOwn,
+    ]);
+  });
+
   it('set a P row, restaging the priorities', async () => {
     const response = await requests.put(`${seeded.spaceId}/priority/P2`, {
       values: ['Someday'],

@@ -6,8 +6,9 @@ import {
 } from '#lib/api/tracker-mappings/tracker-mapping-contracts.ts';
 
 const changeSchema = z.object({
-  values: z.array(z.string()),
+  values: z.array(z.string()).optional(),
   source: trackerValueSourceSchema.optional(),
+  field: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
 });
 
 /** Mission Control's mapping routes over one mapping, refusing changes with `refusal`. */
@@ -31,18 +32,35 @@ export class ServedMapping {
       return Response.json({ code: 'REFUSED' }, { status: this.refusal });
     }
 
-    const stage = new URL(z.instanceof(URL).parse(input)).pathname
-      .split('/')
-      .at(-1);
+    const path = new URL(z.instanceof(URL).parse(input)).pathname;
+    const [, target = ''] = path.split(`${this.mapping.id}/`);
     const change = changeSchema.parse(JSON.parse(z.string().parse(init.body)));
-    this.changes.push({ stage, ...change });
-    const row = this.mapping.stages.find((held) => held.stage === stage);
-    if (row !== undefined) {
-      row.values = change.values;
-      row.source = change.values.length > 0 ? (change.source ?? null) : null;
-    }
+    this.changes.push({ target, ...change });
+    this.apply(target, change);
     return Response.json(this.mapping);
   };
+
+  private apply(target: string, change: z.output<typeof changeSchema>): void {
+    const [kind, row] = target.split('/');
+    const values = change.values ?? [];
+    if (kind === 'stages') {
+      const held = this.mapping.stages.find(({ stage }) => stage === row);
+      if (held !== undefined) {
+        held.values = values;
+        held.source = values.length > 0 ? (change.source ?? null) : null;
+      }
+    } else if (kind === 'due-date') {
+      this.mapping.dueDateField = change.field ?? null;
+    } else if (row === undefined) {
+      this.mapping.priority.field = change.field ?? null;
+      for (const held of this.mapping.priority.rows) held.values = [];
+    } else {
+      const held = this.mapping.priority.rows.find(
+        ({ priority }) => priority === row,
+      );
+      if (held !== undefined) held.values = values;
+    }
+  }
 
   static seeded(): TrackerMapping {
     return {
@@ -61,6 +79,29 @@ export class ServedMapping {
         { source: 'label', value: 'in-review', ticketCount: 1 },
         { source: 'project_status', value: 'Shipped', ticketCount: 4 },
       ],
+      priority: {
+        field: { id: 'Severity', name: 'Severity' },
+        rows: [
+          { priority: 'P1', values: ['High'] },
+          { priority: 'P2', values: [] },
+          { priority: 'P3', values: [] },
+        ],
+        values: [
+          { value: 'High', ticketCount: 3 },
+          { value: 'Someday', ticketCount: 1 },
+        ],
+      },
+      dueDateField: null,
+      fields: [
+        {
+          id: 'Severity',
+          name: 'Severity',
+          kind: 'choice',
+          options: ['High', 'Low'],
+        },
+        { id: 'Ship date', name: 'Ship date', kind: 'date', options: [] },
+      ],
+      fieldsError: null,
     };
   }
 }
