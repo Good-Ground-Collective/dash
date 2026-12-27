@@ -170,6 +170,53 @@ test('work marked for a host after the sheet loaded is refused, then confirmed a
   });
 });
 
+test('a refusal that asks for a Mac run scrolls its switch into view', async () => {
+  await page.setViewportSize({ width: phone.width, height: 640 });
+  const sheet = await start.open(epicPath);
+  await expect(start.submit()).toBeEnabled();
+  await sheet.getByText('Run settings').click();
+  await expect(sheet.getByLabel('Bench')).toBeVisible();
+  await sheet.locator('.body').evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+  });
+  await expect(start.hostRow()).not.toBeInViewport();
+  await start.readiness('host');
+
+  await start.submit().click();
+
+  await expect(sheet.getByRole('alert')).toContainText(
+    'This mission runs on the Mac itself and needs your confirmation.',
+  );
+  await expect(start.hostSwitch()).toBeInViewport({ ratio: 1 });
+  await expect(start.hostSwitch()).not.toBeFocused();
+});
+
+test('a Mac run switched on for one objective is off on the next one reached without a page load', async () => {
+  await start.readiness('host');
+  await page.goto(epicPath);
+  await page.evaluate(() => {
+    document.documentElement.dataset.sameDocument = 'true';
+  });
+  await page.getByRole('link', { name: '← Objectives' }).click();
+  await page.locator('a[href="/objectives/PVT_launch"]').click();
+  await expect(page).toHaveURL('/objectives/PVT_launch');
+  await start.trigger().click();
+  await start.hostSwitch().click();
+  await expect(start.hostSwitch()).toBeChecked();
+
+  await page.evaluate(() => history.go(-2));
+
+  await expect(page).toHaveURL(epicPath);
+  await expect(start.sheet()).toHaveCount(0);
+  await start.trigger().click();
+  await expect(start.hostSwitch()).not.toBeChecked();
+  await expect(start.submit()).toBeDisabled();
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-same-document',
+    'true',
+  );
+});
+
 for (const viewport of [
   { name: 'desktop', size: desktop },
   { name: 'phone', size: phone },

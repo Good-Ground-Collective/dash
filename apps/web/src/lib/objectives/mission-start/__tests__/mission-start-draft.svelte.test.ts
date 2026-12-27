@@ -122,9 +122,9 @@ describe('MissionStartDraftSvelte.check', () => {
     const newer = draft.check();
 
     starts.answer(1, 'pass');
-    await newer;
+    expect(await newer).toBe(true);
     starts.answer(0, 'fail');
-    await older;
+    expect(await older).toBe(false);
 
     expect(draft.checks.map(({ status }) => status)).toEqual(['pass']);
     expect(draft.checking).toBe(false);
@@ -270,13 +270,13 @@ describe('MissionStartDraftSvelte.hostConfirmed across checks', () => {
     const newer = draft.check();
 
     starts.answerHost(0, 'pass');
-    await older;
+    expect(await older).toBe(false);
 
     expect(draft.checking).toBe(true);
     expect(draft.canStart).toBe(false);
 
     starts.answerHost(1, 'warn');
-    await newer;
+    expect(await newer).toBe(true);
 
     expect(draft.requiresHost).toBe(true);
     expect(draft.canStart).toBe(false);

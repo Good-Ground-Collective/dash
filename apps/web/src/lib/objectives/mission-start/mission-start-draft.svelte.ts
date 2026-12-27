@@ -185,10 +185,13 @@ export class MissionStartDraftSvelte {
     this.logins = this.logins.filter((other) => other !== login);
   }
 
-  /** Asks about the current choices, withdrawing any host agreement. Only the latest question's answer counts. */
-  async check(): Promise<void> {
+  /**
+   * Asks about the current choices, withdrawing any host agreement. Only the latest question's answer
+   * counts, and this resolves `true` when that answer is this call's.
+   */
+  async check(): Promise<boolean> {
     const { query, readinessKey: key } = this;
-    if (query === null || key === null) return;
+    if (query === null || key === null) return false;
 
     const question = this.asked + 1;
     this.asked = question;
@@ -205,6 +208,8 @@ export class MissionStartDraftSvelte {
       console.warn(`Mission Control did not check readiness: ${String(error)}`);
     }
 
-    if (this.asked === question) this.answer = { key, question, checks };
+    if (this.asked !== question) return false;
+    this.answer = { key, question, checks };
+    return true;
   }
 }
