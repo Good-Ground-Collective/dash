@@ -85,6 +85,7 @@ func TestServeTouchesNothingBehindALinkInPlaceOfAnEndedRunsFolder(t *testing.T) 
 					}
 					if expired {
 						b.stateRemoved(t, "task-evil")
+						waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 					} else {
 						waitFor(t, "the daemon to say what it does with the run", func() bool {
 							said := b.said.String()
@@ -188,6 +189,7 @@ func TestServeWritesNothingThroughALinkARunPutsInPlaceOfItsFolder(t *testing.T) 
 				return strings.Contains(b.said.String(), "task "+evil+": mask what the run left in the mailbox")
 			})
 			b.stateRemoved(t, healthy)
+			waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 			b.stop()
 			if got := b.server.MailboxDeliveries(); got != 3 {
 				t.Errorf("Dash was sent %d envelopes, want the healthy run's three once each", got)

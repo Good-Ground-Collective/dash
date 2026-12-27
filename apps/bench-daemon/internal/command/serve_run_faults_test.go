@@ -156,6 +156,7 @@ func TestServeReportsAndRemovesAWeekOldRunItCannotOpen(t *testing.T) {
 
 	b.start(t)
 	b.stateRemoved(t, "task-locked")
+	waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 	b.stop()
 
 	if got := b.said.String(); !strings.Contains(got, "task task-locked: removing its state folders") {
@@ -260,6 +261,7 @@ func TestServeSendsWhatADaemonThatStoppedLeftWaitingInARunThatNeverEnded(t *test
 
 	b.start(t)
 	b.stateRemoved(t, "task-crashed")
+	waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 	b.stop()
 
 	if got := len(b.server.MailboxQuestions()); got != 1 {
