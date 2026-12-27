@@ -6,6 +6,7 @@ import {
   type ObjectiveEngineer,
   type Priority,
   stageMapping,
+  type StatusCategory,
   type Ticket,
   type WorkItemStage,
   type WorkItemState,
@@ -21,6 +22,7 @@ interface SharedFields extends ExternalRecord {
   state: WorkItemState;
   statusName: string;
   stage: WorkItemStage;
+  statusCategory: StatusCategory;
   priority: Priority | null;
   dueDate: string | null;
   scopeKey: string;
@@ -138,6 +140,7 @@ export class JiraTrackerRecords {
       state: JiraTrackerRecords.state(issue),
       statusName: issue.fields.status.name,
       stage: JiraTrackerRecords.stage(issue),
+      statusCategory: issue.fields.status.statusCategory.key,
       priority: JiraTrackerRecords.priority(issue),
       dueDate: issue.fields.dueDate,
       scopeKey: JiraTrackerRecords.scopeKey(props),

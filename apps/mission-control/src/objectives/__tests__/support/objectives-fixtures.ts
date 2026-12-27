@@ -81,6 +81,7 @@ export class ObjectivesFixtures {
       scopeKey: null,
       labels: [],
       projectStatus: null,
+      statusCategory: null,
       ...props,
     };
   }
@@ -101,6 +102,7 @@ export class ObjectivesFixtures {
       scopeKey: null,
       labels: [],
       projectStatus: null,
+      statusCategory: null,
       initiativeIds: ['PVT_launch'],
       ...props,
     };
@@ -124,6 +126,7 @@ export class ObjectivesFixtures {
       scopeKey: null,
       labels: [],
       projectStatus: null,
+      statusCategory: null,
       ...props,
     };
   }

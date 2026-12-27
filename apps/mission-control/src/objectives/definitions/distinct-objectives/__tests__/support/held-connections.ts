@@ -43,6 +43,7 @@ export class HeldConnections {
           scopeKey: null,
           statusLabels: null,
           projectStatus: null,
+          statusCategory: null,
         })),
         activity: epics.map((epicNodeId) => ({
           ticketNodeId: `ticket-of-${epicNodeId}`,

@@ -1,6 +1,7 @@
 import {
   objectiveEngineerSchema,
   prioritySchema,
+  statusCategorySchema,
   ticketActivityKindSchema,
   workItemStageSchema,
   workItemStateSchema,
@@ -23,6 +24,11 @@ const trackedRecordSchema = z.object({
     .min(1)
     .describe('The tracker’s own name for the status, as it last read.'),
   stage: workItemStageSchema,
+  statusCategory: statusCategorySchema
+    .nullable()
+    .describe(
+      'The category the tracker puts the status in. Null when the tracker has none, or no read has stored it yet.',
+    ),
   priority: prioritySchema.nullable(),
   lastActivityAt: timestampSchema,
   scopeKey: z

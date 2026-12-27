@@ -98,6 +98,7 @@ class SettingsUnderTest {
             scopeKey: null,
             statusLabels: null,
             projectStatus: null,
+            statusCategory: null,
           },
         ],
       },

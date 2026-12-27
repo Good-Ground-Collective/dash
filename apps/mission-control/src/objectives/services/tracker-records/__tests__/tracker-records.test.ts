@@ -157,11 +157,12 @@ describe('TrackerRecords ticket due date and priority value', () => {
 });
 
 describe('TrackerRecords mapping inputs', () => {
-  it('stores a record’s scope, label names and raw Project Status', () => {
+  it('stores a record’s scope, label names, raw Project Status and status category', () => {
     const inputs = {
       scopeKey: 'github:other-org',
       labels: ['status:in-review', 'Bug'],
       projectStatus: 'Ready for QA',
+      statusCategory: 'indeterminate' as const,
     };
     const { epic, initiative, ticket } = ObjectivesFixtures;
 
@@ -182,6 +183,7 @@ describe('TrackerRecords mapping inputs', () => {
         scopeKey: 'github:other-org',
         statusLabels: ['status:in-review', 'Bug'],
         projectStatus: 'Ready for QA',
+        statusCategory: 'indeterminate',
       });
     }
   });
