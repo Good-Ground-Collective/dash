@@ -6,8 +6,9 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
 });
 afterEach(() => {
@@ -80,6 +81,8 @@ describe('TaskAssignment agent', () => {
     expect(agentMessage.schemaVersion).toBe('1.4');
     expect(agentMessage.payload.agentId).toBe(agentId);
     expect(ownMessage.payload.agentId).toBeUndefined();
+    expect(agentMessage.payload.work).toBe('agent');
+    expect(ownMessage.payload.work).toBe('personal');
   });
 });
 

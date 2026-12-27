@@ -47,6 +47,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
   });
   beforeEach(async () => {
     await store?.reset();
+    await store?.claudeTokens.holdOwnTokens();
   });
   afterAll(async () => {
     await store?.close();

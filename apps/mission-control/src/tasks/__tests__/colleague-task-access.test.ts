@@ -6,6 +6,7 @@ import { Colleague } from '#src/tasks/__tests__/support/people/colleague.ts';
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-people.ts';
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 
 /** What a start answers when the workspace already runs a mission on the objective. */
@@ -90,7 +91,10 @@ describe('a colleague continuing Ada’s research', () => {
 
     const retried = await colleague.post(`/api/tasks/${taskId}/retry`);
     const retry = await colleague.latestOf(threadId);
-    await harness.finishTask({ taskId: retry?.id ?? '', benchId: deskId });
+    await TaskQueueing.finished(harness.world, {
+      taskId: retry?.id ?? '',
+      benchId: deskId,
+    });
     const followed = await colleague.post(
       `/api/tasks/threads/${threadId}/follow-ups`,
       { question: 'And then?', benchId: deskId },

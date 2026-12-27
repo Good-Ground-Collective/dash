@@ -17,12 +17,16 @@ import {
 } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import {
   type ClaudeTokenSelection,
-  LentClaudeTokenSelection,
+  RankedClaudeTokenSelection,
 } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import {
   type LentClaudeTokenRepository,
   DrizzleLentClaudeTokenRepository,
 } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
+import {
+  type OwnedClaudeTokenRepository,
+  DrizzleOwnedClaudeTokenRepository,
+} from '#src/agent-profiles/repositories/owned-claude-tokens/owned-claude-token-repository.ts';
 import {
   type AgentGithubAppRepository,
   DrizzleAgentGithubAppRepository,
@@ -89,6 +93,7 @@ const agentProfilesModulePropsSchema = z.object({
   tokens: z.custom<ClaudeTokenRepository>(),
   loans: z.custom<ClaudeTokenLoanRepository>(),
   lent: z.custom<LentClaudeTokenRepository>(),
+  owned: z.custom<OwnedClaudeTokenRepository>(),
   claudeTokenCipher: z.custom<TokenCipher>().nullable(),
   githubApps: z.custom<AgentGithubAppRepository>(),
   appKeys: z
@@ -115,7 +120,7 @@ export class AgentProfilesModule implements HttpModule {
   readonly githubGrants: AgentGithubGrants;
   /** Not served over HTTP here: tasks read the agent they run as through this. */
   readonly lookup: AgentProfileLookup;
-  /** Not served over HTTP here: a claim picks its agent's Claude token through this. */
+  /** Not served over HTTP here: a claim picks its run's Claude token through this. */
   readonly tokenSelection: ClaudeTokenSelection;
   /** Not served over HTTP here: runs report on the token they draw on through this. */
   readonly tokenRunReports: ClaudeTokenRunReports;
@@ -153,8 +158,9 @@ export class AgentProfilesModule implements HttpModule {
     const claudeTokenUpdates = new LiveClaudeTokenUpdates({
       liveEvents: props.liveEvents,
     });
-    this.tokenSelection = new LentClaudeTokenSelection({
+    this.tokenSelection = new RankedClaudeTokenSelection({
       lent: props.lent,
+      owned: props.owned,
       vault: claudeTokens,
     });
     this.tokenRunReports = new StoredClaudeTokenRunReports({
@@ -211,6 +217,9 @@ export class AgentProfilesModule implements HttpModule {
         database: props.database,
       }),
       lent: new DrizzleLentClaudeTokenRepository({ database: props.database }),
+      owned: new DrizzleOwnedClaudeTokenRepository({
+        database: props.database,
+      }),
       claudeTokenCipher: props.ciphers.claudeTokens,
       githubApps: new DrizzleAgentGithubAppRepository({
         database: props.database,

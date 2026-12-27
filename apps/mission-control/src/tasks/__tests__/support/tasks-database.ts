@@ -140,6 +140,14 @@ export class TasksDatabase implements TaskWorld {
       );
   }
 
+  /** Marks the bench Personal straight in its row, whatever work is waiting on it. */
+  async markPersonal(benchId: string): Promise<void> {
+    await this.database.orm
+      .update(serviceProfileTable)
+      .set({ personal: true })
+      .where(eq(serviceProfileTable.principalId, benchId));
+  }
+
   async removeBench(benchId: string): Promise<void> {
     await this.database.orm
       .delete(serviceProfileTable)

@@ -6,8 +6,9 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
 });
 afterEach(() => {

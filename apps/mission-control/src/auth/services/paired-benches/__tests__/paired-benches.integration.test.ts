@@ -77,6 +77,23 @@ class TwoWorkspaces {
 }
 
 describe.skipIf(databaseUrl === null)('Pairing across workspaces', () => {
+  it('leaves a Personal bench Personal when its pairer pairs it again', async () => {
+    const world = BenchPairingWorld.required(started);
+    const person = await world.signedInPerson();
+    await world.pairBench({ person, benchId: 'mac-studio' });
+    await world.database.orm.execute(
+      sql`update service_profile set personal = true where bench_id = 'mac-studio'`,
+    );
+
+    const again = await world.pairBench({ person, benchId: 'mac-studio' });
+
+    const stored = await world.database.orm.execute(
+      sql`select personal from service_profile where bench_id = 'mac-studio'`,
+    );
+    expect(again.paired.rotated).toBe(true);
+    expect(stored.rows).toEqual([{ personal: true }]);
+  });
+
   it('lets two workspaces each hold a bench with one id, leaving the first key working', async () => {
     const { world, person, otherWorkspaceId } = await TwoWorkspaces.start();
     const first = await world.pairBench({ person, benchId: 'mac-studio' });

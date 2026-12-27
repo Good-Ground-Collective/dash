@@ -33,15 +33,28 @@ describe('DefaultStageMapping', () => {
   });
 });
 
-describe('DefaultStageMapping review names', () => {
+describe('DefaultStageMapping verification names', () => {
   it.each([
-    'In Review',
-    'Code review',
+    'QA',
+    'In QA',
+    'Ready for qa',
+    'QA review',
     'Verification',
     'Verified in staging',
-    'QA',
-    'Ready for qa',
+    'Testing',
+    'Ready for release',
   ])(
+    'maps %s to Verification while the tracker still counts it as open work',
+    (name) => {
+      for (const category of ['new', 'indeterminate', null] as const) {
+        expect(mapping.stageOf({ name, category })).toBe('verification');
+      }
+    },
+  );
+});
+
+describe('DefaultStageMapping review names', () => {
+  it.each(['In Review', 'Code review'])(
     'maps %s to Review while the tracker still counts it as open work',
     (name) => {
       for (const category of ['new', 'indeterminate', null] as const) {
@@ -50,11 +63,12 @@ describe('DefaultStageMapping review names', () => {
     },
   );
 
-  it('does not take “qa” inside another word for Review', () => {
-    expect(mapping.stageOf({ name: 'Squad triage', category: 'new' })).toBe(
-      'todo',
-    );
-  });
+  it.each(['Squad triage', 'Contest', 'Attestation'])(
+    'does not take the letters inside “%s” for Verification',
+    (name) => {
+      expect(mapping.stageOf({ name, category: 'new' })).toBe('todo');
+    },
+  );
 
   it('leaves a status the tracker counts as finished Done even when its name says review', () => {
     expect(mapping.stageOf({ name: 'QA passed', category: 'done' })).toBe(
@@ -75,6 +89,7 @@ describe('DefaultStageMapping review names', () => {
     ['Not started', 'todo'],
     ['Inactive', 'todo'],
     ['In review', 'review'],
+    ['Ready for QA', 'verification'],
     ['Done', 'done'],
     ['Closed', 'done'],
   ] as const)(

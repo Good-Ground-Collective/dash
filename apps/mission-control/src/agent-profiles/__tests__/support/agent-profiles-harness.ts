@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
 import { InMemoryClaudeTokenLoans } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-token-loans.ts';
+import { InMemoryOwnedClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-owned-claude-tokens.ts';
 import { InMemoryLentClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-tokens.ts';
 import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import { InMemoryAgentGithubApps } from '#src/agent-profiles/__tests__/support/in-memory-agent-github-apps.ts';
@@ -250,6 +251,7 @@ export class AgentProfilesHarness {
     return {
       loans: new InMemoryClaudeTokenLoans(stores),
       lent: new InMemoryLentClaudeTokens(stores),
+      owned: new InMemoryOwnedClaudeTokens(stores),
     };
   }
 }

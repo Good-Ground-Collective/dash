@@ -148,6 +148,13 @@ export class TaskServicesWorld {
     });
   }
 
+  /** Has every bench report personal work and gives Ada and Grace a token of their own, so their tasks with no agent can be claimed. */
+  async allowPersonalWork(): Promise<void> {
+    const { deskBench, spareBench, graceBench } = taskIds;
+    this.capableBenches.allowPersonal(deskBench, spareBench, graceBench);
+    await this.world.claudeTokens.holdOwnTokens();
+  }
+
   /** Fakes `Date` from `taskEpoch`; the test restores it with `vi.useRealTimers()` in an `afterEach`. */
   startClock(): void {
     vi.useFakeTimers({ toFake: ['Date'] });

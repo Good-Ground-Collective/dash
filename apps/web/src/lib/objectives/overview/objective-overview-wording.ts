@@ -22,6 +22,7 @@ const stageTones = {
   todo: 'muted',
   doing: 'muted',
   review: 'warn',
+  verification: 'ok',
   done: 'ok',
   wont_do: 'muted',
 } satisfies Record<WorkItemStage, AgentTone>;

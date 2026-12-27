@@ -4,8 +4,9 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 
 let services: TaskServicesWorld;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
 });
 afterEach(() => {

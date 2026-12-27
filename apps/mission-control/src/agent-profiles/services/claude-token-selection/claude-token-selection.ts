@@ -1,20 +1,25 @@
 import { z } from 'zod';
 
 import type { ClaudeTokenStanding } from '#src/agent-profiles/contracts/claude-token-standing.ts';
-import { ClaudeTokenRanking } from '#src/agent-profiles/definitions/claude-token-ranking/claude-token-ranking.ts';
+import {
+  type ClaudeTokenCandidate,
+  ClaudeTokenRanking,
+} from '#src/agent-profiles/definitions/claude-token-ranking/claude-token-ranking.ts';
+import type { LentClaudeTokenRepository } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
 import type {
-  LentClaudeToken,
-  LentClaudeTokenRepository,
-} from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
+  OwnedClaudeToken,
+  OwnedClaudeTokenRepository,
+} from '#src/agent-profiles/repositories/owned-claude-tokens/owned-claude-token-repository.ts';
 import type { Transaction } from '#src/platform/services/database/database.ts';
 import type { ClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 
-const lentClaudeTokenSelectionPropsSchema = z.object({
+const rankedClaudeTokenSelectionPropsSchema = z.object({
   lent: z.custom<LentClaudeTokenRepository>(),
+  owned: z.custom<OwnedClaudeTokenRepository>(),
   vault: z.custom<Pick<ClaudeTokenVault, 'canOpen'>>(),
 });
 
-/** The Claude token an agent's run draws on. A run may use only tokens of the person who started it, `starterUserId`, so nobody's run spends a colleague's. Such a token is usable while it is lent to the agent by a starter who is still in the agent's workspace, is not broken and still opens, except that a pinned one is not while it is rejected. */
+/** The Claude token a run draws on. A run may use only tokens of the person who started it, `starterUserId`, so nobody's run spends a colleague's. The run of a task with no agent draws on any of the starter's own tokens while they are still a member of the task's workspace, it is not broken and it still opens; loans play no part (`chooseOwn` and `ownUsable`). For an agent's run, a token is usable while it is lent to the agent by a starter who is still in the agent's workspace, is not broken and still opens, except that a pinned one is not while it is rejected. */
 export interface ClaudeTokenSelection {
   /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. `preferredTokenId` wins while it is usable; a rejected one is not. */
   choose(props: {
@@ -24,6 +29,19 @@ export interface ClaudeTokenSelection {
     preferredTokenId?: string | null;
     now: Date;
   }): Promise<string | null>;
+  /** Picks the starter's own token for a task with no agent in `workspaceId`, the one with the most headroom, then the one used longest ago, and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when the starter has none that is usable or has left the workspace. A rejected token has no headroom but is still picked when no other is left. */
+  chooseOwn(props: {
+    transaction: Transaction;
+    starterUserId: string;
+    workspaceId: string;
+    now: Date;
+  }): Promise<string | null>;
+  /** Those of the starters `chooseOwn` would pick a token for in the workspace at `now`, noting no use. */
+  ownUsable(props: {
+    starterUserIds: readonly string[];
+    workspaceId: string;
+    now: Date;
+  }): Promise<ReadonlySet<string>>;
   /** Whether the token is the starter's and on loan to the agent, usable or not. */
   isLent(props: {
     agentProfileId: string;
@@ -49,13 +67,15 @@ export interface ClaudeTokenSelection {
   }): Promise<ClaudeTokenStanding | null>;
 }
 
-export class LentClaudeTokenSelection implements ClaudeTokenSelection {
+export class RankedClaudeTokenSelection implements ClaudeTokenSelection {
   private readonly lent: LentClaudeTokenRepository;
+  private readonly owned: OwnedClaudeTokenRepository;
   private readonly vault: Pick<ClaudeTokenVault, 'canOpen'>;
 
-  constructor(props: z.input<typeof lentClaudeTokenSelectionPropsSchema>) {
-    const parsed = lentClaudeTokenSelectionPropsSchema.parse(props);
+  constructor(props: z.input<typeof rankedClaudeTokenSelectionPropsSchema>) {
+    const parsed = rankedClaudeTokenSelectionPropsSchema.parse(props);
     this.lent = parsed.lent;
+    this.owned = parsed.owned;
     this.vault = parsed.vault;
   }
 
@@ -79,12 +99,55 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
     if (picked === null) {
       return null;
     }
-    await this.lent.markUsed({
+    await this.owned.markUsed({
       transaction: props.transaction,
       claudeTokenId: picked.id,
       at: props.now,
     });
     return picked.id;
+  }
+
+  async chooseOwn(props: {
+    transaction: Transaction;
+    starterUserId: string;
+    workspaceId: string;
+    now: Date;
+  }): Promise<string | null> {
+    const own = await this.owned.holdOwnedBy({
+      transaction: props.transaction,
+      ownerUserId: props.starterUserId,
+      workspaceId: props.workspaceId,
+    });
+    const picked = this.pickOwn(own, props.now);
+    if (picked === null) {
+      return null;
+    }
+    await this.owned.markUsed({
+      transaction: props.transaction,
+      claudeTokenId: picked.id,
+      at: props.now,
+    });
+    return picked.id;
+  }
+
+  async ownUsable(props: {
+    starterUserIds: readonly string[];
+    workspaceId: string;
+    now: Date;
+  }): Promise<ReadonlySet<string>> {
+    const own = await this.owned.listOwnedBy({
+      ownerUserIds: props.starterUserIds,
+      workspaceId: props.workspaceId,
+    });
+    return new Set(
+      props.starterUserIds.filter(
+        (starterUserId) =>
+          this.pickOwn(
+            own.filter((token) => token.ownerUserId === starterUserId),
+            props.now,
+          ) !== null,
+      ),
+    );
   }
 
   async isLent(props: {
@@ -147,12 +210,22 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
         };
   }
 
-  private pick(
-    lent: readonly LentClaudeToken[],
+  private pickOwn(
+    own: readonly OwnedClaudeToken[],
     now: Date,
-  ): LentClaudeToken | null {
+  ): ClaudeTokenCandidate | null {
+    return this.pick(
+      own.map((token) => ({ ...token, pinned: false })),
+      now,
+    );
+  }
+
+  private pick<Token extends ClaudeTokenCandidate & { sealedToken: string }>(
+    tokens: readonly Token[],
+    now: Date,
+  ): Token | null {
     return ClaudeTokenRanking.pick(
-      lent.filter((token) => this.vault.canOpen(token)),
+      tokens.filter((token) => this.vault.canOpen(token)),
       now,
     );
   }

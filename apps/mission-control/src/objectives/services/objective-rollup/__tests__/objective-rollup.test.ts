@@ -199,6 +199,13 @@ describe('ObjectiveRollup next ticket and latest update', () => {
     ).toEqual({ source: 'tracker', done: 1, review: 1, doing: 0, total: 2 });
   });
 
+  it('counts a Verification ticket as done while keeping it open', () => {
+    const epic = Rolled.epicWithStages({ T2: 'verification' });
+
+    expect(epic?.progress).toMatchObject({ done: 2, total: 3 });
+    expect(epic?.tasks.items.map(({ id }) => id)).toEqual(['T2', 'T3', 'T1']);
+  });
+
   it('takes the newest activity across the epic’s tickets', () => {
     expect(Rolled.epic('E1')?.latestUpdate).toEqual({
       kind: 'commented',

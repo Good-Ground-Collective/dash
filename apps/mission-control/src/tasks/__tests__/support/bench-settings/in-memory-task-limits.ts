@@ -23,6 +23,17 @@ export class InMemoryTaskLimits implements TaskLimitRepository {
     this.benchSettings = parsed.benchSettings;
   }
 
+  async lapsed(now: Date): Promise<Task[]> {
+    return this.oldestFirst('leaseExpiresAt')
+      .filter(
+        (task) =>
+          TaskLeases.isHeld(task) &&
+          task.leaseExpiresAt !== null &&
+          task.leaseExpiresAt < now,
+      )
+      .map((task) => structuredClone(task));
+  }
+
   async overTime(now: Date): Promise<Task[]> {
     const over: Task[] = [];
     for (const task of this.oldestFirst('startedAt')) {
@@ -61,7 +72,9 @@ export class InMemoryTaskLimits implements TaskLimitRepository {
     return silent;
   }
 
-  private oldestFirst(orderBy: 'startedAt' | 'lastProgressAt'): Task[] {
+  private oldestFirst(
+    orderBy: 'startedAt' | 'lastProgressAt' | 'leaseExpiresAt',
+  ): Task[] {
     const time = (task: Task): number => task[orderBy]?.getTime() ?? 0;
     return [...this.stored.values()].sort((a, b) => time(a) - time(b));
   }

@@ -103,7 +103,7 @@ export const taskViewSchema = z.object({
     .enum(['claude_token'])
     .nullable()
     .describe(
-      'What a queued task waits for besides its bench: `claude_token` when its agent has no usable Claude token, else `null`.',
+      'What a queued task waits for besides its bench: `claude_token` when the person who started it has no usable Claude token, lent to its agent or, for a task with no agent, their own, else `null`.',
     ),
   kind: z.string(),
   question: z.string(),
@@ -220,14 +220,20 @@ export const taskBenchSchema = z.object({
   online: z
     .boolean()
     .describe('Whether Mission Control heard from the bench recently.'),
-  allowed: z.boolean().describe('Whether the bench holds `bench:tasks`.'),
+  allowed: z
+    .boolean()
+    .describe(
+      'Whether the person may queue work to the bench: it holds `bench:tasks`, and is not someone else’s Personal bench.',
+    ),
   ready: z
     .boolean()
     .describe("Whether the bench's daemon says it can run tasks."),
   reason: z
     .string()
     .nullable()
-    .describe('Why the bench cannot run tasks, when it cannot.'),
+    .describe(
+      'Why the bench cannot run the person’s tasks, when it cannot. A colleague’s Personal bench says so here, whatever its daemon reports.',
+    ),
   chat: z
     .boolean()
     .describe(

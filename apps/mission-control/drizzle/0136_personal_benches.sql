@@ -1,0 +1,1 @@
+ALTER TABLE "service_profile" ADD COLUMN "personal" boolean DEFAULT false NOT NULL;

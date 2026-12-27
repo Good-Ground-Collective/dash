@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { PersonalBench } from '#src/benches/definitions/personal-bench/personal-bench.ts';
 import { benchInfoPayloadSchema } from '#src/benches/contracts/bench-report.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { BenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
@@ -21,6 +22,7 @@ const ownerTaskBenchPickerPropsSchema = z.object({
 const onlineFloorMilliseconds = 5 * 60 * 1000;
 const intervalMultiple = 2.5;
 const unreadyReason = "This bench's daemon does not run tasks yet";
+export const personalBenchReason = 'Personal to the person who paired it';
 
 export interface TaskBenchPicker {
   /** The benches of the workspace, whoever paired them, and whether each can take a task now. */
@@ -74,6 +76,7 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
         const { capacity, used } = await this.slots.of(bench.id);
         return this.view({
           bench,
+          viewerId: props.userId,
           slots: { capacity, used },
           state,
           samplingIntervalSeconds:
@@ -88,6 +91,7 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
 
   private view(props: {
     bench: ServicePrincipal;
+    viewerId: string;
     slots: TaskBenchView['slots'];
     state: BenchState | null;
     samplingIntervalSeconds: number | null;
@@ -97,14 +101,19 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
       .pick({ tasks: true })
       .safeParse(props.state?.info ?? {});
     const reported = info.success ? info.data.tasks : undefined;
+    const reportedReason =
+      reported === undefined ? unreadyReason : (reported.reason ?? null);
+    const refused = PersonalBench.refuses({
+      bench: props.bench,
+      workOwnerId: props.viewerId,
+    });
     return {
       benchId: props.bench.id,
       name: props.bench.name,
       online: OwnerTaskBenchPicker.online(props),
-      allowed: props.bench.scopes.includes('bench:tasks'),
+      allowed: !refused && props.bench.scopes.includes('bench:tasks'),
       ready: reported?.ready ?? false,
-      reason:
-        reported === undefined ? unreadyReason : (reported.reason ?? null),
+      reason: refused ? personalBenchReason : reportedReason,
       chat: reported?.chat === true,
       slots: props.slots,
     };

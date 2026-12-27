@@ -56,6 +56,7 @@ class OwnedBenchPrincipals implements Pick<ServicePrincipalRepository, 'find'> {
           hue: 'blue' as const,
           scopes: [],
           createdAt: new Date().toISOString(),
+          personal: false,
         }
       : null;
   }

@@ -55,11 +55,6 @@ export interface LentClaudeTokenRepository {
     agentProfileId: string;
     lenderUserId: string;
   }): Promise<LentClaudeToken[]>;
-  markUsed(props: {
-    transaction: Transaction;
-    claudeTokenId: string;
-    at: Date;
-  }): Promise<void>;
   /** The tokens `lenderUserId` lent to any of the profiles in a workspace they are still in. Takes no row locks, unlike `holdLentTo`. */
   listLentTo(props: {
     agentProfileIds: readonly string[];
@@ -102,17 +97,6 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
       )
       .orderBy(asc(claudeTokenTable.id))
       .for('no key update', { of: claudeTokenTable });
-  }
-
-  async markUsed(props: {
-    transaction: Transaction;
-    claudeTokenId: string;
-    at: Date;
-  }): Promise<void> {
-    await props.transaction
-      .update(claudeTokenTable)
-      .set({ lastUsedAt: props.at })
-      .where(eq(claudeTokenTable.id, props.claudeTokenId));
   }
 
   async listLentTo(props: {

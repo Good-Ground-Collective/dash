@@ -81,6 +81,13 @@ export class AgentCases {
         }),
       },
       {
+        route: 'PUT /api/benches/:benchId/personal',
+        call: (t) => ({
+          url: `${AgentCases.bench(t.marker)}/personal`,
+          payload: { personal: false },
+        }),
+      },
+      {
         route: 'POST /api/benches/:benchId/harness-updates',
         arrange: (stage) => AgentArrangements.updatableHarness(stage),
         call: (t) => ({

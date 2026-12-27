@@ -6,8 +6,9 @@ export interface StubOverlay {
   dueDate: string | null;
 }
 
-/** The five Dash stages of a status. */
-export type StubStage = 'todo' | 'doing' | 'review' | 'done' | 'wont_do';
+/** The six Dash stages of a status. */
+export type StubStage =
+  'todo' | 'doing' | 'review' | 'verification' | 'done' | 'wont_do';
 
 /** A task of an epic, in the epic's order. */
 export interface StubTask {

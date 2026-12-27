@@ -28,7 +28,8 @@ type Objective = InitiativeObjective | EpicObjective;
 /** How many tickets a work group lists before the rest collapse behind “Show N more”. */
 export const groupPreviewSize = 5;
 
-export type WorkGroupKey = 'review' | 'doing' | 'todo' | 'done';
+export type WorkGroupKey =
+  'review' | 'verification' | 'doing' | 'todo' | 'done';
 
 export type ProgressStage = 'done' | 'review' | 'doing' | 'open';
 
@@ -75,6 +76,7 @@ export interface WorkGroup {
 
 const groupTitles = {
   review: 'In review',
+  verification: 'In verification',
   doing: 'In progress',
   todo: 'To do',
   done: 'Done',
@@ -82,13 +84,20 @@ const groupTitles = {
 
 const groupOfStage = {
   review: 'review',
+  verification: 'verification',
   doing: 'doing',
   todo: 'todo',
   done: 'done',
   wont_do: 'done',
 } satisfies Record<WorkItemStage, WorkGroupKey>;
 
-const groupOrder: WorkGroupKey[] = ['review', 'doing', 'todo', 'done'];
+const groupOrder: WorkGroupKey[] = [
+  'review',
+  'verification',
+  'doing',
+  'todo',
+  'done',
+];
 
 const progressOrder: ProgressStage[] = ['done', 'review', 'doing', 'open'];
 

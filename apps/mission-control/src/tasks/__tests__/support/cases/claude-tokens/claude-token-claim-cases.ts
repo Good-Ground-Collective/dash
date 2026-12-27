@@ -12,7 +12,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const { grace, deskBench, graceBench } = taskIds;
 
-/** The Claude token a claim gives an agent task. */
+/** The Claude token a claim gives an agent task. Those of tasks with no agent are in `PersonalTokenClaimCases`. */
 export class ClaudeTokenClaimCases {
   static define(world: () => TaskWorld): void {
     ClaudeTokenClaimCases.recordsTheChoice(world);
@@ -20,7 +20,6 @@ export class ClaudeTokenClaimCases {
     ClaudeTokenClaimCases.waitsForAToken(world);
     ClaudeTokenClaimCases.waitsOutARejectedPin(world);
     ClaudeTokenClaimCases.boundsARejectionWithNoReset(world);
-    ClaudeTokenClaimCases.leavesOtherTasksAlone(world);
     ClaudeTokenClaimCases.choosesAgainOnResume(world);
   }
 
@@ -184,19 +183,6 @@ export class ClaudeTokenClaimCases {
       expect(lapsed).toMatchObject({
         kind: 'claimed',
         task: { claudeTokenId: pinned },
-      });
-    });
-  }
-
-  private static leavesOtherTasksAlone(world: () => TaskWorld): void {
-    it('claims a task with no agent without a token', async () => {
-      const task = await TaskQueueing.queue(world());
-
-      const result = await ClaudeTokenClaimCases.claim(world(), task, 5);
-
-      expect(result).toMatchObject({
-        kind: 'claimed',
-        task: { claudeTokenId: null },
       });
     });
   }
