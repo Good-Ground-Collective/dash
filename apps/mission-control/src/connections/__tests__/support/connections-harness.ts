@@ -116,6 +116,12 @@ const homeWorkspaces = new Map([
   [graceId, graceWorkspaceId],
 ]);
 
+interface ConnectionsHarnessOptions {
+  offerFlow?: boolean;
+  logLevel?: 'info' | 'silent';
+  listeners?: readonly ConnectListener[];
+}
+
 /**
  * The connections module over in-memory storage and a fake provider. A `session=<user id>`
  * cookie signs that person in, acting in the workspace a `workspace=<id>` cookie names, else
@@ -170,13 +176,7 @@ export class ConnectionsHarness {
 
   private readonly logLevel: 'info' | 'silent';
 
-  constructor(
-    props: {
-      offerFlow?: boolean;
-      logLevel?: 'info' | 'silent';
-      listeners?: readonly ConnectListener[];
-    } = {},
-  ) {
+  constructor(props: ConnectionsHarnessOptions = {}) {
     this.logLevel = props.logLevel ?? 'silent';
     for (const [userId, workspaceId] of homeWorkspaces) {
       this.join({ userId, workspaceId, role: 'owner' });
