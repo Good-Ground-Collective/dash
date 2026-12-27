@@ -1,11 +1,12 @@
 import type { TrackerSnapshot } from '#src/contracts/task-tracker-records.ts';
 
 /**
- * The fields a space's tickets take priority and due date from. An absent one is the tracker's own.
+ * The fields a space's tickets take priority and due date from. An absent one is the tracker's
+ * own, and a null due date field reads no due date.
  */
 export interface TicketFieldIds {
   priorityFieldId?: string | undefined;
-  dueDateFieldId?: string | undefined;
+  dueDateFieldId?: string | null | undefined;
 }
 
 /** The mapped fields of each space, by space key. A space that isn't listed has none mapped. */

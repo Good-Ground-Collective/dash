@@ -87,3 +87,22 @@ describe('TrackedTrackerMappingSettings', () => {
     await expect(change).rejects.toThrow(TrackerMappingNotFoundError);
   });
 });
+
+describe('TrackedTrackerMappingSettings turning due dates off', () => {
+  it.each([
+    { scope: 'a Jira space', id: () => seeded.spaceId, held: 'none' },
+    { scope: 'an organization', id: () => seeded.acmeId, held: undefined },
+  ])('holds $held for $scope', async ({ id, held }) => {
+    await settings.setDueDateField({
+      workspaceId: foundingWorkspaceId,
+      mappingId: id(),
+      field: null,
+    });
+
+    const mappings = await seeded.harness.trackerMappings.fieldMappings({
+      workspaceId: foundingWorkspaceId,
+    });
+    const mapping = mappings.find((candidate) => candidate.id === id());
+    expect(mapping?.dueDateField?.id).toBe(held);
+  });
+});

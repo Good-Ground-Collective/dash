@@ -1,11 +1,18 @@
 import type { MappableField } from '@dash/integrations-core';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
   FieldMappingRateLimitedError,
   FieldMappingScopeNotFoundError,
 } from '#src/objectives/errors.ts';
+import {
+  ConnectedFieldMapping,
+  dueDate,
+  jiraSiteId,
+} from '#src/objectives/services/field-mapping-fields/__tests__/support/connected-field-mapping.ts';
 import { ConnectedTrackerFieldLister } from '#src/objectives/services/tracker-mapping-reader/tracker-field-lister.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const severity: MappableField = {
   id: 'Severity',
@@ -15,7 +22,6 @@ const severity: MappableField = {
 };
 
 const asked = {
-  userId: 'u1',
   workspaceId: 'w1',
   scope: { provider: 'github', key: 'github:acme', login: 'acme' },
   connectionIds: ['first', 'second'],
@@ -70,5 +76,52 @@ describe('ConnectedTrackerFieldLister', () => {
     });
 
     await expect(lister.of(asked)).rejects.toThrow('broken');
+  });
+});
+
+describe('ConnectedTrackerFieldLister with stored credentials', () => {
+  const space = {
+    provider: 'jira',
+    key: 'jira:example.atlassian.net/NBND',
+    spaceKey: 'NBND',
+    site: 'example.atlassian.net',
+  } as const;
+
+  async function listedIn(workspaceId: string) {
+    const connected = new ConnectedFieldMapping();
+    const lister = new ConnectedTrackerFieldLister({
+      fields: await connected.trackedFields(),
+    });
+    const github = await lister.of({
+      workspaceId,
+      scope: asked.scope,
+      connectionIds: [connected.connectionId],
+    });
+    const jira = await lister.of({
+      workspaceId,
+      scope: space,
+      connectionIds: [jiraSiteId],
+    });
+    return { connected, github, jira };
+  }
+
+  it('lists for any member, whoever added the connection', async () => {
+    const { github, jira } = await listedIn(foundingWorkspaceId);
+
+    expect(github.fields.map(({ name }) => name)).toEqual([
+      'Priority',
+      'Ship date',
+    ]);
+    expect(jira).toEqual({ fields: [dueDate], fieldsError: null });
+  });
+
+  it('never uses a connection of another workspace', async () => {
+    const { connected, github, jira } = await listedIn(randomUUID());
+
+    expect([github, jira]).toEqual([
+      { fields: [], fieldsError: null },
+      { fields: [], fieldsError: null },
+    ]);
+    expect([connected.projectQueries, connected.siteQueries]).toEqual([[], []]);
   });
 });

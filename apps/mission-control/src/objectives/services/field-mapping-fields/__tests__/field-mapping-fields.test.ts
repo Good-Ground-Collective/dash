@@ -9,10 +9,6 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  graceId,
-  linusId,
-} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import {
   ConnectedFieldMapping,
   dueDate,
 } from '#src/objectives/services/field-mapping-fields/__tests__/support/connected-field-mapping.ts';
@@ -52,18 +48,18 @@ describe('TrackedFieldMappingFields', () => {
     expect(connected.siteQueries).toMatchObject([{ spaceKey: 'NBND' }]);
   });
 
-  it.each([graceId, linusId])(
-    'finds no Jira site for %s, who did not add it, without asking Atlassian',
-    async (userId) => {
-      await expect(
-        connected.list(connected.jiraScope('NBND', userId)),
-      ).rejects.toMatchObject({ code: 'FIELD_MAPPING_CONNECTION_NOT_FOUND' });
-      expect(connected.siteQueries).toEqual([]);
-    },
-  );
+  it('never opens a Jira site of another workspace', async () => {
+    await expect(
+      connected.list({
+        ...connected.jiraScope('NBND'),
+        workspaceId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: 'FIELD_MAPPING_CONNECTION_NOT_FOUND' });
+    expect(connected.siteQueries).toEqual([]);
+  });
 
   it('finds no installation from another workspace', async () => {
-    const scope = await connected.githubScope('acme', graceId);
+    const scope = await connected.githubScope('acme');
 
     await expect(
       connected.list({ ...scope, workspaceId: randomUUID() }),

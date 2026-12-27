@@ -10,6 +10,7 @@ import {
   trackerMappingStages,
   type TrackerStageValues,
 } from '#src/objectives/contracts/tracker-mappings/tracker-mappings.ts';
+import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import {
   type TrackerScope,
   TrackerScopes,
@@ -28,7 +29,6 @@ export interface TrackerMappingReader {
   list(props: { workspaceId: string }): Promise<TrackerMappingSummaryView[]>;
   /** A mapping of another workspace throws `TrackerMappingNotFoundError`. */
   read(props: {
-    userId: string;
     workspaceId: string;
     mappingId: string;
   }): Promise<TrackerMappingView>;
@@ -79,7 +79,6 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
   }
 
   async read(props: {
-    userId: string;
     workspaceId: string;
     mappingId: string;
   }): Promise<TrackerMappingView> {
@@ -91,7 +90,6 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
       await this.props.catalog.describe({ workspaceId, scopes: [scope] })
     ).get(scope.key);
     const options = await this.props.fieldLister.of({
-      userId: props.userId,
       workspaceId,
       scope,
       connectionIds: covered?.connectionIds ?? [],
@@ -105,7 +103,7 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
       stages: StoredTrackerMappingReader.stages(mapping, rows),
       values: StoredTrackerMappingReader.statusValues(rows, seen),
       priority: StoredTrackerMappingReader.priority(mapping, seen),
-      dueDateField: mapping.dueDateField,
+      dueDateField: StoredTrackerMappingReader.dueDate(mapping),
       ...options,
     };
   }
@@ -121,6 +119,22 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
       throw new TrackerMappingNotFoundError({ mappingId: props.mappingId });
     }
     return { mapping, scope };
+  }
+
+  /** A space that chose nothing reads Jira’s own Due date, and one that chose none reads none. */
+  private static dueDate(
+    mapping: TrackerFieldMapping,
+  ): TrackerMappingView['dueDateField'] {
+    const { provider, dueDateField } = mapping;
+    if (dueDateField?.id === FieldMappingScopes.NO_DUE_DATE.id) {
+      return null;
+    }
+    return (
+      dueDateField ??
+      (FieldMappingScopes.isJiraSpace(provider)
+        ? FieldMappingScopes.JIRA_DUE_DATE_FIELD
+        : null)
+    );
   }
 
   private static named(

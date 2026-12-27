@@ -23,7 +23,6 @@ export interface TrackerFieldOptions {
 /** The fields a scope's priority and due date can be mapped to. */
 export interface TrackerFieldLister {
   of(props: {
-    userId: string;
     workspaceId: string;
     scope: TrackerScope;
     connectionIds: readonly string[];
@@ -50,9 +49,9 @@ const connectedTrackerFieldListerPropsSchema = z.object({
 });
 
 /**
- * Asks the tracker through the first of the scope's connections that can list its fields. A
- * Jira site lists them only for the person who added it, whose token it would use. A tracker
- * that fails is reported beside the mapping, which still shows.
+ * Asks the tracker through the first of the scope's connections that can list its fields, with
+ * the credential stored for that connection, so every member of the workspace sees the same
+ * fields. A tracker that fails is reported beside the mapping, which still shows.
  */
 export class ConnectedTrackerFieldLister implements TrackerFieldLister {
   private readonly fields: FieldMappingFields;
@@ -62,19 +61,17 @@ export class ConnectedTrackerFieldLister implements TrackerFieldLister {
   }
 
   async of(props: {
-    userId: string;
     workspaceId: string;
     scope: TrackerScope;
     connectionIds: readonly string[];
   }): Promise<TrackerFieldOptions> {
-    const { userId, workspaceId, scope } = props;
+    const { workspaceId, scope } = props;
     const scopeNodeId =
       scope.provider === 'github' ? scope.login : scope.spaceKey;
 
     for (const connectionId of props.connectionIds) {
       try {
         const fields = await this.fields.list({
-          userId,
           workspaceId,
           connectionId,
           scopeNodeId,

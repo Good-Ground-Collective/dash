@@ -49,7 +49,7 @@ const jiraTaskTrackerPropsSchema = jiraConnectionPropsSchema.extend({
         z.string(),
         z.object({
           priorityFieldId: z.string().min(1).optional(),
-          dueDateFieldId: z.string().min(1).optional(),
+          dueDateFieldId: z.string().min(1).nullish(),
         }),
       ),
     })

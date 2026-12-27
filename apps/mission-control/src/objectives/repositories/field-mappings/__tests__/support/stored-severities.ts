@@ -9,7 +9,10 @@ import {
   fixedNow,
   ObjectivesFixtures,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import type { StoredFieldMappings } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
+import {
+  nbndKey,
+  type StoredFieldMappings,
+} from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -20,13 +23,6 @@ const storedSeveritiesPropsSchema = z.object({
 const readPropsSchema = z.object({
   held: z.object({ fieldId: z.string(), rawValue: z.string() }).optional(),
 });
-
-export const sevOne = {
-  ...nbnd,
-  setting: 'value' as const,
-  fieldId: jiraSeverity.id,
-  rawValue: 'Sev 1',
-};
 
 /** Stored tickets of the Jira site that hold values of a Severity field. */
 export class StoredSeverities {
@@ -81,16 +77,11 @@ export class StoredSeverities {
   }
 
   /**
-   * Ada maps NBND's priority to `field`, the Severity field unless another is given, and the next
+   * NBND's priority is mapped to `field`, the Severity field unless another is given, and the next
    * read meets the values the tickets hold.
    */
   async choose(field = jiraSeverity): Promise<void> {
-    await this.stored.repository().setChoice({
-      ...nbnd,
-      setting: 'field',
-      kind: 'priority',
-      field,
-    });
+    await this.stored.choose(nbndKey, field);
     await this.see(field.id);
   }
 

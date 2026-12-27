@@ -38,11 +38,10 @@ export class SeverityReads {
       ?.records.tickets.map(({ nodeId, priority }) => [nodeId, priority]);
   }
 
-  /** Ada maps NBND's priority to the Severity field. */
-  static async choose(jira: JiraReconciling): Promise<void> {
-    await jira.fieldMappings.setChoice({
+  /** NBND's priority is mapped to the Severity field. */
+  static choose(jira: JiraReconciling): void {
+    jira.fieldMappings.choose({
       ...nbnd,
-      setting: 'field',
       kind: 'priority',
       field: jiraSeverity,
     });

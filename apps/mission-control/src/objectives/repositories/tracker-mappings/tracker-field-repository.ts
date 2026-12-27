@@ -55,13 +55,6 @@ export interface TrackerFieldRepository {
     values: readonly string[];
     transaction?: Transaction | undefined;
   }): Promise<void>;
-  /** Takes one value out of the row that holds it and places it in `priority`’s, if any. */
-  moveValue(props: {
-    mappingId: string;
-    value: string;
-    priority: Priority | null;
-    transaction?: Transaction | undefined;
-  }): Promise<void>;
 }
 
 /**
@@ -231,32 +224,6 @@ export class DrizzleTrackerFieldRepository implements TrackerFieldRepository {
       }
       throw error;
     }
-  }
-
-  async moveValue(props: {
-    mappingId: string;
-    value: string;
-    priority: Priority | null;
-    transaction?: Transaction | undefined;
-  }): Promise<void> {
-    const { mappingId, value, priority } = props;
-    await (props.transaction ?? this.database.orm).transaction(
-      async (transaction) => {
-        await transaction
-          .delete(trackerMappingPriorityValueTable)
-          .where(
-            and(
-              eq(trackerMappingPriorityValueTable.mappingId, mappingId),
-              eq(trackerMappingPriorityValueTable.value, value),
-            ),
-          );
-        if (priority !== null) {
-          await transaction
-            .insert(trackerMappingPriorityValueTable)
-            .values({ mappingId, priority, value });
-        }
-      },
-    );
   }
 
   /**

@@ -7,6 +7,15 @@ export class FieldMappingScopes {
   /** The id of Jira's system Priority, which a space with no chosen priority field reads. */
   static readonly JIRA_PRIORITY_FIELD_ID = 'priority';
 
+  /** Jira's own Due date, which a space with no chosen due date field reads. */
+  static readonly JIRA_DUE_DATE_FIELD = { id: 'duedate', name: 'Due date' };
+
+  /**
+   * What a Jira space that turned due dates off holds, since choosing nothing there means Jira's
+   * own. A GitHub organization turns them off by holding no field.
+   */
+  static readonly NO_DUE_DATE = { id: 'none', name: 'None' };
+
   /**
    * Matches a GitHub Project's address, capturing its owner's login. Both JavaScript and Postgres
    * run it, so it has no named group.

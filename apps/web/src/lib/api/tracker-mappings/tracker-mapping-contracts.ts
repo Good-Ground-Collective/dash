@@ -8,6 +8,17 @@ export const trackerValueSourceSchema = z.enum([
   'status',
 ]);
 
+export const trackerPrioritySchema = z.enum(['P1', 'P2', 'P3']);
+
+/** A tracker's field as chosen for priority or due date. A GitHub field's id is its name. */
+const chosenFieldSchema = z.object({ id: z.string(), name: z.string() });
+
+/** A field the tracker offers to map, and the values of a choice field. */
+const mappableFieldSchema = chosenFieldSchema.extend({
+  kind: z.enum(['choice', 'date']),
+  options: z.array(z.string()),
+});
+
 const identityFields = {
   id: z.uuid(),
   provider: z.enum(['github', 'jira']),
@@ -35,7 +46,7 @@ export const trackerMappingSummariesSchema = z.object({
   mappings: z.array(trackerMappingSummarySchema),
 });
 
-/** `GET /objectives/mappings/:mappingId`, which changing a stage row answers with too. */
+/** `GET /objectives/mappings/:mappingId`, which every change to the mapping answers with too. */
 export const trackerMappingSchema = z.object({
   ...identityFields,
   stages: z.array(
@@ -58,6 +69,21 @@ export const trackerMappingSchema = z.object({
     .describe(
       'The statuses, labels and Project Status options reads have met.',
     ),
+  priority: z.object({
+    field: chosenFieldSchema.nullable(),
+    rows: z.array(
+      z.object({
+        priority: trackerPrioritySchema,
+        values: z.array(z.string()),
+      }),
+    ),
+    values: z
+      .array(z.object({ value: z.string(), ticketCount: z.number().int() }))
+      .describe('The values of the priority field that reads have met.'),
+  }),
+  dueDateField: chosenFieldSchema.nullable(),
+  fields: z.array(mappableFieldSchema),
+  fieldsError: z.string().nullable(),
 });
 
 export type WorkItemStage = z.infer<typeof workItemStageSchema>;
@@ -67,6 +93,9 @@ export type TrackerMappingSummaries = z.infer<
   typeof trackerMappingSummariesSchema
 >;
 export type TrackerMapping = z.infer<typeof trackerMappingSchema>;
+export type TrackerPriority = z.infer<typeof trackerPrioritySchema>;
+export type ChosenField = z.infer<typeof chosenFieldSchema>;
+export type MappableField = z.infer<typeof mappableFieldSchema>;
 
 /** One stage row's new values, and on GitHub the source it reads them from. */
 export interface TrackerStageChange {
@@ -74,4 +103,17 @@ export interface TrackerStageChange {
   stage: WorkItemStage;
   values: string[];
   source?: TrackerValueSource | undefined;
+}
+
+/** One P row's new values. */
+export interface TrackerPriorityChange {
+  mappingId: string;
+  priority: TrackerPriority;
+  values: string[];
+}
+
+/** The field priority or due date is read from. Null chooses none. */
+export interface TrackerFieldChange {
+  mappingId: string;
+  field: ChosenField | null;
 }

@@ -11,6 +11,12 @@ const changeSchema = z.object({
   source: trackerValueSourceSchema.optional(),
 });
 
+const priorityChangeSchema = z.object({ values: z.array(z.string().min(1)) });
+
+const fieldChangeSchema = z.object({
+  field: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+
 const claimSchema = z.object({
   id: z.uuid(),
   stage: workItemStageSchema,
@@ -21,6 +27,9 @@ const claimSchema = z.object({
 
 const stagePath =
   /^\/objectives\/mappings\/(?<id>[^/]+)\/stages\/(?<stage>[^/]+)$/u;
+
+const fieldPath =
+  /^\/objectives\/mappings\/(?<id>[^/]+)\/(?<kind>priority|due-date)(?:\/(?<priority>P[123]))?$/u;
 
 const mappingsPath = /^\/objectives\/mappings(?:\/|$)/u;
 
@@ -41,8 +50,8 @@ const notFound: StubJson = {
 };
 
 /**
- * Mission Control's `GET /objectives/mappings`, `GET /objectives/mappings/:id` and the stage row
- * `PUT` for the objectives stub. None is listed while GitHub isn't connected, and the Jira space
+ * Mission Control's `GET /objectives/mappings`, `GET /objectives/mappings/:id` and the stage row,
+ * priority and due date `PUT`s for the objectives stub. None is listed while GitHub isn't connected, and the Jira space
  * only in the `with-jira` scenario. A change tells browsers with `objectives.synced`, as Mission
  * Control does, and a value another row holds answers 409.
  */
@@ -87,7 +96,11 @@ export class TrackerMappingsStub {
         props.scenario !== 'not-connected' &&
         (provider === 'github' || props.scenario === 'with-jira'),
     );
-    if (props.method === 'PUT') return this.setStage(listed, props);
+    if (props.method === 'PUT') {
+      return stagePath.test(props.pathname)
+        ? this.setStage(listed, props)
+        : this.setFields(listed, props);
+    }
     if (props.pathname === '/objectives/mappings') {
       return {
         status: 200,
@@ -129,6 +142,40 @@ export class TrackerMappingsStub {
       mapping.provider === 'github' && change.values.length === 0;
     row.source = isEmptyGithub ? null : source;
     row.values = change.values;
+    this.changed();
+    return { status: 200, body: mapping };
+  }
+
+  private setFields(
+    listed: TrackerMapping[],
+    props: { pathname: string; body: string },
+  ): StubJson {
+    const target = fieldPath.exec(props.pathname)?.groups;
+    const mapping = listed.find(({ id }) => id === target?.['id']);
+    if (mapping === undefined) return notFound;
+
+    const body: unknown = JSON.parse(props.body || '{}');
+    if (target?.['kind'] === 'due-date') {
+      mapping.dueDateField = fieldChangeSchema.parse(body).field;
+    } else if (target?.['priority'] === undefined) {
+      mapping.priority.field = fieldChangeSchema.parse(body).field;
+      mapping.priority.values = [];
+      for (const row of mapping.priority.rows) row.values = [];
+    } else {
+      const { values } = priorityChangeSchema.parse(body);
+      const row = mapping.priority.rows.find(
+        ({ priority }) => priority === target['priority'],
+      );
+      if (row === undefined) return notFound;
+      const isTaken = mapping.priority.rows.some(
+        (other) =>
+          other !== row && other.values.some((value) => values.includes(value)),
+      );
+      if (isTaken) {
+        return { status: 409, body: { code: 'VALUE_ALREADY_MAPPED' } };
+      }
+      row.values = values;
+    }
     this.changed();
     return { status: 200, body: mapping };
   }

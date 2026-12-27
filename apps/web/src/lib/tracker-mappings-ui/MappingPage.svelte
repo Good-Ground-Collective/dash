@@ -2,7 +2,7 @@
   import type { MappingPageState } from '#lib/server/tracker-mappings/mapping-page-loader.ts';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
   import SolidIcon from '#lib/shell/SolidIcon.svelte';
-  import MappingStatuses from '#lib/tracker-mappings-ui/MappingStatuses.svelte';
+  import MappingEditor from '#lib/tracker-mappings-ui/MappingEditor.svelte';
 
   let {
     state: page,
@@ -24,7 +24,7 @@
     <p data-part="mapping-detail">{page.detail}</p>
   </div>
   {#key page.mapping.id}
-    <MappingStatuses initial={page.mapping} />
+    <MappingEditor initial={page.mapping} />
   {/key}
 {:else}
   <p data-part="mapping-failed">

@@ -241,18 +241,6 @@ export class InMemoryTrackerMappings implements TrackerMappingRepository {
     }
   }
 
-  async moveValue(props: {
-    mappingId: string;
-    value: string;
-    priority: Priority | null;
-  }): Promise<void> {
-    const priorities = this.find(props.mappingId)?.priorities;
-    priorities?.delete(props.value);
-    if (props.priority !== null) {
-      priorities?.set(props.value, props.priority);
-    }
-  }
-
   private find(mappingId: string): HeldMapping | undefined {
     return this.held.find(({ id }) => id === mappingId);
   }

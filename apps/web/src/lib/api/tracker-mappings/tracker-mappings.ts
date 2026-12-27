@@ -6,6 +6,8 @@ import {
   type TrackerMappingSummaries,
   trackerMappingSchema,
   trackerMappingSummariesSchema,
+  type TrackerFieldChange,
+  type TrackerPriorityChange,
   type TrackerStageChange,
 } from '#lib/api/tracker-mappings/tracker-mapping-contracts.ts';
 
@@ -29,13 +31,18 @@ export type HttpTrackerMappingsProps = z.input<
 /**
  * The workspace's mappings of GitHub organizations and Jira spaces. Every call rejects with a
  * `MissionControlError` carrying Mission Control's code when it refuses, `VALUE_ALREADY_MAPPED`
- * (409) for a value another row holds.
+ * (409) for a value another row holds. Every change answers the mapping as it is afterwards.
  */
 export interface TrackerMappings {
   list(): Promise<TrackerMappingSummaries>;
   get(mappingId: string): Promise<TrackerMapping>;
-  /** Replaces one stage row and answers the mapping as it is afterwards. */
+  /** Replaces one stage row. */
   setStage(change: TrackerStageChange): Promise<TrackerMapping>;
+  /** Chooses the priority field, dropping the P rows of the field read before. */
+  setPriorityField(change: TrackerFieldChange): Promise<TrackerMapping>;
+  /** Replaces one P row. */
+  setPriority(change: TrackerPriorityChange): Promise<TrackerMapping>;
+  setDueDateField(change: TrackerFieldChange): Promise<TrackerMapping>;
 }
 
 /** Calls Mission Control's `/objectives/mappings` with credentials. */
@@ -69,10 +76,42 @@ export class HttpTrackerMappings implements TrackerMappings {
 
   async setStage(change: TrackerStageChange): Promise<TrackerMapping> {
     const { mappingId, stage, values, source } = change;
+    return this.put({
+      mappingId,
+      path: `stages/${stage}`,
+      body: { values, source },
+    });
+  }
+
+  async setPriorityField(change: TrackerFieldChange): Promise<TrackerMapping> {
+    const { mappingId, field } = change;
+    return this.put({ mappingId, path: 'priority', body: { field } });
+  }
+
+  async setPriority(change: TrackerPriorityChange): Promise<TrackerMapping> {
+    const { mappingId, priority, values } = change;
+    return this.put({
+      mappingId,
+      path: `priority/${priority}`,
+      body: { values },
+    });
+  }
+
+  async setDueDateField(change: TrackerFieldChange): Promise<TrackerMapping> {
+    const { mappingId, field } = change;
+    return this.put({ mappingId, path: 'due-date', body: { field } });
+  }
+
+  private async put(props: {
+    mappingId: string;
+    path: string;
+    body: object;
+  }): Promise<TrackerMapping> {
+    const mappingId = z.uuid().parse(props.mappingId);
     return this.call({
       method: 'PUT',
-      path: `objectives/mappings/${z.uuid().parse(mappingId)}/stages/${stage}`,
-      body: { values, source },
+      path: `objectives/mappings/${mappingId}/${props.path}`,
+      body: props.body,
       schema: trackerMappingSchema,
     });
   }

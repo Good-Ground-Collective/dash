@@ -1,23 +1,31 @@
 <script lang="ts">
-  let { unmappedCount }: { unmappedCount: number } = $props();
+  import {
+    type MappingViewName,
+    MappingViews,
+  } from '#lib/tracker-mappings/mapping-views.ts';
+
+  let {
+    current,
+    unmappedCount,
+  }: { current: MappingViewName; unmappedCount: number } = $props();
 </script>
 
 <nav data-part="mapping-tabs" aria-label="Mapping views">
-  <a
-    data-part="mapping-tab"
-    href="?tab=statuses"
-    aria-current="page"
-    data-sveltekit-noscroll
-  >
-    Statuses
-    {#if unmappedCount > 0}
-      <span data-part="mapping-tab-count">
-        {unmappedCount}<span class="visually-hidden"> unmapped</span>
-      </span>
-    {/if}
-  </a>
-  <span data-part="mapping-tab" role="link" aria-disabled="true">Priority</span>
-  <span data-part="mapping-tab" role="link" aria-disabled="true">Due date</span>
+  {#each MappingViews.ALL as { view, label } (view)}
+    <a
+      data-part="mapping-tab"
+      href="?tab={view}"
+      aria-current={view === current ? 'page' : undefined}
+      data-sveltekit-noscroll
+    >
+      {label}
+      {#if view === 'statuses' && unmappedCount > 0}
+        <span data-part="mapping-tab-count">
+          {unmappedCount}<span class="visually-hidden"> unmapped</span>
+        </span>
+      {/if}
+    </a>
+  {/each}
 </nav>
 
 <style>
@@ -45,11 +53,6 @@
   [data-part='mapping-tab'][aria-current='page'] {
     border-bottom-color: var(--ink);
     color: var(--ink);
-  }
-
-  [data-part='mapping-tab'][aria-disabled='true'] {
-    opacity: 0.55;
-    cursor: not-allowed;
   }
 
   [data-part='mapping-tab-count'] {

@@ -122,10 +122,10 @@ export class TrackerFieldCases {
         const { id, read, see } = await TrackerFieldCases.jiraMapping(mappings);
 
         await see('High', 'Someday', 'P2 soon');
-        await mappings.moveValue({
+        await mappings.setPriority({
           mappingId: id,
-          value: 'High',
-          priority: null,
+          priority: 'P1',
+          values: [],
         });
         await see('High', 'Someday');
 

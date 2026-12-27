@@ -22,6 +22,18 @@ export class MappingScene {
     return this.row(stage)?.offered.map(({ value }) => value);
   }
 
+  placed(priority: string): string[] | undefined {
+    return this.priorityRow(priority)?.values;
+  }
+
+  unplaced(priority: string): string[] | undefined {
+    return this.priorityRow(priority)?.offered.map(({ value }) => value);
+  }
+
+  private priorityRow(priority: string) {
+    return this.flow.priorityRows.find((row) => row.priority === priority);
+  }
+
   private row(stage: string): StageRow | undefined {
     return this.flow.rows.find((row) => row.stage === stage);
   }

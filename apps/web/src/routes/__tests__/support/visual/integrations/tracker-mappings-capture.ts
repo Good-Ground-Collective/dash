@@ -23,10 +23,48 @@ const screens = [
     name: 'mapping-statuses-jira',
     path: '/settings/integrations/jira/acme.atlassian.net/NBND',
   },
+  {
+    name: 'mapping-priority-github',
+    path: '/settings/integrations/github/acme-labs?tab=priority',
+  },
+  {
+    name: 'mapping-priority-jira',
+    path: '/settings/integrations/jira/acme.atlassian.net/NBND?tab=priority',
+  },
+  {
+    name: 'mapping-due-date-github',
+    path: '/settings/integrations/github/acme-labs?tab=due-date',
+  },
+  {
+    name: 'mapping-due-date-jira',
+    path: '/settings/integrations/jira/acme.atlassian.net/NBND?tab=due-date',
+  },
+];
+
+/** A priority value placed on each mapping, so both Priority tables show a chip. */
+const placed = [
+  {
+    mapping: githubMappingId,
+    changes: [
+      {
+        path: 'priority',
+        data: { field: { id: 'Severity', name: 'Severity' } },
+      },
+      { path: 'priority/P1', data: { values: ['Sev 1'] } },
+      {
+        path: 'due-date',
+        data: { field: { id: 'Ship date', name: 'Ship date' } },
+      },
+    ],
+  },
+  {
+    mapping: jiraMappingId,
+    changes: [{ path: 'priority/P1', data: { values: ['High'] } }],
+  },
 ];
 
 /**
- * The Mappings panels and the Statuses tabs at desktop and phone width, then back to the desktop
+ * The Mappings panels and each mapping tab at desktop and phone width, then back to the desktop
  * viewport.
  */
 export class TrackerMappingsCapture {
@@ -41,12 +79,23 @@ export class TrackerMappingsCapture {
       );
       expect(claimed.status()).toBe(200);
     }
+    for (const { mapping, changes } of placed) {
+      for (const { path, data } of changes) {
+        const changed = await page.request.put(
+          `${missionControl}/objectives/mappings/${mapping}/${path}`,
+          { data },
+        );
+        expect(changed.status()).toBe(200);
+      }
+    }
 
     for (const { suffix, viewport } of widths) {
       await page.setViewportSize(viewport);
       for (const screen of screens) {
         await page.goto(screen.path);
-        await expect(page.getByText(/\d+ unmapped/u).first()).toBeVisible();
+        const unmapped = page.getByText(/\d+ unmapped/u);
+        const field = page.getByRole('combobox', { name: / field$/u });
+        await expect(unmapped.or(field).first()).toBeVisible();
         await ScreenShot.attach({
           page,
           name: `${screen.name}${suffix}-${props.name}.png`,

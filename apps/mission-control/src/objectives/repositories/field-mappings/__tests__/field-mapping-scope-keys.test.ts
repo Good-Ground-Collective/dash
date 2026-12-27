@@ -13,7 +13,6 @@ import { GithubSeverityReads } from '#src/objectives/__tests__/support/field-map
 import { ownedId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   acme,
-  severity,
   StoredFieldMappings,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import { trackerMappingSeenValueTable } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
@@ -83,13 +82,8 @@ describe.skipIf(databaseUrl === null)(
       });
       await stored.chooseSeverity();
       await AcmeReads.priorities(ownedId);
-      await stored.repository().setValue({
-        ...acme,
-        setting: 'value',
-        fieldId: severity.id,
-        rawValue: 'High',
-        priority: 'P2',
-      });
+      await stored.setRow(acme, 'P1', []);
+      await stored.setRow(acme, 'P2', ['High']);
 
       expect(await AcmeReads.priorities(gracesId)).toEqual(['P2', 'P2']);
     });

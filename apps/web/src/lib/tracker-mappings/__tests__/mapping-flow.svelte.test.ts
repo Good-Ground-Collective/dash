@@ -11,7 +11,7 @@ describe('MappingFlowSvelte placing values', () => {
     expect(scene.offered('done')).toEqual([]);
     await saving;
     expect(scene.served.changes).toEqual([
-      { stage: 'review', values: ['in-review'], source: 'label' },
+      { target: 'stages/review', values: ['in-review'], source: 'label' },
     ]);
   });
 
@@ -39,7 +39,7 @@ describe('MappingFlowSvelte placing values', () => {
     await scene.flow.changeSource('doing', 'project_status');
 
     expect(scene.served.changes).toEqual([
-      { stage: 'doing', values: [], source: 'project_status' },
+      { target: 'stages/doing', values: [], source: 'project_status' },
     ]);
     expect(scene.offered('doing')).toEqual(['Shipped']);
   });
@@ -92,5 +92,76 @@ describe('MappingFlowSvelte refusals', () => {
     ]);
 
     expect(scene.values('review')).toEqual(['in-review']);
+  });
+});
+
+describe('MappingFlowSvelte priority rows', () => {
+  it('shows a placed value at once and takes it from every other picker', async () => {
+    const scene = new MappingScene();
+
+    const saving = scene.flow.placePriority('P2', 'Someday');
+
+    expect(scene.placed('P2')).toEqual(['Someday']);
+    expect(scene.unplaced('P1')).toEqual(['Low']);
+    await saving;
+    expect(scene.served.changes).toEqual([
+      { target: 'priority/P2', values: ['Someday'] },
+    ]);
+  });
+
+  it('offers a removed value again', async () => {
+    const scene = new MappingScene();
+
+    await scene.flow.removePriority('P1', 'High');
+
+    expect(scene.unplaced('P3')).toEqual(['High', 'Low', 'Someday']);
+  });
+
+  it('clears the rows with the field', async () => {
+    const scene = new MappingScene();
+
+    await scene.flow.setPriorityField(null);
+
+    expect(scene.placed('P1')).toEqual([]);
+    expect(scene.served.changes).toEqual([{ target: 'priority', field: null }]);
+  });
+
+  it('rolls a refused row back and says which', async () => {
+    const scene = new MappingScene();
+    scene.served.refusal = 500;
+
+    await scene.flow.placePriority('P2', 'Someday');
+
+    expect(scene.placed('P2')).toEqual([]);
+    expect(scene.flow.problem).toBe(
+      'Dash couldn’t save the P2 row. Try again.',
+    );
+  });
+
+  it('names a value another priority holds on a 409', async () => {
+    const scene = new MappingScene();
+    scene.served.refusal = 409;
+
+    await scene.flow.placePriority('P2', 'Someday');
+
+    expect(scene.flow.problem).toBe(
+      'That value is already mapped to another priority.',
+    );
+  });
+});
+
+describe('MappingFlowSvelte due date field', () => {
+  it('chooses a field and rolls a refused one back', async () => {
+    const scene = new MappingScene();
+    const shipDate = { id: 'Ship date', name: 'Ship date' };
+
+    await scene.flow.setDueDateField(shipDate);
+    scene.served.refusal = 500;
+    await scene.flow.setDueDateField(null);
+
+    expect(scene.flow.mapping.dueDateField).toEqual(shipDate);
+    expect(scene.flow.problem).toBe(
+      'Dash couldn’t save the due date field. Try again.',
+    );
   });
 });

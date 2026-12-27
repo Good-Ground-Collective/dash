@@ -20,7 +20,6 @@ const jiraPriority: MappedField = {
   id: FieldMappingScopes.JIRA_PRIORITY_FIELD_ID,
   name: 'Priority',
 };
-const jiraDueDate: MappedField = { id: 'duedate', name: 'Due date' };
 
 /**
  * Which fields a read takes a ticket's priority and due date from. It answers for tickets only:
@@ -30,7 +29,7 @@ const jiraDueDate: MappedField = { id: 'duedate', name: 'Due date' };
 export interface ScopeFields {
   /** Null on GitHub with no choice, where priority comes from the issue's `P1`–`P3` labels. */
   priorityField: MappedField | null;
-  /** Null on GitHub with no choice, where a ticket has no due date. */
+  /** Null where a ticket has no due date: GitHub with no choice, or a space that turned it off. */
   dueDateField: MappedField | null;
   /** The priority a value of `priorityField`, or a label when that is null, stands for. */
   priorityOf(raw: string): Priority | null;
@@ -116,11 +115,30 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
     const bySpace: Record<string, TicketFieldIds> = {};
     for (const choice of await this.fieldMappings.choicesOf(props)) {
       const spaceKey = choice.scopeNodeId.toUpperCase();
-      const key =
-        choice.kind === 'priority' ? 'priorityFieldId' : 'dueDateFieldId';
-      bySpace[spaceKey] = { ...bySpace[spaceKey], [key]: choice.field.id };
+      const { id } = choice.field;
+      const chosen: TicketFieldIds =
+        choice.kind === 'priority'
+          ? { priorityFieldId: id }
+          : {
+              dueDateFieldId:
+                id === FieldMappingScopes.NO_DUE_DATE.id ? null : id,
+            };
+      bySpace[spaceKey] = { ...bySpace[spaceKey], ...chosen };
     }
     return { bySpace };
+  }
+
+  private static dueDateField(props: {
+    chosen: MappedField | undefined;
+    isJira: boolean;
+  }): MappedField | null {
+    if (props.chosen?.id === FieldMappingScopes.NO_DUE_DATE.id) {
+      return null;
+    }
+    const fallback = props.isJira
+      ? FieldMappingScopes.JIRA_DUE_DATE_FIELD
+      : null;
+    return props.chosen ?? fallback;
   }
 
   private static scopeFields(props: {
@@ -136,7 +154,10 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
         ?.field;
     const isJira = FieldMappingScopes.isJiraSpace(props.provider);
     const priority = chosen('priority');
-    const dueDateField = chosen('due_date') ?? (isJira ? jiraDueDate : null);
+    const dueDateField = StoredFieldMappingResolver.dueDateField({
+      chosen: chosen('due_date'),
+      isJira,
+    });
 
     if (priority === undefined) {
       return {

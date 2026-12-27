@@ -49,6 +49,7 @@ export interface TrackerMappingSettings {
       values: readonly string[];
     },
   ): Promise<void>;
+  /** Null turns due dates off for the scope. */
   setDueDateField(
     props: TrackerMappingTarget & { field: MappedField | null },
   ): Promise<void>;
@@ -149,9 +150,11 @@ export class TrackedTrackerMappingSettings implements TrackerMappingSettings {
     props: TrackerMappingTarget & { field: MappedField | null },
   ): Promise<void> {
     await this.change(props, async ({ mapping, transaction }) => {
+      const turnedOff =
+        mapping.provider === 'jira' ? FieldMappingScopes.NO_DUE_DATE : null;
       await this.props.mappings.setDueDateField({
         mappingId: mapping.id,
-        field: props.field,
+        field: props.field ?? turnedOff,
         transaction,
       });
       return [];

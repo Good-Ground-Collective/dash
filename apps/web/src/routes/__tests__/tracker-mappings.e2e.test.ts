@@ -40,8 +40,14 @@ test('the GitHub page lists each organization with its unmapped count and opens 
     'href',
     '?tab=statuses',
   );
-  await expect(mapping.tab('Priority')).toBeDisabled();
-  await expect(mapping.tab('Due date')).toBeDisabled();
+  await expect(mapping.tab('Priority')).toHaveAttribute(
+    'href',
+    '?tab=priority',
+  );
+  await expect(mapping.tab('Due date')).toHaveAttribute(
+    'href',
+    '?tab=due-date',
+  );
   await expect(page.getByRole('row')).toHaveCount(7);
 });
 
@@ -125,6 +131,106 @@ test('a Jira space’s mapping has no source column', async () => {
   await expect(page.getByRole('combobox', { name: /source/u })).toHaveCount(0);
   await mapping.place('Review', 'Code Review');
   await expect(mapping.values('Review')).toHaveText(['Code Review']);
+});
+
+test('choosing a priority field offers its values', async () => {
+  await page.goto('/settings/integrations/github/acme-labs');
+  await mapping.tab('Priority').click();
+  await expect(mapping.field('GitHub')).toHaveValue('');
+  await expect(mapping.field('GitHub').getByRole('option')).toHaveText([
+    'Labels',
+    'Severity',
+    'Impact',
+  ]);
+  await expect(mapping.add('P1')).toBeDisabled();
+
+  await mapping.field('GitHub').selectOption('Severity');
+
+  await expect(mapping.priority()).toContainText('3 unmapped');
+  await expect(page.getByRole('rowheader')).toHaveText(['P1', 'P2', 'P3']);
+});
+
+test('a value placed in a priority row leaves every other picker', async () => {
+  await mapping.place('P1', 'Sev 1');
+
+  await expect(mapping.values('P1')).toHaveText(['Sev 1']);
+  await expect(mapping.priority()).toContainText('2 unmapped');
+  await mapping.add('P2').click();
+  await expect(mapping.option('Sev 2')).toBeVisible();
+  await expect(mapping.option('Sev 1')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+});
+
+test('changing the priority field clears the rows only once confirmed', async () => {
+  const field = mapping.field('GitHub');
+  const dialog = page.getByRole('alertdialog');
+
+  await field.selectOption('Impact');
+  await dialog.getByRole('button', { name: 'Keep' }).click();
+  await expect(field).toHaveValue('Severity');
+  await expect(mapping.values('P1')).toHaveText(['Sev 1']);
+
+  await field.selectOption('Impact');
+  await dialog.getByRole('button', { name: 'Change field' }).click();
+
+  await expect(field).toHaveValue('Impact');
+  await expect(mapping.values('P1')).toHaveCount(0);
+});
+
+test('the due date field is chosen and turned off', async () => {
+  await mapping.tab('Due date').click();
+  const field = mapping.field('GitHub');
+  await expect(field.getByRole('option')).toHaveText(['None', 'Ship date']);
+  await expect(field).toBeEnabled();
+
+  await field.selectOption('Ship date');
+  await page.reload();
+  await expect(field).toHaveValue('Ship date');
+
+  await expect(field).toBeEnabled();
+  await field.selectOption('');
+  await page.reload();
+  await expect(field).toHaveValue('');
+});
+
+test('a Jira space starts from Jira’s own Priority and Due date', async () => {
+  await page.goto(
+    '/settings/integrations/jira/acme.atlassian.net/NBND?tab=priority',
+  );
+  await expect(mapping.field('Jira')).toHaveValue('priority');
+  await mapping.place('P1', 'Highest');
+  await expect(mapping.values('P1')).toHaveText(['Highest']);
+
+  await mapping.tab('Due date').click();
+  await expect(mapping.field('Jira').getByRole('option')).toHaveText([
+    'None',
+    'Due date',
+    'Ship date',
+  ]);
+  await expect(mapping.field('Jira')).toHaveValue('duedate');
+});
+
+test('on a phone the priority rows stack and pick from a sheet', async () => {
+  await page.setViewportSize(mobile);
+  await page.goto(
+    '/settings/integrations/jira/acme.atlassian.net/NBND?tab=priority',
+  );
+
+  const name = await page.getByRole('rowheader').first().boundingBox();
+  const add = await mapping.add('P1').boundingBox();
+  expect(add?.y).toBeGreaterThan(name?.y ?? 0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    ),
+  ).toBe(false);
+
+  await expect(mapping.add('P2')).toBeEnabled();
+  await mapping.add('P2').click();
+  await expect(
+    page.getByRole('dialog', { name: 'Add a value to P2' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
 });
 
 test('on a phone the rows stack and the picker opens as a sheet', async () => {
