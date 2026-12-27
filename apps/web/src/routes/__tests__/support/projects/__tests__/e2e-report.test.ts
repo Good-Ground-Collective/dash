@@ -10,8 +10,8 @@ describe('E2eReport', () => {
   });
 
   it('names each test by project, place and nested titles, and counts the ones that ran', () => {
-    const report = new E2eReport(
-      JSON.stringify({
+    const report = new E2eReport({
+      json: JSON.stringify({
         config: { projects: [{ name: 'home' }] },
         suites: [
           {
@@ -23,7 +23,7 @@ describe('E2eReport', () => {
         errors: [],
         stats: { expected: 1, unexpected: 1, flaky: 0, skipped: 4 },
       }),
-    );
+    });
 
     expect(report.projects).toEqual(['home']);
     expect(report.tests).toEqual([

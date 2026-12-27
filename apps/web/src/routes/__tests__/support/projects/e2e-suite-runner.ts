@@ -111,7 +111,7 @@ export class E2eSuiteRunner {
 
     const report = await readFile(reportFile, 'utf8').catch(() => undefined);
 
-    if (report === undefined || new E2eReport(report).ran === 0) {
+    if (report === undefined || new E2eReport({ json: report }).ran === 0) {
       console.error(`e2e group ${number} ran no tests`);
       return false;
     }
@@ -134,7 +134,7 @@ export class E2eSuiteRunner {
       'ignore',
     );
     const report = await readFile(reportFile, 'utf8').then(
-      (json) => new E2eReport(json),
+      (json) => new E2eReport({ json }),
       () => undefined,
     );
 

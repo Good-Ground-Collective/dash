@@ -37,6 +37,13 @@ const reportSchema = z.object({
   }),
 });
 
+const propsSchema = z.object({
+  json: z
+    .string()
+    .transform((text) => JSON.parse(text))
+    .pipe(reportSchema),
+});
+
 /** What Playwright's JSON reporter says about a listing or a run. */
 export class E2eReport {
   readonly projects: string[];
@@ -46,12 +53,8 @@ export class E2eReport {
   /** How many tests ran to a result. Skipped tests did not run. */
   readonly ran: number;
 
-  constructor(json: string) {
-    const report = z
-      .string()
-      .transform((text) => JSON.parse(text))
-      .pipe(reportSchema)
-      .parse(json);
+  constructor(props: z.input<typeof propsSchema>) {
+    const { json: report } = propsSchema.parse(props);
 
     this.projects = report.config.projects.map(({ name }) => name);
     this.tests = E2eReport.testsOf(report.suites, []);

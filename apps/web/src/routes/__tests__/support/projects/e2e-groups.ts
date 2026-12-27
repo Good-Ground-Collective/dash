@@ -2,7 +2,7 @@
 export class E2eGroups {
   /**
    * The most projects in one group. A project's web server and stub hold up
-   * to about 100 MB by the end of a run, so a group stays near 3 GB.
+   * to about 130 MB by the end of a run, so a group stays under 4 GB.
    */
   static readonly LARGEST_GROUP = 30;
 
