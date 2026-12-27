@@ -43,6 +43,7 @@ func calls() []call {
 		Mounts: []docker.Mount{{Type: docker.BindMount, Source: "/srv/clone", Target: "/workspace"}, {Type: docker.VolumeMount, Source: "store", Target: "/store", ReadOnly: true}},
 		Limits: docker.Limits{NanoCPUs: 2e9, MemoryBytes: 1 << 30, PIDs: 256},
 		Health: &docker.HealthCheck{Test: []string{"CMD", "true"}, Interval: time.Second, Retries: 3},
+		CapAdd: []string{"CHOWN"},
 	}
 	return []call{
 		{
@@ -70,6 +71,16 @@ func calls() []call {
 			method: "POST", path: "/v1.44/images/create",
 			query: url.Values{"fromImage": {"localhost:5000/base"}, "tag": {"v1"}}, status: 200,
 			reply: `{"status":"Status: Image is up to date for base:v1"}` + "\n",
+		},
+		{
+			name:   "remove image",
+			invoke: func(ctx context.Context, c *docker.Client) error { return c.RemoveImage(ctx, "dash-sandbox/repo:abc") },
+			method: "DELETE", path: "/v1.44/images/dash-sandbox/repo:abc", status: 200, reply: `[]`,
+		},
+		{
+			name:   "read the engine info",
+			invoke: func(ctx context.Context, c *docker.Client) error { return only(c.Info(ctx)) },
+			method: "GET", path: "/v1.44/info", status: 200, reply: `{"NCPU":8}`,
 		},
 		{
 			name: "build image",
@@ -136,7 +147,8 @@ func calls() []call {
 "WorkingDir":"/workspace","Labels":{"task":"t1"},"OpenStdin":true,"StdinOnce":true,"AttachStdin":true,"AttachStdout":true,"AttachStderr":true,"Tty":false,
 "Healthcheck":{"Test":["CMD","true"],"Interval":1000000000,"Retries":3},
 "HostConfig":{"RestartPolicy":{"Name":"no"},"Mounts":[{"Type":"bind","Source":"/srv/clone","Target":"/workspace"},{"Type":"volume","Source":"store","Target":"/store","ReadOnly":true}],
-"NanoCpus":2000000000,"Memory":1073741824,"PidsLimit":256,"NetworkMode":"net"},
+"NanoCpus":2000000000,"Memory":1073741824,"MemorySwap":1073741824,"PidsLimit":256,"NetworkMode":"net",
+"CapDrop":["ALL"],"CapAdd":["CHOWN"],"SecurityOpt":["no-new-privileges"],"Init":true},
 "NetworkingConfig":{"EndpointsConfig":{"net":{"Aliases":["agent"]}}}}`,
 			status: 201, reply: `{"Id":"c1","Warnings":["no swap limit"]}`,
 		},
@@ -220,6 +232,10 @@ func TestClientSendsEachCall(t *testing.T) {
 			if method != tc.method || path != tc.path {
 				t.Errorf("sent %s %s, want %s %s", method, path, tc.method, tc.path)
 			}
+			if tc.name == "build image" && query.Get("buildid") == "" {
+				t.Error("the build was sent with no ID")
+			}
+			query.Del("buildid")
 			want := tc.query
 			if want == nil {
 				want = url.Values{}
@@ -273,6 +289,7 @@ func TestClientStopsACallWhoseContextIsCancelled(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			arrived := make(chan struct{}, 1)
 			client := fakeEngine(t, versionFirst(tc, hang(arrived)))
+			client.BuildCancelLimit = 100 * time.Millisecond
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			done := make(chan error, 1)
@@ -294,6 +311,7 @@ func TestClientStopsACallAtItsTimeLimit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := fakeEngine(t, versionFirst(tc, hang(make(chan struct{}, 1))))
 			client.CallTimeout, client.LongCallTimeout = 100*time.Millisecond, 100*time.Millisecond
+			client.BuildCancelLimit = 100 * time.Millisecond
 
 			wantStopped(t, tc.invoke(t.Context(), client), context.DeadlineExceeded, tc.name)
 		})
@@ -347,7 +365,7 @@ func TestClientReadsTheAnswers(t *testing.T) {
 	client := fakeEngine(t, func(w http.ResponseWriter, r *http.Request) {
 		replies := map[string]string{
 			"/version":                  dockerVersion,
-			"/v1.44/images/base/json":   `{"Id":"sha256:ab","RepoTags":["base:v1"],"Size":5,"Config":{"Labels":{"task":"t1"}}}`,
+			"/v1.44/images/base/json":   `{"Id":"sha256:ab","RepoTags":["base:v1"],"Size":5,"Config":{"Labels":{"task":"t1"},"OnBuild":["RUN true"]}}`,
 			"/v1.44/networks":           `[{"Id":"n1","Name":"net","Labels":{"task":"t1"}}]`,
 			"/v1.44/containers/create":  `{"Id":"c1","Warnings":["no swap limit"]}`,
 			"/v1.44/containers/json":    `[{"Id":"c1","Names":["/box"],"Image":"base","State":"exited","Labels":{"task":"t1"}}]`,
@@ -365,7 +383,7 @@ func TestClientReadsTheAnswers(t *testing.T) {
 		t.Errorf("Version() error %v (-want +got):\n%s", err, diff)
 	}
 	image, err := client.InspectImage(ctx, "base")
-	if diff := cmp.Diff(docker.Image{ID: "sha256:ab", Tags: []string{"base:v1"}, Size: 5, Labels: mine}, image); diff != "" || err != nil {
+	if diff := cmp.Diff(docker.Image{ID: "sha256:ab", Tags: []string{"base:v1"}, Size: 5, Labels: mine, OnBuild: []string{"RUN true"}}, image); diff != "" || err != nil {
 		t.Errorf("InspectImage() error %v (-want +got):\n%s", err, diff)
 	}
 	networks, err := client.ListNetworks(ctx, mine)

@@ -25,6 +25,17 @@ type Settings struct {
 	// AutoUpdate is false when the person turned automatic updates off. Absent
 	// means on. It is not part of pairing, so pair keeps it when it saves.
 	AutoUpdate *bool `json:"autoUpdate,omitempty"`
+
+	// SandboxCaps are the person's caps on task containers, which pair keeps.
+	SandboxCaps
+}
+
+// SandboxCaps are what every task container may use at most. An absent field
+// takes the daemon's default.
+type SandboxCaps struct {
+	SandboxCPUs        *float64 `json:"sandboxCpus,omitempty"`
+	SandboxMemoryBytes *int64   `json:"sandboxMemoryBytes,omitempty"`
+	SandboxPIDs        *int64   `json:"sandboxPids,omitempty"`
 }
 
 // AutoUpdateOff says whether the person turned automatic updates off.
@@ -85,6 +96,24 @@ func (f File) AutoUpdate() (*bool, error) {
 		return nil, fmt.Errorf("parse config file %s: %w", f.path, err)
 	}
 	return stored.AutoUpdate, nil
+}
+
+// SandboxCaps reads only the caps, so that a bench that is not paired still has
+// them. A missing file leaves them unset.
+func (f File) SandboxCaps() (SandboxCaps, error) {
+	raw, err := os.ReadFile(f.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return SandboxCaps{}, nil
+	}
+	if err != nil {
+		return SandboxCaps{}, fmt.Errorf("read config file: %w", err)
+	}
+
+	var stored SandboxCaps
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return SandboxCaps{}, fmt.Errorf("parse config file %s: %w", f.path, err)
+	}
+	return stored, nil
 }
 
 // Save writes the settings atomically, creating the directory for them when needed.

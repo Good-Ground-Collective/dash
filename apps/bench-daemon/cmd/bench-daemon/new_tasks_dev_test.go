@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
@@ -16,7 +17,7 @@ import (
 func TestNewTasksIsOffWithTheReasonWhenNoRunnerIsNamed(t *testing.T) {
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, nil, t.TempDir())
+	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, nil, t.TempDir(), &sandbox.Builder{})
 
 	if supervisor != nil {
 		t.Errorf("newTasks() supervisor = %v, want nil", supervisor)
@@ -33,7 +34,7 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	}
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, noRuntime{}, t.TempDir())
+	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, noRuntime{}, t.TempDir(), &sandbox.Builder{})
 
 	if supervisor == nil || off != "" {
 		t.Fatalf("newTasks() = %v, %q, want a supervisor and no reason", supervisor, off)
@@ -46,6 +47,9 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	}
 	if supervisor.Sandbox != nil {
 		t.Error("newTasks() heeds the sandbox check, so a bench with no runtime would take no tasks")
+	}
+	if supervisor.Stacks != nil {
+		t.Error("newTasks() builds task stacks, so a bench with no runtime would fail its tasks")
 	}
 	if supervisor.Masker == nil {
 		t.Error("newTasks() has no Masker, so a run's credentials would be forwarded unmasked")
