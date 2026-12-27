@@ -18,7 +18,7 @@ afterAll(async () => {
   await move.close();
 });
 
-describe.skipIf(databaseUrl === null)('0137_move_field_mappings', () => {
+describe.skipIf(databaseUrl === null)('0138_move_field_mappings', () => {
   it('keeps one mapping for each workspace and scope, with its chosen fields', async () => {
     expect(
       await move.rows(`

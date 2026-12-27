@@ -23,6 +23,11 @@ import type { TokenCipher } from '#src/connections/services/token-cipher/token-c
 /** Refresh a little early, so a token doesn't expire mid-request. */
 const expirySkewMilliseconds = 60_000;
 
+interface PendingGrant {
+  minimumLifetimeMs: number;
+  grant: Promise<UserGrant | null>;
+}
+
 /**
  * One provider's `owned` connections: links a person to their provider account, records the
  * installations they can manage, and keeps their token fresh for reads made as them.
@@ -34,7 +39,7 @@ export class OwnedConnections {
   private readonly linkedAccounts: LinkedAccountRepository;
   private readonly cipher: TokenCipher;
   /** The refresh under way for each person, so concurrent requests spend a refresh token once. */
-  private readonly refreshing = new Map<string, Promise<UserGrant | null>>();
+  private readonly refreshing = new Map<string, PendingGrant>();
 
   constructor(props: {
     provider: string;
@@ -79,20 +84,33 @@ export class OwnedConnections {
   }
 
   /**
-   * The person's token, refreshed first when it has expired. Null when they haven't linked an
-   * account or must authorize again, as when the provider refuses the refresh token. Refreshes
-   * for one person run one at a time in this process; a refresh token spent by another process
-   * comes back refused, which also means authorizing again.
+   * The person's token, refreshed first when it has expired, or when it has less than
+   * `minimumLifetimeMs` left. Null when they haven't linked an account or must authorize again, as
+   * when the provider refuses the refresh token, and when no token with that long left can be had.
+   * Refreshes for one person run one at a time in this process, and only calls that ask for the
+   * same minimum share an answer; a refresh token spent by another process comes back refused,
+   * which also means authorizing again.
    */
-  async userGrant(props: { userId: string }): Promise<UserGrant | null> {
-    const pending = this.refreshing.get(props.userId);
-    if (pending !== undefined) {
-      return pending;
+  async userGrant(props: {
+    userId: string;
+    minimumLifetimeMs?: number;
+  }): Promise<UserGrant | null> {
+    const { userId, minimumLifetimeMs = 0 } = props;
+    let pending = this.refreshing.get(userId);
+    while (pending !== undefined) {
+      if (pending.minimumLifetimeMs === minimumLifetimeMs) {
+        return pending.grant;
+      }
+      await Promise.allSettled([pending.grant]);
+      pending = this.refreshing.get(userId);
     }
-    const grant = this.currentGrant(props).finally(() => {
-      this.refreshing.delete(props.userId);
-    });
-    this.refreshing.set(props.userId, grant);
+
+    const grant = this.currentGrant({ userId, minimumLifetimeMs }).finally(
+      () => {
+        this.refreshing.delete(userId);
+      },
+    );
+    this.refreshing.set(userId, { minimumLifetimeMs, grant });
     return grant;
   }
 
@@ -187,6 +205,7 @@ export class OwnedConnections {
 
   private async currentGrant(props: {
     userId: string;
+    minimumLifetimeMs: number;
   }): Promise<UserGrant | null> {
     const linked = await this.linkedAccounts.find({
       userId: props.userId,
@@ -200,7 +219,8 @@ export class OwnedConnections {
     if (grant === null) {
       return null;
     }
-    if (!this.expired(grant.accessTokenExpiresAt)) {
+    const { minimumLifetimeMs } = props;
+    if (!this.expired(grant.accessTokenExpiresAt, minimumLifetimeMs)) {
       return grant;
     }
     if (
@@ -218,7 +238,10 @@ export class OwnedConnections {
       account: linked.account,
       grant: refreshed,
     });
-    return refreshed;
+    const tooShort =
+      minimumLifetimeMs > 0 &&
+      this.expired(refreshed.accessTokenExpiresAt, minimumLifetimeMs);
+    return tooShort ? null : refreshed;
   }
 
   private async refresh(props: {
@@ -316,10 +339,12 @@ export class OwnedConnections {
     return `${props.userId}:${this.provider}:${props.column}`;
   }
 
-  private expired(expiresAt: string | null): boolean {
-    return (
-      expiresAt !== null &&
-      new Date(expiresAt).getTime() - expirySkewMilliseconds <= Date.now()
-    );
+  /** Whether the token ends within the skew, or has less than the caller's minimum left. */
+  private expired(expiresAt: string | null, minimumLifetimeMs = 0): boolean {
+    if (expiresAt === null) {
+      return false;
+    }
+    const leftMs = new Date(expiresAt).getTime() - Date.now();
+    return leftMs <= expirySkewMilliseconds || leftMs < minimumLifetimeMs;
   }
 }

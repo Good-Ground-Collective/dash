@@ -64,8 +64,10 @@ type fakeTask struct {
 
 	chat chatRecord
 
-	agentID     *string
-	credentials dash.RunCredentials
+	agentID *string
+	work    *string
+	// credentials is nil until the task has been given some.
+	credentials *dash.RunCredentials
 
 	mission *standards.TaskAssignedV1PayloadMission
 }
@@ -98,18 +100,31 @@ func (s *Server) QueueAgentTask(question, kind, agentID string, credentials dash
 	defer s.tasks.mu.Unlock()
 
 	task := s.tasks.find(id)
-	task.agentID, task.credentials = &agentID, credentials
+	task.agentID, task.work, task.credentials = &agentID, new(dash.WorkAgent), &credentials
+	return id
+}
+
+// QueuePersonalTask records a task of the kind, research or chat, with no agent
+// that runs as the person who started it, and answers its id. Its
+// run-credentials route answers credentials as a personal run's.
+func (s *Server) QueuePersonalTask(question, kind string, credentials dash.RunCredentials) string {
+	id := s.queueTask(question, kind)
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(id)
+	task.work, task.credentials = new(dash.WorkPersonal), &credentials
 	return id
 }
 
 // RotateRunCredentials makes the run-credentials route answer credentials for
-// the task from now on, as Dash does once an agent's tokens have changed.
+// the task from now on, as Dash does once a run's tokens have changed.
 func (s *Server) RotateRunCredentials(taskID string, credentials dash.RunCredentials) {
 	s.tasks.mu.Lock()
 	defer s.tasks.mu.Unlock()
 
 	if task := s.tasks.find(taskID); task != nil {
-		task.credentials = credentials
+		task.credentials = &credentials
 	}
 }
 
@@ -322,6 +337,7 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 			TaskID:          task.id,
 			AgentID:         task.agentID,
 			Mission:         task.mission,
+			Work:            task.work,
 			Slots:           new(task.slots()),
 			ClaimID:         task.claimID,
 			ThreadID:        "thread-1",
@@ -375,13 +391,23 @@ func (s *Server) handleTaskRunCredentials(w http.ResponseWriter, r *http.Request
 		w.WriteHeader(http.StatusNotFound)
 	case task.state != taskClaimed || task.claimID != body.ClaimID || !time.Now().Before(task.leaseExpiresAt):
 		writeTaskRefusal(w, "TASK_LEASE_LOST")
-	case task.agentID == nil:
+	case task.credentials == nil:
 		w.WriteHeader(http.StatusNotFound)
 	case s.tasks.credentialRefusal != "":
 		writeTaskRefusal(w, s.tasks.credentialRefusal)
 	default:
-		writeJSON(w, task.credentials)
+		writeJSON(w, task.answeredCredentials())
 	}
+}
+
+// answeredCredentials are the task's credentials under the work it was queued
+// with, unless they name one.
+func (t *fakeTask) answeredCredentials() dash.RunCredentials {
+	credentials := *t.credentials
+	if t.work != nil {
+		credentials.Work = cmp.Or(credentials.Work, *t.work)
+	}
+	return credentials
 }
 
 func (s *Server) handleTaskUpdate(w http.ResponseWriter, r *http.Request) {

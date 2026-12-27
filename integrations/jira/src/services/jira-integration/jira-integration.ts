@@ -8,6 +8,7 @@ import {
   siteCredentialCapability,
   siteFieldsCapability,
   siteMentionsCapability,
+  siteWebhooksCapability,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
@@ -16,6 +17,7 @@ import { JiraFollowedWorkTracker } from '#src/services/jira-followed-work/jira-f
 import { HttpJiraMentionReader } from '#src/services/jira-mention-reader/jira-mention-reader.ts';
 import { JiraSiteCredentialInspector } from '#src/services/jira-site-credential/jira-site-credential-inspector.ts';
 import { JiraSiteFieldReader } from '#src/services/jira-site-fields/jira-site-field-reader.ts';
+import { JiraWebhooks } from '#src/services/jira-webhooks/jira-webhooks.ts';
 
 export const jiraIntegrationPropsSchema = z.object({
   id: z.string().min(1),
@@ -24,7 +26,8 @@ export const jiraIntegrationPropsSchema = z.object({
 /**
  * Jira Cloud, read with a person's own email and API token. It offers the check Dash makes before
  * it keeps a site's credentials, the search for ideas and epics to follow, the followed ideas,
- * epics and tickets, the comments that mention that person, and a site's mappable fields.
+ * epics and tickets, the comments that mention that person, a site's mappable fields, and the
+ * check of a site webhook's deliveries.
  */
 export class JiraIntegration implements Integration {
   readonly id: string;
@@ -38,7 +41,8 @@ export class JiraIntegration implements Integration {
       .with(siteMentionsCapability, new HttpJiraMentionReader())
       .with(followableWorkCapability, new JiraFollowableWorkSearch())
       .with(followedWorkTrackerCapability, new JiraFollowedWorkTracker())
-      .with(siteFieldsCapability, new JiraSiteFieldReader());
+      .with(siteFieldsCapability, new JiraSiteFieldReader())
+      .with(siteWebhooksCapability, new JiraWebhooks());
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {

@@ -14,6 +14,10 @@ import {
   type AgentRunCredentialIssuer,
   StoredAgentRunCredentialIssuer,
 } from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
+import {
+  CheckedRunClaudeTokens,
+  type RunClaudeTokens,
+} from '#src/agent-profiles/services/run-claude-tokens/run-claude-tokens.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 import { FoundingMembers } from '#src/workspaces/__tests__/support/founding-members.ts';
 import type { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
@@ -74,6 +78,18 @@ export class AgentRunCredentialIssuerWorld {
         apps: this.apps,
         minting: this.github,
       }),
+      claudeTokens: this.runClaudeTokens({ cipher }),
+    });
+  }
+
+  /** The checked Claude tokens of the world's records, opened with `cipher`. */
+  runClaudeTokens(
+    props: {
+      cipher?: ReturnType<typeof ClaudeTokenFixtures.cipher> | null;
+    } = {},
+  ): RunClaudeTokens {
+    const { cipher = ClaudeTokenFixtures.cipher() } = props;
+    return new CheckedRunClaudeTokens({
       tokens: this.claudeTokens.tokens,
       claudeTokens: new SealedClaudeTokenVault({
         tokens: this.claudeTokens.tokens,

@@ -88,7 +88,7 @@ export class FieldMappingMove {
       JSON.parse(await readFile(journalPath, 'utf8')),
     );
     const moved = journal.entries.findIndex(
-      ({ tag }) => tag === '0137_move_field_mappings',
+      ({ tag }) => tag === '0138_move_field_mappings',
     );
     await writeFile(
       journalPath,

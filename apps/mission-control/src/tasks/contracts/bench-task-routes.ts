@@ -40,7 +40,19 @@ export const benchTaskLeaseSchema = z.object({
     .describe('True once the owner asked to cancel, so the bench stops it.'),
 });
 
-export const benchTaskRunCredentialsSchema = z.object({
+const claudeRunCredentialSchema = z
+  .object({ tokenId: z.uuid(), token: z.string() })
+  .describe('The Claude token chosen when the task was claimed.');
+
+const restrictedRunSchema = z
+  .boolean()
+  .describe(
+    "`true` when the person who started the task is not the one who paired the bench, so the run must not use what is the pairer's own.",
+  );
+
+const agentRunCredentialsSchema = z.object({
+  work: z.literal('agent').describe('The task runs as an agent.'),
+  restricted: restrictedRunSchema,
   github: z
     .object({
       token: z.string(),
@@ -52,9 +64,7 @@ export const benchTaskRunCredentialsSchema = z.object({
     .describe(
       "The installation token of the agent's GitHub App, or `null` for an agent with no GitHub identity.",
     ),
-  claude: z
-    .object({ tokenId: z.uuid(), token: z.string() })
-    .describe('The Claude token chosen when the task was claimed.'),
+  claude: claudeRunCredentialSchema,
   name: z.string().describe("The agent's name."),
   persona: z
     .string()
@@ -62,3 +72,30 @@ export const benchTaskRunCredentialsSchema = z.object({
     .describe("The agent's persona, or `null` while it is turned off."),
   plugins: z.array(z.string()),
 });
+
+const personalRunCredentialsSchema = z.object({
+  work: z
+    .literal('personal')
+    .describe('The task has no agent and runs as the person who started it.'),
+  restricted: restrictedRunSchema,
+  claude: claudeRunCredentialSchema,
+  github: z
+    .object({
+      token: z.string(),
+      expiresAt: z.iso.datetime({ offset: true }),
+      login: z.string().describe('The GitHub login the token acts as.'),
+    })
+    .nullable()
+    .describe(
+      'The GitHub user token of the person who started the task, or `null` when they have linked no account, must authorize again, or GitHub is not configured.',
+    ),
+});
+
+export const benchTaskRunCredentialsSchema = z.discriminatedUnion('work', [
+  agentRunCredentialsSchema,
+  personalRunCredentialsSchema,
+]);
+
+export type BenchTaskRunCredentials = z.infer<
+  typeof benchTaskRunCredentialsSchema
+>;
