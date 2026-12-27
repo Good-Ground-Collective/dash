@@ -104,4 +104,29 @@ export class ServedMapping {
       fieldsError: null,
     };
   }
+
+  /** A Jira space reading a custom priority field that came back with `options`. */
+  static seededSpace(options: string[]): TrackerMapping {
+    const field = { id: 'customfield_10040', name: 'Severity' };
+    return {
+      ...ServedMapping.seeded(),
+      provider: 'jira',
+      scopeKey: 'jira:acme.atlassian.net/OPS',
+      title: 'OPS',
+      site: 'acme.atlassian.net',
+      priority: {
+        field,
+        rows: [
+          { priority: 'P1', values: [] },
+          { priority: 'P2', values: [] },
+          { priority: 'P3', values: [] },
+        ],
+        values: [
+          { value: 'Sev 1', ticketCount: 3 },
+          { value: 'Blocker', ticketCount: 1 },
+        ],
+      },
+      fields: [{ ...field, kind: 'choice', options }],
+    };
+  }
 }
