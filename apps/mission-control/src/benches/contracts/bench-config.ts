@@ -56,6 +56,10 @@ export type BenchConfigOverrides = z.output<typeof benchConfigOverridesSchema>;
 export const benchSettingsSchema = z.object({
   benchId: z.string(),
   name: z.string(),
+  pairerUserId: z.uuid().describe('The person who paired the bench.'),
+  personal: z
+    .boolean()
+    .describe('Whether the bench takes only its pairer’s work.'),
   os: benchOperatingSystemSchema
     .nullable()
     .describe(
@@ -83,6 +87,14 @@ export const benchSettingsSchema = z.object({
 });
 
 export type BenchSettings = z.infer<typeof benchSettingsSchema>;
+
+export const benchPersonalChangeSchema = z.object({
+  personal: z
+    .boolean()
+    .describe(
+      '`true` keeps the bench to its pairer’s work, and is refused while anyone else’s work on a Shared bench is unfinished. `false` shares it.',
+    ),
+});
 
 export const benchSettingsListSchema = z.object({
   benches: z.array(benchSettingsSchema),

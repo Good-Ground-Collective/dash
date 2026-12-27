@@ -16,6 +16,7 @@ import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-b
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import type { BenchCommandResultMessage } from '#src/benches/contracts/bench-command.ts';
 import type { BenchInfoPayload } from '#src/benches/contracts/bench-state.ts';
+import { InMemoryPersonalBenches } from '#src/benches/__tests__/support/in-memory-personal-benches.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import type { HarnessLatestVersions as LatestReleaseVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -293,6 +294,9 @@ export class HarnessUpdatesHarness {
           latestVersions: new FixedLatestReleaseVersions(latest),
           toolingVersions: new FixedLatestReleaseVersions(toolingLatest),
           principals: accounts.repository,
+          personalBenches: new InMemoryPersonalBenches({
+            principals: accounts.repository,
+          }),
           sessionRepository: new InMemoryAgentRecords(),
         }),
       ],

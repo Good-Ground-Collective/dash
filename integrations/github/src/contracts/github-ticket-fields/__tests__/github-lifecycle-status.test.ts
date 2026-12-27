@@ -134,7 +134,25 @@ describe('GithubLifecycleStatus precedence', () => {
     ).toEqual([
       ['Done', 'done'],
       ['In review', 'review'],
-      ['Ready for QA', 'review'],
+      ['Ready for QA', 'verification'],
+    ]);
+  });
+});
+
+describe('GithubLifecycleStatus verification labels', () => {
+  it('lets a QA label move an issue past a project Status still in review', async () => {
+    expect(
+      await TicketStages.read([
+        TrackerNodes.ticket({
+          number: 11,
+          labels: ['status:ready-for-qa'],
+          projectStatus: { projectNumber: 1, name: 'In review' },
+        }),
+        TrackerNodes.ticket({ number: 12, labels: ['status:qa'] }),
+      ]),
+    ).toEqual([
+      ['Ready for qa', 'verification'],
+      ['Qa', 'verification'],
     ]);
   });
 });

@@ -212,6 +212,7 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
       description: row.profile.description,
       hue: row.profile.hue,
       scopes: row.profile.scopes,
+      personal: row.profile.personal,
       createdAt: row.profile.createdAt.toISOString(),
     });
   }

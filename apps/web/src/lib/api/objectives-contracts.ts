@@ -23,6 +23,7 @@ export const workItemStageSchema = z.enum([
   'todo',
   'doing',
   'review',
+  'verification',
   'done',
   'wont_do',
 ]);

@@ -52,7 +52,8 @@ export interface MissionStart {
    * message tells it to run the objective. Rejects with `ObjectiveNotFoundError`,
    * `AgentProfileNotFoundError`, `TaskBenchNotAssignedError`, `MissionBenchCannotChatError`,
    * `MissionClaudeTokenNotLentError`, `MissionTooLargeError`, `MissionScopeUnknownError`, as
-   * `TaskRouting.route` does for the bench, and with `MissionAlreadyRunningError` while the
+   * `TaskRouting.route` does for the bench, which refuses a Personal bench the person did not
+   * pair with `TaskBenchPersonalError`, and with `MissionAlreadyRunningError` while the
    * workspace has an unended mission on the objective, whoever started it.
    */
   start(request: MissionStartRequest): Promise<StartedMission>;
@@ -68,7 +69,10 @@ export class StoredMissionStart implements MissionStart {
   async start(request: MissionStartRequest): Promise<StartedMission> {
     const objective = await this.props.objectives.resolve(request);
     const mission = StoredMissionStart.missionOn({ request, objective });
-    const route = await this.props.routing.route(request);
+    const route = await this.props.routing.route({
+      ...request,
+      workOwnerId: request.userId,
+    });
     await this.requireRunnable({ request, benchId: route.bench.id });
 
     const now = new Date();

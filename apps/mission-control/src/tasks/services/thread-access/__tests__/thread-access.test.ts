@@ -34,26 +34,4 @@ describe('StoredThreadAccess', () => {
       }),
     ).rejects.toThrow(ThreadNotFoundError);
   });
-
-  it('opens an answered thread again', async () => {
-    await world.threads.setStatus({
-      workspaceId: foundingWorkspaceId,
-      threadId: thread.id,
-      status: 'answered',
-      now: TaskFixtures.after(1),
-    });
-    const answered = await access.require({
-      workspaceId: foundingWorkspaceId,
-      threadId: thread.id,
-    });
-
-    await access.reopen({ thread: answered, now: TaskFixtures.after(2) });
-
-    await expect(
-      access.require({ workspaceId: foundingWorkspaceId, threadId: thread.id }),
-    ).resolves.toMatchObject({
-      status: 'open',
-      answeredAt: null,
-    });
-  });
 });

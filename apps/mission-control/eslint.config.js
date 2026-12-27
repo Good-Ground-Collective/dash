@@ -55,10 +55,12 @@ export default [
   },
   {
     files: [
+      'src/tasks/__tests__/bench-admission.integration.test.ts',
       'src/tasks/__tests__/bench-state-workspaces.integration.test.ts',
       'src/tasks/__tests__/colleague-chat-questions.test.ts',
       'src/tasks/__tests__/colleague-task-access.test.ts',
       'src/tasks/__tests__/colleague-token-privacy.test.ts',
+      'src/tasks/__tests__/task-queue-personal-bench.integration.test.ts',
     ],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],

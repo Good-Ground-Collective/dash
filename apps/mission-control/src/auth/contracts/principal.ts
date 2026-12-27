@@ -77,6 +77,12 @@ export const servicePrincipalSchema = z.object({
   hue: storedCharacterHueSchema,
   scopes: storedApiKeyScopesSchema,
   createdAt: z.iso.datetime({ offset: true }),
+  personal: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether a bench takes only the work of the person who paired it.',
+    ),
 });
 
 export type ServicePrincipal = z.infer<typeof servicePrincipalSchema>;

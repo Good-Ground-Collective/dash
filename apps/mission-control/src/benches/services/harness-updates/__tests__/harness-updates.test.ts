@@ -20,6 +20,7 @@ const studioMac: ServicePrincipal = {
   hue: 'neutral',
   scopes: ['bench:harness-update'],
   createdAt: '2026-11-01T00:00:00.000Z',
+  personal: false,
 };
 const firstAskedAt = new Date('2026-11-30T12:00:00.000Z');
 

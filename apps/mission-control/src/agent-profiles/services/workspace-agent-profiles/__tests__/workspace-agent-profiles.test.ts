@@ -27,7 +27,11 @@ describe('StoredWorkspaceAgentProfiles.assignBenches', () => {
         listInWorkspace: async ({ workspaceId }) =>
           [foreign]
             .filter((bench) => bench.workspaceId === workspaceId)
-            .map((bench) => ({ ...bench, createdAt: '2026-03-01T10:00:00Z' })),
+            .map((bench) => ({
+              ...bench,
+              createdAt: '2026-03-01T10:00:00Z',
+              personal: false,
+            })),
       },
       updates: { announce: vi.fn() },
       githubApps: {

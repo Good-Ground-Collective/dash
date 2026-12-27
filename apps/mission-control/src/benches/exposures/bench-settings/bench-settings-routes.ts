@@ -4,6 +4,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import {
   benchConfigOverridesSchema,
   benchConfigParamsSchema,
+  benchPersonalChangeSchema,
   benchSettingsListSchema,
   benchSettingsSchema,
 } from '#src/benches/contracts/bench-config.ts';
@@ -28,6 +29,10 @@ const benchSettingsRoutesPropsSchema = z.object({
  * and `GET` and `PUT /api/benches/:benchId/settings` for one. A `PUT` replaces the bench's
  * overrides, so sending none resets it to the defaults. Another workspace's bench answers
  * 404, as an unknown one does.
+ *
+ * `PUT /api/benches/:benchId/personal` marks a bench Personal or Shared, which only its pairer
+ * may do. A Shared bench can't be marked Personal while anyone else's work on it is unfinished.
+ * Once the pairer leaves the workspace, a Personal bench takes no one's work.
  */
 export class BenchSettingsRoutes {
   private readonly settings: OwnedBenchSettings;
@@ -84,6 +89,31 @@ export class BenchSettingsRoutes {
           benchId: request.params.benchId,
           overrides: request.body,
         }),
+    );
+
+    this.registerPersonal(app);
+  }
+
+  private registerPersonal(app: ZodFastifyInstance): void {
+    app.put(
+      '/api/benches/:benchId/personal',
+      {
+        config: RouteWrites.browser(),
+        schema: {
+          params: benchConfigParamsSchema,
+          body: benchPersonalChangeSchema,
+          response: { 200: benchSettingsSchema },
+        },
+      },
+      async (request) => {
+        const { userId, workspaceId } = await this.signedIn(request);
+        return this.settings.setPersonal({
+          userId,
+          workspaceId,
+          benchId: request.params.benchId,
+          personal: request.body.personal,
+        });
+      },
     );
   }
 
