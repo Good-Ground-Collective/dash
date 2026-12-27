@@ -39,7 +39,7 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * Studio Mac, served the way `GET /api/tasks/:taskId`, `GET .../transcript`, `POST .../messages`,
  * `PATCH .../messages/:seq` and `POST .../cancel` serve a real one. It does not exist until
  * `POST /api/tasks/__stub/chat/start?state=` makes it, with an owner line, an agent line and a
- * tool line stored; with `&waitingFor=claude_token` it waits for one while queued, and with `&waitingForBench=` a name it waits for the bench so named; with `&objective=` its thread is linked to that objective, and each state change
+ * tool line stored; with `&waitingFor=claude_token` it waits for one while queued, and with `&waitingForBench=` a name it waits for the bench so named; with `&benchOffline=1` it is on Attic, which is offline; with `&objective=` its thread is linked to that objective, and each state change
  * publishes `task.thread-updated` too. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
  * `task.text-delta`, `says?text=&silent=` stores an agent line, or with `by=` an owner line
  * written by that other person, and publishes
@@ -335,8 +335,7 @@ export class StubTaskChat {
   private taskRecord() {
     return StubChatRecords.task({
       state: this.state,
-      waitingFor: this.startedWith.get('waitingFor'),
-      waitingForBench: this.startedWith.get('waitingForBench'),
+      startedWith: this.startedWith,
     });
   }
 

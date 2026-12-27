@@ -1,4 +1,4 @@
-import { studioMacId } from '#support/tasks/stub-task-benches.ts';
+import { atticId, studioMacId } from '#support/tasks/stub-task-benches.ts';
 import { chatTaskId, chatThreadId } from '#support/tasks/stub-task-chat.ts';
 
 export interface StubEntry {
@@ -26,22 +26,22 @@ export class StubChatRecords {
     };
   }
 
-  static task(props: {
-    state: string;
-    waitingFor: string | null;
-    waitingForBench: string | null;
-  }) {
+  static task(props: { state: string; startedWith: URLSearchParams }) {
+    const waitingForBench = props.startedWith.get('waitingForBench');
+    const bench = props.startedWith.has('benchOffline')
+      ? { id: atticId, name: 'Attic' }
+      : { id: studioMacId, name: 'Studio Mac' };
     return {
       id: chatTaskId,
       threadId: chatThreadId,
-      benchId: studioMacId,
-      benchName: props.waitingForBench ?? 'Studio Mac',
-      waitingForBench:
-        props.state === 'queued' && props.waitingForBench !== null,
+      benchId: bench.id,
+      benchName: waitingForBench ?? bench.name,
+      waitingForBench: props.state === 'queued' && waitingForBench !== null,
       kind: 'chat',
       question: 'Why is the importer slow?',
       state: props.state,
-      waitingFor: props.state === 'queued' ? props.waitingFor : null,
+      waitingFor:
+        props.state === 'queued' ? props.startedWith.get('waitingFor') : null,
       failureReason: null,
       failureMessage: null,
       questionId: null,
