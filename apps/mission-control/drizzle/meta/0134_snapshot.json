@@ -1,5 +1,5 @@
 {
-  "id": "de7e7939-0ad4-4336-a9a9-3aab5dac4ad8",
+  "id": "a970cd85-a071-42ad-a06f-f40c45df889e",
   "prevId": "cfafb8db-82eb-4487-93f5-9f28f20b68d5",
   "version": "7",
   "dialect": "postgresql",
@@ -3725,13 +3725,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
-        },
-        "personal": {
-          "name": "personal",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -10242,49 +10235,50 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.tracker_status_stage": {
-      "name": "tracker_status_stage",
+    "public.tracker_mapping_seen_value": {
+      "name": "tracker_mapping_seen_value",
       "schema": "",
       "columns": {
-        "connection_id": {
-          "name": "connection_id",
+        "mapping_id": {
+          "name": "mapping_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "scope_node_id": {
-          "name": "scope_node_id",
+        "kind": {
+          "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "status_name": {
-          "name": "status_name",
+        "value": {
+          "name": "value",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "default_stage": {
-          "name": "default_stage",
-          "type": "text",
+        "ticket_count": {
+          "name": "ticket_count",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "override_stage": {
-          "name": "override_stage",
-          "type": "text",
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "tracker_status_stage_connection_id_connection_id_fk": {
-          "name": "tracker_status_stage_connection_id_connection_id_fk",
-          "tableFrom": "tracker_status_stage",
-          "tableTo": "connection",
+        "tracker_mapping_seen_value_mapping_id_tracker_mapping_id_fk": {
+          "name": "tracker_mapping_seen_value_mapping_id_tracker_mapping_id_fk",
+          "tableFrom": "tracker_mapping_seen_value",
+          "tableTo": "tracker_mapping",
           "columnsFrom": [
-            "connection_id"
+            "mapping_id"
           ],
           "columnsTo": [
             "id"
@@ -10294,15 +10288,194 @@
         }
       },
       "compositePrimaryKeys": {
-        "tracker_status_stage_connection_id_scope_node_id_status_name_pk": {
-          "name": "tracker_status_stage_connection_id_scope_node_id_status_name_pk",
+        "tracker_mapping_seen_value_mapping_id_kind_value_pk": {
+          "name": "tracker_mapping_seen_value_mapping_id_kind_value_pk",
           "columns": [
-            "connection_id",
-            "scope_node_id",
-            "status_name"
+            "mapping_id",
+            "kind",
+            "value"
           ]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.tracker_mapping_stage_value": {
+      "name": "tracker_mapping_stage_value",
+      "schema": "",
+      "columns": {
+        "mapping_id": {
+          "name": "mapping_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "tracker_mapping_stage_value_idx": {
+          "name": "tracker_mapping_stage_value_idx",
+          "columns": [
+            {
+              "expression": "mapping_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "value",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tracker_mapping_stage_value_mapping_id_tracker_mapping_id_fk": {
+          "name": "tracker_mapping_stage_value_mapping_id_tracker_mapping_id_fk",
+          "tableFrom": "tracker_mapping_stage_value",
+          "tableTo": "tracker_mapping",
+          "columnsFrom": [
+            "mapping_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.tracker_mapping": {
+      "name": "tracker_mapping",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priority_field": {
+          "name": "priority_field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_date_field": {
+          "name": "due_date_field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tracker_mapping_workspace_scope_idx": {
+          "name": "tracker_mapping_workspace_scope_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tracker_mapping_workspace_id_workspace_id_fk": {
+          "name": "tracker_mapping_workspace_id_workspace_id_fk",
+          "tableFrom": "tracker_mapping",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

@@ -13,16 +13,10 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
 import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
-import {
-  launchRefinement,
-  ServedStatusStages,
-} from '#src/objectives/exposures/status-stage-routes/__tests__/support/served-status-stages.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 Served.install();
-
-const statusStages = new ServedStatusStages();
 
 class Requests {
   static async get(
@@ -97,23 +91,27 @@ describe('a member who connected nothing', () => {
   });
 
   it('reads the workspace’s status stages and may not change them', async () => {
-    const harness = await statusStages.harness();
+    const harness = await Served.synced();
+    const app = await harness.start();
+    const headers = ObjectivesHarness.cookie(linusId);
 
-    const read = await ServedStatusStages.request({
-      harness,
-      method: 'GET',
-      userId: linusId,
+    const read = await app.inject({
+      url: '/objectives/status-stages',
+      headers,
     });
-    const changed = await ServedStatusStages.request({
-      harness,
+    const changed = await app.inject({
       method: 'PUT',
-      userId: linusId,
-      body: { ...launchRefinement, stage: 'review' },
+      url: '/objectives/status-stages',
+      headers,
+      payload: {
+        connectionId: ownedId,
+        scopeNodeId: 'PVT_launch',
+        statusName: 'Ready for Refinement',
+        stage: 'review',
+      },
     });
 
     expect([read.statusCode, changed.statusCode]).toEqual([200, 403]);
-    expect(ServedStatusStages.storedStages(harness)).toEqual(['todo', 'todo']);
-    await statusStages.stop();
   });
 });
 

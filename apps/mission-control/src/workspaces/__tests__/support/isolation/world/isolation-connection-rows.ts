@@ -165,12 +165,6 @@ export class IsolationConnectionRows {
         workspaceId,
         priority: 'P2',
       }),
-      rows.insert('tracker_status_stage', {
-        connectionId: side.id(20),
-        scopeNodeId: 'N_shared',
-        statusName: `${marker} todo`,
-        defaultStage: 'todo',
-      }),
       rows.insert('objective_overlay_orphan', {
         nodeId: `gone_${marker}`,
         workspaceId,

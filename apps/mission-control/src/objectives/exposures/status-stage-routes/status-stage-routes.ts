@@ -6,8 +6,10 @@ import {
   statusStageResetQuerySchema,
   statusStagesSchema,
 } from '#src/objectives/contracts/status-stages.ts';
-import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
-import type { StatusStageSettings } from '#src/objectives/services/status-stage-settings/status-stage-settings.ts';
+import {
+  ObjectivesSignInRequiredError,
+  StatusStageNotFoundError,
+} from '#src/objectives/errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
@@ -18,28 +20,21 @@ import {
 import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /**
- * The stage mapping behind Settings › Status mapping, for the connections of the signed-in
- * person’s active workspace. Every member reads it; changing it needs `connections:manage`, as
- * other settings of a connection do, and answers 403 without it. A status of another
- * workspace’s answers 404:
- * - `GET /objectives/status-stages`: every status Dash has seen, by Jira site and GitHub Project.
- * - `PUT /objectives/status-stages`: puts one status in a stage.
- * - `DELETE /objectives/status-stages?…`: puts it back in its default stage.
- *
- * Changes answer the lists as they are afterwards.
+ * What Settings › Status mapping calls. No status is listed, so there is none to change, and the
+ * page loads empty. Reading needs a signed-in member of the active workspace. Changing needs
+ * `connections:manage` and answers 403 without it:
+ * - `GET /objectives/status-stages`: an empty list.
+ * - `PUT` and `DELETE /objectives/status-stages`: 404 `STATUS_NOT_FOUND`.
  */
 export class StatusStageRoutes {
-  private readonly settings: StatusStageSettings;
   private readonly members: SignedInMember;
   private readonly authorization: WorkspaceAuthorization;
 
   constructor(props: {
-    settings: StatusStageSettings;
     identity: Pick<Identity, 'session'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
     authorization: WorkspaceAuthorization;
   }) {
-    this.settings = props.settings;
     this.members = new SignedInMember(props);
     this.authorization = props.authorization;
   }
@@ -48,51 +43,47 @@ export class StatusStageRoutes {
     app.get(
       '/objectives/status-stages',
       { schema: { response: { 200: statusStagesSchema } } },
-      async (request) => this.settings.list(await this.member(request)),
+      async (request) => {
+        await this.member(request);
+        return { lists: [] };
+      },
     );
 
     app.put(
       '/objectives/status-stages',
       {
         config: RouteWrites.browser(),
-        schema: {
-          body: statusStageChangeBodySchema,
-          response: { 200: statusStagesSchema },
-        },
+        schema: { body: statusStageChangeBodySchema },
       },
-      async (request) =>
-        this.settings.change({
-          ...request.body,
-          workspaceId: await this.managedWorkspaceId(request),
-        }),
+      async (request) => {
+        await this.requireManager(request);
+        throw new StatusStageNotFoundError(request.body);
+      },
     );
 
     app.delete(
       '/objectives/status-stages',
       {
         config: RouteWrites.browser(),
-        schema: {
-          querystring: statusStageResetQuerySchema,
-          response: { 200: statusStagesSchema },
-        },
+        schema: { querystring: statusStageResetQuerySchema },
       },
-      async (request) =>
-        this.settings.change({
-          ...request.query,
-          workspaceId: await this.managedWorkspaceId(request),
-          stage: null,
-        }),
+      async (request) => {
+        await this.requireManager(request);
+        throw new StatusStageNotFoundError(request.query);
+      },
     );
   }
 
-  /** The active workspace of a person who may change its connections. A signed-out person or one who left the workspace is refused as a read is. */
-  private async managedWorkspaceId(request: FastifyRequest): Promise<string> {
+  /**
+   * A signed-out person or one who left the workspace is refused as a read is, before the
+   * permission is checked.
+   */
+  private async requireManager(request: FastifyRequest): Promise<void> {
     await this.member(request);
-    const { workspaceId } = await this.authorization.require({
+    await this.authorization.require({
       request,
       permission: 'connections:manage',
     });
-    return workspaceId;
   }
 
   private async member(request: FastifyRequest): Promise<ActiveMember> {

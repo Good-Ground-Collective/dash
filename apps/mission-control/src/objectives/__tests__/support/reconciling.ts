@@ -13,9 +13,7 @@ import {
   ObjectivesFixtures,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
-import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
@@ -42,7 +40,6 @@ export class Reconciling {
   readonly tokens: HeldProjectsTokens;
   readonly follows = new InMemoryGithubProjectFollowRepository();
   readonly pauses = new InMemoryRateLimitPauses();
-  readonly statusStages = new InMemoryStatusStages({ records: this.records });
   readonly fieldMappings = new InMemoryFieldMappings({
     records: this.records,
     follows: this.follows,
@@ -75,9 +72,6 @@ export class Reconciling {
       reader: this.records,
       writer: this.records,
       pauses: this.pauses,
-      statusStageOverrides: new TrackedStatusStageOverrides({
-        statusStages: this.statusStages,
-      }),
       ticketPriorities: new StoredTicketPriorityMapping({
         fieldMappings: this.fieldMappings,
         resolver,

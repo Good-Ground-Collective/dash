@@ -13,15 +13,17 @@ export class ObjectiveCases {
         call: () => ({ url: '/objectives' }),
       },
       ...ObjectiveCases.oneObjective(),
-      ...[
-        '/objectives/orphans',
-        '/objectives/status-stages',
-        '/objectives/field-mapping',
-      ].map((url) => ({
+      ...['/objectives/orphans', '/objectives/field-mapping'].map((url) => ({
         route: `GET ${url}`,
         list: true,
         call: () => ({ url }),
       })),
+      {
+        route: 'GET /objectives/status-stages',
+        list: true,
+        ownEmpty: 'it lists no status',
+        call: () => ({ url: '/objectives/status-stages' }),
+      },
       {
         route: 'GET /objectives/settings',
         list: true,
@@ -164,6 +166,7 @@ export class ObjectiveCases {
     return [
       {
         route: 'PUT /objectives/status-stages',
+        closed: { status: 404, code: 'STATUS_NOT_FOUND' },
         call: (t) => ({
           url: '/objectives/status-stages',
           payload: { ...named(t), stage: 'done' },
@@ -171,6 +174,7 @@ export class ObjectiveCases {
       },
       {
         route: 'DELETE /objectives/status-stages',
+        closed: { status: 404, code: 'STATUS_NOT_FOUND' },
         call: (t) => ({
           url: `/objectives/status-stages?${new URLSearchParams(named(t)).toString()}`,
         }),

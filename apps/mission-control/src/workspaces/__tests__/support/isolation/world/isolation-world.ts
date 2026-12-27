@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { IsolationAgentRows } from '#src/workspaces/__tests__/support/isolation/world/isolation-agent-rows.ts';
 import { IsolationConnectionRows } from '#src/workspaces/__tests__/support/isolation/world/isolation-connection-rows.ts';
+import { IsolationMappingRows } from '#src/workspaces/__tests__/support/isolation/world/isolation-mapping-rows.ts';
 import { IsolationWorkRows } from '#src/workspaces/__tests__/support/isolation/world/isolation-work-rows.ts';
 import {
   cyId,
@@ -120,6 +121,7 @@ export class IsolationWorld {
       ...this.sessions(sides),
       ...sides.flatMap((side) => [
         ...IsolationConnectionRows.statements(side),
+        ...IsolationMappingRows.statements(side),
         ...IsolationAgentRows.statements(side),
         ...IsolationWorkRows.statements(side),
       ]),

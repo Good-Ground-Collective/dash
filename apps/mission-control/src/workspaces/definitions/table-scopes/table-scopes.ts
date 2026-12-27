@@ -41,6 +41,13 @@ const throughTask: TableScope = {
   parent: 'task',
 };
 
+/** A mapping's stage rows and seen values belong to the mapping's workspace. */
+const throughTrackerMapping: TableScope = {
+  kind: 'inherits',
+  through: 'mapping_id',
+  parent: 'tracker_mapping',
+};
+
 /** The scope of every table in the database's `public` schema. A new table is classed here when it is added. */
 export const tableScopes = {
   user: personal,
@@ -107,7 +114,6 @@ export const tableScopes = {
   objective_sync: throughConnection,
   objective_ticket: throughConnection,
   objective_ticket_dependency: throughConnection,
-  tracker_status_stage: throughConnection,
   tracker_field_choice: throughConnection,
   tracker_priority_value: throughConnection,
   mention_sync: throughConnection,
@@ -120,6 +126,10 @@ export const tableScopes = {
     through: 'mention_id',
     parent: 'mention',
   },
+
+  tracker_mapping: { kind: 'workspace' },
+  tracker_mapping_stage_value: throughTrackerMapping,
+  tracker_mapping_seen_value: throughTrackerMapping,
 
   review_pick_set: { kind: 'workspace' },
   review_pick_trigger: { kind: 'workspace' },
