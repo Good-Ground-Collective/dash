@@ -27,7 +27,7 @@ SELECT "connection"."workspace_id",
 	"choice"."field_id",
 	"choice"."field_name",
 	row_number() OVER (
-		ORDER BY "sync"."last_error" IS NOT NULL, "connection"."account_login", "connection"."created_at", "connection"."id"
+		ORDER BY "sync"."connection_id" IS NULL OR "sync"."last_error" IS NOT NULL, "connection"."account_login", "connection"."created_at", "connection"."id"
 	) AS "precedence"
 FROM "tracker_field_choice" AS "choice"
 INNER JOIN "connection" ON "connection"."id" = "choice"."connection_id"

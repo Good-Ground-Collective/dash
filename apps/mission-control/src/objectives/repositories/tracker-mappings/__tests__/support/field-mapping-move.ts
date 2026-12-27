@@ -1,51 +1,34 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
-import pg from 'pg';
-import { z } from 'zod';
-
 import {
   adaId,
   graceId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { DatabaseBeforeMigration } from '#src/platform/__tests__/support/database-before-migration.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
-import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const journalSchema = z.looseObject({
-  entries: z.array(z.looseObject({ tag: z.string() })),
-});
 
 const jiraId = '10000000-0000-4000-8000-0000000000a1';
 /** A second connection to acme, whose account sorts after Ada's and so loses a conflict. */
 const gracesId = '10000000-0000-4000-8000-0000000000b2';
+/** A connection to acme that was never read, though its account sorts before every other. */
+const unreadId = '10000000-0000-4000-8000-0000000000c3';
 
 /**
- * A database migrated up to the old field-mapping tables, holding two people's choices in one
- * workspace, and then migrated the rest of the way.
+ * A database migrated up to the old field-mapping tables, holding the choices of several
+ * connections in one workspace, and then migrated the rest of the way.
  */
 export class FieldMappingMove {
   private database: PostgresDatabase | undefined;
 
   async run(props: { serverUrl: string; name: string }): Promise<void> {
-    const url = new URL(props.serverUrl);
-    url.pathname = `/${props.name}`;
-    await FieldMappingMove.recreate(props);
-    this.database = new PostgresDatabase({
-      url: url.toString(),
-      queryTimeoutMilliseconds: 0,
+    this.database = await DatabaseBeforeMigration.create({
+      ...props,
+      migration: 'move_field_mappings',
     });
-
-    const earlier = await FieldMappingMove.earlierMigrations();
-    try {
-      await this.database.migrate({ migrationsFolder: earlier });
-    } finally {
-      await rm(earlier, { recursive: true, force: true });
-    }
     const seed = [
       ...FieldMappingMove.connections(),
+      ...FieldMappingMove.reads(),
       ...FieldMappingMove.stored(),
     ];
     for (const statement of seed) {
@@ -61,40 +44,6 @@ export class FieldMappingMove {
 
   async close(): Promise<void> {
     await this.database?.close();
-  }
-
-  private static async recreate(props: {
-    serverUrl: string;
-    name: string;
-  }): Promise<void> {
-    const server = new pg.Client({ connectionString: props.serverUrl });
-    await server.connect();
-    try {
-      await server.query(
-        `drop database if exists "${props.name}" with (force)`,
-      );
-      await server.query(`create database "${props.name}"`);
-    } finally {
-      await server.end();
-    }
-  }
-
-  /** A copy of the migrations whose journal stops before the move. */
-  private static async earlierMigrations(): Promise<string> {
-    const folder = await mkdtemp(join(tmpdir(), 'dash-migrations-'));
-    await cp(MigrationsFolder.path(), folder, { recursive: true });
-    const journalPath = join(folder, 'meta', '_journal.json');
-    const journal = journalSchema.parse(
-      JSON.parse(await readFile(journalPath, 'utf8')),
-    );
-    const moved = journal.entries.findIndex(
-      ({ tag }) => tag === '0138_move_field_mappings',
-    );
-    await writeFile(
-      journalPath,
-      JSON.stringify({ ...journal, entries: journal.entries.slice(0, moved) }),
-    );
-    return folder;
   }
 
   private static connections(): string[] {
@@ -120,11 +69,21 @@ export class FieldMappingMove {
       connection(ownedId, 'github', 'ada', adaId),
       connection(gracesId, 'github', 'grace', graceId),
       connection(jiraId, 'jira', 'ada', adaId),
+      connection(unreadId, 'github', 'aaron', adaId),
       `insert into connection_jira_credential
         (connection_id, workspace_id, connected_by, site, email, sealed_token, last_four)
       values ('${jiraId}', '${foundingWorkspaceId}', '${adaId}', 'Acme.atlassian.net',
         'ada@example.com', 'v1.sealed.for.test', '6789')`,
     ];
+  }
+
+  /** Every connection but the never-read one has had a read that worked. */
+  private static reads(): string[] {
+    return [ownedId, gracesId, jiraId].map(
+      (id) =>
+        `insert into objective_sync (connection_id, last_attempted_at, last_synced_at)
+        values ('${id}', now(), now())`,
+    );
   }
 
   private static stored(): string[] {
@@ -161,6 +120,8 @@ export class FieldMappingMove {
       choice(gracesId, 'acme', 'priority', 'Severity'),
       choice(gracesId, 'acme', 'due_date', 'Deadline'),
       choice(jiraId, 'NBND', 'priority', 'customfield_1', 'Impact'),
+      choice(unreadId, 'acme', 'priority', 'Urgency'),
+      choice(unreadId, 'acme', 'due_date', 'Launch'),
       value(ownedId, 'acme', 'Severity', 'High', 'P1', null),
       value(gracesId, 'acme', 'Severity', 'High', 'P1', 'P3'),
       value(ownedId, 'acme', 'Severity', 'Medium', 'P2', null),
