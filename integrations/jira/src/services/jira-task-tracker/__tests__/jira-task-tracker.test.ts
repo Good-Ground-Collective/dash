@@ -331,27 +331,19 @@ describe('JiraTaskTracker refusals', () => {
 });
 
 describe('JiraTaskTracker space names', () => {
-  it('names each space the read met after its Jira project', async () => {
+  it('names each space after its Jira project, and leaves one sent without a project unnamed', async () => {
     jira = await TrackerJira.start(
-      roadmap.map((issue) => ({
-        ...issue,
-        projectName: issue.key.startsWith('IDEA-') ? 'Discovery' : 'Delivery',
-      })),
+      roadmap.map((issue) =>
+        issue.key.startsWith('IDEA-')
+          ? { ...issue, projectName: 'Discovery' }
+          : issue,
+      ),
     );
 
     const snapshot = await jira.tracker(['IDEA-1']).read();
 
     expect(snapshot.scopeNames).toEqual({
       'jira:example.atlassian.net/IDEA': 'Discovery',
-      'jira:example.atlassian.net/DL': 'Delivery',
     });
-  });
-
-  it('leaves a space unnamed when Jira sends no project', async () => {
-    jira = await TrackerJira.start(roadmap);
-
-    const snapshot = await jira.tracker(['IDEA-1']).read();
-
-    expect(snapshot.scopeNames).toEqual({});
   });
 });
