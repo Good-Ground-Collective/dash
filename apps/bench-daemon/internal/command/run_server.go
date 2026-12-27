@@ -170,7 +170,8 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	}
 	defer func() { _ = confined.Close() }()
 
-	stop, sending := r.forward(ctx, state, confined), true
+	content := &heldContent{}
+	stop, sending := r.forward(ctx, state, confined, content), true
 	defer func() { stop() }()
 
 	for {
@@ -188,9 +189,9 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			return
 		}
 		last.follow(current)
-		if !current.Ended() || r.keeps(current, confined, waiting(current, confined), &last) {
+		if !current.Ended() || r.keeps(current, confined, waiting(current, confined), content, &last) {
 			if !sending {
-				stop, sending = r.forward(ctx, current, confined), true
+				stop, sending = r.forward(ctx, current, confined, content), true
 			}
 			continue
 		}
@@ -199,7 +200,7 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			stop()
 			sending = false
 			left := waiting(current, confined)
-			if r.keeps(current, confined, left, &last) {
+			if r.keeps(current, confined, left, content, &last) {
 				continue
 			}
 			if len(left) > 0 && !last.lost {
@@ -225,7 +226,7 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 // keeps reports whether an ended run's folders stay so that its senders can
 // send what is left. undeliveredFor after the run ended they stay only while
 // another process holds the claim, or until the last try is over.
-func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, last *ending) bool {
+func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, content *heldContent, last *ending) bool {
 	if len(left) == 0 {
 		last.try.pause()
 		return false
@@ -248,24 +249,27 @@ func (r *runServer) keeps(state runstate.State, confined *files.Confined, left [
 		last.trying = true
 	}
 	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
-	return !last.try.over(int64(len(left))+hooks.Unsent(), r.daemon.runLastTry(), r.daemon.runLastTryLimit())
+	return !last.try.over(int64(len(left))+hooks.Unsent(), content.count(), r.daemon.runLastTry(), r.daemon.runLastTryLimit())
 }
 
 // lastTry times the last try to send what an expired run left. Only time in
 // which its senders could send counts.
 type lastTry struct {
-	// since is when less was last left than ever before, which was least.
+	// since is when less was last left than ever before, which was least, or
+	// Dash last held more of the content, which was held.
 	since time.Time
 	least int64
+	held  int
 
 	// tried is how long the try has gone on in all, up to seen.
 	tried time.Duration
 	seen  time.Time
 }
 
-// over takes how much is left, and reports whether window has passed without
-// less being left, or the try has gone on for limit whatever it got through.
-func (t *lastTry) over(left int64, window, limit time.Duration) bool {
+// over takes how much is left and how much content Dash holds, and reports
+// whether window has passed without either getting better, or the try has gone
+// on for limit whatever it got through.
+func (t *lastTry) over(left int64, held int, window, limit time.Duration) bool {
 	now := time.Now()
 	if !t.seen.IsZero() {
 		t.tried += now.Sub(t.seen)
@@ -274,12 +278,60 @@ func (t *lastTry) over(left int64, window, limit time.Duration) bool {
 	if t.since.IsZero() || left < t.least {
 		t.since, t.least = now, left
 	}
+	if held > t.held {
+		t.since, t.held = now, held
+	}
 	return now.Sub(t.since) >= window || t.tried >= limit
 }
 
 // pause stops the clock until over is called again, which gives the try a
 // whole window again but not a new limit.
 func (t *lastTry) pause() { t.since, t.seen = time.Time{}, time.Time{} }
+
+// heldContent is the artifact content of one run that Dash is known to hold. A
+// batch is sent only once all its content is there, so until then this alone
+// shows that its senders get further.
+type heldContent struct {
+	mu     sync.Mutex
+	hashes map[string]struct{}
+}
+
+// watch has the forwarder's own questions and uploads noted.
+func (c *heldContent) watch(forwarder *mailbox.Forwarder) {
+	has, upload := forwarder.HasContent, forwarder.UploadContent
+	if has == nil || upload == nil {
+		return
+	}
+	forwarder.HasContent = func(ctx context.Context, sha256 string) (bool, error) {
+		held, err := has(ctx, sha256)
+		if held && err == nil {
+			c.note(sha256)
+		}
+		return held, err
+	}
+	forwarder.UploadContent = func(ctx context.Context, sha256, mediaType string, content []byte) error {
+		err := upload(ctx, sha256, mediaType, content)
+		if err == nil {
+			c.note(sha256)
+		}
+		return err
+	}
+}
+
+func (c *heldContent) note(sha256 string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.hashes == nil {
+		c.hashes = map[string]struct{}{}
+	}
+	c.hashes[sha256] = struct{}{}
+}
+
+func (c *heldContent) count() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.hashes)
+}
 
 // ending is what one worker has done about one ending of its run. The flags
 // are what it has said, so that it says each only once.
@@ -362,9 +414,9 @@ func (r *runServer) remove(taskID string, last *ending) bool {
 	return true
 }
 
-// forward starts the run's senders. stop ends them and waits for them, and does
+// forward starts the run's senders, which note in content what Dash holds. stop ends them and waits for them, and does
 // nothing when called again.
-func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined) (stop func()) {
+func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined, content *heldContent) (stop func()) {
 	running, cancel := context.WithCancel(ctx)
 	var working sync.WaitGroup
 
@@ -379,6 +431,7 @@ func (r *runServer) forward(ctx context.Context, state runstate.State, confined 
 	forwarder.Root, forwarder.Files = state.MailboxRoot(), confined
 	forwarder.Claim, forwarder.Holding, forwarder.Lease = heldClaim{r.holding}, holding, lease
 	forwarder.SharesQuestions, forwarder.PollInterval = true, r.poll
+	content.watch(forwarder)
 	beats := r.heartbeats()
 	beats.Dir, beats.Claim, beats.PollInterval = hooks, heldClaim{r.holding}, r.poll
 

@@ -3,6 +3,8 @@ package command_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -241,12 +243,13 @@ type interceptedDash struct {
 }
 
 func (d *interceptedDash) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Body == nil {
-		return http.DefaultTransport.RoundTrip(r)
-	}
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		return nil, err
+	var body []byte
+	if r.Body != nil {
+		read, err := io.ReadAll(r.Body)
+		if err != nil {
+			return nil, err
+		}
+		body = read
 	}
 	d.mu.Lock()
 	answer := d.answer(r.URL.Path, body)
@@ -256,7 +259,9 @@ func (d *interceptedDash) RoundTrip(r *http.Request) (*http.Response, error) {
 		return answer, nil
 	}
 	again := r.Clone(r.Context())
-	again.Body = io.NopCloser(bytes.NewReader(body))
+	if r.Body != nil {
+		again.Body = io.NopCloser(bytes.NewReader(body))
+	}
 	return http.DefaultTransport.RoundTrip(again)
 }
 
@@ -619,5 +624,76 @@ func TestServeCountsOnlyItsOwnTimeAsTheSenderTowardsTheLimit(t *testing.T) {
 	}
 	if after > limit*3/4 {
 		t.Errorf("went on for %s after the claim came back, want only what was left of %s", after, limit)
+	}
+}
+
+func TestServeGoesOnWithAWeekOldRunWhileItsArtifactsAreBeingUploaded(t *testing.T) {
+	for _, held := range []bool{false, true} {
+		t.Run(fmt.Sprintf("held=%v", held), func(t *testing.T) {
+			b := newRunBench(t, writingScript)
+			b.daemon.RunLastTry = shortTry
+			b.daemon.HTTPClient = &http.Client{Transport: &interceptedDash{answer: func(path string, body []byte) *http.Response {
+				if strings.Contains(path, "/artifacts/") && (held || body != nil) {
+					time.Sleep(shortTry / 10)
+				}
+				return nil
+			}}}
+			session := filepath.Join(b.openRun(t, "task-old").MailboxRoot(), "s-old")
+			if err := errors.Join(os.MkdirAll(filepath.Join(session, "outbox"), 0o700), os.MkdirAll(filepath.Join(session, "artifacts"), 0o700)); err != nil {
+				t.Fatal(err)
+			}
+			const artifacts = 30
+			for i := range artifacts {
+				content := fmt.Sprintf("# plan %d", i)
+				digest := sha256.Sum256([]byte(content))
+				hash := hex.EncodeToString(digest[:])
+				if held {
+					b.server.HoldArtifact(hash)
+				}
+				envelope := fmt.Sprintf(`{"schemaVersion":"1.0","kind":"agent.artifact","id":"a0000000-0000-4000-8000-%012d","emittedAt":"2026-12-04T10:00:00Z","payload":{"artifactId":"b0000000-0000-4000-8000-%012d","version":1,"sessionId":"s-old","kind":"markdown","title":"Plan","widths":["wide"],"variants":[{"key":"v","label":"V","content":{"sha256":"%s","mediaType":"text/markdown","bytes":%d}}]}}`, i, i, hash, len(content))
+				if err := errors.Join(
+					os.WriteFile(filepath.Join(session, "artifacts", hash), []byte(content), 0o600),
+					os.WriteFile(filepath.Join(session, "outbox", fmt.Sprintf("%02d.json", i)), []byte(envelope), 0o600),
+				); err != nil {
+					t.Fatal(err)
+				}
+			}
+			b.endRun(t, "task-old", 8*24*time.Hour)
+
+			b.start(t)
+			b.stateRemoved(t, "task-old")
+			b.stop()
+
+			if got := len(b.server.MailboxArtifacts()); got != artifacts {
+				t.Errorf("Dash stored %d of %d artifacts, want all though their content took several times the last try", got, artifacts)
+			}
+			if got := b.said.String(); strings.Contains(got, "never sent") {
+				t.Errorf("output = %s, want nothing reported lost", got)
+			}
+		})
+	}
+}
+
+func TestServeGivesUpOnAWeekOldArtifactDashHoldsButNeverTakes(t *testing.T) {
+	b := newRunBench(t, writingScript)
+	b.daemon.RunLastTry = shortTry
+	outbox := filepath.Join(b.openRun(t, "task-old").MailboxRoot(), "s-old", "outbox")
+	b.server.HoldArtifact(contentHash())
+	b.server.WithholdArtifact(contentHash())
+	envelope := `{"schemaVersion":"1.0","kind":"agent.artifact","id":"a0000000-0000-4000-8000-000000000001","emittedAt":"2026-12-04T10:00:00Z","payload":{"artifactId":"` + backlogArtifact + `","version":1,"sessionId":"s-old","kind":"markdown","title":"Plan","widths":["wide"],"variants":[{"key":"v","label":"V","content":{"sha256":"` + contentHash() + `","mediaType":"text/markdown","bytes":6}}]}}`
+	if err := errors.Join(os.MkdirAll(outbox, 0o700), os.WriteFile(filepath.Join(outbox, "artifact.json"), []byte(envelope), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	b.endRun(t, "task-old", 8*24*time.Hour)
+
+	b.start(t)
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	if asked := len(b.server.ArtifactHeads()); asked < 2 {
+		t.Errorf("Dash was asked %d times whether it holds the content, want it asked again after each 409", asked)
+	}
+	if got := b.said.String(); !strings.Contains(got, "never sent") || !strings.Contains(got, "artifact.json") {
+		t.Errorf("output = %s, want the artifact reported", got)
 	}
 }
