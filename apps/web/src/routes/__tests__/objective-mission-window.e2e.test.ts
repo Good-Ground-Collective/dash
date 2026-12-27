@@ -317,6 +317,22 @@ test('the chat keeps its lines across a visit to another tab', async () => {
   await expect(Chat.transcript()).toContainText('Said while you were away');
 });
 
+test('a mission whose credentials were revoked says so on its row', async () => {
+  await Chat.control(
+    'start?state=failed&failureReason=credentials_revoked&objective=E_passkeys',
+  );
+  await mission.setChat('failed&chat=stub');
+  await page.setViewportSize(phone);
+  await page.goto(epicPath);
+
+  const row = mission.chatRow();
+  await expect(row).toHaveAttribute('data-standing', 'failed');
+  await expect(
+    row.getByText('Failed: Its credentials were revoked', { exact: true }),
+  ).toBeVisible();
+  expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+});
+
 test('an objective with no mission shows no chat', async () => {
   await mission.setMission('running');
   await page.goto(epicPath);

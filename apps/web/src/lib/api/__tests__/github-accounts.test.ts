@@ -179,3 +179,42 @@ describe('HttpGithubAccounts lookUp', () => {
     expect(recorder.calls).toEqual([]);
   });
 });
+
+describe('HttpGithubAccounts unlink', () => {
+  it('deletes the link with credentials and a time limit', async () => {
+    const recorder = new RecordingFetch({
+      response: () => new Response(null, { status: 204 }),
+    });
+    const accounts = new HttpGithubAccounts({
+      baseUrl,
+      fetch: recorder.fetch,
+    });
+
+    await accounts.unlink();
+
+    expect(recorder.calls).toHaveLength(1);
+    expect(recorder.calls[0]?.url).toBe(
+      'https://api.example.test/api/connections/github/link',
+    );
+    expect(recorder.calls[0]?.init).toMatchObject({
+      method: 'DELETE',
+      credentials: 'include',
+    });
+    expect(recorder.calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('carries Mission Control’s refusal', async () => {
+    const accounts = new HttpGithubAccounts({
+      baseUrl,
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+      }).fetch,
+    });
+
+    await expect(accounts.unlink()).rejects.toMatchObject({
+      status: 409,
+      code: 'NO_ACTIVE_WORKSPACE',
+    });
+  });
+});

@@ -89,32 +89,6 @@ export class StatusStageNotFoundError extends Error {
   }
 }
 
-/** A stage row reads its values from one source, so another's can't join them. */
-export class TrackerStageSourceConflictError extends Error {
-  override name = 'TrackerStageSourceConflictError';
-  readonly statusCode = 409;
-  readonly code = 'STAGE_SOURCE_CONFLICT';
-
-  constructor(props: { stage: string; source: string }) {
-    super(
-      `The ${props.stage} row reads from ${props.source}. Empty it before reading from another source.`,
-    );
-  }
-}
-
-/** A tracker value maps to one stage, and another row already holds it. */
-export class TrackerValueAlreadyMappedError extends Error {
-  override name = 'TrackerValueAlreadyMappedError';
-  readonly statusCode = 409;
-  readonly code = 'VALUE_ALREADY_MAPPED';
-
-  constructor(props: { cause?: unknown } = {}) {
-    super('That value is already mapped to another stage.', {
-      cause: props.cause,
-    });
-  }
-}
-
 /** Dash keeps a priority, due date or manual progress only while the tracker has none of its own. */
 export class TrackerOwnsFieldError extends Error {
   override name = 'TrackerOwnsFieldError';

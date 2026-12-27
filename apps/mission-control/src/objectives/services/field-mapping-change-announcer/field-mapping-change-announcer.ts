@@ -10,7 +10,7 @@ const liveFieldMappingChangeAnnouncerPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** Says that a connection's priority and due date mapping changed. */
+/** Says that a mapping covering a connection changed. */
 export interface FieldMappingChangeAnnouncer {
   announce(props: { connectionId: string; workspaceId: string }): void;
 }

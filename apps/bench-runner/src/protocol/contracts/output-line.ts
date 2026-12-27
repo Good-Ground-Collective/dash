@@ -6,6 +6,7 @@ import type { PermissionSettledLine } from '#src/protocol/contracts/permission-s
 import type { PermissionWaitingLine } from '#src/protocol/contracts/permission-waiting-line.schema.ts';
 import type { RateLimitLine } from '#src/protocol/contracts/rate-limit-line.schema.ts';
 import type { ReadyLine } from '#src/protocol/contracts/ready-line.schema.ts';
+import type { RestrictionAppliedLine } from '#src/protocol/contracts/restriction/restriction-applied-line.schema.ts';
 import type { ResultLine } from '#src/protocol/contracts/result-line.schema.ts';
 import type { SessionLine } from '#src/protocol/contracts/session-line.schema.ts';
 import type { TextDeltaLine } from '#src/protocol/contracts/chat/text-delta-line.schema.ts';
@@ -17,6 +18,7 @@ import type { TurnStartLine } from '#src/protocol/contracts/chat/turn-start-line
 /** Every line the runner may write on stdout. */
 export type OutputLine =
   | ReadyLine
+  | RestrictionAppliedLine
   | SessionLine
   | RateLimitLine
   | PermissionWaitingLine

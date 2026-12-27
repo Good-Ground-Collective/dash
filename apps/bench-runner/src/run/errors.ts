@@ -1,3 +1,11 @@
+export class RestrictionNotAppliedError extends Error {
+  override name = 'RestrictionNotAppliedError';
+
+  constructor() {
+    super('Claude Code was not started with the restriction of the run');
+  }
+}
+
 export class ClaudeVersionTooOldError extends Error {
   override name = 'ClaudeVersionTooOldError';
 

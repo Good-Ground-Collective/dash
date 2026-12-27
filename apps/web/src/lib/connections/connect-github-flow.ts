@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { GithubAccountReads } from '#lib/api/github-accounts.ts';
+import type {
+  GithubAccountReads,
+  GithubAccountUnlink,
+} from '#lib/api/github-accounts.ts';
 import {
   type ConnectableAccount,
   type OrganizationSuggestion,
@@ -18,10 +21,17 @@ export type ConnectGithubState =
       state: 'linked';
       addAccountUrl: string;
       accounts: ConnectableAccount[];
+      /** The person's own linked account, or `null` when the list names none. */
+      login: string | null;
       suggestions: OrganizationSuggestion[];
     }
   | { state: 'signed-out' }
   | { state: 'failed'; error: string };
+
+export type GithubUnlinkOutcome =
+  | { kind: 'unlinked' }
+  | { kind: 'problem'; message: string }
+  | { kind: 'signed-out' };
 
 export const connectGithubFlowPropsSchema = z.object({
   accounts: z.custom<GithubAccountReads>(),
@@ -56,6 +66,9 @@ export class ConnectGithubFlow {
             state: 'linked',
             addAccountUrl: answer.addAccountUrl,
             accounts: answer.accounts,
+            login:
+              answer.accounts.find((entry) => entry.account.role === 'personal')
+                ?.account.login ?? null,
             suggestions: answer.suggestions,
           };
     } catch (cause) {
@@ -72,6 +85,30 @@ export class ConnectGithubFlow {
         state: 'failed',
         error:
           'Dash couldn’t load your GitHub accounts. Check that Mission Control is running, then try again.',
+      };
+    }
+  }
+
+  /** Takes the client that unlinks as an argument, so pages that only list accounts need not supply one. */
+  async unlink(props: {
+    accounts: GithubAccountUnlink;
+  }): Promise<GithubUnlinkOutcome> {
+    try {
+      await props.accounts.unlink();
+      return { kind: 'unlinked' };
+    } catch (cause) {
+      if (cause instanceof MissionControlError && cause.status === 401) {
+        return { kind: 'signed-out' };
+      }
+      if (
+        cause instanceof MissionControlError &&
+        cause.code === 'NO_ACTIVE_WORKSPACE'
+      ) {
+        return { kind: 'problem', message: 'No active workspace' };
+      }
+      return {
+        kind: 'problem',
+        message: 'Dash couldn’t unlink GitHub. Try again.',
       };
     }
   }

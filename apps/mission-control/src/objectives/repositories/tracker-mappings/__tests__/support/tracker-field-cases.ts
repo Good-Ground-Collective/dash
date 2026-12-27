@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { TrackerValueAlreadyMappedError } from '#src/objectives/errors.ts';
+import { TrackerValueAlreadyMappedError } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import type { TrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 

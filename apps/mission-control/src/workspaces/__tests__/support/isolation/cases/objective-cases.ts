@@ -1,5 +1,6 @@
 import { AgentArrangements } from '#src/workspaces/__tests__/support/isolation/arrangements/agent-arrangements.ts';
 import { FeedArrangements } from '#src/workspaces/__tests__/support/isolation/arrangements/feed-arrangements.ts';
+import { MappingCases } from '#src/workspaces/__tests__/support/isolation/cases/mapping-cases.ts';
 import type { RouteCase } from '#src/workspaces/__tests__/support/isolation/cases/contracts/route-case.ts';
 import type { IsolationSide } from '#src/workspaces/__tests__/support/isolation/world/isolation-side.ts';
 
@@ -13,6 +14,7 @@ export class ObjectiveCases {
         call: () => ({ url: '/objectives' }),
       },
       ...ObjectiveCases.oneObjective(),
+      ...MappingCases.reads(),
       ...['/objectives/orphans', '/objectives/field-mapping'].map((url) => ({
         route: `GET ${url}`,
         list: true,
@@ -41,7 +43,11 @@ export class ObjectiveCases {
   }
 
   static writes(): RouteCase[] {
-    return [...ObjectiveCases.objectives(), ...ObjectiveCases.settings()];
+    return [
+      ...ObjectiveCases.objectives(),
+      ...ObjectiveCases.settings(),
+      ...MappingCases.writes(),
+    ];
   }
 
   private static oneObjective(): RouteCase[] {
