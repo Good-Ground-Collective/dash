@@ -143,7 +143,7 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 	case idleLine:
 		t.idle = &line
 	case resultLine:
-		t.result = &line
+		t.noteResult(line, event.readAt)
 	default:
 		t.relay.note(line)
 	}

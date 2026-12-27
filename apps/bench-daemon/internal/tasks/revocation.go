@@ -1,6 +1,8 @@
 package tasks
 
 import (
+	"time"
+
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -34,13 +36,24 @@ func (t *taskRun) noteStopRequests(runner *child, lease dash.TaskLease) {
 
 // noteCredentialsRevoked records that the run's credentials were revoked and
 // removes its token file, at once and ahead of any grace the runner is given to
-// stop. A runner that had finished before this was heard keeps its result.
+// stop. A runner that had finished before this was heard keeps its result, also
+// when its result is still waiting to be handled, as noteResult says.
 func (t *taskRun) noteCredentialsRevoked() {
 	if !t.credentialsRevoked {
+		t.revokedAt = time.Now()
 		t.finishedBeforeRevocation = t.result != nil && t.result.Outcome == outcomeDone
 	}
 	t.credentialsRevoked = true
 	t.folder.revoke()
+}
+
+// noteResult keeps the runner's result. One read before the revocation was
+// heard, while the daemon waited for the answer that told of it, came first.
+func (t *taskRun) noteResult(line resultLine, readAt time.Time) {
+	t.result = &line
+	if t.credentialsRevoked && line.Outcome == outcomeDone && readAt.Before(t.revokedAt) {
+		t.finishedBeforeRevocation = true
+	}
 }
 
 // closeRunFolder stops the refreshing of the token and removes the run's

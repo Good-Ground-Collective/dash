@@ -269,7 +269,7 @@ func TestSupervisorResumesARevokedChatOnItsBench(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newKeptBench(t)
-			b.runner.behaviour = "revoked-then-idle"
+			b.runner.behaviour = "idle-revoked-then-idle"
 			hooked := b.hook()
 			var taskID string
 			if tc.mission {
@@ -281,6 +281,8 @@ func TestSupervisorResumesARevokedChatOnItsBench(t *testing.T) {
 				tc.arm(b, taskID, hooked)
 			}
 			b.start()
+			waitFor(t, "the first life to be resumable", func() bool { return b.server.IsResumable(taskID) })
+			b.server.ResumeChat(taskID)
 			b.waitForState("running")
 			first, ok := b.entry(taskID)
 			if !ok {
@@ -293,11 +295,11 @@ func TestSupervisorResumesARevokedChatOnItsBench(t *testing.T) {
 				tc.finish(b, taskID)
 			}
 
-			b.lived(taskID, 2)
+			b.lived(taskID, 3)
 			waitFor(t, "the resumed chat to be resumable", func() bool { return b.server.IsResumable(taskID) })
 			got, ok := b.entry(taskID)
-			if !ok || got.Dir != first.Dir || got.SessionID != "session-1" || got.CostUSD != 0.75 || got.Turns != 2 {
-				t.Errorf("entry after the resume = %+v, %v; want the folder of %+v, session-1, 0.75 and 2 turns", got, ok, first)
+			if !ok || got.Dir != first.Dir || got.SessionID != "session-1" || got.CostUSD != 0.5 || got.Turns != 5 {
+				t.Errorf("entry after the resume = %+v, %v; want the folder of %+v, session-1, 0.5 and 5 turns", got, ok, first)
 			}
 			b.wantWork(first.Dir)
 		})
@@ -402,5 +404,26 @@ func TestSupervisorKeepsTheResultOfARunnerThatHadFinishedWhenTheCredentialsAreRe
 				return !held && errors.Is(err, fs.ErrNotExist)
 			})
 		})
+	}
+}
+
+func TestSupervisorKeepsADoneItsRunnerWroteWhileTheAnswerThatRevokesWasAwaited(t *testing.T) {
+	b := newBench(t, "done-on-release")
+	hooked := b.hook()
+	taskID := b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
+	b.start()
+	b.waitForState("running")
+
+	hooked.renewal.arm(func(context.Context) error {
+		b.release(taskID)
+		b.file("finished-" + taskID)
+		time.Sleep(200 * time.Millisecond)
+		b.server.RevokeTaskCredentials(taskID)
+		return nil
+	})
+
+	got := b.waitForResult().Payload
+	if got.Outcome != standards.TaskResultV1PayloadOutcomeDone || got.Answer == nil || *got.Answer != "Finished." {
+		t.Errorf("result = %q %+v, want done with the answer", got.Outcome, got.Failure)
 	}
 }

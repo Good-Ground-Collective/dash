@@ -41,6 +41,27 @@ func revokedThenIdle(stdin *bufio.Reader, out, taskID string) int {
 		line(`{"type":"idle","sessionId":"session-1","costUsd":0.75,"numTurns":2}`)
 		return 0
 	}
+	return workUntilCancelled(stdin, out, taskID)
+}
+
+// idleRevokedThenIdle goes idle with a cost and turns in its first life, works
+// until it is cancelled in its second, and goes idle with turns alone after that.
+func idleRevokedThenIdle(stdin *bufio.Reader, out, taskID string) int {
+	life := countLives(out, taskID) + 1
+	keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+	switch life {
+	case 1:
+		line(`{"type":"idle","sessionId":"session-1","costUsd":0.5,"numTurns":3}`)
+		return 0
+	case 2:
+		return workUntilCancelled(stdin, out, taskID)
+	}
+	line(`{"type":"idle","sessionId":"session-1","numTurns":2}`)
+	return 0
+}
+
+// workUntilCancelled reports what the real runner does when it is cancelled.
+func workUntilCancelled(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 	if !awaitCancel(stdin, out, taskID) {
 		return 2
@@ -55,6 +76,21 @@ func idleLineThenWait(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 	line(`{"type":"idle","sessionId":"session-1","costUsd":0.5,"numTurns":3}`)
 	line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+	if !awaitCancel(stdin, out, taskID) {
+		return 2
+	}
+	return 0
+}
+
+// doneOnRelease finishes the task once the test releases it, after lines the
+// daemon has to read first, says that it has, and stays until it is cancelled.
+func doneOnRelease(stdin *bufio.Reader, out, taskID string) int {
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	waitForRelease(out, taskID)
+	line(`{"type":"future.thing","anything":true}`)
+	line(`{"type":"future.thing","anything":true}`)
+	line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Finished.","errors":[],"costUsd":0.5,"numTurns":3,"durationMs":10}`)
+	keep(out, "finished-"+taskID, "finished")
 	if !awaitCancel(stdin, out, taskID) {
 		return 2
 	}

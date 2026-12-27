@@ -20,6 +20,10 @@ const (
 	maxLineBytes   = 1 << 20
 	stderrTailSize = 8 << 10
 	pipeDelay      = 2 * time.Second
+
+	// linesAhead is how many lines are read while the daemon waits on Dash, so
+	// that each is stamped when the runner wrote it and not when it is handled.
+	linesAhead = 256
 )
 
 // lineEvent is one line of the runner's stdout, decoded, or why it could not be.
@@ -27,6 +31,8 @@ const (
 type lineEvent struct {
 	line any
 	err  error
+	// readAt is when the line was read, which can be well before it is handled.
+	readAt time.Time
 }
 
 // child is a running runner process. Its lines arrive on lines until its stdout
@@ -63,7 +69,7 @@ func startChild(ctx context.Context, node, script, dir string, env []string, sec
 		cmd:     exec.CommandContext(runCtx, node, script),
 		release: release,
 		stderr:  tailBuffer{secrets: secrets},
-		lines:   make(chan lineEvent),
+		lines:   make(chan lineEvent, linesAhead),
 		exited:  make(chan struct{}),
 
 		outbox:  newOutbox(),
@@ -111,7 +117,7 @@ func (c *child) readLines(stdout io.Reader) {
 	scanner.Buffer(make([]byte, 0, 64<<10), maxLineBytes)
 	for scanner.Scan() {
 		line, err := decodeLine(scanner.Bytes())
-		c.lines <- lineEvent{line: line, err: err}
+		c.lines <- lineEvent{line: line, err: err, readAt: time.Now()}
 	}
 	if err := scanner.Err(); err != nil {
 		c.lines <- lineEvent{err: fmt.Errorf("read the runner's output: %w", err)}

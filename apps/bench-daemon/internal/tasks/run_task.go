@@ -82,6 +82,8 @@ type taskRun struct {
 	// finishedBeforeRevocation that the runner had finished by then.
 	credentialsRevoked       bool
 	finishedBeforeRevocation bool
+	// revokedAt is when the daemon heard of the revocation.
+	revokedAt time.Time
 
 	idle      *idleLine
 	suspended bool

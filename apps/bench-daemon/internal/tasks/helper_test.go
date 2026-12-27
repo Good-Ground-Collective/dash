@@ -216,6 +216,10 @@ func runHelper(behaviour string) int {
 		return 1
 	case "wait-for-cancel":
 		return waitForCancel(stdin, out, taskID)
+	case "idle-revoked-then-idle":
+		return idleRevokedThenIdle(stdin, out, taskID)
+	case "done-on-release":
+		return doneOnRelease(stdin, out, taskID)
 	case "revoked-then-idle":
 		return revokedThenIdle(stdin, out, taskID)
 	case "held-then-idle":
