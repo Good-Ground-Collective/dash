@@ -32,6 +32,7 @@ import type { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { OpenAiBriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
 import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
+import type { RevokedCredentialRuns } from '#src/agent-profiles/contracts/revoked-credential-runs.ts';
 import { ConnectedHttpModules } from '#src/platform/exposures/http/__tests__/support/connected-http-modules.ts';
 
 /**
@@ -84,19 +85,33 @@ export class MissionControlHttpModules {
 
   /** The feature modules, wired to each other as `main.ts` wires them. */
   private static features(sources: MissionControlHttpSources) {
-    const connected = new ConnectedHttpModules({ sources });
+    let tasks: TasksModule;
+    const revocations = () => tasks.credentialRevocations;
+    const connected = new ConnectedHttpModules({
+      sources,
+      unlinkedRuns: revocations,
+    });
     const attention = MissionControlHttpModules.attention(
       sources,
       connected.githubFeed,
     );
     const asked = MissionControlHttpModules.asked(sources);
     const summaries = MissionControlHttpModules.summaries(sources);
-    const agentProfiles = MissionControlHttpModules.agentProfiles(sources);
+    const agentProfiles = MissionControlHttpModules.agentProfiles(
+      sources,
+      revocations,
+    );
 
     for (const handler of connected.objectives.webhookHandlers) {
       sources.webhookEvents.register(handler);
     }
 
+    tasks = MissionControlHttpModules.tasks(
+      sources,
+      asked.artifacts,
+      agentProfiles,
+      connected.connections,
+    );
     return {
       githubFeed: connected.githubFeed,
       objectives: connected.objectives,
@@ -115,12 +130,7 @@ export class MissionControlHttpModules {
         artifacts: asked.artifacts,
         verdicts: asked.questions.artifactVerdicts,
       }),
-      tasks: MissionControlHttpModules.tasks(
-        sources,
-        asked.artifacts,
-        agentProfiles,
-        connected.connections,
-      ),
+      tasks,
     };
   }
 
@@ -259,8 +269,12 @@ export class MissionControlHttpModules {
     return { artifacts, memory, questions };
   }
 
-  private static agentProfiles(sources: MissionControlHttpSources) {
+  private static agentProfiles(
+    sources: MissionControlHttpSources,
+    revokedRuns: () => RevokedCredentialRuns,
+  ) {
     return AgentProfilesModule.on({
+      revokedRuns,
       database: sources.database,
       auth: sources.auth,
       ...sources.workspaces.guards(),

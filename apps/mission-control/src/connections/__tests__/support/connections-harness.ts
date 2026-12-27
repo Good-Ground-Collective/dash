@@ -46,6 +46,7 @@ import {
   FakeProjectsTokenInspector,
   InMemoryProjectsTokenRepository,
 } from '#src/connections/__tests__/support/projects-token-support.ts';
+import { RecordedRevokedRuns } from '#src/agent-profiles/__tests__/support/revocation/recorded-revoked-runs.ts';
 import { ConnectionsModule } from '#src/connections/module.ts';
 import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
@@ -115,6 +116,12 @@ const homeWorkspaces = new Map([
   [graceId, graceWorkspaceId],
 ]);
 
+interface ConnectionsHarnessOptions {
+  offerFlow?: boolean;
+  logLevel?: 'info' | 'silent';
+  listeners?: readonly ConnectListener[];
+}
+
 /**
  * The connections module over in-memory storage and a fake provider. A `session=<user id>`
  * cookie signs that person in, acting in the workspace a `workspace=<id>` cookie names, else
@@ -128,6 +135,8 @@ export class ConnectionsHarness {
   readonly flow = new FakeConnectFlow();
   readonly connections = new InMemoryConnectionRepository();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
+  /** What was stopped as people unlinked their accounts. */
+  readonly unlinkedRuns = new RecordedRevokedRuns();
   readonly installRequests = new InMemoryInstallRequests();
   readonly deliveries = new InMemoryWebhookDeliveryRepository();
   readonly projectsTokenRows = new InMemoryProjectsTokenRepository();
@@ -167,13 +176,7 @@ export class ConnectionsHarness {
 
   private readonly logLevel: 'info' | 'silent';
 
-  constructor(
-    props: {
-      offerFlow?: boolean;
-      logLevel?: 'info' | 'silent';
-      listeners?: readonly ConnectListener[];
-    } = {},
-  ) {
+  constructor(props: ConnectionsHarnessOptions = {}) {
     this.logLevel = props.logLevel ?? 'silent';
     for (const [userId, workspaceId] of homeWorkspaces) {
       this.join({ userId, workspaceId, role: 'owner' });
@@ -206,6 +209,7 @@ export class ConnectionsHarness {
       }),
       connections: this.connections,
       linkedAccounts: this.linkedAccounts,
+      unlinkedRuns: () => this.unlinkedRuns,
       installRequests: this.installRequests,
       deliveries: this.deliveries,
       webhookEvents: this.webhookEvents,

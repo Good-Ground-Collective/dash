@@ -4,7 +4,10 @@ import { z } from 'zod';
 import type { KeptReading } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import { ClaudeTokenStoreWriteError } from '#src/agent-profiles/errors.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleClaudeTokenRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -41,8 +44,11 @@ export interface ClaudeTokenRepository {
   replaceValue(
     props: ClaudeTokenKey & SealedClaudeTokenValue,
   ): Promise<StoredClaudeToken | null>;
-  /** Removes the token and every loan of it. False for no such token. */
-  remove(key: ClaudeTokenKey): Promise<boolean>;
+  /** Removes the token and every loan of it. False for no such token. `withdraw` runs first, in the same transaction, only for a token the owner has. */
+  remove(
+    key: ClaudeTokenKey,
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean>;
   /** Stores what a run read, unless a reading observed as late or later is held. Answers `null` when nothing changed. */
   recordReading(props: {
     id: string;
@@ -131,12 +137,26 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
     return row ?? null;
   }
 
-  async remove(key: ClaudeTokenKey): Promise<boolean> {
-    const removed = await this.database.orm
-      .delete(claudeTokenTable)
-      .where(this.matching(key))
-      .returning({ id: claudeTokenTable.id });
-    return removed.length > 0;
+  async remove(
+    key: ClaudeTokenKey,
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [owned] = await transaction
+        .select({ id: claudeTokenTable.id })
+        .from(claudeTokenTable)
+        .where(this.matching(key));
+      if (owned === undefined) {
+        return false;
+      }
+
+      await withdraw?.(transaction);
+      const removed = await transaction
+        .delete(claudeTokenTable)
+        .where(this.matching(key))
+        .returning({ id: claudeTokenTable.id });
+      return removed.length > 0;
+    });
   }
 
   async recordReading(props: {

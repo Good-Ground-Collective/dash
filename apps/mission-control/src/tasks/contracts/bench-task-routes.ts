@@ -38,6 +38,11 @@ export const benchTaskLeaseSchema = z.object({
   cancelRequested: z
     .boolean()
     .describe('True once the owner asked to cancel, so the bench stops it.'),
+  credentialsRevoked: z
+    .boolean()
+    .describe(
+      'True once a credential the run draws on was taken away, so the bench stops it. The lease is no longer extended.',
+    ),
 });
 
 const claudeRunCredentialSchema = z

@@ -4,6 +4,8 @@ import type { TaskState } from '#src/tasks/definitions/task-states/task-states.t
 export interface TaskLeaseGrant {
   leaseExpiresAt: Date;
   cancelRequested: boolean;
+  /** True once a credential the run draws on was taken away, so the bench stops the run. */
+  credentialsRevoked: boolean;
 }
 
 /** What a bench is offered: its queued tasks it has room for, the tasks it holds, and the chats that are still open. */

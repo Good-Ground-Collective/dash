@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import type {
+  AnnounceRevocation,
+  RevokedCredentialRuns,
+} from '#src/agent-profiles/contracts/revoked-credential-runs.ts';
 import type { NewClaudeToken } from '#src/agent-profiles/contracts/claude-tokens.ts';
 import { ClaudeTokenNotFoundError } from '#src/agent-profiles/errors.ts';
 import type {
@@ -17,6 +21,7 @@ const storedOwnedClaudeTokensPropsSchema = z.object({
   vault: z.custom<ClaudeTokenVault>(),
   loans: z.custom<Pick<ClaudeTokenLoanRepository, 'listFor'>>(),
   updates: z.custom<ClaudeTokenUpdates>(),
+  revokedRuns: z.custom<() => Pick<RevokedCredentialRuns, 'revokeTokens'>>(),
 });
 
 /** A token as its owner sees it, with the agent profiles of the workspace they are acting in that it is lent to. */
@@ -44,6 +49,7 @@ export interface OwnedClaudeTokens {
   replaceValue(
     props: ClaudeTokenKey & ViewedFrom & { token: string },
   ): Promise<OwnedClaudeToken>;
+  /** Also stops the held runs that draw on the token. */
   remove(key: ClaudeTokenKey): Promise<void>;
 }
 
@@ -51,12 +57,17 @@ export class StoredOwnedClaudeTokens implements OwnedClaudeTokens {
   private readonly vault: ClaudeTokenVault;
   private readonly loans: Pick<ClaudeTokenLoanRepository, 'listFor'>;
   private readonly updates: ClaudeTokenUpdates;
+  private readonly revokedRuns: () => Pick<
+    RevokedCredentialRuns,
+    'revokeTokens'
+  >;
 
   constructor(props: z.input<typeof storedOwnedClaudeTokensPropsSchema>) {
     const parsed = storedOwnedClaudeTokensPropsSchema.parse(props);
     this.vault = parsed.vault;
     this.loans = parsed.loans;
     this.updates = parsed.updates;
+    this.revokedRuns = parsed.revokedRuns;
   }
 
   async list(
@@ -107,9 +118,17 @@ export class StoredOwnedClaudeTokens implements OwnedClaudeTokens {
 
   async remove(key: ClaudeTokenKey): Promise<void> {
     this.vault.requireSecret();
-    if (!(await this.vault.discard(key))) {
+    let announceRevoked: AnnounceRevocation = async () => {};
+    const removed = await this.vault.discard(key, async (transaction) => {
+      announceRevoked = await this.revokedRuns().revokeTokens({
+        transaction,
+        claudeTokenIds: [key.id],
+      });
+    });
+    if (!removed) {
       throw new ClaudeTokenNotFoundError({ claudeTokenId: key.id });
     }
+    await announceRevoked();
     this.updates.announce({ userId: key.ownerUserId, claudeTokenId: key.id });
   }
 

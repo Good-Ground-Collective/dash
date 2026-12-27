@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CredentialsRevokedError } from '#src/agent-profiles/errors.ts';
 import type { AgentRunCredentialIssuer } from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import type { RunClaudeTokens } from '#src/agent-profiles/services/run-claude-tokens/run-claude-tokens.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -31,7 +32,8 @@ export interface RunCredentialSources {
 export interface RunCredentialRelease {
   /**
    * The credentials of the task's run, for the bench that holds it under `claimId` with an
-   * unexpired lease. Rejects with `TaskLeaseLostError` for any other caller. A task with no agent
+   * unexpired lease. Rejects with `TaskLeaseLostError` for any other caller, and with
+   * `CredentialsRevokedError` for a task whose credentials were revoked. A task with no agent
    * gets its starter's credentials, with the refusals of `PersonalRunCredentialIssuer.issue`; the
    * agent-side refusals, including a missing profile and agent identities being turned off, are
    * those of `AgentRunCredentialIssuer.issue`. The run is restricted unless its starter paired the
@@ -76,6 +78,9 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
       task.leaseExpiresAt <= new Date()
     ) {
       throw new TaskLeaseLostError({ taskId: props.taskId });
+    }
+    if (task.credentialsRevokedAt !== null) {
+      throw new CredentialsRevokedError();
     }
 
     const bench = await this.principals.find({ id: props.benchId });

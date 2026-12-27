@@ -7,6 +7,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  or,
   sql,
 } from 'drizzle-orm';
 import { z } from 'zod';
@@ -35,15 +36,15 @@ export interface ChatTaskRepository {
   requestInterrupt(props: TaskCancelProps): Promise<Task | null>;
   /** Whether an interrupt waited under the claim, and clears it, so the bench hears of an interrupt once. */
   takeInterrupt(props: { taskId: string; claimId: string }): Promise<boolean>;
-  /** Queues the `resumable` chat again, with no claim, and returns it, or returns `null` when it is not the workspace's or not resumable. */
+  /** Queues the `resumable` chat again, with no claim and nothing left of a revocation, and returns it, or returns `null` when it is not the workspace's or not resumable. */
   resume(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
   /**
-   * Takes a held mission off the bench whose lease ended before `leaseExpiredBefore`, keeping its
-   * session: it becomes `resumable`, or `cancelled` when a stop or cancel waits. A pause the bench
-   * had not heard takes effect. Returns `null` and changes nothing for a task that is not such a
-   * mission.
+   * Takes a held mission, or a held chat whose credentials were revoked, off the bench whose lease
+   * ended before `leaseExpiredBefore`, keeping its session: it becomes `resumable`, or `cancelled`
+   * when a stop or cancel waits. A pause the bench had not heard takes effect. Returns `null` and
+   * changes nothing for any other task.
    */
-  releaseLapsedMission(props: {
+  releaseLapsed(props: {
     taskId: string;
     leaseExpiredBefore: Date;
     now: Date;
@@ -125,6 +126,9 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
         leaseExpiresAt: null,
         resumableAt: null,
         interruptRequestedAt: null,
+        credentialsRevokedAt: null,
+        failureReason: null,
+        failureMessage: null,
       })
       .where(
         and(
@@ -138,7 +142,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async releaseLapsedMission(props: {
+  async releaseLapsed(props: {
     taskId: string;
     leaseExpiredBefore: Date;
     now: Date;
@@ -155,12 +159,19 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
         leaseExpiresAt: null,
         questionId: null,
         interruptRequestedAt: null,
+        failureReason: sql`case when ${taskTable.credentialsRevokedAt} is not null and not ${ending} then 'credentials_revoked' else ${taskTable.failureReason} end`,
         ...MissionPauses.settledOnRelease(props.now),
       })
       .where(
         and(
           eq(taskTable.id, props.taskId),
-          isNotNull(taskTable.missionObjectiveId),
+          or(
+            isNotNull(taskTable.missionObjectiveId),
+            and(
+              eq(taskTable.kind, 'chat'),
+              isNotNull(taskTable.credentialsRevokedAt),
+            ),
+          ),
           inArray(taskTable.state, heldTaskStates),
           lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),
         ),
@@ -208,6 +219,8 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
       .set({
         state: 'done',
         endedAt: props.now,
+        credentialsRevokedAt: null,
+        failureReason: null,
         claimId: null,
         leaseExpiresAt: null,
         questionId: null,

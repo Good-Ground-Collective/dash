@@ -70,10 +70,11 @@ export class InMemoryChatTasks implements ChatTaskRepository {
     found.leaseExpiresAt = null;
     found.resumableAt = null;
     found.interruptRequestedAt = null;
+    TaskLeases.clearRevocation(found);
     return structuredClone(found);
   }
 
-  async releaseLapsedMission(props: {
+  async releaseLapsed(props: {
     taskId: string;
     leaseExpiredBefore: Date;
     now: Date;
@@ -81,7 +82,7 @@ export class InMemoryChatTasks implements ChatTaskRepository {
     const found = this.stored.get(props.taskId);
     if (
       found === undefined ||
-      found.mission === null ||
+      (found.mission === null && !TaskLeases.isRevokedChat(found)) ||
       !TaskLeases.isHeld(found) ||
       found.leaseExpiresAt === null ||
       found.leaseExpiresAt >= props.leaseExpiredBefore
@@ -91,6 +92,9 @@ export class InMemoryChatTasks implements ChatTaskRepository {
     const ending =
       found.stopRequestedAt !== null || found.cancelRequestedAt !== null;
     found.state = ending ? 'cancelled' : 'resumable';
+    if (found.credentialsRevokedAt !== null && !ending) {
+      found.failureReason = 'credentials_revoked';
+    }
     found.endedAt = ending ? props.now : null;
     found.resumableAt = ending ? null : props.now;
     found.claimId = null;
@@ -144,6 +148,7 @@ export class InMemoryChatTasks implements ChatTaskRepository {
       return null;
     }
     found.state = 'done';
+    TaskLeases.clearRevocation(found);
     found.endedAt = props.now;
     found.claimId = null;
     found.leaseExpiresAt = null;

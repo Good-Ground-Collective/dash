@@ -201,3 +201,17 @@ export class RunClaudeTokenUnavailableError extends Error {
     super('The Claude token chosen for this run can no longer be used.');
   }
 }
+
+/**
+ * A credential the run draws on was taken away: its task was marked, or its Claude token is no
+ * longer lent to its agent by its starter. Fastify answers with `statusCode` and `code`.
+ */
+export class CredentialsRevokedError extends Error {
+  override name = 'CredentialsRevokedError';
+  readonly statusCode = 409;
+  readonly code = 'CREDENTIALS_REVOKED';
+
+  constructor() {
+    super('A credential this run draws on was revoked.');
+  }
+}

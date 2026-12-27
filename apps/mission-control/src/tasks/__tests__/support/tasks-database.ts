@@ -33,6 +33,7 @@ import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcrip
 import { taskSettingsTable } from '#src/tasks/repositories/task-settings/task-settings-table.ts';
 import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import { DrizzleChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import { DrizzleRevokedRunRepository } from '#src/tasks/repositories/revoked-runs/revoked-run-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -138,6 +139,12 @@ export class TasksDatabase implements TaskWorld {
           eq(workspaceMemberTable.userId, userId),
         ),
       );
+  }
+
+  async revokeRunsOf(props: { userId: string; now: Date }): Promise<void> {
+    await new DrizzleRevokedRunRepository({
+      database: this.database,
+    }).markPersonal(props);
   }
 
   /** Marks the bench Personal straight in its row, whatever work is waiting on it. */

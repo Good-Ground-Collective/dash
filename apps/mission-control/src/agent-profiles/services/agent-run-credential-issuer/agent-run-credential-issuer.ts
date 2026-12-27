@@ -6,6 +6,7 @@ import {
   AgentGithubAppRefusedError,
   AgentIdentityBrokenError,
   AgentProfileNotFoundError,
+  CredentialsRevokedError,
   GithubUnreachableError,
 } from '#src/agent-profiles/errors.ts';
 import type { AgentGithubAppRepository } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
@@ -18,12 +19,14 @@ import type {
   RunClaudeToken,
   RunClaudeTokens,
 } from '#src/agent-profiles/services/run-claude-tokens/run-claude-tokens.ts';
+import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 
 const storedAgentRunCredentialIssuerPropsSchema = z.object({
   profiles: z.custom<Pick<AgentProfileRepository, 'get'>>(),
   githubApps: z.custom<Pick<AgentGithubAppRepository, 'find'>>(),
   installationTokens: z.custom<AgentInstallationTokens>(),
   claudeTokens: z.custom<RunClaudeTokens>(),
+  loans: z.custom<Pick<ClaudeTokenSelection, 'isLent'>>(),
 });
 
 /** What a run of an agent works with. The App private key is never part of it. */
@@ -41,7 +44,8 @@ export interface AgentRunCredentialIssuer {
   /**
    * The credentials of a run `starterUserId` started, claimed at `claimedAt`, that draws on
    * `claudeTokenId`. Throws `AgentProfileNotFoundError` when the agent profile is gone or isn't
-   * `workspaceId`'s. Refuses the Claude token as `RunClaudeTokens.open` does. Throws
+   * `workspaceId`'s. Refuses the Claude token as `RunClaudeTokens.open` does, and with
+   * `CredentialsRevokedError` when the starter no longer lends it to the agent. Throws
    * `AgentIdentityBrokenError` when the agent's GitHub identity is broken or GitHub refuses it,
    * and `GithubUnreachableError` when GitHub fails any other way. Lets
    * `AgentIdentityUnavailableError` through for an agent with an unbroken App while agent
@@ -62,6 +66,7 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
   private readonly githubApps: Pick<AgentGithubAppRepository, 'find'>;
   private readonly installationTokens: AgentInstallationTokens;
   private readonly claudeTokens: RunClaudeTokens;
+  private readonly loans: Pick<ClaudeTokenSelection, 'isLent'>;
 
   constructor(
     props: z.input<typeof storedAgentRunCredentialIssuerPropsSchema>,
@@ -71,6 +76,7 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
     this.githubApps = parsed.githubApps;
     this.installationTokens = parsed.installationTokens;
     this.claudeTokens = parsed.claudeTokens;
+    this.loans = parsed.loans;
   }
 
   async issue(props: {
@@ -89,6 +95,14 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
     }
 
     const claude = await this.claudeTokens.open(props);
+    const lent = await this.loans.isLent({
+      agentProfileId: props.agentProfileId,
+      starterUserId: props.starterUserId,
+      claudeTokenId: claude.tokenId,
+    });
+    if (!lent) {
+      throw new CredentialsRevokedError();
+    }
     const github = await this.githubToken(props);
 
     return {

@@ -10,6 +10,7 @@ import type {
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { RevokedRunEndings } from '#src/tasks/definitions/revoked-run-endings/revoked-run-endings.ts';
 import {
   heldTaskStates,
   openTaskStates,
@@ -73,6 +74,7 @@ export class TaskLeases {
       startedAt: null,
       endedAt: null,
       cancelRequestedAt: null,
+      credentialsRevokedAt: null,
       interruptRequestedAt: null,
       resumableAt: null,
       pauseRequestedAt: null,
@@ -96,10 +98,36 @@ export class TaskLeases {
     return new Date(now.getTime() + taskLimits.leaseTtlMs);
   }
 
+  /** Renews the lease, unless the task's credentials were revoked. */
+  static extend(task: Task, now: Date): void {
+    if (task.credentialsRevokedAt === null) {
+      task.leaseExpiresAt = TaskLeases.leaseEnd(now);
+    }
+  }
+
+  static isRevokedChat(task: Task): boolean {
+    return task.kind === 'chat' && task.credentialsRevokedAt !== null;
+  }
+
+  /** Records that the task ends because its starter's credentials are gone, marking it while it is held. */
+  static recordRevocation(task: Task, now: Date): void {
+    if (TaskLeases.isHeld(task)) {
+      task.credentialsRevokedAt ??= now;
+    }
+    task.failureReason = 'credentials_revoked';
+  }
+
+  static clearRevocation(task: Task): void {
+    task.credentialsRevokedAt = null;
+    task.failureReason = null;
+    task.failureMessage = null;
+  }
+
   static start(task: Task, claim: { claudeTokenId: string; now: Date }): void {
     task.state = 'running';
     task.claudeTokenId = claim.claudeTokenId;
     task.claimId = randomUUID();
+    TaskLeases.clearRevocation(task);
     task.claimedAt = claim.now;
     task.startedAt = claim.now;
     task.lastProgressAt = claim.now;
@@ -111,6 +139,10 @@ export class TaskLeases {
 
   static applyUpdate(task: Task, update: TaskUpdateProps): void {
     const released = update.state === 'resumable';
+    if (released && task.credentialsRevokedAt !== null) {
+      TaskLeases.giveUp(task, update);
+      return;
+    }
     const cancelledMission =
       task.mission !== null && task.cancelRequestedAt !== null;
     const stopped =
@@ -123,7 +155,7 @@ export class TaskLeases {
     task.resumableAt = released && !stopped ? update.now : null;
     task.lastSeq = update.seq ?? task.lastSeq;
     task.lastProgressAt = update.now;
-    task.leaseExpiresAt = TaskLeases.leaseEnd(update.now);
+    TaskLeases.extend(task, update.now);
     if (released) {
       TaskLeases.settlePauseOnRelease(task, update.now);
     }
@@ -138,13 +170,27 @@ export class TaskLeases {
   }
 
   static end(task: Task, finish: TaskFinishProps): void {
-    const failed = finish.outcome === 'failed';
-    task.state = finish.outcome;
+    const ending =
+      task.credentialsRevokedAt === null
+        ? 'as_reported'
+        : RevokedRunEndings.ofFinish(task, finish);
+    if (ending === 'resumable') {
+      TaskLeases.release(task, finish);
+      return;
+    }
+
+    task.state = ending === 'as_reported' ? finish.outcome : ending;
     task.endedAt = finish.now;
-    task.failureReason = failed
-      ? (finish.failure?.code ?? 'runner_error')
-      : null;
-    task.failureMessage = failed ? (finish.failure?.message ?? null) : null;
+    if (ending === 'failed') {
+      task.failureReason = 'credentials_revoked';
+      task.failureMessage = null;
+    } else if (ending === 'as_reported') {
+      const failed = finish.outcome === 'failed';
+      task.failureReason = failed
+        ? (finish.failure?.code ?? 'runner_error')
+        : null;
+      task.failureMessage = failed ? (finish.failure?.message ?? null) : null;
+    }
     task.resultArtifactId = finish.artifact?.id ?? null;
     task.resultArtifactVersion = finish.artifact?.version ?? null;
     task.answer = finish.answer ?? null;
@@ -155,22 +201,76 @@ export class TaskLeases {
     task.leaseExpiresAt = null;
   }
 
+  static fail(task: Task, sweep: TaskSweepFailureProps): void {
+    const marked =
+      sweep.reason !== 'bench_removed' &&
+      task.credentialsRevokedAt !== null &&
+      TaskLeases.isHeld(task);
+    const cancelled = marked && task.cancelRequestedAt !== null;
+    const state = cancelled ? 'cancelled' : sweep.state;
+    if (!marked) {
+      task.failureReason = sweep.reason;
+    } else if (state === 'cancelled') {
+      task.failureReason ??= sweep.reason;
+    } else {
+      task.failureReason = 'credentials_revoked';
+    }
+    task.state = state;
+  }
+
   /** Whether the task is still open and as the sweep saw it, so the sweep may still fail it. */
   static isAsSwept(
     task: Task,
     guard: Pick<
       TaskSweepFailureProps,
-      'onlyIfState' | 'lastProgressAt' | 'leaseExpiredBefore'
+      'onlyIfState' | 'lastProgressAt' | 'leaseExpiredBefore' | 'reason'
     >,
   ): boolean {
     return (
       openTaskStates.some((state) => state === task.state) &&
+      !(
+        guard.reason !== 'bench_removed' &&
+        TaskLeases.isHeld(task) &&
+        TaskLeases.isRevokedChat(task)
+      ) &&
       (guard.onlyIfState === undefined || task.state === guard.onlyIfState) &&
       (guard.lastProgressAt === undefined ||
         (task.lastProgressAt?.getTime() ?? null) ===
           (guard.lastProgressAt?.getTime() ?? null)) &&
       !TaskLeases.leaseRenewedSince(task, guard)
     );
+  }
+
+  private static giveUp(task: Task, update: TaskUpdateProps): void {
+    if (RevokedRunEndings.ofRelease(task) === 'resumable') {
+      TaskLeases.release(task, update);
+      return;
+    }
+    task.state = 'cancelled';
+    task.endedAt = update.now;
+    task.sessionId = update.sessionId ?? task.sessionId;
+    task.questionId = null;
+    task.lastSeq = update.seq ?? task.lastSeq;
+    task.lastProgressAt = update.now;
+    TaskLeases.settlePauseOnRelease(task, update.now);
+  }
+
+  private static release(
+    task: Task,
+    report: { now: Date; sessionId?: string; seq?: number },
+  ): void {
+    task.state = 'resumable';
+    task.resumableAt = report.now;
+    task.claimId = null;
+    task.leaseExpiresAt = null;
+    task.questionId = null;
+    task.interruptRequestedAt = null;
+    task.failureReason = 'credentials_revoked';
+    task.failureMessage = null;
+    task.sessionId = report.sessionId ?? task.sessionId;
+    task.lastSeq = report.seq ?? task.lastSeq;
+    task.lastProgressAt = report.now;
+    TaskLeases.settlePauseOnRelease(task, report.now);
   }
 
   /** Whether the task's lease now ends later than the sweep saw, so the bench renewed it since. */

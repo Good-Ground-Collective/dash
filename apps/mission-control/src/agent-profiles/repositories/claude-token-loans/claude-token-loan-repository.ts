@@ -9,7 +9,10 @@ import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profil
 import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loans-table.ts';
 import type { LoanReplacement } from '#src/agent-profiles/repositories/claude-token-loans/loan-replacement.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const drizzleClaudeTokenLoanRepositoryPropsSchema = z.object({
@@ -22,20 +25,27 @@ export interface LentProfile {
   pinned: boolean;
 }
 
+export type WithdrawLoans = (
+  transaction: Transaction,
+  claudeTokenIds: string[],
+) => Promise<void>;
+
 export interface ClaudeTokenLoanRepository {
   /**
    * Replaces the tokens the lender lends the profile all together, or changes nothing. Other people's loans stay. Throws `AgentProfileNotFoundError` for a profile that is not the workspace's or a lender who is not in that workspace, and `ClaudeTokenNotFoundError` for a token that is not the lender's.
    * Answers the id of every token the lender had lent to the profile before or lends it now.
+   * When some are no longer lent, `withdraw` is given their ids first, in the same transaction.
    */
-  replace(replacement: LoanReplacement): Promise<string[]>;
+  replace(
+    replacement: LoanReplacement,
+    withdraw?: WithdrawLoans,
+  ): Promise<string[]>;
   /** The workspace's profiles each token is lent to, by token id, leaving out those of a lender who has left it. A token lent to none of them has no entry. */
   listFor(props: {
     claudeTokenIds: readonly string[];
     workspaceId: string;
   }): Promise<Map<string, LentProfile[]>>;
 }
-
-type Transaction = Parameters<Parameters<Database['orm']['transaction']>[0]>[0];
 
 export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanRepository {
   private readonly database: Database;
@@ -47,11 +57,15 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
       drizzleClaudeTokenLoanRepositoryPropsSchema.parse(props).database;
   }
 
-  async replace(replacement: LoanReplacement): Promise<string[]> {
+  async replace(
+    replacement: LoanReplacement,
+    withdraw?: WithdrawLoans,
+  ): Promise<string[]> {
     const { agentProfileId, lenderUserId, loans } = replacement;
     return this.database.orm.transaction(async (transaction) => {
       await this.lockLender(transaction, replacement);
       await this.lockProfile(transaction, replacement);
+      await this.withdrawDropped(transaction, replacement, withdraw);
       await this.lockOwnedTokens(transaction, replacement);
 
       const before = await transaction
@@ -134,6 +148,30 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
       .for('share');
   }
 
+  /** Hands `withdraw` the tokens lent now that the replacement leaves out, before any token row is held. */
+  private async withdrawDropped(
+    transaction: Transaction,
+    replacement: LoanReplacement,
+    withdraw: WithdrawLoans | undefined,
+  ): Promise<void> {
+    const lent = await transaction
+      .select({ claudeTokenId: claudeTokenLoanTable.claudeTokenId })
+      .from(claudeTokenLoanTable)
+      .where(
+        and(
+          eq(claudeTokenLoanTable.agentProfileId, replacement.agentProfileId),
+          eq(claudeTokenLoanTable.lenderUserId, replacement.lenderUserId),
+        ),
+      );
+    const kept = new Set(replacement.loans.map((loan) => loan.claudeTokenId));
+    const dropped = lent
+      .map(({ claudeTokenId }) => claudeTokenId)
+      .filter((claudeTokenId) => !kept.has(claudeTokenId));
+    if (dropped.length > 0) {
+      await withdraw?.(transaction, dropped);
+    }
+  }
+
   /** Holds the profile's row to the end of the transaction, so two replacements of its loans run one after the other. */
   private async lockProfile(
     transaction: Transaction,
@@ -155,7 +193,7 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
           eq(agentProfileTable.workspaceId, replacement.workspaceId),
         ),
       )
-      .for('update', { of: agentProfileTable });
+      .for('no key update', { of: agentProfileTable });
     if (profile === undefined) {
       throw new AgentProfileNotFoundError(replacement);
     }

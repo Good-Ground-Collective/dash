@@ -11,14 +11,15 @@ import {
   AccountNotLinkedError,
   GithubAuthorizeAgainError,
   InstallationNotYoursError,
-  SealedTokenError,
 } from '#src/connections/errors.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
-import type {
-  LinkedAccountRepository,
-  StoredLinkedAccount,
-} from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
+import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
+import {
+  type LinkedAccountSeals,
+  StoredLinkedAccountSeals,
+} from '#src/connections/services/linked-account-seals/linked-account-seals.ts';
 import type { TokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /** Refresh a little early, so a token doesn't expire mid-request. */
 const expirySkewMilliseconds = 60_000;
@@ -37,7 +38,7 @@ export class OwnedConnections {
   private readonly flow: ConnectFlow;
   private readonly connections: ConnectionRepository;
   private readonly linkedAccounts: LinkedAccountRepository;
-  private readonly cipher: TokenCipher;
+  private readonly seals: LinkedAccountSeals;
   /** The refresh under way for each person, so concurrent requests spend a refresh token once. */
   private readonly refreshing = new Map<string, PendingGrant>();
 
@@ -52,7 +53,7 @@ export class OwnedConnections {
     this.flow = props.flow;
     this.connections = props.connections;
     this.linkedAccounts = props.linkedAccounts;
-    this.cipher = props.cipher;
+    this.seals = new StoredLinkedAccountSeals(props);
   }
 
   /** Exchanges the authorization code and links the provider account to `userId`. */
@@ -69,7 +70,9 @@ export class OwnedConnections {
     if (owner !== null && owner !== props.userId) {
       throw new AccountLinkedElsewhereError({ login: account.login });
     }
-    await this.save({ userId: props.userId, account, grant });
+    await this.linkedAccounts.save(
+      this.seals.sealed({ userId: props.userId, account, grant }),
+    );
     return account;
   }
 
@@ -81,6 +84,23 @@ export class OwnedConnections {
       provider: this.provider,
     });
     return linked?.account ?? null;
+  }
+
+  /**
+   * Removes the person's link, and reports whether there was one. The grant is not revoked at the
+   * provider. A refresh under way answers null rather than bringing the link back, and a later call
+   * does not share it. `withdraw` is as for `LinkedAccountRepository.remove`.
+   */
+  async unlink(props: {
+    userId: string;
+    withdraw?: (transaction: Transaction) => Promise<void>;
+  }): Promise<boolean> {
+    const removed = await this.linkedAccounts.remove(
+      { userId: props.userId, provider: this.provider },
+      props.withdraw,
+    );
+    this.refreshing.delete(props.userId);
+    return removed;
   }
 
   /**
@@ -105,13 +125,16 @@ export class OwnedConnections {
       pending = this.refreshing.get(userId);
     }
 
-    const grant = this.currentGrant({ userId, minimumLifetimeMs }).finally(
-      () => {
-        this.refreshing.delete(userId);
-      },
-    );
-    this.refreshing.set(userId, { minimumLifetimeMs, grant });
-    return grant;
+    const started: PendingGrant = {
+      minimumLifetimeMs,
+      grant: this.currentGrant({ userId, minimumLifetimeMs }).finally(() => {
+        if (this.refreshing.get(userId) === started) {
+          this.refreshing.delete(userId);
+        }
+      }),
+    };
+    this.refreshing.set(userId, started);
+    return started.grant;
   }
 
   /**
@@ -215,7 +238,7 @@ export class OwnedConnections {
       return null;
     }
 
-    const grant = this.open(linked);
+    const grant = this.seals.open(linked);
     if (grant === null) {
       return null;
     }
@@ -223,7 +246,9 @@ export class OwnedConnections {
     if (!this.expired(grant.accessTokenExpiresAt, minimumLifetimeMs)) {
       return grant;
     }
+    const spent = linked.sealedRefreshToken;
     if (
+      spent === null ||
       grant.refreshToken === null ||
       this.expired(grant.refreshTokenExpiresAt)
     ) {
@@ -233,11 +258,17 @@ export class OwnedConnections {
     if (refreshed === null) {
       return null;
     }
-    await this.save({
-      userId: props.userId,
-      account: linked.account,
-      grant: refreshed,
-    });
+    const kept = await this.linkedAccounts.refresh(
+      this.seals.sealed({
+        userId: props.userId,
+        account: linked.account,
+        grant: refreshed,
+      }),
+      spent,
+    );
+    if (!kept) {
+      return null;
+    }
     const tooShort =
       minimumLifetimeMs > 0 &&
       this.expired(refreshed.accessTokenExpiresAt, minimumLifetimeMs);
@@ -270,73 +301,6 @@ export class OwnedConnections {
       }
       throw error;
     }
-  }
-
-  private async save(props: {
-    userId: string;
-    account: ConnectedAccount;
-    grant: UserGrant;
-  }): Promise<void> {
-    const { userId, account, grant } = props;
-    await this.linkedAccounts.save({
-      userId,
-      account,
-      sealedAccessToken: this.cipher.seal({
-        plaintext: grant.accessToken,
-        context: this.context({ userId, column: 'access' }),
-      }),
-      accessTokenExpiresAt: grant.accessTokenExpiresAt,
-      sealedRefreshToken:
-        grant.refreshToken === null
-          ? null
-          : this.cipher.seal({
-              plaintext: grant.refreshToken,
-              context: this.context({ userId, column: 'refresh' }),
-            }),
-      refreshTokenExpiresAt: grant.refreshTokenExpiresAt,
-    });
-  }
-
-  /** Null when the tokens no longer open, as after the auth secret rotates: the person authorizes again. */
-  private open(linked: StoredLinkedAccount): UserGrant | null {
-    const { userId } = linked;
-    try {
-      return this.openGrant({ linked, userId });
-    } catch (error) {
-      if (error instanceof SealedTokenError) {
-        return null;
-      }
-      throw error;
-    }
-  }
-
-  private openGrant(props: {
-    linked: StoredLinkedAccount;
-    userId: string;
-  }): UserGrant {
-    const { linked, userId } = props;
-    return {
-      accessToken: this.cipher.open({
-        sealed: linked.sealedAccessToken,
-        context: this.context({ userId, column: 'access' }),
-      }),
-      accessTokenExpiresAt: linked.accessTokenExpiresAt,
-      refreshToken:
-        linked.sealedRefreshToken === null
-          ? null
-          : this.cipher.open({
-              sealed: linked.sealedRefreshToken,
-              context: this.context({ userId, column: 'refresh' }),
-            }),
-      refreshTokenExpiresAt: linked.refreshTokenExpiresAt,
-    };
-  }
-
-  private context(props: {
-    userId: string;
-    column: 'access' | 'refresh';
-  }): string {
-    return `${props.userId}:${this.provider}:${props.column}`;
   }
 
   /** Whether the token ends within the skew, or has less than the caller's minimum left. */

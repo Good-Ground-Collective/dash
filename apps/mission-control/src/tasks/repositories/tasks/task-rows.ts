@@ -42,6 +42,7 @@ export class TaskRows {
       resumeRequestedAt: row.resumeRequestedAt,
       stopRequestedAt: row.stopRequestedAt,
       stopServedAt: row.stopServedAt,
+      credentialsRevokedAt: row.credentialsRevokedAt,
       sessionId: row.sessionId,
       questionId: row.questionId,
       resultArtifactId: row.resultArtifactId,

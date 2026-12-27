@@ -14,7 +14,6 @@ import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-ta
 import { BenchTaskImageRoutes } from '#src/tasks/images/exposures/bench-task-image-routes/bench-task-image-routes.ts';
 import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
-import { LinkedPersonalRunCredentialIssuer } from '#src/tasks/services/personal-run-credential-issuer/personal-run-credential-issuer.ts';
 import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
@@ -80,13 +79,11 @@ export class BenchTaskRoutesWiring {
     });
     this.credentialRoutes = new BenchTaskCredentialRoutes({
       authentication,
-      release: new FencedRunCredentialRelease({
+      release: FencedRunCredentialRelease.on({
         tasks: world.tasks,
-        issuer: this.agentRuns.issuer,
-        personalIssuer: new LinkedPersonalRunCredentialIssuer({
-          claudeTokens: this.agentRuns.runClaudeTokens(),
-          ownedGithub: this.github.connections,
-        }),
+        runCredentialIssuer: this.agentRuns.issuer,
+        runClaudeTokens: this.agentRuns.runClaudeTokens(),
+        ownedGithub: this.github.connections,
         principals: accounts.repository,
       }),
     });

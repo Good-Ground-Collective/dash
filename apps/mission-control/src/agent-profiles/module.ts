@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { RevokedCredentialRuns } from '#src/agent-profiles/contracts/revoked-credential-runs.ts';
 import type { GithubAppMinting } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import { AgentGithubAppRoutes } from '#src/agent-profiles/exposures/agent-github-app-routes/agent-github-app-routes.ts';
 import { AgentProfileBenchRoutes } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-bench-routes.ts';
@@ -105,6 +106,7 @@ const agentProfilesModulePropsSchema = z.object({
     .nullable()
     .describe('Seals App keys. Null turns agent identities off.'),
   minting: z.custom<GithubAppMinting>(),
+  revokedRuns: z.custom<() => RevokedCredentialRuns>(),
 });
 
 /**
@@ -161,9 +163,7 @@ export class AgentProfilesModule implements HttpModule {
       tokens: props.tokens,
       cipher: props.claudeTokenCipher,
     });
-    const claudeTokenUpdates = new LiveClaudeTokenUpdates({
-      liveEvents: props.liveEvents,
-    });
+    const claudeTokenUpdates = new LiveClaudeTokenUpdates(props);
     this.tokenSelection = new RankedClaudeTokenSelection({
       lent: props.lent,
       owned: props.owned,
@@ -183,6 +183,7 @@ export class AgentProfilesModule implements HttpModule {
       githubApps: props.githubApps,
       installationTokens: this.installationTokens,
       claudeTokens: this.runClaudeTokens,
+      loans: this.tokenSelection,
     });
     const routes = [
       ...AgentProfilesModule.profileRoutes({ ...props, appKeyVault: vault }),
@@ -221,6 +222,7 @@ export class AgentProfilesModule implements HttpModule {
     servicePrincipals: Pick<ServicePrincipalRepository, 'listInWorkspace'>;
     ciphers: Pick<AgentSecretCiphers, 'appKeys' | 'claudeTokens'>;
     minting: GithubAppMinting;
+    revokedRuns: () => RevokedCredentialRuns;
   }): AgentProfilesModule {
     return new AgentProfilesModule({
       profiles: new DrizzleAgentProfileRepository({ database: props.database }),
@@ -246,6 +248,7 @@ export class AgentProfilesModule implements HttpModule {
       }),
       appKeys: props.ciphers.appKeys,
       minting: props.minting,
+      revokedRuns: props.revokedRuns,
     });
   }
 
@@ -273,6 +276,7 @@ export class AgentProfilesModule implements HttpModule {
       profiles: props.profiles,
       assignments: props.assignments,
       principals: props.principals,
+      revokedRuns: props.revokedRuns,
       updates: new LiveAgentProfileUpdates({ liveEvents: props.liveEvents }),
     });
     return [
@@ -302,16 +306,14 @@ export class AgentProfilesModule implements HttpModule {
     },
   ) {
     const { vault, updates } = props;
-    const tokens = new StoredOwnedClaudeTokens({
+    const stored = {
       vault,
       loans: props.loans,
       updates,
-    });
-    const loans = new StoredAgentTokenLoans({
-      vault,
-      loans: props.loans,
-      updates,
-    });
+      revokedRuns: props.revokedRuns,
+    };
+    const tokens = new StoredOwnedClaudeTokens(stored);
+    const loans = new StoredAgentTokenLoans(stored);
     return [
       new ClaudeTokenRoutes({
         identity: props.identity,
