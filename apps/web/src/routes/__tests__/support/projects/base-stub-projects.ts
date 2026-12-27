@@ -39,7 +39,7 @@ export const baseStubProjects: {
   { name: 'objective-mission-decision', port: 4538 },
   { name: 'objective-activity', port: 4413 },
   { name: 'objective-notes', port: 4359 },
-  { name: 'objective-tabs', port: 4550 },
+  { name: 'objective-tabs', port: 4550, workers: 1 },
   { name: 'objective-overview', port: 4671 },
   { name: 'objective-overview-attention', port: 4672 },
   { name: 'objective-sync', port: 4591 },

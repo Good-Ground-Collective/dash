@@ -30,6 +30,7 @@
 
   const seenAsNew = new SvelteSet<string>();
   let now = $state(new Date());
+  let ready = $state(false);
 
   $effect(() => {
     void ObjectiveNotesSeenMark.postIfDue({
@@ -46,13 +47,14 @@
     }
   });
 
-  onMount(() =>
-    new ClockRefresh({
+  onMount(() => {
+    ready = true;
+    return new ClockRefresh({
       refresh: () => {
         now = new Date();
       },
-    }).start(),
-  );
+    }).start();
+  });
 
   let groups = $derived(
     notes.status === 'loaded'
@@ -96,6 +98,7 @@
         role="search"
         bind:this={form}
         data-part="notes-area-filter"
+        data-ready={ready ? '' : undefined}
       >
         <input type="hidden" name="tab" value="notes" />
         <label>
