@@ -121,6 +121,15 @@ func (f *Forwarder) Run(ctx context.Context) error {
 	}
 }
 
+// DeliverOnce makes one pass over the outbox, taking no claim. Run must have
+// ended.
+func (f *Forwarder) DeliverOnce(ctx context.Context) error {
+	if err := f.deliverAll(ctx); err != nil {
+		return fmt.Errorf("could not send heartbeats: %w", err)
+	}
+	return nil
+}
+
 // waitForClaim says why Run is not sending, once per wait, and asks the
 // holder to hand the claim over.
 func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
