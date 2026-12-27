@@ -81,6 +81,10 @@ type Supervisor struct {
 	// Clock is the current time. Nil means time.Now.
 	Clock func() time.Time
 
+	// LimitTimer starts the timer that ends a task once the duration has passed.
+	// Nil means time.NewTimer.
+	LimitTimer func(time.Duration) *time.Timer
+
 	// Environ answers the daemon's environment, which each runner inherits. Nil
 	// means os.Environ.
 	Environ func() []string
@@ -163,6 +167,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		Masker:           s.Masker,
 		Out:              s.Out,
 		Clock:            s.Clock,
+		LimitTimer:       s.LimitTimer,
 		Environ:          s.Environ,
 		PollEvery:        s.PollEvery,
 		RefusedPoll:      s.RefusedPoll,
@@ -415,6 +420,13 @@ func (s *Supervisor) now() time.Time {
 		return time.Now()
 	}
 	return s.Clock()
+}
+
+func (s *Supervisor) limitTimer(d time.Duration) *time.Timer {
+	if s.LimitTimer == nil {
+		return time.NewTimer(d)
+	}
+	return s.LimitTimer(d)
 }
 
 func (s *Supervisor) environ() []string {
