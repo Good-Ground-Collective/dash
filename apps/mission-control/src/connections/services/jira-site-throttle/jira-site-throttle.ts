@@ -25,7 +25,7 @@ export const defaultJiraSiteThrottleSettings: JiraSiteThrottleSettings = {
   perPerson: 10,
 };
 
-/** Limits how often one person may add or remove Jira sites. */
+/** Limits how often one person may add or remove Jira sites, or change their webhooks. */
 export interface JiraSiteThrottle {
   /** Counts one change by `userId`, rejecting with `JiraSiteRateLimitedError` once their window is full. */
   attempt(props: { userId: string }): void;

@@ -28,4 +28,9 @@ export class ConnectPaths {
     this.callbackUrl = `${baseUrl}${this.prefix}/callback`;
     this.defaultReturnTo = `/setup/${provider}`;
   }
+
+  /** Where the provider delivers the site webhook with this id, beside the callback. */
+  siteWebhookUrl(hookId: string): string {
+    return new URL(`webhooks/${hookId}`, this.callbackUrl).href;
+  }
 }

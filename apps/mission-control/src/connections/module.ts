@@ -128,12 +128,14 @@ const connectionsModulePropsSchema = z.object({
     .nullable()
     .default(null)
     .describe(
-      'Where Jira webhook secrets are kept sealed. Null leaves the Jira webhook receiver off.',
+      'Where Jira webhook secrets are kept sealed. Null leaves the Jira webhook receiver and routes off.',
     ),
   jiraSiteThrottle: z
     .custom<JiraSiteThrottle>()
     .default(() => new WindowJiraSiteThrottle(defaultJiraSiteThrottleSettings))
-    .describe('Limits how often one person may add or remove Jira sites.'),
+    .describe(
+      'Limits how often one person may add or remove Jira sites, or change their webhooks.',
+    ),
   jiraFollowing: z
     .custom<JiraFollowing>()
     .nullable()
@@ -169,18 +171,18 @@ type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 type ProviderRoutes = Pick<SettingsRoute, 'register'>;
 
 /**
- * `owned` connections: for every registered integration that offers a connect flow, the
- * install and OAuth callbacks, the connectable accounts, organisation lookups and pending
- * install requests, and the webhook endpoint under
- * `/integrations/<provider>`, the workflows that process and prune stored deliveries, and the
- * one that lifts a suspension the provider no longer reports, and, when a vault is given, the
- * routes for the personal Projects token of a personal-account connection. When a GitHub guest
- * vault is given and a provider checks guest tokens, the routes for a workspace's guest
- * connections, which are `guest` connections of their own. When a Jira webhook vault is given,
- * the receiver for the webhooks of a workspace's Jira sites. When a Jira vault
- * is given and a provider checks site credentials, the routes for a workspace's Jira sites. When
- * Project follows are given and a provider lists an account's Projects, the routes to choose
- * which of a connection's Projects Dash reads.
+ * `owned` connections: for every registered integration that offers a connect flow, the install and
+ * OAuth callbacks, the connectable accounts, organisation lookups and pending install requests, and
+ * the webhook endpoint under `/integrations/<provider>`, the workflows that process and prune
+ * stored deliveries, and the one that lifts a suspension the provider no longer reports, and, when
+ * a vault is given, the routes for the personal Projects token of a personal-account connection.
+ * When a GitHub guest vault is given and a provider checks guest tokens, the routes for a
+ * workspace's guest connections, which are `guest` connections of their own. When a Jira webhook
+ * vault is given, the receiver for the webhooks of a workspace's Jira sites, and, with a Jira vault
+ * and a provider that administers site webhooks, the routes to register and rotate them. When a
+ * Jira vault is given and a provider checks site credentials, the routes for a workspace's Jira
+ * sites. When Project follows are given and a provider lists an account's Projects, the routes to
+ * choose which of a connection's Projects Dash reads.
  * With GitHub's connect flow, the route that unlinks a person's GitHub account.
  * Otherwise provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
  */

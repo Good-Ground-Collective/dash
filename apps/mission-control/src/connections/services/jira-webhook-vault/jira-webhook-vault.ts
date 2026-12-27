@@ -15,6 +15,12 @@ export interface OpenedJiraWebhook {
   secret: string | null;
 }
 
+/** What may be said of a site's webhook without opening its secret. */
+export type JiraWebhookRegistration = Pick<
+  StoredJiraSiteWebhook,
+  'hookId' | 'jiraWebhookId' | 'lastDeliveryAt' | 'lastDeliveryEvent'
+>;
+
 /** Keeps each Jira site webhook's secret sealed at rest. */
 export interface JiraWebhookVault {
   /**
@@ -26,6 +32,28 @@ export interface JiraWebhookVault {
     site: string;
     secret: string;
   }): Promise<{ hookId: string } | null>;
+  /**
+   * The id of the workspace's webhook on the site, storing one with this secret when there is
+   * none. A stored secret is never replaced, and `secretStored` says whether this one was kept.
+   * Null when another first save for the site won.
+   */
+  claim(props: {
+    workspaceId: string;
+    site: string;
+    secret: string;
+  }): Promise<{ hookId: string; secretStored: boolean } | null>;
+  /** Null when the workspace has no webhook for the site. */
+  registration(props: {
+    workspaceId: string;
+    site: string;
+  }): Promise<JiraWebhookRegistration | null>;
+  /** Records the webhook Jira holds for this one, and the connection that registered it. */
+  setRegistration(props: {
+    hookId: string;
+    jiraWebhookId: string;
+    registeredBy: string;
+    at: Date;
+  }): Promise<void>;
   /** Null when no webhook has the id. */
   open(props: { hookId: string }): Promise<OpenedJiraWebhook | null>;
   markDelivered(props: {
@@ -71,6 +99,40 @@ export class SealedJiraWebhookVault implements JiraWebhookVault {
       }),
     });
     return stored === null ? null : { hookId };
+  }
+
+  async claim(props: {
+    workspaceId: string;
+    site: string;
+    secret: string;
+  }): Promise<{ hookId: string; secretStored: boolean } | null> {
+    const existing = await this.webhooks.findBySite(props);
+    if (existing !== null) {
+      return { hookId: existing.hookId, secretStored: false };
+    }
+    const held = await this.hold(props);
+    return held === null ? null : { ...held, secretStored: true };
+  }
+
+  async registration(props: {
+    workspaceId: string;
+    site: string;
+  }): Promise<JiraWebhookRegistration | null> {
+    const stored = await this.webhooks.findBySite(props);
+    if (stored === null) {
+      return null;
+    }
+    const { hookId, jiraWebhookId, lastDeliveryAt, lastDeliveryEvent } = stored;
+    return { hookId, jiraWebhookId, lastDeliveryAt, lastDeliveryEvent };
+  }
+
+  async setRegistration(props: {
+    hookId: string;
+    jiraWebhookId: string;
+    registeredBy: string;
+    at: Date;
+  }): Promise<void> {
+    await this.webhooks.setRegistration(props);
   }
 
   async open(props: { hookId: string }): Promise<OpenedJiraWebhook | null> {
