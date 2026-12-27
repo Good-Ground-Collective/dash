@@ -2,6 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
+import { GithubLinkStub } from './link/github-link-stub.ts';
+import {
+  findableOrganizations,
+  GithubLookupStub,
+} from './lookup/github-lookup-stub.ts';
 import { GithubConnectionListsStub } from './connection-lists/github-connection-lists-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 import { GithubGuestsStub } from './guests/github-guests-stub.ts';
@@ -22,8 +27,7 @@ interface StubJson {
   body: object;
 }
 
-/** Organisations a lookup finds that the list doesn't show. `initech` is also a public membership, so it's suggested. */
-const findable = ['globex', 'initech'];
+/** `initech` is also one a lookup finds, so it's suggested. */
 const publicMemberships = ['initech'];
 
 /**
@@ -31,21 +35,20 @@ const publicMemberships = ['initech'];
  * connect round trip. Authorizing, installing and the account picker each redirect straight back
  * to the web app with the `connect=` result Mission Control's callbacks send. Avatars are small
  * SVGs served here, so the page never calls GitHub. `POST /__stub/scenario?name=…` picks
- * whether the person has authorized yet, or whether listing fails. `/accounts/lookup` finds the
- * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, `/pulls/:id` and its review routes are `GithubPullStubs`, `/watched-checks` is `GithubWatchedChecksStub`, and `/connections/:id/review-bots` and `/connections/:id/ticket-links` are `GithubConnectionListsStub`.
+ * whether the person has authorized yet, or whether listing fails. `/accounts/lookup` is `GithubLookupStub`. `/feed` is `GithubFeedStub`, `/pulls/:id` and its review routes are `GithubPullStubs`, `/watched-checks` is `GithubWatchedChecksStub`, and `/connections/:id/review-bots` and `/connections/:id/ticket-links` are `GithubConnectionListsStub`.
  */
 export class GithubStub {
   private readonly webOrigin: () => string;
   private scenario: Scenario = 'authorize';
   private accounts: StubAccount[] = GithubStubAccounts.sample();
-  /** Numbers each lookup's install link, standing in for the fresh signed state Mission Control gives it. */
-  private lookups = 0;
+  private readonly lookups = new GithubLookupStub();
   private readonly watched = new GithubWatchedChecksStub();
   private readonly connectionLists = new GithubConnectionListsStub();
   private readonly projectsTokens = new ProjectsTokenStub();
   private readonly guests = new GithubGuestsStub();
   private readonly pulls = new GithubPullStubs();
   private readonly feed = new GithubFeedStub({ watched: this.watched });
+  private readonly link = new GithubLinkStub();
 
   constructor(props: {
     /** The web app the round trips send the person back to. */
@@ -57,13 +60,14 @@ export class GithubStub {
   reset(): void {
     this.scenario = 'authorize';
     this.accounts = GithubStubAccounts.sample();
-    this.lookups = 0;
+    this.lookups.reset();
     this.feed.reset();
     this.pulls.reset();
     this.watched.reset();
     this.connectionLists.reset();
     this.projectsTokens.reset();
     this.guests.reset();
+    this.link.reset();
   }
 
   /** Whether Dash would hold a GitHub connection: authorized, with an installation that isn't suspended. */
@@ -122,7 +126,7 @@ export class GithubStub {
       this.accounts = GithubStubAccounts.requested({
         accounts: this.accounts,
         login: url.searchParams.get('login') ?? '',
-        allowed: findable,
+        allowed: findableOrganizations,
       });
       back('connect=requested');
     } else if (!this.serveSwitch({ page, url, response })) {
@@ -147,7 +151,7 @@ export class GithubStub {
       this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
     } else if (page === '/__stub/feed') {
       this.feed.choose(url.searchParams.get('name'));
-    } else {
+    } else if (!this.link.change({ page, query: url.searchParams })) {
       return false;
     }
     props.response.writeHead(204).end();
@@ -174,7 +178,13 @@ export class GithubStub {
     const token =
       this.projectsTokens.reply(call) ??
       this.guests.reply(call) ??
-      this.connectionLists.reply(call);
+      this.connectionLists.reply(call) ??
+      this.link.reply({
+        ...call,
+        unlink: () => {
+          this.scenario = 'authorize';
+        },
+      });
     if (token !== null) {
       return token;
     }
@@ -189,7 +199,8 @@ export class GithubStub {
       return this.list({ origin, signedIn, returnTo });
     }
     if (page === '/accounts/lookup') {
-      return this.lookUp({
+      return this.lookups.reply({
+        accounts: this.accounts,
         origin,
         signedIn,
         returnTo,
@@ -259,9 +270,11 @@ export class GithubStub {
       body: {
         status: 'linked',
         addAccountUrl: `${stub}/pick?${query}`,
-        accounts: this.accounts.map((account, index) =>
-          GithubStubAccounts.toWire({ account, index, stub, query }),
-        ),
+        accounts: this.link
+          .named(this.accounts)
+          .map((account, index) =>
+            GithubStubAccounts.toWire({ account, index, stub, query }),
+          ),
         suggestions: publicMemberships
           .filter((login) => !this.accounts.some((a) => a.login === login))
           .map((login) => ({
@@ -272,58 +285,13 @@ export class GithubStub {
     };
   }
 
-  private lookUp(props: {
-    origin: string;
-    signedIn: boolean;
-    returnTo: string;
-    login: string;
-  }): StubJson {
-    if (!props.signedIn) {
-      return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
-    }
-    const stub = `${props.origin}/integrations/github/__stub`;
-    const query = `returnTo=${encodeURIComponent(props.returnTo)}`;
-    const index = this.accounts.findIndex(({ login }) => login === props.login);
-    const listed = this.accounts[index];
-    if (listed !== undefined) {
-      const entry = GithubStubAccounts.toWire({
-        account: listed,
-        index,
-        stub,
-        query,
-      });
-      return { status: 200, body: { status: 'found', entry } };
-    }
-    if (!findable.includes(props.login)) {
-      return { status: 200, body: { status: 'missing' } };
-    }
-    const entry = GithubStubAccounts.toWire({
-      account: GithubStubAccounts.organisation(props.login),
-      index: this.accounts.length,
-      stub,
-      query,
-    });
-    return {
-      status: 200,
-      body: {
-        status: 'found',
-        entry: {
-          ...entry,
-          install: {
-            state: 'requestable',
-            installUrl: `${stub}/request?login=${props.login}&link=${String(++this.lookups)}&${query}`,
-          },
-        },
-      },
-    };
-  }
-
-  /** Whether `pathname` is one the stub answers: GitHub's, a connection's Projects token, and the guest tokens. */
+  /** Whether `pathname` is one the stub answers: GitHub's, a connection's Projects token, the guest tokens and the account unlink. */
   static serves(pathname: string): boolean {
     return (
       pathname.startsWith('/integrations/github/') ||
       ProjectsTokenStub.handles(pathname) ||
-      GithubGuestsStub.handles(pathname)
+      GithubGuestsStub.handles(pathname) ||
+      GithubLinkStub.handles(pathname)
     );
   }
 

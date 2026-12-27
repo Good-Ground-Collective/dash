@@ -27,7 +27,9 @@
     open?: boolean;
   } = $props();
 
-  const confirm = (): void => {
+  /** A double click on the trigger can land its second click here, which must not confirm. */
+  const confirm = (event: MouseEvent): void => {
+    if (event.detail > 1) return;
     open = false;
     onConfirm();
   };
@@ -121,6 +123,7 @@
   h2 {
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
   }
 
   p {

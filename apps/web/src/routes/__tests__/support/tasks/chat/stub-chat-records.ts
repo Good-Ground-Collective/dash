@@ -42,7 +42,10 @@ export class StubChatRecords {
       state: props.state,
       waitingFor:
         props.state === 'queued' ? props.startedWith.get('waitingFor') : null,
-      failureReason: null,
+      failureReason:
+        props.state === 'failed'
+          ? props.startedWith.get('failureReason')
+          : null,
       failureMessage: null,
       questionId: null,
       queuedAt: StubChatRecords.at(0),

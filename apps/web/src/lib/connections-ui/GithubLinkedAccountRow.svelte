@@ -1,0 +1,85 @@
+<script lang="ts">
+  import '#lib/auth-ui/auth-form.css';
+  import type { GithubUnlinkOutcome } from '#lib/connections/connect-github-flow.ts';
+  import ConfirmDialog from '#lib/dialogs-ui/ConfirmDialog.svelte';
+
+  /** The person's own linked GitHub account, and the way to unlink it. */
+  let {
+    login,
+    unlink,
+    onUnlinked,
+  }: {
+    login: string;
+    unlink: () => Promise<GithubUnlinkOutcome>;
+    onUnlinked: () => void;
+  } = $props();
+
+  let busy = $state(false);
+  let problem = $state<string | null>(null);
+
+  const run = async (): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    problem = null;
+
+    const outcome = await unlink();
+    busy = false;
+    if (outcome.kind === 'unlinked') {
+      onUnlinked();
+    } else {
+      problem =
+        outcome.kind === 'problem'
+          ? outcome.message
+          : 'Your session ended. Sign in again to unlink GitHub.';
+    }
+  };
+</script>
+
+<div class="linked" data-part="github-link">
+  <div class="row">
+    <span class="pill">{login}</span>
+    <ConfirmDialog
+      triggerLabel="Unlink"
+      triggerAriaLabel="Unlink GitHub account {login}"
+      title="Unlink {login}?"
+      confirmLabel="Unlink"
+      disabled={busy}
+      onConfirm={() => {
+        void run();
+      }}
+    />
+  </div>
+  {#if problem !== null}
+    <p class="auth-error" role="alert">{problem}</p>
+  {/if}
+</div>
+
+<style>
+  .linked {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .pill {
+    min-width: 0;
+    padding: var(--space-1) var(--space-3);
+    overflow-wrap: anywhere;
+    border-radius: var(--radius-pill);
+    background: var(--faint);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .row :global(button.auth-button.small) {
+    flex: none;
+    min-height: var(--touch-target);
+  }
+</style>
