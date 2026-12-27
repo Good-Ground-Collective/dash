@@ -26,22 +26,19 @@ describe('StoredFieldMappingResolver on an unmapped scope', () => {
 });
 
 describe('StoredFieldMappingResolver on a mapped scope', () => {
-  it('takes an override over the default, including none', async () => {
+  it('gives a value the priority of its row, and none when it is in no row', async () => {
     const value = { scopeNodeId: 'acme', fieldId: 'Severity' };
     const fieldsOf = await ResolvedChoices.resolve({
       provider: 'github',
       choices: [ResolvedChoices.choice('acme', 'priority', 'Severity')],
-      overrides: [
-        { ...value, rawValue: 'High', priority: 'P3' },
-        { ...value, rawValue: 'Medium', priority: 'none' },
-      ],
+      priorities: [{ ...value, rawValue: 'High', priority: 'P3' }],
     });
 
     const scope = fieldsOf('Acme');
 
     expect(
-      ['High', 'Medium', 'Low'].map((raw) => scope.priorityOf(raw)),
-    ).toEqual(['P3', null, 'P3']);
+      ['High', 'Medium', 'P1'].map((raw) => scope.priorityOf(raw)),
+    ).toEqual(['P3', null, null]);
     expect(scope.dueDateField).toBeNull();
   });
 

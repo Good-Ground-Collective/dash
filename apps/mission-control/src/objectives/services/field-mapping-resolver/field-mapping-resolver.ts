@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type {
   FieldChoice,
   MappedField,
-  PriorityOverride,
+  PlacedPriorityValue,
 } from '#src/objectives/contracts/field-mapping.ts';
 import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
@@ -61,11 +61,12 @@ export interface FieldMappingResolver {
 
 const storedFieldMappingResolverPropsSchema = z.object({
   fieldMappings:
-    z.custom<Pick<FieldMappingRepository, 'choicesOf' | 'overridesOf'>>(),
+    z.custom<Pick<FieldMappingRepository, 'choicesOf' | 'prioritiesOf'>>(),
 });
 
 /**
- * Answers from the stored choices. Each scope stands alone, whatever other scopes chose. With no
+ * Answers from the stored mapping. Each scope stands alone, whatever other scopes chose. With a
+ * chosen priority field, a value has the priority of the row it is placed in, or none. With no
  * choice, GitHub priority comes from the issue's `P1`–`P3` labels and there is no due date. Jira
  * reads the system Priority and Due date, ranking the Priority by Dash's default rule
  * (`PriorityDefaults`), which also ranks Urgent, Critical and `P1`–`P3` prefixed names.
@@ -73,7 +74,7 @@ const storedFieldMappingResolverPropsSchema = z.object({
 export class StoredFieldMappingResolver implements FieldMappingResolver {
   private readonly fieldMappings: Pick<
     FieldMappingRepository,
-    'choicesOf' | 'overridesOf'
+    'choicesOf' | 'prioritiesOf'
   >;
 
   constructor(props: z.input<typeof storedFieldMappingResolverPropsSchema>) {
@@ -87,13 +88,13 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
     transaction?: Transaction | undefined;
   }): Promise<(scopeNodeId: string) => ScopeFields> {
     const choices = await this.fieldMappings.choicesOf(props);
-    const overrides = await this.fieldMappings.overridesOf(props);
+    const priorities = await this.fieldMappings.prioritiesOf(props);
     return (scopeNodeId) =>
       StoredFieldMappingResolver.scopeFields({
         provider: props.provider,
         scopeNodeId,
         choices,
-        overrides,
+        priorities,
       });
   }
 
@@ -126,7 +127,7 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
     provider: string;
     scopeNodeId: string;
     choices: readonly FieldChoice[];
-    overrides: readonly PriorityOverride[];
+    priorities: readonly PlacedPriorityValue[];
   }): ScopeFields {
     const inScope = (row: { scopeNodeId: string }) =>
       FieldMappingScopes.isSame(row.scopeNodeId, props.scopeNodeId);
@@ -148,16 +149,11 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
     return {
       priorityField: priority,
       dueDateField,
-      priorityOf: (raw) => {
-        const override = props.overrides.find(
+      priorityOf: (raw) =>
+        props.priorities.find(
           (row) =>
             inScope(row) && row.fieldId === priority.id && row.rawValue === raw,
-        );
-        return PriorityDefaults.chosenOr({
-          rawValue: raw,
-          choice: override?.priority,
-        });
-      },
+        )?.priority ?? null,
     };
   }
 }

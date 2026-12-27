@@ -1,58 +1,60 @@
 import type { FieldMappingOwner } from '#src/objectives/contracts/field-mapping.ts';
-import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import type { Priority } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type {
   FieldChoice,
   FieldMapping,
   FieldMappingChange,
   FieldMappingTarget,
-  PriorityOverride,
+  MappedField,
+  PlacedPriorityValue,
   SeenPriorityValue,
 } from '#src/objectives/contracts/field-mapping.ts';
-import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
-import { FieldMappingValueOverride } from '#src/objectives/repositories/field-mappings/field-mapping-value-override.ts';
+import { FieldMappingScopeKeys } from '#src/objectives/repositories/field-mappings/field-mapping-scope-keys.ts';
+import { FieldMappingScopeLock } from '#src/objectives/repositories/field-mappings/field-mapping-scope-lock.ts';
+import { FieldMappingSeenValues } from '#src/objectives/repositories/field-mappings/field-mapping-seen-values.ts';
+import { FieldMappingValues } from '#src/objectives/repositories/field-mappings/field-mapping-values.ts';
 import { FieldMappingScopeRows } from '#src/objectives/repositories/field-mappings/field-mapping-scope-rows.ts';
+import type { TrackerFieldMapping } from '#src/objectives/repositories/tracker-mappings/tracker-field-repository.ts';
 import {
-  trackerFieldChoiceTable,
-  trackerPriorityValueTable,
-} from '#src/objectives/repositories/field-mappings/field-mappings-table.ts';
-import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+  DrizzleTrackerMappingRepository,
+  type TrackerMappingRepository,
+} from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
+import { TrackerPriorityRestaging } from '#src/objectives/repositories/tracker-mappings/tracker-priority-restaging.ts';
 import type {
   Database,
   Transaction,
 } from '#src/platform/services/database/database.ts';
 
 /**
- * The priority and due date mapping of each scope a person can map. Every write answers the
- * workspace of the connection it changed, or `null`, changing nothing, when the scope or value
- * it names is not one of that person's in that workspace.
+ * The priority and due date mapping of each scope a person can map, held by the workspace and
+ * shared by every connection in it that covers the scope. Every write answers the workspace of
+ * the connection it was made through, or `null`, changing nothing, when the scope or value it
+ * names is not one of that person's in that workspace.
  */
 export interface FieldMappingRepository {
   /**
-   * Remembers the priority values a read met, with what the default rule gives each. A value
-   * already known keeps what its owner chose. Inside `transaction` when one is given.
+   * Remembers the values a read met in each scope's priority field, counting the tickets that
+   * carried each. A value met for the first time takes its default P row, and one already known
+   * stays where it is. Inside `transaction` when one is given.
    */
   recordSeen(props: {
     connectionId: string;
     values: readonly SeenPriorityValue[];
     transaction?: Transaction | undefined;
   }): Promise<void>;
-  /** The fields the connection's owner chose, read inside `transaction` when one is given. */
+  /** The fields chosen for the connection's scopes. */
   choicesOf(props: {
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<FieldChoice[]>;
-  /**
-   * The priorities the connection's owner chose for values, read inside `transaction` when one
-   * is given.
-   */
-  overridesOf(props: {
+  /** The values placed in the P rows of the connection's scopes that chose a priority field. */
+  prioritiesOf(props: {
     connectionId: string;
     transaction?: Transaction | undefined;
-  }): Promise<PriorityOverride[]>;
+  }): Promise<PlacedPriorityValue[]>;
   /** The mapping of every GitHub organization and Jira space of the person's in the workspace. */
   listFor(props: FieldMappingOwner): Promise<FieldMapping[]>;
   setChoice(
@@ -76,10 +78,14 @@ const drizzleFieldMappingRepositoryPropsSchema = z.object({
 
 export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   private readonly database: Database;
+  private readonly mappings: TrackerMappingRepository;
 
   constructor(props: z.input<typeof drizzleFieldMappingRepositoryPropsSchema>) {
     this.database =
       drizzleFieldMappingRepositoryPropsSchema.parse(props).database;
+    this.mappings = new DrizzleTrackerMappingRepository({
+      database: this.database,
+    });
   }
 
   async recordSeen(props: {
@@ -87,72 +93,48 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
     values: readonly SeenPriorityValue[];
     transaction?: Transaction | undefined;
   }): Promise<void> {
-    const distinct = new Map(
-      props.values.map((value) => {
-        const scopeNodeId = FieldMappingScopes.canonical(value.scopeNodeId);
-        const { fieldId, rawValue } = value;
-        return [
-          JSON.stringify([scopeNodeId, fieldId, rawValue]),
-          {
-            connectionId: props.connectionId,
-            scopeNodeId,
-            fieldId,
-            rawValue,
-            defaultPriority: PriorityDefaults.of(rawValue),
-          },
-        ];
-      }),
-    );
-    if (distinct.size === 0) {
+    if (props.values.length === 0) {
       return;
     }
-    await (props.transaction ?? this.database.orm)
-      .insert(trackerPriorityValueTable)
-      .values([...distinct.values()])
-      .onConflictDoUpdate({
-        target: [
-          trackerPriorityValueTable.connectionId,
-          trackerPriorityValueTable.scopeNodeId,
-          trackerPriorityValueTable.fieldId,
-          trackerPriorityValueTable.rawValue,
-        ],
-        set: { defaultPriority: sql`excluded.default_priority` },
-      });
+    await FieldMappingSeenValues.record({
+      ...props,
+      executor: props.transaction ?? this.database.orm,
+      mappings: this.mappings,
+    });
   }
 
   async choicesOf(props: {
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<FieldChoice[]> {
-    const rows = await (props.transaction ?? this.database.orm)
-      .select()
-      .from(trackerFieldChoiceTable)
-      .where(eq(trackerFieldChoiceTable.connectionId, props.connectionId));
-    return rows.map(({ scopeNodeId, kind, fieldId, fieldName }) => ({
-      scopeNodeId,
-      kind,
-      field: { id: fieldId, name: fieldName },
-    }));
+    const mappings = await this.coveringOf(props);
+    return mappings.flatMap(({ scopeNodeId, priorityField, dueDateField }) => {
+      const priority: FieldChoice[] =
+        priorityField === null
+          ? []
+          : [{ scopeNodeId, kind: 'priority', field: priorityField }];
+      const dueDate: FieldChoice[] =
+        dueDateField === null
+          ? []
+          : [{ scopeNodeId, kind: 'due_date', field: dueDateField }];
+      return [...priority, ...dueDate];
+    });
   }
 
-  async overridesOf(props: {
+  async prioritiesOf(props: {
     connectionId: string;
     transaction?: Transaction | undefined;
-  }): Promise<PriorityOverride[]> {
-    const rows = await (props.transaction ?? this.database.orm)
-      .select()
-      .from(trackerPriorityValueTable)
-      .where(
-        and(
-          eq(trackerPriorityValueTable.connectionId, props.connectionId),
-          isNotNull(trackerPriorityValueTable.overridePriority),
-        ),
-      );
-    return rows.flatMap(
-      ({ scopeNodeId, fieldId, rawValue, overridePriority }) =>
-        overridePriority === null
-          ? []
-          : [{ scopeNodeId, fieldId, rawValue, priority: overridePriority }],
+  }): Promise<PlacedPriorityValue[]> {
+    const mappings = await this.coveringOf(props);
+    return mappings.flatMap(({ scopeNodeId, priorityField, priorities }) =>
+      priorityField === null
+        ? []
+        : priorities.map(({ value, priority }) => ({
+            scopeNodeId,
+            fieldId: priorityField.id,
+            rawValue: value,
+            priority,
+          })),
     );
   }
 
@@ -162,162 +144,155 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
       userId: props.userId,
       workspaceId: props.workspaceId,
     });
-    const connectionIds = scopes.map(({ connectionId }) => connectionId);
-    const choices = await this.database.orm
-      .select()
-      .from(trackerFieldChoiceTable)
-      .where(inArray(trackerFieldChoiceTable.connectionId, connectionIds));
-    const values = await this.database.orm
-      .select()
-      .from(trackerPriorityValueTable)
-      .where(inArray(trackerPriorityValueTable.connectionId, connectionIds))
-      .orderBy(asc(trackerPriorityValueTable.rawValue));
+    const mappings = await this.mappings.fieldMappings(props);
 
-    return scopes.map((scope) => {
-      const inScope = (row: { connectionId: string; scopeNodeId: string }) =>
-        row.connectionId === scope.connectionId &&
-        FieldMappingScopes.isSame(row.scopeNodeId, scope.scopeNodeId);
-      const chosen = (kind: 'priority' | 'due_date') => {
-        const row = choices.find(
-          (choice) => inScope(choice) && choice.kind === kind,
-        );
-        return row === undefined
+    const listed: FieldMapping[] = [];
+    for (const scope of scopes) {
+      const connection = await FieldMappingScopeKeys.connectionOf({
+        executor: this.database.orm,
+        connectionId: scope.connectionId,
+      });
+      const key =
+        connection === null
           ? null
-          : { id: row.fieldId, name: row.fieldName };
-      };
-      const priorityField = chosen('priority');
-
-      return {
+          : FieldMappingScopeKeys.keyOf({ ...scope, connection });
+      const mapping = mappings.find(({ scopeKey }) => scopeKey === key);
+      listed.push({
         ...scope,
-        priorityField,
-        dueDateField: chosen('due_date'),
-        values: values
-          .filter((row) => inScope(row) && row.fieldId === priorityField?.id)
-          .map(({ rawValue, defaultPriority, overridePriority }) => ({
-            rawValue,
-            defaultPriority,
-            overridePriority,
-          })),
-      };
-    });
+        priorityField: mapping?.priorityField ?? null,
+        dueDateField: mapping?.dueDateField ?? null,
+        values: FieldMappingValues.of(mapping),
+      });
+    }
+    return listed;
   }
 
   async setChoice(
     props: Extract<FieldMappingChange, { setting: 'field' }> &
       FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
-    const { connectionId, kind, field } = props;
-    return this.inScope(props, async (transaction, scopeNodeId) => {
-      const chosen = { fieldId: field.id, fieldName: field.name };
-      await transaction
-        .insert(trackerFieldChoiceTable)
-        .values({ connectionId, scopeNodeId, kind, ...chosen })
-        .onConflictDoUpdate({
-          target: [
-            trackerFieldChoiceTable.connectionId,
-            trackerFieldChoiceTable.scopeNodeId,
-            trackerFieldChoiceTable.kind,
-          ],
-          set: chosen,
+    return FieldMappingScopeLock.run(
+      { database: this.database, target: props },
+      async (transaction, scope) => {
+        const { id } = await this.mappings.findOrCreate({
+          ...scope,
+          transaction,
         });
-      return true;
-    });
+        await this.setField({
+          mappingId: id,
+          kind: props.kind,
+          field: props.field,
+          transaction,
+        });
+        return true;
+      },
+    );
   }
 
   async setValue(
     props: Extract<FieldMappingChange, { setting: 'value' }> &
       FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
-    return this.inScope(props, async (transaction, scopeNodeId) =>
-      FieldMappingValueOverride.set({ ...props, transaction, scopeNodeId }),
+    const priority = props.priority === 'none' ? null : props.priority;
+    return FieldMappingScopeLock.run(
+      { database: this.database, target: props },
+      async (transaction, scope) =>
+        this.place({ ...props, ...scope, priority, transaction }),
     );
   }
 
   async reset(
     props: FieldMappingTarget & FieldMappingOwner,
   ): Promise<{ workspaceId: string } | null> {
-    return this.inScope(props, async (transaction, scopeNodeId) => {
-      if (props.setting === 'value') {
-        return FieldMappingValueOverride.set({
-          ...props,
-          transaction,
-          scopeNodeId,
-          priority: null,
-        });
-      }
-      await transaction
-        .delete(trackerFieldChoiceTable)
-        .where(
-          and(
-            eq(trackerFieldChoiceTable.connectionId, props.connectionId),
-            eq(trackerFieldChoiceTable.scopeNodeId, scopeNodeId),
-            eq(trackerFieldChoiceTable.kind, props.kind),
-          ),
-        );
-      return true;
-    });
+    return FieldMappingScopeLock.run(
+      { database: this.database, target: props },
+      async (transaction, scope) => {
+        if (props.setting === 'value') {
+          const priority = PriorityDefaults.of(props.rawValue);
+          return this.place({ ...props, ...scope, priority, transaction });
+        }
+        const mapping = await this.mappingOf({ ...scope, transaction });
+        if (mapping !== undefined) {
+          await this.setField({
+            mappingId: mapping.id,
+            kind: props.kind,
+            field: null,
+            transaction,
+          });
+        }
+        return true;
+      },
+    );
   }
 
-  /**
-   * Runs `change` in one transaction on the person's scope, spelled as the scope is listed. The
-   * connection's stored read is locked first, so a read in flight finishes storing, and only once
-   * the connection is known to be the person's, so nobody else can hold up its reads.
-   */
-  private async inScope(
-    target: FieldMappingOwner & { connectionId: string; scopeNodeId: string },
-    change: (transaction: Transaction, scopeNodeId: string) => Promise<boolean>,
-  ): Promise<{ workspaceId: string } | null> {
-    return this.database.orm.transaction(async (transaction) => {
-      const owned = await this.lockOwned({ transaction, ...target });
-      if (owned === null) {
-        return null;
-      }
-      const scopes = await FieldMappingScopeRows.of({
-        executor: transaction,
-        userId: target.userId,
-        workspaceId: target.workspaceId,
-      });
-      const scope = scopes.find(
-        (row) =>
-          row.connectionId === target.connectionId &&
-          FieldMappingScopes.isSame(row.scopeNodeId, target.scopeNodeId),
-      );
-      const changed =
-        scope !== undefined && (await change(transaction, scope.scopeNodeId));
-      return changed ? owned : null;
+  private async coveringOf(props: {
+    connectionId: string;
+    transaction?: Transaction | undefined;
+  }) {
+    const connection = await FieldMappingScopeKeys.connectionOf({
+      executor: props.transaction ?? this.database.orm,
+      connectionId: props.connectionId,
     });
+    if (connection === null) {
+      return [];
+    }
+    const mappings = await this.mappings.fieldMappings({
+      workspaceId: connection.workspaceId,
+      transaction: props.transaction,
+    });
+    return FieldMappingScopeKeys.covering({ connection, mappings });
   }
 
-  /**
-   * The connection's workspace, or `null` when the connection is not the person's in the workspace. One with no stored read yet has no row to lock
-   * and can still be mapped, since its followed Projects are known before any read.
-   */
-  private async lockOwned(
-    props: FieldMappingOwner & {
-      transaction: Transaction;
-      connectionId: string;
-    },
-  ): Promise<{ workspaceId: string } | null> {
-    const { transaction, connectionId, userId, workspaceId } = props;
-    const [owned] = await transaction
-      .select({ workspaceId: connectionTable.workspaceId })
-      .from(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.id, connectionId),
-          eq(connectionTable.connectedBy, userId),
-          eq(connectionTable.workspaceId, workspaceId),
-        ),
+  private async mappingOf(props: {
+    workspaceId: string;
+    scopeKey: string;
+    transaction?: Transaction | undefined;
+  }): Promise<TrackerFieldMapping | undefined> {
+    const mappings = await this.mappings.fieldMappings(props);
+    return mappings.find(({ scopeKey }) => scopeKey === props.scopeKey);
+  }
+
+  private async setField(props: {
+    mappingId: string;
+    kind: 'priority' | 'due_date';
+    field: MappedField | null;
+    transaction: Transaction;
+  }): Promise<void> {
+    await (props.kind === 'priority'
+      ? this.mappings.setPriorityField(props)
+      : this.mappings.setDueDateField(props));
+  }
+
+  /** False, changing nothing, for a value never met or of a field not chosen for priority. */
+  private async place(props: {
+    workspaceId: string;
+    scopeKey: string;
+    fieldId: string;
+    rawValue: string;
+    priority: Priority | null;
+    transaction: Transaction;
+  }): Promise<boolean> {
+    const { rawValue, priority, transaction } = props;
+    const mapping = await this.mappingOf(props);
+    const isKnown =
+      mapping?.priorityField?.id === props.fieldId &&
+      FieldMappingValues.of(mapping).some(
+        (value) => value.rawValue === rawValue,
       );
-    if (owned === undefined) {
-      return null;
+    if (!isKnown) {
+      return false;
     }
 
-    await transaction
-      .select({ connectionId: objectiveSyncTable.connectionId })
-      .from(objectiveSyncTable)
-      .where(eq(objectiveSyncTable.connectionId, connectionId))
-      .for('update');
-    return owned;
+    await this.mappings.moveValue({
+      mappingId: mapping.id,
+      value: rawValue,
+      priority,
+      transaction,
+    });
+    await TrackerPriorityRestaging.restage({
+      transaction,
+      mappingId: mapping.id,
+    });
+    return true;
   }
 }

@@ -1,6 +1,6 @@
 import type {
   FieldChoice,
-  PriorityOverride,
+  PlacedPriorityValue,
 } from '#src/objectives/contracts/field-mapping.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 
@@ -18,7 +18,7 @@ export class ResolvedChoices {
     return new StoredFieldMappingResolver({
       fieldMappings: {
         choicesOf: async () => choices,
-        overridesOf: async () => [],
+        prioritiesOf: async () => [],
       },
     }).jiraFieldsOf({ connectionId: 'c1' });
   }
@@ -27,7 +27,7 @@ export class ResolvedChoices {
     return new StoredFieldMappingResolver({
       fieldMappings: {
         choicesOf: async () => choices,
-        overridesOf: async () => [],
+        prioritiesOf: async () => [],
       },
     }).githubFieldsOf({ connectionId: 'c1' });
   }
@@ -35,12 +35,12 @@ export class ResolvedChoices {
   static async resolve(props: {
     provider: 'github' | 'jira';
     choices?: FieldChoice[];
-    overrides?: PriorityOverride[];
+    priorities?: PlacedPriorityValue[];
   }) {
     return new StoredFieldMappingResolver({
       fieldMappings: {
         choicesOf: async () => props.choices ?? [],
-        overridesOf: async () => props.overrides ?? [],
+        prioritiesOf: async () => props.priorities ?? [],
       },
     }).for({ connectionId: 'c1', provider: props.provider });
   }

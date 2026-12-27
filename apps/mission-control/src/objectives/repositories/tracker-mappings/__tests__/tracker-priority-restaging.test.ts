@@ -32,7 +32,7 @@ const severities = new StoredSeverities({ stored });
 beforeAll(async () => {
   await stored.open({
     serverUrl: databaseUrl,
-    name: 'dash_test_field_mapping_restaging',
+    name: 'dash_test_priority_restaging',
   });
 });
 
@@ -47,7 +47,7 @@ afterAll(async () => {
   await stored.close();
 });
 
-describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
+describe.skipIf(databaseUrl === null)('TrackerPriorityRestaging', () => {
   it('moves only the space’s tickets that hold the value, and back on reset', async () => {
     await severities.choose();
 
@@ -57,12 +57,12 @@ describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
       ['NBND-1', 'P2', 'Sev 1', '2026-12-31'],
       ['NBND-2', null, 'Sev 2', '2026-12-31'],
       ['FRT-7', null, 'Sev 1', '2026-12-31'],
-      ['NBND-3', null, 'Urgent', '2026-12-31'],
+      ['NBND-3', 'P1', 'Urgent', '2026-12-31'],
     ]);
 
     await stored.repository().reset(sevOne);
 
-    expect(await severities.priorities()).toEqual([null, null, null, null]);
+    expect(await severities.priorities()).toEqual([null, null, null, 'P1']);
   });
 
   it('returns tickets to the value’s default priority on reset', async () => {
@@ -84,9 +84,22 @@ describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
     expect(await stored.repository().setValue(value)).toBeNull();
 
     expect(
-      await stored.repository().overridesOf({ connectionId: jiraSiteId }),
+      await stored.repository().prioritiesOf({ connectionId: jiraSiteId }),
     ).toEqual([]);
     expect(await severities.priorities()).toEqual([null, null, null, null]);
+  });
+
+  it('gives a value taken out of every row no priority when it is read again', async () => {
+    const urgent = { ...sevOne, rawValue: 'Urgent' };
+    await severities.choose();
+
+    await stored.repository().setValue({ ...urgent, priority: 'none' });
+    await severities.choose();
+
+    expect(await severities.priorities()).toEqual([null, null, null, null]);
+    expect(
+      await stored.repository().prioritiesOf({ connectionId: jiraSiteId }),
+    ).toEqual([]);
   });
 
   it('leaves tickets alone for a same-named value of a newly chosen field', async () => {
@@ -108,7 +121,7 @@ describe.skipIf(databaseUrl === null)('FieldMappingRestaging', () => {
 });
 
 describe.skipIf(databaseUrl === null)(
-  'FieldMappingRestaging of GitHub tickets',
+  'TrackerPriorityRestaging of GitHub tickets',
   () => {
     it.each(['orgs', 'users'] as const)(
       'moves the tickets whose epic is first in one of the owner’s Projects, at an /%s/ address',

@@ -58,29 +58,22 @@ export class SeededObjectiveData {
     const { workspaceId } = rows;
     const at = '2026-01-01T00:00:00Z';
     const node = { connectionId: rows.id(20), syncedAt: at };
-    const scope = { connectionId: rows.id(20), scopeNodeId: 'E' };
     return [
       rows.insert('objective_ticket_dependency', {
         ...node,
         ticketNodeId: 'T',
         blockedByNodeId: 'T2',
       }),
-      rows.insert('tracker_field_choice', {
-        ...scope,
-        kind: 'priority',
-        fieldId: 'F',
-        fieldName: 'Priority',
-      }),
-      rows.insert('tracker_priority_value', {
-        ...scope,
-        fieldId: 'F',
-        rawValue: 'High',
-      }),
       rows.insert('tracker_mapping', {
         id: rows.id(80),
         workspaceId: workspaceId,
         provider: 'github',
         scopeKey: 'github:acme',
+      }),
+      rows.insert('tracker_mapping_priority_value', {
+        mappingId: rows.id(80),
+        priority: 'P1',
+        value: 'High',
       }),
       rows.insert('tracker_mapping_stage_value', {
         mappingId: rows.id(80),

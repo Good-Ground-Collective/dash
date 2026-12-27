@@ -1,5 +1,6 @@
 import {
   mappableFieldSchema,
+  type Priority,
   prioritySchema,
   providerIdSchema,
 } from '@dash/integrations-core';
@@ -116,16 +117,15 @@ export interface FieldChoice {
   field: MappedField;
 }
 
-/** A priority a person chose for one value of a field in one scope. */
-export interface PriorityOverride {
+/** A raw value of a priority field in one scope, as a read met it. */
+export interface SeenPriorityValue {
   scopeNodeId: string;
   fieldId: string;
   rawValue: string;
-  priority: PriorityChoice;
 }
 
-/** A raw priority value a read met. */
-export type SeenPriorityValue = Omit<PriorityOverride, 'priority'>;
+/** A value placed in the P1, P2 or P3 row of its scope. */
+export type PlacedPriorityValue = SeenPriorityValue & { priority: Priority };
 
 /** The person whose mappings are read or changed, and the workspace they are in. */
 export interface FieldMappingOwner {

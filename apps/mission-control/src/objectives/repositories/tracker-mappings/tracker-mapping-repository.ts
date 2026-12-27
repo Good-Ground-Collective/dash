@@ -16,20 +16,21 @@ import {
   TrackerValueAlreadyMappedError,
 } from '#src/objectives/errors.ts';
 import {
+  DrizzleTrackerFieldRepository,
+  type TrackerFieldRepository,
+} from '#src/objectives/repositories/tracker-mappings/tracker-field-repository.ts';
+import {
   trackerMappingSeenValueTable,
   trackerMappingStageValueTable,
   trackerMappingTable,
 } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
-import type {
-  Database,
-  Transaction,
-} from '#src/platform/services/database/database.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /**
  * The mapping each workspace keeps for a GitHub organization or Jira space. Every member of the
  * workspace shares it, so a caller resolves a mapping id through its own workspace.
  */
-export interface TrackerMappingRepository {
+export interface TrackerMappingRepository extends TrackerFieldRepository {
   findOrCreate(props: {
     workspaceId: string;
     provider: TrackerMappingProvider;
@@ -52,7 +53,10 @@ export interface TrackerMappingRepository {
     values: readonly string[];
     transaction?: Transaction | undefined;
   }): Promise<void>;
-  /** Remembers the values a read met, replacing each one's ticket count and last seen time. */
+  /**
+   * Remembers the values a read met, replacing each one's ticket count and last seen time. A
+   * priority value met for the first time is placed in its default P row, if it has one.
+   */
   recordSeen(props: {
     mappingId: string;
     values: readonly SeenTrackerValue[];
@@ -78,20 +82,10 @@ const mappingColumns = {
   scopeKey: trackerMappingTable.scopeKey,
 };
 
-const drizzleTrackerMappingRepositoryPropsSchema = z.object({
-  database: z.custom<Database>(),
-});
-
-export class DrizzleTrackerMappingRepository implements TrackerMappingRepository {
-  private readonly database: Database;
-
-  constructor(
-    props: z.input<typeof drizzleTrackerMappingRepositoryPropsSchema>,
-  ) {
-    this.database =
-      drizzleTrackerMappingRepositoryPropsSchema.parse(props).database;
-  }
-
+export class DrizzleTrackerMappingRepository
+  extends DrizzleTrackerFieldRepository
+  implements TrackerMappingRepository
+{
   async findOrCreate(props: {
     workspaceId: string;
     provider: TrackerMappingProvider;
@@ -244,19 +238,24 @@ export class DrizzleTrackerMappingRepository implements TrackerMappingRepository
     const inKeyOrder = [...distinct]
       .toSorted(([left], [right]) => left.localeCompare(right))
       .map(([, row]) => row);
-    await (props.transaction ?? this.database.orm)
-      .insert(trackerMappingSeenValueTable)
-      .values(inKeyOrder)
-      .onConflictDoUpdate({
-        target: [
-          trackerMappingSeenValueTable.mappingId,
-          trackerMappingSeenValueTable.kind,
-          trackerMappingSeenValueTable.value,
-        ],
-        set: {
-          ticketCount: sql`excluded.ticket_count`,
-          lastSeenAt: sql`excluded.last_seen_at`,
-        },
-      });
+    await (props.transaction ?? this.database.orm).transaction(
+      async (transaction) => {
+        await this.placeUnseen({ values: inKeyOrder, transaction });
+        await transaction
+          .insert(trackerMappingSeenValueTable)
+          .values(inKeyOrder)
+          .onConflictDoUpdate({
+            target: [
+              trackerMappingSeenValueTable.mappingId,
+              trackerMappingSeenValueTable.kind,
+              trackerMappingSeenValueTable.value,
+            ],
+            set: {
+              ticketCount: sql`excluded.ticket_count`,
+              lastSeenAt: sql`excluded.last_seen_at`,
+            },
+          });
+      },
+    );
   }
 }

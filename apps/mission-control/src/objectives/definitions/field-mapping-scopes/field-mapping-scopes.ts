@@ -29,6 +29,20 @@ export class FieldMappingScopes {
     return provider === 'jira';
   }
 
+  /**
+   * The id of the field a scope's priority values come from: the chosen one, else Jira's system
+   * Priority. Null for a GitHub scope with none chosen, which reads labels.
+   */
+  static priorityFieldRead(props: {
+    provider: string;
+    chosen: string | null;
+  }): string | null {
+    const fallback = FieldMappingScopes.isJiraSpace(props.provider)
+      ? FieldMappingScopes.JIRA_PRIORITY_FIELD_ID
+      : null;
+    return props.chosen ?? fallback;
+  }
+
   /** Whether two spellings name one scope, since neither logins nor space keys differ by case. */
   static isSame(left: string, right: string): boolean {
     return (

@@ -9,7 +9,7 @@ import type {
   FieldMappingChange,
   FieldMappingKind,
   FieldMappingTarget,
-  PriorityOverride,
+  PlacedPriorityValue,
   PriorityValue,
   SeenPriorityValue,
 } from '#src/objectives/contracts/field-mapping.ts';
@@ -68,15 +68,18 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     );
   }
 
-  async overridesOf(props: {
+  async prioritiesOf(props: {
     connectionId: string;
-  }): Promise<PriorityOverride[]> {
-    return this.values.flatMap(
-      ({ connectionId, scopeNodeId, fieldId, rawValue, overridePriority }) =>
-        connectionId === props.connectionId && overridePriority !== null
-          ? [{ scopeNodeId, fieldId, rawValue, priority: overridePriority }]
-          : [],
-    );
+  }): Promise<PlacedPriorityValue[]> {
+    return this.values.flatMap((value) => {
+      const { scopeNodeId, fieldId, rawValue } = value;
+      const chosen = value.overridePriority ?? value.defaultPriority;
+      return value.connectionId !== props.connectionId ||
+        chosen === null ||
+        chosen === 'none'
+        ? []
+        : [{ scopeNodeId, fieldId, rawValue, priority: chosen }];
+    });
   }
 
   async listFor(props: FieldMappingOwner): Promise<FieldMapping[]> {

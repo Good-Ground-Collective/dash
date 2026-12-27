@@ -31,6 +31,7 @@ export const sevOne = {
 /** Stored tickets of the Jira site that hold values of a Severity field. */
 export class StoredSeverities {
   private readonly stored: StoredFieldMappings;
+  private values: string[] = [];
 
   constructor(props: z.input<typeof storedSeveritiesPropsSchema>) {
     this.stored = storedSeveritiesPropsSchema.parse(props).stored;
@@ -75,15 +76,14 @@ export class StoredSeverities {
       syncedAt: new Date(fixedNow.getTime() + 1000),
     });
 
-    await this.stored.repository().recordSeen({
-      connectionId: jiraSiteId,
-      values: [...new Set(values.map(([, rawValue = '']) => rawValue))].map(
-        (rawValue) => ({ scopeNodeId: nbnd.scopeNodeId, fieldId, rawValue }),
-      ),
-    });
+    this.values = [...new Set(values.map(([, rawValue = '']) => rawValue))];
+    await this.see(fieldId);
   }
 
-  /** Ada maps NBND's priority to `field`, the Severity field unless another is given. */
+  /**
+   * Ada maps NBND's priority to `field`, the Severity field unless another is given, and the next
+   * read meets the values the tickets hold.
+   */
   async choose(field = jiraSeverity): Promise<void> {
     await this.stored.repository().setChoice({
       ...nbnd,
@@ -91,6 +91,7 @@ export class StoredSeverities {
       kind: 'priority',
       field,
     });
+    await this.see(field.id);
   }
 
   /** The priority of each stored ticket of the site, in the order of `tickets`. */
@@ -113,5 +114,16 @@ export class StoredSeverities {
         priorityRaw,
         dueDate,
       ]);
+  }
+
+  private async see(fieldId: string): Promise<void> {
+    await this.stored.repository().recordSeen({
+      connectionId: jiraSiteId,
+      values: this.values.map((rawValue) => ({
+        scopeNodeId: nbnd.scopeNodeId,
+        fieldId,
+        rawValue,
+      })),
+    });
   }
 }
