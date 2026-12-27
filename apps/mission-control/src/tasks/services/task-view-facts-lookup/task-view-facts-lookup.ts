@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { macOperatingSystem } from '#src/benches/definitions/bench-operating-system/bench-operating-system.ts';
-
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';

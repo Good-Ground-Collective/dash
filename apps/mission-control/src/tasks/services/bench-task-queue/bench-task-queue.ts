@@ -52,9 +52,8 @@ export interface BenchTaskQueue {
    * offers together weigh no more than the bench's free slots. A chat is offered only while the
    * bench's latest `bench.info` reports chat, an agent task only while it reports agents, and a
    * task with no agent only while it reports personal work. A mission that runs on the host is
-   * offered only to a Mac. A
-   * `resumable` chat holds no slot, and a task waiting for a Claude token is not offered. `benchId`
-   * is the bench's own account, taken from its key.
+   * offered only to a Mac. A `resumable` chat holds no slot, and a task waiting for a Claude token
+   * is not offered. `benchId` is the bench's own account, taken from its key.
    */
   offers(props: { benchId: string }): Promise<TaskOffers>;
   /**

@@ -170,9 +170,17 @@ describe('POST /objectives/:id/mission/start on work marked for the host', () =>
   });
 
   it('refuses a mark added since the person saw the objective unmarked', async () => {
-    missions.harness.holdings.store('epic-github', {});
-    await missions.reportDesk('darwin');
-    missions.harness.holdings.store('epic-github', { sandbox: 'host' });
+    const { holdings } = missions.harness;
+    holdings.store(taskObjectives.githubEpic, {});
+    const seen = await missions.harness.request({
+      method: 'GET',
+      url: `/objectives/${taskObjectives.githubEpic}/mission/readiness?agentId=${missions.agentId}`,
+    });
+    expect(seen.statusCode).toBe(200);
+    expect(seen.body).toMatchObject({
+      checks: [{ id: 'host', status: 'pass', detail: null }],
+    });
+    holdings.store(taskObjectives.githubEpic, { sandbox: 'host' });
 
     await missions.expectRefusal(await missions.begin(), unconfirmed);
   });
