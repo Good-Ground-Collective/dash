@@ -45,7 +45,8 @@ interface Change {
 /**
  * The changes a person makes to one mapping's rows and fields. A change shows at once and is
  * rolled back when Mission Control refuses it. One change is saved at a time, since each
- * replaces its whole row. An empty GitHub row holds no source on the server, so the chosen one is held here.
+ * replaces its whole row. An empty GitHub row holds no source on the server, so the chosen one is
+ * held here.
  */
 export class MappingFlowSvelte {
   saving = $state(false);

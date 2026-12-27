@@ -128,19 +128,6 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
     return { bySpace };
   }
 
-  private static dueDateField(props: {
-    chosen: MappedField | undefined;
-    isJira: boolean;
-  }): MappedField | null {
-    if (props.chosen?.id === FieldMappingScopes.NO_DUE_DATE.id) {
-      return null;
-    }
-    const fallback = props.isJira
-      ? FieldMappingScopes.JIRA_DUE_DATE_FIELD
-      : null;
-    return props.chosen ?? fallback;
-  }
-
   private static scopeFields(props: {
     provider: string;
     scopeNodeId: string;
@@ -154,9 +141,9 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
         ?.field;
     const isJira = FieldMappingScopes.isJiraSpace(props.provider);
     const priority = chosen('priority');
-    const dueDateField = StoredFieldMappingResolver.dueDateField({
-      chosen: chosen('due_date'),
-      isJira,
+    const dueDateField = FieldMappingScopes.dueDateFieldRead({
+      provider: props.provider,
+      chosen: chosen('due_date') ?? null,
     });
 
     if (priority === undefined) {

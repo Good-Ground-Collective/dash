@@ -103,7 +103,10 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
       stages: StoredTrackerMappingReader.stages(mapping, rows),
       values: StoredTrackerMappingReader.statusValues(rows, seen),
       priority: StoredTrackerMappingReader.priority(mapping, seen),
-      dueDateField: StoredTrackerMappingReader.dueDate(mapping),
+      dueDateField: FieldMappingScopes.dueDateFieldRead({
+        provider: mapping.provider,
+        chosen: mapping.dueDateField,
+      }),
       ...options,
     };
   }
@@ -119,22 +122,6 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
       throw new TrackerMappingNotFoundError({ mappingId: props.mappingId });
     }
     return { mapping, scope };
-  }
-
-  /** A space that chose nothing reads Jira’s own Due date, and one that chose none reads none. */
-  private static dueDate(
-    mapping: TrackerFieldMapping,
-  ): TrackerMappingView['dueDateField'] {
-    const { provider, dueDateField } = mapping;
-    if (dueDateField?.id === FieldMappingScopes.NO_DUE_DATE.id) {
-      return null;
-    }
-    return (
-      dueDateField ??
-      (FieldMappingScopes.isJiraSpace(provider)
-        ? FieldMappingScopes.JIRA_DUE_DATE_FIELD
-        : null)
-    );
   }
 
   private static named(

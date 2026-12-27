@@ -51,9 +51,9 @@ const notFound: StubJson = {
 
 /**
  * Mission Control's `GET /objectives/mappings`, `GET /objectives/mappings/:id` and the stage row,
- * priority and due date `PUT`s for the objectives stub. None is listed while GitHub isn't connected, and the Jira space
- * only in the `with-jira` scenario. A change tells browsers with `objectives.synced`, as Mission
- * Control does, and a value another row holds answers 409.
+ * priority and due date `PUT`s for the objectives stub. None is listed while GitHub isn't
+ * connected, and the Jira space only in the `with-jira` scenario. A change tells browsers with
+ * `objectives.synced`, as Mission Control does, and a value another row holds answers 409.
  */
 export class TrackerMappingsStub {
   private readonly publish: (frame: { type: string; data: object }) => void;
