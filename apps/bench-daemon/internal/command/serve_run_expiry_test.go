@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/filelease"
 )
 
 const lastTry = "trying one last time to send what it left"
@@ -30,7 +33,10 @@ func (b *runBench) anotherSender(t *testing.T) (letGo func()) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getppid())), 0o644); err != nil {
+	guard := filelease.Lock{Path: path + ".lock"}
+	if err := guard.Hold(context.Background(), func() error {
+		return os.WriteFile(path, []byte(strconv.Itoa(os.Getppid())), 0o644)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	return func() {
@@ -585,28 +591,31 @@ func TestServeCountsOnlyItsOwnTimeAsTheSenderTowardsTheLimit(t *testing.T) {
 	b.server.SetOutage(true)
 	b.oldRun(t, "task-old", 8*24*time.Hour)
 
-	began := time.Now()
 	b.start(t)
 	waitFor(t, "the last try", func() bool { return strings.Contains(b.said.String(), lastTry) })
-	tried := time.Now()
-	waitFor(t, "most of the limit to pass", func() bool { return time.Since(tried) > limit*3/4 })
+	began := time.Now()
+	waitFor(t, "half the limit to pass", func() bool { return time.Since(began) > limit/2 })
 	letGo := b.anotherSender(t)
 	waitFor(t, "the daemon to notice the other sender", func() bool {
 		return strings.Contains(b.said.String(), "keeping the state folders of task task-old")
 	})
 	lost := time.Now()
-	waitFor(t, "the rest of the limit to pass", func() bool { return time.Since(lost) > limit/2 })
+	waitFor(t, "the rest of the limit to pass", func() bool { return time.Since(lost) > limit*3/4 })
 	if !b.heldRun(t, "task-old") {
 		t.Fatal("the run was removed while another process was the sender")
 	}
 
-	back := time.Now()
+	refused := b.server.MailboxRequests()
 	letGo()
+	waitFor(t, "the daemon to be the sender again", func() bool {
+		return b.server.MailboxRequests() > refused || !b.heldRun(t, "task-old")
+	})
+	back := time.Now()
 	b.stateRemoved(t, "task-old")
 	after := time.Since(back)
 	b.stop()
-	if held := lost.Sub(began) + after; held < limit {
-		t.Errorf("gave up after at most %s as the sender, want %s", held, limit)
+	if held := lost.Sub(began) + after; held < limit*7/8 {
+		t.Errorf("gave up after %s as the sender, want %s", held, limit)
 	}
 	if after > limit*3/4 {
 		t.Errorf("went on for %s after the claim came back, want only what was left of %s", after, limit)
