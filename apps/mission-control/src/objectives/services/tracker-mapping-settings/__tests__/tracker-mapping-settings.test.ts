@@ -6,7 +6,7 @@ import {
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { SeededTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/seeded-tracker-mappings.ts';
-import { TrackerMappingNotFoundError } from '#src/objectives/errors.ts';
+import { TrackerMappingNotFoundError } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import { LiveFieldMappingChangeAnnouncer } from '#src/objectives/services/field-mapping-change-announcer/field-mapping-change-announcer.ts';
 import { TrackedMappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
 import { TrackedTrackerMappingSettings } from '#src/objectives/services/tracker-mapping-settings/tracker-mapping-settings.ts';

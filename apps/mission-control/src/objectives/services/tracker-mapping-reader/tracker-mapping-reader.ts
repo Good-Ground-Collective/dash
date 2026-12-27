@@ -14,17 +14,17 @@ import {
   type TrackerScope,
   TrackerScopes,
 } from '#src/objectives/definitions/tracker-scopes/tracker-scopes.ts';
-import { TrackerMappingNotFoundError } from '#src/objectives/errors.ts';
+import { TrackerMappingNotFoundError } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import type { TrackerFieldMapping } from '#src/objectives/repositories/tracker-mappings/tracker-field-repository.ts';
 import type { TrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
 import type {
   TrackerScopeCatalog,
   TrackerScopeCoverage,
 } from '#src/objectives/repositories/tracker-scope-catalog/tracker-scope-catalog.ts';
-import type { TrackerMappingFieldOptions } from '#src/objectives/services/tracker-mapping-details/tracker-mapping-field-options.ts';
+import type { TrackerFieldLister } from '#src/objectives/services/tracker-mapping-reader/tracker-field-lister.ts';
 
 /** The workspace's mappings as the settings pages show them. */
-export interface TrackerMappingDetails {
+export interface TrackerMappingReader {
   list(props: { workspaceId: string }): Promise<TrackerMappingSummaryView[]>;
   /** A mapping of another workspace throws `TrackerMappingNotFoundError`. */
   read(props: {
@@ -34,19 +34,19 @@ export interface TrackerMappingDetails {
   }): Promise<TrackerMappingView>;
 }
 
-const storedTrackerMappingDetailsPropsSchema = z.object({
+const storedTrackerMappingReaderPropsSchema = z.object({
   mappings: z.custom<TrackerMappingRepository>(),
   catalog: z.custom<TrackerScopeCatalog>(),
-  fieldOptions: z.custom<TrackerMappingFieldOptions>(),
+  fieldLister: z.custom<TrackerFieldLister>(),
 });
 
-export class StoredTrackerMappingDetails implements TrackerMappingDetails {
+export class StoredTrackerMappingReader implements TrackerMappingReader {
   private readonly props: z.output<
-    typeof storedTrackerMappingDetailsPropsSchema
+    typeof storedTrackerMappingReaderPropsSchema
   >;
 
-  constructor(props: z.input<typeof storedTrackerMappingDetailsPropsSchema>) {
-    this.props = storedTrackerMappingDetailsPropsSchema.parse(props);
+  constructor(props: z.input<typeof storedTrackerMappingReaderPropsSchema>) {
+    this.props = storedTrackerMappingReaderPropsSchema.parse(props);
   }
 
   async list(props: {
@@ -66,7 +66,7 @@ export class StoredTrackerMappingDetails implements TrackerMappingDetails {
       const covered = coverage.get(scope.key);
       return {
         ...summary,
-        ...StoredTrackerMappingDetails.named(scope, covered),
+        ...StoredTrackerMappingReader.named(scope, covered),
         github:
           scope.provider === 'github'
             ? {
@@ -90,7 +90,7 @@ export class StoredTrackerMappingDetails implements TrackerMappingDetails {
     const covered = (
       await this.props.catalog.describe({ workspaceId, scopes: [scope] })
     ).get(scope.key);
-    const options = await this.props.fieldOptions.of({
+    const options = await this.props.fieldLister.of({
       userId: props.userId,
       workspaceId,
       scope,
@@ -101,10 +101,10 @@ export class StoredTrackerMappingDetails implements TrackerMappingDetails {
       id: mapping.id,
       provider: mapping.provider,
       scopeKey: mapping.scopeKey,
-      ...StoredTrackerMappingDetails.named(scope, covered),
-      stages: StoredTrackerMappingDetails.stages(mapping, rows),
-      values: StoredTrackerMappingDetails.statusValues(rows, seen),
-      priority: StoredTrackerMappingDetails.priority(mapping, seen),
+      ...StoredTrackerMappingReader.named(scope, covered),
+      stages: StoredTrackerMappingReader.stages(mapping, rows),
+      values: StoredTrackerMappingReader.statusValues(rows, seen),
+      priority: StoredTrackerMappingReader.priority(mapping, seen),
       dueDateField: mapping.dueDateField,
       ...options,
     };

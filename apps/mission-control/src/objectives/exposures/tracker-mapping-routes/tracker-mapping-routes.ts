@@ -28,10 +28,10 @@ import { LiveFieldMappingChangeAnnouncer } from '#src/objectives/services/field-
 import type { FieldMappingFields } from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
 import type { MappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
 import {
-  StoredTrackerMappingDetails,
-  type TrackerMappingDetails,
-} from '#src/objectives/services/tracker-mapping-details/tracker-mapping-details.ts';
-import { ConnectedTrackerMappingFieldOptions } from '#src/objectives/services/tracker-mapping-details/tracker-mapping-field-options.ts';
+  StoredTrackerMappingReader,
+  type TrackerMappingReader,
+} from '#src/objectives/services/tracker-mapping-reader/tracker-mapping-reader.ts';
+import { ConnectedTrackerFieldLister } from '#src/objectives/services/tracker-mapping-reader/tracker-field-lister.ts';
 import {
   TrackedTrackerMappingSettings,
   type TrackerMappingSettings,
@@ -53,7 +53,7 @@ export interface TrackerMappingStores {
 }
 
 const trackerMappingRoutesPropsSchema = z.object({
-  details: z.custom<TrackerMappingDetails>(),
+  reader: z.custom<TrackerMappingReader>(),
   settings: z.custom<TrackerMappingSettings>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
@@ -74,13 +74,13 @@ const trackerMappingRoutesPropsSchema = z.object({
  * Changes answer the mapping as it is afterwards.
  */
 export class TrackerMappingRoutes {
-  private readonly details: TrackerMappingDetails;
+  private readonly reader: TrackerMappingReader;
   private readonly settings: TrackerMappingSettings;
   private readonly members: SignedInMember;
 
   constructor(props: z.input<typeof trackerMappingRoutesPropsSchema>) {
     const parsed = trackerMappingRoutesPropsSchema.parse(props);
-    this.details = parsed.details;
+    this.reader = parsed.reader;
     this.settings = parsed.settings;
     this.members = new SignedInMember(parsed);
   }
@@ -96,7 +96,7 @@ export class TrackerMappingRoutes {
       '/objectives/mappings',
       { schema: { response: { 200: trackerMappingSummariesSchema } } },
       async (request) => ({
-        mappings: await this.details.list(await this.member(request)),
+        mappings: await this.reader.list(await this.member(request)),
       }),
     );
 
@@ -109,7 +109,7 @@ export class TrackerMappingRoutes {
         },
       },
       async (request) =>
-        this.details.read({
+        this.reader.read({
           ...(await this.member(request)),
           mappingId: request.params.mappingId,
         }),
@@ -200,7 +200,7 @@ export class TrackerMappingRoutes {
   ) {
     const member = await this.member(request);
     await change(member);
-    return this.details.read({
+    return this.reader.read({
       ...member,
       ...trackerMappingParamsSchema.parse(request.params),
     });
@@ -234,10 +234,10 @@ export class TrackerMappingRoutes {
     workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): TrackerMappingRoutes {
     return new TrackerMappingRoutes({
-      details: new StoredTrackerMappingDetails({
+      reader: new StoredTrackerMappingReader({
         mappings: props.trackerMappings,
         catalog: props.mappingStores.catalog,
-        fieldOptions: new ConnectedTrackerMappingFieldOptions({
+        fieldLister: new ConnectedTrackerFieldLister({
           fields: props.fieldMapping,
         }),
       }),

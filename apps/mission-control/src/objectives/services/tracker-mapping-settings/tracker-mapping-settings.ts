@@ -9,7 +9,7 @@ import {
   TrackerMappingNotFoundError,
   TrackerPriorityFieldNotChosenError,
   TrackerStageSourceInvalidError,
-} from '#src/objectives/errors.ts';
+} from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import type { TrackerMappedRowRepository } from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-row-repository.ts';
 import type { TrackerMappingChangeRepository } from '#src/objectives/repositories/tracker-mapping-changes/tracker-mapping-change-repository.ts';
 import type { TrackerFieldMapping } from '#src/objectives/repositories/tracker-mappings/tracker-field-repository.ts';

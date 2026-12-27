@@ -1,57 +1,20 @@
-import type { InjectOptions } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  adaId,
   graceId,
   linusId,
   ownedId,
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
 import { SeededTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/seeded-tracker-mappings.ts';
-
-type Body = NonNullable<InjectOptions['payload']>;
+import { MappingRequests } from '#src/objectives/exposures/tracker-mapping-routes/__tests__/support/mapping-requests.ts';
 
 let seeded: SeededTrackerMappings;
-
-class MappingRequests {
-  static async send(options: InjectOptions, userId: string | null = adaId) {
-    const app = await seeded.harness.start();
-    return app.inject(
-      userId === null
-        ? options
-        : { ...options, headers: ObjectivesHarness.cookie(userId) },
-    );
-  }
-
-  static async put(path: string, payload: Body, userId?: string) {
-    return MappingRequests.send(
-      { method: 'PUT', url: `/objectives/mappings/${path}`, payload },
-      userId,
-    );
-  }
-
-  /** One call to each route on a mapping. */
-  static each(mappingId: string): InjectOptions[] {
-    const url = `/objectives/mappings/${mappingId}`;
-    const put = (path: string, payload: Body) => ({
-      method: 'PUT' as const,
-      url: `${url}/${path}`,
-      payload,
-    });
-    return [
-      { url },
-      put('stages/review', { values: [] }),
-      put('priority', { field: null }),
-      put('priority/P1', { values: [] }),
-      put('due-date', { field: null }),
-    ];
-  }
-}
+let requests: MappingRequests;
 
 beforeEach(async () => {
   seeded = await new SeededTrackerMappings().seed();
+  requests = new MappingRequests({ harness: seeded.harness });
 });
 
 afterEach(async () => {
@@ -60,7 +23,7 @@ afterEach(async () => {
 
 describe('GET /objectives/mappings', () => {
   it('lists the workspace’s mappings with what is unmapped and covered', async () => {
-    const response = await MappingRequests.send(
+    const response = await requests.send(
       { url: '/objectives/mappings' },
       linusId,
     );
@@ -90,7 +53,7 @@ describe('GET /objectives/mappings', () => {
   });
 
   it('lists none of another workspace’s', async () => {
-    const response = await MappingRequests.send(
+    const response = await requests.send(
       { url: '/objectives/mappings' },
       graceId,
     );
@@ -101,12 +64,12 @@ describe('GET /objectives/mappings', () => {
 
 describe('GET /objectives/mappings/:mappingId', () => {
   it('answers every stage row, the seen values and the priority rows', async () => {
-    await MappingRequests.put(`${seeded.acmeId}/stages/doing`, {
+    await requests.put(`${seeded.acmeId}/stages/doing`, {
       values: ['status:wip'],
       source: 'label',
     });
 
-    const response = await MappingRequests.send({
+    const response = await requests.send({
       url: `/objectives/mappings/${seeded.acmeId}`,
     });
 
@@ -137,7 +100,7 @@ describe('GET /objectives/mappings/:mappingId', () => {
   });
 
   it('answers a space’s seen priority values beside its P rows', async () => {
-    const response = await MappingRequests.send({
+    const response = await requests.send({
       url: `/objectives/mappings/${seeded.spaceId}`,
     });
 
@@ -160,7 +123,7 @@ describe('GET /objectives/mappings/:mappingId', () => {
 
 describe('PUT /objectives/mappings/:mappingId/stages/:stage', () => {
   it('lets any member set a row, restages and tells each connection once', async () => {
-    const response = await MappingRequests.put(
+    const response = await requests.put(
       `${seeded.acmeId}/stages/review`,
       { values: ['status:wip'], source: 'label' },
       linusId,
@@ -176,12 +139,12 @@ describe('PUT /objectives/mappings/:mappingId/stages/:stage', () => {
 
   it('changes a row’s source', async () => {
     const path = `${seeded.acmeId}/stages/doing`;
-    await MappingRequests.put(path, {
+    await requests.put(path, {
       values: ['status:wip'],
       source: 'label',
     });
 
-    const response = await MappingRequests.put(path, {
+    const response = await requests.put(path, {
       values: ['In Progress'],
       source: 'project_status',
     });
@@ -194,10 +157,9 @@ describe('PUT /objectives/mappings/:mappingId/stages/:stage', () => {
   });
 
   it('takes a Jira row’s statuses without a source', async () => {
-    const response = await MappingRequests.put(
-      `${seeded.spaceId}/stages/doing`,
-      { values: ['Blocked'] },
-    );
+    const response = await requests.put(`${seeded.spaceId}/stages/doing`, {
+      values: ['Blocked'],
+    });
 
     expect(response.json().stages[1]).toEqual({
       stage: 'doing',
@@ -210,7 +172,7 @@ describe('PUT /objectives/mappings/:mappingId/stages/:stage', () => {
     { id: () => seeded.spaceId, body: { values: ['x'], source: 'label' } },
     { id: () => seeded.acmeId, body: { values: ['x'] } },
   ])('answers 400 STAGE_SOURCE_INVALID to $body', async ({ id, body }) => {
-    const response = await MappingRequests.put(`${id()}/stages/doing`, body);
+    const response = await requests.put(`${id()}/stages/doing`, body);
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ code: 'STAGE_SOURCE_INVALID' });
@@ -221,10 +183,10 @@ describe('the priority and due date writes', () => {
   const severity = { id: 'Severity', name: 'Severity' };
 
   it('choose each field', async () => {
-    await MappingRequests.put(`${seeded.acmeId}/priority`, {
+    await requests.put(`${seeded.acmeId}/priority`, {
       field: severity,
     });
-    const response = await MappingRequests.put(`${seeded.acmeId}/due-date`, {
+    const response = await requests.put(`${seeded.acmeId}/due-date`, {
       field: { id: 'Ship date', name: 'Ship date' },
     });
 
@@ -236,10 +198,9 @@ describe('the priority and due date writes', () => {
   });
 
   it('set a P row, restaging the priorities', async () => {
-    const response = await MappingRequests.put(
-      `${seeded.spaceId}/priority/P2`,
-      { values: ['Someday'] },
-    );
+    const response = await requests.put(`${seeded.spaceId}/priority/P2`, {
+      values: ['Someday'],
+    });
 
     expect(response.json()).toMatchObject({
       priority: {
@@ -257,7 +218,7 @@ describe('the priority and due date writes', () => {
   });
 
   it('refuse a P row of an organization with no priority field', async () => {
-    const response = await MappingRequests.put(`${seeded.acmeId}/priority/P1`, {
+    const response = await requests.put(`${seeded.acmeId}/priority/P1`, {
       values: ['High'],
     });
 
@@ -270,16 +231,16 @@ describe('the priority and due date writes', () => {
 
 describe('a value another row holds', () => {
   it('answers 409 VALUE_ALREADY_MAPPED to a stage row and changes nothing', async () => {
-    await MappingRequests.put(`${seeded.acmeId}/stages/doing`, {
+    await requests.put(`${seeded.acmeId}/stages/doing`, {
       values: ['status:wip'],
       source: 'label',
     });
     seeded.events.length = 0;
 
-    const response = await MappingRequests.put(
-      `${seeded.acmeId}/stages/review`,
-      { values: ['status:wip'], source: 'label' },
-    );
+    const response = await requests.put(`${seeded.acmeId}/stages/review`, {
+      values: ['status:wip'],
+      source: 'label',
+    });
 
     expect(response.statusCode).toBe(409);
     expect(response.json()).toMatchObject({ code: 'VALUE_ALREADY_MAPPED' });
@@ -288,10 +249,9 @@ describe('a value another row holds', () => {
   });
 
   it('answers 409 VALUE_ALREADY_MAPPED to a P row', async () => {
-    const response = await MappingRequests.put(
-      `${seeded.spaceId}/priority/P3`,
-      { values: ['High'] },
-    );
+    const response = await requests.put(`${seeded.spaceId}/priority/P3`, {
+      values: ['High'],
+    });
 
     expect(response.statusCode).toBe(409);
     expect(response.json()).toMatchObject({ code: 'VALUE_ALREADY_MAPPED' });
@@ -301,9 +261,9 @@ describe('a value another row holds', () => {
 describe('refusals', () => {
   it('answer 404 to every route on another workspace’s mapping', async () => {
     const answers = await Promise.all(
-      MappingRequests.each(seeded.acmeId).map(async (call) =>
-        MappingRequests.send(call, graceId),
-      ),
+      requests
+        .each(seeded.acmeId)
+        .map(async (call) => requests.send(call, graceId)),
     );
 
     expect(
@@ -316,10 +276,9 @@ describe('refusals', () => {
 
   it('answer 401 to a signed-out caller', async () => {
     const answers = await Promise.all(
-      [
-        { url: '/objectives/mappings' },
-        ...MappingRequests.each(seeded.acmeId),
-      ].map(async (call) => MappingRequests.send(call, null)),
+      [{ url: '/objectives/mappings' }, ...requests.each(seeded.acmeId)].map(
+        async (call) => requests.send(call, null),
+      ),
     );
 
     expect(answers.map(({ statusCode }) => statusCode)).toEqual(

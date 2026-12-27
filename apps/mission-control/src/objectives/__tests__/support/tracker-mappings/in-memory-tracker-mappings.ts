@@ -18,7 +18,7 @@ import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/
 import {
   TrackerStageSourceConflictError,
   TrackerValueAlreadyMappedError,
-} from '#src/objectives/errors.ts';
+} from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import type { TrackerFieldMapping } from '#src/objectives/repositories/tracker-mappings/tracker-field-repository.ts';
 import type { TrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
 

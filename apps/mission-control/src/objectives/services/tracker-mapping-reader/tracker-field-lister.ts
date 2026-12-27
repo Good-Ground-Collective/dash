@@ -21,7 +21,7 @@ export interface TrackerFieldOptions {
 }
 
 /** The fields a scope's priority and due date can be mapped to. */
-export interface TrackerMappingFieldOptions {
+export interface TrackerFieldLister {
   of(props: {
     userId: string;
     workspaceId: string;
@@ -45,7 +45,7 @@ const unreadable = [
   ObjectiveJiraCredentialsUnreadableError,
 ];
 
-const connectedTrackerMappingFieldOptionsPropsSchema = z.object({
+const connectedTrackerFieldListerPropsSchema = z.object({
   fields: z.custom<FieldMappingFields>(),
 });
 
@@ -54,14 +54,11 @@ const connectedTrackerMappingFieldOptionsPropsSchema = z.object({
  * Jira site lists them only for the person who added it, whose token it would use. A tracker
  * that fails is reported beside the mapping, which still shows.
  */
-export class ConnectedTrackerMappingFieldOptions implements TrackerMappingFieldOptions {
+export class ConnectedTrackerFieldLister implements TrackerFieldLister {
   private readonly fields: FieldMappingFields;
 
-  constructor(
-    props: z.input<typeof connectedTrackerMappingFieldOptionsPropsSchema>,
-  ) {
-    this.fields =
-      connectedTrackerMappingFieldOptionsPropsSchema.parse(props).fields;
+  constructor(props: z.input<typeof connectedTrackerFieldListerPropsSchema>) {
+    this.fields = connectedTrackerFieldListerPropsSchema.parse(props).fields;
   }
 
   async of(props: {

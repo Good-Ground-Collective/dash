@@ -5,7 +5,7 @@ import {
   FieldMappingRateLimitedError,
   FieldMappingScopeNotFoundError,
 } from '#src/objectives/errors.ts';
-import { ConnectedTrackerMappingFieldOptions } from '#src/objectives/services/tracker-mapping-details/tracker-mapping-field-options.ts';
+import { ConnectedTrackerFieldLister } from '#src/objectives/services/tracker-mapping-reader/tracker-field-lister.ts';
 
 const severity: MappableField = {
   id: 'Severity',
@@ -21,10 +21,10 @@ const asked = {
   connectionIds: ['first', 'second'],
 } as const;
 
-class OptionsUnderTest {
+class ListerUnderTest {
   /** Options over a tracker that fails each connection in `failures` and lists for the rest. */
   static failing(failures: Record<string, Error>) {
-    return new ConnectedTrackerMappingFieldOptions({
+    return new ConnectedTrackerFieldLister({
       fields: {
         list: async ({ connectionId }) => {
           const failure = failures[connectionId];
@@ -38,13 +38,13 @@ class OptionsUnderTest {
   }
 }
 
-describe('ConnectedTrackerMappingFieldOptions', () => {
+describe('ConnectedTrackerFieldLister', () => {
   it('asks the next connection when one can’t list the scope', async () => {
-    const options = OptionsUnderTest.failing({
+    const lister = ListerUnderTest.failing({
       first: new FieldMappingScopeNotFoundError({ scope: 'acme' }),
     });
 
-    expect(await options.of(asked)).toEqual({
+    expect(await lister.of(asked)).toEqual({
       fields: [severity],
       fieldsError: null,
     });
@@ -56,19 +56,19 @@ describe('ConnectedTrackerMappingFieldOptions', () => {
       cause: null,
     });
 
-    expect(
-      await OptionsUnderTest.failing({ first: limited }).of(asked),
-    ).toEqual({
-      fields: [],
-      fieldsError: limited.message,
-    });
+    expect(await ListerUnderTest.failing({ first: limited }).of(asked)).toEqual(
+      {
+        fields: [],
+        fieldsError: limited.message,
+      },
+    );
   });
 
   it('passes on a failure that isn’t the tracker’s', async () => {
-    const options = OptionsUnderTest.failing({
+    const lister = ListerUnderTest.failing({
       first: new TypeError('broken'),
     });
 
-    await expect(options.of(asked)).rejects.toThrow('broken');
+    await expect(lister.of(asked)).rejects.toThrow('broken');
   });
 });

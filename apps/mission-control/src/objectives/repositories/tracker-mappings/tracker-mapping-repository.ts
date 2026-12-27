@@ -14,7 +14,7 @@ import {
 import {
   TrackerStageSourceConflictError,
   TrackerValueAlreadyMappedError,
-} from '#src/objectives/errors.ts';
+} from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import {
   DrizzleTrackerFieldRepository,
   type TrackerFieldRepository,
