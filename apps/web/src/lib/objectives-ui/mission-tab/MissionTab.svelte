@@ -25,12 +25,14 @@
   import type { TaskChatState } from '#lib/server/tasks/task-chat-reader.ts';
   import { ChatSpeakers } from '#lib/tasks/chat/stream/chat-speakers.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
+  import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
   import { TaskStateView } from '#lib/tasks/task-state-view.ts';
 
   let {
     report,
     chat,
     task,
+    benches,
     liveChat,
     transcriptFailed,
     viewerId,
@@ -44,6 +46,7 @@
     /** `null` for a mission started from a terminal. */
     chat: MissionChat | null;
     task: TaskChatState | null;
+    benches: TaskBenchChoices | null;
     /** The page's state of the chat, `null` until its transcript is read. */
     liveChat: TaskChatSvelte | null;
     transcriptFailed: boolean;
@@ -76,7 +79,7 @@
   let facts = $derived(chat === null ? null : new MissionChatFacts({ chat }));
   let speaker = $derived(chat === null ? null : ChatSpeakers.of(chat));
   let chatWait = $derived(
-    MissionChatWait.of({ taskId: chat?.taskId ?? null, task }),
+    MissionChatWait.of({ taskId: chat?.taskId ?? null, task, benches }),
   );
   let activity = $derived(
     MissionActivity.of({

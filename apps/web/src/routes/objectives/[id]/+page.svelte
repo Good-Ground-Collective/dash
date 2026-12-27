@@ -191,6 +191,7 @@
           report={data.mission}
           chat={data.missionChat}
           task={data.missionChatTask}
+          benches={data.research.benches}
           liveChat={missionChat}
           transcriptFailed={data.missionTranscript?.status === 'failed'}
           viewerId={data.viewer?.id ?? null}

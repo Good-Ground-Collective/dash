@@ -218,6 +218,30 @@ test('a queued mission that waits for a Claude token says so on its pill and the
   ).toHaveText('Waiting for a Claude token');
 });
 
+test('a long bench name stays inside its row and the strip', async () => {
+  const bench = 'Studio Mac in the second floor east wing machine room rack 4';
+  await mission.setMission('none');
+  await StubChat.control(
+    `start?state=queued&waitingForBench=${encodeURIComponent(bench)}`,
+  );
+  await mission.setChat('queued&chat=stub');
+  await page.setViewportSize(phone);
+  await page.goto(epicPath);
+
+  const label = `Waiting for ${bench}`;
+  for (const holder of [mission.chatRow(), mission.strip()]) {
+    const text = holder.getByText(label, { exact: true });
+    await expect(text).toBeVisible();
+    const inner = await text.boundingBox();
+    const outer = await holder.boundingBox();
+    expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
+      (outer?.x ?? 0) + (outer?.width ?? 0),
+    );
+  }
+  expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+  await page.setViewportSize(desktop);
+});
+
 test('a mission started from a terminal has no strip and no run facts', async () => {
   await mission.setMission('running');
   await mission.setChat('none');

@@ -26,12 +26,18 @@ export class StubChatRecords {
     };
   }
 
-  static task(props: { state: string; waitingFor: string | null }) {
+  static task(props: {
+    state: string;
+    waitingFor: string | null;
+    waitingForBench: string | null;
+  }) {
     return {
       id: chatTaskId,
       threadId: chatThreadId,
       benchId: studioMacId,
-      benchName: 'Studio Mac',
+      benchName: props.waitingForBench ?? 'Studio Mac',
+      waitingForBench:
+        props.state === 'queued' && props.waitingForBench !== null,
       kind: 'chat',
       question: 'Why is the importer slow?',
       state: props.state,
