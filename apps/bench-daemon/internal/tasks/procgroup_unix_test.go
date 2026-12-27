@@ -37,6 +37,28 @@ func TestSupervisorKillsTheWholeProcessGroupOfARunnerThatIgnoresCancel(t *testin
 	})
 }
 
+func TestSupervisorKillsTheWholeProcessGroupOfARunnerThatIgnoresARevocation(t *testing.T) {
+	b := newBench(t, "stubborn")
+	b.supervisor.CancelGrace = 100 * time.Millisecond
+	taskID := b.server.QueueTask("stuck")
+	b.start()
+
+	pid, err := strconv.Atoi(b.file("grandchild-" + taskID + ".pid"))
+	if err != nil {
+		t.Fatalf("read the grandchild's pid: %v", err)
+	}
+	if err := syscall.Kill(pid, 0); err != nil {
+		t.Fatalf("the grandchild %d is not running before the revocation: %v", pid, err)
+	}
+
+	b.server.RevokeTaskCredentials(taskID)
+
+	b.wantRevoked(b.waitForResult().Payload)
+	waitFor(t, "the grandchild to be gone", func() bool {
+		return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+	})
+}
+
 // longEarlier is more earlier turns than a pipe holds, so the start line cannot
 // be written to a runner that does not read.
 func longEarlier() []standards.TaskAssignedV1PayloadEarlierElem {

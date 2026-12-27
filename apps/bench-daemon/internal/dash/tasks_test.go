@@ -196,6 +196,7 @@ func TestTaskCallsTurnDashsRefusalsIntoErrors(t *testing.T) {
 	}{
 		{"not claimable", http.StatusConflict, `{"code":"TASK_NOT_CLAIMABLE"}`, dash.ErrTaskNotClaimable},
 		{"lease lost", http.StatusConflict, `{"code":"TASK_LEASE_LOST"}`, dash.ErrTaskLeaseLost},
+		{"credentials revoked", http.StatusConflict, `{"code":"CREDENTIALS_REVOKED"}`, dash.ErrCredentialsRevoked},
 		{"not permitted", http.StatusForbidden, ``, dash.ErrTasksNotPermitted},
 		{"key rejected", http.StatusUnauthorized, ``, dash.ErrKeyRejected},
 	}
@@ -376,6 +377,28 @@ func TestRunCredentialsRefusals(t *testing.T) {
 			_, err := client.RunCredentials(t.Context(), "bench-7", "key", "task-1", "claim-1")
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("RunCredentials() error = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestRenewTaskLeaseReadsWhetherTheCredentialsWereRevoked(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"revoked", `{"leaseExpiresAt":"2026-12-01T09:02:00Z","cancelRequested":false,"credentialsRevoked":true}`, true},
+		{"a Dash that does not say", `{"leaseExpiresAt":"2026-12-01T09:02:00Z","cancelRequested":false}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := tasksServer(t, http.StatusOK, tc.body)
+
+			lease, err := client.RenewTaskLease(t.Context(), "bench-7", "key", "task-1", "claim-1")
+
+			if err != nil || lease.CredentialsRevoked != tc.want {
+				t.Errorf("RenewTaskLease() of %s = %+v, %v; want CredentialsRevoked %v", tc.body, lease, err, tc.want)
 			}
 		})
 	}

@@ -16,5 +16,6 @@ func (s *Server) ControlChat(taskID string, control dash.MissionControl) {
 	defer s.tasks.mu.Unlock()
 	if task := s.tasks.find(taskID); task != nil {
 		task.chat.control = control
+		task.stopRequested = task.stopRequested || control == dash.ControlStop
 	}
 }

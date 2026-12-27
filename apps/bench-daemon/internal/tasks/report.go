@@ -12,8 +12,9 @@ import (
 // report sends the task's result, trying again while Dash is out of reach. A
 // stopping daemon finishes the call already in flight, so a finished task's
 // result is still sent, but it makes no further attempts after a failed one.
-// It answers whether Dash accepted the result, and records that on the run: a
-// lost lease, giving up and a stopping daemon all leave it not delivered.
+// It answers whether Dash accepted the result, and records on the run whether
+// an accepted result ends the task for good: a lost lease, giving up and a
+// stopping daemon all leave it not ended.
 func (t *taskRun) report(ctx context.Context, payload standards.TaskResultV1Payload) bool {
 	s := t.supervisor
 
@@ -33,7 +34,7 @@ func (t *taskRun) report(ctx context.Context, payload standards.TaskResultV1Payl
 		switch {
 		case err == nil:
 			s.say("task %s: reported %s", payload.TaskID, payload.Outcome)
-			t.delivered = true
+			t.ended = t.endsChat(payload)
 			return true
 		case errors.Is(err, dash.ErrTaskLeaseLost):
 			s.say("task %s: Dash no longer holds this claim, result dropped", payload.TaskID)

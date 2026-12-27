@@ -318,7 +318,9 @@ func (s *Supervisor) Reason(ctx context.Context) string {
 // claims. It asks even when no slot is free, since a closed chat's folder is
 // released whether or not the bench has room, and Dash offers no task to a bench
 // that has none. It claims nothing while the bench's Claude settings or git keep
-// it from taking tasks.
+// it from taking tasks. A task offered again while an earlier life of it is
+// still running here is left for a later poll, so that the two never share its
+// folder or ledger entry.
 func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	s.checkBlockers(ctx)
 	offers, err := s.Link.FetchTasks(ctx)
@@ -337,6 +339,9 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	}
 
 	for _, offer := range offers.Offers {
+		if s.isRunning(offer.TaskID) {
+			continue
+		}
 		if !s.reserveSlot() {
 			break
 		}

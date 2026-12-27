@@ -56,6 +56,12 @@ type fakeTask struct {
 	claimID         string
 	leaseExpiresAt  time.Time
 	cancelRequested bool
+	// revoked says the claim's credentials were revoked, and sessionID is the
+	// session the latest applied update named.
+	revoked   bool
+	sessionID *string
+	// stopRequested says the owner stopped the mission.
+	stopRequested bool
 
 	kind            string
 	claims          int
@@ -114,6 +120,17 @@ func (s *Server) QueuePersonalTask(question, kind string, credentials dash.RunCr
 
 	task := s.tasks.find(id)
 	task.work, task.credentials = new(dash.WorkPersonal), &credentials
+	return id
+}
+
+// QueuePersonalMission is QueueMission for a mission with no agent that runs as
+// the person who started it, with credentials as QueuePersonalTask has them.
+func (s *Server) QueuePersonalMission(question string, mission standards.TaskAssignedV1PayloadMission, credentials dash.RunCredentials) string {
+	id := s.QueuePersonalTask(question, "chat", credentials)
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	s.tasks.find(id).mission = &mission
 	return id
 }
 
@@ -202,13 +219,54 @@ func (s *Server) RequestTaskCancel(taskID string) {
 	}
 }
 
-// ExpireTaskLease lets a claimed task's lease run out, as when the bench was
-// out of touch for too long. Every later call about it answers TASK_LEASE_LOST.
-func (s *Server) ExpireTaskLease(taskID string) {
+// RevokeTaskCredentials revokes the credentials of a claimed task, as Mission
+// Control does, and leaves a task that is not claimed as it is. Every lease and
+// update answer then carries credentialsRevoked, the lease is extended no more
+// and the run-credentials route answers 409 CREDENTIALS_REVOKED.
+//
+// A chat or mission so marked that only reports that it could not go on (failed
+// with credentials_revoked, credentials_unavailable or claude_auth_failed, or
+// cancelled), reports itself resumable or lets its lease lapse is made resumable
+// with its session and no claim, and a mission is queued again at once. An
+// owner's cancel or stop wins over that, and every other result still ends the
+// task.
+func (s *Server) RevokeTaskCredentials(taskID string) {
 	s.tasks.mu.Lock()
 	defer s.tasks.mu.Unlock()
 
 	if task := s.tasks.find(taskID); task != nil && task.state == taskClaimed {
+		task.revoked = true
+	}
+}
+
+// makeResumable ends the claim of a task whose credentials were revoked and
+// keeps it for another, with the session to resume.
+func (t *fakeTask) makeResumable(sessionID *string) {
+	t.resumeSessionID = cmp.Or(sessionID, t.sessionID, t.resumeSessionID)
+	t.revoked, t.claimID = false, ""
+	switch {
+	case t.cancelRequested || t.stopRequested:
+		t.state = taskCancelled
+	case t.mission != nil || t.chat.hasPending():
+		t.state = taskQueued
+	default:
+		t.state = taskResumable
+	}
+}
+
+// ExpireTaskLease lets a claimed task's lease run out, as when the bench was
+// out of touch for too long. Every later call about it answers TASK_LEASE_LOST.
+// A chat or mission whose credentials were revoked is made resumable.
+func (s *Server) ExpireTaskLease(taskID string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(taskID)
+	switch {
+	case task == nil || task.state != taskClaimed:
+	case task.revoked && task.kind == "chat":
+		task.makeResumable(nil)
+	default:
 		task.state = taskLeaseExpired
 	}
 }
@@ -416,6 +474,8 @@ func (s *Server) handleTaskRunCredentials(w http.ResponseWriter, r *http.Request
 		w.WriteHeader(http.StatusNotFound)
 	case task.state != taskClaimed || task.claimID != body.ClaimID || !time.Now().Before(task.leaseExpiresAt):
 		writeTaskRefusal(w, "TASK_LEASE_LOST")
+	case task.revoked:
+		writeTaskRefusal(w, "CREDENTIALS_REVOKED")
 	case task.credentials == nil:
 		w.WriteHeader(http.StatusNotFound)
 	case s.tasks.credentialRefusal != "":
@@ -475,8 +535,14 @@ func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, updat
 		return
 	}
 
-	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
-	lease := dash.TaskLease{LeaseExpiresAt: task.leaseExpiresAt, CancelRequested: task.cancelRequested}
+	if !task.revoked {
+		task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
+	}
+	lease := dash.TaskLease{
+		LeaseExpiresAt:     task.leaseExpiresAt,
+		CancelRequested:    task.cancelRequested,
+		CredentialsRevoked: task.revoked,
+	}
 	if update != nil && update.payload.Seq != nil {
 		if *update.payload.Seq <= task.lastSeq {
 			update = nil
@@ -486,7 +552,12 @@ func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, updat
 	}
 	if update != nil {
 		s.tasks.updates = append(s.tasks.updates, update.raw)
-		if update.payload.State == "resumable" && task.kind == "chat" {
+		task.sessionID = cmp.Or(update.payload.SessionID, task.sessionID)
+		switch {
+		case update.payload.State != "resumable" || task.kind != "chat":
+		case task.revoked:
+			task.makeResumable(update.payload.SessionID)
+		default:
 			task.state = taskResumable
 			task.resumeSessionID = update.payload.SessionID
 			if task.chat.hasPending() {
@@ -526,10 +597,24 @@ func (s *Server) handleTaskResult(w http.ResponseWriter, r *http.Request) {
 	case taskFinished:
 		w.WriteHeader(http.StatusNoContent)
 	case taskClaimed:
-		task.state = taskFinished
+		if task.revoked && task.kind == "chat" && gaveUp(message.Payload) {
+			task.makeResumable(message.Payload.SessionID)
+		} else {
+			task.state = taskFinished
+		}
 		s.tasks.results = append(s.tasks.results, raw)
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		writeTaskRefusal(w, "TASK_LEASE_LOST")
 	}
+}
+
+// gaveUp says whether the result of a marked chat only says that its bench could
+// not go on.
+func gaveUp(result standards.TaskResultV1Payload) bool {
+	if result.Outcome != standards.TaskResultV1PayloadOutcomeFailed {
+		return result.Outcome == standards.TaskResultV1PayloadOutcomeCancelled
+	}
+	return result.Failure != nil && slices.Contains(
+		[]string{"credentials_revoked", "credentials_unavailable", "claude_auth_failed"}, result.Failure.Code)
 }
