@@ -51,13 +51,13 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 	}
 }
 
-// removeLeftoverRunFiles deletes the token files and mission configs of runs an
+// removeLeftoverRunFiles deletes the run folders and mission configs of runs an
 // earlier daemon did not see end. No run of this daemon has started yet, so
 // every one is stale. The environment's error is ignored, as the state folders
 // are answered with it.
 func (s *Supervisor) removeLeftoverRunFiles(ctx context.Context) {
 	environment, _ := s.Env.Environment(ctx)
-	err := errors.Join(removeTokenFiles(environment.AgenticStateDir), removeMissionConfigs(environment.DashStateDir))
+	err := errors.Join(removeRunFolders(environment.AgenticStateDir), removeMissionConfigs(environment.DashStateDir))
 	if err != nil {
 		s.say("could not clean up after the last run: %v", err)
 	}

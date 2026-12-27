@@ -42,7 +42,7 @@ func (t *taskRun) masked(line any) any {
 // token is offered before it is written for the runner, so a line that holds it
 // is read after.
 func (t *taskRun) adoptRefreshedMasking() {
-	if replacer := t.token.refreshed(); replacer != nil {
+	if replacer := t.folder.refreshed(); replacer != nil {
 		t.secrets = *replacer
 		t.streamed.SetReplacer(*replacer)
 	}

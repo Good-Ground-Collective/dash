@@ -325,7 +325,137 @@ func TestSupervisorWritesANewTokenAgainAfterAFailedWrite(t *testing.T) {
 	})
 }
 
-func TestSupervisorRemovesTheTokenFileOnEveryEnding(t *testing.T) {
+// newPersonalRefreshBench is a bench on a fake clock whose personal runs get a
+// GitHub token that expires lifetime from now.
+func newPersonalRefreshBench(t *testing.T, lifetime time.Duration) (*bench, *fakeClock, dash.RunCredentials) {
+	t.Helper()
+
+	b, clock, _ := newRefreshBench(t, "wait-for-cancel", lifetime)
+	credentials := personalCredentials()
+	credentials.GitHub.ExpiresAt = clock.read().Add(lifetime)
+	return b, clock, credentials
+}
+
+func nextPersonalCredentials(expiresAt time.Time) dash.RunCredentials {
+	credentials := personalCredentials()
+	credentials.GitHub = &dash.GitHubCredential{Token: nextGitHubToken, Login: "octocat", ExpiresAt: expiresAt}
+	return credentials
+}
+
+func TestSupervisorRefreshesAPersonsTokenEarlierThanAnAgents(t *testing.T) {
+	b, clock, credentials := newPersonalRefreshBench(t, 20*time.Minute)
+	taskID := b.server.QueuePersonalTask("Why?", "research", credentials)
+	b.start()
+	b.runnerFiles(taskID)
+	b.server.RotateRunCredentials(taskID, nextPersonalCredentials(clock.read().Add(time.Hour)))
+
+	clock.advance(4 * time.Minute)
+	time.Sleep(50 * time.Millisecond)
+	if got := b.link.fetchedCredentials(); got != 1 {
+		t.Errorf("fetched credentials %d times with 16 minutes left, want 1", got)
+	}
+
+	clock.advance(2 * time.Minute)
+	waitFor(t, "the new token", func() bool { return b.token(taskID) == nextGitHubToken })
+}
+
+func TestSupervisorWaitsLongerWhenARefreshDoesNotHelp(t *testing.T) {
+	withoutGitHub := personalCredentials()
+	withoutGitHub.GitHub = nil
+
+	cases := []struct {
+		name     string
+		personal bool
+		answer   *dash.RunCredentials
+	}{
+		{name: "the same token again"},
+		{name: "another token still about to run out", personal: true},
+		{name: "no GitHub for a person", personal: true, answer: &withoutGitHub},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b, clock, credentials := newRefreshBench(t, "wait-for-cancel", 5*time.Minute)
+			var taskID string
+			if tc.personal {
+				credentials = personalCredentials()
+				credentials.GitHub.ExpiresAt = clock.read().Add(5 * time.Minute)
+				taskID = b.server.QueuePersonalTask("Why?", "research", credentials)
+			} else {
+				taskID = b.server.QueueAgentTask("Review it", "research", testAgentID, credentials)
+			}
+			b.start()
+			b.runnerFiles(taskID)
+			if tc.answer != nil {
+				b.server.RotateRunCredentials(taskID, *tc.answer)
+			}
+
+			time.Sleep(500 * time.Millisecond)
+
+			if got := b.link.fetchedCredentials(); got < 3 || got > 12 {
+				t.Errorf("fetched credentials %d times in 500ms of checks every 5ms, want a few and growing waits", got)
+			}
+		})
+	}
+}
+
+func TestSupervisorTakesAwayAndGivesBackAPersonsGitHubAccess(t *testing.T) {
+	b, clock, credentials := newPersonalRefreshBench(t, 20*time.Minute)
+	taskID := b.server.QueuePersonalTask("Why?", "research", credentials)
+	stop := b.start()
+	path := b.tokenPath(taskID)
+
+	withoutGitHub := personalCredentials()
+	withoutGitHub.GitHub = nil
+	b.server.RotateRunCredentials(taskID, withoutGitHub)
+	clock.advance(6 * time.Minute)
+	waitFor(t, "the token file to be removed", func() bool {
+		_, err := os.Stat(path)
+		return errors.Is(err, fs.ErrNotExist)
+	})
+	seen := b.link.fetchedCredentials()
+	waitFor(t, "the run to keep asking", func() bool { return b.link.fetchedCredentials() >= seen+2 })
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Fatalf("results = %d, want the run going on", len(results))
+	}
+
+	b.server.RotateRunCredentials(taskID, nextPersonalCredentials(clock.read().Add(time.Hour)))
+	waitFor(t, "the new token", func() bool {
+		raw, err := os.ReadFile(path)
+		return err == nil && string(raw) == nextGitHubToken
+	})
+	stop()
+
+	log := b.output.String()
+	for _, want := range []string{"this run has no GitHub access any more", "GitHub access is back"} {
+		if got := strings.Count(log, "task "+taskID+": "+want+"\n"); got != 1 {
+			t.Errorf("log %q says %q %d times, want once", log, want, got)
+		}
+	}
+	for _, unwanted := range []string{fakeGitHubToken, nextGitHubToken} {
+		if strings.Contains(log, unwanted) {
+			t.Errorf("log = %q, want no %q", log, unwanted)
+		}
+	}
+}
+
+func TestSupervisorTakesNoTokenOfOtherWork(t *testing.T) {
+	b, clock, credentials := newPersonalRefreshBench(t, 20*time.Minute)
+	taskID := b.server.QueuePersonalTask("Why?", "research", credentials)
+	b.start()
+	b.runnerFiles(taskID)
+
+	other := nextCredentials(clock.read().Add(time.Hour))
+	other.Work = dash.WorkAgent
+	b.server.RotateRunCredentials(taskID, other)
+	clock.advance(6 * time.Minute)
+	waitFor(t, "two refused refreshes", func() bool { return b.link.fetchedCredentials() >= 3 })
+
+	if got := b.token(taskID); got != fakeGitHubToken {
+		t.Errorf("token after answers for other work = %q, want %q", got, fakeGitHubToken)
+	}
+}
+
+func TestSupervisorRemovesTheRunFolderOnEveryEnding(t *testing.T) {
 	reported := func(b *bench, _ string, _ func()) { b.waitForResult() }
 	cases := []struct {
 		name      string
@@ -361,22 +491,37 @@ func TestSupervisorRemovesTheTokenFileOnEveryEnding(t *testing.T) {
 			b.supervisor.Runner = missingRunner{}
 		}, reported},
 	}
+	withoutGitHub := personalCredentials()
+	withoutGitHub.GitHub = nil
+	runs := []struct {
+		name  string
+		queue func(b *bench, kind string) string
+	}{
+		{"an agent", func(b *bench, kind string) string {
+			return b.server.QueueAgentTask("Review it", kind, testAgentID, agentCredentials())
+		}},
+		{"a person without GitHub", func(b *bench, kind string) string {
+			return b.server.QueuePersonalTask("Why?", kind, withoutGitHub)
+		}},
+	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			b := newBench(t, tc.behaviour)
-			if tc.arrange != nil {
-				tc.arrange(b)
-			}
-			taskID := b.server.QueueAgentTask("Review it", tc.kind, testAgentID, agentCredentials())
-			stop := b.start()
+		for _, run := range runs {
+			t.Run(tc.name+" for "+run.name, func(t *testing.T) {
+				b := newBench(t, tc.behaviour)
+				if tc.arrange != nil {
+					tc.arrange(b)
+				}
+				taskID := run.queue(b, tc.kind)
+				stop := b.start()
 
-			tc.end(b, taskID, stop)
+				tc.end(b, taskID, stop)
 
-			if left := b.runFolders(); len(left) != 0 {
-				t.Errorf("run folders after the run ended = %v, want none", left)
-			}
-			b.wantUnlistableState()
-		})
+				if left := b.runFolders(); len(left) != 0 {
+					t.Errorf("run folders after the run ended = %v, want none", left)
+				}
+				b.wantUnlistableState()
+			})
+		}
 	}
 }
 
@@ -409,7 +554,7 @@ func TestSupervisorKeepsRunsAtOnceApart(t *testing.T) {
 	b.wantUnlistableState()
 }
 
-func TestSupervisorRemovesTokenFilesAnEarlierRunLeft(t *testing.T) {
+func TestSupervisorRemovesRunFoldersAnEarlierRunLeft(t *testing.T) {
 	b := newBench(t, "done")
 	state := filepath.Join(b.agentic, ".tasks")
 	var left []string
@@ -421,7 +566,14 @@ func TestSupervisorRemovesTokenFilesAnEarlierRunLeft(t *testing.T) {
 		if err := os.WriteFile(path, []byte(fakeGitHubToken), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		left = append(left, path)
+		config := filepath.Join(state, name, "gh", "hosts.yml")
+		if err := os.MkdirAll(filepath.Dir(config), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(config, []byte("fake-gh-config"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		left = append(left, path, filepath.Dir(config))
 	}
 	if err := os.Chmod(state, 0o300); err != nil {
 		t.Fatal(err)

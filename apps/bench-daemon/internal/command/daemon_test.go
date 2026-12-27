@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
@@ -142,6 +143,7 @@ func newServer(t *testing.T, options dashtest.Options) *dashtest.Server {
 	t.Helper()
 	options.APIKey = secretKey
 	options.BenchID = "bench-7"
+	options.PersonalCredentials = &dash.RunCredentials{Claude: dash.ClaudeCredential{TokenID: "personal-token-1", Token: "fake-default-claude-value"}}
 	return dashtest.New(t, options)
 }
 

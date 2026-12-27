@@ -386,6 +386,9 @@ func (s *Server) handleTaskRunCredentials(w http.ResponseWriter, r *http.Request
 	defer s.tasks.mu.Unlock()
 
 	task := s.tasks.find(r.PathValue("taskID"))
+	if task != nil && task.credentials == nil && task.agentID == nil && s.options.PersonalCredentials != nil {
+		task.work, task.credentials = new(dash.WorkPersonal), s.options.PersonalCredentials
+	}
 	switch {
 	case task == nil:
 		w.WriteHeader(http.StatusNotFound)

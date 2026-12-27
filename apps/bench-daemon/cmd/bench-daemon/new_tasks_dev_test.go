@@ -16,7 +16,7 @@ import (
 func TestNewTasksIsOffWithTheReasonWhenNoRunnerIsNamed(t *testing.T) {
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{})
+	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()})
 
 	if supervisor != nil {
 		t.Errorf("newTasks() supervisor = %v, want nil", supervisor)
@@ -33,10 +33,13 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	}
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{})
+	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()})
 
 	if supervisor == nil || off != "" {
 		t.Fatalf("newTasks() = %v, %q, want a supervisor and no reason", supervisor, off)
+	}
+	if supervisor.ClaudeSettings == nil {
+		t.Error("newTasks() has no ClaudeSettings, so a bench whose settings redirect the token would take tasks")
 	}
 	if supervisor.Masker == nil {
 		t.Error("newTasks() has no Masker, so a run's credentials would be forwarded unmasked")

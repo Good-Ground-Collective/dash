@@ -1,12 +1,15 @@
 package tasks_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -69,6 +72,67 @@ func credentialsIn(env map[string]string) map[string]string {
 	return got
 }
 
+// ghConfigDir is the gh config folder the task's runner was told of. It fails
+// the test unless it was an empty 0700 folder in a run folder of the task.
+func (b *bench) ghConfigDir(taskID string) string {
+	b.t.Helper()
+
+	env, _ := b.runnerFiles(taskID)
+	dir := env["GH_CONFIG_DIR"]
+	folder := filepath.Dir(dir)
+	name := regexp.MustCompile("^" + regexp.QuoteMeta(taskID) + "-[0-9a-f]{16,}$")
+	if filepath.Base(dir) != "gh" || filepath.Dir(folder) != filepath.Join(b.agentic, ".tasks") || !name.MatchString(filepath.Base(folder)) {
+		b.t.Fatalf("GH_CONFIG_DIR = %q, want the gh folder of a run folder of %s", dir, taskID)
+	}
+	if got := env["GH_CONFIG_STATE"]; got != "700 0" {
+		b.t.Errorf("GH_CONFIG_DIR mode and entries = %q, want an empty 0700 folder", got)
+	}
+	return dir
+}
+
+// wantedVariables are the credential variables a run of the task has: its Claude
+// token, the settings that keep gh and git from the bench's logins and, with a
+// GitHub token, what gives the run that token. Without one it has a GH_TOKEN
+// that GitHub refuses.
+func (b *bench) wantedVariables(taskID string, credentials dash.RunCredentials) map[string]string {
+	b.t.Helper()
+
+	want := map[string]string{
+		"CLAUDE_CODE_OAUTH_TOKEN":  credentials.Claude.Token,
+		"OTEL_RESOURCE_ATTRIBUTES": "dash.claude_token_id=" + credentials.Claude.TokenID,
+		"GH_CONFIG_DIR":            b.ghConfigDir(taskID),
+		"GIT_CONFIG_COUNT":         "1",
+		"GIT_CONFIG_KEY_0":         "credential.helper",
+		"GIT_CONFIG_VALUE_0":       "",
+		"GIT_ASKPASS":              "",
+	}
+	github := credentials.GitHub
+	if github == nil {
+		want["GH_TOKEN"] = "no-github-access"
+		return want
+	}
+	env, _ := b.runnerFiles(taskID)
+	if !strings.Contains(env["GIT_CONFIG_VALUE_1"], "$FLIGHT_RULES_GITHUB_APP_TOKEN_FILE") {
+		b.t.Errorf("GIT_CONFIG_VALUE_1 = %q, want a helper that reads the token file", env["GIT_CONFIG_VALUE_1"])
+	}
+	want["GIT_CONFIG_COUNT"] = "2"
+	want["GIT_CONFIG_KEY_1"] = "credential.https://github.com.helper"
+	want["GIT_CONFIG_VALUE_1"] = env["GIT_CONFIG_VALUE_1"]
+	want["FLIGHT_RULES_GITHUB_APP_TOKEN_FILE"] = b.tokenPath(taskID)
+	want["GH_TOKEN"] = github.Token
+	if github.Slug != "" {
+		want["FLIGHT_RULES_GITHUB_APP_SLUG"] = github.Slug
+	}
+	return want
+}
+
+func personalCredentials() dash.RunCredentials {
+	return dash.RunCredentials{
+		GitHub: &dash.GitHubCredential{Token: fakeGitHubToken, Login: "octocat", ExpiresAt: time.Now().Add(time.Hour).UTC()},
+		Claude: dash.ClaudeCredential{TokenID: "personal-token-1", Token: fakeClaudeToken},
+	}
+}
+
 func TestSupervisorGivesTheRunnerOnlyTheCredentialsOfItsAgent(t *testing.T) {
 	withoutGitHub := agentCredentials()
 	withoutGitHub.GitHub = nil
@@ -76,18 +140,9 @@ func TestSupervisorGivesTheRunnerOnlyTheCredentialsOfItsAgent(t *testing.T) {
 	cases := []struct {
 		name        string
 		credentials dash.RunCredentials
-		want        map[string]string
 	}{
-		{"an agent with a GitHub identity", agentCredentials(), map[string]string{
-			"CLAUDE_CODE_OAUTH_TOKEN":      fakeClaudeToken,
-			"OTEL_RESOURCE_ATTRIBUTES":     "dash.claude_token_id=token-1",
-			"FLIGHT_RULES_GITHUB_APP_SLUG": "fake-app",
-			"GH_TOKEN":                     fakeGitHubToken,
-		}},
-		{"an agent without one", withoutGitHub, map[string]string{
-			"CLAUDE_CODE_OAUTH_TOKEN":  fakeClaudeToken,
-			"OTEL_RESOURCE_ATTRIBUTES": "dash.claude_token_id=token-1",
-		}},
+		{"an agent with a GitHub identity", agentCredentials()},
+		{"an agent without one", withoutGitHub},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -98,10 +153,7 @@ func TestSupervisorGivesTheRunnerOnlyTheCredentialsOfItsAgent(t *testing.T) {
 			b.waitForResult()
 
 			env, start := b.runnerFiles(taskID)
-			if tc.credentials.GitHub != nil {
-				tc.want["FLIGHT_RULES_GITHUB_APP_TOKEN_FILE"] = b.tokenPath(taskID)
-			}
-			if diff := cmp.Diff(tc.want, credentialsIn(env)); diff != "" {
+			if diff := cmp.Diff(b.wantedVariables(taskID, tc.credentials), credentialsIn(env)); diff != "" {
 				t.Errorf("runner credentials differ (-want +got):\n%s", diff)
 			}
 			wantAgent := map[string]any{
@@ -126,49 +178,138 @@ func TestSupervisorGivesTheRunnerOnlyTheCredentialsOfItsAgent(t *testing.T) {
 	}
 }
 
-func TestSupervisorStripsInheritedCredentialsFromATaskWithoutAnAgent(t *testing.T) {
-	b := newBench(t, "done")
-	inheritCredentials(b)
-	taskID := b.server.QueueTask("Why?")
-	b.start()
-	b.waitForResult()
+func TestSupervisorRunsAPersonalTaskWithOnlyItsStartersCredentials(t *testing.T) {
+	withoutGitHub := personalCredentials()
+	withoutGitHub.GitHub = nil
+	restricted := personalCredentials()
+	restricted.Restricted = true
 
-	env, start := b.runnerFiles(taskID)
-	want := map[string]string{}
-	for _, name := range []string{
-		"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
-		"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
-		"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
-	} {
-		want[name] = "inherited"
+	cases := []struct {
+		name        string
+		kind        string
+		credentials dash.RunCredentials
+		wantLogged  bool
+	}{
+		{"with GitHub", "research", personalCredentials(), false},
+		{"a restricted run", "research", restricted, false},
+		{"without GitHub", "research", withoutGitHub, true},
+		{"a chat without GitHub", "chat", withoutGitHub, true},
 	}
-	if diff := cmp.Diff(want, credentialsIn(env)); diff != "" {
-		t.Errorf("runner credentials differ (-want +got):\n%s", diff)
-	}
-	if agent, present := start["agent"]; present {
-		t.Errorf("start line agent = %v, want none", agent)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			behaviour := "done"
+			if tc.kind == "chat" {
+				behaviour = "idle-exit"
+			}
+			b := newBench(t, behaviour)
+			inheritCredentials(b)
+			b.supervisor.Plugins = staticPlugins{err: errors.New("a personal run turns no plugin off")}
+			taskID := b.server.QueuePersonalTask("Why?", tc.kind, tc.credentials)
+			stop := b.start()
+			env, start := b.runnerFiles(taskID)
+			waitFor(t, "the run to end", func() bool { return b.server.IsResumable(taskID) || len(b.server.TaskResults()) > 0 })
+			stop()
+
+			if diff := cmp.Diff(b.wantedVariables(taskID, tc.credentials), credentialsIn(env)); diff != "" {
+				t.Errorf("runner credentials differ (-want +got):\n%s", diff)
+			}
+			if agent, present := start["agent"]; present {
+				t.Errorf("start line agent = %v, want none", agent)
+			}
+			log := b.output.String()
+			if got := strings.Contains(log, "task "+taskID+": this run has no GitHub access\n"); got != tc.wantLogged {
+				t.Errorf("log %q says the run has no GitHub access: %v, want %v", log, got, tc.wantLogged)
+			}
+			wantNoCredential(t, "log", log)
+		})
 	}
 }
 
-func TestSupervisorFailsAnAgentTaskItCannotPrepare(t *testing.T) {
+func TestSupervisorReadsTheWorkOfATask(t *testing.T) {
+	noWork := func(task *standards.TaskAssignedV1Payload) { task.Work = nil }
+	cases := []struct {
+		name     string
+		agent    bool
+		rework   func(*standards.TaskAssignedV1Payload)
+		reanswer func(dash.RunCredentials) dash.RunCredentials
+	}{
+		{name: "no work and an agent", agent: true, rework: noWork},
+		{name: "no work and no agent", rework: noWork},
+		{name: "an agent task answered with no work", agent: true, reanswer: withWork("")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newBench(t, "done")
+			b.link.rework, b.link.reanswer = tc.rework, tc.reanswer
+			if tc.agent {
+				b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
+			} else {
+				b.server.QueuePersonalTask("Why?", "research", personalCredentials())
+			}
+			b.start()
+
+			if got := b.waitForResult().Payload; got.Outcome != standards.TaskResultV1PayloadOutcomeDone {
+				t.Errorf("result = %q %+v, want done", got.Outcome, got.Failure)
+			}
+		})
+	}
+}
+
+// withWork changes the work the credentials are answered for.
+func withWork(work string) func(dash.RunCredentials) dash.RunCredentials {
+	return func(credentials dash.RunCredentials) dash.RunCredentials {
+		credentials.Work = work
+		return credentials
+	}
+}
+
+func TestSupervisorFailsATaskItCannotPrepare(t *testing.T) {
+	agent := func(b *bench) {
+		b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
+	}
+	personal := func(b *bench) { b.server.QueuePersonalTask("Why?", "research", personalCredentials()) }
+	work := func(value string) func(*bench) {
+		return func(b *bench) {
+			b.link.rework = func(task *standards.TaskAssignedV1Payload) { task.Work = &value }
+		}
+	}
+	refused := func(b *bench) { b.server.RefuseRunCredentials("CLAUDE_TOKEN_UNAVAILABLE") }
+
 	cases := []struct {
 		name        string
+		queue       func(*bench)
 		arrange     func(*bench)
 		wantCode    string
 		wantMessage string
+		wantFetches int
 	}{
+		{"Dash has no credentials to give an agent", agent, refused, "credentials_unavailable", "CLAUDE_TOKEN_UNAVAILABLE", 1},
+		{"Dash has no credentials to give a person", personal, refused, "credentials_unavailable", "CLAUDE_TOKEN_UNAVAILABLE", 1},
+		{"a task with no agent and no credentials", func(b *bench) {
+			b.server.QueuePersonalTask("Why?", "research", personalCredentials())
+		}, func(b *bench) {
+			b.link.Link = unreachableCredentials{b.link.Link}
+		}, "credentials_unavailable", "out of reach", 1},
+		{"an unknown work", personal, work("robot"), "credentials_unavailable", "whose credentials", 0},
+		{"an unknown work of an agent task", agent, work("robot"), "credentials_unavailable", "whose credentials", 0},
+		{"personal work with an agent", agent, work("personal"), "credentials_unavailable", "whose credentials", 0},
+		{"agent work without an agent", personal, work("agent"), "credentials_unavailable", "whose credentials", 0},
+		{"agent credentials for a personal task", personal, func(b *bench) {
+			b.link.reanswer = withWork("agent")
+		}, "credentials_unavailable", "not for the work", 1},
+		{"credentials with no work for a personal task", personal, func(b *bench) {
+			b.link.reanswer = withWork("")
+		}, "credentials_unavailable", "not for the work", 1},
+		{"personal credentials for an agent task", agent, func(b *bench) {
+			b.link.reanswer = withWork("personal")
+		}, "credentials_unavailable", "not for the work", 1},
 		{
-			"Dash has no credentials to give",
-			func(b *bench) { b.server.RefuseRunCredentials("CLAUDE_TOKEN_UNAVAILABLE") },
-			"credentials_unavailable", "CLAUDE_TOKEN_UNAVAILABLE",
-		},
-		{
-			"the plugins cannot be listed",
+			"the plugins cannot be listed", agent,
 			func(b *bench) { b.supervisor.Plugins = staticPlugins{err: errors.New("claude would not answer")} },
-			"runner_error", "claude would not answer",
+			"runner_error", "claude would not answer", 1,
 		},
 		{
-			"there are more plugins to turn off than a run takes",
+			"there are more plugins to turn off than a run takes", agent,
 			func(b *bench) {
 				enabled := make([]string, 51)
 				for i := range enabled {
@@ -176,14 +317,15 @@ func TestSupervisorFailsAnAgentTaskItCannotPrepare(t *testing.T) {
 				}
 				b.supervisor.Plugins = staticPlugins{enabled: enabled}
 			},
-			"runner_error", "plugins to turn off",
+			"runner_error", "plugins to turn off", 1,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newBench(t, "done")
+			inheritCredentials(b)
 			tc.arrange(b)
-			b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
+			tc.queue(b)
 			b.start()
 
 			got := b.waitForResult().Payload
@@ -196,7 +338,63 @@ func TestSupervisorFailsAnAgentTaskItCannotPrepare(t *testing.T) {
 			if started := b.runner.started(); started != 0 {
 				t.Errorf("started %d runners, want 0", started)
 			}
+			if fetched := b.link.fetchedCredentials(); fetched != tc.wantFetches {
+				t.Errorf("fetched credentials %d times, want %d", fetched, tc.wantFetches)
+			}
+			wantPreparations := 0
+			if tc.wantCode != "credentials_unavailable" {
+				wantPreparations = 1
+			}
+			if prepared := b.workspaces.preparations(); prepared != wantPreparations {
+				t.Errorf("prepared %d workspaces, want %d", prepared, wantPreparations)
+			}
 		})
+	}
+}
+
+// unreachableCredentials is a Link whose fetch of credentials fails.
+type unreachableCredentials struct{ tasks.Link }
+
+func (unreachableCredentials) RunCredentials(context.Context, string, string) (dash.RunCredentials, error) {
+	return dash.RunCredentials{}, errors.New("the link to Dash is out of reach")
+}
+
+func TestSupervisorFetchesCredentialsBeforeItPreparesTheWorkspace(t *testing.T) {
+	b := newBench(t, "done")
+	var fetchedFirst atomic.Int64
+	b.workspaces.onPrepare = func() { fetchedFirst.Store(int64(b.link.fetchedCredentials())) }
+	b.server.QueuePersonalTask("Why?", "research", personalCredentials())
+	b.start()
+	b.waitForResult()
+
+	if got := fetchedFirst.Load(); got != 1 {
+		t.Errorf("credentials fetched before the workspace was prepared = %d, want 1", got)
+	}
+}
+
+func TestSupervisorReleasesAResumedChatsFolderWhenItCannotFetchCredentials(t *testing.T) {
+	b := newBench(t, "idle-exit")
+	chat := b.server.QueuePersonalTask("Hello?", "chat", personalCredentials())
+	b.start()
+	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+	if b.workspaces.wasReleased(chat) {
+		t.Fatal("the folder of a resumable chat was released")
+	}
+
+	b.server.RefuseRunCredentials("CLAUDE_TOKEN_UNAVAILABLE")
+	b.server.ResumeChat(chat)
+	got := b.waitForResult().Payload
+
+	if got.Failure == nil || got.Failure.Code != "credentials_unavailable" {
+		t.Errorf("result = %q %+v, want failed credentials_unavailable", got.Outcome, got.Failure)
+	}
+	waitFor(t, "the folder to be released", func() bool { return b.workspaces.wasReleased(chat) })
+	chats, err := b.workspaces.Sessions(t.Context())
+	if err != nil || len(chats) != 0 {
+		t.Errorf("Sessions() = %+v, %v; want the chat forgotten", chats, err)
+	}
+	if left, err := os.ReadDir(b.workspaces.Root); err != nil || len(left) != 0 {
+		t.Errorf("workspaces left = %v, %v; want none", left, err)
 	}
 }
 

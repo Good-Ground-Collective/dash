@@ -53,7 +53,11 @@ type Supervisor struct {
 	// Plugins says which plugins an agent's run has to turn off.
 	Plugins PluginLister
 
-	// Masker is told the credentials each agent run is given, and keeps them out
+	// ClaudeSettings says whether the bench's Claude settings keep it from
+	// taking tasks. Nil means they are not looked at.
+	ClaudeSettings ClaudeSettings
+
+	// Masker is told the credentials each run is given, and keeps them out
 	// of what the run leaves in the mailbox. Whatever sends the bench's mailbox
 	// and heartbeats shares it. Nil masks neither.
 	Masker *mailbox.Masker
@@ -118,7 +122,10 @@ type Supervisor struct {
 	outputLock sync.Mutex
 	own        Busy
 	swept      bool
-	prunedAt   time.Time
+	// blocked says the Claude settings kept the last poll from claiming, read
+	// and written by Run's loop alone.
+	blocked  bool
+	prunedAt time.Time
 	// capacity is the latest Dash offered, read and written by Run's loop alone.
 	capacity *int
 	running  map[string]struct{}
@@ -134,6 +141,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		Workspaces:      s.Workspaces,
 		Env:             s.Env,
 		Plugins:         s.Plugins,
+		ClaudeSettings:  s.ClaudeSettings,
 		Masker:          s.Masker,
 		Out:             s.Out,
 		Clock:           s.Clock,
@@ -274,9 +282,13 @@ func (s *Supervisor) noteRecovery(state *askState) {
 	*state = askState{}
 }
 
-// Reason is a sentence for the bench's owner saying why the bench cannot run
-// tasks because of Dash, or empty when nothing is wrong.
+// Reason is a sentence for the bench's owner saying why the bench takes no
+// tasks, because of its Claude settings or else because of Dash, or empty when
+// nothing is wrong.
 func (s *Supervisor) Reason() string {
+	if reason, blocked := s.settingsBlocker(); blocked {
+		return reason
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.reason
@@ -286,8 +298,10 @@ func (s *Supervisor) Reason() string {
 // and claims the offers while slots are free, starting a runner for each task it
 // claims. It asks even when no slot is free, since a closed chat's folder is
 // released whether or not the bench has room, and Dash offers no task to a bench
-// that has none.
+// that has none. It claims nothing while the bench's Claude settings keep it
+// from taking tasks.
 func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
+	s.checkSettings()
 	offers, err := s.Link.FetchTasks(ctx)
 	if err != nil {
 		return err
@@ -299,7 +313,7 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 		return nil
 	}
 	s.releaseClosedChats(ctx, offers.Chats)
-	if !s.hasFreeSlot() {
+	if s.blocked || !s.hasFreeSlot() {
 		return nil
 	}
 
@@ -326,6 +340,26 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 		})
 	}
 	return nil
+}
+
+func (s *Supervisor) settingsBlocker() (reason string, blocked bool) {
+	if s.ClaudeSettings == nil {
+		return "", false
+	}
+	return s.ClaudeSettings.Blocker()
+}
+
+// checkSettings notes whether the Claude settings keep the bench from taking
+// tasks, and logs when that changes.
+func (s *Supervisor) checkSettings() {
+	reason, blocked := s.settingsBlocker()
+	switch {
+	case blocked && !s.blocked:
+		s.say("taking no tasks: %s", reason)
+	case !blocked && s.blocked:
+		s.say("the Claude settings no longer keep this bench from taking tasks")
+	}
+	s.blocked = blocked
 }
 
 func (s *Supervisor) setReason(reason string) {

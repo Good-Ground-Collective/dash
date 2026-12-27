@@ -17,6 +17,7 @@ const (
 	// session's folder can take its name, since a session stem has no dot.
 	taskStateFolder = ".tasks"
 	tokenFileName   = "github-token"
+	ghConfigName    = "gh"
 	tokenFileMode   = 0o600
 	runFolderMode   = 0o700
 	// taskStateMode lets the bench's account enter the state folder and change
@@ -32,37 +33,64 @@ var (
 	errNotAFolder        = errors.New("something other than a folder is in its place")
 )
 
-// tokenFile is the file in a run's state folder that holds the GitHub token of
-// the run, and nothing else. Its errors never name the folder, since only the
-// run's runner is told where it is.
-type tokenFile struct {
+// runFolder is the folder of one run in the task state folder. It holds the
+// run's gh config folder and, for a run with GitHub, the file of its token. Its
+// errors never name the folder, since only the run's runner is told where it is.
+type runFolder struct {
 	dir string
 }
 
-// newTokenFile names a token file for one run of the task, in a folder whose
-// name is drawn from random and so differs from that of every other run.
-func newTokenFile(stateDir, taskID string, random io.Reader) (tokenFile, error) {
+// newRunFolder names a folder for one run of the task, drawn from random and so
+// different from that of every other run.
+func newRunFolder(stateDir, taskID string, random io.Reader) (runFolder, error) {
 	if !filepath.IsAbs(stateDir) || !taskFolderName.MatchString(taskID) {
-		return tokenFile{}, fmt.Errorf("%w: task %q under %q", errNoTaskStateFolder, taskID, stateDir)
+		return runFolder{}, fmt.Errorf("%w: task %q under %q", errNoTaskStateFolder, taskID, stateDir)
 	}
 	suffix := make([]byte, runNameBytes)
 	if _, err := io.ReadFull(random, suffix); err != nil {
-		return tokenFile{}, fmt.Errorf("name the folder of the token file: %w", err)
+		return runFolder{}, fmt.Errorf("name the run's folder: %w", err)
 	}
-	return tokenFile{dir: filepath.Join(stateDir, taskStateFolder, taskID+"-"+hex.EncodeToString(suffix))}, nil
+	return runFolder{dir: filepath.Join(stateDir, taskStateFolder, taskID+"-"+hex.EncodeToString(suffix))}, nil
 }
 
-// Path is where the token is read from.
-func (f tokenFile) Path() string { return filepath.Join(f.dir, tokenFileName) }
+// TokenPath is where the run's GitHub token is read from.
+func (f runFolder) TokenPath() string { return filepath.Join(f.dir, tokenFileName) }
 
-// Write replaces the token, so that a reader finds either the old one or the new
-// one, readable by the bench's account alone.
-func (f tokenFile) Write(token string) error {
+// GHConfigDir is where the run's gh keeps its config.
+func (f runFolder) GHConfigDir() string { return filepath.Join(f.dir, ghConfigName) }
+
+// Make makes the folder with an empty gh config folder in it, both for the
+// bench's account alone.
+func (f runFolder) Make() error {
+	if err := f.makeFolder(); err != nil {
+		return fmt.Errorf("make the run's folder: %w", withoutPath(err))
+	}
+	if err := os.Mkdir(f.GHConfigDir(), runFolderMode); err != nil {
+		return fmt.Errorf("make the run's gh config folder: %w", withoutPath(err))
+	}
+	if err := chmodFolder(f.GHConfigDir(), runFolderMode); err != nil {
+		return fmt.Errorf("make the run's gh config folder: %w", withoutPath(err))
+	}
+	return nil
+}
+
+// WriteToken replaces the token, so that a reader finds either the old one or
+// the new one, readable by the bench's account alone.
+func (f runFolder) WriteToken(token string) error {
 	if err := f.makeFolder(); err != nil {
 		return fmt.Errorf("make the folder of the token file: %w", withoutPath(err))
 	}
-	if err := atomicfile.Write(f.Path(), []byte(token), tokenFileMode); err != nil {
+	if err := atomicfile.Write(f.TokenPath(), []byte(token), tokenFileMode); err != nil {
 		return fmt.Errorf("write the token file: %w", withoutPath(err))
+	}
+	return nil
+}
+
+// RemoveToken deletes the token file and leaves the folder. A file already gone
+// is not an error.
+func (f runFolder) RemoveToken() error {
+	if err := os.Remove(f.TokenPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the token file: %w", withoutPath(err))
 	}
 	return nil
 }
@@ -72,7 +100,7 @@ func (f tokenFile) Write(token string) error {
 // another mode. The modes are set outright, so the umask has no say in them. A
 // link put where either folder belongs is refused, so no token is written
 // through it.
-func (f tokenFile) makeFolder() error {
+func (f runFolder) makeFolder() error {
 	state := filepath.Dir(f.dir)
 	if err := os.MkdirAll(filepath.Dir(state), runFolderMode); err != nil {
 		return err
@@ -91,11 +119,11 @@ func (f tokenFile) makeFolder() error {
 	return chmodFolder(f.dir, runFolderMode)
 }
 
-// Remove deletes the run's folder, with the token and anything a write cut short
-// left beside it. A folder already gone is not an error.
-func (f tokenFile) Remove() error {
+// Remove deletes the run's folder and everything in it. A folder already gone is
+// not an error.
+func (f runFolder) Remove() error {
 	if err := f.removeFolder(); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("remove the token file: %w", withoutPath(err))
+		return fmt.Errorf("remove the run's folder: %w", withoutPath(err))
 	}
 	return nil
 }
@@ -105,7 +133,7 @@ func (f tokenFile) Remove() error {
 // state folder for reading, and the state folder stays unlistable because other
 // runs may be live. A run knows where its folder is and may put a link there,
 // so anything but a real folder is removed itself and never looked into.
-func (f tokenFile) removeFolder() error {
+func (f runFolder) removeFolder() error {
 	if err := chmodFolder(filepath.Dir(f.dir), taskStateMode); err != nil {
 		return err
 	}
@@ -131,17 +159,17 @@ func (f tokenFile) removeFolder() error {
 	return os.Remove(f.dir)
 }
 
-// removeTokenFiles deletes every run's token under stateDir, so it is only for
+// removeRunFolders deletes every run's folder under stateDir, so it is only for
 // when no run is live. A stateDir that is not absolute names no folder of the
 // bench, so nothing is deleted.
-func removeTokenFiles(stateDir string) error {
+func removeRunFolders(stateDir string) error {
 	if !filepath.IsAbs(stateDir) {
 		return nil
 	}
 	folder := filepath.Join(stateDir, taskStateFolder)
 	restoreOwnerAccess(folder)
 	if err := os.RemoveAll(folder); err != nil {
-		return fmt.Errorf("remove the token files: %w", withoutPath(err))
+		return fmt.Errorf("remove the run folders: %w", withoutPath(err))
 	}
 	return nil
 }

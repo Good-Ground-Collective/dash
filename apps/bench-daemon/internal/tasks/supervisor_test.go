@@ -517,7 +517,7 @@ func TestSupervisorStartsNoRunnerWhenTheLeaseIsLostDuringPreparation(t *testing.
 	taskID := b.server.QueueTask("too slow to prepare")
 	b.start()
 
-	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	waitFor(t, "the preparation", func() bool { return b.workspaces.preparations() > 0 })
 	b.server.ExpireTaskLease(taskID)
 	waitFor(t, "the preparation to be abandoned", func() bool { return strings.Contains(b.output.String(), "nothing reported") })
 
@@ -535,7 +535,7 @@ func TestSupervisorReleasesTheWorkspaceWhenTheLeaseIsLostBeforeTheRunnerStarts(t
 	taskID := b.server.QueueTask("too slow to start")
 	b.start()
 
-	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	waitFor(t, "the preparation", func() bool { return b.workspaces.preparations() > 0 })
 	b.server.ExpireTaskLease(taskID)
 
 	waitFor(t, "the workspace release", func() bool { return b.workspaces.wasReleased(taskID) })
@@ -562,7 +562,7 @@ func TestSupervisorStaysSilentWhenStoppedDuringPreparation(t *testing.T) {
 			b.server.QueueTask("interrupted while preparing")
 			stop := b.start()
 
-			waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+			waitFor(t, "the preparation", func() bool { return b.workspaces.preparations() > 0 })
 			stop()
 
 			if got := b.runner.started(); got != 0 {
@@ -606,7 +606,7 @@ func TestSupervisorReportsCancelledWhenTheOwnerCancelsDuringPreparation(t *testi
 	taskID := b.server.QueueTask("never mind")
 	b.start()
 
-	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	waitFor(t, "the preparation", func() bool { return b.workspaces.preparations() > 0 })
 	b.server.RequestTaskCancel(taskID)
 
 	got := b.waitForResult().Payload

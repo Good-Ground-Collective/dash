@@ -97,7 +97,7 @@ func requirements() []requirement {
 	return []requirement{
 		{name: "Node", program: "node", fix: "install Node 20 or later", least: minimum{major: 20}, tool: func(r *Record) *Tool { return &r.Node }},
 		{name: "Claude", program: "claude", fix: "install the claude CLI (Claude Code)", tool: func(r *Record) *Tool { return &r.Claude }},
-		{name: "Git", program: "git", fix: "install git 2.17 or later", least: minimum{major: 2, minor: 17}, tool: func(r *Record) *Tool { return &r.Git }},
+		{name: "Git", program: "git", fix: "install git 2.31 or later", least: minimum{major: 2, minor: 31}, tool: func(r *Record) *Tool { return &r.Git }},
 	}
 }
 

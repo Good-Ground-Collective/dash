@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 )
 
 // Answer is one reply to a poll for the key.
@@ -77,6 +79,10 @@ type Options struct {
 
 	// ConfigStatus, when set, replaces the bench config answer with that status.
 	ConfigStatus int
+
+	// PersonalCredentials, when set, are what the run-credentials route answers,
+	// as a personal run's, for a task with no agent that was given none.
+	PersonalCredentials *dash.RunCredentials
 }
 
 // Server is a running fake Dash.

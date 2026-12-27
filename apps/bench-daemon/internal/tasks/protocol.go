@@ -34,7 +34,7 @@ type startLine struct {
 	// Mission is absent for a task that is not a mission.
 	Mission *startMission `json:"mission,omitempty"`
 
-	// Agent is absent for a task that runs as the bench is.
+	// Agent is absent for a personal run.
 	Agent *startAgent `json:"agent,omitempty"`
 }
 

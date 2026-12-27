@@ -61,8 +61,9 @@ type taskRun struct {
 	// streamed does the same for the text that arrives in deltas.
 	secrets  redact.Replacer
 	streamed redact.Stream
-	// token keeps the run's GitHub token current, and masks each new one.
-	token *tokenKeeper
+	// folder keeps the run's folder, and the GitHub token in it current, and
+	// masks each new token.
+	folder *folderKeeper
 
 	// relay carries a chat's messages and text while its runner lives. A
 	// research task has none.
@@ -127,7 +128,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	defer limit.Stop()
 
 	prepared := run.prepare(ctx, assigned, renewal, limit)
-	if prepared.hasWorkspace {
+	if prepared.holdsFolder {
 		defer func() {
 			if run.keepsFolder() {
 				return
@@ -137,7 +138,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 			}
 		}()
 	}
-	run.secrets = s.Masker.Protect(prepared.agent.secrets())
+	run.secrets = s.Masker.Protect(prepared.identity.secrets())
 	run.streamed = run.secrets.Stream()
 	run.leaseLost = run.leaseLost || errors.Is(prepared.err, dash.ErrTaskLeaseLost)
 	if run.leaseLost || run.shutDown {
@@ -161,37 +162,37 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 
-	environment, dir := prepared.environment, prepared.dir
-	token, err := s.keepGitHubToken(run.assigned, environment.AgenticStateDir, prepared.agent)
+	environment, dir, identity := prepared.environment, prepared.dir, prepared.identity
+	folder, err := s.openRunFolder(run.assigned, environment.AgenticStateDir, identity)
 	if err != nil {
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
 	}
-	run.token = token
-	defer run.token.release()
+	run.folder = folder
+	defer run.folder.release()
 
 	mission, err := newMissionRun(run.assigned, environment)
 	if err != nil {
-		run.token.release()
+		run.folder.release()
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
 	}
 	defer s.releaseMission(run.assigned.TaskID, mission)
 
-	env := s.runnerEnvironment(environment, run.assigned.TaskID, prepared.agent, mission)
+	env := s.runnerEnvironment(environment, run.assigned.TaskID, identity, mission)
 	runner, err := startChild(ctx, prepared.node, prepared.script, dir, env, run.secrets)
 	if err != nil {
-		run.token.release()
+		run.folder.release()
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
 	}
-	run.token.start(ctx)
+	run.folder.start(ctx)
 
-	if prepared.hasWorkspace {
+	if prepared.holdsFolder {
 		run.remember(ctx, sessionRunning)
 		s.recordRunner(ctx, run.assigned.TaskID, runner)
 	}
-	if err := runner.send(run.startLine(dir, environment.ClaudePath, prepared.agent)); err != nil {
+	if err := runner.send(run.startLine(dir, environment.ClaudePath, identity.agent)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
 	if run.isChat() {
@@ -203,7 +204,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}
-	run.token.release()
+	run.folder.release()
 	run.adoptRefreshedMasking()
 	runner.stderr.secrets = run.secrets
 	run.relay.finish(ctx)
