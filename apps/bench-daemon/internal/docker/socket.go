@@ -7,6 +7,7 @@ import (
 	"net"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 )
 
 // SystemSocket is where an engine listens for the whole machine.
@@ -48,9 +49,15 @@ func (s Sockets) candidates() []string {
 	return paths
 }
 
+// dialedKey is the context key under which a call asks dial for the path of
+// the socket its connection used, as an *atomic.Pointer[string].
+type dialedKey struct{}
+
 // dial connects to the engine's socket. The candidates are read on every call,
 // so an engine that comes up later is found. The socket last connected to is
-// tried first, so that one task's calls don't move between two engines.
+// tried first, so that one task's calls don't move between two engines. Only a
+// Ping that runs out of time forgets it, so a slow call of any other kind, or a
+// cancelled one, never moves them.
 func (c *Client) dial(ctx context.Context, _, _ string) (net.Conn, error) {
 	paths := c.sockets.candidates()
 	if used := c.usedSocket(); used != "" {
@@ -63,6 +70,9 @@ func (c *Client) dial(ctx context.Context, _, _ string) (net.Conn, error) {
 		conn, err := dialer.DialContext(ctx, "unix", path)
 		if err == nil {
 			c.useSocket(path)
+			if dialed, ok := ctx.Value(dialedKey{}).(*atomic.Pointer[string]); ok {
+				dialed.Store(&path)
+			}
 			return conn, nil
 		}
 		if ctx.Err() != nil {
@@ -86,4 +96,13 @@ func (c *Client) useSocket(path string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.used = path
+}
+
+// forgetSocket forgets the socket last connected to, if it is still path.
+func (c *Client) forgetSocket(path string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.used == path {
+		c.used = ""
+	}
 }

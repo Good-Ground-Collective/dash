@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -72,6 +73,12 @@ type HealthCheck struct {
 type Created struct {
 	ID       string `json:"Id"`
 	Warnings []string
+}
+
+// trimSlash drops the slash the engine writes before a container's name, which
+// no call here takes.
+func trimSlash(name string) string {
+	return strings.TrimPrefix(name, "/")
 }
 
 // Container is the state of a container.
@@ -254,7 +261,7 @@ func (c *Client) InspectContainer(ctx context.Context, container string) (Contai
 		return Container{}, err
 	}
 	state := Container{
-		ID: said.ID, Name: said.Name, Labels: said.Config.Labels, Status: said.State.Status,
+		ID: said.ID, Name: trimSlash(said.Name), Labels: said.Config.Labels, Status: said.State.Status,
 		Running: said.State.Running, ExitCode: said.State.ExitCode, OOMKilled: said.State.OOMKilled,
 	}
 	if said.State.Health != nil {
@@ -290,6 +297,11 @@ func (c *Client) ListContainers(ctx context.Context, labels map[string]string) (
 	list := request{op: op, method: http.MethodGet, path: "/containers/json", query: query, secrets: c.rememberedValues()}
 	if err := c.call(ctx, list, &containers); err != nil {
 		return nil, err
+	}
+	for _, listed := range containers {
+		for i, name := range listed.Names {
+			listed.Names[i] = trimSlash(name)
+		}
 	}
 	return containers, nil
 }

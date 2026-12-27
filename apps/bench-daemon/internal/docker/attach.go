@@ -38,9 +38,10 @@ type Stream interface {
 
 // attachment is a Stream over the connection the engine hands over.
 type attachment struct {
-	ctx  context.Context
 	conn io.ReadWriteCloser
 	call request
+	// ended answers why the stream's context ended, or nil while it has not.
+	ended func() error
 
 	// stopWatching and cancel let go of the context once Close is called.
 	stopWatching func() bool
@@ -72,7 +73,7 @@ func (c *Client) AttachContainer(ctx context.Context, container string) (Stream,
 		}
 		return nil, err
 	}
-	stream := &attachment{ctx: ctx, conn: conn, call: attach, cancel: cancel}
+	stream := &attachment{conn: conn, call: attach, ended: ctx.Err, cancel: cancel}
 	stream.stopWatching = context.AfterFunc(ctx, stream.hangUp)
 	return stream, nil
 }
@@ -103,8 +104,8 @@ func (c *Client) upgrade(ctx context.Context, r request) (io.ReadWriteCloser, er
 // connectionFailure says why the handed over connection failed, without the
 // error that names its socket.
 func (a *attachment) connectionFailure(op string) *Error {
-	if a.ctx.Err() != nil {
-		return &Error{Op: op, Message: "the stream's context ended", causes: []error{a.ctx.Err()}}
+	if reason := a.ended(); reason != nil {
+		return &Error{Op: op, Message: "the stream's context ended", causes: []error{reason}}
 	}
 	return &Error{Op: op, Message: "the connection to the engine failed", causes: []error{ErrUnavailable}}
 }
@@ -171,7 +172,7 @@ func (a *attachment) CopyOutput(stdout, stderr io.Writer) error {
 func (a *attachment) outputEnd(op string, err error) error {
 	var failed *Error
 	switch {
-	case a.ctx.Err() != nil:
+	case a.ended() != nil:
 		return a.connectionFailure(op)
 	case errors.Is(err, io.EOF):
 		return nil

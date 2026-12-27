@@ -3,9 +3,11 @@ package docker
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // Version is what an engine says it is.
@@ -50,9 +52,17 @@ func compareAPIVersions(a, b string) int {
 	return cmp.Or(cmp.Compare(number(aMajor), number(bMajor)), cmp.Compare(number(aMinor), number(bMinor)))
 }
 
-// Ping answers nil when an engine answers.
+// Ping answers nil when an engine answers. One that runs out of time makes the
+// Client forget the socket it used, so that the next call looks for an engine
+// in the usual order.
 func (c *Client) Ping(ctx context.Context) error {
-	return c.call(ctx, request{op: "ping", method: http.MethodGet, path: "/_ping", unversioned: true}, nil)
+	dialed := new(atomic.Pointer[string])
+	ping := request{op: "ping", method: http.MethodGet, path: "/_ping", unversioned: true}
+	err := c.call(context.WithValue(ctx, dialedKey{}, dialed), ping, nil)
+	if path := dialed.Load(); path != nil && errors.Is(err, context.DeadlineExceeded) {
+		c.forgetSocket(*path)
+	}
+	return err
 }
 
 // Version answers what the engine says it is, even one too old or too new for

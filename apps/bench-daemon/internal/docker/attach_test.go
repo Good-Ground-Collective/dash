@@ -135,6 +135,31 @@ func TestAttachedStreamRefusesBrokenOutput(t *testing.T) {
 	}
 }
 
+func TestAttachedStreamMasksAValueItCutShort(t *testing.T) {
+	certificate := strings.Repeat("0123456789", 400)
+	const database = "postgres://app:fake-password@db.internal/app"
+	broken := frame(3, certificate+strings.Repeat(" ", 70)+database)
+	attached := handOver(t, broken, nil)
+	client := fakeEngine(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/attach") {
+			attached(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"Id":"`+strings.Repeat("c", 64)+`"}`)
+	})
+	env := []string{"CERT=" + certificate, "DB_USER=postgres", "DATABASE_URL=" + database}
+	if _, err := client.CreateContainer(t.Context(), docker.ContainerSpec{Name: "box", Image: "base", Env: env}); err != nil {
+		t.Fatalf("CreateContainer() failed: %v", err)
+	}
+
+	err := attach(t.Context(), t, client).CopyOutput(nil, nil)
+
+	var failed *docker.Error
+	if !errors.As(err, &failed) || failed.Message != "[redacted]" {
+		t.Errorf("CopyOutput() = %v, want only the certificate's mask", err)
+	}
+}
+
 type fullWriter struct{ err error }
 
 func (w fullWriter) Write([]byte) (int, error) { return 0, w.err }

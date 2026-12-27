@@ -151,9 +151,9 @@ the heartbeats.
   containers, from the engine on the first of these sockets that answers:
   `DOCKER_HOST` when it is a unix socket, `/var/run/docker.sock`, OrbStack's,
   Docker Desktop's and a rootless engine's. The socket in use is kept while it
-  works. It names the runtime and its
-  version, or gives the reason there is none. A bench that is not ready for
-  containers still takes tasks, since runs do not use containers yet.
+  works. It names the runtime and its version, or gives the reason there is
+  none. A bench that is not ready for containers still takes tasks, since runs
+  do not use containers yet.
 - **`bench.metrics`** is one sample every sampling interval, 30 seconds unless
   the bench's config says otherwise: processor use, memory, disk use for each
   mounted volume and network traffic since the previous sample. The first

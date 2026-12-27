@@ -1,6 +1,7 @@
 package docker_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -8,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
 )
@@ -113,6 +116,36 @@ func TestClientFindsAnEngineThatComesUpLaterAndStaysWithIt(t *testing.T) {
 
 	stopLater()
 	reaches(t, client, "earlier in the list")
+}
+
+func TestAPingThatRunsOutOfTimeForgetsTheSocket(t *testing.T) {
+	b := newBench(t)
+	var silent atomic.Bool
+	answers := named("OrbStack")
+	serve(t, b.paths[2], func(w http.ResponseWriter, r *http.Request) {
+		if silent.Load() {
+			<-r.Context().Done()
+			return
+		}
+		answers(w, r)
+	})
+	client := docker.New(b.sockets)
+	reaches(t, client, "OrbStack")
+
+	silent.Store(true)
+	serve(t, b.paths[1], named("system"))
+	client.CallTimeout = 200 * time.Millisecond
+	for range 2 {
+		if _, err := client.Version(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Version() = %v, want the time limit of the socket in use", err)
+		}
+	}
+	if err := client.Ping(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Ping() = %v, want the time limit", err)
+	}
+
+	client.CallTimeout = 0
+	reaches(t, client, "system")
 }
 
 func TestClientWithNoSocketsFindsNoEngine(t *testing.T) {

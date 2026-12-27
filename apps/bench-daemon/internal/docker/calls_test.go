@@ -377,11 +377,11 @@ func TestClientReadsTheAnswers(t *testing.T) {
 		t.Errorf("CreateContainer() error %v (-want +got):\n%s", err, diff)
 	}
 	listed, err := client.ListContainers(ctx, mine)
-	if diff := cmp.Diff([]docker.ContainerSummary{{ID: "c1", Names: []string{"/box"}, Image: "base", State: "exited", Labels: mine}}, listed); diff != "" || err != nil {
+	if diff := cmp.Diff([]docker.ContainerSummary{{ID: "c1", Names: []string{"box"}, Image: "base", State: "exited", Labels: mine}}, listed); diff != "" || err != nil {
 		t.Errorf("ListContainers() error %v (-want +got):\n%s", err, diff)
 	}
 	state, err := client.InspectContainer(ctx, "c1")
-	wantState := docker.Container{ID: "c1", Name: "/box", Labels: mine, Status: "exited", ExitCode: 137, OOMKilled: true, Health: "unhealthy"}
+	wantState := docker.Container{ID: "c1", Name: "box", Labels: mine, Status: "exited", ExitCode: 137, OOMKilled: true, Health: "unhealthy"}
 	if diff := cmp.Diff(wantState, state); diff != "" || err != nil {
 		t.Errorf("InspectContainer() error %v (-want +got):\n%s", err, diff)
 	}

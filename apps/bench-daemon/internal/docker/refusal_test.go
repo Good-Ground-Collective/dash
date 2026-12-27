@@ -211,6 +211,94 @@ func TestErrorsNeverQuoteTheValuesACallWasGiven(t *testing.T) {
 	}
 }
 
+func TestErrorsMaskValuesBeforeTrimmingTheMessage(t *testing.T) {
+	const long, short, cut = "  padded-secret  ", " ab ", "token-value-123"
+	cases := []struct {
+		name, said, want string
+	}{
+		{"long at the start", long + "is bad", "[redacted]is bad"},
+		{"long at the end", "bad" + long, "bad[redacted]"},
+		{"short at the start", short + "is bad", "[redacted]is bad"},
+		{"short at the end", "bad" + short, "bad[redacted]"},
+		{"cut before a newline", "bad token-value-1\n", "bad"},
+		{"space around the message", "  bad \n", "bad"},
+		{"cut holding short values, no space after", "bad token-value-1", "bad"},
+		{"cut holding short values, a space after", "bad token-value-1 ", "bad"},
+		{"cut holding short values, a newline after", "bad token-value-1\n", "bad"},
+		{"cut inside the trailing padding", "bad  padded-secret ", "bad"},
+		{"cut inside the trailing padding, a newline after", "bad  padded-secret \n", "bad"},
+		{"short before a cut", " ab token-value-1\n", "[redacted]"},
+		{"short at the end, a newline after", "bad" + short + "\n", "bad[redacted]"},
+		{"whole long holding short values", "bad " + cut + "\n", "bad [redacted]"},
+		{"short prefix and suffix on their own", "tok 123", "[redacted] [redacted]"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			encoded, err := json.Marshal(map[string]string{"message": tc.said})
+			if err != nil {
+				t.Fatal(err)
+			}
+			client := fakeEngine(t, answer(500, string(encoded)))
+
+			_, err = client.CreateContainer(t.Context(), docker.ContainerSpec{
+				Name: "box", Image: "base", Env: []string{"A=" + long, "B=" + short, "C=" + cut, "D=tok", "E=val", "F=123"},
+			})
+
+			var failed *docker.Error
+			if !errors.As(err, &failed) || failed.Message != tc.want {
+				t.Errorf("message for %q = %v, want %q", tc.said, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestErrorsMaskValuesThatShareText(t *testing.T) {
+	const quoted = `a"<b`
+	cases := []struct {
+		name   string
+		values []string
+		said   string
+		want   string
+	}{
+		{"whole value starting a cut one", []string{"postgres", "postgres://u:fake-password@db/app"}, "bad postgres://u:fake-passw", "bad"},
+		{"whole value inside a cut one", []string{"fake-pass", "user:fake-password@db"}, "bad user:fake-password@", "bad"},
+		{"whole value ending a cut one", []string{"fake-pass", "user:fake-password@db"}, "bad user:fake-pass\n", "bad"},
+		{"short value inside a cut one", []string{"2", "hunter2-secret"}, "bad hunter2-secr\n", "bad"},
+		{"cut starting inside a whole value", []string{"abc-fake-one", "fake-one-two"}, "bad abc-fake-one-t", "bad [redacted]"},
+		{"whole value that also starts a longer one", []string{"fake-one", "fake-one-two"}, "bad fake-one\n", "bad [redacted]"},
+		{"longer value around a shorter one", []string{"one", "fake-one-two"}, "bad fake-one-two one", "bad [redacted] [redacted]"},
+		{"values overlapping", []string{"fake-one", "one-two", "two-three"}, "bad fake-one-two-three end", "bad [redacted] end"},
+		{"value overlapping itself", []string{"abab"}, "bad ababab end", "bad [redacted] end"},
+		{"value found in the marker", []string{"fake-one", "red", "e"}, "bad fake-one", "bad [redacted]"},
+		{"quote and angle bracket", []string{quoted}, `bad a"<b end`, "bad [redacted] end"},
+		{"quote and angle bracket, escaped", []string{quoted}, `bad a\"<b end`, "bad [redacted] end"},
+		{"quote and angle bracket, escaped for HTML", []string{quoted}, `bad a\"\u003cb end`, "bad [redacted] end"},
+		{"cut inside an escape", []string{"fake<value"}, `bad fake\u00`, "bad"},
+		{"byte that is not text", []string{"fake\xffvalue"}, "bad fake\ufffdvalue end", "bad [redacted] end"},
+		{"value covering a query's question mark", []string{"example.com/blob?s"}, "bad https://example.com/blob?sig=abc123 end", "bad https://[redacted] end"},
+		{"value with a space inside a query", []string{"fake one"}, "bad https://example.com/blob?a=fake one&sig=abc123 end", "bad https://example.com/blob end"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			encoded, err := json.Marshal(map[string]string{"message": tc.said})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var env []string
+			for _, value := range tc.values {
+				env = append(env, "NAME="+value)
+			}
+
+			_, err = fakeEngine(t, answer(500, string(encoded))).CreateContainer(t.Context(), docker.ContainerSpec{Name: "box", Image: "base", Env: env})
+
+			var failed *docker.Error
+			if !errors.As(err, &failed) || failed.Message != tc.want {
+				t.Errorf("message for %q = %v, want %q", tc.said, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestErrorsCapTheEnginesMessage(t *testing.T) {
 	client := fakeEngine(t, answer(500, strings.Repeat("é", 1<<20)))
 
