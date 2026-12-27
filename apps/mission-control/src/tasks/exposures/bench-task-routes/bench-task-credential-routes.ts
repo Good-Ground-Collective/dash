@@ -18,9 +18,10 @@ const benchTaskCredentialRoutesPropsSchema = z.object({
 
 /**
  * `POST /api/benches/:benchId/tasks/:taskId/run-credentials`, for the key of the bench that holds
- * the task with `bench:tasks`: it answers the agent's GitHub installation token, the Claude token
- * chosen at the claim, the persona and the plugins. It is a POST so the claim id stays out of URLs,
- * and the answer is never cached. The bench calls it again to refresh the GitHub token.
+ * the task with `bench:tasks`: it answers the Claude token chosen at the claim, whether the run is
+ * restricted, and for an agent's task its GitHub installation token, persona and plugins, or for a
+ * task with no agent its starter's GitHub user token. It is a POST so the claim id stays out of
+ * URLs, and the answer is never cached. The bench calls it again to refresh the GitHub token.
  */
 export class BenchTaskCredentialRoutes {
   private readonly authentication: AgentAuthentication;

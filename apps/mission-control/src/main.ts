@@ -264,9 +264,8 @@ const tasks = TasksModule.on({
   sessionQuestions,
   store: artifacts.store,
   agents: agentProfiles.lookup,
-  tokenSelection: agentProfiles.tokenSelection,
-  tokenRunReports: agentProfiles.tokenRunReports,
-  runCredentialIssuer: agentProfiles.runCredentialIssuer,
+  ...agentProfiles.taskRunServices,
+  ownedGithub: () => connections.owned.get('github'),
 });
 const modules = new MissionControlModules({
   config,

@@ -16,6 +16,10 @@ import {
   StoredClaudeTokenRunReports,
 } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import {
+  type RunClaudeTokens,
+  CheckedRunClaudeTokens,
+} from '#src/agent-profiles/services/run-claude-tokens/run-claude-tokens.ts';
+import {
   type ClaudeTokenSelection,
   RankedClaudeTokenSelection,
 } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
@@ -124,6 +128,8 @@ export class AgentProfilesModule implements HttpModule {
   readonly tokenSelection: ClaudeTokenSelection;
   /** Not served over HTTP here: runs report on the token they draw on through this. */
   readonly tokenRunReports: ClaudeTokenRunReports;
+  /** Not served over HTTP here: a run with no agent opens its starter's Claude token through this. */
+  readonly runClaudeTokens: RunClaudeTokens;
   /** Not served over HTTP here: a mission chat names its reader's Claude token through this. */
   readonly claudeTokenLabels: ClaudeTokenLabels;
   /**
@@ -167,14 +173,16 @@ export class AgentProfilesModule implements HttpModule {
       tokens: props.tokens,
       updates: claudeTokenUpdates,
     });
+    this.runClaudeTokens = new CheckedRunClaudeTokens({
+      ...props,
+      claudeTokens,
+      tokenRunReports: this.tokenRunReports,
+    });
     this.runCredentialIssuer = new StoredAgentRunCredentialIssuer({
       profiles: props.profiles,
       githubApps: props.githubApps,
       installationTokens: this.installationTokens,
-      tokens: props.tokens,
-      claudeTokens,
-      tokenRunReports: this.tokenRunReports,
-      workspaces: props.workspaces,
+      claudeTokens: this.runClaudeTokens,
     });
     const routes = [
       ...AgentProfilesModule.profileRoutes({ ...props, appKeyVault: vault }),
@@ -188,6 +196,18 @@ export class AgentProfilesModule implements HttpModule {
       for (const route of routes) {
         route.register(app);
       }
+    };
+  }
+
+  /** What tasks take from this module to claim a run, hear its reports and arm its bench. */
+  get taskRunServices() {
+    const { tokenSelection, tokenRunReports } = this;
+    const { runCredentialIssuer, runClaudeTokens } = this;
+    return {
+      tokenSelection,
+      tokenRunReports,
+      runCredentialIssuer,
+      runClaudeTokens,
     };
   }
 

@@ -1,10 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub-github-app-minting.ts';
 import {
   BenchTasksHarness,
   type PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
+import { PersonalRunCredentialCases } from '#src/tasks/__tests__/support/cases/run-credentials/personal-run-credential-cases.ts';
+import { RunCredentialRefusalCases } from '#src/tasks/__tests__/support/cases/run-credentials/run-credential-refusal-cases.ts';
 import { CredentialRuns } from '#src/tasks/__tests__/support/run-credential-release/credential-runs.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 
@@ -21,6 +23,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   await harness.stop();
 });
 
@@ -33,6 +37,8 @@ describe('POST …/run-credentials', () => {
     expect(answer.statusCode).toBe(200);
     expect(answer.cacheControl).toBe('private, no-store');
     expect(answer.body).toEqual({
+      work: 'agent',
+      restricted: false,
       github: {
         token: 'ghs_1',
         expiresAt: '2030-01-01T01:00:00Z',
@@ -123,15 +129,6 @@ describe('POST …/run-credentials fence', () => {
 });
 
 describe('POST …/run-credentials refusals', () => {
-  it('answers 404 TASK_NOT_FOUND for a task with no agent', async () => {
-    const run = await runs.claimed({ agent: false });
-
-    const answer = await runs.fetch(run);
-
-    expect(answer.statusCode).toBe(404);
-    expect(answer.body).toMatchObject({ code: 'TASK_NOT_FOUND' });
-  });
-
   it('answers 409 AGENT_IDENTITY_BROKEN when GitHub refuses the App', async () => {
     const run = await runs.claimed();
     harness.agentRuns.github.failure = StubGithubAppMinting.answering(401);
@@ -183,3 +180,6 @@ describe('POST …/run-credentials refusals', () => {
     expect(answer.body).toMatchObject({ code: 'CLAUDE_TOKEN_UNAVAILABLE' });
   });
 });
+
+PersonalRunCredentialCases.define(() => ({ harness, runs }));
+RunCredentialRefusalCases.define(() => ({ harness, runs, spare }));
