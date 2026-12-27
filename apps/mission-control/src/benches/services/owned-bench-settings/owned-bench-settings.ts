@@ -39,7 +39,7 @@ export interface OwnedBenchSettings {
     benchId: string;
     overrides: BenchConfigOverrides;
   }): Promise<BenchSettings>;
-  /** Marks the bench Personal or Shared for `userId` and answers its settings afterwards. Rejects with `BenchNotFoundError` as `find` does, with `BenchPairerOnlyError` when `userId` did not pair the bench, and with `BenchHasOthersWorkError` when it can't turn Personal because another person's work waits on it. */
+  /** Marks the bench Personal or Shared for `userId` and answers its settings afterwards. Rejects with `BenchNotFoundError` as `find` does, with `BenchPairerOnlyError` when `userId` did not pair the bench, and with `BenchHasOthersWorkError` when it can't turn Personal because another person's work on it is unfinished. */
   setPersonal(props: {
     workspaceId: string;
     benchId: string;
@@ -116,7 +116,7 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
       principalId: bench.id,
       personal: props.personal,
     });
-    if (change === 'others_work_waiting') {
+    if (change === 'others_work_unfinished') {
       throw new BenchHasOthersWorkError({ benchId: props.benchId });
     }
     return this.find(props);

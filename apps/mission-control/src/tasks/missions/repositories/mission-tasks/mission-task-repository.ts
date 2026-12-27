@@ -12,7 +12,7 @@ import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { BenchAdmission } from '#src/tasks/repositories/benches/bench-admission.ts';
-import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import { ThreadInsertion } from '#src/tasks/repositories/research-threads/thread-insertion.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -114,13 +114,11 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
         });
       }
 
-      const [thread] = await transaction
-        .insert(researchThreadTable)
-        .values({ ...mission.thread, createdAt: now, updatedAt: now })
-        .returning();
-      if (thread === undefined) {
-        throw new TaskStoreWriteError({ record: 'research thread' });
-      }
+      const thread = await ThreadInsertion.store({
+        executor: transaction,
+        thread: mission.thread,
+        now,
+      });
 
       const [task] = await transaction
         .insert(taskTable)

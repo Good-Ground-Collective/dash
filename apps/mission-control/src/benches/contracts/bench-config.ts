@@ -92,7 +92,7 @@ export const benchPersonalChangeSchema = z.object({
   personal: z
     .boolean()
     .describe(
-      '`true` keeps the bench to its pairer’s work, `false` shares it.',
+      '`true` keeps the bench to its pairer’s work, and is refused while anyone else’s work on a Shared bench is unfinished. `false` shares it.',
     ),
 });
 

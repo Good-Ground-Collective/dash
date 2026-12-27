@@ -22,7 +22,7 @@ export class BenchPairerOnlyError extends Error {
   }
 }
 
-/** A bench can't be marked Personal while another person's work waits for it. Fastify answers with `statusCode` and `code`. */
+/** A bench can't be marked Personal while another person's work on it is unfinished. Fastify answers with `statusCode` and `code`. */
 export class BenchHasOthersWorkError extends Error {
   override name = 'BenchHasOthersWorkError';
   readonly statusCode = 409;
@@ -30,7 +30,7 @@ export class BenchHasOthersWorkError extends Error {
 
   constructor(props: { benchId: string }) {
     super(
-      `Other people have work waiting on “${props.benchId}”. It can be Personal once that work has run or been cancelled.`,
+      `Other people have unfinished work on “${props.benchId}”. It can be Personal once that work has finished or been cancelled.`,
     );
   }
 }

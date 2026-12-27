@@ -79,7 +79,8 @@ const benchesModulePropsSchema = z.object({
  * and any member of a bench's workspace reads and changes its settings at `/api/benches/settings`.
  *
  * Benches are shared by default: any member may queue work to them. The person who paired a bench
- * may mark it Personal, so that it takes only their work.
+ * may mark it Personal, so that it takes only their work, once no one else's work on it is
+ * unfinished.
  *
  * A bench paired with the harness update permission can be asked to update a harness. A member
  * asks at `/api/benches/:benchId/harness-updates`, which also shows each harness against its latest

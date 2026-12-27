@@ -1,16 +1,15 @@
 import { z } from 'zod';
 
+import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { PersonalBench } from '#src/benches/definitions/personal-bench/personal-bench.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
 import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
-import {
-  personalBenchReason,
-  type TaskBenchPicker,
-} from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
+import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 
 const agentBenchCheckPropsSchema = z.object({
@@ -59,13 +58,14 @@ export class AgentBenchCheck implements MissionReadinessCheck {
       return { status: 'fail', detail: 'That bench is not in this workspace.' };
     }
 
+    const account = await this.principals.find({ id: bench.benchId });
     const problem =
-      AgentBenchCheck.unfit(mission, bench) ??
+      AgentBenchCheck.unfit(mission, bench, account) ??
       (await this.crowded(mission, bench));
     if (problem !== null) {
       return { status: 'fail', detail: problem };
     }
-    return (await this.hasFlightRules(benchId))
+    return (await this.hasFlightRules(account))
       ? { status: 'pass', detail: null }
       : {
           status: 'warn',
@@ -89,11 +89,13 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     }
     const settings = await this.settings.get(mission);
     const chosen = benches.find(
-      (bench) =>
-        bench.benchId === settings?.defaultBenchId &&
-        bench.reason !== personalBenchReason,
+      (bench) => bench.benchId === settings?.defaultBenchId,
     );
-    return chosen?.benchId ?? null;
+    if (chosen === undefined) {
+      return null;
+    }
+    const account = await this.principals.find({ id: chosen.benchId });
+    return AgentBenchCheck.turnsAway(mission, account) ? null : chosen.benchId;
   }
 
   private async crowded(
@@ -108,8 +110,9 @@ export class AgentBenchCheck implements MissionReadinessCheck {
       : `“${bench.name}” has ${free} free ${slots} and the mission needs ${needed}.`;
   }
 
-  private async hasFlightRules(benchId: string): Promise<boolean> {
-    const principal = await this.principals.find({ id: benchId });
+  private async hasFlightRules(
+    principal: ServicePrincipal | null,
+  ): Promise<boolean> {
     const state =
       principal?.benchId == null
         ? null
@@ -126,6 +129,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
   private static unfit(
     mission: ProposedMission,
     bench: TaskBenchView,
+    account: ServicePrincipal | null,
   ): string | null {
     const assigned = mission.agent.benches;
     const name = `“${bench.name}”`;
@@ -138,7 +142,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     if (!bench.online) {
       return `${name} is offline.`;
     }
-    if (bench.reason === personalBenchReason) {
+    if (AgentBenchCheck.turnsAway(mission, account)) {
       return `${name} is Personal to the person who paired it.`;
     }
     if (!bench.allowed) {
@@ -148,5 +152,19 @@ export class AgentBenchCheck implements MissionReadinessCheck {
       return `${name} is not ready to run tasks. ${bench.reason ?? ''}`.trim();
     }
     return bench.chat ? null : `${name} can’t run chats.`;
+  }
+
+  /** Whether the bench is Personal to someone other than the person starting the mission. */
+  private static turnsAway(
+    mission: ProposedMission,
+    account: ServicePrincipal | null,
+  ): boolean {
+    return (
+      account !== null &&
+      PersonalBench.refuses({
+        bench: account,
+        workOwnerId: mission.ownerUserId,
+      })
+    );
   }
 }

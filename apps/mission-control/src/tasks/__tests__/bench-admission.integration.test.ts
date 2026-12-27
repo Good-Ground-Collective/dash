@@ -25,7 +25,8 @@ import {
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
-import type { Task } from '#src/tasks/contracts/task.ts';
+import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
+import type { StartedThreadTask } from '#src/tasks/repositories/task-insertion/task-insertion-repository.ts';
 import {
   DrizzleMissionTaskRepository,
   type MissionTaskStart,
@@ -39,34 +40,51 @@ const colleagues = {
   benchId: taskIds.deskBench,
 };
 
+type Insert = () => Promise<Task | MissionTaskStart | StartedThreadTask>;
+
 let store: TasksDatabase;
 let blocker: DatabaseLockWaits;
 
-/** The two ways a task is stored, and the pairer's toggle, over the suite's database. */
+/** The ways a task is stored, and the pairer's toggle, over the suite's database. */
 class Contenders {
   /** Each makes everything an insert needs before it locks, and answers the insert. */
   static readonly INSERTS = [
     [
-      'a task',
-      async (): Promise<() => Promise<Task | MissionTaskStart>> => {
-        const thread = await store.threads.insert({
+      'a task in a new thread',
+      async (): Promise<Insert> => {
+        const { workspaceId, ...thread } = TaskFixtures.thread(colleagues);
+        const { threadId, ...task } = TaskFixtures.task('unused', colleagues);
+        return () => store.tasks.insertInNewThread({ thread, task });
+      },
+    ],
+    [
+      'a task in an answered thread',
+      async (): Promise<Insert> => {
+        const { id } = await store.threads.insert({
           thread: TaskFixtures.thread(colleagues),
           now: taskEpoch,
         });
-        const task = TaskFixtures.task(thread.id, colleagues);
+        await store.threads.setStatus({
+          workspaceId: foundingWorkspaceId,
+          threadId: id,
+          status: 'answered',
+          now: TaskFixtures.after(1),
+        });
+        const task = TaskFixtures.task(id, {
+          ...colleagues,
+          queuedAt: TaskFixtures.after(2),
+        });
         return () => store.tasks.insert(task);
       },
-      1,
     ],
     [
       'a mission',
-      async (): Promise<() => Promise<Task | MissionTaskStart>> => {
+      async (): Promise<Insert> => {
         const missions = new DrizzleMissionTaskRepository({
           database: store.database,
         });
         return () => missions.start(MissionFixtures.newMission(colleagues));
       },
-      0,
     ],
   ] as const;
 
@@ -88,12 +106,12 @@ class Contenders {
     });
   }
 
-  /** How many threads and queued tasks are stored. */
-  static async stored(): Promise<number[]> {
-    const threads = await store.threads.list({
-      workspaceId: foundingWorkspaceId,
-    });
-    return [threads.length, (await store.tasks.queuedWithBench()).length];
+  /** The stored threads, and the queued tasks. */
+  static async stored(): Promise<[ResearchThread[], Task[]]> {
+    return [
+      await store.threads.list({ workspaceId: foundingWorkspaceId }),
+      await store.tasks.queuedWithBench(),
+    ];
   }
 }
 
@@ -124,7 +142,7 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null).each(Contenders.INSERTS)(
   'Storing %s while its bench turns Personal',
-  (_what, prepare, threadsAfterRefusal) => {
+  (_what, prepare) => {
     it('makes the toggle wait for the insert, then refuses it', async () => {
       const insert = await prepare();
       await blocker.run('begin');
@@ -145,6 +163,7 @@ describe.skipIf(databaseUrl === null).each(Contenders.INSERTS)(
 
     it('makes the insert wait for the toggle, then refuses it and stores nothing', async () => {
       const insert = await prepare();
+      const before = await Contenders.stored();
       await blocker.run('begin');
       await blocker.run('lock table task in access exclusive mode');
       const marked = Contenders.markPersonal();
@@ -159,10 +178,7 @@ describe.skipIf(databaseUrl === null).each(Contenders.INSERTS)(
 
       await expect(marked).resolves.toMatchObject({ personal: true });
       await inserted;
-      await expect(Contenders.stored()).resolves.toEqual([
-        threadsAfterRefusal,
-        0,
-      ]);
+      await expect(Contenders.stored()).resolves.toEqual(before);
     });
 
     it('waits for a workspace being deleted without holding the bench', async () => {

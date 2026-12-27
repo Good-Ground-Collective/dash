@@ -6,17 +6,18 @@ import type {
   Database,
   Transaction,
 } from '#src/platform/services/database/database.ts';
-import { unheldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
-export type PersonalBenchChange = 'saved' | 'others_work_waiting';
+export type PersonalBenchChange = 'saved' | 'others_work_unfinished';
 
 export interface PersonalBenchRepository {
   /**
-   * Marks the bench account `principalId` Personal or Shared. Marking it Personal changes nothing
-   * and answers `others_work_waiting` while a `queued` or `resumable` task on it is owned by
-   * anyone but its pairer. The check and the write are one step, which no task can be stored
-   * between. Marking it Shared always saves.
+   * Marks the bench account `principalId` Personal or Shared. Turning a Shared bench Personal
+   * changes nothing and answers `others_work_unfinished` while a task on it that is owned by anyone
+   * but its pairer is in any open state, running ones included. The check and the write are one
+   * step, which no task can be stored between. Marking it Shared, or marking a Personal bench
+   * Personal again, always saves.
    */
   change(props: {
     principalId: string;
@@ -46,7 +47,10 @@ export class DrizzlePersonalBenchRepository implements PersonalBenchRepository {
     const { principalId, personal } = props;
     return this.database.orm.transaction(async (transaction) => {
       const [bench] = await transaction
-        .select({ pairerUserId: serviceProfileTable.ownerUserId })
+        .select({
+          pairerUserId: serviceProfileTable.ownerUserId,
+          personal: serviceProfileTable.personal,
+        })
         .from(serviceProfileTable)
         .where(eq(serviceProfileTable.principalId, principalId))
         .for('no key update');
@@ -55,9 +59,13 @@ export class DrizzlePersonalBenchRepository implements PersonalBenchRepository {
       }
       if (
         personal &&
-        (await this.othersWorkWaits(transaction, { principalId, ...bench }))
+        !bench.personal &&
+        (await this.othersWorkUnfinished(transaction, {
+          principalId,
+          pairerUserId: bench.pairerUserId,
+        }))
       ) {
-        return 'others_work_waiting';
+        return 'others_work_unfinished';
       }
 
       await transaction
@@ -68,21 +76,21 @@ export class DrizzlePersonalBenchRepository implements PersonalBenchRepository {
     });
   }
 
-  private async othersWorkWaits(
+  private async othersWorkUnfinished(
     transaction: Transaction,
     props: { principalId: string; pairerUserId: string },
   ): Promise<boolean> {
-    const [waiting] = await transaction
+    const [unfinished] = await transaction
       .select({ id: taskTable.id })
       .from(taskTable)
       .where(
         and(
           eq(taskTable.serviceProfileId, props.principalId),
-          inArray(taskTable.state, unheldTaskStates),
+          inArray(taskTable.state, openTaskStates),
           ne(taskTable.ownerUserId, props.pairerUserId),
         ),
       )
       .limit(1);
-    return waiting !== undefined;
+    return unfinished !== undefined;
   }
 }

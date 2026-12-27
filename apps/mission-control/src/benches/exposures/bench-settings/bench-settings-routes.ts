@@ -31,7 +31,8 @@ const benchSettingsRoutesPropsSchema = z.object({
  * 404, as an unknown one does.
  *
  * `PUT /api/benches/:benchId/personal` marks a bench Personal or Shared, which only its pairer
- * may do. Once the pairer leaves the workspace, a Personal bench takes no one's work.
+ * may do. A Shared bench can't be marked Personal while anyone else's work on it is unfinished.
+ * Once the pairer leaves the workspace, a Personal bench takes no one's work.
  */
 export class BenchSettingsRoutes {
   private readonly settings: OwnedBenchSettings;

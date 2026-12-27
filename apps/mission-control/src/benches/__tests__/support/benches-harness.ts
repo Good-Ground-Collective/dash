@@ -11,7 +11,7 @@ import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import { InMemoryBenchCommands } from '#src/benches/__tests__/support/in-memory-bench-commands.ts';
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
-import { InMemoryPersonalBenchRepository } from '#src/benches/__tests__/support/in-memory-personal-benches.ts';
+import { InMemoryPersonalBenches } from '#src/benches/__tests__/support/in-memory-personal-benches.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -195,7 +195,7 @@ export class BenchesHarness {
           configRepository: new InMemoryBenchConfigs(),
           commandRepository: new InMemoryBenchCommands(),
           principals: accounts.repository,
-          personalBenches: new InMemoryPersonalBenchRepository({
+          personalBenches: new InMemoryPersonalBenches({
             principals: accounts.repository,
           }),
           sessionRepository: new InMemoryAgentRecords(),

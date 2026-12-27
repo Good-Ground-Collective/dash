@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import { z } from 'zod';
 
 import type {
@@ -21,12 +19,17 @@ import type {
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
-import { TaskOwnershipError } from '#src/tasks/errors.ts';
+import { InMemoryTaskInsertions } from '#src/tasks/__tests__/support/task-insertion/in-memory-task-insertions.ts';
 import { InMemoryTaskLimits } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-limits.ts';
 import type { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
+import type {
+  NewThreadTask,
+  StartedThreadTask,
+  TaskInsertionRepository,
+} from '#src/tasks/repositories/task-insertion/task-insertion-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 
 const inMemoryTasksPropsSchema = z.object({
@@ -47,7 +50,7 @@ const inMemoryTasksPropsSchema = z.object({
 /** Tasks held in memory, with the same rules as the Postgres repository. */
 export class InMemoryTasks implements TaskRepository {
   private readonly stored: Map<string, Task>;
-  private readonly threads: Map<string, ResearchThread>;
+  private readonly insertions: TaskInsertionRepository;
   private readonly benchWorkspaceOf: (benchId: string) => string | null;
   private readonly limits: InMemoryTaskLimits;
   private readonly claudeTokens: Pick<TaskClaudeTokens, 'choose'>;
@@ -57,7 +60,7 @@ export class InMemoryTasks implements TaskRepository {
   constructor(props: z.input<typeof inMemoryTasksPropsSchema>) {
     const parsed = inMemoryTasksPropsSchema.parse(props);
     this.stored = parsed.stored;
-    this.threads = parsed.threads;
+    this.insertions = new InMemoryTaskInsertions(parsed);
     this.benchWorkspaceOf = parsed.benchWorkspaceOf;
     this.claudeTokens = parsed.claudeTokens;
     this.benchSlots = parsed.benchSlots;
@@ -68,28 +71,12 @@ export class InMemoryTasks implements TaskRepository {
     });
   }
 
-  async insert(task: NewTask): Promise<Task> {
-    if (this.threads.get(task.threadId)?.workspaceId !== task.workspaceId) {
-      throw new TaskOwnershipError({ subject: 'thread' });
-    }
-    if (
-      task.benchId !== null &&
-      this.benchWorkspaceOf(task.benchId) !== task.workspaceId
-    ) {
-      throw new TaskOwnershipError({ subject: 'bench' });
-    }
+  insert(task: NewTask): Promise<Task> {
+    return this.insertions.insert(task);
+  }
 
-    const created: Task = {
-      ...structuredClone(task),
-      authorUserId: task.authorUserId ?? task.ownerUserId,
-      slotWeight: task.slotWeight ?? 1,
-      mission: task.mission ?? null,
-      claudeTokenPinId: task.claudeTokenPinId ?? null,
-      id: randomUUID(),
-      ...TaskLeases.unclaimed(),
-    };
-    this.stored.set(created.id, created);
-    return structuredClone(created);
+  insertInNewThread(props: NewThreadTask): Promise<StartedThreadTask> {
+    return this.insertions.insertInNewThread(props);
   }
 
   async find(props: {
@@ -262,14 +249,8 @@ export class InMemoryTasks implements TaskRepository {
     return structuredClone(found);
   }
 
-  async lapsed(now: Date): Promise<Task[]> {
-    return this.select(
-      (task) =>
-        TaskLeases.isHeld(task) &&
-        task.leaseExpiresAt !== null &&
-        task.leaseExpiresAt < now,
-      'leaseExpiresAt',
-    );
+  lapsed(now: Date): Promise<Task[]> {
+    return this.limits.lapsed(now);
   }
 
   overTime(now: Date): Promise<Task[]> {

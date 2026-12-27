@@ -30,6 +30,7 @@ export class BenchAdmission {
       .from(workspaceTable)
       .where(eq(workspaceTable.id, workspaceId))
       .for('key share');
+
     const [bench] = await transaction
       .select({
         ownerUserId: serviceProfileTable.ownerUserId,
@@ -43,6 +44,7 @@ export class BenchAdmission {
         ),
       )
       .for('share');
+
     if (bench === undefined) {
       throw new TaskOwnershipError({ subject: 'bench' });
     }

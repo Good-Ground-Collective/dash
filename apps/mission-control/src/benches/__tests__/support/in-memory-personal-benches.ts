@@ -6,19 +6,17 @@ import type {
   PersonalBenchRepository,
 } from '#src/benches/repositories/personal-benches/personal-bench-repository.ts';
 
-const inMemoryPersonalBenchRepositoryPropsSchema = z.object({
+const inMemoryPersonalBenchesPropsSchema = z.object({
   principals: z.custom<InMemoryServicePrincipalRepository>(),
 });
 
-/** Marks benches Personal in memory, where no tasks wait on them. */
-export class InMemoryPersonalBenchRepository implements PersonalBenchRepository {
+/** Marks benches Personal in memory, where no bench has any work. */
+export class InMemoryPersonalBenches implements PersonalBenchRepository {
   private readonly principals: InMemoryServicePrincipalRepository;
 
-  constructor(
-    props: z.input<typeof inMemoryPersonalBenchRepositoryPropsSchema>,
-  ) {
+  constructor(props: z.input<typeof inMemoryPersonalBenchesPropsSchema>) {
     this.principals =
-      inMemoryPersonalBenchRepositoryPropsSchema.parse(props).principals;
+      inMemoryPersonalBenchesPropsSchema.parse(props).principals;
   }
 
   async change(props: {

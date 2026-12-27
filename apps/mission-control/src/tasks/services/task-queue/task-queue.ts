@@ -55,7 +55,7 @@ const ownedTaskQueuePropsSchema = z.object({
 const threadTitleMax = 200;
 
 export interface TaskQueue {
-  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, with `TaskBenchPersonalError` for a Personal bench that the thread's starter did not pair, on `followUp` and `retry` too, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. */
+  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, with `TaskBenchPersonalError` for a Personal bench that the thread's starter did not pair, on `followUp` and `retry` too, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. A task that is refused leaves no thread behind, and leaves an answered thread answered. */
   create(props: {
     userId: string;
     workspaceId: string;
@@ -166,9 +166,8 @@ export class OwnedTaskQueue implements TaskQueue {
     }
     const now = new Date();
 
-    const thread = await this.threads.insert({
+    const { thread, task } = await this.tasks.insertInNewThread({
       thread: {
-        workspaceId: props.workspaceId,
         ownerUserId: props.userId,
         title: question.slice(0, threadTitleMax).trim(),
         scopeKind: objective?.scopeKind ?? null,
@@ -176,22 +175,20 @@ export class OwnedTaskQueue implements TaskQueue {
         ticketRef: null,
         repository: objective?.repository ?? null,
       },
-      now,
-    });
-    const task = await this.tasks.insert({
-      workspaceId: props.workspaceId,
-      threadId: thread.id,
-      parentTaskId: null,
-      origin: 'new',
-      ownerUserId: props.userId,
-      benchId: bench.id,
-      benchName: bench.name,
-      agentId,
-      kind,
-      question,
-      repository: objective?.repository ?? null,
-      links: objective?.links ?? {},
-      queuedAt: now,
+      task: {
+        workspaceId: props.workspaceId,
+        parentTaskId: null,
+        origin: 'new',
+        ownerUserId: props.userId,
+        benchId: bench.id,
+        benchName: bench.name,
+        agentId,
+        kind,
+        question,
+        repository: objective?.repository ?? null,
+        links: objective?.links ?? {},
+        queuedAt: now,
+      },
     });
     await this.announcements.announce({ task, now });
     return { thread, task };
@@ -228,7 +225,6 @@ export class OwnedTaskQueue implements TaskQueue {
     const links = await this.tasks.firstLinksForThread(thread.id);
     const now = new Date();
 
-    await this.access.reopen({ thread, now });
     const task = await this.tasks.insert({
       workspaceId: props.workspaceId,
       threadId: thread.id,
@@ -285,7 +281,6 @@ export class OwnedTaskQueue implements TaskQueue {
     });
     const now = new Date();
 
-    await this.access.reopen({ thread, now });
     const task = await this.tasks.insert({
       workspaceId: props.workspaceId,
       threadId: thread.id,

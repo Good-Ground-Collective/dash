@@ -68,13 +68,16 @@ export class ReadyBench {
       free?: number;
       state?: BenchState;
       defaultBenchId?: string;
+      account?: Partial<ServicePrincipal>;
     } = {},
   ) {
     const free = changes.free ?? 4;
     return {
       benches: { list: async () => [ReadyBench.view(changes.bench)] },
       slots: { of: async () => ({ capacity: 4, used: 4 - free, free }) },
-      principals: { find: async () => ReadyBench.principal() },
+      principals: {
+        find: async () => ({ ...ReadyBench.principal(), ...changes.account }),
+      },
       states: {
         find: async (key: { workspaceId: string; benchId: string }) =>
           key.workspaceId === foundingWorkspaceId && key.benchId === 'desk'

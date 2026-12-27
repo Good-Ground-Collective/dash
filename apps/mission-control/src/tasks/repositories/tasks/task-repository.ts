@@ -43,7 +43,12 @@ import {
   type TaskLimitRepository,
 } from '#src/tasks/repositories/tasks/task-limit-repository.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
-import { TaskInsertion } from '#src/tasks/repositories/task-insertion/task-insertion.ts';
+import {
+  DrizzleTaskInsertionRepository,
+  type NewThreadTask,
+  type StartedThreadTask,
+  type TaskInsertionRepository,
+} from '#src/tasks/repositories/task-insertion/task-insertion-repository.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskRepositoryPropsSchema = z.object({
@@ -52,9 +57,11 @@ const drizzleTaskRepositoryPropsSchema = z.object({
 });
 
 export interface TaskRepository
-  extends TaskClaimRepository, TaskLimitRepository, TaskOfferQuery {
-  /** Queues a task at its `queuedAt`. Stores nothing and throws `TaskOwnershipError` when the task's bench or thread is not of its workspace, or `TaskBenchPersonalError` when the bench is Personal and the task's owner did not pair it. A task with no bench is allowed. */
-  insert(task: NewTask): Promise<Task>;
+  extends
+    TaskClaimRepository,
+    TaskInsertionRepository,
+    TaskLimitRepository,
+    TaskOfferQuery {
   /** The workspace's task, or `null` when the workspace has none with that id. */
   find(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
   /** The task the person started, in whichever workspace it is, or `null`. Only for a person stopping their own work, which they may do from any workspace. */
@@ -76,8 +83,6 @@ export interface TaskRepository
   requestCancel(props: TaskCancelProps): Promise<Task | null>;
   /** Cancels the task that no bench holds, or returns `null` when it is not the workspace's or not `queued` or `resumable`. */
   cancelQueued(props: TaskCancelProps): Promise<Task | null>;
-  /** The held tasks whose lease ran out before `now`. */
-  lapsed(now: Date): Promise<Task[]>;
   /** The unfinished tasks whose bench was removed. */
   orphaned(): Promise<Task[]>;
   /** The `queued` tasks that have a bench, oldest `queuedAt` first. */
@@ -89,6 +94,7 @@ export interface TaskRepository
 export class DrizzleTaskRepository implements TaskRepository {
   private readonly database: Database;
   private readonly claims: TaskClaimRepository;
+  private readonly insertions: TaskInsertionRepository;
   private readonly limits: TaskLimitRepository;
   private readonly offered: TaskOfferQuery;
 
@@ -96,12 +102,17 @@ export class DrizzleTaskRepository implements TaskRepository {
     const parsed = drizzleTaskRepositoryPropsSchema.parse(props);
     this.database = parsed.database;
     this.claims = new DrizzleTaskClaimRepository(parsed);
+    this.insertions = new DrizzleTaskInsertionRepository(parsed);
     this.limits = new DrizzleTaskLimitRepository({ database: this.database });
     this.offered = new DrizzleTaskOfferQuery({ database: this.database });
   }
 
-  async insert(task: NewTask): Promise<Task> {
-    return TaskInsertion.store({ database: this.database, task });
+  insert(task: NewTask): Promise<Task> {
+    return this.insertions.insert(task);
+  }
+
+  insertInNewThread(props: NewThreadTask): Promise<StartedThreadTask> {
+    return this.insertions.insertInNewThread(props);
   }
 
   async find(props: {
@@ -249,18 +260,8 @@ export class DrizzleTaskRepository implements TaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async lapsed(now: Date): Promise<Task[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          inArray(taskTable.state, heldTaskStates),
-          lt(taskTable.leaseExpiresAt, now),
-        ),
-      )
-      .orderBy(asc(taskTable.leaseExpiresAt));
-    return rows.map((row) => TaskRows.task(row));
+  lapsed(now: Date): Promise<Task[]> {
+    return this.limits.lapsed(now);
   }
 
   overTime(now: Date): Promise<Task[]> {
