@@ -88,7 +88,6 @@ test('the settings sidebar groups the sections and marks the current one', async
     'Workspace',
     'Integrations',
     'GitHub feed',
-    'Objectives',
     'Agents',
     'Mentions',
     'Diagnostics',
@@ -148,6 +147,11 @@ test.describe('retired settings URLs', () => {
       from: '/settings/jira',
       to: '/settings/integrations/jira',
       page: '/settings/integrations/jira',
+    },
+    {
+      from: '/settings/status-mapping',
+      to: '/settings/integrations/github',
+      page: '/settings/integrations/github',
     },
   ] as const;
 

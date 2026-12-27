@@ -75,17 +75,4 @@ export class FeedArrangements {
       }),
     );
   }
-
-  static async trackerFields(stage: CaseStage): Promise<void> {
-    stage.answering(GithubAnswers.installationToken());
-    stage.answering(
-      GithubAnswers.graphql({
-        node: {
-          fields: {
-            nodes: [{ id: 'F_due', name: stage.side.marker, dataType: 'DATE' }],
-          },
-        },
-      }),
-    );
-  }
 }

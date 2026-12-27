@@ -232,23 +232,6 @@ test('a member reads a guest token’s state without being told to replace it', 
   );
 });
 
-test('status mapping is read-only for a member', async ({ page }) => {
-  await visitor.signIn(page, { github: 'linked' });
-  await visitor.post(page, '/objectives/__stub/scenario?name=populated');
-  const project = page.getByRole('region', { name: 'Public launch' });
-  const review = project.getByRole('listitem').filter({ hasText: 'In Review' });
-  const reset = project.getByRole('button', { name: /Reset to default/u });
-
-  await visitor.open(page, 'owner', '/settings/status-mapping');
-  await review.getByRole('combobox').selectOption('done');
-  await expect(reset).toBeVisible();
-
-  await visitor.open(page, 'member', '/settings/status-mapping');
-  await expect(review).toContainText('Done');
-  await expect(project.getByRole('combobox')).toHaveCount(0);
-  await expect(reset).toHaveCount(0);
-});
-
 test('review bots are listed to a member without adding or removing', async ({
   page,
 }) => {

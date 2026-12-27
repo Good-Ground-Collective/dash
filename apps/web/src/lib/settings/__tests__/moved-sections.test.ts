@@ -36,6 +36,7 @@ describe('MovedSections', () => {
     ['/settings/recovery-codes', '/settings/security#recovery-codes'],
     ['/settings/github', '/settings/integrations/github'],
     ['/settings/jira', '/settings/integrations/jira'],
+    ['/settings/status-mapping', '/settings/integrations/github'],
   ] as const)('redirects %s to %s', (from, to) => {
     const thrown = Moves.redirectOf(from);
 
@@ -71,6 +72,7 @@ describe('MovedSections', () => {
       '/settings/notifications',
       '/settings/passkeys',
       '/settings/recovery-codes',
+      '/settings/status-mapping',
     ]);
   });
 });

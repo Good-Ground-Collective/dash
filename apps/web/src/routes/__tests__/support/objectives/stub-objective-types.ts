@@ -52,9 +52,3 @@ export interface StubObjective {
   /** The tracker the item comes from; GitHub when left out. */
   provider?: 'jira';
 }
-
-/** The stage the person’s mapping gives an open task’s status, or the task’s own stage when the mapping has none. */
-export type TaskRestager = (task: {
-  statusName: string;
-  stage: StubStage;
-}) => StubStage;

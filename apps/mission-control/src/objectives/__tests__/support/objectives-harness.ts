@@ -55,7 +55,6 @@ import {
   InMemoryWorkspaces,
   type MemoryMemberRow,
 } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
-import { RoleBasedWorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /** The workspace each person's session is in. */
 const homeWorkspaces = new Map([
@@ -229,11 +228,7 @@ export class ObjectivesHarness {
             };
       },
     };
-    const authorization = new RoleBasedWorkspaceAuthorization({
-      identity,
-      workspaces,
-    });
-    return { identity, workspaces, authorization };
+    return { identity, workspaces };
   }
 
   static cookie(userId: string) {

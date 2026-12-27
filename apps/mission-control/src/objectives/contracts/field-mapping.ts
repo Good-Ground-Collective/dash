@@ -1,5 +1,4 @@
 import {
-  mappableFieldSchema,
   type Priority,
   prioritySchema,
   providerIdSchema,
@@ -14,17 +13,6 @@ const scopeNodeIdSchema = z
     'Expected a GitHub organization login or a Jira space key',
   )
   .describe('A GitHub organization’s login, or a Jira space’s key.');
-
-export const fieldMappingFieldsQuerySchema = z.object({
-  connectionId: z.uuid(),
-  scopeNodeId: scopeNodeIdSchema,
-});
-
-export const fieldMappingFieldsSchema = z.object({
-  fields: z
-    .array(mappableFieldSchema)
-    .describe('What the scope’s priority and due date can be mapped to.'),
-});
 
 export const fieldMappingKindSchema = z.enum(['priority', 'due_date']);
 
@@ -69,10 +57,6 @@ export const fieldMappingSchema = z.object({
     .describe('The values Dash has seen in the chosen priority field.'),
 });
 
-export const fieldMappingsSchema = z.object({
-  mappings: z.array(fieldMappingSchema),
-});
-
 const scopeFields = {
   connectionId: z.uuid(),
   scopeNodeId: scopeNodeIdSchema,
@@ -91,12 +75,12 @@ const valueTargetSchema = z.object({
   rawValue: rawValueSchema,
 });
 
-export const fieldMappingChangeBodySchema = z.discriminatedUnion('setting', [
+export const fieldMappingChangeSchema = z.discriminatedUnion('setting', [
   fieldTargetSchema.extend({ field: mappedFieldSchema }),
   valueTargetSchema.extend({ priority: priorityChoiceSchema }),
 ]);
 
-export const fieldMappingResetQuerySchema = z.discriminatedUnion('setting', [
+export const fieldMappingTargetSchema = z.discriminatedUnion('setting', [
   fieldTargetSchema,
   valueTargetSchema,
 ]);
@@ -106,9 +90,8 @@ export type PriorityChoice = z.infer<typeof priorityChoiceSchema>;
 export type MappedField = z.infer<typeof mappedFieldSchema>;
 export type PriorityValue = z.infer<typeof priorityValueSchema>;
 export type FieldMapping = z.infer<typeof fieldMappingSchema>;
-export type FieldMappings = z.infer<typeof fieldMappingsSchema>;
-export type FieldMappingChange = z.infer<typeof fieldMappingChangeBodySchema>;
-export type FieldMappingTarget = z.infer<typeof fieldMappingResetQuerySchema>;
+export type FieldMappingChange = z.infer<typeof fieldMappingChangeSchema>;
+export type FieldMappingTarget = z.infer<typeof fieldMappingTargetSchema>;
 
 /** A field a person chose for one kind in one scope. */
 export interface FieldChoice {

@@ -8,6 +8,7 @@ export const movedSections = {
   '/settings/recovery-codes': '/settings/security#recovery-codes',
   '/settings/github': '/settings/integrations/github',
   '/settings/jira': '/settings/integrations/jira',
+  '/settings/status-mapping': '/settings/integrations/github',
 } as const;
 
 export type MovedSectionPath = keyof typeof movedSections;

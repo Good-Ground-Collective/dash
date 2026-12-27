@@ -15,7 +15,6 @@ const headings = {
   '/settings/review-bots': 'Review bots',
   '/settings/ticket-links': 'Ticket links',
   '/settings/integrations/jira': 'Jira',
-  '/settings/status-mapping': 'Status mapping',
   '/settings/agents': 'Agents',
   '/settings/service-accounts': 'Service accounts',
   '/settings/benches': 'Benches',

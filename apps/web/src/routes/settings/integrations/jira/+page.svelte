@@ -1,6 +1,7 @@
 <script lang="ts">
   import JiraSitesPanel from '#lib/connections-ui/JiraSitesPanel.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
+  import MappingsPanel from '#lib/tracker-mappings-ui/MappingsPanel.svelte';
 </script>
 
 <SettingsPageTitle title="Jira">
@@ -20,3 +21,5 @@
 </SettingsPageTitle>
 
 <JiraSitesPanel />
+
+<MappingsPanel provider="jira" />

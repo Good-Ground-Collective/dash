@@ -96,7 +96,7 @@ export default defineConfig({
         '**/artifact-{frame,sheet,live}.e2e.test.ts',
         '**/artifacts.e2e.test.ts',
         '**/objectives-{page,progress,remembered-filter,filter,jira,collapse}.e2e.test.ts',
-        '**/status-mapping.e2e.test.ts',
+        '**/tracker-mappings.e2e.test.ts',
         '**/settings-phone.e2e.test.ts',
         '**/time-zone.e2e.test.ts',
         '**/needs-you.e2e.test.ts',

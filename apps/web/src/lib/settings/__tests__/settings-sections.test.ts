@@ -18,7 +18,6 @@ describe('settingsGroups', () => {
       ['Workspace', ['General', 'Members', 'Invites']],
       ['Integrations', ['GitHub', 'Jira']],
       ['GitHub feed', ['Watched checks', 'Review bots', 'Ticket links']],
-      ['Objectives', ['Status mapping']],
       [
         'Agents',
         [

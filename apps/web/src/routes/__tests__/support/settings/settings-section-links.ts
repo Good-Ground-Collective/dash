@@ -10,7 +10,6 @@ export const settingsSections = [
   { href: '/settings/watched-checks', label: 'Watched checks' },
   { href: '/settings/review-bots', label: 'Review bots' },
   { href: '/settings/ticket-links', label: 'Ticket links' },
-  { href: '/settings/status-mapping', label: 'Status mapping' },
   { href: '/settings/agents', label: 'Agents' },
   { href: '/settings/service-accounts', label: 'Service accounts' },
   { href: '/settings/benches', label: 'Benches' },

@@ -29,10 +29,6 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
       section.getByText('acme-synthetic-engineering-platform').first(),
   ],
   [
-    '/settings/status-mapping',
-    (section) => section.getByRole('combobox').first(),
-  ],
-  [
     '/settings/agents',
     (section) => section.getByRole('link', { name: /Night shift reviewer/u }),
   ],
@@ -270,9 +266,6 @@ export class SweptPages {
         return [section.getByRole('heading').first(), filled ?? section];
       },
     };
-    if (href === '/settings/status-mapping') {
-      swept.stubs = ['/objectives/__stub/scenario?name=with-jira'];
-    }
     return swept;
   }
 }

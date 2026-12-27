@@ -212,15 +212,11 @@ describe('GET /objectives/:id/activity', () => {
     const headers = ObjectivesHarness.cookie(adaId);
 
     const answers = await Promise.all(
-      [
-        '/objectives/orphans',
-        '/objectives/settings',
-        '/objectives/status-stages',
-      ].map((url) => app.inject({ url, headers })),
+      ['/objectives/orphans', '/objectives/settings'].map((url) =>
+        app.inject({ url, headers }),
+      ),
     );
 
-    expect(answers.map(({ statusCode }) => statusCode)).toEqual([
-      200, 200, 200,
-    ]);
+    expect(answers.map(({ statusCode }) => statusCode)).toEqual([200, 200]);
   });
 });
