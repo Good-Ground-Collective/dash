@@ -182,8 +182,19 @@ func (c *child) send(line any) error {
 	return c.outbox.push(encoded)
 }
 
-// sendFirst queues one protocol line ahead of those waiting, whatever the queue
-// holds, for a line that must not wait behind messages, such as a cancel.
+// sendStart queues the start line, which the runner reads before any other.
+func (c *child) sendStart(line any) error {
+	encoded, err := encodeLine(line)
+	if err != nil {
+		return err
+	}
+	c.outbox.pushStart(encoded)
+	return nil
+}
+
+// sendFirst queues one protocol line ahead of those waiting, behind only a start
+// line not yet written, whatever the queue holds, for a line that must not wait
+// behind messages, such as a cancel.
 func (c *child) sendFirst(line any) error {
 	encoded, err := encodeLine(line)
 	if err != nil {

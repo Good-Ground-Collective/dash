@@ -51,6 +51,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   webOrigin = baseURL ?? '';
   const context = await browser.newContext({ baseURL: webOrigin });
   page = await context.newPage();
+  await FramePicker.watchLoads(page);
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
   await context.addCookies([
