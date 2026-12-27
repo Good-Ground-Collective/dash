@@ -34,6 +34,7 @@ export class ProposedMissionFixtures {
       scopeKey: null,
       statusLabels: null,
       projectStatus: null,
+      statusCategory: null,
       ...changes,
     };
   }

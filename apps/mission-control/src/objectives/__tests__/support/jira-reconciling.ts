@@ -15,6 +15,9 @@ import {
 import { JiraConnectionTracker } from '#src/objectives/services/connection-tracker/jira-connection-tracker.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
+import { TrackedMappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
+import { InMemoryTrackerMappedRows } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-rows.ts';
+import { InMemoryTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mappings.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 export const jiraSiteId = '10000000-0000-4000-8000-0000000000a1';
@@ -61,6 +64,7 @@ export class JiraReconciling {
     records: this.records,
     follows: new InMemoryGithubProjectFollowRepository(),
   });
+  readonly trackerMappings = new InMemoryTrackerMappings();
   readonly reconcile: TrackedObjectiveReconcile;
 
   constructor(props: { credentialsOpen?: boolean } = {}) {
@@ -88,6 +92,10 @@ export class JiraReconciling {
       ticketPriorities: new StoredTicketPriorityMapping({
         fieldMappings: this.fieldMappings,
         resolver,
+      }),
+      stages: new TrackedMappingApplier({
+        mappings: this.trackerMappings,
+        rows: new InMemoryTrackerMappedRows(),
       }),
     });
     this.records.add(

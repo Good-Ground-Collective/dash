@@ -1,7 +1,12 @@
-import type { WorkItemStage } from '#src/contracts/work-item.ts';
+import type { z } from 'zod';
+
+import type {
+  statusCategorySchema,
+  WorkItemStage,
+} from '#src/contracts/work-item.ts';
 
 /** A tracker's own grouping of statuses. Jira calls these status categories; a tracker with none passes null. */
-export type StatusCategory = 'new' | 'indeterminate' | 'done';
+export type StatusCategory = z.infer<typeof statusCategorySchema>;
 
 /** A status as the tracker reports it. */
 export interface TrackerStatus {

@@ -14,6 +14,7 @@ import {
   objectiveSyncTable,
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+import { TrackerMappingLock } from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapping-lock.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { Transaction } from '#src/platform/services/database/database.ts';
 import { ReplacedRows } from '#src/platform/services/replaced-rows/replaced-rows.ts';
@@ -37,8 +38,8 @@ export interface ObjectiveReplacement {
 }
 
 /**
- * Applies the stages chosen for a connection's statuses, and the priorities its owner mapped, to
- * the records of a read, inside the transaction that stores them.
+ * Applies the stages the workspace's organization or space mappings give, and the priorities the
+ * connection's owner mapped, to the records of a read, inside the transaction that stores them.
  */
 export type ObjectiveRestage = (props: {
   records: ObjectiveRecords;
@@ -54,8 +55,8 @@ export interface ObjectiveRecordWriter {
    * `droppedKeys` are the followed keys the provider said it could not find; each good read replaces them whole.
    * A read that started before the one already stored is dropped, so an overlapping slow
    * read never brings back rows a newer one pruned. `restage` runs once the connection's rows
-   * are locked and the read is known to be the newest, so a stage chosen while the read was in
-   * flight is applied to it.
+   * are locked and the read is known to be the newest. A read with a `restage` and a change to
+   * the workspace's mappings wait for each other, so neither misses the other's rows.
    */
   replace(props: {
     connectionId: string;
@@ -96,6 +97,9 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
   }): Promise<ObjectiveReplacement> {
     const { connectionId, syncedAt } = props;
     return this.database.orm.transaction(async (transaction) => {
+      if (props.restage !== undefined) {
+        await TrackerMappingLock.share({ connectionId, transaction });
+      }
       await transaction
         .insert(objectiveSyncTable)
         .values({ connectionId, lastAttemptedAt: syncedAt })
@@ -105,11 +109,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         .from(objectiveSyncTable)
         .where(eq(objectiveSyncTable.connectionId, connectionId))
         .for('update');
-      if (
-        stored?.lastSyncedAt !== null &&
-        stored?.lastSyncedAt !== undefined &&
-        stored.lastSyncedAt > syncedAt
-      ) {
+      if (stored?.lastSyncedAt && stored.lastSyncedAt > syncedAt) {
         return { applied: false };
       }
 

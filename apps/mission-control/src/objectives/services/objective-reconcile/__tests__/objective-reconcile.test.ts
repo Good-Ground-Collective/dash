@@ -68,6 +68,31 @@ describe('TrackedObjectiveReconcile', () => {
   });
 });
 
+describe('TrackedObjectiveReconcile mapped stages', () => {
+  it('stores each record at the stage its organization’s mapping says', async () => {
+    const reconciling = new Reconciling();
+    const { id: mappingId } = await reconciling.trackerMappings.findOrCreate({
+      workspaceId: foundingWorkspaceId,
+      provider: 'github',
+      scopeKey: 'github:acme',
+    });
+    const row = { mappingId, stage: 'review', source: 'label' } as const;
+    await reconciling.trackerMappings.setStage({ ...row, values: ['wip'] });
+    const epic = { externalId: 'E1', scopeKey: 'github:acme', labels: ['wip'] };
+    reconciling.tracker.snapshot = {
+      ...ObjectivesFixtures.snapshot(),
+      epics: [ObjectivesFixtures.epic(epic)],
+      tickets: [],
+    };
+
+    await reconciling.sync();
+
+    expect(reconciling.stored()?.records.epics).toMatchObject([
+      { stage: 'review' },
+    ]);
+  });
+});
+
 describe('TrackedObjectiveReconcile Projects tokens', () => {
   it('reads a personal account with its owner’s Projects token and never opens one for an organisation', async () => {
     const reconciling = Reconciling.personal('ghp_fake_projects_token');

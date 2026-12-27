@@ -27,6 +27,8 @@ import {
   InMemoryObjectiveRecords,
 } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { InMemoryFieldMappings } from '#src/objectives/__tests__/support/field-mappings/in-memory-field-mappings.ts';
+import { InMemoryTrackerMappedRows } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-rows.ts';
+import { InMemoryTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mappings.ts';
 import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import {
@@ -81,6 +83,7 @@ export class ObjectivesHarness {
     records: this.records,
     follows: this.follows,
   });
+  readonly trackerMappings = new InMemoryTrackerMappings();
   readonly liveEvents = new InProcessLiveEvents();
   readonly timeZones = new InMemoryViewerTimeZones();
   readonly artifacts = new InMemoryArtifacts();
@@ -147,6 +150,8 @@ export class ObjectivesHarness {
       orphans: this.orphans,
       settings: new InMemoryObjectivesSettings(),
       fieldMappingRepository: this.fieldMappings,
+      trackerMappings: this.trackerMappings,
+      mappedRows: new InMemoryTrackerMappedRows(),
       liveEvents: this.liveEvents,
     });
   }

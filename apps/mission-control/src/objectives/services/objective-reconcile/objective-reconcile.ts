@@ -24,6 +24,7 @@ import type {
 } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ConnectionTracker } from '#src/objectives/services/connection-tracker/connection-tracker.ts';
 import type { TicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
+import type { MappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
@@ -72,6 +73,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly writer: ObjectiveRecordWriter;
   private readonly pauses: RateLimitPauseRepository;
   private readonly ticketPriorities: TicketPriorityMapping;
+  private readonly stages: Pick<MappingApplier, 'apply'>;
 
   constructor(props: {
     trackers: readonly ProviderTracker[];
@@ -81,12 +83,15 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     pauses: RateLimitPauseRepository;
     /** Gives each ticket the priority its owner's mapping makes of the tracker's value. */
     ticketPriorities: TicketPriorityMapping;
+    /** Gives each record the stage its organization's or space's mapping says. */
+    stages: Pick<MappingApplier, 'apply'>;
   }) {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
     this.pauses = props.pauses;
     this.ticketPriorities = props.ticketPriorities;
+    this.stages = props.stages;
   }
 
   async dueConnectionIds(): Promise<string[]> {
@@ -184,19 +189,23 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   }
 
   /**
-   * Puts the priorities the connection's owner mapped over what the read found. Each record keeps
-   * its default stage.
+   * Puts the stages the workspace mapped, and the priorities the connection's owner mapped, over
+   * what the read found.
    */
   private restaging(props: {
     target: ObjectiveSyncTarget;
     snapshot: TrackerSnapshot;
   }): ObjectiveRestage {
-    const { connectionId, provider } = props.target;
+    const { connectionId, provider, workspaceId } = props.target;
     return async ({ records, transaction }) =>
       this.ticketPriorities.apply({
         connectionId,
         provider,
-        records,
+        records: await this.stages.apply({
+          workspaceId,
+          records,
+          transaction,
+        }),
         tickets: props.snapshot.tickets,
         transaction,
       });

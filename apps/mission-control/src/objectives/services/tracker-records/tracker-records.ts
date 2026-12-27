@@ -8,6 +8,7 @@ import type {
 import type {
   DependencyRecord,
   DetailRecord,
+  InitiativeRecord,
   ObjectiveRecords,
   PlacementRecord,
   TicketRecord,
@@ -33,34 +34,10 @@ export class TrackerRecords {
     const ticketIds = new Set(tickets.map(({ externalId }) => externalId));
 
     return {
-      initiatives: snapshot.initiatives.map((initiative) => ({
-        nodeId: initiative.externalId,
-        title: initiative.title,
-        url: initiative.url,
-        state: initiative.state,
-        statusName: initiative.statusName,
-        stage: initiative.stage,
-        priority: initiative.priority,
-        dueDate: initiative.dueDate,
-        lastActivityAt: initiative.lastActivityAt,
-        scopeKey: initiative.scopeKey,
-        statusLabels: initiative.labels,
-        projectStatus: initiative.projectStatus,
-      })),
-      epics: epics.map((epic) => ({
-        nodeId: epic.externalId,
-        title: epic.title,
-        url: epic.url,
-        state: epic.state,
-        statusName: epic.statusName,
-        stage: epic.stage,
-        priority: epic.priority,
-        dueDate: epic.dueDate,
-        lastActivityAt: epic.lastActivityAt,
-        scopeKey: epic.scopeKey,
-        statusLabels: epic.labels,
-        projectStatus: epic.projectStatus,
-      })),
+      initiatives: snapshot.initiatives.map((initiative) =>
+        TrackerRecords.objective(initiative),
+      ),
+      epics: epics.map((epic) => TrackerRecords.objective(epic)),
       placements: TrackerRecords.placements({ epics, initiativeIds }),
       tickets: tickets.map((ticket) => TrackerRecords.ticket(ticket)),
       dependencies: TrackerRecords.dependencies(tickets),
@@ -74,6 +51,25 @@ export class TrackerRecords {
         initiatives: snapshot.initiatives,
         epics,
       }),
+    };
+  }
+
+  /** An initiative's row and an epic's hold the same fields. */
+  private static objective(objective: Initiative | Epic): InitiativeRecord {
+    return {
+      nodeId: objective.externalId,
+      title: objective.title,
+      url: objective.url,
+      state: objective.state,
+      statusName: objective.statusName,
+      stage: objective.stage,
+      statusCategory: objective.statusCategory,
+      priority: objective.priority,
+      dueDate: objective.dueDate,
+      lastActivityAt: objective.lastActivityAt,
+      scopeKey: objective.scopeKey,
+      statusLabels: objective.labels,
+      projectStatus: objective.projectStatus,
     };
   }
 
@@ -135,6 +131,7 @@ export class TrackerRecords {
       state: ticket.state,
       statusName: ticket.statusName,
       stage: ticket.stage,
+      statusCategory: ticket.statusCategory,
       priority: ticket.priority,
       dueDate: ticket.dueDate,
       priorityRaw: ticket.priorityRaw ?? null,

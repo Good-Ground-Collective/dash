@@ -16,6 +16,9 @@ import {
 import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
+import { TrackedMappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
+import { InMemoryTrackerMappedRows } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-rows.ts';
+import { InMemoryTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mappings.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 class HeldProjectsTokens {
@@ -44,6 +47,7 @@ export class Reconciling {
     records: this.records,
     follows: this.follows,
   });
+  readonly trackerMappings = new InMemoryTrackerMappings();
   readonly reconcile: TrackedObjectiveReconcile;
 
   constructor(
@@ -75,6 +79,10 @@ export class Reconciling {
       ticketPriorities: new StoredTicketPriorityMapping({
         fieldMappings: this.fieldMappings,
         resolver,
+      }),
+      stages: new TrackedMappingApplier({
+        mappings: this.trackerMappings,
+        rows: new InMemoryTrackerMappedRows(),
       }),
     });
     const target = props.target ?? ObjectivesFixtures.target();

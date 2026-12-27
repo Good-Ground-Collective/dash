@@ -19,6 +19,7 @@ describe('ObjectiveReconcileWorkflows', () => {
       writer: records,
       pauses: new InMemoryRateLimitPauses(),
       ticketPriorities: { apply: async (props) => props.records },
+      stages: { apply: async (props) => props.records },
     }),
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),
