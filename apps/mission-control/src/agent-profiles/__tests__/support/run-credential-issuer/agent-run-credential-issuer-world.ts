@@ -79,6 +79,7 @@ export class AgentRunCredentialIssuerWorld {
         minting: this.github,
       }),
       claudeTokens: this.runClaudeTokens({ cipher }),
+      loans: this.claudeTokens.selection,
     });
   }
 

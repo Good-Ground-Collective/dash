@@ -12,6 +12,8 @@ import { ClaimCases } from '#src/tasks/__tests__/support/cases/claim-cases.ts';
 import { LeaseCases } from '#src/tasks/__tests__/support/cases/lease-cases.ts';
 import { OwnershipCases } from '#src/tasks/__tests__/support/cases/ownership-cases.ts';
 import { BenchLimitCases } from '#src/tasks/__tests__/support/cases/bench-limit-cases.ts';
+import { RevokedRunCases } from '#src/tasks/__tests__/support/cases/revoked-runs/revoked-run-cases.ts';
+import { RevokedRunSweepCases } from '#src/tasks/__tests__/support/cases/revoked-runs/revoked-run-sweep-cases.ts';
 import { SweepCases } from '#src/tasks/__tests__/support/cases/sweep-cases.ts';
 import { TaskCases } from '#src/tasks/__tests__/support/cases/task-cases.ts';
 import { WorkspaceCases } from '#src/tasks/__tests__/support/cases/workspaces/workspace-cases.ts';
@@ -42,6 +44,8 @@ TaskWorlds.behaves({
     DepartedLenderCases.define(world);
     LeaseCases.define(world);
     SweepCases.define(world);
+    RevokedRunCases.define(world);
+    RevokedRunSweepCases.define(world);
     BenchLimitCases.define(world);
     TaskCases.define(world);
     OwnershipCases.define(world);

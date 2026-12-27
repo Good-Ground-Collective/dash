@@ -8,11 +8,13 @@
     githubClassicTokenPageUrl,
   } from '#lib/api/github-guests/github-guest-contracts.ts';
   import { HttpGithubGuests } from '#lib/api/github-guests/github-guests.ts';
+  import { ConnectionStates } from '#lib/connections/connection-states.ts';
   import { GithubGuestExpiry } from '#lib/connections/github-guest-expiry.ts';
   import {
     GithubGuestFlow,
     type GithubGuestOutcome,
   } from '#lib/connections/github-guest-flow.ts';
+  import ConnectionPill from '#lib/connections-ui/ConnectionPill.svelte';
   import { GithubFeedView } from '#lib/github-feed/feed-view.ts';
   import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
@@ -91,16 +93,6 @@
 <section class="guests" aria-labelledby="github-guests-title">
   <header>
     <h3 id="github-guests-title">Guest access</h3>
-    {#if management.allowed}
-      <p class="muted">
-        For organizations you can’t install the app on. Add a classic personal
-        access token of yours, one per organization. Dash reads what you’re
-        involved in there (review requests, your pull requests, assigned issues
-        and their checks), the default-branch checks and workflow runs of the
-        repositories your watch rules cover, and posts the reviews you submit.
-        Dash keeps each token encrypted and never shows it again.
-      </p>
-    {/if}
   </header>
 
   {#if guests === null}
@@ -115,6 +107,13 @@
         })}
         {@const status = readStatus.get(guest.id)}
         <li>
+          <ConnectionPill
+            state={ConnectionStates.of({
+              expired: expiryWarning?.kind === 'expired',
+              error: status?.error,
+              stale: status?.stale,
+            })}
+          />
           <div class="who">
             <span class="name">{guest.organization}</span>
             <span class="detail">
@@ -227,22 +226,6 @@
           (opens GitHub)
         </span>
       </a>
-      <ul class="scopes" aria-label="Scopes the token needs">
-        <li>
-          <code>repo</code>: reads private repositories, their pull requests and
-          their checks, and the checks and workflow runs on the default branch
-          of each repository a watch rule covers.
-        </li>
-        <li>
-          <code>read:org</code>: reads team membership, for review requests made
-          to your teams.
-        </li>
-      </ul>
-      <p class="detail">
-        If the organization uses single sign-on, authorize the token for it on
-        GitHub after creating it. Without that, Watched checks shows a
-        repository as “Can’t read” instead of passing.
-      </p>
 
       <div class="auth-field">
         <label for="github-guest-organization">Organization</label>
@@ -254,12 +237,8 @@
           spellcheck="false"
           placeholder="acme-widgets"
           aria-invalid={inputRefused}
-          aria-describedby="github-guest-organization-hint"
           bind:value={organization}
         />
-        <span class="hint" id="github-guest-organization-hint">
-          The name in github.com/&lt;name&gt;.
-        </span>
       </div>
       <div class="auth-field">
         <label for="github-guest-token">Token</label>
@@ -271,13 +250,8 @@
           autocapitalize="none"
           spellcheck="false"
           aria-invalid={inputRefused}
-          aria-describedby="github-guest-token-hint"
           bind:value={token}
         />
-        <span class="hint" id="github-guest-token-hint">
-          A classic token with only the repo and read:org scopes, from an
-          account that is a member of the organization.
-        </span>
       </div>
       <div class="actions">
         <button class="auth-button" type="submit" disabled={busy || !mounted}>
@@ -329,10 +303,6 @@
     color: var(--ink-muted);
   }
 
-  header .muted {
-    margin-top: var(--space-1);
-  }
-
   .detail,
   .problem,
   .saved {
@@ -356,7 +326,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-3);
     padding: var(--density-row-block) var(--density-row-inline);
   }
@@ -367,7 +336,7 @@
 
   .who {
     display: grid;
-    flex: 1 1 12rem;
+    flex: 1 1 10rem;
     gap: 2px;
     min-width: 0;
   }
@@ -380,6 +349,11 @@
 
   .name {
     font-weight: var(--font-weight-medium);
+  }
+
+  li > button,
+  .confirm {
+    margin-left: auto;
   }
 
   .confirm {
@@ -404,24 +378,6 @@
 
   .region:empty {
     display: none;
-  }
-
-  .scopes {
-    display: grid;
-    gap: var(--space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--font-size-sm);
-  }
-
-  .scopes li {
-    display: block;
-    padding: 0;
-  }
-
-  .scopes li + li {
-    border-top: none;
   }
 
   .quiet-link {

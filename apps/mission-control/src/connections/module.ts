@@ -7,6 +7,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type { UnlinkedAccountRuns } from '#src/connections/contracts/account-unlink/unlinked-account-runs.ts';
+import { GithubLinkRoutes } from '#src/connections/exposures/github-link-routes/github-link-routes.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { GithubProjectFollowing } from '#src/connections/contracts/github-project-following.ts';
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
@@ -148,6 +150,11 @@ const connectionsModulePropsSchema = z.object({
     .describe(
       'Where the GitHub Projects followed on each connection are kept, and who is told when they change. Null leaves the Project follow routes off.',
     ),
+  unlinkedRuns: z
+    .custom<() => UnlinkedAccountRuns>()
+    .describe(
+      'What stops the runs of a person who unlinks their GitHub account. Asked for on use, because tasks are wired after this module.',
+    ),
   baseUrl: publicBaseUrlSchema,
   webOrigin: webOriginSchema,
   listeners: z
@@ -176,7 +183,8 @@ type ProviderRoutes = Pick<SettingsRoute, 'register'>;
  * Jira vault is given and a provider checks site credentials, the routes for a workspace's Jira
  * sites. When Project follows are given and a provider lists an account's Projects, the routes to
  * choose which of a connection's Projects Dash reads.
- * Provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
+ * With GitHub's connect flow, the route that unlinks a person's GitHub account.
+ * Otherwise provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
  */
 export class ConnectionsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -190,8 +198,6 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     const state: ConnectState = new SignedConnectState({
       secret: props.secret,
     });
-    const owned = new Map<string, OwnedConnections>();
-    const routes: ProviderRoutes[] = [];
     const offered = props.registry.offering(connectFlowCapability);
     const flows = new Map(
       offered.map(({ integration, implementation }) => [
@@ -213,27 +219,14 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     ];
 
     const access: ConnectionAccess = new WorkspaceConnectionAccess(props);
-
-    for (const { integration, implementation: flow } of offered) {
-      const connections = new OwnedConnections({
-        provider: integration.provider,
-        flow,
-        connections: props.connections,
-        linkedAccounts: props.linkedAccounts,
-        cipher,
-      });
-      owned.set(integration.provider, connections);
-      routes.push(
-        ...ConnectFlowRoutes.offered({
-          module: props,
-          flow,
-          owned: connections,
-          state,
-          dispatch,
-          access,
-        }),
-      );
-    }
+    const { owned, routes } = ConnectionsModule.providerRoutes({
+      module: props,
+      offered,
+      cipher,
+      state,
+      dispatch,
+      access,
+    });
 
     routes.push(
       ...SettingsRoutes.offered({ ...props, access }),
@@ -272,5 +265,48 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
         listeners: props.module.listeners,
       }),
     ];
+  }
+
+  /** Each offered provider's connections, and the routes that link and read them. */
+  private static providerRoutes(props: {
+    module: ConnectionsModuleProps;
+    offered: readonly {
+      integration: { provider: string };
+      implementation: ConnectFlow;
+    }[];
+    cipher: AesGcmTokenCipher;
+    state: ConnectState;
+    dispatch: DbosWebhookDispatch;
+    access: ConnectionAccess;
+  }) {
+    const { module, cipher, state, dispatch, access } = props;
+    const owned = new Map<string, OwnedConnections>();
+    const routes: ProviderRoutes[] = [];
+    for (const { integration, implementation: flow } of props.offered) {
+      const connections = new OwnedConnections({
+        provider: integration.provider,
+        flow,
+        connections: module.connections,
+        linkedAccounts: module.linkedAccounts,
+        cipher,
+      });
+      owned.set(integration.provider, connections);
+      routes.push(
+        ...GithubLinkRoutes.offered({
+          owned: connections,
+          runs: module.unlinkedRuns,
+          access,
+        }),
+        ...ConnectFlowRoutes.offered({
+          module,
+          flow,
+          owned: connections,
+          state,
+          dispatch,
+          access,
+        }),
+      );
+    }
+    return { owned, routes };
   }
 }

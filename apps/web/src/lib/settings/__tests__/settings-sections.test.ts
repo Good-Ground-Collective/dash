@@ -16,11 +16,8 @@ describe('settingsGroups', () => {
     ).toEqual([
       ['Account', ['Profile', 'Security']],
       ['Workspace', ['General', 'Members', 'Invites']],
-      [
-        'GitHub',
-        ['Connections', 'Watched checks', 'Review bots', 'Ticket links'],
-      ],
-      ['Jira', ['Sites']],
+      ['Integrations', ['GitHub', 'Jira']],
+      ['GitHub feed', ['Watched checks', 'Review bots', 'Ticket links']],
       ['Objectives', ['Status mapping']],
       [
         'Agents',
@@ -85,6 +82,9 @@ describe('SettingsSections', () => {
     ['/settings/workspace/new', 'General'],
     ['/settings/workspace/members', 'Members'],
     ['/settings/workspace/invites', 'Invites'],
+    ['/settings/integrations/github', 'GitHub'],
+    ['/settings/integrations/github/acme-labs', 'GitHub'],
+    ['/settings/integrations/jira', 'Jira'],
   ])('puts %s under %s', (pathname, label) => {
     expect(SettingsSections.current(pathname)?.label).toBe(label);
   });

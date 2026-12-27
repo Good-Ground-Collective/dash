@@ -121,3 +121,20 @@ test('fits a phone with 44 px targets', async () => {
     acme.getByRole('button', { name: /^Remove review bot/u }),
   );
 });
+
+test('with no GitHub connections, offers to connect GitHub', async () => {
+  await page.request.post(
+    `${missionControl}/integrations/github/__stub/feed?name=not-connected`,
+  );
+  await page.setViewportSize(phone);
+  await page.goto('/settings/review-bots');
+
+  const empty = page.getByRole('region', { name: 'Review bots', exact: true });
+  await expect(empty).toContainText('No GitHub connections');
+  const connect = empty.getByRole('link', { name: 'Connect GitHub' });
+  await expect(connect).toHaveAttribute(
+    'href',
+    '/settings/integrations/github',
+  );
+  await TapTargets.expectTallEnough(connect);
+});

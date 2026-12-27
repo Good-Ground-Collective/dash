@@ -129,6 +129,7 @@ const connections = new ConnectionsModule({
   secret: config.authSecret,
   ...vaults.forConnections(),
   ...new StoredFollows({ database }).listenedBy([objectives]),
+  unlinkedRuns: () => tasks.credentialRevocations,
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],
@@ -253,6 +254,7 @@ const agentProfiles = AgentProfilesModule.on({
   servicePrincipals,
   ciphers: new AgentSecretCiphers({ secrets: config }),
   minting: integrations.githubAppMinting,
+  revokedRuns: () => tasks.credentialRevocations,
 });
 
 const tasks = TasksModule.on({

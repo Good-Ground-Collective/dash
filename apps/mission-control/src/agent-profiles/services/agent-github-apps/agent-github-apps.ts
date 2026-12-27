@@ -12,6 +12,7 @@ import {
 } from '#src/agent-profiles/errors.ts';
 import type { AgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
 import type { HeldAgentGithubApp } from '#src/agent-profiles/services/agent-app-key-vault/held-agent-github-app.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 const verifiedAgentGithubAppsPropsSchema = z.object({
   vault: z.custom<AgentAppKeyVault>().nullable(),
@@ -25,7 +26,11 @@ export interface AgentGithubApps {
     agentProfileId: string;
     app: AgentGithubAppConnection;
   }): Promise<void>;
-  disconnect(props: { agentProfileId: string }): Promise<void>;
+  /** False when the profile had no App. `withdraw` is as for `AgentGithubAppRepository.remove`. */
+  disconnect(
+    props: { agentProfileId: string },
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean>;
   listFor(props: {
     agentProfileIds: readonly string[];
   }): Promise<Map<string, HeldAgentGithubApp>>;
@@ -57,8 +62,11 @@ export class VerifiedAgentGithubApps implements AgentGithubApps {
     });
   }
 
-  async disconnect(props: { agentProfileId: string }): Promise<void> {
-    await this.requireVault().discard(props);
+  async disconnect(
+    props: { agentProfileId: string },
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean> {
+    return this.requireVault().discard(props, withdraw);
   }
 
   async listFor(props: {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
+import type { UnlinkedAccountRuns } from '#src/connections/contracts/account-unlink/unlinked-account-runs.ts';
 import { ConnectionsModule } from '#src/connections/module.ts';
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
@@ -12,6 +13,7 @@ import type { MissionControlHttpSources } from '#src/platform/exposures/http/__t
 
 const connectedHttpModulesPropsSchema = z.object({
   sources: z.custom<MissionControlHttpSources>(),
+  unlinkedRuns: z.custom<() => UnlinkedAccountRuns>(),
 });
 
 /** The HTTP modules that read the trackers and code hosts, and the connections they read through. */
@@ -21,10 +23,11 @@ export class ConnectedHttpModules {
   readonly connections: ConnectionsModule;
 
   constructor(input: z.input<typeof connectedHttpModulesPropsSchema>) {
-    const { sources } = connectedHttpModulesPropsSchema.parse(input);
+    const { sources, unlinkedRuns } =
+      connectedHttpModulesPropsSchema.parse(input);
     this.githubFeed = this.feed(sources);
     this.objectives = ConnectedHttpModules.tracked(sources);
-    this.connections = this.connected(sources);
+    this.connections = this.connected(sources, unlinkedRuns);
   }
 
   private feed(sources: MissionControlHttpSources): GithubFeedModule {
@@ -48,8 +51,12 @@ export class ConnectedHttpModules {
     });
   }
 
-  private connected(sources: MissionControlHttpSources) {
+  private connected(
+    sources: MissionControlHttpSources,
+    unlinkedRuns: () => UnlinkedAccountRuns,
+  ) {
     return new ConnectionsModule({
+      unlinkedRuns,
       registry: sources.integrations.registry,
       identity: sources.auth.identity,
       workspaces: sources.workspaces.workspaces,

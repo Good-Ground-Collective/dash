@@ -128,6 +128,36 @@ describe('POST …/run-credentials fence', () => {
   });
 });
 
+describe('POST …/run-credentials of a revoked run', () => {
+  it('answers 409 CREDENTIALS_REVOKED, with no secrets, once the run’s credentials were revoked', async () => {
+    const run = await runs.claimed({ agent: false });
+    await harness.world.revokeRunsOf({
+      userId: harness.ownerUserId,
+      now: new Date(),
+    });
+
+    const answer = await runs.fetch(run);
+
+    expect(answer.statusCode).toBe(409);
+    expect(answer.body).toEqual({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'CREDENTIALS_REVOKED',
+      message: 'A credential this run draws on was revoked.',
+    });
+  });
+
+  it('answers 409 CREDENTIALS_REVOKED once the run’s token is no longer lent to its agent', async () => {
+    const run = await runs.claimed();
+    harness.world.lentStore.lent.takeBack(run.claudeTokenId ?? '');
+
+    const answer = await runs.fetch(run);
+
+    expect(answer.statusCode).toBe(409);
+    expect(answer.body).toMatchObject({ code: 'CREDENTIALS_REVOKED' });
+  });
+});
+
 describe('POST …/run-credentials refusals', () => {
   it('answers 409 AGENT_IDENTITY_BROKEN when GitHub refuses the App', async () => {
     const run = await runs.claimed();

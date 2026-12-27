@@ -130,6 +130,12 @@ export const taskSchema = z.object({
   startedAt: z.date().nullable(),
   endedAt: z.date().nullable(),
   cancelRequestedAt: z.date().nullable(),
+  credentialsRevokedAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When a credential the run draws on was taken away while a bench held it, until the task is queued or claimed again.',
+    ),
   interruptRequestedAt: z
     .date()
     .nullable()

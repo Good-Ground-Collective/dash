@@ -9,6 +9,7 @@ import type {
 } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import { SealedTokenError } from '#src/connections/errors.ts';
 import type { TokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 const sealedClaudeTokenVaultPropsSchema = z.object({
   tokens: z.custom<ClaudeTokenRepository>(),
@@ -42,8 +43,11 @@ export interface ClaudeTokenVault {
   open(props: { id: string }): Promise<string | null>;
   /** Whether a stored value still opens, for a choice that needs no token in the clear. */
   canOpen(stored: Pick<StoredClaudeToken, 'id' | 'sealedToken'>): boolean;
-  /** Removes the token and every loan of it. False for no such token. */
-  discard(key: ClaudeTokenKey): Promise<boolean>;
+  /** Removes the token and every loan of it, as `ClaudeTokenRepository.remove` does. False for no such token. */
+  discard(
+    key: ClaudeTokenKey,
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean>;
 }
 
 /** Claude tokens sealed with the Claude token secret, each bound to its own id so a sealed value can't be moved to another. */
@@ -114,8 +118,11 @@ export class SealedClaudeTokenVault implements ClaudeTokenVault {
     return this.unsealed(stored) !== null;
   }
 
-  async discard(key: ClaudeTokenKey): Promise<boolean> {
-    return this.tokens.remove(key);
+  async discard(
+    key: ClaudeTokenKey,
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean> {
+    return this.tokens.remove(key, withdraw);
   }
 
   private unsealed(

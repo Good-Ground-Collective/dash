@@ -223,6 +223,19 @@ export class InMemoryLinkedAccountRepository implements LinkedAccountRepository 
   async save(linked: StoredLinkedAccount): Promise<void> {
     this.rows.set(`${linked.userId}:${linked.account.provider}`, linked);
   }
+
+  async refresh(linked: StoredLinkedAccount, spent: string): Promise<boolean> {
+    const key = `${linked.userId}:${linked.account.provider}`;
+    if (this.rows.get(key)?.sealedRefreshToken !== spent) {
+      return false;
+    }
+    this.rows.set(key, linked);
+    return true;
+  }
+
+  async remove(key: { userId: string; provider: string }): Promise<boolean> {
+    return this.rows.delete(`${key.userId}:${key.provider}`);
+  }
 }
 
 export interface StoredDelivery extends WebhookDelivery {

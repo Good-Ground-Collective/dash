@@ -9,7 +9,7 @@ export class GuestsSettingsPage {
   constructor(private readonly props: { page: Page; missionControl: string }) {}
 
   async open(): Promise<void> {
-    await this.props.page.goto('/settings/github');
+    await this.props.page.goto('/settings/integrations/github');
     await expect(this.section()).toBeVisible();
     await expect(this.addButton()).toBeEnabled();
   }

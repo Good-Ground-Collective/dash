@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoGithubConnections from '#lib/connections-ui/empty/NoGithubConnections.svelte';
   import type { TicketLinksClient } from '#lib/api/ticket-links/ticket-links.ts';
   import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
   import TicketLinksConnection from '#lib/ticket-links-ui/TicketLinksConnection.svelte';
@@ -48,11 +49,7 @@
   </section>
 {:else if github.feed.connections.length === 0}
   <section class="panel" aria-label="Ticket links">
-    <p class="muted">
-      {management.allowed
-        ? 'You have no GitHub connections yet. Connect one under Connections, then add its ticket links here.'
-        : 'No GitHub connections'}
-    </p>
+    <NoGithubConnections />
   </section>
 {:else}
   {#each github.feed.connections as connection (connection.id)}

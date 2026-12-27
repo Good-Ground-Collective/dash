@@ -7,6 +7,7 @@ import type {
 import type { HeldAgentGithubApp } from '#src/agent-profiles/services/agent-app-key-vault/held-agent-github-app.ts';
 import { SealedTokenError } from '#src/connections/errors.ts';
 import type { TokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 const sealedAgentAppKeyVaultPropsSchema = z.object({
   keys: z.custom<AgentGithubAppRepository>(),
@@ -33,8 +34,11 @@ export interface AgentAppKeyVault {
   }): Promise<Map<string, HeldAgentGithubApp>>;
   /** The key, or null when there is none or it no longer opens, as after the app key secret changed: someone who manages connections adds it again. */
   open(props: { agentProfileId: string }): Promise<string | null>;
-  /** False when the profile had no App. */
-  discard(props: { agentProfileId: string }): Promise<boolean>;
+  /** False when the profile had no App. `withdraw` is as for `AgentGithubAppRepository.remove`. */
+  discard(
+    props: { agentProfileId: string },
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean>;
 }
 
 /** App keys sealed with the app key secret, bound to their profile so a sealed value can't be moved to another. */
@@ -104,8 +108,11 @@ export class SealedAgentAppKeyVault implements AgentAppKeyVault {
     }
   }
 
-  async discard(props: { agentProfileId: string }): Promise<boolean> {
-    return this.keys.remove(props);
+  async discard(
+    props: { agentProfileId: string },
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean> {
+    return this.keys.remove(props, withdraw);
   }
 
   private static held(app: AgentGithubApp): HeldAgentGithubApp {

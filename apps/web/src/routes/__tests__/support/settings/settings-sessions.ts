@@ -24,7 +24,7 @@ export class SettingsSessions {
         : route.continue(),
     );
     const opened = await context.newPage();
-    await opened.goto('/settings/github');
+    await opened.goto('/settings/integrations/github');
     return opened;
   }
 

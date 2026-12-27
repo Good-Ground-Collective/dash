@@ -7,7 +7,10 @@ import type { SweptPage } from './swept-page.ts';
 const settingsContent = new Map<string, (section: Locator) => Locator>([
   ['/settings/profile', (section) => section.getByText('ada@example.com')],
   ['/settings/security', (section) => section.getByText('Spare phone')],
-  ['/settings/github', (section) => section.getByText('night-shift').first()],
+  [
+    '/settings/integrations/github',
+    (section) => section.getByText('night-shift').first(),
+  ],
   [
     '/settings/watched-checks',
     (section) => section.getByRole('row', { name: /acme-labs\/web/u }),
@@ -21,7 +24,7 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
     (section) => section.getByText('PLATFORM_').first(),
   ],
   [
-    '/settings/jira',
+    '/settings/integrations/jira',
     (section) =>
       section.getByText('acme-synthetic-engineering-platform').first(),
   ],

@@ -9,8 +9,6 @@ import {
 export interface OwnedConnectionRow extends ConnectionStatus {
   /** The installation's settings on GitHub, once the account list has loaded. */
   manageUrl: string | null;
-  /** What a personal account's initiatives need, or null for an organisation. */
-  note: string | null;
   /** A personal account, whose Projects are read with a token of its owner's instead of through the app. */
   personal: boolean;
 }
@@ -18,7 +16,10 @@ export interface OwnedConnectionRow extends ConnectionStatus {
 export const personalAccountNote =
   'GitHub doesn’t let apps read a personal account’s Projects, so its initiatives need a Projects token of yours.';
 
-/** Settings › Connections: the owned installs Dash reads, with how fresh each read is and where to manage it. */
+/**
+ * Settings › Integrations › GitHub: the owned installs Dash reads, with how fresh each read is
+ * and where to manage it.
+ */
 export class OwnedConnectionRows {
   /** Joins the feed's connections to the account list by login, which is how GitHub names both. The list only supplies settings URLs. */
   static rows(props: {
@@ -41,7 +42,6 @@ export class OwnedConnectionRows {
         return {
           ...GithubFeedView.statusOf(connection),
           manageUrl: manage.get(login) ?? null,
-          note: personal ? personalAccountNote : null,
           personal,
         };
       });

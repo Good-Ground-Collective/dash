@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { CredentialsRevokedError } from '#src/agent-profiles/errors.ts';
 import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub-github-app-minting.ts';
@@ -231,5 +232,16 @@ describe('StoredAgentRunCredentialIssuer with an unavailable Claude token', () =
       id: props.claudeTokenId,
     });
     expect(token?.brokenAt).not.toBeNull();
+  });
+});
+
+describe('StoredAgentRunCredentialIssuer with a token taken back', () => {
+  it('refuses a run whose token its starter no longer lends the agent', async () => {
+    const run = await world.claimedRun({});
+    const claudeTokenId = await world.claudeTokens.hold();
+
+    await expect(world.issuer.issue({ ...run, claudeTokenId })).rejects.toThrow(
+      CredentialsRevokedError,
+    );
   });
 });

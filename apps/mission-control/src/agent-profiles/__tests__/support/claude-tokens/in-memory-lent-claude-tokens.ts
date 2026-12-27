@@ -39,6 +39,14 @@ export class InMemoryLentClaudeTokens implements LentClaudeTokenRepository {
     this.loans.push(loan);
   }
 
+  takeBack(claudeTokenId: string): void {
+    this.loans.splice(
+      0,
+      this.loans.length,
+      ...this.loans.filter((loan) => loan.claudeTokenId !== claudeTokenId),
+    );
+  }
+
   async holdLentTo(props: {
     agentProfileId: string;
     lenderUserId: string;

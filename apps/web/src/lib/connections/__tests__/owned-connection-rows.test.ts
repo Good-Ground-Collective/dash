@@ -76,8 +76,8 @@ describe('OwnedConnectionRows.rows', () => {
   });
 });
 
-describe('OwnedConnectionRows.rows notes', () => {
-  it('notes that a personal account’s Projects need a Projects token, and marks the row personal', () => {
+describe('OwnedConnectionRows.rows personal accounts', () => {
+  it('marks a personal account’s row personal', () => {
     const rows = OwnedConnectionRows.rows({
       connections: [
         SampleFeed.connection({ id: 'a', accountLogin: 'acme-labs' }),
@@ -90,19 +90,15 @@ describe('OwnedConnectionRows.rows notes', () => {
       accounts: [Sample.installed('acme-labs'), Sample.installed('ada')],
     });
 
-    expect(rows.map((row) => [row.login, row.note, row.personal])).toEqual([
-      ['acme-labs', null, false],
-      [
-        'Ada',
-        'GitHub doesn’t let apps read a personal account’s Projects, so its initiatives need a Projects token of yours.',
-        true,
-      ],
+    expect(rows.map((row) => [row.login, row.personal])).toEqual([
+      ['acme-labs', false],
+      ['Ada', true],
     ]);
   });
 });
 
 describe('OwnedConnectionRows.rows without an account list', () => {
-  it('still notes a personal account while the list is loading or unavailable', () => {
+  it('still marks a personal account while the list is loading or unavailable', () => {
     const rows = OwnedConnectionRows.rows({
       connections: [
         SampleFeed.connection({ id: 'a', accountLogin: 'acme-labs' }),
@@ -115,10 +111,12 @@ describe('OwnedConnectionRows.rows without an account list', () => {
       accounts: [],
     });
 
-    expect(rows.map((row) => [row.login, row.note, row.manageUrl])).toEqual([
-      ['acme-labs', null, null],
-      ['ada', expect.stringContaining('personal account’s Projects'), null],
-    ]);
+    expect(rows.map((row) => [row.login, row.personal, row.manageUrl])).toEqual(
+      [
+        ['acme-labs', false, null],
+        ['ada', true, null],
+      ],
+    );
   });
 });
 

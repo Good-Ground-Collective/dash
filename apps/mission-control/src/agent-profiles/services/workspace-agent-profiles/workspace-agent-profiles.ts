@@ -3,6 +3,10 @@ import { z } from 'zod';
 import type { AgentGithubAppConnection } from '#src/agent-profiles/contracts/agent-github-app.ts';
 import type { AgentProfileBenchAssignment } from '#src/agent-profiles/contracts/agent-profile-benches.ts';
 import type {
+  AnnounceRevocation,
+  RevokedCredentialRuns,
+} from '#src/agent-profiles/contracts/revoked-credential-runs.ts';
+import type {
   AgentProfileChanges,
   NewAgentProfile,
 } from '#src/agent-profiles/contracts/agent-profiles.ts';
@@ -29,6 +33,8 @@ const storedWorkspaceAgentProfilesPropsSchema = z.object({
   assignments: z.custom<AgentProfileBenchRepository>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   updates: z.custom<AgentProfileUpdates>(),
+  revokedRuns:
+    z.custom<() => Pick<RevokedCredentialRuns, 'revokeAgentGithub'>>(),
   githubApps: z.custom<AgentGithubApps>(),
 });
 
@@ -58,6 +64,7 @@ export interface WorkspaceAgentProfiles {
   connectGithubApp(
     props: AgentProfileKey & { app: AgentGithubAppConnection },
   ): Promise<WorkspaceAgentProfile>;
+  /** Also stops the agent's held runs, when there was an App to disconnect. */
   disconnectGithubApp(key: AgentProfileKey): Promise<WorkspaceAgentProfile>;
 }
 
@@ -70,6 +77,10 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
   >;
   private readonly updates: AgentProfileUpdates;
   private readonly githubApps: AgentGithubApps;
+  private readonly revokedRuns: () => Pick<
+    RevokedCredentialRuns,
+    'revokeAgentGithub'
+  >;
 
   constructor(props: z.input<typeof storedWorkspaceAgentProfilesPropsSchema>) {
     const parsed = storedWorkspaceAgentProfilesPropsSchema.parse(props);
@@ -78,6 +89,7 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
     this.principals = parsed.principals;
     this.updates = parsed.updates;
     this.githubApps = parsed.githubApps;
+    this.revokedRuns = parsed.revokedRuns;
   }
 
   async list(props: {
@@ -165,8 +177,37 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
     key: AgentProfileKey,
   ): Promise<WorkspaceAgentProfile> {
     const profile = await this.require(key);
-    await this.githubApps.disconnect({ agentProfileId: profile.id });
+    await this.disconnectAndStopRuns({ agentProfileId: profile.id });
     return this.announced(await this.withDetails(profile));
+  }
+
+  /**
+   * Marks the agent's runs with the removal, and again once it is committed, since a claim takes no
+   * lock on the App and may have read it meanwhile.
+   */
+  private async disconnectAndStopRuns(props: {
+    agentProfileId: string;
+  }): Promise<void> {
+    let announceMarked: AnnounceRevocation = async () => {};
+    const removed = await this.githubApps.disconnect(
+      props,
+      async (transaction) => {
+        announceMarked = await this.revokedRuns().revokeAgentGithub({
+          ...props,
+          transaction,
+        });
+      },
+    );
+    if (!removed) {
+      return;
+    }
+
+    const announceLate = await this.revokedRuns().revokeAgentGithub({
+      ...props,
+      claimedBy: new Date(),
+    });
+    await announceMarked();
+    await announceLate();
   }
 
   private async require(key: AgentProfileKey): Promise<AgentProfile> {

@@ -20,6 +20,7 @@ import {
   openTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
+import { RevocationWrites } from '#src/tasks/repositories/run-endings/revocation-writes.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleMissionRunControlRepositoryPropsSchema = z.object({
@@ -37,6 +38,8 @@ export interface MissionControlProps {
   workspaceId: string;
   taskId: string;
   now: Date;
+  /** As `TaskCancelProps.revoked`, for a stop. */
+  revoked?: boolean;
 }
 
 /**
@@ -186,6 +189,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         stopRequestedAt: sql`coalesce(${taskTable.stopRequestedAt}, ${now})`,
         pauseRequestedAt: null,
         resumeRequestedAt: null,
+        ...RevocationWrites.asked(props),
       },
       DrizzleMissionRunControlRepository.inWorkspace(props),
     );

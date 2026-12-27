@@ -234,7 +234,7 @@ describe('SourcedNeedsYouDiagnosticsReport retired kinds', () => {
       ['review_requests', 4, '/github'],
       ['failing_checks', 2, '/github'],
       ['lost_agents', 1, '/agents'],
-      ['jira_due', 0, '/settings/jira'],
+      ['jira_due', 0, '/settings/integrations/jira'],
       ['orphaned_objectives', 1, '/objectives'],
     ]);
     expect(report.retired.every(({ reason }) => reason.length > 0)).toBe(true);

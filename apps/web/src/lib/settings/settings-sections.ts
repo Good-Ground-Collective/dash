@@ -29,10 +29,10 @@ export const serviceAccountsSection: SettingsSection = {
   href: '/settings/service-accounts',
 };
 
-/** Connections, where GitHub's round trip from "Add another account" comes back to. */
-export const githubConnectionsSection: SettingsSection = {
-  label: 'Connections',
-  href: '/settings/github',
+/** GitHub's integration page, where its round trip from "Add another account" comes back to. */
+export const githubIntegrationSection: SettingsSection = {
+  label: 'GitHub',
+  href: '/settings/integrations/github',
 };
 
 export const settingsGroups: NonEmpty<SettingsGroup> = [
@@ -56,17 +56,19 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     ],
   },
   {
-    label: 'GitHub',
+    label: 'Integrations',
     sections: [
-      githubConnectionsSection,
+      githubIntegrationSection,
+      { label: 'Jira', href: '/settings/integrations/jira' },
+    ],
+  },
+  {
+    label: 'GitHub feed',
+    sections: [
       { label: 'Watched checks', href: '/settings/watched-checks' },
       { label: 'Review bots', href: '/settings/review-bots' },
       { label: 'Ticket links', href: '/settings/ticket-links' },
     ],
-  },
-  {
-    label: 'Jira',
-    sections: [{ label: 'Sites', href: '/settings/jira' }],
   },
   {
     label: 'Objectives',

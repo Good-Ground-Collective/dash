@@ -6,15 +6,17 @@
   import { HttpGithubAccounts } from '#lib/api/github-accounts.ts';
   import { HttpProjectsTokens } from '#lib/api/projects-tokens/projects-tokens.ts';
   import { connectGithubPath } from '#lib/auth/onboarding-route.ts';
+  import { ConnectionStates } from '#lib/connections/connection-states.ts';
   import type { ConnectResult } from '#lib/connections/connect-results.ts';
   import { ConnectGithubFlow } from '#lib/connections/connect-github-flow.ts';
   import { OwnedConnectionRows } from '#lib/connections/owned-connection-rows.ts';
+  import ConnectionPill from '#lib/connections-ui/ConnectionPill.svelte';
   import GithubGuestsSection from '#lib/connections-ui/GithubGuestsSection.svelte';
   import ConnectResultBanner from '#lib/connections-ui/ConnectResultBanner.svelte';
   import ProjectsTokenSection from '#lib/connections-ui/ProjectsTokenSection.svelte';
   import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
   import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
-  import { githubConnectionsSection } from '#lib/settings/settings-sections.ts';
+  import { githubIntegrationSection } from '#lib/settings/settings-sections.ts';
   import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
   let { github }: { github: GithubFeedState | null } = $props();
@@ -47,7 +49,7 @@
     });
     const flow = new ConnectGithubFlow({
       accounts: HttpGithubAccounts.inBrowser({ baseUrl: API_BASE_URL }),
-      returnTo: githubConnectionsSection.href,
+      returnTo: githubIntegrationSection.href,
     });
     void flow.load().then((loaded) => {
       unlinked = loaded.state === 'authorize';
@@ -61,11 +63,7 @@
 
 <section class="panel" aria-labelledby="connections-title">
   <header>
-    <h2 id="connections-title">Connections</h2>
-    <p class="muted">
-      GitHub accounts Dash reads through the app you installed. Dash also posts
-      the reviews you submit through it.
-    </p>
+    <h2 id="connections-title">Accounts</h2>
   </header>
 
   <ConnectResultBanner {result} />
@@ -80,14 +78,12 @@
     <ul class="list" aria-label="GitHub installs">
       {#each rows as row (row.id)}
         <li>
+          <ConnectionPill state={ConnectionStates.of(row)} />
           <div class="who">
             <span class="login">{row.login}</span>
             <span class="detail" class:stale={row.stale}>{row.synced}</span>
             {#if row.error !== null}
               <span class="error">{row.error}</span>
-            {/if}
-            {#if row.note !== null && management.allowed}
-              <span class="note">{row.note}</span>
             {/if}
           </div>
           {#if row.manageUrl !== null && management.allowed}
@@ -154,10 +150,6 @@
     color: var(--ink-muted);
   }
 
-  header .muted {
-    margin-top: var(--space-1);
-  }
-
   .list {
     margin: 0;
     padding: 0;
@@ -170,7 +162,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-3);
     padding: var(--density-row-block) var(--density-row-inline);
   }
@@ -181,7 +172,7 @@
 
   .who {
     display: grid;
-    flex: 1 1 12rem;
+    flex: 1 1 10rem;
     gap: 2px;
     min-width: 0;
   }
@@ -192,13 +183,11 @@
   }
 
   .detail,
-  .error,
-  .note {
+  .error {
     font-size: var(--font-size-sm);
   }
 
-  .detail,
-  .note {
+  .detail {
     color: var(--ink-muted);
   }
 
@@ -224,6 +213,7 @@
   .quiet-link {
     display: inline-flex;
     align-items: center;
+    margin-left: auto;
     min-height: var(--touch-target);
     color: var(--ink-muted);
     font-size: var(--font-size-sm);

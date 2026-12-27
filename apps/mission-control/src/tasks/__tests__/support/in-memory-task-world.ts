@@ -33,6 +33,7 @@ import { InMemoryTaskImages } from '#src/tasks/__tests__/support/images/in-memor
 import type { TaskImage } from '#src/tasks/images/contracts/task-image.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import { InMemorySessionStarters } from '#src/tasks/__tests__/support/services/in-memory-session-starters.ts';
+import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import { ThreadStarterKeptError } from '#src/tasks/__tests__/support/people/thread-starter-kept-error.ts';
 
@@ -68,6 +69,8 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly benchSettings: InMemoryTaskBenchSettings;
   readonly benchSlots: InMemoryBenchSlots;
   readonly claudeTokens: TaskClaudeTokens;
+  /** Where `claudeTokens` keeps the loans, for a test that takes one back. */
+  readonly lentStore: InMemoryLentClaudeTokenStore;
 
   readonly workspaces: InMemoryWorkspaces;
   private readonly threadRows = new Map<string, ResearchThread>();
@@ -91,8 +94,11 @@ export class InMemoryTaskWorld implements TaskWorld {
     this.people = parsed.people;
     const benchWorkspaceOf = (benchId: string) =>
       this.benchWorkspaceOf(benchId);
+    this.lentStore = new InMemoryLentClaudeTokenStore({
+      workspaces: this.workspaces,
+    });
     this.claudeTokens = new TaskClaudeTokens({
-      store: new InMemoryLentClaudeTokenStore({ workspaces: this.workspaces }),
+      store: this.lentStore,
     });
     this.threads = new InMemoryResearchThreads({
       stored: this.threadRows,
@@ -169,6 +175,18 @@ export class InMemoryTaskWorld implements TaskWorld {
 
   async benchSettingsSavedBy(benchId: string): Promise<string | null> {
     return this.benchSettingRows.get(benchId)?.updatedBy ?? null;
+  }
+
+  async revokeRunsOf(props: { userId: string; now: Date }): Promise<void> {
+    for (const task of this.taskRows.values()) {
+      if (
+        task.ownerUserId === props.userId &&
+        task.agentId === null &&
+        TaskLeases.isHeld(task)
+      ) {
+        task.credentialsRevokedAt ??= props.now;
+      }
+    }
   }
 
   async removeBench(benchId: string): Promise<void> {

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { settingsSections } from './support/settings/settings-section-links.ts';
 import { PhoneLayout } from './support/shell/phone-layout.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
 
@@ -78,32 +79,6 @@ test('the keyboard reaches settings from the menu', async () => {
   await expect(page).toHaveURL('/settings/profile');
 });
 
-const settingsSections = [
-  { href: '/settings/profile', label: 'Profile' },
-  { href: '/settings/security', label: 'Security' },
-  { href: '/settings/workspace', label: 'General' },
-  { href: '/settings/workspace/members', label: 'Members' },
-  { href: '/settings/workspace/invites', label: 'Invites' },
-  { href: '/settings/github', label: 'Connections' },
-  { href: '/settings/watched-checks', label: 'Watched checks' },
-  { href: '/settings/review-bots', label: 'Review bots' },
-  { href: '/settings/ticket-links', label: 'Ticket links' },
-  { href: '/settings/jira', label: 'Sites' },
-  { href: '/settings/status-mapping', label: 'Status mapping' },
-  { href: '/settings/agents', label: 'Agents' },
-  { href: '/settings/service-accounts', label: 'Service accounts' },
-  { href: '/settings/benches', label: 'Benches' },
-  { href: '/settings/tasks', label: 'Tasks' },
-  { href: '/settings/summaries', label: 'Session summaries' },
-  { href: '/settings/claude-tokens', label: 'Claude tokens' },
-  { href: '/settings/filtered-mentions', label: 'Filtered mentions' },
-  {
-    href: '/settings/needs-you-diagnostics',
-    label: 'Needs you diagnostics',
-  },
-  { href: '/settings/briefings', label: 'Spend' },
-] as const;
-
 test('the settings sidebar groups the sections and marks the current one', async () => {
   await page.goto('/settings');
   await expect(page).toHaveURL('/settings/profile');
@@ -111,8 +86,8 @@ test('the settings sidebar groups the sections and marks the current one', async
   for (const group of [
     'Account',
     'Workspace',
-    'GitHub',
-    'Jira',
+    'Integrations',
+    'GitHub feed',
     'Objectives',
     'Agents',
     'Mentions',
@@ -160,6 +135,36 @@ test.describe('retired settings URLs', () => {
           .getByRole('navigation', { name: 'Settings sections' })
           .locator('[aria-current="page"]'),
       ).toHaveAttribute('href', path ?? '');
+    });
+  }
+
+  const movedPages = [
+    {
+      from: '/settings/github?connect=error&provider=github&reason=denied',
+      to: '/settings/integrations/github?connect=error&provider=github&reason=denied',
+      page: '/settings/integrations/github',
+    },
+    {
+      from: '/settings/jira',
+      to: '/settings/integrations/jira',
+      page: '/settings/integrations/jira',
+    },
+  ] as const;
+
+  for (const moved of movedPages) {
+    test(`${moved.from} redirects to ${moved.to}`, async () => {
+      const response = await page.request.get(moved.from, { maxRedirects: 0 });
+      expect(response.status()).toBe(308);
+      expect(response.headers()['location']).toBe(moved.to);
+
+      await page.goto(moved.from);
+
+      await expect(page).toHaveURL(moved.page);
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Settings sections' })
+          .locator('[aria-current="page"]'),
+      ).toHaveAttribute('href', moved.page);
     });
   }
 });

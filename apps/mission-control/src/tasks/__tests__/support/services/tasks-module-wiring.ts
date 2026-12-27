@@ -9,6 +9,7 @@ import type { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/ima
 import { InMemoryChatServices } from '#src/tasks/__tests__/support/chat/in-memory-chat-services.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import { RecordedRevokedRuns } from '#src/agent-profiles/__tests__/support/revocation/recorded-revoked-runs.ts';
 import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
@@ -21,7 +22,6 @@ import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { OwnedTaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
-import { LinkedPersonalRunCredentialIssuer } from '#src/tasks/services/personal-run-credential-issuer/personal-run-credential-issuer.ts';
 import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -86,6 +86,7 @@ export class TasksModuleWiring {
       images: props.images.owned,
       benchImages: props.images.bench,
       imageRemoval: props.images.removal,
+      credentialRevocations: new RecordedRevokedRuns(),
     });
   }
 
@@ -98,13 +99,11 @@ export class TasksModuleWiring {
       claudeTokens,
       workspaces: props.accounts.workspaces,
     });
-    return new FencedRunCredentialRelease({
+    return FencedRunCredentialRelease.on({
       tasks,
-      issuer: agentRuns.issuer,
-      personalIssuer: new LinkedPersonalRunCredentialIssuer({
-        claudeTokens: agentRuns.runClaudeTokens(),
-        ownedGithub: () => undefined,
-      }),
+      runCredentialIssuer: agentRuns.issuer,
+      runClaudeTokens: agentRuns.runClaudeTokens(),
+      ownedGithub: () => undefined,
       principals: props.accounts.repository,
     });
   }

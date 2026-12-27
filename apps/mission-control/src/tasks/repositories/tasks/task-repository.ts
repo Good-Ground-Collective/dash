@@ -42,6 +42,7 @@ import {
   DrizzleTaskLimitRepository,
   type TaskLimitRepository,
 } from '#src/tasks/repositories/tasks/task-limit-repository.ts';
+import { RevocationWrites } from '#src/tasks/repositories/run-endings/revocation-writes.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import {
   DrizzleTaskInsertionRepository,
@@ -79,7 +80,7 @@ export interface TaskRepository
   latestDone(threadId: string): Promise<Task | null>;
   /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. A `resumable` chat is not held. */
   held(benchId: string): Promise<Task[]>;
-  /** Notes that the held task was asked to stop, or returns `null` when it is not the workspace's or not held. Asking again keeps the first time. */
+  /** Notes that the held task was asked to stop (marking it revoked too when `revoked`), or returns `null` when it is not the workspace's or not held. Asking again keeps the first time. */
   requestCancel(props: TaskCancelProps): Promise<Task | null>;
   /** Cancels the task that no bench holds, or returns `null` when it is not the workspace's or not `queued` or `resumable`. */
   cancelQueued(props: TaskCancelProps): Promise<Task | null>;
@@ -87,7 +88,15 @@ export interface TaskRepository
   orphaned(): Promise<Task[]>;
   /** The `queued` tasks that have a bench, oldest `queuedAt` first. */
   queuedWithBench(): Promise<Task[]>;
-  /** Ends an unfinished task as `failed` or `cancelled` for `reason` and drops its claim, so a late report from the bench finds the lease lost. Returns `null` and changes nothing when the task already ended, or when the lease fence in `props` no longer holds because the bench renewed since the sweep read it. */
+  /**
+   * Ends an unfinished task as `failed` or `cancelled` for `reason` and drops its claim, so a late
+   * report from the bench finds the lease lost. A held task whose credentials were revoked ends for
+   * that instead, unless its bench is gone: `cancelled` when asked to cancel, else `failed` as
+   * `credentials_revoked`. A held chat so marked is never ended here but released by
+   * `releaseLapsed`. Returns `null` and changes nothing for it, when the task already ended, or
+   * when the lease fence in `props` no longer holds because the bench renewed since the sweep read
+   * it.
+   */
   failBySweep(props: TaskSweepFailureProps): Promise<Task | null>;
 }
 
@@ -233,6 +242,7 @@ export class DrizzleTaskRepository implements TaskRepository {
       .update(taskTable)
       .set({
         cancelRequestedAt: sql`coalesce(${taskTable.cancelRequestedAt}, ${props.now.toISOString()}::timestamptz)`,
+        ...RevocationWrites.asked(props),
       })
       .where(
         and(
@@ -248,7 +258,11 @@ export class DrizzleTaskRepository implements TaskRepository {
   async cancelQueued(props: TaskCancelProps): Promise<Task | null> {
     const [row] = await this.database.orm
       .update(taskTable)
-      .set({ state: 'cancelled', endedAt: props.now })
+      .set({
+        state: 'cancelled',
+        endedAt: props.now,
+        ...RevocationWrites.cancelled(props),
+      })
       .where(
         and(
           eq(taskTable.id, props.taskId),
@@ -301,11 +315,11 @@ export class DrizzleTaskRepository implements TaskRepository {
   }
 
   async failBySweep(props: TaskSweepFailureProps): Promise<Task | null> {
+    const swept = RevocationWrites.swept(props);
     const [row] = await this.database.orm
       .update(taskTable)
       .set({
-        state: props.state,
-        failureReason: props.reason,
+        ...swept.set,
         endedAt: props.now,
         claimId: null,
         leaseExpiresAt: null,
@@ -315,6 +329,7 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.id, props.taskId),
           inArray(taskTable.state, openTaskStates),
+          swept.fence,
           props.onlyIfState === undefined
             ? undefined
             : eq(taskTable.state, props.onlyIfState),

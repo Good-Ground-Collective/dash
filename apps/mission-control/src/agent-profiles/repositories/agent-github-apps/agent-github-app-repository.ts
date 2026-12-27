@@ -2,7 +2,10 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { agentGithubAppTable } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-apps-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleAgentGithubAppRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -37,8 +40,11 @@ export interface AgentGithubAppRepository {
     updatedAt: Date;
     reason: string;
   }): Promise<void>;
-  /** False when the profile had no App. */
-  remove(props: { agentProfileId: string }): Promise<boolean>;
+  /** False when the profile had no App. `withdraw` runs after removing one, in the same transaction. */
+  remove(
+    props: { agentProfileId: string },
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean>;
 }
 
 export class DrizzleAgentGithubAppRepository implements AgentGithubAppRepository {
@@ -107,11 +113,20 @@ export class DrizzleAgentGithubAppRepository implements AgentGithubAppRepository
       );
   }
 
-  async remove(props: { agentProfileId: string }): Promise<boolean> {
-    const removed = await this.database.orm
-      .delete(agentGithubAppTable)
-      .where(eq(agentGithubAppTable.agentProfileId, props.agentProfileId))
-      .returning({ agentProfileId: agentGithubAppTable.agentProfileId });
-    return removed.length > 0;
+  async remove(
+    props: { agentProfileId: string },
+    withdraw?: (transaction: Transaction) => Promise<void>,
+  ): Promise<boolean> {
+    return this.database.orm.transaction(async (transaction) => {
+      const removed = await transaction
+        .delete(agentGithubAppTable)
+        .where(eq(agentGithubAppTable.agentProfileId, props.agentProfileId))
+        .returning({ agentProfileId: agentGithubAppTable.agentProfileId });
+      if (removed.length === 0) {
+        return false;
+      }
+      await withdraw?.(transaction);
+      return true;
+    });
   }
 }

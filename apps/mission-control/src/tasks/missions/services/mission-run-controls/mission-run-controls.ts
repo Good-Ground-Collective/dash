@@ -62,8 +62,11 @@ export interface MissionRunControls extends MissionTaskStops {
   resume(request: MemberMissionTaskRequest): Promise<void>;
   /** Cancels a mission no bench holds, and asks the bench of a held one to stop it. */
   stop(request: MissionTaskRequest): Promise<void>;
-  /** Stops that very mission task, as `stop` does. `null` when it had ended. */
-  stopOpenMission(mission: Task): Promise<StoppedMissionTask | null>;
+  /** Stops that very mission task, as `stop` does, recording `credentials_revoked` when `revoked`. `null` when it had ended. */
+  stopOpenMission(
+    mission: Task,
+    options?: { revoked: boolean },
+  ): Promise<StoppedMissionTask | null>;
 }
 
 export class StoredMissionRunControls implements MissionRunControls {
@@ -153,12 +156,16 @@ export class StoredMissionRunControls implements MissionRunControls {
    * Records the request first, then cancels the mission if no bench holds it, so one claimed in
    * between is still told to stop. `null` when the mission ended meanwhile.
    */
-  async stopOpenMission(before: Task): Promise<StoppedMissionTask | null> {
+  async stopOpenMission(
+    before: Task,
+    options?: { revoked: boolean },
+  ): Promise<StoppedMissionTask | null> {
     const now = new Date();
     const requested = await this.props.controls.requestStop({
       workspaceId: before.workspaceId,
       taskId: before.id,
       now,
+      ...options,
     });
     if (requested === null || requested.stopRequestedAt === null) {
       return null;
@@ -168,6 +175,7 @@ export class StoredMissionRunControls implements MissionRunControls {
       workspaceId: before.workspaceId,
       taskId: before.id,
       now,
+      ...options,
     });
     await this.announceChange({ before, after: cancelled ?? requested, now });
     return { taskId: before.id, requestedAt: requested.stopRequestedAt };

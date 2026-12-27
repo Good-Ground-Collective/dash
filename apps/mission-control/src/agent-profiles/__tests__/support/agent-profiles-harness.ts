@@ -11,6 +11,7 @@ import { InMemoryAgentProfileBenches } from '#src/agent-profiles/__tests__/suppo
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
 import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub-github-app-minting.ts';
 import { agentProfileViewSchema } from '#src/agent-profiles/contracts/agent-profiles.ts';
+import { RecordedRevokedRuns } from '#src/agent-profiles/__tests__/support/revocation/recorded-revoked-runs.ts';
 import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import type { AgentInstallationTokens } from '#src/agent-profiles/services/agent-installation-tokens/agent-installation-tokens.ts';
 import {
@@ -216,6 +217,7 @@ export class AgentProfilesHarness {
               secret: 'test-app-key-secret-of-32-characters',
             }),
       minting: github,
+      revokedRuns: () => new RecordedRevokedRuns(),
       tokens,
       ...AgentProfilesHarness.loanStores({ accounts, profiles, tokens }),
       claudeTokenCipher:

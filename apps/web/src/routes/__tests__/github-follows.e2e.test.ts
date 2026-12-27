@@ -184,9 +184,9 @@ test('every owned connection of the GitHub feed gets a picker, and a personal on
     'need a Projects token of yours',
   );
   await Picker.connection('ada')
-    .getByRole('link', { name: /Settings → GitHub/u })
+    .getByRole('link', { name: 'Add a Projects token', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/settings\/github$/u);
+  await expect(page).toHaveURL(/\/settings\/integrations\/github$/u);
 });
 
 for (const mode of ['light', 'dark'] as const) {

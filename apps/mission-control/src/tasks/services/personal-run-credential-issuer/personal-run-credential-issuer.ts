@@ -48,7 +48,9 @@ export interface PersonalRunCredentialIssuer {
  * Reaches GitHub as the starter's linked account, refreshing their token early. Refreshes of one
  * person's grant are serialized only within a process: with several Mission Control processes two
  * can spend the same refresh token, and the loser reads as needing to authorize again, so that run
- * goes on without GitHub.
+ * goes on without GitHub. A refresh also ends the token the starter's other runs hold, because
+ * GitHub revokes the old access token when its refresh token is used. Those runs get the new one
+ * when they next ask.
  */
 export class LinkedPersonalRunCredentialIssuer implements PersonalRunCredentialIssuer {
   private readonly claudeTokens: RunClaudeTokens;

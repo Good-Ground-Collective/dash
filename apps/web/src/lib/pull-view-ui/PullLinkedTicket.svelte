@@ -21,9 +21,7 @@
     <p class="empty">
       No linked ticket.
       {#if mentioned.offerRules && management.allowed}
-        <a class="settings" href="/settings/ticket-links">
-          Add ticket links in Settings → GitHub → Ticket links
-        </a>
+        <a class="settings" href="/settings/ticket-links"> Add ticket links </a>
       {/if}
     </p>
   {:else}

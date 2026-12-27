@@ -49,7 +49,7 @@ export type LentClaudeToken = Pick<
 > & { agentProfileId: string; pinned: boolean };
 
 export interface LentClaudeTokenRepository {
-  /** The tokens `lenderUserId` lent to the profile, none once they have left its workspace, each held to the end of the transaction, so two claims cannot choose from the same standing. */
+  /** The tokens `lenderUserId` lent to the profile, none once they have left its workspace, each held to the end of the transaction, so two claims cannot choose from the same standing. A loan taken back while this waited for the token is not answered. */
   holdLentTo(props: {
     transaction: Transaction;
     agentProfileId: string;
@@ -77,26 +77,32 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
     agentProfileId: string;
     lenderUserId: string;
   }): Promise<LentClaudeToken[]> {
-    return props.transaction
-      .select(lentColumns)
-      .from(claudeTokenLoanTable)
-      .innerJoin(
-        claudeTokenTable,
-        eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
-      )
-      .innerJoin(
-        agentProfileTable,
-        eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
-      )
-      .innerJoin(workspaceMemberTable, lenderStillBelongs)
-      .where(
-        and(
-          eq(claudeTokenLoanTable.agentProfileId, props.agentProfileId),
-          eq(claudeTokenLoanTable.lenderUserId, props.lenderUserId),
-        ),
-      )
-      .orderBy(asc(claudeTokenTable.id))
-      .for('no key update', { of: claudeTokenTable });
+    const lentToProfile = () =>
+      props.transaction
+        .select(lentColumns)
+        .from(claudeTokenLoanTable)
+        .innerJoin(
+          claudeTokenTable,
+          eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
+        )
+        .innerJoin(
+          agentProfileTable,
+          eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
+        )
+        .innerJoin(workspaceMemberTable, lenderStillBelongs)
+        .where(
+          and(
+            eq(claudeTokenLoanTable.agentProfileId, props.agentProfileId),
+            eq(claudeTokenLoanTable.lenderUserId, props.lenderUserId),
+          ),
+        )
+        .orderBy(asc(claudeTokenTable.id));
+    const held = await lentToProfile().for('no key update', {
+      of: claudeTokenTable,
+    });
+
+    const heldIds = new Set(held.map(({ id }) => id));
+    return (await lentToProfile()).filter(({ id }) => heldIds.has(id));
   }
 
   async listLentTo(props: {
