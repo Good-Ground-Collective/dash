@@ -884,6 +884,8 @@ everything. That happens when:
   `info/attributes` in the git folder, that is a named pipe, a socket or a
   device, or a link to one. The save then fails before git reads the folder. No
   new folder is made in a clone with such an `info` file either;
+- a path in the folder is too long for the system to open, also in an ignored
+  folder;
 - the save takes more than 5 minutes. git and everything it started are stopped.
   It is tried again every hour, and each try can leave a part of a large file in
   the clone, as `tmp_pack_*` or `tmp_obj_*`, which `git gc` clears after two weeks.
