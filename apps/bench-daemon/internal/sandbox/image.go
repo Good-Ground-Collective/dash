@@ -37,7 +37,7 @@ func (b *Builder) stackImage(ctx context.Context, request Request, file standard
 		}
 		return image, nil
 	default:
-		image, err := b.base(ctx, "")
+		image, err := b.base(ctx)
 		if err != nil {
 			return docker.Image{}, imageFailure("the sandbox image could not be had", err)
 		}
@@ -49,11 +49,14 @@ func (b *Builder) stackImage(ctx context.Context, request Request, file standard
 // is here, so that an image which only this machine holds is not reached by
 // naming it.
 func (b *Builder) namedImage(ctx context.Context, ref string) (docker.Image, error) {
+	if namesCache(ref) {
+		return docker.Image{}, errReservedName
+	}
 	if namesBase(ref) {
-		return b.base(ctx, "")
+		return b.base(ctx)
 	}
 	ref = withTag(ref)
-	if err := b.Engine.PullImage(ctx, ref, "", nil); err != nil {
+	if err := b.Engine.PullImage(ctx, ref, nil); err != nil {
 		return docker.Image{}, err
 	}
 	return b.Engine.InspectImage(ctx, ref)
@@ -181,8 +184,8 @@ func (b *Builder) buildImage(ctx context.Context, request Request, key cacheKey,
 		Labels:     labels,
 		BuildArgs:  map[string]string{cacheMountArgument: key.cacheMounts(request)},
 	}
-	if err := b.sendBuild(ctx, folder, dockerfile, rewritten, options); err != nil {
-		return docker.Image{}, imageFailure("the image could not be built", err)
+	if err := b.buildWithinLimit(ctx, folder, dockerfile, rewritten, options); err != nil {
+		return docker.Image{}, err
 	}
 
 	built, err := b.Engine.InspectImage(ctx, tag)
@@ -194,4 +197,22 @@ func (b *Builder) buildImage(ctx context.Context, request Request, key cacheKey,
 		return docker.Image{}, imageFailure("the built image was removed", errors.Join(unlabelled, b.Engine.RemoveImage(context.WithoutCancel(ctx), tag)))
 	}
 	return built, nil
+}
+
+// buildWithinLimit sends the build and ends it once it has run for the build
+// limit, which is the repository's doing. An end of ctx is not.
+func (b *Builder) buildWithinLimit(ctx context.Context, folder *clone, dockerfile string, content []byte, options docker.BuildOptions) error {
+	building, cancel := context.WithTimeout(ctx, b.buildLimit())
+	defer cancel()
+
+	err := b.sendBuild(building, folder, dockerfile, content, options)
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() == nil && errors.Is(building.Err(), context.DeadlineExceeded):
+		message := fmt.Sprintf("the image could not be built: the build ran past its limit of %s", b.buildLimit())
+		return &Error{Code: CodeImageFailed, Message: message, cause: err}
+	default:
+		return imageFailure("the image could not be built", err)
+	}
 }

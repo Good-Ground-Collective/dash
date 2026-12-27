@@ -24,10 +24,12 @@ var (
 	// ErrRemoving is matched when a service is asked of a stack that is being
 	// removed.
 	ErrRemoving = errors.New("the task's stack is being removed")
+
+	errReservedName = errors.New("names under " + cacheRepository + " are kept for the images the daemon builds, so they are not pulled")
 )
 
-// Error is why a stack could not be built. Its message holds no value of the
-// stack file and is fit to report.
+// Error is why a stack could not be built. Its message can name a
+// service, holds no environment value of the stack file and is fit to report.
 type Error struct {
 	// Code is one of the failure codes, or empty for a failure of the bench or
 	// its engine.
@@ -64,6 +66,9 @@ func imageFailure(what string, err error) *Error {
 func quietImageFailure(what string, err error) *Error {
 	failure := imageFailure(what, err)
 	failure.Message = what
+	if errors.Is(err, errReservedName) {
+		failure.Message += ": " + errReservedName.Error()
+	}
 	return failure
 }
 

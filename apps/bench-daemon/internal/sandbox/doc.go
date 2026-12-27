@@ -4,6 +4,6 @@
 //
 // The repository is not trusted. A file of it is opened only inside the clone
 // and never through a link, an image it names is always pulled from its
-// registry, and no value of its stack file reaches an error, a label or the
-// ledger.
+// registry, and no environment value of its stack file reaches an error, a label
+// or the ledger. The names of its services do.
 package sandbox

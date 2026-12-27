@@ -251,8 +251,8 @@ jobs:
 
       - run: go test ./...
 
-      - name: Build a task stack on a real engine
-        run: go test -count=1 -v -run '^TestStackAgainstARealEngine$' ./internal/sandbox
+      - name: Build and stop task stacks on a real engine
+        run: go test -count=1 -v -run 'AgainstARealEngine$' ./internal/sandbox
         env:
           DASH_TEST_DOCKER: dash-ci
 

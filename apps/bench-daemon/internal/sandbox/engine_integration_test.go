@@ -1,6 +1,7 @@
 package sandbox_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -152,6 +153,7 @@ type reportedContainer struct {
 	HostConfig struct {
 		NanoCPUs      int64 `json:"NanoCpus"`
 		Memory        int64
+		MemorySwap    int64
 		PidsLimit     int64
 		CapAdd        []string
 		CapDrop       []string
@@ -161,30 +163,48 @@ type reportedContainer struct {
 	}
 }
 
+// askEngine makes a call the Docker client has no method for, and reads the
+// answer into out.
+func askEngine(t *testing.T, socket, method, path string, document, out any) {
+	t.Helper()
+
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}}
+	body, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := http.NewRequestWithContext(t.Context(), method, "http://docker"+path, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if err := json.NewDecoder(response.Body).Decode(out); err != nil || response.StatusCode/100 != 2 {
+		t.Fatalf("%s %s: status %d, %v", method, path, response.StatusCode, err)
+	}
+}
+
 // reported asks the engine itself how a container was set up.
 func reported(t *testing.T, socket, name string) reportedContainer {
 	t.Helper()
 
-	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
-	}}}
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://docker/containers/"+name+"/json", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		t.Fatalf("inspect %s: %v", name, err)
-	}
-	defer func() { _ = response.Body.Close() }()
 	var said reportedContainer
-	if err := json.NewDecoder(response.Body).Decode(&said); err != nil || response.StatusCode != http.StatusOK {
-		t.Fatalf("inspect %s: status %d, %v", name, response.StatusCode, err)
-	}
+	askEngine(t, socket, http.MethodGet, "/containers/"+name+"/json", nil, &said)
 	return said
 }
 
-func TestStackAgainstARealEngine(t *testing.T) {
+// realEngine is the engine on this machine and its socket, holding the
+// development image. The test is skipped when it was not asked for or no engine
+// answers, and what it makes is removed when it ends.
+func realEngine(t *testing.T) (*markedEngine, string) {
+	t.Helper()
+
 	mark := os.Getenv(engineVariable)
 	if mark == "" {
 		t.Skip(engineVariable + " is not set")
@@ -194,15 +214,21 @@ func TestStackAgainstARealEngine(t *testing.T) {
 	if socket == "" || client.Ping(t.Context()) != nil {
 		t.Skip("no container engine answers")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
-	defer cancel()
 	engine := &markedEngine{Client: client, mark: mark}
 	t.Cleanup(func() { engine.sweep(t) })
-	if _, err := client.InspectImage(ctx, developmentImage); errors.Is(err, docker.ErrNotFound) {
-		if err := client.PullImage(ctx, developmentImage, "", nil); err != nil {
+	if _, err := client.InspectImage(t.Context(), developmentImage); errors.Is(err, docker.ErrNotFound) {
+		if err := client.PullImage(t.Context(), developmentImage, nil); err != nil {
 			t.Fatalf("pull %s: %v", developmentImage, err)
 		}
 	}
+	return engine, socket
+}
+
+func TestStackAgainstARealEngine(t *testing.T) {
+	engine, socket := realEngine(t)
+	mark := engine.mark
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+	defer cancel()
 
 	dir := repository(t, map[string]string{
 		standards.StackFilePath: `dockerfile: Dockerfile
@@ -305,7 +331,7 @@ func wantHardened(t *testing.T, socket, name string, kept []string, taskID strin
 		host.CapAdd[i] = strings.TrimPrefix(capability, "CAP_")
 	}
 	slices.Sort(host.CapAdd)
-	if host.NanoCPUs != 1e9 || host.Memory != 512<<20 || host.PidsLimit != 256 || host.RestartPolicy.Name != "no" {
+	if host.NanoCPUs != 1e9 || host.Memory != 512<<20 || host.MemorySwap != 512<<20 || host.PidsLimit != 256 || host.RestartPolicy.Name != "no" {
 		t.Errorf("%s limits = %+v, want 1 CPU, 512 MiB, 256 processes and no restart", name, host)
 	}
 	if diff := cmp.Diff(kept, host.CapAdd); diff != "" || !slices.Equal(host.CapDrop, []string{"ALL"}) || !host.Init ||

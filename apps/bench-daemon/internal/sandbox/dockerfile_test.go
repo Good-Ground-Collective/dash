@@ -1,6 +1,7 @@
 package sandbox_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const (
@@ -18,8 +20,8 @@ const (
 func pulls(h *harness) []string {
 	var found []string
 	for _, event := range h.log.all() {
-		if ref, ok := strings.CutPrefix(event, "pull "); ok && !strings.HasPrefix(ref, substitute+" ") {
-			found = append(found, strings.TrimSpace(ref))
+		if ref, ok := strings.CutPrefix(event, "pull "); ok && ref != substitute {
+			found = append(found, ref)
 		}
 	}
 	return found
@@ -43,13 +45,13 @@ func TestADockerfileGetsTheDaemonsBaseAndItsOtherImagesPulled(t *testing.T) {
 		{"the base through an ARG", "ARG B=" + base + "\nARG T=${B}:v1\nFROM $T\n", "ARG B=" + base + "\nARG T=${B}:v1\nFROM " + substitute + "\n", nil},
 		{"ARG forms", "ARG A=node\nARG B\nFROM $A\nFROM ${A}:1\nFROM ${B:-redis}\nFROM ${B-postgres}\nFROM alpine${A:+:3}\n", "",
 			[]string{"node:latest", "node:1", "redis:latest", "postgres:latest", "alpine:3"}},
-		{"a platform", "ARG P=linux/arm64\nFROM --platform=linux/amd64 node AS a\nFROM --platform=$P node\nFROM --platform=${TARGETPLATFORM} redis\n", "",
-			[]string{"node:latest linux/amd64", "node:latest linux/arm64", "redis:latest"}},
 		{"the same image twice", "FROM node\nFROM node\n", "", []string{"node:latest"}},
 		{"stages and scratch", "FROM scratch AS Empty\nFROM empty\nCOPY --from=EMPTY / /\nCOPY --from=0 / /\nCOPY --from=scratch / /\n", "", nil},
 		{"a heredoc", "FROM node\nRUN <<EOF\nFROM private\nCOPY --from=private / /\nEOF\n", "", []string{"node:latest"}},
 		{"COPY and mounts", "FROM node AS a\nCOPY --from=redis / /\nRUN --mount=type=bind,from=postgres,target=/x true\nRUN --mount=type=cache,target=/c --mount=from=a,target=/y true\nONBUILD COPY --from=alpine / /\n", "",
 			[]string{"node:latest", "redis:latest", "postgres:latest", "alpine:latest"}},
+		{"numbers in COPY and in mounts", "FROM node AS a\nCOPY --from=0 / /\nRUN --mount=from=0,target=/x true\nONBUILD COPY --from=0 / /\nONBUILD RUN --mount=type=bind,from=12,target=/x true\n", "",
+			[]string{"node:latest", "0:latest", "12:latest"}},
 		{"the base in COPY and a mount", "FROM scratch\nCOPY --from=" + base + ":old /a /b\nRUN --mount=from=\"" + base + "\",target=/x echo from=" + base + "\n",
 			"FROM scratch\nCOPY --from=" + substitute + " /a /b\nRUN --mount=from=\"" + substitute + "\",target=/x echo from=" + base + "\n", nil},
 		{"the official frontend", "# syntax=docker/dockerfile:1.7\n# escape=`\nFROM " + base + "\n", "# escape=`\nFROM " + substitute + "\n", nil},
@@ -148,3 +150,124 @@ func TestAnImageOfADockerfileThatCannotBePulledIsNamed(t *testing.T) {
 type errString struct{ text string }
 
 func (e *errString) Error() string { return e.text }
+
+func TestAStageOfTheEnginesOwnPlatformIsBuilt(t *testing.T) {
+	cases := []struct{ name, arch, dockerfile string }{
+		{"as a literal", "arm64", "FROM --platform=linux/arm64 node\n"},
+		{"with the variant it implies", "arm64", "FROM --platform=linux/arm64/v8 node\n"},
+		{"by another name", "arm64", "FROM --platform=Linux/aarch64 node\n"},
+		{"amd64 by another name", "amd64", "FROM --platform=linux/x86_64 node\n"},
+		{"arm without its variant", "arm", "FROM --platform=linux/arm/v7 node\n"},
+		{"the build platform", "arm64", "FROM --platform=$BUILDPLATFORM node\n"},
+		{"the target platform", "arm64", "FROM --platform=${TARGETPLATFORM} node\n"},
+		{"an ARG", "arm64", "ARG P=linux/arm64/v8\nFROM --platform=$P node\n"},
+		{"an ARG holding the build platform", "arm64", "ARG P=$BUILDPLATFORM\nFROM --platform=$P node\n"},
+		{"the base", "arm64", "FROM --platform=linux/arm64 " + base + "\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness()
+			h.engine.arch = tc.arch
+
+			_, err := h.builder.Build(t.Context(), request(dockerfileRepository(t, tc.dockerfile)))
+
+			if err != nil {
+				t.Fatalf("Build(%q) failed: %v", tc.dockerfile, err)
+			}
+		})
+	}
+}
+
+func TestAStageOfAnotherPlatformIsRefused(t *testing.T) {
+	cases := []struct{ name, dockerfile string }{
+		{"another architecture", "FROM --platform=linux/amd64 node\n"},
+		{"another variant", "FROM --platform=linux/arm64/v9 node\n"},
+		{"another system", "FROM --platform=windows/arm64 node\n"},
+		{"no system", "FROM --platform=arm64 node\n"},
+		{"an ARG", "ARG P=linux/amd64\nFROM --platform=$P node\n"},
+		{"the target platform given another value", "ARG TARGETPLATFORM=linux/amd64\nFROM --platform=$TARGETPLATFORM node\n"},
+		{"the base", "FROM --platform=linux/amd64 " + base + "\n"},
+		{"the base in a later stage", "FROM node\nFROM --platform=linux/amd64 " + base + "\n"},
+		{"an empty value", "FROM --platform=$NOWHERE node\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness()
+
+			_, err := h.builder.Build(t.Context(), request(dockerfileRepository(t, tc.dockerfile)))
+
+			if failure := wantCode(t, err, sandbox.CodeImageFailed); !strings.Contains(failure.Message, "platform") {
+				t.Errorf("message = %q, want it to say the platform is at fault", failure.Message)
+			}
+			if h.log.count("pull") != 0 || len(h.engine.built()) != 0 {
+				t.Errorf("events = %v, want nothing pulled or built", h.log.all())
+			}
+		})
+	}
+}
+
+func TestARepositoryCannotNameAnImageOfTheCache(t *testing.T) {
+	places := []struct {
+		name  string
+		files func(ref string) map[string]string
+	}{
+		{"the image of the stack file", func(ref string) map[string]string {
+			return map[string]string{standards.StackFilePath: "image: " + ref + "\n"}
+		}},
+		{"the image of a service", func(ref string) map[string]string {
+			return map[string]string{standards.StackFilePath: "image: node\nservices:\n  default:\n    - {name: db, image: \"" + ref + "\", port: 1}\n"}
+		}},
+		{"FROM", dockerfileNaming("FROM %s\n")},
+		{"FROM through an ARG", dockerfileNaming("ARG I=%s\nFROM $I\n")},
+		{"COPY", dockerfileNaming("FROM scratch\nCOPY --from=%s / /\n")},
+		{"a quoted COPY under ONBUILD", dockerfileNaming("FROM scratch\nONBUILD COPY --from=\"%s\" / /\n")},
+		{"a mount", dockerfileNaming("FROM scratch\nRUN --mount=type=bind,from=%s,target=/x true\n")},
+	}
+	refs := []string{
+		"dash-sandbox/name:abc",
+		"dash-sandbox/name",
+		"docker.io/dash-sandbox/name:abc",
+		"index.docker.io/dash-sandbox/name:abc",
+		"Docker.IO/dash-sandbox/name:abc",
+		"INDEX.DOCKER.IO/dash-sandbox/name:abc",
+	}
+	for _, place := range places {
+		for _, ref := range refs {
+			t.Run(place.name+" "+ref, func(t *testing.T) {
+				h := newHarness()
+
+				_, err := h.builder.Build(t.Context(), request(repository(t, place.files(ref))))
+
+				if failure := wantCode(t, err, sandbox.CodeImageFailed); !strings.Contains(failure.Message, "kept for the images the daemon builds") {
+					t.Errorf("message = %q, want it to say the name is kept", failure.Message)
+				}
+				for _, pulled := range pulls(h) {
+					if strings.Contains(strings.ToLower(pulled), "dash-sandbox/") {
+						t.Errorf("pulled %s", pulled)
+					}
+				}
+				if len(h.engine.built()) != 0 {
+					t.Errorf("events = %v, want nothing built", h.log.all())
+				}
+			})
+		}
+	}
+}
+
+func dockerfileNaming(format string) func(ref string) map[string]string {
+	return func(ref string) map[string]string {
+		return map[string]string{standards.StackFilePath: "dockerfile: Dockerfile\n", "Dockerfile": fmt.Sprintf(format, ref)}
+	}
+}
+
+func TestTheOperatorsBaseMayBeNamedLikeTheCache(t *testing.T) {
+	h := newHarness()
+	h.builder.Version, h.builder.DevelopmentImage = "dev", "dash-sandbox/mine:1"
+	h.engine.hold("dash-sandbox/mine:1", nil)
+
+	_, err := h.builder.Build(t.Context(), request(dockerfileRepository(t, "FROM "+base+"\n")))
+
+	if err != nil {
+		t.Errorf("Build() = %v, want the operator's base used", err)
+	}
+}

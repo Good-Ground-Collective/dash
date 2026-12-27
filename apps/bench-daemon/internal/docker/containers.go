@@ -55,7 +55,8 @@ type Mount struct {
 	ReadOnly bool `json:",omitempty"`
 }
 
-// Limits caps what a container uses. A zero field sets no cap.
+// Limits caps what a container uses. A zero field sets no cap. A memory cap
+// counts swap too, so swap cannot extend it.
 type Limits struct {
 	NanoCPUs    int64
 	MemoryBytes int64
@@ -114,6 +115,7 @@ type hostConfig struct {
 	Mounts        []Mount `json:",omitempty"`
 	NanoCPUs      int64   `json:"NanoCpus,omitempty"`
 	Memory        int64   `json:",omitempty"`
+	MemorySwap    int64   `json:",omitempty"`
 	PidsLimit     int64   `json:",omitempty"`
 	NetworkMode   string  `json:",omitempty"`
 	CapDrop       []string
@@ -157,7 +159,7 @@ func (s ContainerSpec) body() createBody {
 		AttachStdout: true, AttachStderr: true, Healthcheck: s.Health,
 		HostConfig: hostConfig{
 			Mounts: s.Mounts, NanoCPUs: s.Limits.NanoCPUs, Memory: s.Limits.MemoryBytes,
-			PidsLimit: s.Limits.PIDs, NetworkMode: s.Network,
+			MemorySwap: s.Limits.MemoryBytes, PidsLimit: s.Limits.PIDs, NetworkMode: s.Network,
 			CapDrop: []string{"ALL"}, CapAdd: s.CapAdd, SecurityOpt: []string{"no-new-privileges"}, Init: true,
 		},
 	}

@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -180,6 +181,57 @@ func TestAFailedBuildIsAnImageFailure(t *testing.T) {
 		t.Errorf("message = %q, want the engine's", failure.Message)
 	}
 	wantNothingLeft(t, h.engine)
+}
+
+func TestABuildThatRunsPastItsLimitFailsTheStack(t *testing.T) {
+	h := newHarness()
+	h.builder.BuildLimit = time.Millisecond
+	h.engine.building = func(ctx context.Context) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+
+	_, err := h.builder.Build(t.Context(), request(dockerfileRepository(t, fromBase)))
+
+	want := "the image could not be built: the build ran past its limit of 1ms"
+	if failure := wantCode(t, err, sandbox.CodeImageFailed); failure.Message != want {
+		t.Errorf("message = %q, want %q", failure.Message, want)
+	}
+	wantNothingLeft(t, h.engine)
+}
+
+func TestTheCallersDeadlineDuringABuildIsNotTheBuildLimit(t *testing.T) {
+	h := newHarness()
+	deadline := &expiringContext{Context: t.Context(), done: make(chan struct{})}
+	h.engine.building = func(ctx context.Context) error {
+		close(deadline.done)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+
+	_, err := h.builder.Build(deadline, request(dockerfileRepository(t, fromBase)))
+
+	if wantCode(t, err, ""); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Build() = %v, want the caller's deadline", err)
+	}
+	wantNothingLeft(t, h.engine)
+}
+
+// expiringContext is a context whose deadline passes when done is closed.
+type expiringContext struct {
+	context.Context
+	done chan struct{}
+}
+
+func (c *expiringContext) Done() <-chan struct{} { return c.done }
+
+func (c *expiringContext) Err() error {
+	select {
+	case <-c.done:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
 }
 
 func TestTwoTasksBuildingOneImageBuildItOnce(t *testing.T) {

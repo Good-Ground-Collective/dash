@@ -34,7 +34,7 @@ attempt();
 // connect to the service's port, which works whatever the service's image
 // holds. It answers the probe's ID when one was left behind.
 func (s *Stack) awaitPort(ctx context.Context, service standards.StackService, id string) (string, error) {
-	base, err := s.builder.base(ctx, "")
+	base, err := s.builder.base(ctx)
 	if err != nil {
 		return "", imageFailure("the port of service "+service.Name+" cannot be probed", err)
 	}

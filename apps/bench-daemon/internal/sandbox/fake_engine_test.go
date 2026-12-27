@@ -95,6 +95,7 @@ type fakeEngine struct {
 	next       int
 
 	cpus      int
+	arch      string
 	pullErrs  map[string]error
 	onBuild   map[string][]string
 	warnings  []string
@@ -112,7 +113,7 @@ type fakeEngine struct {
 
 func newFakeEngine(log *journal) *fakeEngine {
 	return &fakeEngine{
-		log: log, cpus: 8,
+		log: log, cpus: 8, arch: "arm64",
 		images:     map[string]docker.Image{},
 		containers: map[string]*fakeContainer{},
 		networks:   map[string]docker.Network{},
@@ -139,6 +140,10 @@ func (e *fakeEngine) Info(context.Context) (docker.Info, error) {
 	return docker.Info{CPUs: e.cpus}, nil
 }
 
+func (e *fakeEngine) Version(context.Context) (docker.Version, error) {
+	return docker.Version{OS: "linux", Arch: e.arch}, nil
+}
+
 func (e *fakeEngine) hold(ref string, labels map[string]string) docker.Image {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -158,8 +163,8 @@ func (e *fakeEngine) InspectImage(_ context.Context, ref string) (docker.Image, 
 	return image, nil
 }
 
-func (e *fakeEngine) PullImage(ctx context.Context, ref, platform string, _ func(docker.Progress)) error {
-	e.log.add("pull %s %s", ref, platform)
+func (e *fakeEngine) PullImage(ctx context.Context, ref string, _ func(docker.Progress)) error {
+	e.log.add("pull %s", ref)
 	if e.pulling != nil {
 		if err := e.pulling(ctx, ref); err != nil {
 			return err

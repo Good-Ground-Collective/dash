@@ -16,13 +16,17 @@ func (b *Builder) prepareDockerfile(ctx context.Context, source []byte) ([]byte,
 	if err != nil {
 		return nil, imageFailure("the image cannot be built", err)
 	}
-	plan, err := planDockerfile(source, base)
+	engine, err := b.Engine.Version(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ask the engine its platform: %w", err)
+	}
+	plan, err := planDockerfile(source, base, engine.OS+"/"+engine.Arch)
 	if err != nil {
 		return nil, imageFailure("the Dockerfile cannot be built", err)
 	}
 
-	for _, platform := range plan.basePlatforms {
-		if _, err := b.base(ctx, platform); err != nil {
+	if plan.usesBase {
+		if _, err := b.base(ctx); err != nil {
 			return nil, imageFailure("the sandbox image could not be had", err)
 		}
 	}
@@ -40,7 +44,7 @@ func (b *Builder) prepareDockerfile(ctx context.Context, source []byte) ([]byte,
 }
 
 func (b *Builder) pullNamed(ctx context.Context, image externalImage) error {
-	if err := b.Engine.PullImage(ctx, image.ref, image.platform, nil); err != nil {
+	if err := b.Engine.PullImage(ctx, image.ref, nil); err != nil {
 		return err
 	}
 	if !image.stageBase {

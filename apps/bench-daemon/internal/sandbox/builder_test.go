@@ -148,14 +148,14 @@ func TestDefaultServicesAreRecordedThenCreatedCappedAndHardened(t *testing.T) {
 	}
 	want := []string{
 		"forget task-1",
-		"pull " + releaseBase + " ",
+		"pull " + releaseBase,
 		"record network " + network,
 		"create network " + network,
-		"pull postgres:18-alpine ",
+		"pull postgres:18-alpine",
 		"record container " + dbName,
 		"create container " + dbName,
 		"start " + dbName,
-		"pull redis:8-alpine ",
+		"pull redis:8-alpine",
 		"record container " + cacheName,
 		"create container " + cacheName,
 		"start " + cacheName,
@@ -399,6 +399,8 @@ func TestADiscardedLimitFailsTheStack(t *testing.T) {
 		fails   bool
 	}{
 		{"Your kernel does not support pids limit capabilities. Pids Limit Discarded.", true},
+		{"Your kernel does not support memory limit capabilities or the cgroup is not mounted. Limitation discarded.", true},
+		{"Your kernel does not support swap limit capabilities or the cgroup is not mounted. Memory limited without swap.", false},
 		{"The requested image's platform (linux/amd64) does not match the detected host platform", false},
 	}
 	for _, tc := range cases {

@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	defaultBuildLimit  = 20 * time.Minute
 	defaultHealthLimit = 5 * time.Minute
 	defaultHealthPoll  = 500 * time.Millisecond
 	defaultCleanup     = time.Minute
@@ -30,6 +31,8 @@ type Builder struct {
 	// DevelopmentImage is the base image of a daemon that is not a release.
 	DevelopmentImage string
 
+	// BuildLimit bounds the build of one image. Zero means 20 minutes.
+	BuildLimit time.Duration
 	// HealthLimit bounds the wait for one service. Zero means 5 minutes.
 	HealthLimit time.Duration
 	// HealthPoll is the time between looks at a service being waited for. Zero
@@ -124,6 +127,13 @@ func (s *Stack) startDefaults(ctx context.Context, services *standards.StackServ
 // Release removes a stack Build answered.
 func (b *Builder) Release(ctx context.Context, stack *Stack) error {
 	return stack.Remove(ctx)
+}
+
+func (b *Builder) buildLimit() time.Duration {
+	if b.BuildLimit > 0 {
+		return b.BuildLimit
+	}
+	return defaultBuildLimit
 }
 
 func (b *Builder) healthLimit() time.Duration {

@@ -23,7 +23,7 @@ const (
 // pulling it when it does not. An image that cannot be had is
 // ErrBaseUnavailable.
 func (b *Builder) EnsureBase(ctx context.Context) error {
-	_, err := b.base(ctx, "")
+	_, err := b.base(ctx)
 	return err
 }
 
@@ -40,22 +40,22 @@ func (b *Builder) baseReference() (string, error) {
 }
 
 // base answers the base image. A published tag never changes, so one that is
-// here is used as it is, unless another platform of it is asked for.
-func (b *Builder) base(ctx context.Context, platform string) (docker.Image, error) {
+// here is used as it is.
+func (b *Builder) base(ctx context.Context) (docker.Image, error) {
 	ref, err := b.baseReference()
 	if err != nil {
 		return docker.Image{}, err
 	}
 
 	held, err := b.Engine.InspectImage(ctx, ref)
-	if err == nil && platform == "" {
+	if err == nil {
 		return held, nil
 	}
-	if err != nil && !errors.Is(err, docker.ErrNotFound) {
+	if !errors.Is(err, docker.ErrNotFound) {
 		return docker.Image{}, fmt.Errorf("look for the image %s: %w", ref, err)
 	}
 
-	if err := b.Engine.PullImage(ctx, ref, platform, nil); err != nil {
+	if err := b.Engine.PullImage(ctx, ref, nil); err != nil {
 		if engineFault(err) {
 			return docker.Image{}, fmt.Errorf("pull the image %s: %w", ref, err)
 		}

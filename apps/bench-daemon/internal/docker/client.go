@@ -34,6 +34,9 @@ type Client struct {
 	// LongCallTimeout bounds a pull, a build and a prune. Zero means 30
 	// minutes.
 	LongCallTimeout time.Duration
+	// BuildCancelLimit bounds the wait for the engine to end a build that was
+	// stopped. Zero means 10 seconds.
+	BuildCancelLimit time.Duration
 
 	sockets Sockets
 	http    *http.Client

@@ -942,7 +942,9 @@ exist only on this machine. A release build ignores the variable.
 A built image is kept, and reused until the Dockerfile or the daemon's version
 changes. The files a Dockerfile copies are not part of that. So a folder an
 agent has already worked in, as a resumed chat's, may use a kept image but never
-makes one that another task would use.
+makes one that another task would use. When the build of an image has run for 20
+minutes, or its task is cancelled, the daemon has the engine cancel the build,
+which ends the step it is running. A task whose build ran out of time fails.
 
 The repository is treated as untrusted:
 
@@ -955,6 +957,9 @@ The repository is treated as untrusted:
 - A stack file or Dockerfile that is a link, or lies in `.git`, is refused.
 - A Dockerfile can't name another frontend, or use a variable only the engine
   knows to say which image it starts from.
+- A Dockerfile stage can't ask for a platform other than the engine's own.
+- A repository can't name an image under `dash-sandbox/`, which is where the
+  daemon keeps the images it builds.
 
 Default services start on the task's network, each under its name, and the task
 waits until each is healthy, for at most five minutes. A service with a health
@@ -964,8 +969,8 @@ sandbox image even when the repository uses another.
 
 Every container runs under an init process, may not gain privileges and drops
 all capabilities; services keep the three that database images need to start.
-Each is also capped, and a stack file cannot change the caps. Set them in the
-daemon's config file:
+Each container the daemon creates is also capped, and a stack file cannot change
+the caps. Set them in the daemon's config file:
 
 | Field                | Default | What it caps, for each container |
 | -------------------- | ------- | -------------------------------- |
@@ -973,9 +978,19 @@ daemon's config file:
 | `sandboxMemoryBytes` | 8 GiB   | memory, in bytes                 |
 | `sandboxPids`        | 4096    | processes                        |
 
-`bench-daemon pair` keeps them. Everything a stack creates is labelled with the
-task and written in the task's ledger entry before it is made, and is removed
-however the task ends.
+A cap of the wrong type, such as a string, stops the daemon from reading its
+settings, just as a wrongly typed `autoUpdate` does. `bench-daemon pair` keeps
+the caps.
+
+The steps of a Dockerfile build have no memory, CPU or PID cap, because the
+engine's build call ignores them (tested on Docker 29.4). A build can therefore
+exhaust the container VM's memory on a Mac, or the host's on Linux. A build
+the daemon can't cancel, because the daemon was killed or the engine doesn't
+answer, can go on running in the engine. This has to be settled before tasks are
+switched to containers.
+
+Everything a stack creates is labelled with the task and written in the task's
+ledger entry before it is made, and is removed however the task ends.
 
 ## Updating harnesses
 

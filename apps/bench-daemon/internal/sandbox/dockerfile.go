@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -28,36 +27,34 @@ const (
 )
 
 var (
-	officialSyntax  = regexp.MustCompile(`^(?:docker\.io/)?docker/dockerfile(?::[\w.-]+)?(?:@sha256:[a-f0-9]{64})?$`)
-	literalPlatform = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9_]+(?:/[a-z0-9]+)?$`)
-	enginePlatform  = regexp.MustCompile(`^\$(?:\{(?:BUILD|TARGET)PLATFORM\}|(?:BUILD|TARGET)PLATFORM)$`)
-	baseFrom        = regexp.MustCompile(`(?i)(from=["']?)` + regexp.QuoteMeta(baseRepository) + `(?:[:@][^,\s"']*)?`)
+	officialSyntax = regexp.MustCompile(`^(?:docker\.io/)?docker/dockerfile(?::[\w.-]+)?(?:@sha256:[a-f0-9]{64})?$`)
+	baseFrom       = regexp.MustCompile(`(?i)(from=["']?)` + regexp.QuoteMeta(baseRepository) + `(?:[:@][^,\s"']*)?`)
 )
 
 // externalImage is an image a Dockerfile names, which the engine must hold
 // before the build, since a build cannot pull.
 type externalImage struct {
-	ref      string
-	platform string
+	ref string
 	// stageBase says a stage starts FROM the image, which runs its ONBUILD
 	// instructions.
 	stageBase bool
 }
 
 // dockerfilePlan is what building a Dockerfile takes: its content with the Dash
-// base substituted, the images to pull and the platforms of the base to hold,
-// an empty one for the engine's own.
+// base substituted, the images to pull and whether the base is one of them.
 type dockerfilePlan struct {
-	content       []byte
-	images        []externalImage
-	basePlatforms []string
+	content  []byte
+	images   []externalImage
+	usesBase bool
 }
 
 // dockerfileReader walks one Dockerfile as the engine's own parser reads it.
 type dockerfileReader struct {
-	base  string
-	lex   *shell.Lex
-	lines [][]byte
+	base string
+	// platform is the engine's own, as os/arch.
+	platform string
+	lex      *shell.Lex
+	lines    [][]byte
 
 	args map[string]string
 	// unknown are the args whose value only the engine knows.
@@ -65,9 +62,9 @@ type dockerfileReader struct {
 	// stages are the names of the stages read so far.
 	stages map[string]bool
 
-	images        []externalImage
-	basePlatforms map[string]bool
-	rewrites      []rewrite
+	images   []externalImage
+	usesBase bool
+	rewrites []rewrite
 }
 
 // rewrite replaces the lines first to last, counted from 1.
@@ -77,9 +74,10 @@ type rewrite struct {
 }
 
 // planDockerfile reads a Dockerfile, with base as the image that takes the place
-// of the Dash base repository wherever it is named. An image that cannot be
-// worked out is an error.
-func planDockerfile(source []byte, base string) (dockerfilePlan, error) {
+// of the Dash base repository wherever it is named, for an engine of the given
+// platform. An image that cannot be worked out is an error, and so is a stage
+// of another platform.
+func planDockerfile(source []byte, base, platform string) (dockerfilePlan, error) {
 	source, err := withoutSyntax(source)
 	if err != nil {
 		return dockerfilePlan{}, err
@@ -94,9 +92,9 @@ func planDockerfile(source []byte, base string) (dockerfilePlan, error) {
 	}
 
 	r := &dockerfileReader{
-		base: base, lex: shell.NewLex(parsed.EscapeToken), lines: bytes.SplitAfter(source, []byte("\n")),
-		args: map[string]string{}, unknown: map[string]bool{}, stages: map[string]bool{},
-		basePlatforms: map[string]bool{},
+		base: base, platform: platform, lex: shell.NewLex(parsed.EscapeToken), lines: bytes.SplitAfter(source, []byte("\n")),
+		args:    map[string]string{"BUILDPLATFORM": platform, "TARGETPLATFORM": platform},
+		unknown: map[string]bool{}, stages: map[string]bool{},
 	}
 	if err := r.readStages(instructions); err != nil {
 		return dockerfilePlan{}, err
@@ -106,7 +104,7 @@ func planDockerfile(source []byte, base string) (dockerfilePlan, error) {
 			return dockerfilePlan{}, fmt.Errorf("line %d of the Dockerfile: %w", instruction.StartLine, err)
 		}
 	}
-	return dockerfilePlan{content: r.rewritten(), images: r.images, basePlatforms: slices.Sorted(maps.Keys(r.basePlatforms))}, nil
+	return dockerfilePlan{content: r.rewritten(), images: r.images, usesBase: r.usesBase}, nil
 }
 
 // withoutSyntax drops the line naming the official frontend, which could not be
@@ -178,11 +176,11 @@ func (r *dockerfileReader) expand(word string) (value string, known bool, err er
 	return result.Result, true, nil
 }
 
-// isEngineArg says whether the engine gives the ARG a value of its own.
+// isEngineArg says whether only the engine knows the value it gives the ARG.
+// The two platforms it gives are known from the start.
 func isEngineArg(name string) bool {
 	switch name {
-	case "BUILDPLATFORM", "BUILDOS", "BUILDARCH", "BUILDVARIANT",
-		"TARGETPLATFORM", "TARGETOS", "TARGETARCH", "TARGETVARIANT", "TARGETSTAGE":
+	case "BUILDOS", "BUILDARCH", "BUILDVARIANT", "TARGETOS", "TARGETARCH", "TARGETVARIANT", "TARGETSTAGE":
 		return true
 	}
 	return strings.HasPrefix(name, "BUILDKIT_")
@@ -215,19 +213,20 @@ func (r *dockerfileReader) readFrom(node *parser.Node) error {
 	if !known || image == "" {
 		return fmt.Errorf("the image of FROM %s cannot be worked out", args[0])
 	}
-	platform, err := r.platform(node.Flags)
-	if err != nil {
+	if err := r.checkPlatform(node.Flags); err != nil {
 		return err
 	}
 
 	switch {
 	case r.stages[strings.ToLower(image)] || image == scratch:
+	case namesCache(image):
+		return errReservedName
 	case namesBase(image):
-		r.basePlatforms[platform] = true
+		r.usesBase = true
 		text := slices.Concat([]string{"FROM"}, node.Flags, []string{r.base}, args[1:])
 		r.rewrites = append(r.rewrites, rewrite{node.StartLine, node.EndLine, []byte(strings.Join(text, " ") + "\n")})
 	default:
-		r.images = append(r.images, externalImage{ref: withTag(image), platform: platform, stageBase: true})
+		r.images = append(r.images, externalImage{ref: withTag(image), stageBase: true})
 	}
 	if len(args) == 3 {
 		r.stages[strings.ToLower(args[2])] = true
@@ -235,23 +234,26 @@ func (r *dockerfileReader) readFrom(node *parser.Node) error {
 	return nil
 }
 
-// platform answers the platform a FROM asks for, empty for the engine's own.
-func (r *dockerfileReader) platform(flags []string) (string, error) {
+// checkPlatform refuses a FROM that asks for a platform other than the
+// engine's own, since what it names is pulled for that one only.
+func (r *dockerfileReader) checkPlatform(flags []string) error {
 	for _, flag := range flags {
 		given, ok := strings.CutPrefix(flag, "--platform=")
-		if !ok || enginePlatform.MatchString(given) {
+		if !ok {
 			continue
 		}
-		platform, known, err := r.expand(given)
+		asked, known, err := r.expand(given)
 		if err != nil {
-			return "", err
+			return err
 		}
-		if !known || !literalPlatform.MatchString(platform) {
-			return "", fmt.Errorf("the platform %s cannot be worked out", given)
+		if !known {
+			return fmt.Errorf("the platform %s cannot be worked out", given)
 		}
-		return platform, nil
+		if !samePlatform(asked, r.platform) {
+			return fmt.Errorf("FROM asks for the platform %q, and only the engine's own, %s, can be built", asked, r.platform)
+		}
 	}
-	return "", nil
+	return nil
 }
 
 // sources are the images and stages a COPY or a RUN reads from.
@@ -309,16 +311,23 @@ func trigger(node *parser.Node) *parser.Node {
 	return node
 }
 
+// readSources reads what a COPY or a RUN takes files from. A number is the index
+// of a stage to a COPY, and the name of an image to a RUN's mount.
 func (r *dockerfileReader) readSources(node *parser.Node) error {
-	from, err := sources(trigger(node))
+	instruction := trigger(node)
+	from, err := sources(instruction)
 	if err != nil {
 		return err
 	}
+	copies := strings.EqualFold(instruction.Value, instructionCopy)
 	bases := 0
 	for _, value := range from {
-		_, notIndex := strconv.Atoi(value)
+		_, notNumber := strconv.Atoi(value)
+		stageIndex := copies && notNumber == nil
 		switch {
-		case value == "" || value == scratch || notIndex == nil || r.stages[strings.ToLower(value)]:
+		case value == "" || value == scratch || stageIndex || r.stages[strings.ToLower(value)]:
+		case namesCache(value):
+			return errReservedName
 		case namesBase(value):
 			bases++
 		default:
@@ -328,7 +337,7 @@ func (r *dockerfileReader) readSources(node *parser.Node) error {
 	if bases == 0 {
 		return nil
 	}
-	r.basePlatforms[""] = true
+	r.usesBase = true
 	return r.rewriteSources(node, bases)
 }
 

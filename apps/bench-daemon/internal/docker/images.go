@@ -64,10 +64,8 @@ func (c *Client) RemoveImage(ctx context.Context, ref string) error {
 }
 
 // PullImage pulls ref, which names a tag or a digest, and returns once the
-// image is here. A platform, such as linux/amd64, asks for the image of that
-// platform, and an empty one for the engine's own. A progress that is not nil
-// is told of each step.
-func (c *Client) PullImage(ctx context.Context, ref, platform string, progress func(Progress)) error {
+// image is here. A progress that is not nil is told of each step.
+func (c *Client) PullImage(ctx context.Context, ref string, progress func(Progress)) error {
 	const op = "pull image"
 	repository, tag, err := repositoryAndTag(op, ref)
 	if err != nil {
@@ -76,11 +74,7 @@ func (c *Client) PullImage(ctx context.Context, ref, platform string, progress f
 
 	ctx, cancel := c.longContext(ctx)
 	defer cancel()
-	query := url.Values{"fromImage": {repository}, "tag": {tag}}
-	if platform != "" {
-		query.Set("platform", platform)
-	}
-	pull := request{op: op, method: http.MethodPost, path: "/images/create", query: query}
+	pull := request{op: op, method: http.MethodPost, path: "/images/create", query: url.Values{"fromImage": {repository}, "tag": {tag}}}
 	finished := false
 	return c.follow(ctx, pull, progress, func(line progressLine) {
 		finished = finished || strings.HasPrefix(line.Status, "Status: ")

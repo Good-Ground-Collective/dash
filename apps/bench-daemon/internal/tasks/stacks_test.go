@@ -90,7 +90,20 @@ func stackedBench(t *testing.T, behaviour string) (*bench, *fakeStacks) {
 	return b, stacks
 }
 
+// holdTheLimit gives the bench limit timers that do not fire until the test
+// resets one, and answers each as it is started.
+func holdTheLimit(b *bench) <-chan *time.Timer {
+	timers := make(chan *time.Timer, 1)
+	b.supervisor.LimitTimer = func(time.Duration) *time.Timer {
+		timer := time.NewTimer(time.Hour)
+		timers <- timer
+		return timer
+	}
+	return timers
+}
+
 func TestSupervisorBuildsAStackAndRemovesItHoweverTheTaskEnds(t *testing.T) {
+	var limits <-chan *time.Timer
 	cases := []struct {
 		name, behaviour string
 		setup           func(b *bench)
@@ -110,9 +123,11 @@ func TestSupervisorBuildsAStackAndRemovesItHoweverTheTaskEnds(t *testing.T) {
 			stop()
 		}},
 		{"the time limit passes", "wait-for-cancel", func(b *bench) {
-			b.supervisor.TimeLimit = time.Second
-			b.supervisor.LimitGrace = time.Millisecond
-		}, nil},
+			limits = holdTheLimit(b)
+		}, func(b *bench, taskID string, _ func()) {
+			b.file("start-" + taskID + ".json")
+			(<-limits).Reset(0)
+		}},
 		{"a later step of the preparation fails", "done", func(b *bench) {
 			b.supervisor.Runner = failingRunner{}
 		}, nil},
@@ -219,6 +234,26 @@ func TestSupervisorStopsAStackBeingBuiltWhenTheOwnerCancels(t *testing.T) {
 	if got := b.waitForResult().Payload.Outcome; got != standards.TaskResultV1PayloadOutcomeCancelled {
 		t.Errorf("outcome = %q, want cancelled", got)
 	}
+}
+
+func TestSupervisorStopsAStackBeingBuiltWhenTheTimeLimitPasses(t *testing.T) {
+	b, stacks := stackedBench(t, "done")
+	stacks.hang = true
+	limits := holdTheLimit(b)
+	taskID := b.server.QueueTask("boxed")
+	b.start()
+	waitFor(t, "the build", func() bool { return len(stacks.asked()) == 1 })
+
+	(<-limits).Reset(0)
+
+	failure := b.waitForResult().Payload.Failure
+	if failure == nil || failure.Code != "time_limit" {
+		t.Errorf("failure = %+v, want time_limit", failure)
+	}
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
+	}
+	waitFor(t, "the workspace release", func() bool { return b.workspaces.wasReleased(taskID) })
 }
 
 func TestSupervisorWithoutStacksMakesNoneAndRecordsNone(t *testing.T) {
