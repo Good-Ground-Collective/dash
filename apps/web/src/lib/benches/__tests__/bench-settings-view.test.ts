@@ -1,5 +1,7 @@
+import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
+import BenchSettingsPanel from '#lib/benches-ui/BenchSettingsPanel.svelte';
 import { BenchSettingsView } from '#lib/benches/bench-settings-view.ts';
 
 class Settings {
@@ -7,6 +9,8 @@ class Settings {
     return {
       benchId: 'studio-mac',
       name: 'Studio Mac',
+      pairerUserId: '10000000-0000-4000-8000-0000000000a0',
+      personal: false,
       os: 'darwin',
       defaults: { watchList: ['herdr', 'claude'], samplingIntervalSeconds: 30 },
       overrides: { added: [], removed: [], samplingIntervalSeconds: null },
@@ -16,6 +20,28 @@ class Settings {
       },
       ...overrides,
     };
+  }
+}
+
+const pairer = '10000000-0000-4000-8000-0000000000a0';
+
+/** Server-renders a bench's panel and returns its markup. */
+class Panel {
+  static draw(props: {
+    viewerId: string | null;
+    personal?: boolean;
+    message?: string;
+    messageSetting?: 'personal' | undefined;
+  }): string {
+    const bench = Settings.of({ personal: props.personal ?? false });
+    return render(BenchSettingsPanel, {
+      props: {
+        bench,
+        viewerId: props.viewerId,
+        message: props.message ?? null,
+        messageSetting: props.messageSetting,
+      },
+    }).body;
   }
 }
 
@@ -61,6 +87,8 @@ describe('BenchSettingsView', () => {
   it('lists only what the bench added while its OS is unknown', () => {
     const view = new BenchSettingsView({
       settings: Settings.of({
+        pairerUserId: '10000000-0000-4000-8000-0000000000a0',
+        personal: false,
         os: null,
         defaults: { watchList: null, samplingIntervalSeconds: 30 },
         overrides: {
@@ -76,4 +104,63 @@ describe('BenchSettingsView', () => {
     expect(view.watching).toEqual([{ name: 'ollama', origin: 'added' }]);
     expect(view.resetLabel).toBe('Reset to defaults');
   });
+});
+
+describe('BenchSettingsView sharing', () => {
+  it.each([
+    [false, 'Shared'],
+    [true, 'Personal'],
+  ])('words a bench with personal %s as %s', (personal, label) => {
+    const view = new BenchSettingsView({
+      settings: Settings.of({ personal }),
+    });
+
+    expect(view.personalLabel).toBe(label);
+  });
+
+  it.each([
+    [pairer, true],
+    ['10000000-0000-4000-8000-0000000000b0', false],
+    [null, false],
+  ])('reads viewer %s as the pairer: %s', (viewerId, isPairer) => {
+    const view = new BenchSettingsView({ settings: Settings.of() });
+
+    expect(view.viewerIsPairer(viewerId)).toBe(isPairer);
+  });
+});
+
+describe('BenchSettingsPanel sharing', () => {
+  it('draws the switch for the pairer, on when the bench is Personal', () => {
+    const body = Panel.draw({ viewerId: pairer, personal: true });
+
+    expect(body).toContain('Personal bench Studio Mac');
+    expect(body).toMatch(/role="switch" aria-checked="true"/u);
+    expect(body).toContain('Personal');
+  });
+
+  it.each(['10000000-0000-4000-8000-0000000000b0', null])(
+    'draws only the pill for viewer %s',
+    (viewerId) => {
+      const body = Panel.draw({ viewerId });
+
+      expect(body).toContain('Shared');
+      expect(body).not.toContain('role="switch"');
+    },
+  );
+
+  it.each([undefined, 'personal' as const])(
+    'draws a refusal for setting %s once, before the watch list only for the switch',
+    (messageSetting) => {
+      const body = Panel.draw({
+        viewerId: pairer,
+        message: 'Refused here',
+        messageSetting,
+      });
+
+      expect(body.match(/role="alert"/gu)).toHaveLength(1);
+      expect(
+        body.indexOf('Refused here') < body.indexOf('Processes to watch'),
+      ).toBe(messageSetting === 'personal');
+    },
+  );
 });

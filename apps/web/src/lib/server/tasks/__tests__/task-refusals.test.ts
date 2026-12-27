@@ -71,3 +71,21 @@ describe('TaskRefusals.of for work whose starter left', () => {
     });
   });
 });
+
+describe('TaskRefusals.of for a colleague’s Personal bench', () => {
+  it('says the bench is Personal', () => {
+    const refusal = TaskRefusals.of({
+      error: new MissionControlError({
+        path: '/api/tasks',
+        status: 409,
+        code: 'TASK_BENCH_PERSONAL',
+      }),
+      didNot: 'queue the task',
+    });
+
+    expect(refusal).toEqual({
+      status: 409,
+      message: 'That bench is Personal to the person who paired it.',
+    });
+  });
+});

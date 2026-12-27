@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { stubViewer } from '#support/stub-request.ts';
 import { BenchToolingStub } from './bench-tooling-stub.ts';
 import { type StubBench, StubBenches } from './stub-benches.ts';
 
@@ -30,6 +31,8 @@ const defaultWatchLists = {
 
 const updateRequestSchema = z.object({ harnessId: z.string().min(1) });
 
+const personalRequestSchema = z.object({ personal: z.boolean() });
+
 const overridesSchema = z.object({
   added: z.array(z.string().min(1).max(256)),
   removed: z.array(z.string().min(1).max(256)),
@@ -40,16 +43,19 @@ const overridesSchema = z.object({
  * Mission Control's `/api/benches` settings routes for the e2e tests' one person, in memory. It
  * starts with `studio-mac`, which has reported macOS and was paired for harness updates,
  * `linux-box`, which has reported Linux and was not, and `new-bench`, which has not reported and
- * was not. Claude Code is behind on the benches that have it, and Codex is current. Asking for an
+ * was not. The person paired `studio-mac`, which is Shared, and `new-bench`, which is Personal;
+ * someone else paired `linux-box`. Claude Code is behind on the benches that have it, and Codex is current. Asking for an
  * update records a pending one, which stays pending until `POST /api/benches/__stub/complete-update`
  * finishes every pending update and installs the latest version.
  * `POST /api/benches/__stub/refuse` makes changes, and update requests, answer 503 until the next reset.
+ * `POST /api/benches/__stub/others-working` makes marking a bench Personal answer 409 until the next reset.
  * `POST /api/benches/__stub/withhold-updates` makes reads of a bench's harness updates answer 503 until the next reset.
  */
 export class BenchesStub {
   private benches = StubBenches.seed();
   private refusing = false;
   private withholdingUpdates = false;
+  private othersWorking = false;
   private updates = new Map<string, StubUpdate>();
   private readonly tooling = new BenchToolingStub();
 
@@ -57,6 +63,7 @@ export class BenchesStub {
     this.benches = StubBenches.seed();
     this.refusing = false;
     this.withholdingUpdates = false;
+    this.othersWorking = false;
     this.updates = new Map();
     this.tooling.reset();
   }
@@ -115,6 +122,10 @@ export class BenchesStub {
       this.withholdingUpdates = true;
       return { status: 204, body: null };
     }
+    if (props.pathname === '/api/benches/__stub/others-working') {
+      this.othersWorking = true;
+      return { status: 204, body: null };
+    }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
@@ -146,16 +157,23 @@ export class BenchesStub {
       });
     }
 
-    const benchId = /^\/api\/benches\/([^/]+)\/settings$/u.exec(
-      props.pathname,
-    )?.[1];
-    if (props.method === 'PUT' && benchId !== undefined) {
-      return this.change({
-        benchId: decodeURIComponent(benchId),
-        body: props.body,
-      });
+    return props.method === 'PUT'
+      ? this.put(props)
+      : { status: 404, body: { code: 'NOT_FOUND' } };
+  }
+
+  private put(props: { pathname: string; body: string }): BenchesStubAnswer {
+    const [, encoded, setting] =
+      /^\/api\/benches\/([^/]+)\/(personal|settings)$/u.exec(props.pathname) ??
+      [];
+    if (encoded === undefined) {
+      return { status: 404, body: { code: 'NOT_FOUND' } };
     }
-    return { status: 404, body: { code: 'NOT_FOUND' } };
+
+    const asked = { benchId: decodeURIComponent(encoded), body: props.body };
+    return setting === 'personal'
+      ? this.setPersonal(asked)
+      : this.change(asked);
   }
 
   private requested(benchId: string, harnessId: string) {
@@ -259,11 +277,35 @@ export class BenchesStub {
     return { status: 200, body: this.settings(bench) };
   }
 
+  private setPersonal(props: {
+    benchId: string;
+    body: string;
+  }): BenchesStubAnswer {
+    const bench = this.benches.find(({ benchId }) => benchId === props.benchId);
+    if (bench === undefined) {
+      return { status: 404, body: { code: 'BENCH_NOT_FOUND' } };
+    }
+    const parsed = personalRequestSchema.safeParse(JSON.parse(props.body));
+    if (!parsed.success) {
+      return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
+    }
+    if (bench.pairerUserId !== stubViewer.id) {
+      return { status: 403, body: { code: 'BENCH_PAIRER_ONLY' } };
+    }
+    if (parsed.data.personal && this.othersWorking) {
+      return { status: 409, body: { code: 'BENCH_HAS_OTHERS_WORK' } };
+    }
+    bench.personal = parsed.data.personal;
+    return { status: 200, body: this.settings(bench) };
+  }
+
   private settings(bench: StubBench) {
     const defaults = bench.os === null ? null : defaultWatchLists[bench.os];
     return {
       benchId: bench.benchId,
       name: bench.name,
+      pairerUserId: bench.pairerUserId,
+      personal: bench.personal,
       os: bench.os,
       defaults: { watchList: defaults, samplingIntervalSeconds: 30 },
       overrides: {

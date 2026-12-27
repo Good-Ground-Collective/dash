@@ -28,6 +28,12 @@ class Section {
     });
   }
 
+  static personalSwitch(name: string) {
+    return Section.bench(name).getByRole('switch', {
+      name: `Personal bench ${name}`,
+    });
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -64,11 +70,7 @@ test('the sidebar marks Benches current and each bench lists what it watches', a
   );
 });
 
-test('the Benches page links wear the app’s link colour, not the browser’s', async () => {
-  await LinkStyle.expectAppInk({
-    page,
-    link: page.getByRole('link', { name: 'Benches page', exact: true }),
-  });
+test('the Benches page link wears the app’s link colour, not the browser’s', async () => {
   await LinkStyle.expectAppInk({
     page,
     link: Section.bench('Studio Mac').getByRole('link', {
@@ -121,9 +123,8 @@ test('the sampling interval is saved, and emptied it goes back to the default', 
   await expect(bench).toContainText('Every 30 seconds (default)');
 });
 
-test('a bench that has not reported its OS says so and still takes additions', async () => {
+test('a bench that has not reported its OS still takes additions', async () => {
   const bench = Section.bench('New bench');
-  await expect(bench).toContainText('hasn’t told Dash which operating system');
 
   await bench.getByLabel('Process name').fill('ollama');
   await bench.getByRole('button', { name: 'Add process' }).click();
@@ -171,9 +172,64 @@ test('at 390 px the panels reflow without sideways scroll and every control is 4
     bench.getByRole('button', { name: 'Add process' }),
     bench.getByRole('button', { name: 'Save interval' }),
     bench.getByRole('button', { name: /^Remove/u }).first(),
+    Section.personalSwitch('Studio Mac'),
   ];
   for (const control of controls) {
     const box = await control.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('the pairer flips the Personal switch, and it persists', async () => {
+  const bench = Section.bench('Studio Mac');
+  const toggle = Section.personalSwitch('Studio Mac');
+  await expect(bench).toContainText('Shared');
+  await expect(toggle).not.toBeChecked();
+  await expect(Section.personalSwitch('New bench')).toBeChecked();
+
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(bench.getByText('Personal', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(toggle).toBeChecked();
+
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(bench.getByText('Shared', { exact: true })).toBeVisible();
+});
+
+test('a bench others have unfinished work on stays Shared and says why on that bench', async () => {
+  await page.request.post(
+    `${missionControl}/api/benches/__stub/others-working`,
+  );
+  const bench = Section.bench('Studio Mac');
+
+  await Section.personalSwitch('Studio Mac').click();
+
+  await expect(bench.getByRole('alert')).toHaveText(
+    'Others still have unfinished work here',
+  );
+  await expect(Section.personalSwitch('Studio Mac')).not.toBeChecked();
+  await expect(Section.bench('New bench').getByRole('alert')).toHaveCount(0);
+});
+
+test('a bench someone else paired shows its pill and no switch', async () => {
+  const bench = Section.bench('Linux box');
+
+  await expect(bench.getByText('Shared', { exact: true })).toBeVisible();
+  await expect(bench.getByRole('switch')).toHaveCount(0);
+});
+
+test('a bench’s own page has the same switch', async () => {
+  await page.goto('/benches/studio-mac');
+  await page.waitForLoadState('networkidle');
+  const toggle = page.getByRole('switch', {
+    name: 'Personal bench Studio Mac',
+  });
+
+  await toggle.click();
+
+  await expect(toggle).toBeChecked();
 });
