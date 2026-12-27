@@ -100,7 +100,11 @@ test('a page reload still in flight when the run finishes does not put the earli
   await picks.finish({ name: 'stale' });
   await expect(picks.panel()).toContainText('The PR has new commits since');
 
-  await reload.deliver();
+  const readAgain = await reload.deliver();
 
   await expect(picks.panel()).toContainText('The PR has new commits since');
+  expect(
+    readAgain,
+    'got no read of the picks after the reload landed, wanted one',
+  ).toBe(true);
 });

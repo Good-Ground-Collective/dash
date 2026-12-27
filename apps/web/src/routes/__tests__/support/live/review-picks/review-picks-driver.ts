@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { errors, expect, type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 const listenersSchema = z.object({ count: z.number() });
@@ -81,11 +81,11 @@ export class ReviewPicksDriver {
   /**
    * Makes the next page opened reload its data, by storing a time zone other than the browser's,
    * and holds what that reload read. `read` settles once it has read, and `deliver` hands it to the
-   * page and waits for the panel to read the picks again.
+   * page, then says whether the panel read the picks again before the wait ran out.
    */
   async holdReload(): Promise<{
     read: Promise<void>;
-    deliver: () => Promise<void>;
+    deliver: () => Promise<boolean>;
   }> {
     await this.page.request.post(
       `${this.missionControl}/api/people/me/time-zone`,
@@ -107,11 +107,9 @@ export class ReviewPicksDriver {
     return {
       read: read.promise,
       deliver: async () => {
-        const readAgain = this.page.waitForResponse((response) =>
-          response.url().startsWith(`${this.missionControl}/review-picks/`),
-        );
+        const readAgain = this.picksReadAgain();
         released.resolve();
-        await readAgain;
+        return readAgain;
       },
     };
   }
@@ -134,6 +132,20 @@ export class ReviewPicksDriver {
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth,
     );
+  }
+
+  private async picksReadAgain(): Promise<boolean> {
+    try {
+      await this.page.waitForResponse(
+        (response) =>
+          response.url().startsWith(`${this.missionControl}/review-picks/`),
+        { timeout: 5_000 },
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof errors.TimeoutError) return false;
+      throw error;
+    }
   }
 
   private async control(action: string): Promise<void> {

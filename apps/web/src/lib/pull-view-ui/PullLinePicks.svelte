@@ -51,17 +51,6 @@
     }
   };
 
-  /**
-   * A page load can read the picks before a re-read does and still arrive after it, so it never
-   * replaces a re-read: the picks are read again instead.
-   */
-  $effect(() => {
-    void picks;
-    untrack(() => {
-      if (reread !== null) void refresh();
-    });
-  });
-
   const settle = async () => {
     busy = false;
     await tick();
@@ -81,6 +70,20 @@
       await settle();
     }
   };
+
+  /**
+   * A page load can read the picks before a re-read does and still arrive after it, so it never
+   * replaces a re-read: the picks are read again instead. That read can overtake a reconnect's
+   * catch-up, so it ends a re-evaluation the same way.
+   */
+  const readAgainAfterPageLoad = (): void => {
+    void picks;
+    untrack(() => {
+      if (reread !== null) void caughtUp();
+    });
+  };
+
+  $effect(readAgainAfterPageLoad);
 
   const reEvaluate = async () => {
     if (busy) return;
