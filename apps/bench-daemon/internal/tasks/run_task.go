@@ -77,6 +77,10 @@ type taskRun struct {
 	timedOut       bool
 	silent         bool
 	shutDown       bool
+	// credentialsRevoked says Dash revoked the run's credentials, and
+	// finishedBeforeRevocation that the runner had finished by then.
+	credentialsRevoked       bool
+	finishedBeforeRevocation bool
 
 	idle      *idleLine
 	suspended bool
@@ -109,7 +113,8 @@ type unsentUpdate struct {
 // leaves idle does not end: it is reported resumable and keeps its folder, and
 // runTask returns, which gives the slot back. A chat that stops before its
 // runner starts, with no result Dash accepted, keeps its folder too, recorded
-// as resumable, because Dash may offer it again.
+// as resumable, because Dash may offer it again. So does a chat whose
+// credentials were revoked, whether or not Dash accepted its result.
 func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssignedV1) {
 	run := &taskRun{supervisor: s, assigned: assigned.Payload, startedAt: s.now()}
 	s.say("task %s: claimed", run.assigned.TaskID)
@@ -142,7 +147,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 				if err := s.Workspaces.Release(context.WithoutCancel(ctx), run.assigned.TaskID); err != nil {
 					s.say("task %s: %v", run.assigned.TaskID, err)
 				}
-			case !run.started:
+			case !run.started && !run.awaitsResume():
 				run.remember(ctx, sessionResumable)
 			}
 		}()
@@ -150,12 +155,20 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	run.secrets = s.Masker.Protect(prepared.identity.secrets())
 	run.streamed = run.secrets.Stream()
 	run.leaseLost = run.leaseLost || errors.Is(prepared.err, dash.ErrTaskLeaseLost)
+	run.credentialsRevoked = run.credentialsRevoked || errors.Is(prepared.err, dash.ErrCredentialsRevoked)
+	if run.awaitsResume() {
+		run.remember(ctx, sessionResumable)
+	}
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped before the runner started, nothing reported", run.assigned.TaskID)
 		return
 	}
 	if run.ownerCancelled {
 		run.report(ctx, run.resultPayload(standards.TaskResultV1PayloadOutcomeCancelled, nil))
+		return
+	}
+	if run.credentialsRevoked {
+		run.fail(ctx, codeCredentialsRevoked, messageCredentialsRevoked)
 		return
 	}
 	if run.timedOut {
@@ -215,12 +228,19 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}
 	run.folder.release()
+	run.noteRefusedRefresh()
 	run.adoptRefreshedMasking()
 	runner.stderr.secrets = run.secrets
 	run.relay.finish(ctx)
 	if err := s.Masker.MaskWaiting(environment.AgenticStateDir); err != nil {
 		s.say("task %s: mask what the run left in the mailbox: %v", run.assigned.TaskID, err)
 	}
+
+	if run.awaitsResume() && run.result == nil && run.idle != nil {
+		run.addIdleLife()
+	}
+	result := run.outcome(runner)
+	run.keepForResume(ctx, result)
 
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped, nothing reported", run.assigned.TaskID)
@@ -230,7 +250,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.suspend(ctx)
 		return
 	}
-	run.report(ctx, run.outcome(runner))
+	run.report(ctx, result)
 }
 
 // recordRunner tells the workspaces which process is the task's runner, so a

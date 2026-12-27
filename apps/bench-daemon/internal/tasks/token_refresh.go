@@ -47,6 +47,10 @@ type folderKeeper struct {
 	// takes it.
 	masking atomic.Pointer[redact.Replacer]
 
+	// revoked is closed by the refreshing goroutine when a refresh is refused
+	// because the run's credentials were revoked.
+	revoked chan struct{}
+
 	cancel   context.CancelFunc
 	finished sync.WaitGroup
 	released sync.Once
@@ -69,6 +73,7 @@ func (s *Supervisor) openRunFolder(task standards.TaskAssignedV1Payload, stateDi
 		claimID:    task.ClaimID,
 		identity:   *identity,
 		secrets:    identity.secrets(),
+		revoked:    make(chan struct{}),
 	}
 
 	github := identity.credentials.GitHub
@@ -86,7 +91,8 @@ func (s *Supervisor) openRunFolder(task standards.TaskAssignedV1Payload, stateDi
 }
 
 // start refreshes the token of a run with GitHub in the background until ctx
-// ends, the lease is lost or release is called.
+// ends, the lease is lost, the credentials are revoked or release or revoke is
+// called.
 func (k *folderKeeper) start(ctx context.Context) {
 	if k.identity.credentials.GitHub == nil {
 		return
@@ -140,6 +146,11 @@ func (k *folderKeeper) keep(ctx context.Context) {
 		}
 
 		err := k.refresh(ctx)
+		if errors.Is(err, dash.ErrCredentialsRevoked) {
+			k.removeRevokedToken()
+			close(k.revoked)
+			return
+		}
 		if ctx.Err() != nil || errors.Is(err, dash.ErrTaskLeaseLost) {
 			return
 		}

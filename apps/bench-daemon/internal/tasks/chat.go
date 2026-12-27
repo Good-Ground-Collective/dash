@@ -13,9 +13,10 @@ import (
 func (t *taskRun) isChat() bool { return t.assigned.Kind == chatKind }
 
 // leavesIdle says whether the runner left a chat that can be resumed: it went
-// idle on its own, with no result and no stop from the daemon or the owner.
+// idle on its own, with no result, no stop from the daemon or the owner and its
+// credentials still standing.
 func (t *taskRun) leavesIdle() bool {
-	return t.isChat() && t.idle != nil && t.result == nil && !t.stopping
+	return t.isChat() && t.idle != nil && t.result == nil && !t.stopping && !t.credentialsRevoked
 }
 
 // keepsFolder says whether the task's folder outlives runTask. A research
@@ -25,11 +26,14 @@ func (t *taskRun) leavesIdle() bool {
 // does while the chat waits to be resumed and while the daemon stops, and is
 // removed once the task has ended or its runner is stopped or cancelled. A
 // resumable chat is released when Dash stops listing it as open, or else by its
-// expiry.
+// expiry. A chat whose credentials were revoked is kept for its resume, unless
+// Dash has accepted the result its runner had finished with.
 func (t *taskRun) keepsFolder() bool {
 	switch {
 	case !t.isChat():
 		return false
+	case t.awaitsResume():
+		return !t.finishedBeforeRevocation || !t.delivered
 	case !t.started:
 		return !t.delivered
 	}
@@ -38,17 +42,23 @@ func (t *taskRun) keepsFolder() bool {
 
 // suspend ends a chat's runner life: the session is written to the ledger and
 // only then reported resumable, because Dash refuses everything the bench says
-// of the chat after that. The life's cost replaces the chat's, which the Agent
-// SDK keeps cumulative across resume, and its turns add to the chat's.
+// of the chat after that.
 func (t *taskRun) suspend(ctx context.Context) {
+	t.addIdleLife()
+	t.suspended = true
+	t.remember(ctx, sessionResumable)
+	t.reportState(ctx, stateResumable)
+}
+
+// addIdleLife takes the session and totals of the life the idle line ends. The
+// life's cost replaces the chat's, which the Agent SDK keeps cumulative across
+// resume, and its turns add to the chat's.
+func (t *taskRun) addIdleLife() {
 	t.sessionID = cmp.Or(t.idle.SessionID, t.sessionID)
 	if t.idle.CostUSD != nil {
 		t.costUSD = *t.idle.CostUSD
 	}
 	t.turns += t.idle.turns()
-	t.suspended = true
-	t.remember(ctx, sessionResumable)
-	t.reportState(ctx, stateResumable)
 }
 
 // totalLives makes the payload's cost and turns those of the whole chat: the

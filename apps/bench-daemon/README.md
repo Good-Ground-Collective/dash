@@ -744,6 +744,17 @@ when Dash does not answer. A refusal is not asked again. A task whose
 credentials cannot be fetched fails with `credentials_unavailable`, and no
 runner starts.
 
+Mission Control can revoke a run's credentials while the run lasts. The bench
+hears of it in the answer to its next lease renewal or update, about every 30
+seconds, or when it asks for credentials and is refused. It removes the run's
+token file at once, asks the runner to stop, kills the runner's process group if
+it has not stopped after the grace, and reports the task failed with
+`credentials_revoked`. A revocation heard while the task is being prepared ends
+it the same way, and no runner starts. An owner's cancel wins over a
+revocation, and a runner that had already finished keeps its result. A chat or
+mission stopped this way keeps its folder, session and totals on the bench, so
+it carries on when Mission Control offers it again.
+
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger
 or the start line, and the daemon masks them in everything it relays from the

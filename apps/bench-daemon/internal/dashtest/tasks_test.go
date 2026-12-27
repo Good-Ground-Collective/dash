@@ -249,3 +249,141 @@ func TestServerServesATaskWithNoWorkOnceItHasCredentials(t *testing.T) {
 		t.Errorf("work = %v in the assignment and %q in the answer, want neither", assigned.Payload.Work, got.Work)
 	}
 }
+
+// claimTask claims the queued task and answers its claim id.
+func claimTask(t *testing.T, client *dash.Client, taskID string) string {
+	t.Helper()
+
+	assigned, err := client.ClaimTask(t.Context(), "bench-7", benchKey, taskID)
+	if err != nil {
+		t.Fatalf("ClaimTask(%s) failed: %v", taskID, err)
+	}
+	return assigned.Payload.ClaimID
+}
+
+func TestServerRevokesATasksCredentials(t *testing.T) {
+	server, client := newTaskServer(t)
+	id := server.QueueAgentTask("why?", "research", "00000000-0000-4000-8000-0000000000a1", dash.RunCredentials{
+		Name:   "Scout",
+		Claude: dash.ClaudeCredential{TokenID: "claude-1", Token: "claude-test-value"},
+	})
+	claim := claimTask(t, client, id)
+	before, err := client.RenewTaskLease(t.Context(), "bench-7", benchKey, id, claim)
+	if err != nil || before.CredentialsRevoked {
+		t.Fatalf("RenewTaskLease() before = %+v, %v; want the credentials standing", before, err)
+	}
+
+	server.RevokeTaskCredentials(id)
+
+	after, err := client.RenewTaskLease(t.Context(), "bench-7", benchKey, id, claim)
+	if err != nil || !after.CredentialsRevoked || !after.LeaseExpiresAt.Equal(before.LeaseExpiresAt) {
+		t.Errorf("RenewTaskLease() after = %+v, %v; want revoked, with the lease still ending %v", after, err, before.LeaseExpiresAt)
+	}
+	if _, err := client.RunCredentials(t.Context(), "bench-7", benchKey, id, claim); !errors.Is(err, dash.ErrCredentialsRevoked) {
+		t.Errorf("RunCredentials() = %v, want ErrCredentialsRevoked", err)
+	}
+}
+
+func TestServerResumesAChatWhoseCredentialsWereRevoked(t *testing.T) {
+	const session = "session-1"
+	revoked := &standards.TaskResultV1PayloadFailure{Code: "credentials_revoked", Message: "revoked"}
+	result := func(outcome standards.TaskResultV1PayloadOutcome, failed *standards.TaskResultV1PayloadFailure) func(*testing.T, *dashtest.Server, *dash.Client, string, string) {
+		return func(t *testing.T, _ *dashtest.Server, client *dash.Client, id, claim string) {
+			t.Helper()
+			message := standards.TaskResultV1{
+				SchemaVersion: standards.TaskResultV1Version,
+				Kind:          "task.result",
+				ID:            "00000000-0000-4000-8000-000000000001",
+				EmittedAt:     time.Now().UTC(),
+				Payload: standards.TaskResultV1Payload{
+					TaskID: id, ClaimID: claim, Outcome: outcome, Failure: failed, SessionID: new(session),
+					StartedAt: time.Now().UTC(), EndedAt: time.Now().UTC(),
+				},
+			}
+			if err := client.ReportTaskResult(t.Context(), "bench-7", benchKey, message); err != nil {
+				t.Fatalf("ReportTaskResult() failed: %v", err)
+			}
+		}
+	}
+	update := func(t *testing.T, _ *dashtest.Server, client *dash.Client, id, claim string) {
+		t.Helper()
+		lease, err := client.ReportTaskUpdate(t.Context(), "bench-7", benchKey, standards.TaskUpdateV1{
+			SchemaVersion: standards.TaskUpdateV1Version,
+			Kind:          "task.update",
+			ID:            "00000000-0000-4000-8000-000000000002",
+			EmittedAt:     time.Now().UTC(),
+			Payload: standards.TaskUpdateV1Payload{
+				TaskID: id, ClaimID: claim, State: "resumable", SessionID: new(session), Seq: new(1),
+			},
+		})
+		if err != nil || !lease.CredentialsRevoked {
+			t.Fatalf("ReportTaskUpdate() = %+v, %v; want it accepted and revoked", lease, err)
+		}
+	}
+	lapse := func(_ *testing.T, server *dashtest.Server, _ *dash.Client, id, _ string) { server.ExpireTaskLease(id) }
+	chat := func(server *dashtest.Server) string { return server.QueueChat("hello?") }
+	mission := func(server *dashtest.Server) string {
+		return server.QueueMission("run", standards.TaskAssignedV1PayloadMission{
+			Scope: standards.TaskAssignedV1PayloadMissionScopeEpic, ID: "1", TicketsInFlight: 1,
+		})
+	}
+
+	cases := []struct {
+		name      string
+		queue     func(*dashtest.Server) string
+		cancel    bool
+		end       func(*testing.T, *dashtest.Server, *dash.Client, string, string)
+		resumable bool
+		queued    bool
+		// named says the way the claim ended named the session.
+		named bool
+	}{
+		{name: "a chat reported revoked", queue: chat, end: result(standards.TaskResultV1PayloadOutcomeFailed, revoked), resumable: true, named: true},
+		{name: "a chat reported resumable", queue: chat, end: update, resumable: true, named: true},
+		{name: "a chat whose lease lapsed", queue: chat, end: lapse, resumable: true},
+		{name: "a mission reported revoked", queue: mission, end: result(standards.TaskResultV1PayloadOutcomeFailed, revoked), queued: true, named: true},
+		{name: "a mission whose lease lapsed", queue: mission, end: lapse, queued: true},
+		{name: "a chat the owner cancelled", queue: chat, cancel: true, end: result(standards.TaskResultV1PayloadOutcomeFailed, revoked)},
+		{name: "a chat that had finished", queue: chat, end: result(standards.TaskResultV1PayloadOutcomeDone, nil)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server, client := newTaskServer(t)
+			server.SetCapacity(4)
+			id := tc.queue(server)
+			claim := claimTask(t, client, id)
+			server.RevokeTaskCredentials(id)
+			if tc.cancel {
+				server.RequestTaskCancel(id)
+			}
+
+			tc.end(t, server, client, id, claim)
+
+			if got := server.IsResumable(id); got != tc.resumable {
+				t.Errorf("IsResumable() = %v, want %v", got, tc.resumable)
+			}
+			offers, err := client.FetchTasks(t.Context(), "bench-7", benchKey)
+			if err != nil {
+				t.Fatalf("FetchTasks() failed: %v", err)
+			}
+			if got := len(offers.Offers) == 1; got != tc.queued {
+				t.Errorf("offers = %+v, want the task queued: %v", offers.Offers, tc.queued)
+			}
+			if _, err := client.RenewTaskLease(t.Context(), "bench-7", benchKey, id, claim); !errors.Is(err, dash.ErrTaskLeaseLost) {
+				t.Errorf("RenewTaskLease() with the old claim = %v, want ErrTaskLeaseLost", err)
+			}
+			if tc.queued || tc.resumable {
+				server.ResumeChat(id)
+				assigned, err := client.ClaimTask(t.Context(), "bench-7", benchKey, id)
+				if err != nil {
+					t.Fatalf("ClaimTask() of the resumed task failed: %v", err)
+				}
+				if tc.named {
+					if diff := cmp.Diff(new(session), assigned.Payload.ResumeSessionID); diff != "" {
+						t.Errorf("session to resume (-want +got):\n%s", diff)
+					}
+				}
+			}
+		})
+	}
+}

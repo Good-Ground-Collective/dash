@@ -22,6 +22,7 @@ func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ti
 
 	done := ctx.Done()
 	lines := runner.lines
+	revoked := t.folder.revocation()
 	for lines != nil {
 		var kill <-chan time.Time
 		if t.killTimer != nil {
@@ -41,6 +42,10 @@ func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ti
 		case <-limit.C:
 			t.limitReached()
 			t.stop(runner, reasonShutdown)
+		case <-revoked:
+			revoked = nil
+			t.noteCredentialsRevoked()
+			t.stop(runner, reasonCredentialsRevoked)
 		case <-kill:
 			t.killRunner(runner)
 		case <-done:
@@ -102,9 +107,8 @@ func (t *taskRun) noteLease(runner *child, lease dash.TaskLease, err error) {
 		t.stop(runner, reasonLeaseLost)
 	case err != nil:
 		t.supervisor.say("task %s: could not renew the lease: %v", t.assigned.TaskID, err)
-	case lease.CancelRequested:
-		t.ownerCancelled = true
-		t.stop(runner, reasonOwner)
+	default:
+		t.noteStopRequests(runner, lease)
 	}
 }
 

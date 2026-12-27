@@ -65,7 +65,8 @@ type ClaudeCredential struct {
 
 // RunCredentials fetches the credentials of the task the bench holds under
 // claimID. It returns ErrTaskLeaseLost when the claim id is stale or the lease
-// has lapsed, and an error when the answer is of an unknown work or lacks what
+// has lapsed, ErrCredentialsRevoked when the run's credentials were revoked,
+// and an error when the answer is of an unknown work or lacks what
 // a run of its work needs.
 func (c *Client) RunCredentials(ctx context.Context, benchID, key, taskID, claimID string) (RunCredentials, error) {
 	route, err := taskRoute(taskID, "run-credentials")

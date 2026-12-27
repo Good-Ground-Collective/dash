@@ -483,6 +483,11 @@ func TestSupervisorRemovesTheRunFolderOnEveryEnding(t *testing.T) {
 			b.server.ExpireTaskLease(taskID)
 			waitFor(b.t, "the workspace release", func() bool { return b.workspaces.wasReleased(taskID) })
 		}},
+		{"credentials revoked", "wait-for-cancel", "research", nil, func(b *bench, taskID string, _ func()) {
+			b.runnerFiles(taskID)
+			b.server.RevokeTaskCredentials(taskID)
+			b.waitForResult()
+		}},
 		{"daemon stopped", "wait-for-cancel", "research", nil, func(b *bench, taskID string, stop func()) {
 			b.runnerFiles(taskID)
 			stop()
