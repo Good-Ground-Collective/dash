@@ -1007,11 +1007,13 @@ answer, can go on running in the engine. This is accepted because a build has a
 time limit. Capping builds is tracked in
 [issue 1554](https://github.com/Good-Ground-Collective/dash/issues/1554).
 
-Everything a stack creates is labelled with the task and written in the task's
-ledger entry before it is made. The daemon removes the containers and the
-network however the task ends, and keeps the images it built. If the daemon is
-killed, or the engine doesn't answer, containers and networks can be left
-behind, and a restart does not remove them yet.
+Every container, network and built image of a stack is labelled with the task
+and written in the task's ledger entry before it is made. A volume that a
+service's image declares, as a database's does, is neither, and goes with its
+container. The daemon removes the containers, their volumes and the network
+however the task ends, and keeps the images it built. If the daemon is killed,
+or the engine doesn't answer, any of these can be left behind, and a
+restart does not remove them yet.
 
 ## Updating harnesses
 
