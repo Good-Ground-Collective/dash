@@ -2,12 +2,15 @@ import { z } from 'zod';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import { PersonalBench } from '#src/benches/definitions/personal-bench/personal-bench.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
 import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
+import {
+  type MissionBenchRouting,
+  PickedMissionBenchRouting,
+} from '#src/tasks/missions/services/mission-bench-routing/mission-bench-routing.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
@@ -25,42 +28,36 @@ const flightRulesPlugin = 'flight-rules@flight-rules';
 /** The bench the mission would run on can take it now and has room for it. */
 export class AgentBenchCheck implements MissionReadinessCheck {
   readonly id = 'bench';
-  private readonly benches: TaskBenchPicker;
+  private readonly routing: MissionBenchRouting;
   private readonly slots: BenchSlots;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly states: Pick<BenchStateRepository, 'find'>;
-  private readonly settings: Pick<TaskSettingsRepository, 'get'>;
 
   constructor(props: z.input<typeof agentBenchCheckPropsSchema>) {
     const parsed = agentBenchCheckPropsSchema.parse(props);
-    this.benches = parsed.benches;
+    this.routing = new PickedMissionBenchRouting(parsed);
     this.slots = parsed.slots;
     this.principals = parsed.principals;
     this.states = parsed.states;
-    this.settings = parsed.settings;
   }
 
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
-    const benches = await this.benches.list({
-      userId: mission.ownerUserId,
-      workspaceId: mission.workspaceId,
-    });
-    const benchId = await this.routedBenchId(mission, benches);
-    if (benchId === null) {
+    const routed = await this.routing.route(mission);
+    if (routed === null) {
       return {
         status: 'fail',
         detail:
           'No bench is chosen and neither the agent nor you have a default bench.',
       };
     }
-    const bench = benches.find((candidate) => candidate.benchId === benchId);
-    if (bench === undefined) {
+    const { bench } = routed;
+    if (bench === null) {
       return { status: 'fail', detail: 'That bench is not in this workspace.' };
     }
 
     const account = await this.principals.find({ id: bench.benchId });
     const problem =
-      AgentBenchCheck.unfit(mission, bench, account) ??
+      this.unfit(mission, bench, account) ??
       (await this.crowded(mission, bench));
     if (problem !== null) {
       return { status: 'fail', detail: problem };
@@ -71,31 +68,6 @@ export class AgentBenchCheck implements MissionReadinessCheck {
           status: 'warn',
           detail: `“${bench.name}” does not list the ${flightRulesPlugin} plugin.`,
         };
-  }
-
-  /**
-   * The bench task routing would queue to: the chosen one, else the agent's default, else the
-   * person's default when it is one of `benches` and not someone else's Personal bench.
-   */
-  private async routedBenchId(
-    mission: ProposedMission,
-    benches: readonly TaskBenchView[],
-  ): Promise<string | null> {
-    const named =
-      mission.benchId ??
-      mission.agent.benches.find((bench) => bench.isDefault)?.benchId;
-    if (named !== undefined) {
-      return named;
-    }
-    const settings = await this.settings.get(mission);
-    const chosen = benches.find(
-      (bench) => bench.benchId === settings?.defaultBenchId,
-    );
-    if (chosen === undefined) {
-      return null;
-    }
-    const account = await this.principals.find({ id: chosen.benchId });
-    return AgentBenchCheck.turnsAway(mission, account) ? null : chosen.benchId;
   }
 
   private async crowded(
@@ -126,7 +98,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
   }
 
   /** Why the bench can't run the agent's mission at all, or null when it can. */
-  private static unfit(
+  private unfit(
     mission: ProposedMission,
     bench: TaskBenchView,
     account: ServicePrincipal | null,
@@ -142,7 +114,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     if (!bench.online) {
       return `${name} is offline.`;
     }
-    if (AgentBenchCheck.turnsAway(mission, account)) {
+    if (this.routing.turnsAway(mission, account)) {
       return `${name} is Personal to the person who paired it.`;
     }
     if (!bench.allowed) {
@@ -152,19 +124,5 @@ export class AgentBenchCheck implements MissionReadinessCheck {
       return `${name} is not ready to run tasks. ${bench.reason ?? ''}`.trim();
     }
     return bench.chat ? null : `${name} can’t run chats.`;
-  }
-
-  /** Whether the bench is Personal to someone other than the person starting the mission. */
-  private static turnsAway(
-    mission: ProposedMission,
-    account: ServicePrincipal | null,
-  ): boolean {
-    return (
-      account !== null &&
-      PersonalBench.refuses({
-        bench: account,
-        workOwnerId: mission.ownerUserId,
-      })
-    );
   }
 }

@@ -14,6 +14,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
+import { InMemoryMissionObjectives } from '#src/tasks/__tests__/support/missions/in-memory-mission-objectives.ts';
 import { MissionModuleWiring } from '#src/tasks/__tests__/support/missions/mission-module-wiring.ts';
 import { TasksModuleWiring } from '#src/tasks/__tests__/support/services/tasks-module-wiring.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -37,6 +38,7 @@ const tasksHarnessPropsSchema = z.object({
   agents: z.instanceof(InMemoryTaskAgents),
   images: z.instanceof(InMemoryTaskImageServices),
   records: z.instanceof(InMemoryBenchRecords),
+  holdings: z.instanceof(InMemoryMissionObjectives),
   questions: z.instanceof(InMemoryAgentQuestions),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
@@ -54,6 +56,8 @@ export class TasksHarness {
   /** The image services, and the object store that keeps the bytes; the store is absent when artifact storage is not configured. */
   readonly images: InMemoryTaskImageServices;
   readonly records: InMemoryBenchRecords;
+  /** What the objectives hold, as a mission start reads it. */
+  readonly holdings: InMemoryMissionObjectives;
   /** The questions agents asked, as the chat view reads them. */
   readonly questions: InMemoryAgentQuestions;
   readonly published: LiveEvent[];
@@ -70,6 +74,7 @@ export class TasksHarness {
     this.agents = parsed.agents;
     this.images = parsed.images;
     this.records = parsed.records;
+    this.holdings = parsed.holdings;
     this.questions = parsed.questions;
     this.benchOwners = parsed.benchOwners;
     this.published = parsed.published;
@@ -267,6 +272,9 @@ export class TasksHarness {
     const records = new InMemoryBenchRecords();
     const questions = new InMemoryAgentQuestions();
     const agents = new InMemoryTaskAgents();
+    const holdings = new InMemoryMissionObjectives({
+      visibleTo: () => foundingWorkspaceId,
+    });
     const published: LiveEvent[] = [];
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
@@ -296,7 +304,7 @@ export class TasksHarness {
       modules: [
         accounts.auth,
         tasksModule,
-        MissionModuleWiring.over({ ...parts, changes }),
+        MissionModuleWiring.over({ ...parts, changes, holdings }),
       ],
     }).build();
     const cookies = await HarnessPeople.signIn({ accounts, people });
@@ -308,6 +316,7 @@ export class TasksHarness {
       agents,
       images,
       records,
+      holdings,
       questions,
       benchOwners,
       published,

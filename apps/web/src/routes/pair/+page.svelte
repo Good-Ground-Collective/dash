@@ -12,6 +12,7 @@
     type PairingStep,
   } from '#lib/bench-pairing/bench-pairing-flow.ts';
   import { benchPairingWording as wording } from '#lib/bench-pairing/bench-pairing-wording.ts';
+  import ApprovedBenchContainers from '#lib/benches-ui/ApprovedBenchContainers.svelte';
   import AuthCard from '#lib/auth-ui/AuthCard.svelte';
   import PermissionCheckbox from '#lib/bench-pairing-ui/PermissionCheckbox.svelte';
   import type { PageProps } from './$types';
@@ -239,6 +240,7 @@
         Dash may not run research tasks on it.
       {/if}
     </p>
+    <ApprovedBenchContainers benchId={current.benchId} />
     <button class="auth-button quiet" type="button" onclick={startOver}>
       Pair another bench
     </button>

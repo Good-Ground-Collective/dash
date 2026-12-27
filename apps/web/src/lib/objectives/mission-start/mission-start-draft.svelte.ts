@@ -21,9 +21,10 @@ export type MissionStartDraftProps = z.input<
   typeof missionStartDraftPropsSchema
 >;
 
-/** The latest readiness answer, and the choices it was asked about. */
+/** The latest readiness answer, and the choices and question it answers. */
 interface ReadinessAnswer {
   key: string;
+  question: number;
   checks: MissionReadinessCheck[] | null;
 }
 
@@ -38,7 +39,8 @@ export class MissionStartDraftSvelte {
   tickets = $state<number | null>(null);
   private readonly starts: ObjectiveMissionStarts;
   private ticketsChosen = false;
-  private asked = '';
+  private asked = $state(0);
+  private confirmed = $state(false);
   private answer = $state<ReadinessAnswer | null>(null);
 
   constructor(props: MissionStartDraftProps) {
@@ -70,11 +72,28 @@ export class MissionStartDraftSvelte {
   }
 
   get checking(): boolean {
-    return this.readinessKey !== null && this.answer?.key !== this.readinessKey;
+    const key = this.readinessKey;
+    return (
+      key !== null &&
+      (this.answer?.key !== key || this.answer.question !== this.asked)
+    );
   }
 
   get checkFailed(): boolean {
     return !this.checking && this.answer?.checks === null;
+  }
+
+  /** Whether the answered checks leave the mission to run on a Mac, once the person agrees. */
+  get requiresHost(): boolean {
+    return (
+      !this.checking &&
+      this.checks.some(({ id, status }) => id === 'host' && status === 'warn')
+    );
+  }
+
+  /** The person's agreement to a run outside a container, given for the readiness answer on screen. */
+  get hostConfirmed(): boolean {
+    return this.confirmed && this.requiresHost;
   }
 
   get canStart(): boolean {
@@ -82,6 +101,7 @@ export class MissionStartDraftSvelte {
       this.readinessKey !== null &&
       !this.checking &&
       this.answer?.checks?.every(({ status }) => status !== 'fail') === true &&
+      (!this.requiresHost || this.confirmed) &&
       this.logins.length > 0 &&
       this.baseBranchValid
     );
@@ -113,8 +133,14 @@ export class MissionStartDraftSvelte {
     };
   }
 
+  /** Ignored unless the answer on screen asks for it. */
+  confirmHost(confirmed: boolean): void {
+    this.confirmed = confirmed && this.requiresHost;
+  }
+
   /** Fills bench, token and tickets in flight from the agent. */
   pickAgent(agentId: string): void {
+    this.confirmed = false;
     this.agentId = agentId;
     const agent = this.offer.agents?.find(({ id }) => id === agentId);
     if (agent === undefined) return;
@@ -130,6 +156,7 @@ export class MissionStartDraftSvelte {
 
   /** Re-caps tickets in flight to the bench's room, unless the person set them. */
   pickBench(benchId: string): void {
+    this.confirmed = false;
     this.benchId = benchId;
     if (this.ticketsChosen) return;
     this.tickets = MissionRunDefaults.ticketsInFlight({
@@ -158,13 +185,17 @@ export class MissionStartDraftSvelte {
     this.logins = this.logins.filter((other) => other !== login);
   }
 
-  /** Asks about the current choices. An answer overtaken by a newer question is dropped. */
-  async check(): Promise<void> {
+  /**
+   * Asks about the current choices, withdrawing any host agreement. Only the latest question's answer
+   * counts, and this resolves `true` when that answer is this call's.
+   */
+  async check(): Promise<boolean> {
     const { query, readinessKey: key } = this;
-    if (query === null || key === null) return;
+    if (query === null || key === null) return false;
 
-    this.asked = key;
-    if (this.answer?.checks === null) this.answer = null;
+    const question = this.asked + 1;
+    this.asked = question;
+    this.confirmed = false;
 
     let checks: MissionReadinessCheck[] | null = null;
     try {
@@ -177,6 +208,8 @@ export class MissionStartDraftSvelte {
       console.warn(`Mission Control did not check readiness: ${String(error)}`);
     }
 
-    if (this.asked === key) this.answer = { key, checks };
+    if (this.asked !== question) return false;
+    this.answer = { key, question, checks };
+    return true;
   }
 }
