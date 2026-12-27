@@ -50,6 +50,15 @@ const turn = [
   Transcript.line(3, 'tool', { toolName: 'Bash' }),
 ];
 
+const notRunning = [
+  'waiting-on-you',
+  'resumable',
+  'queued',
+  'waiting-for-bench',
+  'waiting-for-token',
+  'done',
+] as const;
+
 describe('MissionActivity', () => {
   it('names the newest tool step while a turn runs', () => {
     expect(Transcript.activity(turn)).toEqual({
@@ -94,12 +103,7 @@ describe('MissionActivity', () => {
   });
 
   it('is waiting when the task is not running', () => {
-    for (const taskState of [
-      'waiting-on-you',
-      'resumable',
-      'queued',
-      'done',
-    ] as const) {
+    for (const taskState of notRunning) {
       expect(Transcript.activity(turn, { taskState }), taskState).toEqual({
         kind: 'waiting',
       });

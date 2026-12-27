@@ -4,6 +4,7 @@ import { TaskWording } from '#lib/tasks/task-wording.ts';
 export type TaskStateKind =
   | 'queued'
   | 'waiting-for-bench'
+  | 'waiting-for-token'
   | 'running'
   | 'waiting-on-you'
   | 'resumable'
@@ -28,7 +29,7 @@ export interface TaskStateSummary {
   canRetry: boolean;
 }
 
-/** Reads a task and whether its bench is online as the state the owner sees. A queued task waits for its bench when the bench is offline or cannot run it. */
+/** Reads a task and whether its bench is online as the state the owner sees. A queued task waits for its bench when the bench is offline or cannot run it, and otherwise for a Claude token when Mission Control says it has none to run on. */
 export class TaskStateView {
   static of(props: {
     task: ResearchTask;
@@ -50,17 +51,33 @@ export class TaskStateView {
     task: ResearchTask;
     benchOnline: boolean;
   }): TaskStateSummary {
-    const waiting = !props.benchOnline || props.task.waitingForBench;
     return {
-      kind: waiting ? 'waiting-for-bench' : 'queued',
-      label: waiting
-        ? TaskWording.waitingForBench(props.task.benchName)
-        : 'Queued',
+      ...TaskStateView.queuedOn(props),
       link: null,
       note: null,
       canCancel: true,
       canRetry: false,
     };
+  }
+
+  private static queuedOn(props: {
+    task: ResearchTask;
+    benchOnline: boolean;
+  }): Pick<TaskStateSummary, 'kind' | 'label'> {
+    const { task } = props;
+    if (!props.benchOnline || task.waitingForBench) {
+      return {
+        kind: 'waiting-for-bench',
+        label: TaskWording.waitingForBench(task.benchName),
+      };
+    }
+    if (task.waitingFor === 'claude_token') {
+      return {
+        kind: 'waiting-for-token',
+        label: TaskWording.waitingForClaudeToken(),
+      };
+    }
+    return { kind: 'queued', label: 'Queued' };
   }
 
   private static waiting(task: ResearchTask): TaskStateSummary {

@@ -83,6 +83,27 @@ describe('the waiting an agent task route presents', () => {
 });
 
 describe('the waiting a task with no agent presents', () => {
+  it('says a queued task waits for its bench until the bench reports personal work', async () => {
+    await harness.report({
+      benchPrincipalId: deskId,
+      payload: { tasks: { ready: true, agents: true } },
+    });
+    const created = await harness.createTask({
+      question: 'As myself?',
+      benchId: deskId,
+    });
+    const url = `/api/tasks/${views.parse(created.body).task.id}`;
+
+    await harness.report({
+      benchPrincipalId: deskId,
+      payload: { tasks: { ready: true, personal: true } },
+    });
+    const reported = await harness.request({ method: 'GET', url });
+
+    expect(created.body).toMatchObject({ task: { waitingForBench: true } });
+    expect(reported.body).toMatchObject({ waitingForBench: false });
+  });
+
   it('says it waits for a Claude token while its starter has none of their own that works', async () => {
     const created = await harness.createTask({
       question: 'As myself?',

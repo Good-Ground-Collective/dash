@@ -26,7 +26,7 @@ export class StubChatRecords {
     };
   }
 
-  static task(state: string) {
+  static task(props: { state: string; waitingFor: string | null }) {
     return {
       id: chatTaskId,
       threadId: chatThreadId,
@@ -34,7 +34,8 @@ export class StubChatRecords {
       benchName: 'Studio Mac',
       kind: 'chat',
       question: 'Why is the importer slow?',
-      state,
+      state: props.state,
+      waitingFor: props.state === 'queued' ? props.waitingFor : null,
       failureReason: null,
       failureMessage: null,
       questionId: null,

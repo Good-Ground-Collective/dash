@@ -41,9 +41,10 @@ const taskPath = /^\/api\/tasks\/(?<id>[\w-]+)\/(?<action>cancel|retry)$/u;
 /**
  * Mission Control's owner task routes (`/api/tasks`) for the e2e tests' one person, in memory, with
  * the same refusals: 422 `TASK_NO_BENCH` and `TASK_BENCH_NOT_PAIRED`, 404 and 409 (`PUT
- * /api/tasks/settings` answers 404 `BENCH_NOT_FOUND`). It starts with three threads: an open one on
+ * /api/tasks/settings` answers 404 `BENCH_NOT_FOUND`). It starts with four threads: an open one on
  * Studio Mac whose second task waits on the person, an answered one whose done task has no answer
- * document yet, and an open one queued on Attic, which is offline. The default bench is Studio Mac.
+ * document yet, an open one queued on Attic, which is offline, and an open one queued on Studio Mac
+ * and waiting for a Claude token. The default bench is Studio Mac.
  * Controls: `POST /api/tasks/__stub/advance-latest?state=` moves the newest task to a state and
  * publishes `task.updated` and `task.thread-updated`, `POST /api/tasks/__stub/default-bench?benchId=`
  * sets the default bench (none without a value), and `GET /api/tasks/__stub/created` counts the
@@ -260,6 +261,7 @@ export class TasksStub {
     const { task, state } = props;
     const now = this.tick();
     task.state = state;
+    task.waitingFor = null;
     task.startedAt = ['queued', 'cancelled'].includes(state)
       ? task.startedAt
       : (task.startedAt ?? now);

@@ -6,6 +6,8 @@ const failureReasons = new Map<string, string>([
   ['silence_limit', 'The chat went quiet for too long'],
   ['bench_removed', 'The bench was removed'],
   ['no_clone', 'No clone of the repository on that bench'],
+  ['credentials_unavailable', "Couldn't get its credentials"],
+  ['credentials_revoked', 'Its credentials were revoked'],
 ]);
 
 const dateTime = new Intl.DateTimeFormat('en-US', {
@@ -25,6 +27,11 @@ export class TaskWording {
   /** “Waiting for Studio Mac”: a queued task whose bench is offline or cannot run it. */
   static waitingForBench(benchName: string): string {
     return `Waiting for ${benchName}`;
+  }
+
+  /** A queued task whose starter has no Claude token it can run on. */
+  static waitingForClaudeToken(): string {
+    return 'Waiting for a Claude token';
   }
 
   /** “2 of 4 in use”: how many of a bench's slots its tasks take. */

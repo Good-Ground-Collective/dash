@@ -34,6 +34,12 @@ export const taskSchema = z.object({
     .describe(
       'Whether a queued task is waiting because its bench cannot run it yet. Absent from a Mission Control that predates agent tasks, which reads as false.',
     ),
+  waitingFor: z
+    .enum(['claude_token'])
+    .nullish()
+    .describe(
+      'What a queued task waits for besides its bench: `claude_token` when the person who started it has no usable Claude token. `null` when nothing, and absent from a Mission Control that predates token waits.',
+    ),
   kind: z
     .string()
     .default('research')
