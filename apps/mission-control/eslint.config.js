@@ -56,6 +56,8 @@ export default [
   {
     files: [
       'src/tasks/__tests__/bench-admission.integration.test.ts',
+      'src/tasks/__tests__/bench-login-fallback.integration.test.ts',
+      'src/tasks/__tests__/bench-login-fallback.test.ts',
       'src/tasks/__tests__/bench-state-workspaces.integration.test.ts',
       'src/tasks/__tests__/colleague-chat-questions.test.ts',
       'src/tasks/__tests__/colleague-task-access.test.ts',

@@ -300,10 +300,28 @@ func TestSupervisorStopsAndSaysNothingWhenTheLeaseIsLost(t *testing.T) {
 
 func TestSupervisorReportsATaskThatRunsPastItsLimit(t *testing.T) {
 	b := newBench(t, "wait-for-cancel")
-	b.supervisor.TimeLimit = 20 * time.Millisecond
-	b.supervisor.LimitGrace = 10 * time.Millisecond
+	claimedAt := time.Now()
+	b.supervisor.Clock = func() time.Time { return claimedAt }
+	b.supervisor.TimeLimit = time.Hour
+	b.supervisor.LimitGrace = time.Minute
+	b.supervisor.CancelGrace = time.Minute
+	var asked time.Duration
+	timers := make(chan *time.Timer, 1)
+	b.supervisor.LimitTimer = func(d time.Duration) *time.Timer {
+		asked = d
+		timer := time.NewTimer(d)
+		timers <- timer
+		return timer
+	}
 	taskID := b.server.QueueTask("forever")
 	b.start()
+
+	b.file("start-" + taskID + ".json")
+	limit := <-timers
+	if want := time.Hour + time.Minute; asked != want {
+		t.Errorf("limit timer = %v, want the time limit and its grace, %v", asked, want)
+	}
+	limit.Reset(0)
 
 	got := b.waitForResult().Payload
 	if got.Outcome != standards.TaskResultV1PayloadOutcomeFailed || got.Failure == nil || got.Failure.Code != "time_limit" {

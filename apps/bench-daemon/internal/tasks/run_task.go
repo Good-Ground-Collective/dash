@@ -221,7 +221,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.remember(ctx, sessionRunning)
 		s.recordRunner(ctx, run.assigned.TaskID, runner)
 	}
-	if err := runner.send(run.startLine(dir, environment.ClaudePath, identity.agent).restricted(identity.restriction)); err != nil {
+	if err := runner.sendStart(run.startLine(dir, environment.ClaudePath, identity.agent).restricted(identity.restriction)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
 	run.awaitRestriction(identity.restriction, func() {

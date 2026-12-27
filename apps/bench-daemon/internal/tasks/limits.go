@@ -63,9 +63,9 @@ func (t *taskRun) limitAt() time.Time {
 // included, which its runner's output restarts.
 func (t *taskRun) newLimitTimer() *time.Timer {
 	if t.isChat() {
-		return time.NewTimer(t.silenceLimit())
+		return t.supervisor.limitTimer(t.silenceLimit())
 	}
-	return time.NewTimer(t.limitAt().Sub(t.supervisor.now()))
+	return t.supervisor.limitTimer(t.limitAt().Sub(t.supervisor.now()))
 }
 
 // limitReached notes which limit ran out: a chat's silence or a research
