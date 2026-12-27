@@ -119,8 +119,8 @@ export class GithubAppRejectedError extends Error {
 }
 
 /**
- * GitHub failed to answer while an App was being verified or its installation token minted.
- * Fastify answers with `statusCode` and `code`.
+ * GitHub failed to answer while an App was being verified, its installation token minted or a
+ * person's user token refreshed. Fastify answers with `statusCode` and `code`.
  */
 export class GithubUnreachableError extends Error {
   override name = 'GithubUnreachableError';

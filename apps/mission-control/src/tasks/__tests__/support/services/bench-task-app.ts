@@ -12,6 +12,7 @@ import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/br
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BenchTaskRoutesWiring } from '#src/tasks/__tests__/support/services/bench-task-routes-wiring.ts';
 import type { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
+import type { StarterGithub } from '#src/tasks/__tests__/support/run-credential-release/starter-github.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
@@ -27,6 +28,7 @@ export interface BenchTaskAppParts {
   world: InMemoryTaskWorld;
   images: InMemoryTaskImageServices;
   agentRuns: AgentRunCredentialIssuerWorld;
+  github: StarterGithub;
   records: InMemoryBenchRecords;
   published: LiveEvent[];
   questions: RecordedSessionQuestions;
@@ -50,8 +52,7 @@ export class BenchTaskApp {
     changes.listen(
       new TaskQuestionCloser({ questions, principals: accounts.repository }),
     );
-    const { threads, tasks } = world;
-    const announcements = new ThreadedTaskAnnouncements({ threads, changes });
+    const announcements = new ThreadedTaskAnnouncements({ ...world, changes });
     const wiring = new BenchTaskRoutesWiring({
       accounts,
       world,
@@ -85,12 +86,13 @@ export class BenchTaskApp {
       world,
       images: wiring.images,
       agentRuns: wiring.agentRuns,
+      github: wiring.github,
       records,
       published,
       questions,
       sweep: new EndingTaskSweep({
         messages: world.chatMessages,
-        tasks,
+        tasks: world.tasks,
         chatTasks: world.chatTasks,
         principals: accounts.repository,
         announcements,

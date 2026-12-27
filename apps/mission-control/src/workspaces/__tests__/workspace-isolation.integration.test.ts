@@ -59,6 +59,7 @@ const builtPaths = {
   'connections/exposures/accounts-routes/accounts-routes.ts': 2,
   'connections/exposures/connect-routes/connect-routes.ts': 2,
   'connections/exposures/connect-status-routes/connect-status-routes.ts': 1,
+  'connections/exposures/jira-webhook-routes/jira-webhook-routes.ts': 1,
   'connections/exposures/webhook-routes/webhook-routes.ts': 1,
   'github-feed/exposures/review-bot-routes/review-bot-routes.ts': 2,
   'github-feed/exposures/review-snooze-routes/review-snooze-routes.ts': 2,

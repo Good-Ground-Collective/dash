@@ -127,9 +127,7 @@ const connections = new ConnectionsModule({
   deliveries: new DrizzleWebhookDeliveryRepository({ database }),
   webhookEvents,
   secret: config.authSecret,
-  projectsTokenVault: vaults.projectsTokens,
-  jiraSiteVault: vaults.jiraSites,
-  githubGuestVault: vaults.githubGuests,
+  ...vaults.forConnections(),
   ...new StoredFollows({ database }).listenedBy([objectives]),
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,
@@ -264,9 +262,8 @@ const tasks = TasksModule.on({
   sessionQuestions,
   store: artifacts.store,
   agents: agentProfiles.lookup,
-  tokenSelection: agentProfiles.tokenSelection,
-  tokenRunReports: agentProfiles.tokenRunReports,
-  runCredentialIssuer: agentProfiles.runCredentialIssuer,
+  ...agentProfiles.taskRunServices,
+  ownedGithub: () => connections.owned.get('github'),
 });
 const modules = new MissionControlModules({
   config,

@@ -4,6 +4,7 @@ import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { ConnectionsModule } from '#src/connections/module.ts';
 import { MissionControlModules } from '#src/mission-control-modules.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import { DrizzleBenchRepositories } from '#src/benches/repositories/bench-repositories/drizzle-bench-repositories.ts';
@@ -118,6 +119,7 @@ export class MissionControlHttpModules {
         sources,
         asked.artifacts,
         agentProfiles,
+        connected.connections,
       ),
     };
   }
@@ -273,6 +275,7 @@ export class MissionControlHttpModules {
     sources: MissionControlHttpSources,
     artifacts: ArtifactsModule,
     agentProfiles: AgentProfilesModule,
+    connections: ConnectionsModule,
   ) {
     return TasksModule.on({
       database: sources.database,
@@ -286,6 +289,8 @@ export class MissionControlHttpModules {
       tokenSelection: agentProfiles.tokenSelection,
       tokenRunReports: agentProfiles.tokenRunReports,
       runCredentialIssuer: agentProfiles.runCredentialIssuer,
+      runClaudeTokens: agentProfiles.runClaudeTokens,
+      ownedGithub: () => connections.owned.get('github'),
     });
   }
 }

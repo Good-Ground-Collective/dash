@@ -4,7 +4,6 @@ import { z } from 'zod';
 import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
-import type { AgentRunCredentialIssuer } from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
@@ -42,6 +41,7 @@ import {
 import {
   FencedRunCredentialRelease,
   type RunCredentialRelease,
+  type RunCredentialSources,
 } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
@@ -105,6 +105,20 @@ const tasksModulePropsSchema = z.object({
   imageRemoval: z.custom<TaskImageRemoval>(),
 });
 
+/** What the composition root hands the module to wire itself from. */
+export interface TasksModuleSources extends RunCredentialSources {
+  database: Database;
+  auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
+  workspaces: Pick<WorkspaceRepository, 'membership'>;
+  liveEvents: LiveEvents;
+  membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
+  sessionQuestions: SessionQuestions;
+  store: ObjectStore | null;
+  agents: AgentProfileLookup;
+  tokenSelection: ClaudeTokenSelection;
+  tokenRunReports: ClaudeTokenRunReports;
+}
+
 /**
  * Research tasks: questions a person queues to a bench of their workspace, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Any member of the workspace may queue to any of its benches, and may read, follow up, retry and stop any of its tasks; a run draws on the Claude token of whoever started the work. Only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while members talk to it: their messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches the open pages of the workspace's members. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the next message. A member may attach up to 4 images to a message, uploaded one at a time while artifact storage is configured, and the bench that holds the chat reads them under its claim. Work whose starter left its workspace is stopped as they leave, and again by the sweep. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
  */
@@ -154,22 +168,11 @@ export class TasksModule implements HttpModule, WorkflowModule {
    * by `auth`'s identity, `workspaces` says which workspace they are in and whether a starter is
    * still a member, `liveEvents` carries changes to the web client, `agents` reads the agent a task
    * runs as, `tokenSelection` picks its Claude token, `runCredentialIssuer` arms the bench holding
-   * a run, `tokenRunReports` takes what the run reports, `sessionQuestions` closes the prompts of an
+   * an agent's run, and `runClaudeTokens` and `ownedGithub` the bench holding a run with no agent.
+   * `tokenRunReports` takes what the run reports, `sessionQuestions` closes the prompts of an
    * ended task, and images are kept in `store`, null while artifact storage is not configured.
    */
-  static on(props: {
-    database: Database;
-    auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
-    workspaces: Pick<WorkspaceRepository, 'membership'>;
-    liveEvents: LiveEvents;
-    membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
-    sessionQuestions: SessionQuestions;
-    store: ObjectStore | null;
-    agents: AgentProfileLookup;
-    tokenSelection: ClaudeTokenSelection;
-    tokenRunReports: ClaudeTokenRunReports;
-    runCredentialIssuer: AgentRunCredentialIssuer;
-  }): TasksModule {
+  static on(props: TasksModuleSources): TasksModule {
     const { database, sessionQuestions } = props;
     const { threads, tasks, settings, benchSettings } =
       TasksModule.repositoriesOn(props);
@@ -250,19 +253,20 @@ export class TasksModule implements HttpModule, WorkflowModule {
     };
   }
 
-  private static benchSideOn(props: {
-    workspaces: Pick<WorkspaceRepository, 'membership'>;
-    membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
-    tasks: DrizzleTaskRepository;
-    benchSettings: DrizzleTaskBenchSettingsRepository;
-    announcements: ThreadedTaskAnnouncements;
-    chat: TaskChatModule;
-    principals: DrizzleServicePrincipalRepository;
-    tokenSelection: ClaudeTokenSelection;
-    tokenRunReports: ClaudeTokenRunReports;
-    runCredentialIssuer: AgentRunCredentialIssuer;
-    database: Database;
-  }) {
+  private static benchSideOn(
+    props: RunCredentialSources & {
+      workspaces: Pick<WorkspaceRepository, 'membership'>;
+      membershipChanges: Pick<MembershipChanges, 'onDeparture'>;
+      tasks: DrizzleTaskRepository;
+      benchSettings: DrizzleTaskBenchSettingsRepository;
+      announcements: ThreadedTaskAnnouncements;
+      chat: TaskChatModule;
+      principals: DrizzleServicePrincipalRepository;
+      tokenSelection: ClaudeTokenSelection;
+      tokenRunReports: ClaudeTokenRunReports;
+      database: Database;
+    },
+  ) {
     const { tasks, announcements, chat } = props;
     const { slots } = DrizzleBenchSlotsModule.on(props);
     const tokenWaits = new SelectionClaudeTokenWaits({
@@ -273,10 +277,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       benchPicker: TasksModule.benchPickerOn({ ...props, slots }),
       capabilities: chat.capabilities,
       benchChat: chat.benchChat,
-      runCredentialRelease: new FencedRunCredentialRelease({
-        tasks,
-        issuer: props.runCredentialIssuer,
-      }),
+      runCredentialRelease: FencedRunCredentialRelease.on(props),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
         slots,

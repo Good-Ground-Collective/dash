@@ -16,4 +16,5 @@ export const inventoryEnvironment: NodeJS.ProcessEnv = {
     publicKeyEncoding: { type: 'spki', format: 'pem' },
   }).privateKey,
   GITHUB_WEBHOOK_SECRET: 'inventory-webhook-secret',
+  JIRA_TOKEN_SECRET: 'inventory-jira-token-secret-that-is-long-enough',
 };
