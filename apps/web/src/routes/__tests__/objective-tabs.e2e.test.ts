@@ -47,6 +47,9 @@ for (const javaScriptEnabled of [true, false]) {
     const note = sent.locator(`[data-note="${toolingProblemId}"]`);
     await sent.goto(notesEpicPath);
 
+    if (javaScriptEnabled) {
+      await notes.filterReady(sent);
+    }
     await sent.getByLabel('Problem area').selectOption('tooling');
     if (!javaScriptEnabled) {
       await sent.getByRole('button', { name: 'Show', exact: true }).click();
