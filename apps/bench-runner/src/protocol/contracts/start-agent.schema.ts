@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const pluginIdsSchema = z.array(z.string().regex(/^[^@\s]+@[^@\s]+$/)).max(50);
+import { pluginIdsSchema } from '#src/protocol/contracts/restriction/plugin-ids.schema.ts';
 
 export const startAgentSchema = z.object({
   id: z.string().min(1).describe('The agent the run is for'),
