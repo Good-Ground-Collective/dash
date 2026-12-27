@@ -41,8 +41,7 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 	for _, task := range held {
 		if entry, ok := kept[task.TaskID]; ok && entry.ClaimID == task.ClaimID {
 			s.reportInterrupted(ctx, task, entry)
-		} else {
-			s.reportHeld(ctx, task)
+		} else if s.reportHeld(ctx, task) {
 			s.releaseChatFolder(ctx, task.TaskID)
 		}
 		if ctx.Err() != nil {
@@ -116,19 +115,22 @@ func (s *Supervisor) reportInterrupted(ctx context.Context, task dash.HeldTask, 
 
 // releaseChatFolder removes the folder a held task reported failed may have
 // left: a chat's, which the sweep keeps for a resume, when the claim Dash holds
-// is not the one the chat was kept under or the ledger could not be read. A task
-// with no folder is not an error.
+// is not the one the chat was kept under or the ledger could not be read. It is
+// called only once Dash has accepted the failure, so a chat Dash may still
+// offer again keeps its folder. A task with no folder is not an error.
 func (s *Supervisor) releaseChatFolder(ctx context.Context, taskID string) {
 	if err := s.Workspaces.Release(context.WithoutCancel(ctx), taskID); err != nil {
 		s.say("task %s: %v", taskID, err)
 	}
 }
 
-func (s *Supervisor) reportHeld(ctx context.Context, task dash.HeldTask) {
+// reportHeld reports a task held since before this start as failed, and answers
+// whether Dash accepted that.
+func (s *Supervisor) reportHeld(ctx context.Context, task dash.HeldTask) bool {
 	now := s.now().UTC()
 	run := &taskRun{supervisor: s}
 	s.say("task %s: held by this bench before it started, reporting it failed", task.TaskID)
-	run.report(ctx, standards.TaskResultV1Payload{
+	return run.report(ctx, standards.TaskResultV1Payload{
 		TaskID:    task.TaskID,
 		ClaimID:   task.ClaimID,
 		Outcome:   standards.TaskResultV1PayloadOutcomeFailed,

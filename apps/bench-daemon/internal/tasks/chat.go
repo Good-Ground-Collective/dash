@@ -18,12 +18,22 @@ func (t *taskRun) leavesIdle() bool {
 	return t.isChat() && t.idle != nil && t.result == nil && !t.stopping
 }
 
-// keepsFolder says whether the task's folder outlives runTask. A chat's does
-// while it waits to be resumed and while the daemon stops, and is removed once
-// the task has failed or its runner is stopped or cancelled. A resumable chat
-// is released when Dash stops listing it as open, or else by its expiry.
+// keepsFolder says whether the task's folder outlives runTask. A research
+// task's never does. Before its runner starts, a chat's does unless Dash has
+// accepted a terminal result for it, since a chat whose lease lapsed or whose
+// result never arrived can be offered again. Once the runner has started, it
+// does while the chat waits to be resumed and while the daemon stops, and is
+// removed once the task has ended or its runner is stopped or cancelled. A
+// resumable chat is released when Dash stops listing it as open, or else by its
+// expiry.
 func (t *taskRun) keepsFolder() bool {
-	return t.isChat() && (t.suspended || t.shutDown)
+	switch {
+	case !t.isChat():
+		return false
+	case !t.started:
+		return !t.delivered
+	}
+	return t.suspended || t.shutDown
 }
 
 // suspend ends a chat's runner life: the session is written to the ledger and
@@ -95,11 +105,11 @@ func (t *taskRun) remember(ctx context.Context, state string) {
 	})
 }
 
-// rememberClaim writes the claim a resumed chat is now held under to its
-// ledger entry, so a daemon that stops before the runner starts still finds
-// the chat under the claim Dash holds.
+// rememberClaim writes the claim a chat is now held under to the ledger entry
+// it already has, resumed or not, so a daemon that stops before the runner
+// starts still finds the chat under the claim Dash holds.
 func (t *taskRun) rememberClaim(ctx context.Context) {
-	if !t.isChat() || t.assigned.ResumeSessionID == nil {
+	if !t.isChat() {
 		return
 	}
 	t.write(ctx, Session{ClaimID: t.assigned.ClaimID, At: t.supervisor.now()})

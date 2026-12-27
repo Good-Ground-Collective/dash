@@ -374,6 +374,7 @@ func TestSupervisorFetchesCredentialsBeforeItPreparesTheWorkspace(t *testing.T) 
 
 func TestSupervisorReleasesAResumedChatsFolderWhenItCannotFetchCredentials(t *testing.T) {
 	b := newBench(t, "idle-exit")
+	b.server.HideOpenChats(true)
 	chat := b.server.QueuePersonalTask("Hello?", "chat", personalCredentials())
 	b.start()
 	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })

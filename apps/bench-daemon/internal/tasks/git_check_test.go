@@ -330,6 +330,7 @@ func TestSupervisorReleasesAResumedChatsFolderWhenTheBenchCannotRunIt(t *testing
 			git := newFakeGit(t, t.TempDir(), "git version 2.50.1")
 			b := newBench(t, "idle-exit")
 			b.supervisor.GitVersion = gitCheck(newClock(), git.dir)
+			b.server.HideOpenChats(true)
 			chat := b.server.QueuePersonalTask("Hello?", "chat", personalCredentials())
 			b.start()
 			waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })

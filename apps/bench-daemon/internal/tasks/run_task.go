@@ -81,6 +81,11 @@ type taskRun struct {
 	idle      *idleLine
 	suspended bool
 
+	// started says this claim's runner was started, and delivered that Dash
+	// accepted a terminal result for the claim.
+	started   bool
+	delivered bool
+
 	// waitingOnPermission says the runner waits on a permission prompt, so the
 	// chat's silence limit is stopped.
 	waitingOnPermission bool
@@ -102,7 +107,9 @@ type unsentUpdate struct {
 // runTask runs one claimed task to its end and reports it, unless the lease was
 // lost or the daemon is stopping, when it reports nothing. A chat whose runner
 // leaves idle does not end: it is reported resumable and keeps its folder, and
-// runTask returns, which gives the slot back.
+// runTask returns, which gives the slot back. A chat that stops before its
+// runner starts, with no result Dash accepted, keeps its folder too, recorded
+// as resumable, because Dash may offer it again.
 func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssignedV1) {
 	run := &taskRun{supervisor: s, assigned: assigned.Payload, startedAt: s.now()}
 	s.say("task %s: claimed", run.assigned.TaskID)
@@ -130,11 +137,13 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	prepared := run.prepare(ctx, assigned, renewal, limit)
 	if prepared.holdsFolder {
 		defer func() {
-			if run.keepsFolder() {
-				return
-			}
-			if err := s.Workspaces.Release(context.WithoutCancel(ctx), run.assigned.TaskID); err != nil {
-				s.say("task %s: %v", run.assigned.TaskID, err)
+			switch {
+			case !run.keepsFolder():
+				if err := s.Workspaces.Release(context.WithoutCancel(ctx), run.assigned.TaskID); err != nil {
+					s.say("task %s: %v", run.assigned.TaskID, err)
+				}
+			case !run.started:
+				run.remember(ctx, sessionResumable)
 			}
 		}()
 	}
@@ -186,6 +195,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
 	}
+	run.started = true
 	run.folder.start(ctx)
 
 	if prepared.holdsFolder {

@@ -123,7 +123,9 @@ func (s *Server) HideOpenChats(on bool) {
 	s.tasks.hideChats = on
 }
 
-// openChats lists the chats that have not ended, whichever state they are in.
+// openChats lists the chats that have not ended, whichever state they are in. A
+// mission whose lease ran out has not ended, since Mission Control queues it
+// again.
 func (t *taskStore) openChats() []dash.OpenChat {
 	chats := []dash.OpenChat{}
 	for _, task := range t.tasks {
@@ -137,6 +139,10 @@ func (t *taskStore) openChats() []dash.OpenChat {
 			chats = append(chats, dash.OpenChat{TaskID: task.id, State: "running"})
 		case taskResumable:
 			chats = append(chats, dash.OpenChat{TaskID: task.id, State: "resumable"})
+		case taskLeaseExpired:
+			if task.mission != nil {
+				chats = append(chats, dash.OpenChat{TaskID: task.id, State: "queued"})
+			}
 		}
 	}
 	return chats

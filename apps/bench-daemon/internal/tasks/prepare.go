@@ -24,8 +24,8 @@ type preparation struct {
 	code        string
 	message     string
 	err         error
-	// holdsFolder says the task may have a folder to release: one made now, or
-	// one a chat kept from an earlier runner.
+	// holdsFolder says the task may have a folder: one made now, or one a chat
+	// kept from an earlier claim. keepsFolder says whether runTask releases it.
 	holdsFolder bool
 
 	// identity is nil until the run's credentials have been fetched.

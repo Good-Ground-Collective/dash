@@ -181,7 +181,7 @@ func TestSupervisorStopsAskingForCredentialsWhenTheTaskStops(t *testing.T) {
 		{"the lease is lost", func(b *bench, taskID string, _ func()) {
 			b.server.ExpireTaskLease(taskID)
 			waitFor(b.t, "the task to be dropped", func() bool {
-				return b.workspaces.wasReleased(taskID)
+				return strings.Contains(b.output.String(), "stopped before the runner started")
 			})
 		}},
 	}
