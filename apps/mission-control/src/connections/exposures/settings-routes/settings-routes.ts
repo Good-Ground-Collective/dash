@@ -11,22 +11,29 @@ import { GithubGuestRoutes } from '#src/connections/exposures/github-guest-route
 import { GithubProjectFollowRoutes } from '#src/connections/exposures/github-project-follow-routes/github-project-follow-routes.ts';
 import { JiraFollowRoutes } from '#src/connections/exposures/jira-follow-routes/jira-follow-routes.ts';
 import { JiraSiteRoutes } from '#src/connections/exposures/jira-site-routes/jira-site-routes.ts';
+import { JiraSiteWebhookRoutes } from '#src/connections/exposures/jira-site-webhook-routes/jira-site-webhook-routes.ts';
 import { ProjectsTokenRoutes } from '#src/connections/exposures/projects-token-routes/projects-token-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { GithubGuestThrottle } from '#src/connections/services/github-guest-throttle/github-guest-throttle.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { JiraSiteThrottle } from '#src/connections/services/jira-site-throttle/jira-site-throttle.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import type { JiraWebhookVault } from '#src/connections/services/jira-webhook-vault/jira-webhook-vault.ts';
 import type { ProjectsTokenThrottle } from '#src/connections/services/projects-token-throttle/projects-token-throttle.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { VaultedProjectsTokens } from '#src/connections/services/projects-tokens/projects-tokens.ts';
 
-/** The routes a person uses to set up how Dash reads their workspace's connections: a personal Projects token, GitHub guest tokens, Jira sites and what is followed on them, and the GitHub Projects followed. */
+/**
+ * The routes a person uses to set up how Dash reads their workspace's connections: a personal
+ * Projects token, GitHub guest tokens, Jira sites with their webhooks and what is followed on them,
+ * and the GitHub Projects followed.
+ */
 export type SettingsRoute =
   | GithubGuestRoutes
   | GithubProjectFollowRoutes
   | JiraFollowRoutes
   | JiraSiteRoutes
+  | JiraSiteWebhookRoutes
   | ProjectsTokenRoutes;
 
 export interface SettingsRoutesProps {
@@ -37,6 +44,8 @@ export interface SettingsRoutesProps {
   projectsTokenThrottle: ProjectsTokenThrottle;
   jiraSiteVault: JiraSiteVault | null;
   jiraSiteThrottle: JiraSiteThrottle;
+  jiraWebhookVault: JiraWebhookVault | null;
+  baseUrl: string;
   jiraFollowing: JiraFollowing | null;
   githubProjectFollowing: GithubProjectFollowing | null;
   githubGuestVault: GithubGuestVault | null;
@@ -61,6 +70,14 @@ export class SettingsRoutes {
         vault: props.jiraSiteVault,
         throttle: props.jiraSiteThrottle,
         access: props.access,
+      }),
+      JiraSiteWebhookRoutes.offered({
+        registry: props.registry,
+        vault: props.jiraSiteVault,
+        webhooks: props.jiraWebhookVault,
+        throttle: props.jiraSiteThrottle,
+        access: props.access,
+        baseUrl: props.baseUrl,
       }),
       GithubGuestRoutes.offered({
         registry: props.registry,

@@ -37,6 +37,7 @@ export type * from '#src/contracts/pull-request-review/pull-request-review.ts';
 export * from '#src/contracts/pull-request-review/pull-request-review-records.ts';
 export type * from '#src/contracts/site-credential/site-credential.ts';
 export * from '#src/contracts/site-credential/site-credential-records.ts';
+export type * from '#src/contracts/site-webhooks/site-webhook-admin.ts';
 export type * from '#src/contracts/site-webhooks/site-webhooks.ts';
 export type * from '#src/contracts/source-control.ts';
 export * from '#src/contracts/source-control-records.ts';

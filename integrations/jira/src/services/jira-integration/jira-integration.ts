@@ -8,6 +8,7 @@ import {
   siteCredentialCapability,
   siteFieldsCapability,
   siteMentionsCapability,
+  siteWebhookAdministrationCapability,
   siteWebhooksCapability,
 } from '@dash/integrations-core';
 import { z } from 'zod';
@@ -17,6 +18,7 @@ import { JiraFollowedWorkTracker } from '#src/services/jira-followed-work/jira-f
 import { HttpJiraMentionReader } from '#src/services/jira-mention-reader/jira-mention-reader.ts';
 import { JiraSiteCredentialInspector } from '#src/services/jira-site-credential/jira-site-credential-inspector.ts';
 import { JiraSiteFieldReader } from '#src/services/jira-site-fields/jira-site-field-reader.ts';
+import { JiraWebhookAdministration } from '#src/services/jira-admin-webhooks/jira-webhook-administration.ts';
 import { JiraWebhooks } from '#src/services/jira-webhooks/jira-webhooks.ts';
 
 export const jiraIntegrationPropsSchema = z.object({
@@ -26,8 +28,8 @@ export const jiraIntegrationPropsSchema = z.object({
 /**
  * Jira Cloud, read with a person's own email and API token. It offers the check Dash makes before
  * it keeps a site's credentials, the search for ideas and epics to follow, the followed ideas,
- * epics and tickets, the comments that mention that person, a site's mappable fields, and the
- * check of a site webhook's deliveries.
+ * epics and tickets, the comments that mention that person, a site's mappable fields, the
+ * registration of a site webhook by a Jira admin, and the check of its deliveries.
  */
 export class JiraIntegration implements Integration {
   readonly id: string;
@@ -42,7 +44,11 @@ export class JiraIntegration implements Integration {
       .with(followableWorkCapability, new JiraFollowableWorkSearch())
       .with(followedWorkTrackerCapability, new JiraFollowedWorkTracker())
       .with(siteFieldsCapability, new JiraSiteFieldReader())
-      .with(siteWebhooksCapability, new JiraWebhooks());
+      .with(siteWebhooksCapability, new JiraWebhooks())
+      .with(
+        siteWebhookAdministrationCapability,
+        new JiraWebhookAdministration(),
+      );
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
