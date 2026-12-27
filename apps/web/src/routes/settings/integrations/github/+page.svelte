@@ -2,6 +2,7 @@
   import GithubConnectionsPanel from '#lib/connections-ui/GithubConnectionsPanel.svelte';
   import GithubMark from '#lib/connections-ui/GithubMark.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
+  import MappingsPanel from '#lib/tracker-mappings-ui/MappingsPanel.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -14,3 +15,5 @@
 </SettingsPageTitle>
 
 <GithubConnectionsPanel github={data.github} />
+
+<MappingsPanel provider="github" />

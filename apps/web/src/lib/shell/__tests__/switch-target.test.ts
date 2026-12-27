@@ -30,6 +30,8 @@ describe('SwitchTarget', () => {
     ['/benches/studio-mac', '/benches'],
     ['/github/pulls/abc', '/github'],
     ['/settings/agents/abc', '/settings/agents'],
+    ['/settings/integrations/github/abc', '/settings/integrations/github'],
+    ['/settings/integrations/jira/a/B', '/settings/integrations/jira'],
     ['/questions/abc', '/'],
   ])('takes the detail page %s to %s', (pathname, target) => {
     expect(SwitchTarget.of(pathname)).toBe(target);

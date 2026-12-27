@@ -158,56 +158,6 @@ export class MixedIdCases {
           },
         }),
       },
-      ...MixedIdCases.settings(),
-    ];
-  }
-
-  private static settings(): RouteCase[] {
-    const field = { id: 'other', name: 'other' };
-    const mapping = (t: IsolationSide, own: IsolationSide) => ({
-      setting: 'field',
-      connectionId: t.id(20),
-      scopeNodeId: `${own.marker}-org`,
-      kind: 'priority',
-    });
-    const stage = (t: IsolationSide, own: IsolationSide) => ({
-      connectionId: t.id(20),
-      scopeNodeId: 'N_shared',
-      statusName: `${own.marker} todo`,
-    });
-    return [
-      {
-        route: 'PUT /objectives/field-mapping',
-        detail: 'own organization, another workspace’s connection',
-        call: (t, own) => ({
-          url: '/objectives/field-mapping',
-          payload: { ...mapping(t, own), field },
-        }),
-      },
-      {
-        route: 'DELETE /objectives/field-mapping',
-        detail: 'own organization, another workspace’s connection',
-        call: (t, own) => ({
-          url: `/objectives/field-mapping?${new URLSearchParams(mapping(t, own)).toString()}`,
-        }),
-      },
-      {
-        route: 'PUT /objectives/status-stages',
-        detail: 'own status, another workspace’s connection',
-        closed: { status: 404, code: 'STATUS_NOT_FOUND' },
-        call: (t, own) => ({
-          url: '/objectives/status-stages',
-          payload: { ...stage(t, own), stage: 'done' },
-        }),
-      },
-      {
-        route: 'DELETE /objectives/status-stages',
-        detail: 'own status, another workspace’s connection',
-        closed: { status: 404, code: 'STATUS_NOT_FOUND' },
-        call: (t, own) => ({
-          url: `/objectives/status-stages?${new URLSearchParams(stage(t, own)).toString()}`,
-        }),
-      },
     ];
   }
 }

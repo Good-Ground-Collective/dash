@@ -5,6 +5,14 @@ const detailPages = [
   { under: '/benches', sectionRoot: '/benches' },
   { under: '/github/pulls', sectionRoot: '/github' },
   { under: '/settings/agents', sectionRoot: '/settings/agents' },
+  {
+    under: '/settings/integrations/github',
+    sectionRoot: '/settings/integrations/github',
+  },
+  {
+    under: '/settings/integrations/jira',
+    sectionRoot: '/settings/integrations/jira',
+  },
   { under: '/questions', sectionRoot: '/' },
 ] as const;
 
