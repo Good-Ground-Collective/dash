@@ -5,6 +5,7 @@ import type { ConnectListener } from '#src/connections/contracts/connect-listene
 import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
 import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
 import { ConnectStatusRoutes } from '#src/connections/exposures/connect-status-routes/connect-status-routes.ts';
+import { GithubWebhookRoutes } from '#src/connections/exposures/github-webhook-routes/github-webhook-routes.ts';
 import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
@@ -96,6 +97,7 @@ export class ConnectFlowRoutes {
         deliveries: module.deliveries,
         dispatch: props.dispatch,
       }),
+      ...GithubWebhookRoutes.offered(props),
     ];
   }
 }

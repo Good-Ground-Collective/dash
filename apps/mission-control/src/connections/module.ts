@@ -183,7 +183,7 @@ type ProviderRoutes = Pick<SettingsRoute, 'register'>;
  * Jira vault is given and a provider checks site credentials, the routes for a workspace's Jira
  * sites. When Project follows are given and a provider lists an account's Projects, the routes to
  * choose which of a connection's Projects Dash reads.
- * With GitHub's connect flow, the route that unlinks a person's GitHub account.
+ * With GitHub's connect flow, the routes to unlink a person's account and read the App's webhook.
  * Otherwise provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
  */
 export class ConnectionsModule implements HttpModule, WorkflowModule {

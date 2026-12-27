@@ -1,7 +1,12 @@
 <script lang="ts">
+  import type { JiraSite } from '#lib/api/jira-sites/jira-site-contracts.ts';
   import JiraSitesPanel from '#lib/connections-ui/JiraSitesPanel.svelte';
+  import JiraWebhooksPanel from '#lib/connections-ui/webhooks/JiraWebhooksPanel.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
   import MappingsPanel from '#lib/tracker-mappings-ui/MappingsPanel.svelte';
+
+  let sites = $state<JiraSite[] | null>(null);
+  let unlisted = $state(false);
 </script>
 
 <SettingsPageTitle title="Jira">
@@ -20,6 +25,7 @@
   {/snippet}
 </SettingsPageTitle>
 
-<JiraSitesPanel />
+<JiraSitesPanel bind:sites bind:unlisted />
+<JiraWebhooksPanel {sites} {unlisted} />
 
 <MappingsPanel provider="jira" />

@@ -4,8 +4,10 @@ import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 import {
   type JiraSite,
   type JiraSiteList,
+  type JiraSiteWebhook,
   jiraSiteListSchema,
   jiraSiteSchema,
+  jiraSiteWebhookSchema,
 } from '#lib/api/jira-sites/jira-site-contracts.ts';
 
 export const httpJiraSitesPropsSchema = z.object({
@@ -32,8 +34,18 @@ export interface JiraSiteChanges {
   remove(props: { id: string }): Promise<JiraSiteList>;
 }
 
+/**
+ * The webhook each of the person's Jira sites sends Dash. Every call rejects with a
+ * `MissionControlError` carrying Mission Control's code when it refuses.
+ */
+export interface JiraSiteWebhookChanges {
+  webhook(props: { siteId: string }): Promise<JiraSiteWebhook>;
+  registerWebhook(props: { siteId: string }): Promise<JiraSiteWebhook>;
+  rotateWebhook(props: { siteId: string }): Promise<JiraSiteWebhook>;
+}
+
 /** Calls Mission Control's `/api/jira/sites` with credentials. */
-export class HttpJiraSites implements JiraSiteChanges {
+export class HttpJiraSites implements JiraSiteChanges, JiraSiteWebhookChanges {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
   private readonly timeoutMs: number;
@@ -74,6 +86,30 @@ export class HttpJiraSites implements JiraSiteChanges {
     });
   }
 
+  async webhook(props: { siteId: string }): Promise<JiraSiteWebhook> {
+    return this.call({
+      method: 'GET',
+      path: HttpJiraSites.webhookPath(props.siteId),
+      schema: jiraSiteWebhookSchema,
+    });
+  }
+
+  async registerWebhook(props: { siteId: string }): Promise<JiraSiteWebhook> {
+    return this.call({
+      method: 'POST',
+      path: HttpJiraSites.webhookPath(props.siteId),
+      schema: jiraSiteWebhookSchema,
+    });
+  }
+
+  async rotateWebhook(props: { siteId: string }): Promise<JiraSiteWebhook> {
+    return this.call({
+      method: 'POST',
+      path: `${HttpJiraSites.webhookPath(props.siteId)}/rotate`,
+      schema: jiraSiteWebhookSchema,
+    });
+  }
+
   private async call<T>(props: {
     method: 'GET' | 'POST' | 'DELETE';
     path: string;
@@ -105,5 +141,9 @@ export class HttpJiraSites implements JiraSiteChanges {
       baseUrl: props.baseUrl,
       fetch: (input, init) => fetch(input, init),
     });
+  }
+
+  private static webhookPath(siteId: string): string {
+    return `api/jira/sites/${z.uuid().parse(siteId)}/webhook`;
   }
 }

@@ -68,8 +68,12 @@ export class GithubInstallations {
     });
   }
 
+  appPageUrl(): string {
+    return `https://github.com/apps/${this.slug}`;
+  }
+
   installUrl(props: { state: string; targetAccountId?: string }): string {
-    const base = `https://github.com/apps/${this.slug}/installations/new`;
+    const base = `${this.appPageUrl()}/installations/new`;
     if (props.targetAccountId === undefined) {
       const url = new URL(base);
       url.searchParams.set('state', props.state);

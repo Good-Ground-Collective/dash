@@ -16,6 +16,8 @@ import type {
 export interface ConnectFlow {
   /** Where to send a person to install the app. The provider hands `state` back to the setup callback. `targetAccountId` preselects an account. */
   installUrl(props: { state: string; targetAccountId?: string }): string;
+  /** The app's public page on the provider, where its settings are reached from. */
+  appPageUrl(): string;
   /** Where to send a person to authorize the app. The provider returns them to `redirectUrl` with a code and `state`. */
   authorizeUrl(props: { state: string; redirectUrl: string }): string;
   /** Exchanges the authorization code for the person's account and token. */
