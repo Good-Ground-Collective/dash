@@ -1,0 +1,1 @@
+ALTER TABLE "tracker_mapping" ADD COLUMN "scope_name" text;

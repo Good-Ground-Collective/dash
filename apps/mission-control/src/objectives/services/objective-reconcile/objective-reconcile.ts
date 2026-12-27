@@ -210,6 +210,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         records: await this.stages.apply({
           workspaceId,
           records,
+          scopeNames: props.snapshot.scopeNames,
           transaction,
         }),
         tickets: props.snapshot.tickets,

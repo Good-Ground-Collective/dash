@@ -18,9 +18,29 @@ const acme = {
 export class TrackerMappingCases {
   static define(repository: () => TrackerMappingRepository): void {
     TrackerMappingCases.mappings(repository);
+    TrackerMappingCases.scopeNames(repository);
     TrackerMappingCases.stageRows(repository);
     TrackerMappingCases.refusals(repository);
     TrackerMappingCases.seenValues(repository);
+  }
+
+  private static scopeNames(repository: () => TrackerMappingRepository): void {
+    describe('a scope’s name', () => {
+      it('is null until recorded, and then the latest one', async () => {
+        const mappings = repository();
+        const { id: mappingId } = await mappings.findOrCreate(acme);
+        const name = async () =>
+          (await mappings.list(acme)).map(({ scopeName }) => scopeName);
+        expect(await name()).toEqual([null]);
+
+        await mappings.recordScopeName({ mappingId, name: 'Acme' });
+        await mappings.recordScopeName({ mappingId, name: 'Acme Inc' });
+
+        expect(await name()).toEqual(['Acme Inc']);
+        const [held] = await mappings.fieldMappings(acme);
+        expect(held?.scopeName).toBe('Acme Inc');
+      });
+    });
   }
 
   private static mappings(repository: () => TrackerMappingRepository): void {

@@ -27,6 +27,7 @@ export class StubMappings {
       provider: 'github',
       scopeKey: 'github:acme-labs',
       title: 'acme-labs',
+      name: null,
       site: null,
       stages: StubMappings.rows(null, {
         doing: ['label', ['status:in-progress']],
@@ -62,6 +63,7 @@ export class StubMappings {
       provider: 'jira',
       scopeKey: 'jira:acme.atlassian.net/NBND',
       title: 'NBND',
+      name: 'Northbound',
       site: 'acme.atlassian.net',
       stages: StubMappings.rows('status', {
         todo: ['status', ['To Do']],

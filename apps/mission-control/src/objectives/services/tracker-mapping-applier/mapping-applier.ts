@@ -26,11 +26,13 @@ interface ScopeMapping {
 export interface MappingApplier {
   /**
    * Returns a read's `records` with each stage mapped, and remembers the values the read met.
-   * A record with no scope key keeps its stage.
+   * A record with no scope key keeps its stage. `scopeNames` is what the tracker calls each
+   * scope, by scope key, and is kept on the scope's mapping.
    */
   apply(props: {
     workspaceId: string;
     records: ObjectiveRecords;
+    scopeNames?: Readonly<Record<string, string>> | undefined;
     transaction?: Transaction | undefined;
   }): Promise<ObjectiveRecords>;
   /**
@@ -50,7 +52,7 @@ const trackedMappingApplierPropsSchema = z.object({
     z.custom<
       Pick<
         TrackerMappingRepository,
-        'findOrCreate' | 'stageValues' | 'recordSeen'
+        'findOrCreate' | 'stageValues' | 'recordSeen' | 'recordScopeName'
       >
     >(),
   rows: z.custom<TrackerMappedRowRepository>(),
@@ -71,6 +73,7 @@ export class TrackedMappingApplier implements MappingApplier {
   async apply(props: {
     workspaceId: string;
     records: ObjectiveRecords;
+    scopeNames?: Readonly<Record<string, string>> | undefined;
     transaction?: Transaction | undefined;
   }): Promise<ObjectiveRecords> {
     const { records } = props;
@@ -131,6 +134,7 @@ export class TrackedMappingApplier implements MappingApplier {
   private async readStages(props: {
     workspaceId: string;
     records: ObjectiveRecords;
+    scopeNames?: Readonly<Record<string, string>> | undefined;
     transaction?: Transaction | undefined;
   }): Promise<(record: ScopedItem) => ScopedItem['stage']> {
     const { workspaceId, records, transaction } = props;
@@ -153,6 +157,10 @@ export class TrackedMappingApplier implements MappingApplier {
         scope,
         transaction,
       });
+      const name = props.scopeNames?.[scopeKey];
+      if (name !== undefined) {
+        await this.mappings.recordScopeName({ mappingId, name, transaction });
+      }
       await this.mappings.recordSeen({
         mappingId,
         values: SeenTrackerValues.of({

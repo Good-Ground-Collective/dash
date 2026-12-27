@@ -27,6 +27,12 @@ const identityFields = {
   provider: z.enum(trackerMappingProviders),
   scopeKey: z.string(),
   title: z.string().describe('The organization’s login, or the space’s key.'),
+  name: z
+    .string()
+    .nullable()
+    .describe(
+      'What Jira calls the space. Null for GitHub, and until a read of the space has met it.',
+    ),
   site: z
     .string()
     .nullable()

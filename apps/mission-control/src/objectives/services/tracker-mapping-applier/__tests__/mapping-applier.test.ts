@@ -197,6 +197,29 @@ describe('TrackedMappingApplier seen values', () => {
   });
 });
 
+describe('TrackedMappingApplier on a scope the tracker names', () => {
+  it('keeps the latest name, and keeps it through a read that has none', async () => {
+    const applying = new Applying();
+    const read = (scopeNames?: Record<string, string>) =>
+      applying.applier.apply({
+        workspaceId: foundingWorkspaceId,
+        records: Read.records(),
+        scopeNames,
+      });
+    const names = async () =>
+      (await applying.mappings.list(acme)).map(({ scopeName }) => scopeName);
+
+    await read();
+    expect(await names()).toEqual([null]);
+
+    await read({ 'github:acme': 'Acme' });
+    await read({ 'github:acme': 'Acme Inc' });
+    await read();
+
+    expect(await names()).toEqual(['Acme Inc']);
+  });
+});
+
 describe('TrackedMappingApplier after a mapping change', () => {
   it('holds reads and moves the scope’s rows in its workspace only', async () => {
     const applying = new Applying();

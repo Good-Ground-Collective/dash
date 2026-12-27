@@ -118,12 +118,17 @@ test('a change made elsewhere arrives without a reload', async () => {
 test('a Jira space’s mapping has no source column', async () => {
   await page.goto('/settings/integrations/jira');
   const spaces = page.getByRole('list', { name: 'Jira mappings' });
-  await expect(spaces).toContainText('acme.atlassian.net');
+  await expect(spaces).toContainText('NBND');
+  await expect(spaces).toContainText('Northbound · acme.atlassian.net');
   await spaces.getByRole('link', { name: /NBND/u }).click();
 
   await expect(page).toHaveURL(
     '/settings/integrations/jira/acme.atlassian.net/NBND',
   );
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('NBND');
+  await expect(
+    page.getByText('Northbound · acme.atlassian.net', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('columnheader')).toHaveText([
     'Dash stage',
     'Jira statuses',
