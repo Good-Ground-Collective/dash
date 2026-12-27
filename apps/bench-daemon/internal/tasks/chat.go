@@ -67,19 +67,21 @@ func (t *taskRun) totalLives(payload *standards.TaskResultV1Payload) {
 	}
 }
 
-// loadTotals picks up the cost, turns and last seq the earlier lives of a chat
-// being resumed had, from the ledger. A chat the ledger does not know, or that
-// it cannot be asked about, has lost the state its resume needs: it answers
-// false and the chat is not run.
+// loadTotals picks up the cost, turns and last seq a chat's earlier claims left
+// in the ledger, with or without a session: Dash never starts a task's seq
+// again, and ignores an update whose seq is not newer. A chat being resumed that
+// the ledger does not know, or that it cannot be asked about, has lost the state
+// its resume needs: it answers false and the chat is not run.
 func (t *taskRun) loadTotals(ctx context.Context) bool {
-	if !t.isChat() || t.assigned.ResumeSessionID == nil {
+	if !t.isChat() {
 		return true
 	}
+	resumes := t.assigned.ResumeSessionID != nil
 	s := t.supervisor
 	entries, err := s.Workspaces.Sessions(context.WithoutCancel(ctx))
 	if err != nil {
 		s.say("task %s: could not read the chat's earlier lives: %v", t.assigned.TaskID, err)
-		return false
+		return !resumes
 	}
 	for _, entry := range entries {
 		if entry.TaskID == t.assigned.TaskID {
@@ -87,7 +89,7 @@ func (t *taskRun) loadTotals(ctx context.Context) bool {
 			return true
 		}
 	}
-	return false
+	return !resumes
 }
 
 // remember writes a chat's session to the workspaces' ledger.

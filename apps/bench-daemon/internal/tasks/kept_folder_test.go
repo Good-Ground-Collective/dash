@@ -245,28 +245,30 @@ func TestSupervisorKeepsAResumedMissionsFolderUntilDashTakesItsResult(t *testing
 	const stoppedEarly = "stopped before the runner started"
 
 	cases := []struct {
-		name string
-		keep func(b *keptBench, mission string, stop func())
+		name        string
+		resultRetry time.Duration
+		keep        func(b *keptBench, mission string, stop func())
 	}{
-		{"the lease is lost during the git check", func(b *keptBench, mission string, stop func()) {
+		{"the lease is lost during the git check", 5 * time.Millisecond, func(b *keptBench, mission string, stop func()) {
 			b.check.hook.arm(b.expire(mission))
 			b.server.ResumeChat(mission)
 			b.said(stoppedEarly)
 			stop()
 			b.startAgain(mission)
 		}},
-		{"the lease is lost while credentials are retried", func(b *keptBench, mission string, stop func()) {
+		{"the lease is lost while credentials are retried", 5 * time.Millisecond, func(b *keptBench, mission string, stop func()) {
 			link := b.link.Link.(*failingCredentials)
 			link.fail(status(502))
+			asked := link.times()
 			b.server.ResumeChat(mission)
-			waitFor(b.t, "a second ask for credentials", func() bool { return link.times() > 2 })
+			waitFor(b.t, "a failed ask for credentials", func() bool { return link.times() > asked })
 			b.server.ExpireTaskLease(mission)
 			b.said(stoppedEarly)
 			stop()
 			link.fail(nil)
 			b.startAgain(mission)
 		}},
-		{"a toolchain failure cannot be delivered", func(b *keptBench, mission string, stop func()) {
+		{"a toolchain failure cannot be delivered", 5 * time.Millisecond, func(b *keptBench, mission string, stop func()) {
 			b.env.set(errors.New("claude is missing"))
 			b.link.mu.Lock()
 			b.link.resultFailures = 5
@@ -277,7 +279,7 @@ func TestSupervisorKeepsAResumedMissionsFolderUntilDashTakesItsResult(t *testing
 			b.env.set(nil)
 			b.startAgain(mission)
 		}},
-		{"the daemon stops between report retries", func(b *keptBench, mission string, stop func()) {
+		{"the daemon stops between report retries", time.Hour, func(b *keptBench, mission string, stop func()) {
 			b.env.set(errors.New("claude is missing"))
 			b.link.mu.Lock()
 			b.link.resultFailures = 5
@@ -301,10 +303,8 @@ func TestSupervisorKeepsAResumedMissionsFolderUntilDashTakesItsResult(t *testing
 		t.Run(tc.name, func(t *testing.T) {
 			b := newKeptBench(t)
 			b.link.Link = &failingCredentials{Link: b.link.Link}
-			b.supervisor.CredentialsRetry = 5 * time.Millisecond
-			if tc.name == "the daemon stops between report retries" {
-				b.supervisor.ResultRetry = time.Hour
-			}
+			b.supervisor.CredentialsRetry = time.Hour
+			b.supervisor.ResultRetry = tc.resultRetry
 			mission, first, stop := b.rest()
 
 			tc.keep(b, mission, stop)
@@ -495,4 +495,47 @@ func TestSupervisorKeepsAHeldChatsFolderWhenDashDoesNotTakeItsFailure(t *testing
 	b.startAgain(mission)
 
 	b.wantResumed(mission, first)
+}
+
+func TestSupervisorIsHeardAfterPreparingAMissionWasInterruptedTwice(t *testing.T) {
+	b := newKeptBench(t)
+	mission := b.server.QueueMission("Run the epic.", epicMission(1))
+	var stop func()
+	for interruption := range 2 {
+		reached := make(chan struct{})
+		b.step.hook.arm(func(ctx context.Context) error {
+			close(reached)
+			<-ctx.Done()
+			return ctx.Err()
+		})
+		if interruption == 0 {
+			stop = b.start()
+		} else {
+			b.server.ResumeChat(mission)
+		}
+		<-reached
+		stop()
+		b.restarted()
+		stop = b.start()
+		waitFor(t, "the interrupted mission to be reported resumable", func() bool { return b.server.IsResumable(mission) })
+	}
+	before := len(b.updates())
+
+	b.server.ResumeChat(mission)
+	b.lived(mission, 1)
+	waitFor(t, "the idle mission to be resumable", func() bool { return b.server.IsResumable(mission) })
+
+	type applied struct{ State, SessionID string }
+	var got []applied
+	for _, update := range b.updates()[before:] {
+		session := ""
+		if update.Payload.SessionID != nil {
+			session = *update.Payload.SessionID
+		}
+		got = append(got, applied{string(update.Payload.State), session})
+	}
+	want := []applied{{"running", "session-1"}, {"resumable", "session-1"}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("updates Dash applied (-want +got):\n%s", diff)
+	}
 }
