@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -87,7 +88,6 @@ func TestSupervisorAsksForCredentialsAgainWhileDashFails(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			link := &failingCredentials{failures: tc.failures}
 			b := newRetryBench(t, link, time.Millisecond)
-			b.server.QueuePersonalTask("Why?", "chat", personalCredentials())
 			b.server.QueuePersonalTask("Why?", "research", personalCredentials())
 			b.start()
 
@@ -96,8 +96,8 @@ func TestSupervisorAsksForCredentialsAgainWhileDashFails(t *testing.T) {
 			if got.Outcome != standards.TaskResultV1PayloadOutcomeDone {
 				t.Errorf("result = %q %+v, want done", got.Outcome, got.Failure)
 			}
-			if got, least := link.times(), len(tc.failures)+1; got < least {
-				t.Errorf("asked for credentials %d times, want at least %d", got, least)
+			if got, want := link.times(), len(tc.failures)+1; got != want {
+				t.Errorf("asked for credentials %d times, want %d", got, want)
 			}
 		})
 	}
@@ -136,6 +136,28 @@ func TestSupervisorGivesUpOnCredentials(t *testing.T) {
 				t.Errorf("started %d runners, want 0", started)
 			}
 		})
+	}
+}
+
+func TestSupervisorReportsNothingWhenTheFirstFetchFindsTheLeaseLost(t *testing.T) {
+	link := &failingCredentials{always: dash.ErrTaskLeaseLost}
+	b := newRetryBench(t, link, time.Millisecond)
+	taskID := b.server.QueuePersonalTask("Why?", "research", personalCredentials())
+	stop := b.start()
+
+	waitFor(t, "the task to be dropped", func() bool {
+		return strings.Contains(b.output.String(), "task "+taskID+": stopped before the runner started, nothing reported")
+	})
+	stop()
+
+	if got := link.times(); got != 1 {
+		t.Errorf("asked for credentials %d times, want 1", got)
+	}
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Errorf("reported %d results after the lease was lost, want 0", len(results))
+	}
+	if started := b.runner.started(); started != 0 {
+		t.Errorf("started %d runners, want 0", started)
 	}
 }
 

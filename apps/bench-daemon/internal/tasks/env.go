@@ -26,6 +26,7 @@ type Environment struct {
 // EnvSource answers whether the bench can run a task now, and with what.
 type EnvSource interface {
 	// Environment answers the environment for a runner, or an error saying what
-	// the bench lacks. The state folders are answered even with an error.
+	// the bench lacks. The state folders are answered even with an error, and so
+	// are the directories of the tools that were found.
 	Environment(ctx context.Context) (Environment, error)
 }

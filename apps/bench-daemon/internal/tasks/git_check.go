@@ -58,8 +58,8 @@ type gitPass struct {
 }
 
 // Blocker says whether the git a run would use keeps the bench from taking
-// tasks. One check runs at a time. A toolchain that lacks Node or Claude is not
-// looked into, since its tasks fail before any git runs for them.
+// tasks. One check runs at a time. A bench that lacks Node or Claude has its git
+// looked at all the same.
 func (c *GitCheck) Blocker(ctx context.Context) (reason string, blocked bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -67,9 +67,6 @@ func (c *GitCheck) Blocker(ctx context.Context) (reason string, blocked bool) {
 	environment, err := c.Env.Environment(ctx)
 	if errors.Is(err, ErrRecordUnreadable) {
 		return gitNotChecked, true
-	}
-	if err != nil {
-		return "", false
 	}
 
 	inherited := c.environ()

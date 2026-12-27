@@ -12,6 +12,8 @@ import (
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
+var errGitUnusable = errors.New("the git of this bench cannot be used for a run")
+
 // preparation is what getting a task ready to run produced: the toolchain's
 // environment, the task's folder and the runner's command, or why it failed.
 type preparation struct {
@@ -88,9 +90,10 @@ func (t *taskRun) noteStopsDuringPreparation(ctx context.Context, limit *time.Ti
 
 // prepareTask makes what a runner needs, stopping at the first failure. The
 // run's credentials are fetched before its folder is made, so that a run which
-// cannot have them touches no clone.
+// cannot have them touches no clone. git is looked at again before that, since
+// it may have changed since the task was claimed.
 func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAssignedV1) preparation {
-	var prepared preparation
+	prepared := preparation{holdsFolder: assigned.Payload.Kind == chatKind}
 	var err error
 
 	prepared.environment, err = s.Env.Environment(ctx)
@@ -103,10 +106,18 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		return prepared
 	}
 
+	if reason, blocked := s.gitBlocker(ctx); blocked {
+		prepared.code, prepared.message, prepared.err = codeToolchain, reason, errGitUnusable
+		return prepared
+	}
+	if ctx.Err() != nil {
+		prepared.err = ctx.Err()
+		return prepared
+	}
+
 	prepared.identity, err = s.fetchIdentity(ctx, assigned.Payload)
 	if err != nil {
 		prepared.code, prepared.err = codeCredentials, err
-		prepared.holdsFolder = assigned.Payload.Kind == chatKind
 		return prepared
 	}
 
@@ -135,6 +146,19 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		prepared.code, prepared.err = codeRunnerError, err
 	}
 	return prepared
+}
+
+// gitBlocker asks whether the git a run would use may be used. A check cut short
+// by the task stopping answers nothing, so the task ends as it was stopped.
+func (s *Supervisor) gitBlocker(ctx context.Context) (reason string, blocked bool) {
+	if s.GitVersion == nil {
+		return "", false
+	}
+	reason, blocked = s.GitVersion.Blocker(ctx)
+	if ctx.Err() != nil {
+		return "", false
+	}
+	return reason, blocked
 }
 
 // noCloneMessage is what the owner reads when a linked task has no clone to

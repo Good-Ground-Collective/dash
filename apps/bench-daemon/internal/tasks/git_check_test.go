@@ -1,18 +1,22 @@
 package tasks_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 // fakeGit is a git script in a folder of its own, which prints what the test
@@ -103,7 +107,7 @@ func wantBlocked(t *testing.T, check *tasks.GitCheck, wants ...string) {
 	if !blocked {
 		t.Fatalf("Blocker() = %q, false; want blocked", reason)
 	}
-	for _, want := range append(wants, "git 2.31 or later") {
+	for _, want := range append(wants, "git 2.31 or later, then run bench-daemon install") {
 		if !strings.Contains(reason, want) {
 			t.Errorf("Blocker() = %q, want it to hold %q", reason, want)
 		}
@@ -214,6 +218,188 @@ func TestGitCheckFindsTheGitThatComesFirst(t *testing.T) {
 		wantBlocked(t, b.check(old.dir), old.path())
 		wantBlocked(t, b.check(""), "there is no git")
 	})
+}
+
+func TestGitCheckLooksAtGitOnABenchThatLacksNodeOrClaude(t *testing.T) {
+	old := newFakeGit(t, t.TempDir(), "git version 2.30.0")
+	for _, missing := range []string{"node", "claude"} {
+		t.Run(missing+" recorded and gone", func(t *testing.T) {
+			b := newRecordedBench(t)
+			dir := map[string]string{"node": b.node, "claude": b.claude}[missing]
+			if err := os.Remove(filepath.Join(dir, missing)); err != nil {
+				t.Fatal(err)
+			}
+
+			wantPass(t, b.check(old.dir))
+
+			b.git.prints("git version 2.30.0")
+			wantBlocked(t, b.check(""), b.git.path())
+		})
+		t.Run(missing+" not on the PATH", func(t *testing.T) {
+			env := tasks.ToolchainEnv{
+				Store: toolchain.NewStore(t.TempDir()),
+				Locate: func(program string) (string, error) {
+					if program == missing {
+						return "", fs.ErrNotExist
+					}
+					if program == "git" {
+						return old.path(), nil
+					}
+					return "/tools/" + program, nil
+				},
+			}
+			environment, err := env.Environment(t.Context())
+			if err == nil || !slices.Contains(environment.ToolDirs, old.dir) {
+				t.Errorf("Environment() = %v, %v; want an error and the directory of git", environment.ToolDirs, err)
+			}
+			wantBlocked(t, &tasks.GitCheck{Env: env, Environ: func() []string { return []string{"PATH=" + old.dir} }}, old.path())
+		})
+	}
+}
+
+func TestSupervisorTakesNoTaskWithAnOldGitAndNoClaude(t *testing.T) {
+	git := newFakeGit(t, t.TempDir(), "git version 2.30.0")
+	b := newBench(t, "done")
+	env := tasks.ToolchainEnv{
+		Store: toolchain.NewStore(t.TempDir()),
+		Locate: func(program string) (string, error) {
+			if program == "claude" {
+				return "", fs.ErrNotExist
+			}
+			return "/tools/" + program, nil
+		},
+		AgenticStateDir: b.agentic,
+	}
+	b.supervisor.Env = env
+	b.supervisor.GitVersion = &tasks.GitCheck{Env: env, Environ: func() []string { return []string{"PATH=" + git.dir} }}
+	b.server.QueueTask("May I?")
+	b.start()
+	waitFor(t, "several polls", func() bool { return b.link.fetched() >= 5 })
+
+	if claimed := b.link.claimed(); len(claimed) != 0 {
+		t.Errorf("claimed %v with an old git and no claude, want nothing", claimed)
+	}
+	if reason := b.supervisor.Reason(t.Context()); !strings.Contains(reason, "2.30.0") {
+		t.Errorf("Reason() = %q, want it to name the version", reason)
+	}
+}
+
+// gitTurnsOld has the bench's git pass the poll and be too old by the time the
+// task is prepared.
+func gitTurnsOld(b *bench, git fakeGit) {
+	b.link.mu.Lock()
+	defer b.link.mu.Unlock()
+	b.link.rework = func(*standards.TaskAssignedV1Payload) {
+		git.prints("git version 2.30.0")
+		git.replace()
+	}
+}
+
+func TestSupervisorFailsATaskWhoseGitTurnedOldSinceTheClaim(t *testing.T) {
+	git := newFakeGit(t, t.TempDir(), "git version 2.50.1")
+	b := newBench(t, "done")
+	b.supervisor.GitVersion = gitCheck(newClock(), git.dir)
+	gitTurnsOld(b, git)
+	b.server.QueuePersonalTask("Why?", "research", personalCredentials())
+	b.start()
+
+	got := b.waitForResult().Payload
+
+	if got.Failure == nil || got.Failure.Code != "toolchain_missing" || !strings.Contains(got.Failure.Message, "git 2.30.0 at "+git.path()) {
+		t.Errorf("result = %q %+v, want failed toolchain_missing naming the git", got.Outcome, got.Failure)
+	}
+	if fetched, prepared, started := b.link.fetchedCredentials(), b.workspaces.preparations(), b.runner.started(); fetched+prepared+started != 0 {
+		t.Errorf("fetched %d credentials, prepared %d workspaces and started %d runners, want none", fetched, prepared, started)
+	}
+}
+
+func TestSupervisorReleasesAResumedChatsFolderWhenTheBenchCannotRunIt(t *testing.T) {
+	cases := []struct {
+		name string
+		lose func(b *bench, git fakeGit)
+	}{
+		{"git turned old", gitTurnsOld},
+		{"the toolchain is gone", func(b *bench, _ fakeGit) {
+			b.link.mu.Lock()
+			defer b.link.mu.Unlock()
+			b.link.rework = func(*standards.TaskAssignedV1Payload) { b.supervisor.Env = failingEnv{errors.New("claude is missing")} }
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			git := newFakeGit(t, t.TempDir(), "git version 2.50.1")
+			b := newBench(t, "idle-exit")
+			b.supervisor.GitVersion = gitCheck(newClock(), git.dir)
+			chat := b.server.QueuePersonalTask("Hello?", "chat", personalCredentials())
+			b.start()
+			waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+
+			tc.lose(b, git)
+			b.server.ResumeChat(chat)
+			got := b.waitForResult().Payload
+
+			if got.Failure == nil || got.Failure.Code != "toolchain_missing" {
+				t.Errorf("result = %q %+v, want failed toolchain_missing", got.Outcome, got.Failure)
+			}
+			waitFor(t, "the folder to be released", func() bool { return b.workspaces.wasReleased(chat) })
+			if left, err := os.ReadDir(b.workspaces.Root); err != nil || len(left) != 0 {
+				t.Errorf("workspaces left = %v, %v; want none", left, err)
+			}
+		})
+	}
+}
+
+// stallingBlocker passes until armed, then answers only when its context ends,
+// as a check cut short does: that it is blocked.
+type stallingBlocker struct{ armed atomic.Bool }
+
+func (s *stallingBlocker) Blocker(ctx context.Context) (string, bool) {
+	if !s.armed.Load() {
+		return "", false
+	}
+	<-ctx.Done()
+	return "git cannot be read", true
+}
+
+func TestSupervisorEndsATaskStoppedDuringTheGitCheckAsItWasStopped(t *testing.T) {
+	cases := []struct {
+		name string
+		stop func(b *bench, taskID string, stop func())
+	}{
+		{"the owner cancels", func(b *bench, taskID string, _ func()) {
+			b.server.RequestTaskCancel(taskID)
+			if got := b.waitForResult().Payload; got.Outcome != standards.TaskResultV1PayloadOutcomeCancelled {
+				b.t.Errorf("result = %q %+v, want cancelled", got.Outcome, got.Failure)
+			}
+		}},
+		{"the daemon stops", func(b *bench, _ string, stop func()) {
+			stop()
+			if results := b.server.TaskResults(); len(results) != 0 {
+				b.t.Errorf("reported %d results while stopping, want 0", len(results))
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			blocker := &stallingBlocker{}
+			b := newBench(t, "done")
+			b.supervisor.GitVersion = blocker
+			claimed := make(chan struct{})
+			b.link.rework = func(*standards.TaskAssignedV1Payload) {
+				blocker.armed.Store(true)
+				close(claimed)
+			}
+			taskID := b.server.QueuePersonalTask("Why?", "research", personalCredentials())
+			stop := b.start()
+			<-claimed
+
+			tc.stop(b, taskID, stop)
+
+			if fetched := b.link.fetchedCredentials(); fetched != 0 {
+				b.t.Errorf("fetched credentials %d times, want 0", fetched)
+			}
+		})
+	}
 }
 
 func TestGitCheckReadsThePATHOfABenchWithNoRecord(t *testing.T) {

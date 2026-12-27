@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -38,23 +39,18 @@ type ToolchainEnv struct {
 }
 
 // Environment answers the environment for a runner. It fails when node or
-// claude is missing, or when the record says the bench runs no tasks. A git
-// that is missing is left out, since a task with no repository does not need
-// it, and so is a missing flight-rules, which only a mission needs.
+// claude is missing, still answering the directories of the tools it did find,
+// and when the record cannot be read or says the bench runs no tasks. A git that
+// is missing is left out, since a task with no repository does not need it, and
+// so is a missing flight-rules, which only a mission needs.
 func (e ToolchainEnv) Environment(context.Context) (Environment, error) {
 	state := Environment{AgenticStateDir: e.AgenticStateDir, DashStateDir: e.DashStateDir}
 	record, err := e.record()
 	if err != nil {
 		return state, err
 	}
-	node, err := e.tool(record.Node, "node")
-	if err != nil {
-		return state, err
-	}
-	claude, err := e.tool(record.Claude, "claude")
-	if err != nil {
-		return state, err
-	}
+	node, nodeErr := e.tool(record.Node, "node")
+	claude, claudeErr := e.tool(record.Claude, "claude")
 	git, err := e.tool(record.Git, "git")
 	if err != nil {
 		git = ""
@@ -75,7 +71,7 @@ func (e ToolchainEnv) Environment(context.Context) (Environment, error) {
 			state.FlightRulesPath = found
 		}
 	}
-	return state, nil
+	return state, cmp.Or(nodeErr, claudeErr)
 }
 
 func (e ToolchainEnv) record() (toolchain.Record, error) {

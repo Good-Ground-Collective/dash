@@ -117,8 +117,10 @@ func CheckGit(printed string) (version string, tooOld bool, err error) {
 	return version, gitRequirement().tooOld(version), nil
 }
 
-// GitFix is what the owner of a bench without a good enough git has to do.
-func GitFix() string { return gitRequirement().fix }
+// GitFix is what the owner of a paired bench without a good enough git has to
+// do. Installing again records the new git, whose folder may not be the one the
+// old git was recorded in.
+func GitFix() string { return gitRequirement().fix + ", then run bench-daemon install" }
 
 var versionPattern = regexp.MustCompile(`(\d+)\.(\d+)(?:\.(\d+))?`)
 

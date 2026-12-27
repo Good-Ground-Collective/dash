@@ -64,7 +64,8 @@ type Supervisor struct {
 
 	// CredentialsRetry is the first wait before asking again for a run's
 	// credentials while Dash is out of reach, which doubles with each try. Zero
-	// means 4 seconds, about a minute over every try at most.
+	// means 4 seconds, with which the waits add up to a minute at most. Each try
+	// may take 20 seconds more, so all of them can take nearly three minutes.
 	CredentialsRetry time.Duration
 
 	// Masker is told the credentials each run is given, and keeps them out
