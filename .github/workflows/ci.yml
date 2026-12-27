@@ -187,16 +187,9 @@ jobs:
 
       - name: End-to-end test affected packages
         if: github.event_name == 'pull_request'
-        run: |
-          free -m; nproc; .github/measure/sample.sh > "$RUNNER_TEMP/memory.log" 2>&1 &
-          (while sleep 30; do tail -n 3 "$RUNNER_TEMP/memory.log"; done) &
-          pnpm turbo run test:e2e --affected
+        run: pnpm turbo run test:e2e --affected
         env:
           TURBO_SCM_BASE: origin/${{ github.base_ref }}
-
-      - name: Memory during the suite (temporary)
-        if: always() && github.event_name == 'pull_request'
-        run: cat "$RUNNER_TEMP/memory.log"; sudo dmesg | grep -iE 'oom|killed process' || true
 
       - name: End-to-end test all packages
         if: github.event_name == 'push'
