@@ -1,9 +1,11 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -33,9 +35,11 @@ var (
 
 // GitRunner runs git with env added to the daemon's environment, and answers
 // what it printed on standard output and on standard error. harness.ExecRunner
-// is one, through Capture.
+// is one, through Capture and Stream. Capture may cut a long standard output
+// short; Stream writes all of it.
 type GitRunner interface {
 	Capture(ctx context.Context, env []string, program string, args ...string) (stdout, stderr []byte, err error)
+	Stream(ctx context.Context, env []string, stdout io.Writer, program string, args ...string) (stderr []byte, err error)
 }
 
 // cloneLocks hands out one lock for each clone, so the git commands that
@@ -68,7 +72,9 @@ func (c *cloneLocks) lock(clone string) func() {
 // branch, or an empty scratch folder for a task with no repository. A task
 // never runs in the clone itself or in a mission's worktree. Every folder is
 // written to a ledger before it is made, so one left behind by a daemon that
-// was killed is found and removed by ReleaseAll.
+// was killed is found and removed by ReleaseAll. Before a chat's worktree is
+// removed, work in it that exists nowhere else is saved on a branch of the
+// clone, which a later folder for the chat starts from.
 type GitWorkspaces struct {
 	// Root holds one folder per task, and the ledger.
 	Root string
@@ -104,7 +110,9 @@ func NewGitWorkspaces(root, records string, git GitRunner) *GitWorkspaces {
 
 // Prepare makes the folder for the task and answers its path. It answers an
 // error wrapping ErrNoClone when the task has a repository that no clone on
-// the bench belongs to. A folder it could not finish is removed.
+// the bench belongs to. A folder it could not finish is removed. A chat whose
+// folder is gone, or is not one to work in, has what is left of it saved and
+// cleared first.
 func (g *GitWorkspaces) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
 	taskID := task.Payload.TaskID
 	if !taskFolderName.MatchString(taskID) {
@@ -114,80 +122,156 @@ func (g *GitWorkspaces) Prepare(ctx context.Context, task standards.TaskAssigned
 	if err := os.MkdirAll(g.Root, 0o700); err != nil {
 		return "", fmt.Errorf("make the folder for task %s: %w", taskID, err)
 	}
-	if kept, err := g.keptFolder(task); err != nil || kept != "" {
-		return kept, err
+	earlier, err := g.earlierChat(task)
+	if err != nil {
+		return "", err
+	}
+	if earlier != nil {
+		if !earlier.Disposable && exists(earlier.Dir) {
+			return earlier.Dir, nil
+		}
+		if g.inRoot(earlier.Dir) {
+			if err := g.clearFolder(ctx, *earlier); err != nil {
+				return "", err
+			}
+		}
 	}
 
 	if task.Payload.Repository == nil || *task.Payload.Repository == "" {
-		return g.scratch(ctx, task, dir)
+		return g.scratch(ctx, task, earlier, dir)
 	}
-	return g.worktree(ctx, task, *task.Payload.Repository, dir)
+	return g.worktree(ctx, task, earlier, *task.Payload.Repository, dir)
 }
 
-// keptFolder answers the folder the ledger keeps for a chat that is resumed,
-// or nothing for a task that is not, or whose folder is gone.
-func (g *GitWorkspaces) keptFolder(task standards.TaskAssignedV1) (string, error) {
+// earlierChat answers the ledger entry a chat already has, or nil for a chat
+// with none and for a task that is not a chat.
+func (g *GitWorkspaces) earlierChat(task standards.TaskAssignedV1) (*LedgerEntry, error) {
 	if task.Payload.Kind != chatKind {
-		return "", nil
+		return nil, nil
 	}
+	entry, held, err := g.entry(task.Payload.TaskID)
+	if err != nil || !held || !entry.isChat() {
+		return nil, err
+	}
+	return &entry, nil
+}
+
+func (g *GitWorkspaces) entry(taskID string) (LedgerEntry, bool, error) {
 	entries, err := g.ledger.Entries()
 	if err != nil {
-		return "", err
+		return LedgerEntry{}, false, err
 	}
-	for _, entry := range entries {
-		if entry.TaskID == task.Payload.TaskID && entry.isChat() && exists(entry.Dir) {
-			return entry.Dir, nil
-		}
+	index := slices.IndexFunc(entries, func(held LedgerEntry) bool { return held.TaskID == taskID })
+	if index < 0 {
+		return LedgerEntry{}, false, nil
 	}
-	return "", nil
+	return entries[index], true, nil
 }
 
-func (g *GitWorkspaces) scratch(ctx context.Context, task standards.TaskAssignedV1, dir string) (string, error) {
+func (g *GitWorkspaces) scratch(ctx context.Context, task standards.TaskAssignedV1, earlier *LedgerEntry, dir string) (string, error) {
 	taskID := task.Payload.TaskID
-	if err := g.ledger.Add(newEntry(task, dir, "")); err != nil {
+	if err := g.ledger.Add(continuedEntry(task, earlier, dir, "")); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", g.abandon(ctx, taskID, fmt.Errorf("make the folder for task %s: %w", taskID, err))
+		return "", g.abandon(ctx, taskID, earlier != nil, fmt.Errorf("make the folder for task %s: %w", taskID, err))
 	}
 	return dir, nil
 }
 
-func (g *GitWorkspaces) worktree(ctx context.Context, task standards.TaskAssignedV1, repository, dir string) (string, error) {
+// worktree attaches a folder to the clone the chat's work was last in, while
+// that is still there, and else to the one findClone answers.
+func (g *GitWorkspaces) worktree(ctx context.Context, task standards.TaskAssignedV1, earlier *LedgerEntry, repository, dir string) (string, error) {
 	taskID := task.Payload.TaskID
-	clone, err := g.findClone(ctx, repository)
-	if err != nil {
-		return "", err
+	var clone string
+	if earlier != nil && earlier.Clone != "" && exists(earlier.Clone) {
+		clone = earlier.Clone
+	} else {
+		found, err := g.findClone(ctx, repository)
+		if err != nil {
+			return "", err
+		}
+		clone = found
 	}
-	if err := g.attach(ctx, clone, task, dir); err != nil {
-		return "", g.abandon(ctx, taskID, err)
+	if err := g.attach(ctx, clone, task, earlier, dir); err != nil {
+		return "", g.abandon(ctx, taskID, earlier != nil, err)
 	}
 	return dir, nil
 }
 
-// attach adds the task's worktree to the clone, from the remote's default
-// branch as just fetched. It holds the clone's lock throughout.
-func (g *GitWorkspaces) attach(ctx context.Context, clone string, task standards.TaskAssignedV1, dir string) error {
+// attach adds the task's worktree to the clone, from the branch a chat's work
+// was saved on when there is one, and else from the remote's default branch as
+// just fetched. It holds the clone's lock throughout. A chat's entry is
+// disposable while the worktree is being added, so that a half-made folder is
+// never saved, where it would look like every file deleted, nor resumed in.
+func (g *GitWorkspaces) attach(ctx context.Context, clone string, task standards.TaskAssignedV1, earlier *LedgerEntry, dir string) error {
 	defer g.clones.lock(clone)()
 
 	if _, err := g.git(ctx, clone, "fetch", remoteName); err != nil {
 		return err
 	}
-	branch, err := g.defaultBranch(ctx, clone)
+	start, err := g.startPoint(ctx, clone, task)
 	if err != nil {
 		return err
 	}
-	if err := g.ledger.Add(newEntry(task, dir, clone)); err != nil {
+
+	entry := continuedEntry(task, earlier, dir, clone)
+	entry.Disposable = entry.isChat()
+	if err := g.ledger.Add(entry); err != nil {
 		return err
 	}
-	_, err = g.git(ctx, clone, "worktree", "add", "--detach", dir, "refs/remotes/"+remoteName+"/"+branch)
-	return err
+	if _, err := g.git(ctx, clone, "worktree", "add", "--detach", dir, start); err != nil {
+		return err
+	}
+	return g.ledger.SetDisposable(task.Payload.TaskID, false)
+}
+
+func (g *GitWorkspaces) startPoint(ctx context.Context, clone string, task standards.TaskAssignedV1) (string, error) {
+	if task.Payload.Kind == chatKind {
+		saved := branchRefs + savedBranch(task.Payload.TaskID)
+		listed, err := g.git(ctx, clone, "for-each-ref", "--format=%(refname)", saved)
+		if err != nil {
+			return "", err
+		}
+		if listed == saved {
+			return saved, nil
+		}
+	}
+	branch, err := g.defaultBranch(ctx, clone)
+	if err != nil {
+		return "", err
+	}
+	return "refs/remotes/" + remoteName + "/" + branch, nil
+}
+
+// continuedEntry is the entry of a task's new folder, with the session and
+// totals of the entry a chat had before.
+func continuedEntry(task standards.TaskAssignedV1, earlier *LedgerEntry, dir, clone string) LedgerEntry {
+	entry := newEntry(task, dir, clone)
+	if earlier != nil {
+		entry.SessionID, entry.UpdatedAt = earlier.SessionID, earlier.UpdatedAt
+		entry.CostUSD, entry.Turns, entry.Seq = earlier.CostUSD, earlier.Turns, earlier.Seq
+	}
+	return entry
 }
 
 // abandon removes what a failed Prepare made and answers the failure, joined
-// with any trouble removing it.
-func (g *GitWorkspaces) abandon(ctx context.Context, taskID string, failure error) error {
-	return errors.Join(failure, g.Release(context.WithoutCancel(ctx), taskID))
+// with any trouble removing it. Nothing has run in the folder, so nothing is
+// saved. The entry of a chat that had one before stays, so that a daemon that
+// is stopping does not cost the chat its session.
+func (g *GitWorkspaces) abandon(ctx context.Context, taskID string, held bool, failure error) error {
+	entry, found, err := g.entry(taskID)
+	if err != nil || !found || !g.inRoot(entry.Dir) {
+		return errors.Join(failure, err)
+	}
+	entry.Disposable = true
+	if err := g.ledger.SetDisposable(taskID, true); err != nil {
+		return errors.Join(failure, err)
+	}
+	if err := g.clearFolder(context.WithoutCancel(ctx), entry); err != nil || held {
+		return errors.Join(failure, err)
+	}
+	return errors.Join(failure, g.ledger.Remove(taskID))
 }
 
 // findClone answers the clone of repository that owns the worktree list, from
@@ -255,21 +339,33 @@ func (g *GitWorkspaces) defaultBranch(ctx context.Context, clone string) (string
 	return "", fmt.Errorf("find the default branch of %s: the remote names none", remoteName)
 }
 
-// Release removes the task's folder and its ledger entry. For a worktree it
-// asks the clone to remove it and then to prune what it knows of removed
-// ones, so the clone's worktree list no longer shows it. A folder that could
-// not be removed stays in the ledger for the next start.
+// Release removes the task's folder and its ledger entry, after saving the
+// work of a chat's worktree. For a worktree it asks the clone to remove it and
+// then to prune what it knows of removed ones, so the clone's worktree list no
+// longer shows it. A folder whose work could not be saved, or that could not
+// be removed, stays in the ledger for a later clean-up.
 func (g *GitWorkspaces) Release(ctx context.Context, taskID string) error {
-	entries, err := g.ledger.Entries()
-	if err != nil {
+	entry, held, err := g.entry(taskID)
+	if err != nil || !held {
 		return err
 	}
-	for _, entry := range entries {
-		if entry.TaskID == taskID {
-			return g.remove(ctx, entry)
-		}
+	return g.remove(ctx, entry)
+}
+
+// Shelve is Release for a chat that may still be resumed: its ledger entry
+// stays, so the resume finds its session and a folder is made for it from the
+// saved work. A task that is not a chat with a clone is released, as is a chat
+// whose clone and folder are both gone.
+func (g *GitWorkspaces) Shelve(ctx context.Context, taskID string) error {
+	entry, held, err := g.entry(taskID)
+	if err != nil || !held {
+		return err
 	}
-	return nil
+	lost := entry.Clone != "" && !exists(entry.Clone) && !present(entry.Dir)
+	if !entry.isChat() || entry.Clone == "" || lost || !g.inRoot(entry.Dir) {
+		return g.remove(ctx, entry)
+	}
+	return g.clearFolder(ctx, entry)
 }
 
 // Started puts the runner in the task's ledger entry, so the next daemon can
@@ -294,10 +390,13 @@ func (g *GitWorkspaces) Sessions(context.Context) ([]LedgerEntry, error) {
 }
 
 // ReleaseAll removes every folder in the ledger except those of chats, which
-// are kept and marked resumable. A runner the ledger records as working in a
-// folder is stopped first, and a folder whose runner could not be stopped is
-// left, so nothing is removed from under a process still using it.
-func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
+// are kept and marked resumable. A chat that was running is dated now, so that
+// its time to be resumed starts here; one already resumable keeps its date, or
+// daily restarts would keep its folder for ever. A runner the ledger records
+// as working in a folder is stopped first, and a folder whose runner could not
+// be stopped is left, so nothing is removed from under a process still using
+// it.
+func (g *GitWorkspaces) ReleaseAll(ctx context.Context, now time.Time) error {
 	entries, err := g.ledger.Entries()
 	if err != nil {
 		return err
@@ -311,12 +410,21 @@ func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
 			}
 		}
 		if entry.isChat() {
-			failures = append(failures, g.ledger.SetSession(entry.TaskID, Session{State: sessionResumable}))
+			failures = append(failures, g.ledger.SetSession(entry.TaskID, restartedSession(entry, now)))
 			continue
 		}
 		failures = append(failures, g.remove(ctx, entry))
 	}
 	return errors.Join(failures...)
+}
+
+// restartedSession is what a restart of the daemon records of a chat's entry.
+func restartedSession(entry LedgerEntry, now time.Time) Session {
+	session := Session{State: sessionResumable}
+	if entry.State == sessionRunning {
+		session.At = now
+	}
+	return session
 }
 
 func (g *GitWorkspaces) leftoverGrace() time.Duration {
@@ -326,25 +434,52 @@ func (g *GitWorkspaces) leftoverGrace() time.Duration {
 	return defaultLeftoverGrace
 }
 
-// remove takes a worktree or scratch folder away. A failure of `git worktree
-// remove` counts only when the folder or the clone's record of it is still
-// there afterwards, because the folder is deleted and the record pruned
-// whether or not it worked.
+// remove takes a task's folder and its ledger entry away.
 func (g *GitWorkspaces) remove(ctx context.Context, entry LedgerEntry) error {
-	if filepath.Dir(filepath.Clean(entry.Dir)) != filepath.Clean(g.Root) {
+	if !g.inRoot(entry.Dir) {
 		return errors.Join(
 			fmt.Errorf("the ledger names %s for task %s, outside %s, so it was left alone", entry.Dir, entry.TaskID, g.Root),
 			g.ledger.Remove(entry.TaskID),
 		)
 	}
+	if err := g.clearFolder(ctx, entry); err != nil {
+		return err
+	}
+	return g.ledger.Remove(entry.TaskID)
+}
 
+func (g *GitWorkspaces) inRoot(dir string) bool {
+	return filepath.Dir(filepath.Clean(dir)) == filepath.Clean(g.Root)
+}
+
+// clearFolder takes a worktree or scratch folder away and leaves its ledger
+// entry. A chat's worktree has its work saved first, under the same hold of
+// the clone's lock, and is then disposable. While the clone cannot be found,
+// which may only be a disk that is not mounted, a folder with unsaved work is
+// left. A failure of `git worktree remove` counts only when the folder or the
+// clone's record of it is still there afterwards, because the folder is
+// deleted and the record pruned whether or not it worked. It is not asked
+// about a link put where the folder was, which would name another worktree.
+func (g *GitWorkspaces) clearFolder(ctx context.Context, entry LedgerEntry) error {
 	cloneKept := entry.Clone != "" && exists(entry.Clone)
 	if cloneKept {
 		defer g.clones.lock(entry.Clone)()
 	}
+
+	if entry.isChat() && entry.Clone != "" && !entry.Disposable {
+		if err := g.save(ctx, entry, cloneKept); err != nil {
+			return fmt.Errorf("save the work of task %s, so its folder is kept: %w", entry.TaskID, err)
+		}
+	}
+
+	info, statErr := os.Lstat(entry.Dir)
+	isFolder := statErr == nil && info.IsDir()
+	if isFolder {
+		restoreOwnerAccess(entry.Dir)
+	}
 	var removeErr, pruneErr error
-	if cloneKept {
-		_, removeErr = g.git(ctx, entry.Clone, "worktree", "remove", "--force", entry.Dir)
+	if cloneKept && (isFolder || errors.Is(statErr, os.ErrNotExist)) {
+		_, removeErr = g.git(ctx, entry.Clone, "worktree", "remove", "--force", "--force", entry.Dir)
 	}
 	deleteErr := os.RemoveAll(entry.Dir)
 	if cloneKept {
@@ -354,16 +489,30 @@ func (g *GitWorkspaces) remove(ctx context.Context, entry LedgerEntry) error {
 	if failure := errors.Join(deleteErr, pruneErr); failure != nil {
 		return fmt.Errorf("remove the folder for task %s: %w", entry.TaskID, errors.Join(removeErr, failure))
 	}
-	return g.ledger.Remove(entry.TaskID)
+	return nil
+}
+
+func (g *GitWorkspaces) save(ctx context.Context, entry LedgerEntry, cloneKept bool) error {
+	if !cloneKept {
+		if present(entry.Dir) {
+			return fmt.Errorf("its clone %s is gone", entry.Clone)
+		}
+		return nil
+	}
+	saver := workSaver{git: g.Git, program: g.program()}
+	if err := saver.save(ctx, entry.Clone, entry.Dir, savedBranch(entry.TaskID)); err != nil {
+		return err
+	}
+	return g.ledger.SetDisposable(entry.TaskID, true)
+}
+
+func (g *GitWorkspaces) program() string {
+	return cmp.Or(g.Program, defaultGit)
 }
 
 func (g *GitWorkspaces) git(ctx context.Context, dir string, args ...string) (string, error) {
-	program := g.Program
-	if program == "" {
-		program = defaultGit
-	}
 	full := append([]string{"-c", "credential.interactive=never", "-C", dir}, args...)
-	printed, stderr, err := g.Git.Capture(ctx, gitEnvironment, program, full...)
+	printed, stderr, err := g.Git.Capture(ctx, gitEnvironment, g.program(), full...)
 	if err != nil {
 		if detail := boundedText(stderr, maxGitStderr); detail != "" {
 			return "", fmt.Errorf("git %s in %s: %w: %s", args[0], dir, err, detail)
@@ -390,4 +539,10 @@ func boundedText(text []byte, limit int) string {
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// present says whether anything, a link included, is or may be at path.
+func present(path string) bool {
+	_, err := os.Lstat(path)
+	return !errors.Is(err, os.ErrNotExist)
 }

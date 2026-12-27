@@ -23,7 +23,8 @@ const (
 // worktree the clone it was added to, and the runner working in it once there
 // is one. The entry of a chat also records its session: the claim it is held
 // under, the Claude session to resume, whether a runner is working
-// (running) or none is (resumable), and when that last changed.
+// (running) or none is (resumable), and when that last changed. A disposable
+// entry's folder holds nothing that is not saved elsewhere.
 type LedgerEntry struct {
 	TaskID    string         `json:"taskId"`
 	Dir       string         `json:"dir"`
@@ -41,6 +42,9 @@ type LedgerEntry struct {
 	// Seq is the last seq sent in a task.update of the chat. Dash ignores a seq
 	// no higher than the last it applied, across claims, so it only grows.
 	Seq int `json:"seq,omitempty"`
+	// Disposable says the folder is still being made, or its work has been
+	// saved: it is removed without saving and never resumed in.
+	Disposable bool `json:"disposable,omitempty"`
 }
 
 // isChat says whether the entry is a chat's, which outlives its runner.
@@ -149,6 +153,24 @@ func (l *Ledger) SetSession(taskID string, session Session) error {
 		return nil
 	}
 	entries[index].apply(session)
+	return l.write(entries)
+}
+
+// SetDisposable records whether the task's folder may be removed without
+// saving what is in it. A task with no entry is not an error.
+func (l *Ledger) SetDisposable(taskID string, disposable bool) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	entries, err := l.read()
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(entries, func(held LedgerEntry) bool { return held.TaskID == taskID })
+	if index < 0 {
+		return nil
+	}
+	entries[index].Disposable = disposable
 	return l.write(entries)
 }
 

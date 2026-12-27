@@ -763,9 +763,42 @@ daemon. It also covers results that Mission Control answers with a resume when
 it has revoked the chat's credentials, whether or not the bench heard of it:
 `credentials_revoked`, `credentials_unavailable`, `claude_auth_failed` and a
 cancellation the owner did not ask for. A kept folder is removed once Dash no
-longer lists its chat as open, or after seven days without a resume. The bench
+longer lists its chat as open, or seven days after the chat last ran. A chat
+that was running when the daemon stopped counts from the restart. The bench
 leaves a task it is offered alone while an earlier life of that task is still
 running on it.
+
+Before the bench removes a chat's or mission's worktree, it saves the work that
+exists nowhere else: uncommitted and untracked files, and commits no branch, tag
+or remote-tracking ref reaches. Ignored files are not saved. The work goes on a
+local branch of the clone, `dash-task/<task id>`, which is never pushed. A
+staged version that differs from its file, an earlier save and the commits of a
+half-done merge or rebase go on branches named after it. Commits only the
+worktree's reflog still knows, such as amended or reset ones, go on one branch,
+`dash-task/<task id>-reflog`, which a resume does not start from. A worktree
+inside the folder gets branches of its own,
+`dash-task/<task id>-worktree-<path>`. The branches stay until you delete them.
+
+Saving runs no hook, filter, signing or file system monitor, and needs no git
+identity. git may still normalise line endings as your settings and the
+repository's attributes say. A filter's work is not done either, so a
+repository with a clean filter may get a saved branch with the unfiltered
+content, even for a file you did not change.
+
+A chat that expires keeps its session. When it is resumed, its new folder starts
+from the saved branch.
+
+The bench keeps the folder, logs why and tries again later when it cannot save
+everything. That happens when:
+
+- the clone cannot be found, or the folder is no longer the worktree it was;
+- the saved branch is checked out outside the task's folder;
+- a submodule or another repository in the folder has uncommitted work;
+- such a repository, or a submodule that was since removed or deinitialised,
+  has a commit its remote-tracking refs lack, its stashes and reflogs included.
+
+A repository started in a folder that holds tracked files has its files saved
+with the rest, and keeps the folder only for such a commit.
 
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger

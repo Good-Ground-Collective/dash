@@ -22,7 +22,8 @@ const (
 // a daemon that died: first every folder the workspaces remember is cleaned up,
 // which stops the runner the ledger records in it, if that process is still the
 // runner and not another that took its pid. A chat's folder is kept, so the
-// chat can resume, unless nobody picked it up for resumeWindow. Then every task
+// chat can resume, unless nobody picked it up for resumeWindow since it last
+// ran, when its work is saved and its folder removed. Then every task
 // Dash still says this bench holds is over, and each is reported as failed,
 // never run again, except a chat the ledger knows under the same claim: the
 // chat is reported resumable, and a turn its runner was working on is only
@@ -32,7 +33,7 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 	if err != nil {
 		s.say("could not read the chats the last run kept: %v", err)
 	}
-	if err := s.Workspaces.ReleaseAll(context.WithoutCancel(ctx)); err != nil {
+	if err := s.Workspaces.ReleaseAll(context.WithoutCancel(ctx), s.now()); err != nil {
 		s.say("could not clean up after the last run: %v", err)
 	}
 	s.removeLeftoverRunFiles(context.WithoutCancel(ctx))
@@ -62,23 +63,38 @@ func (s *Supervisor) removeLeftoverRunFiles(ctx context.Context) {
 	}
 }
 
-// dropExpiredChats removes the folder and ledger entry of each resumable chat
-// nobody picked up for resumeWindow, and answers the chats left, by task id.
-// A chat in the running state is never dropped.
+// dropExpiredChats shelves each resumable chat nobody picked up for
+// resumeWindow, and answers the chats the workspaces still know, by task id. A
+// chat in the running state is never dropped, and one already shelved is left
+// as it is.
 func (s *Supervisor) dropExpiredChats(ctx context.Context, chats []LedgerEntry) map[string]LedgerEntry {
 	kept := map[string]LedgerEntry{}
 	for _, chat := range chats {
+		kept[chat.TaskID] = chat
 		expired := chat.State == sessionResumable && !chat.UpdatedAt.IsZero() && s.now().Sub(chat.UpdatedAt) > resumeWindow
-		if !expired {
-			kept[chat.TaskID] = chat
+		if !expired || (chat.Disposable && !present(chat.Dir)) {
 			continue
 		}
-		s.say("task %s: not resumed for %s, removing its folder", chat.TaskID, resumeWindow)
-		if err := s.Workspaces.Release(context.WithoutCancel(ctx), chat.TaskID); err != nil {
+		s.say("task %s: not resumed for %s, saving its work and removing its folder", chat.TaskID, resumeWindow)
+		if err := s.Workspaces.Shelve(context.WithoutCancel(ctx), chat.TaskID); err != nil {
 			s.say("task %s: %v", chat.TaskID, err)
+		}
+		if !s.knowsChat(ctx, chat.TaskID) {
+			delete(kept, chat.TaskID)
 		}
 	}
 	return kept
+}
+
+// knowsChat says whether the workspaces still have the chat's entry. One that
+// cannot be read is taken to be there, so the chat is not reported failed.
+func (s *Supervisor) knowsChat(ctx context.Context, taskID string) bool {
+	chats, err := s.Workspaces.Sessions(context.WithoutCancel(ctx))
+	if err != nil {
+		s.say("could not read the chats the bench keeps: %v", err)
+		return true
+	}
+	return slices.ContainsFunc(chats, func(chat LedgerEntry) bool { return chat.TaskID == taskID })
 }
 
 // pruneExpiredChats runs dropExpiredChats over the chats the workspaces keep,

@@ -120,7 +120,8 @@ type unsentUpdate struct {
 // runTask returns, which gives the slot back. Any other chat that Dash may
 // offer again, as keepsFolder says, keeps its folder too, recorded as
 // resumable. A daemon that stops while the runner lives leaves that record to
-// its next start.
+// its next start. A folder that could not be released is recorded as resumable
+// too, so that a later clean-up tries again.
 func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssignedV1) {
 	run := &taskRun{supervisor: s, assigned: assigned.Payload, startedAt: s.now()}
 	s.say("task %s: claimed", run.assigned.TaskID)
@@ -152,6 +153,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 			case !run.keepsFolder():
 				if err := s.Workspaces.Release(context.WithoutCancel(ctx), run.assigned.TaskID); err != nil {
 					s.say("task %s: %v", run.assigned.TaskID, err)
+					run.remember(ctx, sessionResumable)
 				}
 			case !run.started:
 				run.remember(ctx, sessionResumable)
