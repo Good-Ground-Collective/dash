@@ -248,7 +248,11 @@ export class GithubFeedAssembly {
     };
   }
 
-  /** One copy of each item, from the first connection that saw it, naming every connection that did, and one of the reader's own as `connectionId` when one saw it. Newest first. */
+  /**
+   * One copy of each item, from the first connection that saw it, naming every connection
+   * that did, and one of the reader's own as `connectionId` when one saw it. Newest first,
+   * then by id.
+   */
   private static newest<T extends Item>(props: {
     ownIds: ReadonlySet<string>;
     items: readonly T[];
@@ -273,8 +277,10 @@ export class GithubFeedAssembly {
         connectionIds,
       });
     }
-    return [...unique.values()].toSorted((left, right) =>
-      props.timeOf(right).localeCompare(props.timeOf(left)),
+    return [...unique.values()].toSorted(
+      (left, right) =>
+        props.timeOf(right).localeCompare(props.timeOf(left)) ||
+        left.id.localeCompare(right.id),
     );
   }
 }

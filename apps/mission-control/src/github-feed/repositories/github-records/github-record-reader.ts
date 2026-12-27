@@ -169,7 +169,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
           eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
-      .orderBy(asc(connectionTable.accountLogin));
+      .orderBy(asc(connectionTable.accountLogin), asc(connectionTable.id));
     const records = await this.recordsByConnection(
       connections.map(({ connection }) => connection.id),
     );

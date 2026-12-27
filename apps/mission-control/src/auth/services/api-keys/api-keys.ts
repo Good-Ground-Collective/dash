@@ -87,7 +87,7 @@ export interface ApiKeys {
     context: AuthContext;
     key: string;
   }): Promise<VerifiedApiKey | null>;
-  /** Keys per principal, oldest first. Principals without keys are absent. */
+  /** Keys per principal, oldest first, then by id. Principals without keys are absent. */
   listFor(props: {
     context: AuthContext;
     principalIds: readonly string[];
@@ -216,7 +216,15 @@ export class PluginApiKeys implements ApiKeys {
       ],
       sortBy: { field: 'createdAt', direction: 'asc' },
     });
-    for (const row of z.array(storedApiKeySchema).parse(rows)) {
+    const oldestFirst = z
+      .array(storedApiKeySchema)
+      .parse(rows)
+      .toSorted(
+        (left, right) =>
+          left.createdAt.localeCompare(right.createdAt) ||
+          left.id.localeCompare(right.id),
+      );
+    for (const row of oldestFirst) {
       keys.set(row.referenceId, [
         ...(keys.get(row.referenceId) ?? []),
         this.toSummary(row),

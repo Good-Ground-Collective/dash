@@ -148,6 +148,8 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
       .orderBy(
         asc(agentSessionTable.startedAt),
         asc(agentSessionTable.agentId),
+        asc(agentSessionTable.sessionId),
+        asc(agentSessionTable.reportedBy),
       );
     return rows.map((row) => AgentSessionRows.state(row));
   }
