@@ -1,0 +1,13 @@
+image: i
+services:
+  default:
+    - name: s
+      image: i
+      port: 1
+      env:
+        A: "&a *b !c"
+        B: a & b * c ! d
+        C: |
+          &x
+          *y
+          !z

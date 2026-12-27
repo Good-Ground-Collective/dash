@@ -1,0 +1,16 @@
+image: i
+services:
+  default:
+    - name: s
+      image: i
+      port: 1
+      command:
+        - sh
+        - -c
+        - |
+          echo one
+
+          echo two
+        - >-
+          folded
+          text

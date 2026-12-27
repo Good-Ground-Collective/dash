@@ -62,6 +62,25 @@ describe('dash-heartbeats tool launcher starts the server from an install that m
   });
 });
 
+describe('dash-heartbeats tool launcher starts the server from an install shipped inside the plugin folder', () => {
+  it('runs it at once, with an empty data directory and no install', async () => {
+    const root = await sandbox.installInPluginRoot(
+      await sandbox.pinnedVersion(),
+    );
+
+    const launcher = await sandbox.startToolLauncher();
+    launcher.closeInput();
+
+    expect(await launcher.exit()).toEqual(started);
+    expect(await sandbox.invokedPaths()).toEqual([
+      path.join(root, 'node_modules', '.bin', 'dash-hooks'),
+    ]);
+    expect(await sandbox.npmCalls()).toEqual([]);
+    expect(await sandbox.installEntries()).toEqual([]);
+    expect(await sandbox.installLog()).toBe('');
+  });
+});
+
 describe('dash-heartbeats tool launcher waits for an install that is running', () => {
   it('starts the server once a first install finishes, with the input it was already sent', async () => {
     const hook = sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });

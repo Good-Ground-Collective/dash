@@ -181,6 +181,41 @@
               "description": "A sentence for the owner on why the bench cannot run tasks, such as `Node is missing`.",
               "maxLength": 500,
               "type": "string"
+            },
+            "sandbox": {
+              "description": "Whether the bench can run a task in a container. Absent: it cannot.",
+              "properties": {
+                "ready": {
+                  "description": "Whether the bench can run containers.",
+                  "type": "boolean"
+                },
+                "reason": {
+                  "description": "A sentence for the owner on why the bench cannot run containers.",
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "runtime": {
+                  "description": "The container runtime the bench found.",
+                  "properties": {
+                    "name": {
+                      "description": "The container runtime, such as `OrbStack`.",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "The version of the container runtime.",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name", "version"],
+                  "type": "object"
+                }
+              },
+              "required": ["ready"],
+              "type": "object"
             }
           },
           "required": ["ready"],
@@ -199,7 +234,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.5"],
+      "examples": ["1.6"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

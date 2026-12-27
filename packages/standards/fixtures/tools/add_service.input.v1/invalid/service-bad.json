@@ -1,0 +1,4 @@
+{
+  "service": "Redis",
+  "reason": "The queue tests need it."
+}

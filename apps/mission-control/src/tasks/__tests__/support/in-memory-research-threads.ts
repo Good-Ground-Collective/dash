@@ -65,7 +65,9 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
           (props.status === undefined || thread.status === props.status),
       )
       .sort(
-        (left, right) => right.updatedAt.getTime() - left.updatedAt.getTime(),
+        (left, right) =>
+          right.updatedAt.getTime() - left.updatedAt.getTime() ||
+          right.id.localeCompare(left.id),
       )
       .map((thread) => structuredClone(thread));
   }

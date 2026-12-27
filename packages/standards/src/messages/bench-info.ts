@@ -10,7 +10,7 @@ const tool = z.object({
 /** What a bench is, sent by its daemon when it starts. */
 export const benchInfo = new MessageDefinition({
   kind: 'bench.info',
-  version: '1.5',
+  version: '1.6',
   payload: z.object({
     hostname: z.string().min(1).max(256).describe("The bench's hostname."),
     os: z
@@ -107,6 +107,38 @@ export const benchInfo = new MessageDefinition({
           .optional()
           .describe(
             'Whether the daemon can run personal work on credentials it fetches. Absent from a daemon that predates personal work: Mission Control offers it no personal work.',
+          ),
+        sandbox: z
+          .object({
+            ready: z
+              .boolean()
+              .describe('Whether the bench can run containers.'),
+            reason: z
+              .string()
+              .max(500)
+              .optional()
+              .describe(
+                'A sentence for the owner on why the bench cannot run containers.',
+              ),
+            runtime: z
+              .object({
+                name: z
+                  .string()
+                  .min(1)
+                  .max(100)
+                  .describe('The container runtime, such as `OrbStack`.'),
+                version: z
+                  .string()
+                  .min(1)
+                  .max(100)
+                  .describe('The version of the container runtime.'),
+              })
+              .optional()
+              .describe('The container runtime the bench found.'),
+          })
+          .optional()
+          .describe(
+            'Whether the bench can run a task in a container. Absent: it cannot.',
           ),
       })
       .optional()

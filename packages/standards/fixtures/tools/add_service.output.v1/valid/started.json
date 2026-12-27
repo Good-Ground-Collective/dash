@@ -1,0 +1,5 @@
+{
+  "status": "started",
+  "host": "redis",
+  "port": 6379
+}

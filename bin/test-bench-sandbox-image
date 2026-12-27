@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Proves a built bench sandbox image works the way a bench runs it: as an
+# arbitrary uid and gid with no passwd entry and no network, its tools run,
+# HOME is writable, and the baked dash-heartbeats plugin starts its MCP server
+# from the dash-hooks already installed. Also checks that it runs as a non-root
+# user by default, carries its labels, holds no runner bundle or credential file,
+# and that its plugins are root's and world-readable.
+# Run from anywhere in the repository.
+# Usage: bin/test-bench-sandbox-image <image> [linux/amd64|linux/arm64]
+set -euo pipefail
+
+usage='usage: bin/test-bench-sandbox-image <image> [linux/amd64|linux/arm64]'
+image=${1:?$usage}
+platform=${2:-linux/amd64}
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+pnpm_version=$(sed -n 's/.*"packageManager": *"pnpm@\([0-9][0-9.]*\).*/\1/p' package.json)
+if [[ -z $pnpm_version ]]; then
+  echo "error: package.json names no pnpm version in packageManager" >&2
+  exit 2
+fi
+
+containers=()
+cleanup() {
+  for name in ${containers[@]+"${containers[@]}"}; do docker rm -f "$name" >/dev/null 2>&1 || true; done
+}
+trap cleanup EXIT
+
+# Runs the bash script on stdin in a fresh container of the image, with the given docker run options.
+in_image() {
+  local name=bench-sandbox-test-$$-${#containers[@]}
+  containers+=("$name")
+  docker run --rm --interactive --name "$name" --platform "$platform" --network none "$@" "$image" bash -euo pipefail -s
+}
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+label() {
+  docker image inspect --format "{{index .Config.Labels \"$1\"}}" "$image"
+}
+[[ $(label dash.sandbox.base) == 1 ]] || fail "the dash.sandbox.base label is not 1"
+for name in source version revision; do
+  [[ -n $(label "org.opencontainers.image.$name") ]] || fail "the org.opencontainers.image.$name label is missing"
+done
+
+in_image <<'SCRIPT' || fail "the default user check failed"
+[[ $(id -u) != 0 && $(id -un) == sandbox ]] || { echo "runs as $(id) by default, not sandbox" >&2; exit 1; }
+SCRIPT
+
+in_image --user 0:0 <<'SCRIPT' || fail "the content check failed"
+found=$(find / \( -path /proc -o -path /sys -o -path /dev \) -prune -o \( -name .npmrc -o -name .env -o -name '.env.*' -o -name .netrc -o -name .git-credentials -o -name .credentials.json -o -path '*/gh/hosts.yml' -o -path '*/.docker/config.json' -o -name runner.mjs -o -name '*bench-runner*' \) -print)
+[[ -z $found ]] || { echo "holds a runner bundle or credential file: $found" >&2; exit 1; }
+open=$(find /opt/dash/plugins \( ! -user root -o ! -perm -o+r -o \( ! -type l -perm /go+w \) \) -print)
+[[ -z $open ]] || { echo "not root's and world-readable: $open" >&2; exit 1; }
+SCRIPT
+
+in_image --user 23456:23456 --env EXPECTED_PNPM="$pnpm_version" <<'SCRIPT' || fail "the arbitrary user check failed"
+if getent passwd "$(id -u)"; then echo "uid $(id -u) has a passwd entry" >&2; exit 1; fi
+[[ $HOME == /opt/dash/home && $DISABLE_UPDATES == 1 ]] || { echo "HOME=$HOME DISABLE_UPDATES=${DISABLE_UPDATES:-}" >&2; exit 1; }
+mkdir "$HOME/run"
+[[ -w $COREPACK_HOME ]] || { echo "$COREPACK_HOME is not writable" >&2; exit 1; }
+cd "$HOME/run"
+
+node --version | grep '^v24\.'
+pnpm=$(pnpm --version)
+[[ $pnpm == "$EXPECTED_PNPM" ]] || { echo "pnpm is $pnpm, package.json names $EXPECTED_PNPM" >&2; exit 1; }
+echo "pnpm $pnpm"
+git --version
+gh --version
+claude --version
+flight-rules --version
+
+export CLAUDE_PLUGIN_ROOT=/opt/dash/plugins/dash-heartbeats
+export CLAUDE_CONFIG_DIR=$HOME/run/claude
+export CLAUDE_PLUGIN_DATA=$CLAUDE_CONFIG_DIR/plugins/data/dash-heartbeats-inline
+
+timeout 60 node --input-type=module -e '
+  import { spawn } from "node:child_process";
+  import { createInterface } from "node:readline";
+
+  const server = spawn(`${process.env.CLAUDE_PLUGIN_ROOT}/scripts/dash-mcp.sh`, [], { stdio: ["pipe", "pipe", "inherit"] });
+  const send = (message) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  send({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "image-test", version: "1" } } });
+
+  let tools;
+  for await (const line of createInterface({ input: server.stdout })) {
+    const reply = JSON.parse(line);
+    if (reply.error) throw new Error(line);
+    if (reply.id === 1) {
+      send({ method: "notifications/initialized" });
+      send({ id: 2, method: "tools/list" });
+    } else if (reply.id === 2) {
+      tools = reply.result.tools.map((tool) => tool.name);
+      break;
+    }
+  }
+  server.stdin.end();
+  if (!tools?.includes("ask_human")) throw new Error(`the server listed ${tools ?? "no tools"}`);
+  console.log(`dash MCP tools: ${tools.join(", ")}`);
+'
+
+"$CLAUDE_PLUGIN_ROOT/bin/dash-hooks" --help | grep -q 'dash-hooks await' || { echo "bin/dash-hooks does not find the install" >&2; exit 1; }
+
+# Claude Code health-checks a server only in a folder it trusts.
+mkdir -p "$CLAUDE_CONFIG_DIR"
+printf '{"projects":{"%s":{"hasTrustDialogAccepted":true}}}' "$PWD" >"$CLAUDE_CONFIG_DIR/.claude.json"
+listed=$(timeout 60 claude --plugin-dir "$CLAUDE_PLUGIN_ROOT" mcp list </dev/null)
+echo "$listed"
+grep -q 'plugin:dash-heartbeats:dash.*Connected' <<<"$listed" || { echo "claude could not connect to the plugin's server" >&2; exit 1; }
+
+"$CLAUDE_PLUGIN_ROOT/scripts/dash-hooks.sh" session-start </dev/null
+for written in installs install.log install.lock node_modules; do
+  [[ ! -e $CLAUDE_PLUGIN_DATA/$written ]] || { echo "the plugin installed into its data folder: $written" >&2; exit 1; }
+done
+SCRIPT
+
+echo "ok: $image works on $platform"

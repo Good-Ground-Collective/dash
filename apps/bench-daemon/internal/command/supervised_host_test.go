@@ -8,7 +8,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -100,4 +102,48 @@ func oldGitSupervisor(t *testing.T) *tasks.Supervisor {
 		t.Fatal(err)
 	}
 	return &tasks.Supervisor{GitVersion: &tasks.GitCheck{Env: toolDirEnvironment(dir)}}
+}
+
+type missingRuntime struct{}
+
+func (missingRuntime) Ping(context.Context) error { return docker.ErrUnavailable }
+
+func (missingRuntime) Version(context.Context) (docker.Version, error) {
+	return docker.Version{}, docker.ErrUnavailable
+}
+
+func TestSupervisedHostWithNoContainerRuntime(t *testing.T) {
+	check := toolchain.SandboxCheck{Engine: missingRuntime{}}
+	reason := "No container runtime: start OrbStack or Docker"
+	sandbox := &standards.BenchInfoV1PayloadTasksSandbox{Reason: &reason}
+	cases := []struct {
+		name       string
+		supervisor *tasks.Supervisor
+		want       *standards.BenchInfoV1PayloadTasks
+	}{
+		{
+			"is not ready when a runtime is required",
+			&tasks.Supervisor{Sandbox: check},
+			&standards.BenchInfoV1PayloadTasks{Ready: false, Reason: &reason, Personal: new(false), Sandbox: sandbox},
+		},
+		{
+			"stays ready when none is",
+			&tasks.Supervisor{},
+			&standards.BenchInfoV1PayloadTasks{Ready: true, Personal: new(true), Sandbox: sandbox},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			info := standards.BenchInfoV1Payload{Tasks: &standards.BenchInfoV1PayloadTasks{Ready: true, Personal: new(true), Sandbox: check.Probe(t.Context())}}
+
+			got, err := supervisedHost{host: fixedHost{info: info}, supervisor: tc.supervisor}.Info(t.Context())
+
+			if err != nil {
+				t.Fatalf("Info() failed: %v", err)
+			}
+			if diff := cmp.Diff(tc.want, got.Tasks); diff != "" {
+				t.Errorf("Info() tasks (-want +got):\n%s", diff)
+			}
+		})
+	}
 }

@@ -51,6 +51,36 @@ export {
   refusedNote,
 } from '#src/contracts/mission-memory/refused-note.js';
 export {
+  type StackFile,
+  type StackHealthCheck,
+  type StackService,
+  stackFile,
+  stackServiceNameSchema,
+} from '#src/contracts/stack-file/stack-file.js';
+export {
+  stackCommandArgumentMax,
+  stackCommandArgumentsMax,
+  stackDockerfileMax,
+  stackEnvEntriesMax,
+  stackEnvNameMax,
+  stackEnvValueMax,
+  stackFileMaxBytes,
+  stackFileMaxDepth,
+  stackFilePath,
+  stackHealthRetriesMax,
+  stackHealthSecondsMax,
+  stackImageMax,
+  stackProblemPathMax,
+  stackProblemsMax,
+  stackServiceNameMax,
+  stackServicesMax,
+} from '#src/contracts/stack-file/stack-file-limits.js';
+export {
+  StackFileValidator,
+  stackFileValidator,
+  validateStackFile,
+} from '#src/contracts/stack-file/stack-file-validator.js';
+export {
   type SubagentStatus,
   subagentHarnesses,
   subagentStatus,

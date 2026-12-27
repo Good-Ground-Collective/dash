@@ -18,6 +18,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backlog"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
@@ -82,9 +83,11 @@ func run(ctx context.Context) error {
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	keys := newKeyStore(configDir, home)
+	containers := toolchain.SandboxCheck{Engine: docker.New(docker.Sockets{Env: os.Getenv, Home: home, System: docker.SystemSocket})}
 	tasksReader := toolchain.Checker{
-		Store:  toolchain.NewStore(configDir),
-		Runner: harnessRunner,
+		Sandbox: containers,
+		Store:   toolchain.NewStore(configDir),
+		Runner:  harnessRunner,
 		RunnerWith: func(dirs []string) toolchain.Runner {
 			return harnessRunner.WithDirs(dirs...)
 		},
@@ -97,7 +100,7 @@ func run(ctx context.Context) error {
 	stateDir := filepath.Dir(backlogPath)
 	claudeSettings := harness.ClaudeSettings{ConfigDir: os.Getenv("CLAUDE_CONFIG_DIR"), Home: home}
 	heartbeatsData := harness.ResolvePluginDataDir(os.Getenv, home)
-	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings, heartbeatsData)
+	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings, containers, heartbeatsData)
 	runStates := &runstate.Store{Dir: filepath.Join(stateDir, "runs"), Shared: []string{mailboxRoot, hooksState.Root}}
 	if supervisor != nil {
 		supervisor.States = runStates
@@ -146,7 +149,7 @@ func run(ctx context.Context) error {
 // embedded in a release build, else the file devRunner names. It answers no
 // supervisor, so the daemon runs no tasks, and the reason for the owner to
 // read, when there is no runner or it could not be unpacked.
-func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner, claudeSettings tasks.ClaimBlocker, heartbeatsData string) (*tasks.Supervisor, string) {
+func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner, claudeSettings, containers tasks.ClaimBlocker, heartbeatsData string) (*tasks.Supervisor, string) {
 	source, err := runnerbundle.New(runnerbundle.Options{
 		StateDir:  stateDir,
 		Node:      runnerbundle.RecordedNode{Store: tools.Store, Locate: tools.Locate},
@@ -163,7 +166,17 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 		Masker:         &mailbox.Masker{},
 		ClaudeSettings: claudeSettings,
 		GitVersion:     &tasks.GitCheck{Env: tools},
+		Sandbox:        sandboxBlocker(tasks.SandboxRequired, containers),
 	}, ""
+}
+
+// sandboxBlocker is what keeps a bench that cannot run containers from taking
+// tasks: containers when a runtime is required, and otherwise nothing.
+func sandboxBlocker(required bool, containers tasks.ClaimBlocker) tasks.ClaimBlocker {
+	if !required {
+		return nil
+	}
+	return containers
 }
 
 // currentAccount is the account the service is for. Only macOS installs a
