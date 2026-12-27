@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { errors, expect, type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 const listenersSchema = z.object({ count: z.number() });
@@ -78,6 +78,42 @@ export class ReviewPicksDriver {
     await expect(this.panel()).toBeVisible();
   }
 
+  /**
+   * Makes the next page opened reload its data, by storing a time zone other than the browser's,
+   * and holds what that reload read. `read` settles once it has read, and `deliver` hands it to the
+   * page, then says whether the panel read the picks again before the wait ran out.
+   */
+  async holdReload(): Promise<{
+    read: Promise<void>;
+    deliver: () => Promise<boolean>;
+  }> {
+    await this.page.request.post(
+      `${this.missionControl}/api/people/me/time-zone`,
+      { data: { timeZone: 'Pacific/Auckland' } },
+    );
+    const read = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    await this.page.route(
+      '**/__data.json*',
+      async (route) => {
+        const response = await route.fetch();
+        read.resolve();
+        await released.promise;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+
+    return {
+      read: read.promise,
+      deliver: async () => {
+        const readAgain = this.picksReadAgain();
+        released.resolve();
+        return readAgain;
+      },
+    };
+  }
+
   /** Waits until the page's live event stream is open, so no event is sent before it listens. */
   async listening(): Promise<void> {
     await expect
@@ -96,6 +132,20 @@ export class ReviewPicksDriver {
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth,
     );
+  }
+
+  private async picksReadAgain(): Promise<boolean> {
+    try {
+      await this.page.waitForResponse(
+        (response) =>
+          response.url().startsWith(`${this.missionControl}/review-picks/`),
+        { timeout: 5_000 },
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof errors.TimeoutError) return false;
+      throw error;
+    }
   }
 
   private async control(action: string): Promise<void> {

@@ -38,6 +38,7 @@ export class HeldConnections {
           priority: null,
           priorityRaw: null,
           priorityFieldId: null,
+          sandbox: null,
           dueDate: null,
           lastActivityAt: '2026-12-01T00:00:00Z',
           scopeKey: null,

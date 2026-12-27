@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2eGroupConfig } from './src/routes/__tests__/support/projects/e2e-group-config.ts';
 import { E2ePortOffset } from './src/routes/__tests__/support/projects/e2e-port-offset.ts';
 import { baseStubProjects } from './src/routes/__tests__/support/projects/base-stub-projects.ts';
 import { StubProjects } from './src/routes/__tests__/support/projects/stub-projects.ts';
@@ -61,7 +62,7 @@ const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
 const setupToken = process.env['DASH_E2E_SETUP_TOKEN'] ?? 'stub-setup-token';
 
-export default defineConfig({
+const suite = defineConfig({
   testDir: 'src',
   testMatch: '**/__tests__/*.e2e.test.ts',
   forbidOnly: Boolean(process.env['CI']),
@@ -93,7 +94,7 @@ export default defineConfig({
         '**/github-tabs.e2e.test.ts',
         '**/objectives.e2e.test.ts',
         '**/objective-sync.e2e.test.ts',
-        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-window,mission-decision,mission-decisions,mission-unlisted,mission-initiative,mission-waves,mission-start,activity,notes,tabs,overview,overview-attention}.e2e.test.ts',
+        '**/objective-{orphans,detail,profile,mission,mission-chat,mission-window,mission-decision,mission-decisions,mission-unlisted,mission-initiative,mission-waves,mission-start,mission-host,activity,notes,tabs,overview,overview-attention}.e2e.test.ts',
         '**/artifact-{frame,sheet,live}.e2e.test.ts',
         '**/artifacts.e2e.test.ts',
         '**/objectives-{page,progress,remembered-filter,filter,jira,collapse}.e2e.test.ts',
@@ -123,9 +124,10 @@ export default defineConfig({
         '**/agent-sprites.e2e.test.ts',
         '**/home-agents.e2e.test.ts',
         '**/home-benches.e2e.test.ts',
-        '**/pair.e2e.test.ts',
+        '**/pair{,-containers}.e2e.test.ts',
         '**/agent-usage.e2e.test.ts',
         '**/benches.e2e.test.ts',
+        '**/bench-containers.e2e.test.ts',
         '**/bench-updates.e2e.test.ts',
         '**/bench-outdated-sessions.e2e.test.ts',
         '**/pull-view.e2e.test.ts',
@@ -269,3 +271,13 @@ export default defineConfig({
       : []),
   ],
 });
+
+const group = process.env['DASH_E2E_GROUP'];
+
+export default group === undefined
+  ? suite
+  : E2eGroupConfig.narrow(
+      suite,
+      group.split(','),
+      process.env['DASH_E2E_GROUP_REPORT'],
+    );

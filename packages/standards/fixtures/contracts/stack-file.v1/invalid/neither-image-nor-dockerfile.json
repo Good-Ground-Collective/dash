@@ -1,0 +1,11 @@
+{
+  "services": {
+    "default": [
+      {
+        "name": "redis",
+        "image": "redis:8",
+        "port": 6379
+      }
+    ]
+  }
+}

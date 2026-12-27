@@ -16,6 +16,7 @@ export type StartOverrides = Partial<
     | StartLine['agent']
     | StartLine['mission']
     | StartLine['restriction']
+    | StartLine['boxed']
     | undefined
   >
 >;

@@ -33,7 +33,10 @@ export const fakeJiraIssueSchema = z.object({
     .optional()
     .describe('The name of the issue’s project. Left out, none is sent.'),
   implementedBy: z.array(z.string()).optional(),
-  description: adfNodeSchema.optional(),
+  description: z
+    .union([adfNodeSchema, z.json()])
+    .optional()
+    .describe('A document, or anything else Jira might send in its place.'),
   customFields: z
     .record(
       z.string(),

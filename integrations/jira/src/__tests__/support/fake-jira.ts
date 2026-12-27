@@ -32,6 +32,8 @@ export class FakeJira {
   replyTo: ((jql: string) => FakeJiraReply | undefined) | undefined;
   /** Which of Jira's wording for an unknown key the 400 uses. */
   missingKeyForm: 'issue-with-key' | 'value-for-field' = 'issue-with-key';
+  /** Caps the issues on a page of a search that asks for descriptions, as Jira may. */
+  describedPageSize = 100;
   /** Holds back the answer to the first request this long, in milliseconds. */
   firstRequestDelayMs = 0;
   private readonly issues: ServedFakeJiraIssue[];
@@ -131,7 +133,10 @@ export class FakeJira {
   private page(body: FakeJiraSearchBody) {
     const matches = this.matching(body.jql);
     const start = Number(body.nextPageToken ?? 0);
-    const end = start + Math.min(body.maxResults, 100);
+    const cap = body.fields.includes('description')
+      ? this.describedPageSize
+      : 100;
+    const end = start + Math.min(body.maxResults, cap);
     const last = end >= matches.length;
     return {
       issues: matches

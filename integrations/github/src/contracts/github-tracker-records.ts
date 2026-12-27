@@ -19,7 +19,7 @@ import type {
   GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
 
-/** A ticket's labels, assignees, latest comment, closing pull requests and blocking issues. */
+/** A ticket's labels, assignees, latest comment, closing pull requests, blocking issues and sandbox mark. */
 export type GithubTicketDetailFields = Omit<GithubTicketDetail, 'id'>;
 
 /** A status as Dash keeps it: the tracker's name for it and the stage it falls in. */
@@ -60,6 +60,7 @@ export class GithubTrackerRecords {
       scopeKey: null,
       labels: [],
       projectStatus: null,
+      sandbox: project.sandbox,
       lastActivityAt: GithubTrackerRecords.latest([
         project.updatedAt,
         ...props.epics.map(({ lastActivityAt }) => lastActivityAt),
@@ -94,6 +95,7 @@ export class GithubTrackerRecords {
       scopeKey: GithubTrackerRecords.scopeKeyOf(issue),
       labels: issue.labels.names,
       projectStatus: item.status,
+      sandbox: issue.sandbox,
       lastActivityAt: GithubTrackerRecords.latest([
         issue.updatedAt,
         ...issue.subIssues.nodes.map(({ updatedAt }) => updatedAt),
@@ -150,6 +152,7 @@ export class GithubTrackerRecords {
       scopeKey: GithubTrackerRecords.scopeKeyOf(node),
       labels: detail.labels.names,
       projectStatus: boardStatus,
+      sandbox: detail.sandbox,
       lastActivityAt: GithubTrackerRecords.latest([
         node.updatedAt,
         ...(boardItem === undefined ? [] : [boardItem.updatedAt]),

@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@dash/integrations-core": "workspace:*",
+    "@good-ground-collective/agentic-communication-standards": "workspace:*",
     "@octokit/auth-app": "catalog:",
     "@octokit/request": "catalog:",
     "zod": "catalog:"

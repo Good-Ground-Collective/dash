@@ -1,0 +1,83 @@
+package sandbox
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
+)
+
+// The failure codes a task ends with when its stack cannot be built for a
+// reason of the repository's or of an image.
+const (
+	CodeImageFailed      = "sandbox_image_failed"
+	CodeServiceUnhealthy = "sandbox_service_unhealthy"
+	CodeStackFileInvalid = "stack_file_invalid"
+)
+
+var (
+	// ErrBaseUnavailable is matched when the Dash base image of this daemon
+	// cannot be had, which is not the fault of any repository.
+	ErrBaseUnavailable = errors.New("the sandbox base image is not available")
+
+	// ErrRemoving is matched when a service is asked of a stack that is being
+	// removed.
+	ErrRemoving = errors.New("the task's stack is being removed")
+
+	errReservedName = errors.New("names under " + cacheRepository + " are kept for the images the daemon builds, so they are not pulled")
+)
+
+// Error is why a stack could not be built. Its message can name a
+// service, holds no environment value of the stack file and is fit to report.
+type Error struct {
+	// Code is one of the failure codes, or empty for a failure of the bench or
+	// its engine.
+	Code    string
+	Message string
+
+	cause error
+}
+
+// Error implements error.
+func (e *Error) Error() string { return e.Message }
+
+// Unwrap answers what caused the failure.
+func (e *Error) Unwrap() error { return e.cause }
+
+// engineFault says whether err is the engine's or the daemon's doing, and not
+// that of what was asked of it.
+func engineFault(err error) bool {
+	return errors.Is(err, docker.ErrUnavailable) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// imageFailure is the failure of a pull or a build, with the engine's own
+// message.
+func imageFailure(what string, err error) *Error {
+	code := CodeImageFailed
+	if engineFault(err) && !errors.Is(err, ErrBaseUnavailable) {
+		code = ""
+	}
+	return &Error{Code: code, Message: fmt.Sprintf("%s: %v", what, err), cause: err}
+}
+
+// quietImageFailure is imageFailure for an image the stack file names, whose
+// name the engine's message would repeat.
+func quietImageFailure(what string, err error) *Error {
+	failure := imageFailure(what, err)
+	failure.Message = what
+	if errors.Is(err, errReservedName) {
+		failure.Message += ": " + errReservedName.Error()
+	}
+	return failure
+}
+
+// serviceFailure is the failure of a service to start or become healthy. The
+// engine's message is left out, since it can repeat the service's command.
+func serviceFailure(service, what string, err error) *Error {
+	code := CodeServiceUnhealthy
+	if err != nil && engineFault(err) {
+		code = ""
+	}
+	return &Error{Code: code, Message: fmt.Sprintf("service %s %s", service, what), cause: err}
+}

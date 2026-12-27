@@ -1,0 +1,62 @@
+{
+  "image": "node:24",
+  "services": {
+    "optional": [
+      {
+        "name": "s0",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s1",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s2",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s3",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s4",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s5",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s6",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s7",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s8",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s9",
+        "image": "redis:8",
+        "port": 6379
+      },
+      {
+        "name": "s10",
+        "image": "redis:8",
+        "port": 6379
+      }
+    ]
+  }
+}

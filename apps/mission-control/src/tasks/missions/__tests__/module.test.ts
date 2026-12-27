@@ -1,9 +1,13 @@
+import type { SandboxMark } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
-
 import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
+import {
+  type MissionStartBody,
+  startedMissionSchema,
+} from '#src/tasks/missions/contracts/mission-start-routes.ts';
 import { ServedReadiness } from '#src/tasks/missions/__tests__/support/served-readiness.ts';
 
 let served: ServedReadiness;
@@ -17,7 +21,7 @@ afterEach(async () => {
 });
 
 describe('GET /objectives/:id/mission/readiness', () => {
-  it('answers the four checks in order and is not ready when one fails', async () => {
+  it('answers the five checks in order and is not ready when one fails', async () => {
     const response = await served.readiness();
 
     expect(response.statusCode).toBe(200);
@@ -36,6 +40,7 @@ describe('GET /objectives/:id/mission/readiness', () => {
           detail: 'The agent has no GitHub identity.',
         },
         { id: 'bench', status: 'pass', detail: null },
+        { id: 'host', status: 'pass', detail: null },
         {
           id: 'claude',
           status: 'pass',
@@ -99,4 +104,121 @@ describe('POST /objectives/:id/mission/start on a Personal bench', () => {
 
     expect(answer.statusCode).toBe(201);
   });
+});
+
+/** What a start was sent, with a `sandbox` the route takes from nobody. */
+type SentSettings = Partial<MissionStartBody> & { sandbox?: SandboxMark };
+
+class StartedSandbox {
+  /** Where the task a start stored runs. */
+  static async of(missions: MissionStartHarness, sent: SentSettings) {
+    const answer = await missions.begin(sent);
+    const { taskId } = startedMissionSchema.parse(answer.body);
+    const task = await missions.harness.storedTask(taskId);
+    return task?.mission?.settings.sandbox;
+  }
+}
+
+describe('POST /objectives/:id/mission/start on work marked for the host', () => {
+  let missions: MissionStartHarness;
+  const needsMac = { statusCode: 409, code: 'TASK_HOST_NEEDS_MAC' };
+  const unconfirmed = { statusCode: 409, code: 'TASK_HOST_NOT_CONFIRMED' };
+
+  beforeEach(async () => {
+    missions = await MissionStartHarness.start();
+    await missions.reportDesk('darwin');
+    missions.markHost();
+  });
+
+  afterEach(async () => {
+    await missions.harness.stop();
+  });
+
+  it.each([{}, { hostConfirmed: false }])(
+    'refuses %o on a Mac, storing and announcing nothing',
+    async (changes) => {
+      const announced = missions.harness.published.length;
+
+      await missions.expectRefusal(await missions.begin(changes), unconfirmed);
+
+      expect(missions.harness.published).toHaveLength(announced);
+    },
+  );
+
+  it('starts on the host once confirmed on a Mac', async () => {
+    await expect(
+      StartedSandbox.of(missions, { hostConfirmed: true }),
+    ).resolves.toBe('host');
+  });
+
+  it.each([{}, { hostConfirmed: true }])(
+    'refuses %o on a Linux bench as no Mac',
+    async (changes) => {
+      await missions.reportDesk('linux');
+
+      await missions.expectRefusal(await missions.begin(changes), needsMac);
+    },
+  );
+
+  it('refuses a bench that reports an operating system that is not exactly darwin', async () => {
+    await missions.reportDesk('Darwin');
+
+    await missions.expectRefusal(
+      await missions.begin({ hostConfirmed: true }),
+      needsMac,
+    );
+  });
+
+  it('refuses a mark added since the person saw the objective unmarked', async () => {
+    const { holdings } = missions.harness;
+    holdings.store(taskObjectives.githubEpic, {});
+    const seen = await missions.harness.request({
+      method: 'GET',
+      url: `/objectives/${taskObjectives.githubEpic}/mission/readiness?agentId=${missions.agentId}`,
+    });
+    expect(seen.statusCode).toBe(200);
+    expect(seen.body).toMatchObject({
+      checks: [{ id: 'host', status: 'pass', detail: null }],
+    });
+    holdings.store(taskObjectives.githubEpic, { sandbox: 'host' });
+
+    await missions.expectRefusal(await missions.begin(), unconfirmed);
+  });
+});
+
+describe('POST /objectives/:id/mission/start sent a sandbox', () => {
+  let missions: MissionStartHarness;
+
+  beforeEach(async () => {
+    missions = await MissionStartHarness.start();
+    await missions.reportDesk('darwin');
+  });
+
+  afterEach(async () => {
+    await missions.harness.stop();
+  });
+
+  it('ignores a sent sandbox of container', async () => {
+    missions.markHost();
+    const sent: SentSettings = { sandbox: 'container' };
+
+    await missions.expectRefusal(await missions.begin(sent), {
+      statusCode: 409,
+      code: 'TASK_HOST_NOT_CONFIRMED',
+    });
+    await expect(
+      StartedSandbox.of(missions, { ...sent, hostConfirmed: true }),
+    ).resolves.toBe('host');
+  });
+
+  it.each<SentSettings>([{ sandbox: 'host' }, { hostConfirmed: true }])(
+    'keeps unmarked work in a container when sent %o',
+    async (sent) => {
+      await missions.reportDesk('linux');
+
+      await expect(StartedSandbox.of(missions, sent)).resolves.toBe(
+        'container',
+      );
+    },
+  );
 });

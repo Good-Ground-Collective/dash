@@ -120,7 +120,8 @@ export class TrackerGithub {
    * epic 10 (Priority `P2 - Soon`, Target date 2026-12-15), epic 20 (a `p3` label only), an
    * item GitHub redacts because the token can't see its repository, a pull request and an
    * issue labelled `bug`. The installation answers the issue lookup with epic 10 and its two
-   * tickets, epic 20, the `bug` issue and null for epic 40, which the App can't see.
+   * tickets, epic 20, the `bug` issue and null for epic 40, which the App can't see. `body` is
+   * the body of epic 10 and of its ticket 12.
    */
   static personal(props: { body?: string } = {}): FakeGithubGraphql {
     const body = props.body ?? 'Personal body';
@@ -228,7 +229,7 @@ export class TrackerGithub {
         body,
         assignees: [{ login: 'ada', name: 'Ada Lovelace', avatarUrl: avatar }],
         tickets: [
-          ticket({ number: 12, labels: ['P1'] }),
+          ticket({ number: 12, labels: ['P1'], body }),
           ticket({ number: 11, state: 'CLOSED' }),
         ],
       }),

@@ -4,6 +4,9 @@ export const knownTaskKinds = ['research', 'chat'] as const;
 /** Whose work a task is, which decides the credentials its run uses. The wire accepts any other value, and a daemon refuses one it does not know. */
 export const knownTaskWorkTypes = ['agent', 'personal'] as const;
 
+/** Where a task runs: in its own container, or on the bench itself. The wire accepts any other value, and a reader refuses one it does not know, never reading it as `host`. */
+export const knownTaskSandboxModes = ['container', 'host'] as const;
+
 /** The states a running task reports. The wire accepts any other state, so a newer bench never breaks an older reader. */
 export const knownTaskStates = [
   'starting',
@@ -28,6 +31,9 @@ export const knownTaskFailureCodes = [
   'claude_auth_failed',
   'credentials_unavailable',
   'credentials_revoked',
+  'sandbox_image_failed',
+  'sandbox_service_unhealthy',
+  'stack_file_invalid',
 ] as const;
 
 /** What Claude says about a token's rate limit today. The wire accepts any other status. */
@@ -65,7 +71,7 @@ export const taskSummaryMax = 500;
 /** The longest failure message, in characters. */
 export const taskFailureMessageMax = 2000;
 
-/** The longest open string for a kind, work type, state, failure code, rate-limit status or rate-limit type, in characters. */
+/** The longest open string for a kind, work type, sandbox mode, state, failure code, rate-limit status or rate-limit type, in characters. */
 export const taskOpenStringMax = 64;
 
 /** The most tickets a mission has in flight at once. */

@@ -23,7 +23,7 @@ export class ObjectiveHolding {
     }
 
     const { connection, level, record } = chosen;
-    const { placements, tickets } = connection.records;
+    const { placements, tickets, sandboxMarks } = connection.records;
     const epicIds = new Set(
       level === 'epic'
         ? [id]
@@ -31,12 +31,27 @@ export class ObjectiveHolding {
             .filter(({ initiativeNodeId }) => initiativeNodeId === id)
             .map(({ epicNodeId }) => epicNodeId),
     );
+    const markOf = (nodeId: string) =>
+      sandboxMarks.find((mark) => mark.nodeId === nodeId)?.sandbox ?? null;
+    const epics =
+      level === 'epic'
+        ? []
+        : connection.records.epics.filter(({ nodeId }) => epicIds.has(nodeId));
     return {
       id,
       connectionId: connection.connectionId,
       provider: connection.provider,
       level,
+      title: record.title,
       url: record.url,
+      sandbox: markOf(id),
+      epics: epics.map(({ nodeId, title, url, state }) => ({
+        nodeId,
+        title,
+        url,
+        state,
+        sandbox: markOf(nodeId),
+      })),
       tickets: tickets.filter(({ epicNodeId }) => epicIds.has(epicNodeId)),
       connectionTickets: tickets,
     };

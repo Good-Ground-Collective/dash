@@ -25,6 +25,23 @@ const scenarioNames = [
   'unreadable',
   'no-active-workspace',
 ] as const;
+const sandboxes = {
+  ready: { ready: true, runtime: { name: 'OrbStack', version: '28.5.2' } },
+  'ready-unnamed': { ready: true },
+  blocked: { ready: false, reason: 'Docker is not running.' },
+  'blocked-long': {
+    ready: false,
+    reason: `Cannot connect to the Docker daemon at unix:///${'very-long-socket-path'.repeat(12)}. ${'Is it running? '.repeat(16)}`,
+  },
+  unreported: undefined,
+} as const;
+const sandboxNameSchema = z.enum([
+  'ready',
+  'ready-unnamed',
+  'blocked',
+  'blocked-long',
+  'unreported',
+]);
 const benchesPath = /^\/api\/benches(\/|$)/u;
 
 export const benchReportsStubPropsSchema = z.object({
@@ -42,6 +59,9 @@ export const benchReportsStubPropsSchema = z.object({
  * `bench.updated` event. `POST /api/benches/__stub/scenario?name=` sets the benches to `seeded`, `empty`
  * (none paired), `unreadable` (listing them fails) or `no-active-workspace` (every `/api/benches` read
  * answers 409 `NO_ACTIVE_WORKSPACE`, those `BenchesStub` answers included) without any event.
+ * `POST /api/benches/__stub/containers?benchId=&name=` has a bench report what it can run containers
+ * with (`ready`, `ready-unnamed`, `blocked`, `blocked-long` or `unreported`), adding a bench not held yet, as a
+ * `bench.updated` event.
  */
 export class BenchReportsStub {
   private benches = BenchReportingSeed.benches();
@@ -78,6 +98,13 @@ export class BenchReportsStub {
       props.pathname === '/api/benches/__stub/scenario'
     ) {
       return this.setScenario(props.query.get('name'));
+    }
+
+    if (
+      props.method === 'POST' &&
+      props.pathname === '/api/benches/__stub/containers'
+    ) {
+      return this.reportContainers(props.query);
     }
 
     if (
@@ -132,6 +159,28 @@ export class BenchReportsStub {
       bench.reportedAgoMs = 1000;
       this.publish({ type: 'bench.updated', data: this.state(bench) });
     }
+  }
+
+  private reportContainers(query: URLSearchParams): BenchesStubAnswer {
+    const benchId = query.get('benchId');
+    const name = sandboxNameSchema.safeParse(query.get('name')).data;
+    if (benchId === null || name === undefined) {
+      return { status: 400, body: { code: 'UNKNOWN_REPORT' } };
+    }
+
+    let bench = this.benches.find((held) => held.benchId === benchId);
+    if (bench === undefined) {
+      bench = BenchReportingSeed.paired(benchId);
+      this.benches.push(bench);
+    }
+    const sandbox = sandboxes[name];
+    bench.info = {
+      ...(bench.info ?? BenchReportingSeed.pairedInfo(benchId)),
+      tasks: sandbox === undefined ? undefined : { sandbox },
+    };
+    bench.reportedAgoMs = 1000;
+    this.publish({ type: 'bench.updated', data: this.state(bench) });
+    return { status: 200, body: { reported: name } };
   }
 
   private setScenario(name: string | null): BenchesStubAnswer {

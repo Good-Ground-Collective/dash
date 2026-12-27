@@ -1,0 +1,87 @@
+package sandbox
+
+import (
+	"context"
+	"sync"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+// Stack is one task's network and the services on it.
+type Stack struct {
+	// Network is the task's network.
+	Network string
+	// Image is the ID of the image the task runs in.
+	Image string
+	// Optional are the services the stack file lets the task add.
+	Optional []standards.StackService
+
+	builder *Builder
+	taskID  string
+	claimID string
+	limits  docker.Limits
+
+	mu       sync.Mutex
+	removing bool
+	services map[string]*serviceState
+	// starting cancels each service being started, and working counts them, so
+	// that Remove can stop them and wait.
+	starting map[int]context.CancelFunc
+	started  int
+	working  sync.WaitGroup
+}
+
+func (b *Builder) newStack(request Request, image string, limits docker.Limits) *Stack {
+	return &Stack{
+		Network: networkName(request.TaskID), Image: image,
+		builder: b, taskID: request.TaskID, claimID: request.ClaimID, limits: limits,
+	}
+}
+
+// begin takes on the start of a service, under a context Remove cancels, and
+// answers the function that ends it.
+func (s *Stack) begin(ctx context.Context) (context.Context, func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.removing {
+		return nil, nil, ErrRemoving
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	if s.starting == nil {
+		s.starting = map[int]context.CancelFunc{}
+	}
+	s.started++
+	number := s.started
+	s.starting[number] = cancel
+	s.working.Add(1)
+
+	return ctx, func() {
+		s.mu.Lock()
+		delete(s.starting, number)
+		s.mu.Unlock()
+		cancel()
+		s.working.Done()
+	}, nil
+}
+
+func (s *Stack) isRemoving() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.removing
+}
+
+// Remove stops the services being started and removes the stack's containers
+// and network. No service is created once it has been called.
+func (s *Stack) Remove(ctx context.Context) error {
+	s.mu.Lock()
+	s.removing = true
+	for _, cancel := range s.starting {
+		cancel()
+	}
+	s.mu.Unlock()
+
+	s.working.Wait()
+	return s.builder.Remove(ctx, s.taskID)
+}

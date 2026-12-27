@@ -969,10 +969,24 @@
       "breakpoints": true
     },
     {
-      "idx": 142,
+      "idx": 143,
       "version": "7",
-      "when": 1798361314174,
-      "tag": "0142_tracker_mapping_scope_name",
+      "when": 1798383336906,
+      "tag": "0143_objective_sandbox_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798386242677,
+      "tag": "0144_task_row_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1798414033308,
+      "tag": "0145_tracker_mapping_scope_name",
       "breakpoints": true
     }
   ]

@@ -77,6 +77,21 @@ func TestOutboxWritesAFirstLineAheadOfTheOthersWhateverTheyHold(t *testing.T) {
 	}
 }
 
+func TestOutboxWritesAFirstLineBehindAnUnwrittenStartLineAndAheadOfTheOthers(t *testing.T) {
+	o := newOutbox()
+	o.pushStart([]byte("start\n"))
+	if err := o.push([]byte("message\n")); err != nil {
+		t.Fatalf("push(message) = %v", err)
+	}
+
+	o.pushFirst([]byte("cancel\n"))
+
+	want := []string{"start\n", "cancel\n", "message\n"}
+	if diff := cmp.Diff(want, drained(t, o, len(want))); diff != "" {
+		t.Errorf("lines out (-want +got):\n%s", diff)
+	}
+}
+
 func TestOutboxStopsWaitingForALineWhenToldTo(t *testing.T) {
 	stop := make(chan struct{})
 	close(stop)

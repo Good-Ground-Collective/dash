@@ -1,6 +1,15 @@
-import type { ProviderId } from '@dash/integrations-core';
+import type { ProviderId, SandboxMark } from '@dash/integrations-core';
 
-import type { TicketRecord } from '#src/objectives/contracts/objective-records.ts';
+import type {
+  EpicRecord,
+  TicketRecord,
+} from '#src/objectives/contracts/objective-records.ts';
+
+/** An epic of a held initiative, with the mark in its own body. */
+export type HeldEpic = Pick<
+  EpicRecord,
+  'nodeId' | 'title' | 'url' | 'state'
+> & { sandbox: SandboxMark | null };
 
 /** An initiative or epic, as the connection it is taken from holds it. */
 export interface HeldObjective {
@@ -8,7 +17,12 @@ export interface HeldObjective {
   connectionId: string;
   provider: ProviderId;
   level: 'initiative' | 'epic';
+  title: string;
   url: string;
+  /** The mark in the objective's own body, null when it has none. */
+  sandbox: SandboxMark | null;
+  /** An initiative's epics, open and closed. An epic has none. */
+  epics: readonly HeldEpic[];
   /** The objective's own tickets, open and closed. */
   tickets: readonly TicketRecord[];
   /**

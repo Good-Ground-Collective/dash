@@ -5,7 +5,7 @@ import {
   jiraIssueLinkSchema,
   jiraUserFieldsSchema,
 } from '#src/contracts/jira-issue-fields.ts';
-import { adfNodeSchema } from '#src/contracts/jira-rich-text/jira-rich-text.ts';
+import { jiraDescriptionSchema } from '#src/contracts/jira-rich-text/jira-description.ts';
 import { jiraIssueKeySchema } from '#src/contracts/jira-search-queries.ts';
 
 const jiraCustomFieldsSchema = z
@@ -43,7 +43,7 @@ export const jiraIssueSchema = z.object({
         .nullish(),
       duedate: z.iso.date().nullable().default(null),
       project: z.object({ name: z.string().min(1) }).nullish(),
-      description: adfNodeSchema.nullish(),
+      description: jiraDescriptionSchema.optional(),
       issuelinks: z
         .array(jiraIssueLinkSchema)
         .nullish()
@@ -81,7 +81,8 @@ export const jiraIssueSchema = z.object({
         parent,
         dueDate: duedate,
         projectName: project?.name ?? null,
-        description: description ?? null,
+        description: description?.document ?? null,
+        sandbox: description?.sandbox ?? null,
         issueLinks: issuelinks ?? [],
         updated,
         customFields: jiraCustomFieldsSchema.parse(unread),
@@ -98,6 +99,15 @@ export const jiraSearchPageSchema = z.object({
   nextPageToken: z.string().min(1).nullish(),
   isLast: z.boolean().optional(),
 });
+
+/** A page whose issues are read for their marks alone, so their descriptions go no further. */
+export const jiraMarkPageSchema = jiraSearchPageSchema.transform((page) => ({
+  ...page,
+  issues: page.issues.map((issue) => ({
+    ...issue,
+    fields: { ...issue.fields, description: null },
+  })),
+}));
 
 export const jiraErrorBodySchema = z
   .string()

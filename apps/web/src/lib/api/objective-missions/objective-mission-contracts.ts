@@ -87,6 +87,7 @@ export const missionStartRequestSchema = z.object({
   trustedLogins: z.array(trustedLoginSchema).min(1).max(50),
   baseBranch: baseBranchSchema,
   ticketsInFlight: ticketsInFlightSchema,
+  hostConfirmed: z.boolean().optional(),
 });
 
 export const startedMissionSchema = z.object({
@@ -101,7 +102,7 @@ export const missionAlreadyRunningSchema = z.object({
 });
 
 export const missionReadinessCheckSchema = z.object({
-  id: z.enum(['breakdown', 'github', 'bench', 'claude']),
+  id: z.enum(['breakdown', 'github', 'bench', 'host', 'claude']),
   status: z.enum(['pass', 'warn', 'fail']),
   detail: z.string().nullable(),
 });

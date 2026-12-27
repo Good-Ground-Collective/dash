@@ -1,0 +1,2 @@
+base: &b {image: node:24}
+<<: *b

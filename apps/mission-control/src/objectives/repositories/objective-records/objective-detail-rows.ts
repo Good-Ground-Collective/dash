@@ -6,7 +6,7 @@ import type { objectiveDetailTable } from '#src/objectives/repositories/objectiv
 type DetailRow = InferSelectModel<typeof objectiveDetailTable>;
 type StoredDetailRow = InferInsertModel<typeof objectiveDetailTable>;
 
-/** An objective's description and Engineer as the `objective_detail` columns hold them, and back. */
+/** An objective's description, Engineer and sandbox mark as the `objective_detail` columns hold them, and back. */
 export class ObjectiveDetailRows {
   static stored(props: {
     detail: DetailRecord;
@@ -24,6 +24,7 @@ export class ObjectiveDetailRows {
       engineerAvatarUrl: detail.engineer?.avatarUrl ?? null,
       engineerSource: detail.engineer?.source ?? null,
       engineerInherited: detail.engineer?.inherited ?? null,
+      sandbox: detail.sandbox,
     };
   }
 
@@ -33,6 +34,7 @@ export class ObjectiveDetailRows {
       nodeId: row.nodeId,
       level: row.level,
       description: row.description,
+      sandbox: row.sandbox,
       engineer:
         engineerName === null ||
         engineerSource === null ||

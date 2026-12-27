@@ -1,6 +1,6 @@
 {
-  "id": "399955a2-16ee-457b-a24f-0b9c8b9047a6",
-  "prevId": "6322e514-2314-4cab-b006-51715c89c323",
+  "id": "24900e2e-bde1-4b57-bdde-668f2d6dd8e3",
+  "prevId": "67d6d1cc-9bfc-443d-8e4f-d9b483595ad4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9649,6 +9649,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sandbox": {
+          "name": "sandbox",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "synced_at": {
           "name": "synced_at",
           "type": "timestamp with time zone",
@@ -9683,7 +9689,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "objective_detail_sandbox_check": {
+          "name": "objective_detail_sandbox_check",
+          "value": "\"objective_detail\".\"sandbox\" in ('host', 'container')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.objective_epic": {
@@ -10197,6 +10208,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "sandbox": {
+          "name": "sandbox",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -10226,7 +10243,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "objective_ticket_sandbox_check": {
+          "name": "objective_ticket_sandbox_check",
+          "value": "\"objective_ticket\".\"sandbox\" in ('host', 'container')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.user_objectives_setting": {
@@ -10538,12 +10560,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "scope_name": {
-          "name": "scope_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "priority_field": {
           "name": "priority_field",
@@ -12895,7 +12911,17 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "task_workspace": {
+          "name": "task_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
       "checkConstraints": {
         "task_mission_columns_check": {
           "name": "task_mission_columns_check",
@@ -12918,7 +12944,7 @@
           "value": "\"task\".\"slot_weight\" between 1 and 21"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.workspace_invite": {
       "name": "workspace_invite",

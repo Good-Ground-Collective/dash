@@ -15,6 +15,7 @@ const agentId = 'a0000000-0000-4000-8000-000000000001';
 const startVisitPropsSchema = z.object({
   answer: z.custom<() => Response>((value) => value instanceof Function),
   tickets: z.string().default('3'),
+  hostConfirmed: z.string().optional(),
 });
 
 /** One submit of the Start mission form, recording what reached Mission Control. */
@@ -35,6 +36,9 @@ class StartVisit {
     form.append('trustedLogins', 'coderabbitai[bot]');
     form.set('baseBranch', 'main');
     form.set('ticketsInFlight', this.props.tickets);
+    if (this.props.hostConfirmed !== undefined) {
+      form.set('hostConfirmed', this.props.hostConfirmed);
+    }
     return {
       params: { id: 'E_1' },
       request: new Request('http://localhost/objectives/E_1', {
@@ -138,6 +142,47 @@ describe('MissionControlMissionStartAction on a colleague’s Personal bench', (
           message: 'That bench is Personal to the person who paired it.',
         },
       },
+    });
+  });
+});
+
+describe('MissionControlMissionStartAction on a run on the host', () => {
+  it.each([
+    ['true', true],
+    ['false', undefined],
+    ['on', undefined],
+    ['TRUE', undefined],
+    ['', undefined],
+  ])('sends the field %j as %j', async (hostConfirmed, sent) => {
+    const visit = new StartVisit({
+      answer: () =>
+        Response.json({ threadId, taskId: threadId }, { status: 201 }),
+      hostConfirmed,
+    });
+
+    await expect(action.startMission(visit.event)).rejects.toMatchObject({
+      status: 303,
+    });
+    expect(
+      z.object({ hostConfirmed: z.boolean().optional() }).parse(visit.bodies[0])
+        .hostConfirmed,
+    ).toBe(sent);
+  });
+
+  it.each([
+    ['TASK_HOST_NEEDS_MAC', 'This mission needs a Mac bench.'],
+    [
+      'TASK_HOST_NOT_CONFIRMED',
+      'This mission runs on the Mac itself and needs your confirmation.',
+    ],
+  ])('words %s', async (code, message) => {
+    const { event } = new StartVisit({
+      answer: () => Response.json({ code }, { status: 409 }),
+    });
+
+    await expect(action.startMission(event)).resolves.toMatchObject({
+      status: 409,
+      data: { missionStart: { message } },
     });
   });
 });

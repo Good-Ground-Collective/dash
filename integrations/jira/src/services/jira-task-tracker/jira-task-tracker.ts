@@ -207,7 +207,9 @@ export class JiraTaskTracker implements TaskTracker {
       const found = await this.jira.search(
         JiraSearchQueries.childrenOf(epicKeys.slice(from, from + keyBatchSize)),
         {
+          marksOnly: true,
           extraFields: [
+            'description',
             'issuelinks',
             ...JiraMappedFieldReader.searchFields(this.fieldMapping),
           ],

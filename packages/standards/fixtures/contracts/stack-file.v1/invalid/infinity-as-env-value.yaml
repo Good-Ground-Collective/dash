@@ -1,0 +1,7 @@
+image: i
+services:
+  default:
+    - name: s
+      image: i
+      port: 1
+      env: {A: .inf}

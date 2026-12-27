@@ -1,0 +1,13 @@
+image: node:24
+services:
+  default: [
+    ]
+  optional:
+    [
+    ]
+x: [a, # c
+  "b
+  c",
+# d
+  {e: f}
+]
