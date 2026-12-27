@@ -18,6 +18,7 @@ import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profil
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import {
   type TaskLinks,
   taskSlotWeightRange,
@@ -189,5 +190,6 @@ export const taskTable = pgTable(
       'task_slot_weight_check',
       sql`${table.slotWeight} between ${sql.raw(String(taskSlotWeightRange.min))} and ${sql.raw(String(taskSlotWeightRange.max))}`,
     ),
+    RowPolicies.workspaceRowPolicy('task_workspace'),
   ],
-);
+).enableRLS();
