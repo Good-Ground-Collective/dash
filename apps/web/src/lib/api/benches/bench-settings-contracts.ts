@@ -18,6 +18,10 @@ export const benchOverridesSchema = z.object({
 export const benchSettingsSchema = z.object({
   benchId: z.string(),
   name: z.string(),
+  pairerUserId: z.string().describe('The person who paired the bench.'),
+  personal: z
+    .boolean()
+    .describe('Whether the bench takes only its pairer’s work.'),
   os: benchOperatingSystemSchema
     .nullable()
     .describe('`null` until the bench’s daemon has asked for its config.'),

@@ -10,6 +10,8 @@ import {
 const studioMac: BenchSettings = {
   benchId: 'studio-mac',
   name: 'Studio Mac',
+  pairerUserId: '10000000-0000-4000-8000-0000000000a0',
+  personal: false,
   os: 'darwin',
   defaults: { watchList: ['herdr', 'claude'], samplingIntervalSeconds: 30 },
   overrides: { added: ['ollama'], removed: [], samplingIntervalSeconds: null },
@@ -164,4 +166,63 @@ describe('MissionControlBenchSettingsAction refusals', () => {
       },
     });
   });
+});
+
+describe('MissionControlBenchSettingsAction personal', () => {
+  it('marks the bench Personal', async () => {
+    const post = new Post({
+      fields: { benchId: 'studio-mac', personal: 'true' },
+    });
+
+    await expect(action.personal(post.event)).resolves.toEqual({
+      benches: { benchId: 'studio-mac', message: null },
+    });
+    expect(post.sent).toEqual([
+      {
+        url: '/api/benches/studio-mac/personal',
+        method: 'PUT',
+        body: { personal: true },
+      },
+    ]);
+  });
+
+  it('refuses a switch position it can’t read, without calling Mission Control', async () => {
+    const post = new Post({
+      fields: { benchId: 'studio-mac', personal: 'yes' },
+    });
+
+    await expect(action.personal(post.event)).resolves.toMatchObject({
+      status: 400,
+      data: { benches: { benchId: null } },
+    });
+    expect(post.sent).toEqual([]);
+  });
+
+  it.each([
+    [403, 'BENCH_PAIRER_ONLY', 'Only the person who paired this bench'],
+    [409, 'BENCH_HAS_OTHERS_WORK', 'Others still have unfinished work here'],
+    [409, 'NO_ACTIVE_WORKSPACE', 'No active workspace'],
+    [401, 'SIGN_IN_REQUIRED', 'Sign in again'],
+    [404, 'BENCH_NOT_FOUND', 'That bench is gone'],
+  ])(
+    'shows a %s %s refusal beside the switch',
+    async (status, code, message) => {
+      const post = new Post({
+        fields: { benchId: 'studio-mac', personal: 'true' },
+        status,
+        code,
+      });
+
+      await expect(action.personal(post.event)).resolves.toMatchObject({
+        status,
+        data: {
+          benches: {
+            benchId: 'studio-mac',
+            message: expect.stringContaining(message),
+            setting: 'personal',
+          },
+        },
+      });
+    },
+  );
 });

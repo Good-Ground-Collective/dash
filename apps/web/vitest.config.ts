@@ -6,6 +6,12 @@ export default defineConfig({
   plugins: [svelte()],
   resolve: {
     alias: {
+      '$app/forms': fileURLToPath(
+        new URL(
+          './src/lib/shell/__tests__/support/app-forms.ts',
+          import.meta.url,
+        ),
+      ),
       '$app/env/public': fileURLToPath(
         new URL(
           './src/lib/shell/__tests__/support/app-env-public.ts',

@@ -42,14 +42,30 @@ const formSchema = z.discriminatedUnion('intent', [
   }),
 ]);
 
+const personalFormSchema = z.object({
+  ...benchFieldsSchema,
+  personal: z.enum(['true', 'false']).transform((value) => value === 'true'),
+});
+
+/** The Personal switch of one bench, as the browser posts it. */
+export type BenchPersonalForm = z.infer<typeof personalFormSchema>;
+
 /** A change to one bench, as the browser posts it. */
 export interface BenchSettingsForm {
   benchId: string;
   edit: BenchWatchEdit;
 }
 
-/** The form Settings → Benches posts. A form that isn't one of these parses to `null`. */
+/** The forms Settings → Benches posts. A form that isn't one of these parses to `null`. */
 export class BenchSettingsForms {
+  static personal(data: FormData): BenchPersonalForm | null {
+    const parsed = personalFormSchema.safeParse({
+      benchId: data.get('benchId'),
+      personal: data.get('personal'),
+    });
+    return parsed.success ? parsed.data : null;
+  }
+
   static change(data: FormData): BenchSettingsForm | null {
     const parsed = formSchema.safeParse({
       benchId: data.get('benchId'),

@@ -37,6 +37,7 @@ export class ReadyBench {
       name: 'Desk',
       online: true,
       allowed: true,
+      refusalCode: null,
       ready: true,
       reason: null,
       chat: true,

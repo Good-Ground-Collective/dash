@@ -10,7 +10,7 @@ export interface TaskReadinessView {
 
 /** The words for a bench's task readiness, from what Mission Control reports. */
 export class TaskReadiness {
-  /** “Ready”, “Pair again to allow tasks”, or “Cannot run tasks: <reason>”, with whether the bench is online. */
+  /** “Ready”, or why `TaskWording.benchRefusal` refuses the bench, with whether it is online. */
   static of(bench: TaskBench): TaskReadinessView {
     const refusal = TaskWording.benchRefusal(bench);
     return {

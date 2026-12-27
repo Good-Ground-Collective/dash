@@ -123,3 +123,16 @@ describe('TaskBenchOptions.supportsChat', () => {
     );
   });
 });
+
+describe('TaskBenchOptions.of with a Personal bench', () => {
+  it('labels a colleague’s Personal bench as Personal', () => {
+    const [option] = TaskBenchOptions.of({
+      benches: [{ ...unpaired, refusalCode: 'TASK_BENCH_PERSONAL' }],
+      defaultBenchId: null,
+    });
+
+    expect(option?.label).toBe(
+      'Old Linux: Personal to the person who paired it',
+    );
+  });
+});
