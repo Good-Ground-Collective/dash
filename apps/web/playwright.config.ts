@@ -269,3 +269,5 @@ export default defineConfig({
       : []),
   ],
 });
+
+// Temporary, so CI runs this suite while its memory is measured.
