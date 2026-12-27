@@ -2,6 +2,7 @@ import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import { AgentIdentityCapture } from './support/agent-profiles/agent-identity-capture.ts';
 import { desktop, phone } from './support/layout/tap-targets.ts';
+import { BenchRefusalCapture } from '#support/visual/benches/bench-refusal-capture.ts';
 import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
 import { MissionChatCapture } from '#support/visual/mission-chat/mission-chat-capture.ts';
@@ -99,14 +100,16 @@ class Screens {
     await page.setViewportSize(desktop);
   }
 
-  /** The watched checks pass, then the Profile, Security, Claude tokens and agent pages at phone width. */
+  /** The watched checks pass, the settings pages at phone width, then the refused Personal switch. */
   static async capturePhonePasses(props: {
     page: Page;
+    missionControl: string;
     suffix: string;
     testInfo: TestInfo;
   }): Promise<void> {
     await Screens.captureWatchedChecks(props);
     await SettingsPhoneCapture.capture(props);
+    await BenchRefusalCapture.capture({ ...props, name: props.suffix });
   }
 }
 
@@ -199,6 +202,7 @@ for (const theme of themes) {
       }
       await Screens.capturePhonePasses({
         page,
+        missionControl,
         suffix: `${theme}-${mode}`,
         testInfo,
       });

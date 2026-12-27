@@ -81,6 +81,8 @@ class Following {
     return Object.entries(intervals).map(([benchId, seconds]) => ({
       benchId,
       name: benchId,
+      pairerUserId: '10000000-0000-4000-8000-0000000000a0',
+      personal: false,
       os: 'darwin',
       defaults: { watchList: null, samplingIntervalSeconds: 30 },
       overrides: { added: [], removed: [], samplingIntervalSeconds: seconds },

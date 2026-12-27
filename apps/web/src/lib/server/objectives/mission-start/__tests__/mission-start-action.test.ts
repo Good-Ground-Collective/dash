@@ -123,3 +123,21 @@ describe('MissionControlMissionStartAction tickets in flight', () => {
     },
   );
 });
+
+describe('MissionControlMissionStartAction on a colleague’s Personal bench', () => {
+  it('says a colleague’s Personal bench is Personal', async () => {
+    const { event } = new StartVisit({
+      answer: () =>
+        Response.json({ code: 'TASK_BENCH_PERSONAL' }, { status: 409 }),
+    });
+
+    await expect(action.startMission(event)).resolves.toMatchObject({
+      status: 409,
+      data: {
+        missionStart: {
+          message: 'That bench is Personal to the person who paired it.',
+        },
+      },
+    });
+  });
+});

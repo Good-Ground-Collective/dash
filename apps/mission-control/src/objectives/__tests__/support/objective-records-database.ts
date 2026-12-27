@@ -124,7 +124,11 @@ export class ObjectiveRecordsDatabase {
   }
 
   /** Stores Ada's Jira site as the connections module does: a `guest` connection with its credential, unless `withCredential` is false. */
-  async addJiraSite(props: { id: string; withCredential?: boolean }) {
+  async addJiraSite(props: {
+    id: string;
+    withCredential?: boolean;
+    email?: string;
+  }) {
     await SeededConnection.in(this.database, {
       id: props.id,
       provider: 'jira',
@@ -141,7 +145,7 @@ export class ObjectiveRecordsDatabase {
         workspaceId: foundingWorkspaceId,
         connectedBy: adaId,
         site: 'acme.atlassian.net',
-        email: 'ada@example.com',
+        email: props.email ?? 'ada@example.com',
         sealedToken: 'v1.sealed.for.test',
         lastFour: '6789',
       });

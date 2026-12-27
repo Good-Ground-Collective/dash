@@ -1,18 +1,26 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
+  import ToggleSwitch from '#lib/agent-profiles-ui/ToggleSwitch.svelte';
+  import { PendingSaveSvelte } from '#lib/agent-profiles/pending-save.svelte.ts';
   import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
   import { samplingIntervalLimits } from '#lib/benches/bench-settings-forms.ts';
   import { BenchSettingsView } from '#lib/benches/bench-settings-view.ts';
+  import SolidIcon from '#lib/shell/SolidIcon.svelte';
 
   let {
     bench,
+    viewerId,
     message,
+    messageSetting = undefined,
     linkToBench = false,
     title = undefined,
   }: {
     bench: BenchSettings;
+    viewerId: string | null;
     message: string | null;
+    /** `personal` draws `message` beside the Personal switch rather than at the foot of the panel. */
+    messageSetting?: 'personal' | undefined;
     /** Points to the bench's page, where its harness versions and updates are, for a panel shown away from it. */
     linkToBench?: boolean;
     /** The panel's heading, for a page that already names the bench. The bench's name otherwise. */
@@ -23,6 +31,7 @@
   const titleId = $derived(`bench-${bench.benchId}-title`);
   const nameFieldId = $derived(`bench-${bench.benchId}-name`);
   const secondsFieldId = $derived(`bench-${bench.benchId}-seconds`);
+  const personalSave = new PendingSaveSvelte();
 </script>
 
 <section class="panel" aria-labelledby={titleId}>
@@ -32,15 +41,27 @@
       <code>{bench.benchId}</code>
       {#if view.osLabel !== null}· {view.osLabel}{/if}
     </p>
+    <div class="sharing">
+      <span class="pill">
+        <SolidIcon name={bench.personal ? 'lock' : 'people'} />
+        {view.personalLabel}
+      </span>
+      {#if view.viewerIsPairer(viewerId)}
+        <ToggleSwitch
+          action="?/personal"
+          label="Personal bench {bench.name}"
+          name="personal"
+          fields={{ benchId: bench.benchId }}
+          on={bench.personal}
+          busy={personalSave.busy}
+          submit={personalSave.submit}
+        />
+      {/if}
+    </div>
+    {#if message !== null && messageSetting === 'personal'}
+      <p class="auth-error" role="alert">{message}</p>
+    {/if}
   </header>
-
-  {#if view.osLabel === null}
-    <p class="notice">
-      This bench hasn’t told Dash which operating system it runs, so its default
-      processes aren’t known yet. Changes you make are kept and apply on top of
-      the defaults once it does.
-    </p>
-  {/if}
 
   <div class="block">
     <h3>Processes to watch</h3>
@@ -146,7 +167,6 @@
           placeholder={String(bench.defaults.samplingIntervalSeconds)}
           value={bench.overrides.samplingIntervalSeconds ?? ''}
         />
-        <span class="hint">Leave empty for the default.</span>
       </div>
       <button type="submit" class="auth-button">Save interval</button>
     </form>
@@ -161,7 +181,7 @@
     </p>
   {/if}
 
-  {#if message !== null}
+  {#if message !== null && messageSetting === undefined}
     <p class="auth-error" role="alert">{message}</p>
   {/if}
 </section>
@@ -180,6 +200,7 @@
   h2 {
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
   }
 
   h3 {
@@ -195,12 +216,26 @@
     margin-top: var(--space-1);
   }
 
-  .notice {
-    padding: var(--space-3);
-    border-radius: var(--radius-control);
-    background: var(--warn-surface);
-    color: var(--warn);
-    font-size: var(--font-size-sm);
+  .sharing {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--touch-target);
+    margin-top: var(--space-2);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--faint);
+    color: var(--ink-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
   }
 
   .block {
@@ -211,6 +246,7 @@
   code {
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
   }
 
   .list {

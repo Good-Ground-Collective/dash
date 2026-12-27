@@ -44,6 +44,10 @@ const refusals = new Map<string, string>([
   ],
   ['TASK_NO_BENCH', 'Choose a bench.'],
   ['TASK_BENCH_NOT_PAIRED', 'That bench isn’t paired to run tasks.'],
+  [
+    'TASK_BENCH_PERSONAL',
+    'That bench is Personal to the person who paired it.',
+  ],
   ['BENCH_NOT_ASSIGNED', 'That bench isn’t assigned to this agent.'],
   ['TASK_BENCH_CANNOT_CHAT', 'That bench can’t run chats yet.'],
   ['CLAUDE_TOKEN_NOT_LENT', 'That Claude token isn’t lent to this agent.'],

@@ -189,7 +189,33 @@ describe('OwnerTaskBenchPicker with a Personal bench', () => {
     const benches = BenchCases.benches(reporting, undefined, personal);
 
     await expect(benches.list(colleague)).resolves.toMatchObject([
-      { allowed: false, reason: personalBenchReason },
+      {
+        allowed: false,
+        refusalCode: 'TASK_BENCH_PERSONAL',
+        reason: personalBenchReason,
+      },
+    ]);
+  });
+
+  it('is refused as Personal to a colleague when it was not paired for tasks either', async () => {
+    const benches = BenchCases.benches(reporting, undefined, {
+      ...personal,
+      scopes: [],
+    });
+
+    await expect(benches.list(colleague)).resolves.toMatchObject([
+      { allowed: false, refusalCode: 'TASK_BENCH_PERSONAL' },
+    ]);
+  });
+
+  it('is refused as not paired to its pairer when it lacks the task permission', async () => {
+    const benches = BenchCases.benches(reporting, undefined, {
+      ...personal,
+      scopes: [],
+    });
+
+    await expect(benches.list(requester)).resolves.toMatchObject([
+      { allowed: false, refusalCode: 'TASK_BENCH_NOT_PAIRED' },
     ]);
   });
 
@@ -197,7 +223,7 @@ describe('OwnerTaskBenchPicker with a Personal bench', () => {
     const benches = BenchCases.benches(reporting, undefined, personal);
 
     await expect(benches.list(requester)).resolves.toMatchObject([
-      { allowed: true, reason: 'No runner is installed' },
+      { allowed: true, refusalCode: null, reason: 'No runner is installed' },
     ]);
   });
 });

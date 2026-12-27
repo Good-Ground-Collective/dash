@@ -22,6 +22,31 @@ describe('TaskWording.benchRefusal', () => {
     ).toBe('Pair again to allow tasks');
   });
 
+  it('says a colleague’s Personal bench is Personal', () => {
+    expect(
+      TaskWording.benchRefusal({
+        allowed: false,
+        ready: true,
+        reason: null,
+        refusalCode: 'TASK_BENCH_PERSONAL',
+      }),
+    ).toBe('Personal to the person who paired it');
+  });
+
+  it.each(['TASK_BENCH_NOT_PAIRED', 'SOMETHING_NEWER', null, undefined])(
+    'asks to pair again for a refused bench with code %s',
+    (refusalCode) => {
+      expect(
+        TaskWording.benchRefusal({
+          allowed: false,
+          ready: false,
+          reason: null,
+          refusalCode,
+        }),
+      ).toBe('Pair again to allow tasks');
+    },
+  );
+
   it('gives the bench’s own reason when it is allowed but not ready', () => {
     expect(
       TaskWording.benchRefusal({

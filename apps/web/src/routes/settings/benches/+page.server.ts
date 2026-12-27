@@ -20,4 +20,5 @@ export const load: PageServerLoad = settingsLoader.benches;
 
 export const actions = {
   change: benchSettingsAction.change,
+  personal: benchSettingsAction.personal,
 } satisfies Actions;

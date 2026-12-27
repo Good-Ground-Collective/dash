@@ -17,6 +17,7 @@ export const screens = [
   { name: 'settings-watched-checks', path: '/settings/watched-checks' },
   { name: 'settings-briefings', path: '/settings/briefings' },
   { name: 'settings-claude-tokens', path: '/settings/claude-tokens' },
+  { name: 'settings-benches', path: '/settings/benches' },
   { name: 'service-accounts', path: '/settings/service-accounts' },
   { name: 'settings-agents', path: '/settings/agents' },
   { name: 'settings-agent', path: AgentProfileSeed.PATH },
