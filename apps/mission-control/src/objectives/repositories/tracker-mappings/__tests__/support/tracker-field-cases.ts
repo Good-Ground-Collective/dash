@@ -91,6 +91,31 @@ export class TrackerFieldCases {
           seenPriorities: [],
         });
       });
+
+      it('no longer applies a chosen field’s rows once the choice is reset', async () => {
+        const mappings = repository();
+        const { id, read, see } = await TrackerFieldCases.jiraMapping(mappings);
+        await mappings.setPriorityField({ mappingId: id, field: severity });
+        await mappings.setPriority({
+          mappingId: id,
+          priority: 'P3',
+          values: ['High', 'Sev 1'],
+        });
+        await see('High', 'Sev 1');
+
+        await mappings.setPriorityField({ mappingId: id, field: null });
+
+        expect(await read()).toMatchObject({
+          priorityField: null,
+          priorities: [],
+          seenPriorities: [],
+        });
+
+        await see('High', 'Sev 1');
+        expect((await read())?.priorities).toEqual([
+          { value: 'High', priority: 'P1' },
+        ]);
+      });
     });
   }
 
