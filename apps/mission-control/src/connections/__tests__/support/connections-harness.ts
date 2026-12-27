@@ -29,6 +29,7 @@ import {
   InMemoryJiraFollowRepository,
   RecordingJiraFollowListener,
 } from '#src/connections/__tests__/support/jira-follow-support.ts';
+import { InMemoryJiraSiteWebhookRepository } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
 import {
   InMemoryConnectionRepository,
   InMemoryLinkedAccountRepository,
@@ -47,6 +48,7 @@ import {
 import { ConnectionsModule } from '#src/connections/module.ts';
 import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import { SealedJiraWebhookVault } from '#src/connections/services/jira-webhook-vault/jira-webhook-vault.ts';
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
@@ -145,6 +147,11 @@ export class ConnectionsHarness {
     sites: this.jiraSiteRows,
     cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
   });
+  readonly jiraWebhookRows = new InMemoryJiraSiteWebhookRepository();
+  readonly jiraWebhookVault = new SealedJiraWebhookVault({
+    webhooks: this.jiraWebhookRows,
+    cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
+  });
   readonly jiraFollowRows = new InMemoryJiraFollowRepository();
   readonly followableWorkSearch = new FakeFollowableWorkSearch();
   readonly followListener = new RecordingJiraFollowListener();
@@ -202,6 +209,7 @@ export class ConnectionsHarness {
       secret,
       projectsTokenVault: this.projectsTokenVault,
       jiraSiteVault: this.jiraSiteVault,
+      jiraWebhookVault: this.jiraWebhookVault,
       githubGuestVault: this.githubGuestVault,
       jiraFollowing: {
         repository: this.jiraFollowRows,

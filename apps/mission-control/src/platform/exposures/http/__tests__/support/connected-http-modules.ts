@@ -64,9 +64,7 @@ export class ConnectedHttpModules {
       }),
       webhookEvents: sources.webhookEvents,
       secret: sources.config.authSecret,
-      projectsTokenVault: sources.vaults.projectsTokens,
-      jiraSiteVault: sources.vaults.jiraSites,
-      githubGuestVault: sources.vaults.githubGuests,
+      ...sources.vaults.forConnections(),
       ...new StoredFollows({ database: sources.database }).listenedBy([
         this.objectives,
       ]),
