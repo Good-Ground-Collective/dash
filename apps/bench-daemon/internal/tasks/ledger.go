@@ -45,7 +45,17 @@ type LedgerEntry struct {
 	// Disposable says the folder is still being made, or its work has been
 	// saved: it is removed without saving and never resumed in.
 	Disposable bool `json:"disposable,omitempty"`
+	// FromSaved says the folder was made from saved work of the task.
+	FromSaved bool `json:"fromSaved,omitempty"`
+	// Network, Containers and Image are what the task's stack created, written
+	// before each is made. Image is one the stack built, which outlives it.
+	Network    string   `json:"network,omitempty"`
+	Containers []string `json:"containers,omitempty"`
+	Image      string   `json:"image,omitempty"`
 }
+
+// hasStack says whether the entry still names a network or containers.
+func (e LedgerEntry) hasStack() bool { return e.Network != "" || len(e.Containers) > 0 }
 
 // isChat says whether the entry is a chat's, which outlives its runner.
 func (e LedgerEntry) isChat() bool { return e.Kind == chatKind }
@@ -159,19 +169,25 @@ func (l *Ledger) SetSession(taskID string, session Session) error {
 // SetDisposable records whether the task's folder may be removed without
 // saving what is in it. A task with no entry is not an error.
 func (l *Ledger) SetDisposable(taskID string, disposable bool) error {
+	_, err := l.Change(taskID, func(entry *LedgerEntry) { entry.Disposable = disposable })
+	return err
+}
+
+// Change changes the task's entry, and says whether it has one.
+func (l *Ledger) Change(taskID string, change func(*LedgerEntry)) (bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	entries, err := l.read()
 	if err != nil {
-		return err
+		return false, err
 	}
 	index := slices.IndexFunc(entries, func(held LedgerEntry) bool { return held.TaskID == taskID })
 	if index < 0 {
-		return nil
+		return false, nil
 	}
-	entries[index].Disposable = disposable
-	return l.write(entries)
+	change(&entries[index])
+	return true, l.write(entries)
 }
 
 // Remove drops the task's entry. A task with none is not an error.

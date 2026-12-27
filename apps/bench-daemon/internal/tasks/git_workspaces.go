@@ -217,6 +217,7 @@ func (g *GitWorkspaces) attach(ctx context.Context, clone string, task standards
 
 	entry := continuedEntry(task, earlier, dir, clone)
 	entry.Disposable = entry.isChat()
+	entry.FromSaved = strings.HasPrefix(start, branchRefs)
 	if err := g.ledger.Add(entry); err != nil {
 		return err
 	}
@@ -244,13 +245,14 @@ func (g *GitWorkspaces) startPoint(ctx context.Context, clone string, task stand
 	return "refs/remotes/" + remoteName + "/" + branch, nil
 }
 
-// continuedEntry is the entry of a task's new folder, with the session and
-// totals of the entry a chat had before.
+// continuedEntry is the entry of a task's new folder, with the session, totals
+// and stack of the entry a chat had before.
 func continuedEntry(task standards.TaskAssignedV1, earlier *LedgerEntry, dir, clone string) LedgerEntry {
 	entry := newEntry(task, dir, clone)
 	if earlier != nil {
 		entry.SessionID, entry.UpdatedAt = earlier.SessionID, earlier.UpdatedAt
 		entry.CostUSD, entry.Turns, entry.Seq = earlier.CostUSD, earlier.Turns, earlier.Seq
+		entry.Network, entry.Containers, entry.Image = earlier.Network, earlier.Containers, earlier.Image
 	}
 	return entry
 }
@@ -271,7 +273,7 @@ func (g *GitWorkspaces) abandon(ctx context.Context, taskID string, held bool, f
 	if err := g.clearFolder(context.WithoutCancel(ctx), entry); err != nil || held {
 		return errors.Join(failure, err)
 	}
-	return errors.Join(failure, g.ledger.Remove(taskID))
+	return errors.Join(failure, g.forget(taskID))
 }
 
 // findClone answers the clone of repository that owns the worktree list, from
@@ -343,7 +345,8 @@ func (g *GitWorkspaces) defaultBranch(ctx context.Context, clone string) (string
 // work of a chat's worktree. For a worktree it asks the clone to remove it and
 // then to prune what it knows of removed ones, so the clone's worktree list no
 // longer shows it. A folder whose work could not be saved, or that could not
-// be removed, stays in the ledger for a later clean-up.
+// be removed, stays in the ledger for a later clean-up, and so does the entry
+// of a task whose stack is not gone.
 func (g *GitWorkspaces) Release(ctx context.Context, taskID string) error {
 	entry, held, err := g.entry(taskID)
 	if err != nil || !held {
@@ -439,13 +442,13 @@ func (g *GitWorkspaces) remove(ctx context.Context, entry LedgerEntry) error {
 	if !g.inRoot(entry.Dir) {
 		return errors.Join(
 			fmt.Errorf("the ledger names %s for task %s, outside %s, so it was left alone", entry.Dir, entry.TaskID, g.Root),
-			g.ledger.Remove(entry.TaskID),
+			g.forget(entry.TaskID),
 		)
 	}
 	if err := g.clearFolder(ctx, entry); err != nil {
 		return err
 	}
-	return g.ledger.Remove(entry.TaskID)
+	return g.forget(entry.TaskID)
 }
 
 func (g *GitWorkspaces) inRoot(dir string) bool {

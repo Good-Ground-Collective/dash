@@ -120,7 +120,7 @@ func TestBuildImageEndsWhileTheContextIsStillBeingRead(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			client := fakeEngine(t, tc.handler)
-			client.LongCallTimeout = tc.limit
+			client.LongCallTimeout, client.BuildCancelLimit = tc.limit, time.Hour
 			source := &stalledReader{reading: make(chan struct{}), release: make(chan struct{})}
 			t.Cleanup(func() { close(source.release) })
 			ctx, cancel := context.WithCancel(t.Context())

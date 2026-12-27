@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -27,7 +28,9 @@ type BuildOptions struct {
 	Progress func(Progress)
 }
 
-// BuildImage builds an image with BuildKit and answers its ID.
+// BuildImage builds an image with BuildKit and answers its ID. When ctx or the
+// long call limit ends it, the engine is made to stop the build before
+// BuildImage returns, for at most BuildCancelLimit.
 func (c *Client) BuildImage(ctx context.Context, options BuildOptions) (string, error) {
 	const op = "build image"
 	for _, tag := range options.Tags {
@@ -35,7 +38,8 @@ func (c *Client) BuildImage(ctx context.Context, options BuildOptions) (string, 
 			return "", err
 		}
 	}
-	query := url.Values{"version": {"2"}, "t": options.Tags}
+	buildID := rand.Text()
+	query := url.Values{"version": {"2"}, "t": options.Tags, "buildid": {buildID}}
 	if options.Dockerfile != "" {
 		query.Set("dockerfile", options.Dockerfile)
 	}
@@ -63,10 +67,11 @@ func (c *Client) BuildImage(ctx context.Context, options BuildOptions) (string, 
 	defer func() { _ = body.Close() }()
 	build := request{
 		op: op, method: http.MethodPost, path: "/build", query: query,
-		contentType: "application/x-tar", body: body, secrets: buildArgValues(options.BuildArgs),
+		contentType: "application/x-tar", body: body,
+		secrets: append(buildArgValues(options.BuildArgs), buildID),
 	}
 	var id string
-	err := c.follow(ctx, build, options.Progress, func(line progressLine) {
+	err := c.followBuild(ctx, buildID, build, options.Progress, func(line progressLine) {
 		if line.ID != "moby.image.id" {
 			return
 		}

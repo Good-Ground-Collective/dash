@@ -96,7 +96,8 @@ credential (see Headless Linux). It is never on screen, and the only plain file
 it lives in is the 0600 key file of a headless macOS install (see Running headless on a Mac).
 `bench-daemon status` says which store holds it. The
 config file, `bench-daemon/config.json` in the user's config directory, holds
-only Dash's address and the bench id.
+only Dash's address, the bench id and your own choices: `autoUpdate` (see
+Updating) and the caps on task containers (see Task stacks).
 
 Metrics samples that Dash has not yet taken wait in
 `bench-daemon/metrics-backlog.jsonl` under `$XDG_STATE_HOME` when that is an
@@ -1010,6 +1011,96 @@ has none.
 A mission that is paused, or waiting on background work, writes nothing for as
 long as that lasts, so its runner has no silence limit.
 
+## Task stacks
+
+A task that runs in a container gets a stack: an image, a network of its own
+and the services its repository declares in `.dash/stack.yaml`. No task uses one
+yet, so a bench needs no container runtime to take tasks.
+
+The image is the one the stack file names, or is built from its Dockerfile, or
+with neither is the Dash sandbox image of the daemon's release,
+`ghcr.io/good-ground-collective/dash-bench-sandbox:bench-daemon-v<version>`,
+which is published a few minutes after the daemon. Naming that repository, with
+any tag or none, always means the daemon's own. A development build has no
+release, so it takes the image named by `BENCH_DAEMON_SANDBOX_IMAGE`, which may
+exist only on this machine. A release build ignores the variable.
+
+A built image is kept, and reused until the Dockerfile or the daemon's version
+changes. The files a Dockerfile copies are not part of that. So a folder an
+agent has already worked in, as a resumed chat's, may use a kept image but never
+makes one that another task would use. When the build of an image has run for 20
+minutes, or its task is cancelled, the daemon has the engine cancel the build,
+which ends the step it is running. A task whose build ran out of time fails.
+
+The repository is treated as untrusted:
+
+- Every image it names in its stack file or Dockerfile is pulled from its
+  registry, even when the bench holds one of that name, so a repository cannot
+  read an image that only your machine has. The exceptions are the daemon's own
+  sandbox image and the images it built, which are not pulled again. The daemon
+  sends no registry login.
+- An image that a Dockerfile names may not have `ONBUILD` instructions that read
+  from another image or stage.
+- The build context is the clone without any `.git`, without what
+  `.dockerignore` or `<Dockerfile>.dockerignore` leaves out, and without links
+  whose own text points out of it. A link that leads out only through another
+  link is still sent, as a link and never as the file behind it. The context is
+  limited to 512 MiB and 200,000 files and folders.
+- A stack file or Dockerfile that is a link, or lies in `.git`, is refused.
+- A Dockerfile that one version of the engine could read as naming another image
+  than the daemon does is refused, with a message that says what to change. An
+  image's name must be written plainly, without escapes. Only a `FROM` can take
+  it from a variable, which needs an `ARG` with a plain value before the first
+  `FROM`, used as `$NAME`, `${NAME}` or with `:-`, `-`, `:+` or `+`. An `ARG`
+  without a value counts as empty, so `${NAME:-word}` works with it, but `-` and
+  `+` are refused. A variable that the engine sets itself, such as `TARGETARCH`,
+  can't be part of the name. Flags can't hold quotes, escapes or spaces once they
+  are read, a heredoc is opened as `<<NAME`, and `ONBUILD` can't be used with
+  another escape character.
+- A Dockerfile can't name a frontend other than `docker/dockerfile`, and is
+  always built with the engine's own.
+- A Dockerfile stage can't ask for a platform other than the engine's own.
+  `$BUILDPLATFORM` and `$TARGETPLATFORM` work as the whole value of `--platform`.
+- A repository can't name an image under `dash-sandbox/`, which is where the
+  daemon keeps the images it builds.
+
+Default services start on the task's network, each under its name, and the task
+waits until each is healthy, for at most five minutes. A service with a health
+check is asked through it. For any other, a second, short-lived container of the
+sandbox image connects to its port, so it costs one more container and needs the
+sandbox image even when the repository uses another.
+
+Every container runs under an init process, may not gain privileges and drops
+all capabilities; services keep the three that database images need to start.
+Each container the daemon creates is also capped, and a stack file cannot change
+the caps. Set them in the daemon's config file:
+
+| Field                | Default | What it caps, for each container |
+| -------------------- | ------- | -------------------------------- |
+| `sandboxCpus`        | 4       | processors, at most the engine's |
+| `sandboxMemoryBytes` | 8 GiB   | memory, in bytes                 |
+| `sandboxPids`        | 4096    | processes                        |
+
+A cap of the wrong type, such as a string, stops the daemon from reading its
+settings, just as a wrongly typed `autoUpdate` does. `bench-daemon pair` keeps
+the caps.
+
+The steps of a Dockerfile build have no memory, CPU or PID cap, because the
+engine's build call ignores them (tested on Docker 29.4). A build can therefore
+exhaust the container VM's memory on a Mac, or the host's on Linux. A build
+the daemon can't cancel, because the daemon was killed or the engine doesn't
+answer, can go on running in the engine. This is accepted because a build has a
+time limit. Capping builds is tracked in
+[issue 1554](https://github.com/Good-Ground-Collective/dash/issues/1554).
+
+Every container, network and built image of a stack is labelled with the task
+and written in the task's ledger entry before it is made. A volume that a
+service's image declares, as a database's does, is neither, and goes with its
+container. The daemon removes the containers, their volumes and the network
+however the task ends, and keeps the images it built. If the daemon is killed,
+or the engine doesn't answer, any of these can be left behind, and a
+restart does not remove them yet.
+
 ## Updating harnesses
 
 Dash can ask the daemon to update an agent harness, such as Claude Code, from
@@ -1087,6 +1178,8 @@ line, arguments, a path or an environment.
 - `internal/service` writes the launchd agent, launchd daemon or systemd
   service and drives the service manager.
 - `internal/selfupdate` finds, verifies and installs newer releases.
+- `internal/docker` talks to the container engine, and `internal/sandbox` builds
+  the stack a task runs in.
 - `internal/harnessupdate` holds the allowlist of harness updates and runs them,
   and `internal/activity` follows which agents are working so an update can wait.
 - `internal/dashtest` is a fake Dash for tests, `internal/servicetest` is a

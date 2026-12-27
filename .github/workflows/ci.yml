@@ -251,6 +251,11 @@ jobs:
 
       - run: go test ./...
 
+      - name: Build and stop task stacks on a real engine
+        run: go test -count=1 -v -run 'AgainstARealEngine$' ./internal/sandbox
+        env:
+          DASH_TEST_DOCKER: dash-ci
+
       - name: Vet and test the embedded runner build
         run: |
           printf 'process.exit(0);\n' > internal/runnerbundle/runner.mjs

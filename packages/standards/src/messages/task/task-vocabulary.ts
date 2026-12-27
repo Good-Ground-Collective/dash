@@ -31,6 +31,9 @@ export const knownTaskFailureCodes = [
   'claude_auth_failed',
   'credentials_unavailable',
   'credentials_revoked',
+  'sandbox_image_failed',
+  'sandbox_service_unhealthy',
+  'stack_file_invalid',
 ] as const;
 
 /** What Claude says about a token's rate limit today. The wire accepts any other status. */

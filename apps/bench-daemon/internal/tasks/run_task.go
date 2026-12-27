@@ -160,6 +160,9 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 			}
 		}()
 	}
+	if prepared.stack != nil {
+		defer s.releaseStack(ctx, run.assigned.TaskID, prepared.stack)
+	}
 	run.secrets = s.Masker.Protect(prepared.identity.secrets())
 	run.streamed = run.secrets.Stream()
 	if prepared.err != nil {
