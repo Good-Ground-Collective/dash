@@ -40,7 +40,9 @@
     {#if management.allowed}
       <p class="muted">
         No Jira site is connected, so there is nothing to follow yet.
-        <a class="quiet-link" href="/settings/jira">Connect one in Settings</a>.
+        <a class="quiet-link" href="/settings/integrations/jira">
+          Connect one in Settings
+        </a>.
       </p>
     {:else}
       <p class="muted">No Jira site is connected</p>

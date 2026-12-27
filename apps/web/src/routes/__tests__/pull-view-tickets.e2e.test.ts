@@ -75,7 +75,7 @@ test('a pull request with no ticket link rules points to the Ticket links settin
 
   const panel = PullPage.panel();
   await expect(panel).toContainText('No linked ticket.');
-  const settings = panel.getByRole('link', { name: /Ticket links/u });
+  const settings = panel.getByRole('link', { name: 'Add ticket links' });
   await expect(settings).toHaveAttribute('href', '/settings/ticket-links');
   await TapTargets.expectTallEnough(settings);
 });
@@ -94,6 +94,6 @@ test('at 390 px long keys and hosts wrap without scrolling sideways and each lin
   await PullPage.open(myPullRequest);
   expect(await PullPage.overflow()).toBeLessThanOrEqual(0);
   await TapTargets.expectTallEnough(
-    PullPage.panel().getByRole('link', { name: /Ticket links/u }),
+    PullPage.panel().getByRole('link', { name: 'Add ticket links' }),
   );
 });

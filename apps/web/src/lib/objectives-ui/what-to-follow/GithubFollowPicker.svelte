@@ -89,8 +89,8 @@
       <div class="notice" role="status">
         {#if management.allowed}
           <p>{personalAccountNote}</p>
-          <a class="action" href="/settings/github">
-            Add a Projects token in Settings → GitHub
+          <a class="action" href="/settings/integrations/github">
+            Add a Projects token
           </a>
         {:else}
           <p>Dash can’t read this account’s Projects</p>

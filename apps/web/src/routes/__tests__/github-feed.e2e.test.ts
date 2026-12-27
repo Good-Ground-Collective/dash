@@ -261,19 +261,19 @@ test('beside the sidebar the Needs you button leaves the feed uncovered', async 
   );
 });
 
-test('Settings › Connections lists owned installs with where to manage them', async () => {
+test('Settings › GitHub lists owned installs with where to manage them', async () => {
   await page.request.post(
     `${missionControl}/integrations/github/__stub/scenario?name=linked`,
   );
-  await page.goto('/settings/github');
+  await page.goto('/settings/integrations/github');
 
-  const connections = page.getByRole('region', { name: 'Connections' });
+  const connections = page.getByRole('region', { name: 'Accounts' });
   const installs = connections.getByRole('list', { name: 'GitHub installs' });
   await expect(installs.getByRole('listitem')).toHaveCount(3);
   await expect(installs).toContainText('Synced 4 minutes ago');
   await expect(
     installs.getByRole('listitem').filter({ hasText: 'ada' }),
-  ).toContainText('need a Projects token of yours');
+  ).toContainText('No token yet');
   await expect(
     installs.getByRole('listitem').filter({ hasText: 'acme-labs' }),
   ).not.toContainText('Projects token');
@@ -287,7 +287,9 @@ test('Settings › Connections lists owned installs with where to manage them', 
   await expect(
     connections.getByRole('link', { name: 'Add another account' }),
   ).toHaveAttribute('href', /\/integrations\/github\/__stub\/pick/u);
-  await expect(connections).toContainText('personal access token');
+  await expect(
+    connections.getByRole('region', { name: 'Guest access' }),
+  ).toBeVisible();
 });
 
 test('when the feed fails, home still renders with an inline error', async () => {
@@ -303,8 +305,8 @@ test('when the feed fails, home still renders with an inline error', async () =>
   await expect(
     page.getByRole('status').filter({ hasText: 'GitHub activity didn’t load' }),
   ).toBeVisible();
-  await page.goto('/settings/github');
-  await expect(page.getByRole('region', { name: 'Connections' })).toContainText(
+  await page.goto('/settings/integrations/github');
+  await expect(page.getByRole('region', { name: 'Accounts' })).toContainText(
     'didn’t list your connections',
   );
 });

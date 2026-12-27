@@ -36,7 +36,7 @@ class RetiredKinds {
         count: 0,
         reason:
           'Not a Needs you kind since #480, and Dash no longer reads Jira due dates',
-        link: { label: 'Jira settings', href: '/settings/jira' },
+        link: { label: 'Jira settings', href: '/settings/integrations/jira' },
       },
       {
         kind: 'orphaned_objectives',

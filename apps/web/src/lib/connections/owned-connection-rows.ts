@@ -9,8 +9,6 @@ import {
 export interface OwnedConnectionRow extends ConnectionStatus {
   /** The installation's settings on GitHub, once the account list has loaded. */
   manageUrl: string | null;
-  /** What a personal account's initiatives need, or null for an organisation. */
-  note: string | null;
   /** A personal account, whose Projects are read with a token of its owner's instead of through the app. */
   personal: boolean;
 }
@@ -41,7 +39,6 @@ export class OwnedConnectionRows {
         return {
           ...GithubFeedView.statusOf(connection),
           manageUrl: manage.get(login) ?? null,
-          note: personal ? personalAccountNote : null,
           personal,
         };
       });

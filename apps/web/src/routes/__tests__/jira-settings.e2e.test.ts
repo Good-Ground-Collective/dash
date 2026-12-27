@@ -21,16 +21,16 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
 });
 
-/** The Settings › Jira sites page as a person adding their sites sees it. */
+/** The Settings › Jira page as a person adding their sites sees it. */
 class Settings {
   static async open(): Promise<void> {
-    await page.goto('/settings/jira');
+    await page.goto('/settings/integrations/jira');
     await expect(Settings.panel()).toBeVisible();
     await expect(Settings.addButton()).toBeEnabled();
   }
 
   static panel(): Locator {
-    return page.getByRole('region', { name: 'Jira sites' });
+    return page.getByRole('region', { name: 'Sites', exact: true });
   }
 
   static sites(): Locator {
@@ -89,7 +89,7 @@ test('the Jira section is in the Settings sidebar and starts with no sites and a
   await expect(
     page
       .getByRole('navigation', { name: 'Settings sections' })
-      .getByRole('link', { name: 'Sites' }),
+      .getByRole('link', { name: 'Jira', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(Settings.panel()).toContainText('No Jira sites are connected');
   await expect(
@@ -99,17 +99,6 @@ test('the Jira section is in the Settings sidebar and starts with no sites and a
   ).toHaveAttribute(
     'href',
     'https://id.atlassian.com/manage-profile/security/api-tokens',
-  );
-});
-
-test('the API token hint says a classic token is required and scoped tokens are not supported', async () => {
-  await Settings.open();
-
-  await expect(Settings.panel().locator('#jira-token-hint')).toContainText(
-    'classic API token',
-  );
-  await expect(Settings.panel().locator('#jira-token-hint')).toContainText(
-    'with scopes',
   );
 });
 
@@ -125,6 +114,9 @@ test('adding a site lists it with the account name and the last four characters 
   await expect(Settings.sites().first()).toContainText('Dev Example');
   await expect(Settings.sites().first()).toContainText('token ending abcd');
   await expect(Settings.sites().first()).toContainText('Checked');
+  await expect(
+    Settings.sites().first().locator('[data-part="connection-pill"]'),
+  ).toHaveText('Connected');
   await expect(
     Settings.panel().getByRole('status').filter({ hasText: 'Added' }),
   ).toBeVisible();
@@ -208,8 +200,8 @@ test('without JavaScript a submit never sends the token anywhere', async ({
     storageState: await page.context().storageState(),
   });
   const bare = await context.newPage();
-  await bare.goto('/settings/jira');
-  const panel = bare.getByRole('region', { name: 'Jira sites' });
+  await bare.goto('/settings/integrations/jira');
+  const panel = bare.getByRole('region', { name: 'Sites', exact: true });
   const field = panel.getByLabel('API token');
   const button = panel.getByRole('button', { name: 'Add site' });
   const before = bare.url();

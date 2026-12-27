@@ -11,6 +11,8 @@
     JiraSiteFlow,
     type JiraSiteOutcome,
   } from '#lib/connections/jira-site-flow.ts';
+  import ConnectionPill from '#lib/connections-ui/ConnectionPill.svelte';
+  import { ConnectionStates } from '#lib/connections/connection-states.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import { getConnectionManagement } from '#lib/workspaces/connection-management-context.ts';
 
@@ -73,13 +75,7 @@
 
 <section class="panel" aria-labelledby="jira-sites-title">
   <header>
-    <h2 id="jira-sites-title">Jira sites</h2>
-    {#if management.allowed}
-      <p class="muted">
-        Atlassian sites Dash reads with an API token of yours. Access is
-        read-only, and Dash keeps each token encrypted and never shows it again.
-      </p>
-    {/if}
+    <h2 id="jira-sites-title">Sites</h2>
   </header>
 
   {#if sites === null}
@@ -90,6 +86,7 @@
     <ul class="list" aria-label="Jira sites">
       {#each sites as connected (connected.id)}
         <li>
+          <ConnectionPill state={ConnectionStates.of({})} />
           <div class="who">
             <span class="name">{connected.site}</span>
             <span class="detail">
@@ -175,12 +172,8 @@
           spellcheck="false"
           placeholder="example.atlassian.net"
           aria-invalid={inputRefused}
-          aria-describedby="jira-site-hint"
           bind:value={site}
         />
-        <span class="hint" id="jira-site-hint">
-          The address you sign in at, or just its first part.
-        </span>
       </div>
       <div class="auth-field">
         <label for="jira-email">Atlassian email</label>
@@ -205,14 +198,8 @@
           autocapitalize="none"
           spellcheck="false"
           aria-invalid={inputRefused}
-          aria-describedby="jira-token-hint"
           bind:value={token}
         />
-        <span class="hint" id="jira-token-hint">
-          Paste it here once. It must be a classic API token: tokens made with
-          “Create API token with scopes” aren’t supported. Dash checks it with
-          Atlassian before keeping it.
-        </span>
       </div>
       <div class="actions">
         <button class="auth-button" type="submit" disabled={busy || !mounted}>
@@ -261,10 +248,6 @@
     color: var(--ink-muted);
   }
 
-  header .muted {
-    margin-top: var(--space-1);
-  }
-
   .detail,
   .saved {
     font-size: var(--font-size-sm);
@@ -282,7 +265,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-3);
     padding: var(--density-row-block) var(--density-row-inline);
   }
@@ -293,7 +275,7 @@
 
   .who {
     display: grid;
-    flex: 1 1 12rem;
+    flex: 1 1 10rem;
     gap: 2px;
     min-width: 0;
   }
@@ -305,6 +287,11 @@
 
   .name {
     font-weight: var(--font-weight-medium);
+  }
+
+  li > button,
+  .confirm {
+    margin-left: auto;
   }
 
   .confirm {

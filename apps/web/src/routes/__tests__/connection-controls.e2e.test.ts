@@ -28,10 +28,10 @@ test('GitHub connections are listed to a member without their buttons', async ({
     page.getByRole('button', { name: 'Save token' }),
   ];
 
-  await visitor.open(page, 'owner', '/settings/github');
+  await visitor.open(page, 'owner', '/settings/integrations/github');
   for (const control of controls) await expect(control).toBeVisible();
 
-  await visitor.open(page, 'member', '/settings/github');
+  await visitor.open(page, 'member', '/settings/integrations/github');
   await expect(installs).toContainText('ada');
   for (const control of controls) await expect(control).toHaveCount(0);
 });
@@ -41,7 +41,7 @@ test('a member who has linked no GitHub account can still link theirs', async ({
 }) => {
   await visitor.signIn(page, { github: 'authorize' });
 
-  await visitor.open(page, 'member', '/settings/github');
+  await visitor.open(page, 'member', '/settings/integrations/github');
   await expect(
     page.getByRole('link', { name: 'Connect GitHub' }),
   ).toBeVisible();
@@ -67,7 +67,7 @@ test('a failed read of a member’s GitHub accounts shows as an error, not as un
     }),
   );
 
-  await visitor.open(page, 'member', '/settings/github');
+  await visitor.open(page, 'member', '/settings/integrations/github');
 
   await expect(page.getByRole('alert')).toContainText(
     'Dash couldn’t load your GitHub accounts.',
@@ -93,18 +93,18 @@ test('Jira sites are listed to a member without adding or removing', async ({
   page,
 }) => {
   await visitor.signIn(page, { github: 'linked' });
-  const sites = page.getByRole('region', { name: 'Jira sites' });
+  const sites = page.getByRole('region', { name: 'Sites', exact: true });
   const add = sites.getByRole('button', { name: 'Add site' });
   const remove = sites.getByRole('button', { name: /^Remove site/u });
 
-  await visitor.open(page, 'owner', '/settings/jira');
+  await visitor.open(page, 'owner', '/settings/integrations/jira');
   await sites.getByLabel('Site', { exact: true }).fill('example-synthetic');
   await sites.getByLabel('Atlassian email').fill('dev@example.com');
   await sites.getByLabel('API token').fill('synthetic-token-abcd');
   await add.click();
   await expect(remove).toBeVisible();
 
-  await visitor.open(page, 'member', '/settings/jira');
+  await visitor.open(page, 'member', '/settings/integrations/jira');
   await expect(sites).toContainText('example-synthetic');
   await expect(add).toHaveCount(0);
   await expect(remove).toHaveCount(0);
@@ -221,11 +221,11 @@ test('a member reads a guest token’s state without being told to replace it', 
   const expiry = guest.locator('[data-expiry]');
   const replace = guest.locator('[data-replace-token]');
 
-  await visitor.open(page, 'owner', '/settings/github');
+  await visitor.open(page, 'owner', '/settings/integrations/github');
   await expect(expiry).toContainText('create a new token');
   await expect(replace).toContainText('Replace with a classic token');
 
-  await visitor.open(page, 'member', '/settings/github');
+  await visitor.open(page, 'member', '/settings/integrations/github');
   await expect(expiry).toHaveText('This token expires in 9 days.');
   await expect(replace).toHaveText(
     'Checks can’t be read with this token. This token can’t post reviews either.',

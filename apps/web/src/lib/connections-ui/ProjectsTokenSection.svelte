@@ -64,7 +64,6 @@
 
   let titleId = $derived(`projects-token-title-${connectionId}`);
   let fieldId = $derived(`projects-token-${connectionId}`);
-  let hintId = $derived(`projects-token-hint-${connectionId}`);
 
   const sessionEnded = 'Your session ended. Sign in again to change the token.';
 
@@ -129,13 +128,6 @@
     {canManage ? 'Read my personal Projects' : 'Projects token'}
   </h3>
   {#if canManage}
-    <p class="hint">
-      GitHub doesn’t let apps read the Projects of a personal account, so Dash
-      reads {login}’s with a classic token of yours. Give it only the
-      <code>read:project</code>
-      scope: it can then see your Projects but none of your code. Dash keeps the token
-      encrypted and never shows it again.
-    </p>
     <a
       class="quiet-link"
       href={projectsTokenPageUrl}
@@ -220,13 +212,9 @@
           spellcheck="false"
           placeholder="ghp_…"
           aria-invalid={problem !== null}
-          aria-describedby={hintId}
           bind:this={input}
           bind:value={pasted}
         />
-        <span class="hint" id={hintId}>
-          Paste it here once. Dash checks it with GitHub before keeping it.
-        </span>
       </div>
       <div class="actions">
         <button class="auth-button" type="submit" disabled={busy || !mounted}>
@@ -281,7 +269,6 @@
     font-weight: var(--font-weight-semibold);
   }
 
-  .hint,
   .state,
   .saved,
   .warning {
@@ -289,13 +276,8 @@
     line-height: var(--line-height-body);
   }
 
-  .hint,
   .state {
     color: var(--ink-muted);
-  }
-
-  .hint code {
-    overflow-wrap: anywhere;
   }
 
   .warning {
@@ -311,6 +293,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
+  }
+
+  .set-row .actions {
+    margin-left: auto;
   }
 
   .set-row {
