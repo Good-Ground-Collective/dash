@@ -123,6 +123,17 @@ func (s *Server) QueuePersonalTask(question, kind string, credentials dash.RunCr
 	return id
 }
 
+// QueuePersonalMission is QueueMission for a mission with no agent that runs as
+// the person who started it, with credentials as QueuePersonalTask has them.
+func (s *Server) QueuePersonalMission(question string, mission standards.TaskAssignedV1PayloadMission, credentials dash.RunCredentials) string {
+	id := s.QueuePersonalTask(question, "chat", credentials)
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	s.tasks.find(id).mission = &mission
+	return id
+}
+
 // RotateRunCredentials makes the run-credentials route answer credentials for
 // the task from now on, as Dash does once a run's tokens have changed.
 func (s *Server) RotateRunCredentials(taskID string, credentials dash.RunCredentials) {

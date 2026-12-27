@@ -45,6 +45,26 @@ func TestOutcomeOfARunWhoseCredentialsWereRevoked(t *testing.T) {
 	}
 }
 
+func TestAChatWithARefusedRestrictionAndRevokedCredentialsKeepsItsFolder(t *testing.T) {
+	run := taskRun{
+		supervisor:         &Supervisor{},
+		credentialsRevoked: true,
+		stopping:           true,
+		restriction:        restrictionCheck{asked: &startRestriction{}, refused: true, errors: []string{"unconfirmed"}},
+	}
+	run.assigned.Kind = chatKind
+
+	got := run.outcome(nil)
+	run.ended = run.endsChat(got)
+
+	if got.Failure == nil || got.Failure.Code != codeCredentialsRevoked {
+		t.Errorf("outcome() = %q %+v, want failed %s", got.Outcome, got.Failure, codeCredentialsRevoked)
+	}
+	if !run.keepsFolder() {
+		t.Error("keepsFolder() = false once Dash accepted the result, want true")
+	}
+}
+
 func TestClosingTheRunFolderPicksUpARevocationOnlyARefreshHeardOf(t *testing.T) {
 	folder, err := newRunFolder(t.TempDir(), "task-1", rand.Reader)
 	if err != nil {
