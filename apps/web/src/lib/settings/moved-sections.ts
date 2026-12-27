@@ -1,6 +1,6 @@
 import { redirect, type RequestHandler } from '@sveltejs/kit';
 
-/** Where each Settings page that moved now lives, so old links, e-mails and bookmarks still land. */
+/** Where each moved Settings page now lives, so old links, e-mails and bookmarks still land. */
 export const movedSections = {
   '/settings/appearance': '/settings/profile#appearance',
   '/settings/notifications': '/settings/profile#notifications',
