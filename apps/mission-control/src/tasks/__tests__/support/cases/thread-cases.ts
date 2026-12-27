@@ -11,6 +11,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 export class ThreadCases {
   static define(world: () => TaskWorld): void {
     ThreadCases.listsOwnThreadsNewestFirst(world);
+    ThreadCases.ordersTiedThreadsById(world);
     ThreadCases.listsAnObjectivesThreads(world);
     ThreadCases.answersAndReopens(world);
     ThreadCases.keepsThreadsApart(world);
@@ -44,6 +45,25 @@ export class ThreadCases {
       expect(all.map((thread) => thread.title)).toEqual(['First', 'Second']);
       const open = await world().threads.list({ workspaceId, status: 'open' });
       expect(open.map((thread) => thread.title)).toEqual(['First']);
+    });
+  }
+
+  private static ordersTiedThreadsById(world: () => TaskWorld): void {
+    it('lists threads last active at the same time by id, highest first', async () => {
+      const inserted: string[] = [];
+      for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
+        const thread = await world().threads.insert({
+          thread: TaskFixtures.thread({ title }),
+          now: TaskFixtures.after(0),
+        });
+        inserted.push(thread.id);
+      }
+
+      const listed = await world().threads.list({
+        workspaceId: foundingWorkspaceId,
+      });
+
+      expect(listed.map(({ id }) => id)).toEqual(inserted.toSorted().reverse());
     });
   }
 

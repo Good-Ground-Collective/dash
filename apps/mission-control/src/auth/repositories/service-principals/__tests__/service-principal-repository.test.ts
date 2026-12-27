@@ -1,4 +1,5 @@
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -16,6 +17,7 @@ import {
   type ServicePrincipalRecord,
   type ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import {
   benchIds,
   BenchRecordsDatabase,
@@ -144,6 +146,38 @@ describe.skipIf(databaseUrl === null)(
 
       expect(service).toMatchObject({ benchId: null, agentName: null });
       await expect(both).rejects.toThrow();
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleServicePrincipalRepository account order',
+  () => {
+    it('lists accounts created at the same time by id', async () => {
+      const { database } = BenchRecordsDatabase.required(store);
+      const other = await new DrizzleWorkspaceRepository({ database }).create({
+        name: 'Tied accounts',
+        ownerUserId: benchIds.owner,
+      });
+      const records = ['one', 'two', 'three', 'four', 'five'].map((agentName) =>
+        Records.of({ workspaceId: other.id, agentName }),
+      );
+      const ids = records.map(({ id }) => id).toSorted();
+      for (const record of records.toSorted((a, b) =>
+        b.id.localeCompare(a.id),
+      )) {
+        await StoredPrincipals.open().create(record);
+      }
+      await database.orm
+        .update(serviceProfileTable)
+        .set({ createdAt: new Date('2026-01-01T00:00:00Z') })
+        .where(eq(serviceProfileTable.workspaceId, other.id));
+
+      const listed = await StoredPrincipals.open().listInWorkspace({
+        workspaceId: other.id,
+      });
+
+      expect(listed.map(({ id }) => id)).toEqual(ids);
     });
   },
 );

@@ -5,7 +5,12 @@ import type {
   AgentSessionState,
 } from '#src/agents/contracts/agent-session.ts';
 
-/** Rolls subagent rows up under the session they share, most recently updated session first. A session is its `(reportedBy, sessionId)`, and takes its reporter name, bench and harness from its own row, or from its first subagent until that row arrives. */
+/**
+ * Rolls subagent rows up under the session they share, most recently updated session first,
+ * then by session id and reporter. A session is its `(reportedBy, sessionId)`, and takes its
+ * reporter name, bench and harness from its own row, or from its first subagent until that
+ * row arrives.
+ */
 export class AgentSessionRollup {
   static sessions(states: readonly AgentSessionState[]): AgentSession[] {
     const sessions = new Map<string, AgentSession>();
@@ -34,7 +39,9 @@ export class AgentSessionRollup {
     return [...sessions.values()].toSorted(
       (left, right) =>
         AgentSessionRollup.lastUpdatedAt(right) -
-        AgentSessionRollup.lastUpdatedAt(left),
+          AgentSessionRollup.lastUpdatedAt(left) ||
+        left.sessionId.localeCompare(right.sessionId) ||
+        left.reportedBy.localeCompare(right.reportedBy),
     );
   }
 
