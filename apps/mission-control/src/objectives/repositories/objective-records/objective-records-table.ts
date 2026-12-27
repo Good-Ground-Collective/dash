@@ -15,6 +15,9 @@ const stateEnum = { enum: ['open', 'closed'] as const };
 const stageEnum = {
   enum: ['todo', 'doing', 'review', 'verification', 'done', 'wont_do'] as const,
 };
+const statusCategoryEnum = {
+  enum: ['new', 'indeterminate', 'done'] as const,
+};
 const priorityEnum = { enum: ['P1', 'P2', 'P3'] as const };
 
 /** Columns every objective table repeats. Each call builds fresh columns, as Drizzle needs one per table. */
@@ -38,6 +41,7 @@ class ObjectiveColumns {
       state: text('state', stateEnum).notNull(),
       statusName: text('status_name').notNull(),
       stage: text('stage', stageEnum).notNull(),
+      statusCategory: text('status_category', statusCategoryEnum),
       priority: text('priority', priorityEnum),
       scopeKey: text('scope_key'),
       statusLabels: text('status_labels').array(),

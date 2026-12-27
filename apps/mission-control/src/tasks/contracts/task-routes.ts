@@ -97,7 +97,7 @@ export const taskViewSchema = z.object({
   waitingForBench: z
     .boolean()
     .describe(
-      "Whether a queued agent task is waiting because its bench's daemon does not report in its latest `bench.info` that it runs agents.",
+      "Whether a queued task is waiting because its bench's daemon does not report in its latest `bench.info` that it can run it: agents for an agent task, personal work for a task with no agent, and also chats for a chat.",
     ),
   waitingFor: z
     .enum(['claude_token'])
@@ -224,6 +224,12 @@ export const taskBenchSchema = z.object({
     .boolean()
     .describe(
       'Whether the person may queue work to the bench: it holds `bench:tasks`, and is not someone else’s Personal bench.',
+    ),
+  refusalCode: z
+    .enum(['TASK_BENCH_PERSONAL', 'TASK_BENCH_NOT_PAIRED'])
+    .nullable()
+    .describe(
+      'Why the bench is not `allowed`, as the code queuing work to it is refused with, or `null` when it is. `TASK_BENCH_PERSONAL` when both apply.',
     ),
   ready: z
     .boolean()

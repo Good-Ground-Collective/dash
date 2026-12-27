@@ -36,6 +36,10 @@ export class BenchSettingsView {
     return this.settings.os === null ? null : osLabels[this.settings.os];
   }
 
+  get personalLabel(): 'Personal' | 'Shared' {
+    return this.settings.personal ? 'Personal' : 'Shared';
+  }
+
   /** What the daemon watches. Before the OS is known only the names the bench added are listed, because the defaults depend on it. */
   get watching(): WatchedProcess[] {
     const { effective, defaults, overrides } = this.settings;
@@ -78,5 +82,10 @@ export class BenchSettingsView {
     return this.osLabel === null
       ? 'Reset to defaults'
       : `Reset to ${this.osLabel} defaults`;
+  }
+
+  /** Only the person who paired the bench may mark it Personal or Shared. */
+  viewerIsPairer(viewerId: string | null): boolean {
+    return viewerId === this.settings.pairerUserId;
   }
 }

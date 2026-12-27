@@ -175,6 +175,8 @@ describe('MissionControlSettingsLoader benches', () => {
   const bench = {
     benchId: 'studio-mac',
     name: 'Studio Mac',
+    pairerUserId: '10000000-0000-4000-8000-0000000000a0',
+    personal: false,
     os: 'darwin',
     defaults: { watchList: ['claude'], samplingIntervalSeconds: 30 },
     overrides: { added: [], removed: [], samplingIntervalSeconds: null },

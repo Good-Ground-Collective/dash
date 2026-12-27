@@ -2,6 +2,7 @@ import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import { AgentIdentityCapture } from './support/agent-profiles/agent-identity-capture.ts';
 import { desktop, phone } from './support/layout/tap-targets.ts';
+import { BenchRefusalCapture } from '#support/visual/benches/bench-refusal-capture.ts';
 import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
 import { IntegrationsCapture } from '#support/visual/integrations/integrations-capture.ts';
@@ -16,6 +17,7 @@ import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts
 import { screens } from './support/visual/screens/visual-screens.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
 import { StatusMappingCapture } from '#support/visual/status-mapping/status-mapping-capture.ts';
+import { TaskWaitingCapture } from '#support/visual/tasks/task-waiting-capture.ts';
 import { InviteCapture } from './support/workspaces/invite-capture.ts';
 import { WorkspaceMenuCapture } from './support/workspaces/workspace-menu-capture.ts';
 
@@ -100,14 +102,16 @@ class Screens {
     await page.setViewportSize(desktop);
   }
 
-  /** The watched checks pass, then the Profile, Security, Claude tokens and agent pages at phone width. */
+  /** The watched checks pass, the settings pages at phone width, then the refused Personal switch. */
   static async capturePhonePasses(props: {
     page: Page;
+    missionControl: string;
     suffix: string;
     testInfo: TestInfo;
   }): Promise<void> {
     await Screens.captureWatchedChecks(props);
     await SettingsPhoneCapture.capture(props);
+    await BenchRefusalCapture.capture({ ...props, name: props.suffix });
   }
 }
 
@@ -200,6 +204,7 @@ for (const theme of themes) {
       }
       await Screens.capturePhonePasses({
         page,
+        missionControl,
         suffix: `${theme}-${mode}`,
         testInfo,
       });
@@ -237,6 +242,7 @@ for (const theme of themes) {
         testInfo,
       };
       await ObjectiveCaptures.capture(capture);
+      await TaskWaitingCapture.capture(capture);
       await MissionChatCapture.capture(capture);
       await QuestionStudioCapture.capture(capture);
       await SidebarStartCapture.capture({ ...capture, theme, mode });

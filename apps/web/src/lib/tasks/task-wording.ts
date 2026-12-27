@@ -6,6 +6,8 @@ const failureReasons = new Map<string, string>([
   ['silence_limit', 'The chat went quiet for too long'],
   ['bench_removed', 'The bench was removed'],
   ['no_clone', 'No clone of the repository on that bench'],
+  ['credentials_unavailable', "Couldn't get its credentials"],
+  ['credentials_revoked', 'Its credentials were revoked'],
 ]);
 
 const dateTime = new Intl.DateTimeFormat('en-US', {
@@ -27,6 +29,11 @@ export class TaskWording {
     return `Waiting for ${benchName}`;
   }
 
+  /** A queued task whose starter has no Claude token it can run on. */
+  static waitingForClaudeToken(): string {
+    return 'Waiting for a Claude token';
+  }
+
   /** “2 of 4 in use”: how many of a bench's slots its tasks take. */
   static slotsInUse(slots: { capacity: number; used: number }): string {
     return `${slots.used} of ${slots.capacity} in use`;
@@ -42,7 +49,11 @@ export class TaskWording {
     allowed: boolean;
     ready: boolean;
     reason: string | null;
+    refusalCode?: string | null | undefined;
   }): string | null {
+    if (bench.refusalCode === 'TASK_BENCH_PERSONAL') {
+      return 'Personal to the person who paired it';
+    }
     if (!bench.allowed) return 'Pair again to allow tasks';
     if (bench.ready) return null;
     return `Cannot run tasks: ${bench.reason ?? 'the bench is not ready'}`;

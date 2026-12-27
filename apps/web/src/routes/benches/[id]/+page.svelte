@@ -245,9 +245,11 @@
       <BenchSettingsPanel
         title="Settings"
         bench={data.settings}
+        viewerId={data.viewer?.id ?? null}
         message={form?.benches?.benchId === bench.benchId
           ? settingsMessage
           : null}
+        messageSetting={form?.benches?.setting}
       />
     {/if}
   {/if}

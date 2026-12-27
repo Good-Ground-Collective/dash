@@ -10,6 +10,7 @@
   import { MissionDecisions } from '#lib/objectives/mission-chat/mission-decisions.ts';
   import { MissionActivity } from '#lib/objectives/mission/chat/mission-activity.ts';
   import { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
+  import { MissionChatWait } from '#lib/objectives/mission/chat/mission-chat-wait.ts';
   import { ObjectiveMission as ObjectiveMissionView } from '#lib/objectives/mission/objective-mission.ts';
   import type { ObjectiveDetailProgress } from '#lib/objectives/objective-detail.ts';
   import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
@@ -24,12 +25,14 @@
   import type { TaskChatState } from '#lib/server/tasks/task-chat-reader.ts';
   import { ChatSpeakers } from '#lib/tasks/chat/stream/chat-speakers.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
+  import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
   import { TaskStateView } from '#lib/tasks/task-state-view.ts';
 
   let {
     report,
     chat,
     task,
+    benches,
     liveChat,
     transcriptFailed,
     viewerId,
@@ -43,6 +46,7 @@
     /** `null` for a mission started from a terminal. */
     chat: MissionChat | null;
     task: TaskChatState | null;
+    benches: TaskBenchChoices | null;
     /** The page's state of the chat, `null` until its transcript is read. */
     liveChat: TaskChatSvelte | null;
     transcriptFailed: boolean;
@@ -74,6 +78,9 @@
   );
   let facts = $derived(chat === null ? null : new MissionChatFacts({ chat }));
   let speaker = $derived(chat === null ? null : ChatSpeakers.of(chat));
+  let chatWait = $derived(
+    MissionChatWait.of({ taskId: chat?.taskId ?? null, task, benches }),
+  );
   let activity = $derived(
     MissionActivity.of({
       entries: liveChat?.entries ?? [],
@@ -83,6 +90,7 @@
           ? TaskStateView.of({ task: task.task, benchOnline: true }).kind
           : null,
       pausedAt: facts?.pausedAt ?? null,
+      wait: chatWait,
     }),
   );
 </script>
@@ -118,7 +126,14 @@
     <MissionSidebar {progress} {decisions} {waves} {facts} />
   {/snippet}
   {#snippet panel()}
-    <ObjectiveMission {report} {chat} {initiative} {epic} {stopMessage} />
+    <ObjectiveMission
+      {report}
+      {chat}
+      {chatWait}
+      {initiative}
+      {epic}
+      {stopMessage}
+    />
   {/snippet}
 </MissionTabLayout>
 

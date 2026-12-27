@@ -13,6 +13,11 @@ const endedStates = ['done', 'failed', 'cancelled'] as const;
 
 export const missionChatStatePropsSchema = z.object({
   chat: missionChatSchema,
+  wait: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('What a starting mission waits for, said in place of Starting.'),
 });
 
 export type MissionChatStateProps = z.input<typeof missionChatStatePropsSchema>;
@@ -33,9 +38,12 @@ export class MissionChatState {
   readonly canStop: boolean;
 
   constructor(props: MissionChatStateProps) {
-    const { chat } = missionChatStatePropsSchema.parse(props);
+    const { chat, wait } = missionChatStatePropsSchema.parse(props);
     this.standing = MissionChatState.standingOf(chat);
-    this.label = MissionWording.chatLabel(this.standing);
+    this.label =
+      this.standing === 'starting' && wait !== null
+        ? wait
+        : MissionWording.chatLabel(this.standing);
     this.tone = MissionWording.chatTone(this.standing);
     this.href = `/tasks/${encodeURIComponent(chat.threadId)}`;
     this.taskId = chat.taskId;

@@ -14,7 +14,7 @@
     <a href={view.href}>Open chat</a>
   </p>
 
-  <div>
+  <div class="standing">
     <AgentTonePill label={view.label} tone={view.tone} />
   </div>
 </div>
@@ -40,6 +40,11 @@
   .agent {
     color: var(--ink);
     font-weight: var(--font-weight-medium);
+  }
+
+  .standing :global(.pill) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   a {

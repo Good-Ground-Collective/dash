@@ -5,6 +5,8 @@ import { MissionControlError } from '#lib/api/mission-control-error.ts';
 const settings = {
   benchId: 'studio-mac',
   name: 'Studio Mac',
+  pairerUserId: '10000000-0000-4000-8000-0000000000a0',
+  personal: false,
   os: 'darwin',
   defaults: { watchList: ['claude'], samplingIntervalSeconds: 30 },
   overrides: { added: [], removed: [], samplingIntervalSeconds: null },
@@ -80,6 +82,26 @@ describe('HttpBenchSettings', () => {
       constructor: MissionControlError,
       status: 404,
       code: 'BENCH_NOT_FOUND',
+    });
+  });
+});
+
+describe('HttpBenchSettings.setPersonal', () => {
+  it('puts whether a bench is Personal to its own URL', async () => {
+    const recording = new RecordingFetch(() =>
+      Response.json({ ...settings, personal: true }),
+    );
+
+    await expect(
+      recording.client().setPersonal({ benchId: 'studio mac', personal: true }),
+    ).resolves.toMatchObject({ personal: true });
+    expect(recording.calls[0]?.url).toBe(
+      'https://api.example.test/mc/api/benches/studio%20mac/personal',
+    );
+    expect(recording.calls[0]?.init).toMatchObject({
+      method: 'PUT',
+      credentials: 'include',
+      body: JSON.stringify({ personal: true }),
     });
   });
 });

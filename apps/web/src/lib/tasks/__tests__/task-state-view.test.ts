@@ -59,6 +59,45 @@ describe('TaskStateView.of', () => {
   });
 });
 
+describe('TaskStateView.of for tasks with no usable Claude token', () => {
+  it('reads a queued research task or chat with no usable Claude token as waiting for one, and offers Cancel', () => {
+    for (const kind of ['research', 'chat']) {
+      expect(
+        TaskStateView.of({
+          task: SampleTasks.task({ kind, waitingFor: 'claude_token' }),
+          benchOnline: true,
+        }),
+      ).toMatchObject({
+        kind: 'waiting-for-token',
+        label: 'Waiting for a Claude token',
+        canCancel: true,
+        canRetry: false,
+      });
+    }
+  });
+
+  it.each([
+    { benchOnline: false, waitingForBench: false },
+    { benchOnline: true, waitingForBench: true },
+  ])(
+    'names the bench before the token when the task waits for both: %o',
+    ({ benchOnline, waitingForBench }) => {
+      expect(
+        TaskStateView.of({
+          task: SampleTasks.task({
+            waitingForBench,
+            waitingFor: 'claude_token',
+          }),
+          benchOnline,
+        }),
+      ).toMatchObject({
+        kind: 'waiting-for-bench',
+        label: 'Waiting for Studio Mac',
+      });
+    },
+  );
+});
+
 describe('TaskStateView.of for tasks past queued', () => {
   it('links a task that waits on you to its question', () => {
     expect(

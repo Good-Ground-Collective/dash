@@ -11,6 +11,7 @@ export interface StubTask {
   benchName: string;
   question: string;
   state: StubTaskState;
+  waitingFor: 'claude_token' | null;
   failureReason: string | null;
   failureMessage: string | null;
   questionId: string | null;
@@ -34,6 +35,7 @@ export interface StubThread {
 export const importerThreadId = '20000000-0000-4000-8000-000000000001';
 export const archiveThreadId = '20000000-0000-4000-8000-000000000002';
 export const atticThreadId = '20000000-0000-4000-8000-000000000003';
+export const tokenWaitThreadId = '20000000-0000-4000-8000-000000000004';
 
 export interface StubTaskSeed {
   threads: StubThread[];
@@ -57,6 +59,7 @@ export class StubTaskThreads {
       benchName: props.benchName,
       question: props.question,
       state: 'queued',
+      waitingFor: null,
       failureReason: null,
       failureMessage: null,
       questionId: null,
@@ -87,6 +90,11 @@ export class StubTaskThreads {
           atticThreadId,
           'What is in the attic bench’s clone?',
           StubTaskThreads.at(20),
+        ),
+        StubTaskThreads.thread(
+          tokenWaitThreadId,
+          'Which index does the nightly report need?',
+          StubTaskThreads.at(15),
         ),
       ],
       tasks: [
@@ -139,6 +147,15 @@ export class StubTaskThreads {
       },
       {
         ...StubTaskThreads.base(),
+        id: '10000000-0000-4000-8000-000000000005',
+        threadId: tokenWaitThreadId,
+        question: 'Which index does the nightly report need?',
+        state: 'queued',
+        waitingFor: 'claude_token',
+        queuedAt: at(15),
+      },
+      {
+        ...StubTaskThreads.base(),
         id: '10000000-0000-4000-8000-000000000004',
         threadId: atticThreadId,
         benchId: atticId,
@@ -154,6 +171,7 @@ export class StubTaskThreads {
     return {
       benchId: studioMacId,
       benchName: 'Studio Mac',
+      waitingFor: null,
       failureReason: null,
       failureMessage: null,
       questionId: null,

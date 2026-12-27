@@ -29,6 +29,7 @@ class Stored {
       scopeKey: null,
       statusLabels: null,
       projectStatus: null,
+      statusCategory: null,
       assignees: [],
       dueDate: null,
       lastActivityAt: '2026-11-25T09:00:00.000Z',

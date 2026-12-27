@@ -53,6 +53,15 @@ import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/obj
 import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
 import { ObjectivesSettingsRoutes } from '#src/objectives/exposures/objectives-settings-routes/objectives-settings-routes.ts';
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
+import {
+  DrizzleTrackerMappedRowRepository,
+  type TrackerMappedRowRepository,
+} from '#src/objectives/repositories/tracker-mapped-rows/tracker-mapped-row-repository.ts';
+import {
+  DrizzleTrackerMappingRepository,
+  type TrackerMappingRepository,
+} from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
+import { TrackedMappingApplier } from '#src/objectives/services/tracker-mapping-applier/mapping-applier.ts';
 import { DrizzleObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
@@ -111,6 +120,12 @@ const objectivesModulePropsSchema = z.object({
     .describe(
       'The priority and due date fields and values chosen for each organization and space.',
     ),
+  trackerMappings: z
+    .custom<TrackerMappingRepository>()
+    .describe('The stages each workspace mapped tracker values to.'),
+  mappedRows: z
+    .custom<TrackerMappedRowRepository>()
+    .describe('The stored rows a mapping change restages.'),
   tracking: z
     .custom<ObjectiveTracking>()
     .describe(
@@ -169,6 +184,10 @@ export class ObjectivesModule
       reader: props.reader,
       writer: props.writer,
       ticketPriorities: ObjectivesModule.ticketPriorities(props),
+      stages: new TrackedMappingApplier({
+        mappings: props.trackerMappings,
+        rows: props.mappedRows,
+      }),
     });
     this.dependencyCycles = new StoredObjectiveDependencyCycles({
       reader: props.reader,
@@ -275,12 +294,12 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * each connection's sync state, each person's chosen filter and the priority and due date
-   * mapping. It reads each Jira webhook's workspace and site from connections. It keeps the
-   * orphaned overlays there too, which needs-you-diagnostics also reads. It reads each person's
-   * time zone from auth's `user` table. It reads the workspace's artifacts and their comments, and
-   * the questions of the person's agents, from the same database, with thumbnails served from
-   * `config`'s artifact origin when there is one.
+   * each connection's sync state, each person's chosen filter and the priority, due date and
+   * status mappings. It reads each Jira webhook's workspace and site from connections. It keeps
+   * the orphaned overlays there too, which needs-you-diagnostics also reads. It reads each
+   * person's time zone from auth's `user` table. It reads the workspace's artifacts and their
+   * comments, and the questions of the person's agents, from the same database, with thumbnails
+   * served from `config`'s artifact origin when there is one.
    */
   static storedIn(props: {
     database: Database;
@@ -295,6 +314,8 @@ export class ObjectivesModule
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
       fieldMappingRepository: new DrizzleFieldMappingRepository({ database }),
+      trackerMappings: new DrizzleTrackerMappingRepository({ database }),
+      mappedRows: new DrizzleTrackerMappedRowRepository(),
       artifacts: new DrizzleArtifactTickets({ database }),
       artifactComments: new DrizzleArtifactComments({ database }),
       agentQuestions: new DrizzleAgentQuestionTickets({ database }),

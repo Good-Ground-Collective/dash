@@ -21,6 +21,7 @@
   let {
     report,
     chat = null,
+    chatWait = null,
     initiative = null,
     epic = null,
     stopMessage = null,
@@ -29,6 +30,8 @@
     report: ObjectiveMissionReport | null;
     /** The mission started on this objective from Dash. */
     chat?: MissionChat | null;
+    /** What the mission chat's queued task waits for. */
+    chatWait?: string | null;
     /** The initiative an initiative mission runs over, for its Epic order. */
     initiative?: InitiativeObjective | null;
     /** The epic the page shows, for its part of a covering initiative’s mission. */
@@ -43,7 +46,7 @@
       : new ObjectiveMission({ report, chat, initiative, epic }),
   );
   let chatView = $derived(
-    chat === null ? null : new MissionChatState({ chat }),
+    chat === null ? null : new MissionChatState({ chat, wait: chatWait }),
   );
   let now = $state(new Date());
   let health = $derived(mission?.health.stateAt(now) ?? null);

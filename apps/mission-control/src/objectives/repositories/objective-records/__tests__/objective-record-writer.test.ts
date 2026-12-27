@@ -28,6 +28,7 @@ const inputs = {
   scopeKey: 'github:acme',
   statusLabels: ['status:in-review', 'Bug'],
   projectStatus: 'Ready for QA',
+  statusCategory: 'indeterminate' as const,
 };
 const records = {
   ...read,
