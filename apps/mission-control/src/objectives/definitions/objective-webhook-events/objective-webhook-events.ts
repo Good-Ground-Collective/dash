@@ -40,3 +40,14 @@ export const objectiveWebhookEvents: readonly {
     ],
   },
 ];
+
+/**
+ * The Jira webhook events that can change an idea, epic or ticket. Each one reads every
+ * connection on the delivery's site again, since a changed child ticket names none of the epics
+ * or ideas a connection follows.
+ */
+export const jiraObjectiveWebhookEvents: readonly string[] = [
+  'jira:issue_created',
+  'jira:issue_updated',
+  'jira:issue_deleted',
+];

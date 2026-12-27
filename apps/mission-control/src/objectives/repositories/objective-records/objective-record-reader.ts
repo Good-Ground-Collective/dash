@@ -66,6 +66,8 @@ export interface ObjectiveRecordReader {
     connectionId?: string;
     installationId?: string;
     workspaceId?: string;
+    /** Only Jira connections holding a credential for this site, whatever its letter case. */
+    site?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]>;
   /**
@@ -98,6 +100,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     connectionId?: string;
     installationId?: string;
     workspaceId?: string;
+    site?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]> {
     if (props.providers.length === 0) {
@@ -115,6 +118,11 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     }
     if (props.workspaceId !== undefined) {
       filters.push(eq(connectionTable.workspaceId, props.workspaceId));
+    }
+    if (props.site !== undefined) {
+      filters.push(
+        sql`exists (select 1 from ${connectionJiraCredentialTable} where ${connectionJiraCredentialTable.connectionId} = ${connectionTable.id} and lower(${connectionJiraCredentialTable.site}) = ${props.site.toLowerCase()})`,
+      );
     }
 
     const rows = await this.database.orm

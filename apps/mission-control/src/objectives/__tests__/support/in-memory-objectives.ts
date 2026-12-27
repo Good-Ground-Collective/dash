@@ -63,6 +63,7 @@ export class InMemoryObjectiveRecords
     connectionId?: string;
     installationId?: string;
     workspaceId?: string;
+    site?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]> {
     const attempted = (target: ObjectiveSyncTarget) =>
@@ -76,7 +77,10 @@ export class InMemoryObjectiveRecords
           (props.installationId === undefined ||
             target.installationId === props.installationId) &&
           (props.workspaceId === undefined ||
-            target.workspaceId === props.workspaceId),
+            target.workspaceId === props.workspaceId) &&
+          (props.site === undefined ||
+            this.sites.get(target.connectionId)?.toLowerCase() ===
+              props.site.toLowerCase()),
       )
       .toSorted((left, right) => attempted(left) - attempted(right))
       .slice(0, props.limit)

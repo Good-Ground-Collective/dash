@@ -216,3 +216,40 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleObjectiveRecordReader Jira site connections',
+  () => {
+    const adasId = '10000000-0000-4000-8000-0000000000a1';
+    const secondId = '10000000-0000-4000-8000-0000000000a2';
+
+    it('finds every connection on a site in the workspace, whatever the letter case', async () => {
+      const database = ObjectiveRecordsDatabase.required(store);
+      await database.addJiraSite({ id: adasId });
+      await database.addJiraSite({ id: secondId, email: 'ada@second.example' });
+      const onSite = async (props: { site: string; workspaceId: string }) =>
+        (
+          await database.reader.syncTargets({
+            providers: ['jira'],
+            limit: 10,
+            ...props,
+          })
+        )
+          .map(({ connectionId }) => connectionId)
+          .toSorted();
+      const site = 'ACME.atlassian.net';
+
+      expect(await onSite({ site, workspaceId: foundingWorkspaceId })).toEqual([
+        adasId,
+        secondId,
+      ]);
+      expect(await onSite({ site, workspaceId: otherWorkspaceId })).toEqual([]);
+      expect(
+        await onSite({
+          site: 'other.atlassian.net',
+          workspaceId: foundingWorkspaceId,
+        }),
+      ).toEqual([]);
+    });
+  },
+);

@@ -29,6 +29,8 @@ import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
 const maxConnectionsPerRun = 50;
 const maxConnectionsPerWorkspace = 20;
+/** Far more than the people of one workspace who add one Jira site, so none is left out. */
+const maxConnectionsPerJiraSite = 1000;
 
 const statusSchema = z.object({ status: z.int() });
 
@@ -43,9 +45,16 @@ export type ObjectiveSyncOutcome =
   | { status: 'synced' | 'stale'; workspaceId: string }
   | { status: 'failed'; error: string; workspaceId: string };
 
+export interface JiraSiteScope {
+  site: string;
+  workspaceId: string;
+}
+
 export interface ObjectiveReconcile {
   dueConnectionIds(): Promise<string[]>;
   connectionIdsOf(props: { workspaceId: string }): Promise<string[]>;
+  /** Every connection of the workspace that reads objectives from the Jira site. */
+  connectionIdsOfJiraSite(props: JiraSiteScope): Promise<string[]>;
   /** The owned connection of the provider's installation, or null when Dash reads no tracker for it. */
   connectionIdOf(props: {
     provider: string;
@@ -102,6 +111,15 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
       providers: this.providers(),
       workspaceId: props.workspaceId,
       limit: maxConnectionsPerWorkspace,
+    });
+    return targets.map(({ connectionId }) => connectionId);
+  }
+
+  async connectionIdsOfJiraSite(props: JiraSiteScope): Promise<string[]> {
+    const targets = await this.reader.syncTargets({
+      ...props,
+      providers: ['jira'],
+      limit: maxConnectionsPerJiraSite,
     });
     return targets.map(({ connectionId }) => connectionId);
   }
