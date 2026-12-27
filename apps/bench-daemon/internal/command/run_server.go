@@ -414,8 +414,8 @@ func (r *runServer) remove(taskID string, last *ending) bool {
 	return true
 }
 
-// forward starts the run's senders, which note in content what Dash holds. stop ends them and waits for them, and does
-// nothing when called again.
+// forward starts the run's senders, which note in content what Dash holds. stop
+// ends them and waits for them, and does nothing when called again.
 func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined, content *heldContent) (stop func()) {
 	running, cancel := context.WithCancel(ctx)
 	var working sync.WaitGroup

@@ -48,6 +48,21 @@ func (b *runBench) anotherSender(t *testing.T) (letGo func()) {
 	}
 }
 
+// stoppedSending waits for the daemon to stop asking Dash to take a run's
+// mailbox, which it does many times in this while as long as it is the sender,
+// and answers when it last did.
+func (b *runBench) stoppedSending(t *testing.T) time.Time {
+	t.Helper()
+	requests, last := b.server.MailboxRequests(), time.Now()
+	waitFor(t, "the daemon to notice the other sender", func() bool {
+		if now := b.server.MailboxRequests(); now != requests {
+			requests, last = now, time.Now()
+		}
+		return time.Since(last) > 300*time.Millisecond
+	})
+	return last
+}
+
 // oldRun leaves a run that ended that long ago with a question and a heartbeat
 // of the session "s-"+taskID unsent.
 func (b *runBench) oldRun(t *testing.T, taskID string, ago time.Duration) {
@@ -448,8 +463,7 @@ func TestServeDoesNotCountTheTimeAnotherProcessIsTheSender(t *testing.T) {
 	waitFor(t, "the last try", func() bool { return strings.Contains(b.said.String(), lastTry) })
 	letGo := b.anotherSender(t)
 	const keeping = "keeping the state folders of task task-old"
-	waitFor(t, "the daemon to notice the other sender", func() bool { return strings.Contains(b.said.String(), keeping) })
-	lost := time.Now()
+	lost := b.stoppedSending(t)
 	waitFor(t, "the last try to have been over", func() bool { return time.Since(lost) > window+window/4 })
 	if !b.heldRun(t, "task-old") {
 		t.Fatal("the run was removed while another process was the sender")
@@ -601,10 +615,7 @@ func TestServeCountsOnlyItsOwnTimeAsTheSenderTowardsTheLimit(t *testing.T) {
 	began := time.Now()
 	waitFor(t, "half the limit to pass", func() bool { return time.Since(began) > limit/2 })
 	letGo := b.anotherSender(t)
-	waitFor(t, "the daemon to notice the other sender", func() bool {
-		return strings.Contains(b.said.String(), "keeping the state folders of task task-old")
-	})
-	lost := time.Now()
+	lost := b.stoppedSending(t)
 	waitFor(t, "the rest of the limit to pass", func() bool { return time.Since(lost) > limit*3/4 })
 	if !b.heldRun(t, "task-old") {
 		t.Fatal("the run was removed while another process was the sender")
