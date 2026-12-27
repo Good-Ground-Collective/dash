@@ -25,10 +25,12 @@ func (p *Poller) pollInboxAndStops(ctx context.Context) error {
 // and never acted on.
 //
 // A stop for a session with no mailbox folder here is neither written nor
-// acknowledged, since another machine may own the session. A file that cannot
-// be written, or a folder or file that cannot be checked for any reason but
-// not existing, is logged and left unacknowledged so the stop comes back on
-// the next poll. Only a failed fetch or acknowledgement is returned.
+// acknowledged, since another machine may own the session. When the session
+// belonged to a task run here that has ended, the stop is dropped, logged and
+// acknowledged, since nobody is left to take it. A file that cannot be written,
+// or a folder or file that cannot be checked for any reason but not existing,
+// is logged and left unacknowledged so the stop comes back on the next poll.
+// Only a failed fetch or acknowledgement is returned.
 func (p *Poller) pollStops(ctx context.Context) error {
 	stops, err := p.Link.FetchStops(ctx)
 	if err != nil {
