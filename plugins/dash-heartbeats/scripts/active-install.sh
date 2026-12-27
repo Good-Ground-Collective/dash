@@ -1,9 +1,12 @@
 # shellcheck shell=sh
+# active_install CURRENT DATA [PLUGIN_ROOT]: prints the folder of the install in use. The data folder's own installs come first; an install shipped inside the plugin's folder, as in a sandbox image, is used when there is none.
 active_install() {
   if [ -d "$1/node_modules" ]; then
     (cd "$1" && pwd -P)
   elif [ -d "$2/node_modules" ]; then
     printf '%s\n' "$2"
+  elif [ -n "${3:-}" ] && [ -d "$3/node_modules" ]; then
+    printf '%s\n' "$3"
   fi
 }
 

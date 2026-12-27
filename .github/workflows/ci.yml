@@ -24,7 +24,7 @@ jobs:
 
       - run: shellcheck -x infra/hosts/db/*.sh infra/hosts/db/remote/*.sh infra/hosts/db/files/bin/* infra/hosts/app/*.sh infra/hosts/app/remote/*.sh
 
-      - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
+      - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh bin/bench-sandbox-image bin/test-bench-sandbox-image apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
 
       - run: bin/test-deploy-gate
 
@@ -324,7 +324,7 @@ jobs:
         id: changes
         run: |
           all=$(git diff --no-renames --name-only HEAD^1 HEAD)
-          changed=$(grep -v '^apps/ios/' <<<"$all" || true)
+          changed=$(grep -vE '^apps/(ios|bench-sandbox)/' <<<"$all" || true)
           pattern='^(apps|packages|integrations)/|(^|/)Dockerfile$|^\.dockerignore$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^bin/(image|lib/)|^\.github/workflows/ci\.yml$'
           if grep -qE "$pattern" <<<"$changed"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -378,6 +378,58 @@ jobs:
             docker logs "$APP"
             exit 1
           fi
+
+  bench-sandbox-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check for sandbox image changes
+        id: changes
+        run: |
+          changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          pattern='^(apps/bench-sandbox|plugins/dash-heartbeats)/|^bin/(bench-sandbox-image|test-bench-sandbox-image|image-secret-scan|test-image-secret-scan)$|^package\.json$|^\.github/workflows/ci\.yml$'
+          if grep -qE "$pattern" <<<"$changed"; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Sandbox image check skipped::No change in this pull request can affect the $PLATFORM sandbox image."
+          fi
+
+      - name: Test the secret scan
+        if: steps.changes.outputs.build == 'true'
+        run: bin/test-image-secret-scan "$PLATFORM"
+
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+        if: steps.changes.outputs.build == 'true'
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.changes.outputs.build == 'true'
+
+      - name: Build, test and scan
+        if: steps.changes.outputs.build == 'true'
+        run: bin/bench-sandbox-image build "$PLATFORM"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_CACHE_FROM: type=gha,scope=image-bench-sandbox-${{ matrix.runner }}
+          IMAGE_CACHE_TO: type=gha,mode=max,scope=image-bench-sandbox-${{ matrix.runner }}
 
   renderer-image:
     runs-on: ubuntu-latest
@@ -617,6 +669,66 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BENCH_DAEMON_SIGNING_KEY_FILE: ${{ runner.temp }}/bench-daemon-signing-key
+
+  bench-sandbox-build:
+    needs: [release-bench-daemon]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read released bench daemon version
+        id: version
+        run: echo "version=$(git tag --points-at HEAD --list 'bench-daemon-v*' --sort=-v:refname | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.version.outputs.version != ''
+
+      - name: Build, test, scan and push
+        if: steps.version.outputs.version != ''
+        run: bin/bench-sandbox-image build "$PLATFORM" --version "$VERSION" --push
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          VERSION: ${{ steps.version.outputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_PUSH_USERNAME: ${{ github.actor }}
+          GHCR_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  bench-sandbox-image:
+    needs: [bench-sandbox-build]
+    if: needs.bench-sandbox-build.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Publish the multi-arch image
+        run: bin/bench-sandbox-image publish "$VERSION"
+        env:
+          VERSION: ${{ needs.bench-sandbox-build.outputs.version }}
+          GHCR_PUSH_USERNAME: ${{ github.actor }}
+          GHCR_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   images:
     needs: release
