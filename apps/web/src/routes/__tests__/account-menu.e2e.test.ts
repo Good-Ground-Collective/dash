@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { movedSettingsPages } from './support/settings/moved-settings-pages.ts';
 import { settingsSections } from './support/settings/settings-section-links.ts';
 import { PhoneLayout } from './support/shell/phone-layout.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
@@ -137,25 +138,7 @@ test.describe('retired settings URLs', () => {
     });
   }
 
-  const movedPages = [
-    {
-      from: '/settings/github?connect=error&provider=github&reason=denied',
-      to: '/settings/integrations/github?connect=error&provider=github&reason=denied',
-      page: '/settings/integrations/github',
-    },
-    {
-      from: '/settings/jira',
-      to: '/settings/integrations/jira',
-      page: '/settings/integrations/jira',
-    },
-    {
-      from: '/settings/status-mapping',
-      to: '/settings/integrations/github',
-      page: '/settings/integrations/github',
-    },
-  ] as const;
-
-  for (const moved of movedPages) {
+  for (const moved of movedSettingsPages) {
     test(`${moved.from} redirects to ${moved.to}`, async () => {
       const response = await page.request.get(moved.from, { maxRedirects: 0 });
       expect(response.status()).toBe(308);

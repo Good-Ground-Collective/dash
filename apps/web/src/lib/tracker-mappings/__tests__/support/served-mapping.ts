@@ -11,10 +11,10 @@ const changeSchema = z.object({
 });
 
 /** Mission Control's mapping routes over one mapping, refusing changes with `refusal`. */
-export class Served {
+export class ServedMapping {
   refusal: number | null = null;
   readonly changes: object[] = [];
-  private readonly mapping = Served.seeded();
+  private readonly mapping = ServedMapping.seeded();
 
   /** Places a value as someone else would. */
   claim(stage: WorkItemStage, value: string): void {
