@@ -15,15 +15,32 @@ export interface RecordedWebhookChange {
   secret: string;
 }
 
+/** A change the site has taken and not yet answered. */
+export interface DelayedWebhookAnswer {
+  /** Resolves once the site has taken the change. */
+  taken: Promise<void>;
+  answer: () => void;
+}
+
 /**
  * A Jira site's webhooks in memory, shared by everyone signed in to it. It refuses every
  * change with `failure` while one is set, and knows only the webhooks it holds.
+ * `delayNextAnswer` lets a second change arrive while the first still awaits its answer.
  */
 export class FakeSiteWebhookAdministration implements SiteWebhookAdministration {
   failure: Error | undefined;
   readonly changes: RecordedWebhookChange[] = [];
   readonly held = new Map<string, SiteWebhookDefinition>();
   private registered = 0;
+  private delayed: { taken: () => void; answered: Promise<void> } | undefined;
+
+  /** Makes the next register or rotate take effect at once but answer only when told to. */
+  delayNextAnswer(): DelayedWebhookAnswer {
+    const taken = Promise.withResolvers<void>();
+    const answered = Promise.withResolvers<void>();
+    this.delayed = { taken: taken.resolve, answered: answered.promise };
+    return { taken: taken.promise, answer: answered.resolve };
+  }
 
   signedIn(props: { site: string; token: string }): SiteWebhookAdmin {
     const { site, token } = props;
@@ -33,6 +50,7 @@ export class FakeSiteWebhookAdministration implements SiteWebhookAdministration 
         this.registered += 1;
         const webhookId = String(this.registered);
         this.keep({ method: 'register', token, webhookId, webhook });
+        await this.answering();
         return { webhookId };
       },
       get: async ({ webhookId }): Promise<SiteWebhookRegistration> => {
@@ -43,6 +61,7 @@ export class FakeSiteWebhookAdministration implements SiteWebhookAdministration 
         this.refuse();
         this.found({ site, webhookId });
         this.keep({ method: 'rotate', token, webhookId, webhook });
+        await this.answering();
       },
       remove: async ({ webhookId }) => {
         this.refuse();
@@ -67,6 +86,13 @@ export class FakeSiteWebhookAdministration implements SiteWebhookAdministration 
       url: webhook.url,
       secret: webhook.secret,
     });
+  }
+
+  private async answering(): Promise<void> {
+    const delayed = this.delayed;
+    this.delayed = undefined;
+    delayed?.taken();
+    await delayed?.answered;
   }
 
   private refuse(): void {

@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { z } from 'zod';
 
 import {
   adaId,
@@ -10,21 +11,25 @@ import {
   fakeJiraSite,
   fakeJiraToken,
 } from '#src/connections/__tests__/support/jira-site-support.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+
+const jiraSiteWebhookScenePropsSchema = z.object({
+  harness: z.custom<ConnectionsHarness>(),
+  app: z.custom<ZodFastifyInstance>(),
+  siteId: z.string().min(1),
+});
 
 /** Ada's Jira site over a running module, and the calls about its webhook. */
 export class JiraSiteWebhookScene {
   readonly harness: ConnectionsHarness;
   readonly siteId: string;
-  private readonly app: Awaited<ReturnType<ConnectionsHarness['start']>>;
+  private readonly app: ZodFastifyInstance;
 
-  private constructor(props: {
-    harness: ConnectionsHarness;
-    app: Awaited<ReturnType<ConnectionsHarness['start']>>;
-    siteId: string;
-  }) {
-    this.harness = props.harness;
-    this.app = props.app;
-    this.siteId = props.siteId;
+  private constructor(props: z.input<typeof jiraSiteWebhookScenePropsSchema>) {
+    const parsed = jiraSiteWebhookScenePropsSchema.parse(props);
+    this.harness = parsed.harness;
+    this.app = parsed.app;
+    this.siteId = parsed.siteId;
   }
 
   state(props: { userId?: string; siteId?: string } = {}) {

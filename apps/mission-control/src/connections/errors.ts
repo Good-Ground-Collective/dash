@@ -201,8 +201,8 @@ export class JiraWebhookNotRegisteredError extends Error {
 }
 
 /**
- * Fastify answers with `statusCode` and `code`. Someone else in the workspace is registering the
- * same site's webhook.
+ * Fastify answers with `statusCode` and `code`. The workspace is already registering or
+ * rotating the same site's webhook.
  */
 export class JiraWebhookBusyError extends Error {
   override name = 'JiraWebhookBusyError';
@@ -211,7 +211,7 @@ export class JiraWebhookBusyError extends Error {
 
   constructor(props: { site: string }) {
     super(
-      `The webhook for ${props.site} is already being registered. Try again in a moment.`,
+      `The webhook for ${props.site} is already being changed. Try again in a moment.`,
     );
   }
 }

@@ -34,7 +34,8 @@ const jiraSiteWebhookRoutesPropsSchema = z.object({
  *
  * Changes need `connections:manage` and a Jira admin's token, without which they answer 403
  * `JIRA_ADMIN_REQUIRED`. A site the person didn't add to the active workspace gets 404. The
- * secret is never returned. Changes share the site routes' rate limit.
+ * secret is never returned. Changes share the site routes' rate limit, and one made while the
+ * same site's webhook is being changed gets 409 `JIRA_WEBHOOK_BUSY`.
  */
 export class JiraSiteWebhookRoutes {
   private readonly webhooks: JiraSiteWebhooks;

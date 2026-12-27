@@ -44,7 +44,9 @@ export interface JiraSiteWebhookOwner {
  * unless the site is one the person added to that workspace. The changes count against the
  * person's site rate limit, and throw `JiraWebhookAdminRequiredError` when their account is
  * no Jira admin there, `JiraSiteRefusedError` when Atlassian refuses the token or finds no
- * site or webhook, and `JiraSiteUnavailableError` when it gives no usable answer.
+ * site or webhook, and `JiraSiteUnavailableError` when it gives no usable answer. A workspace
+ * changes one site's webhook at a time: a change made during another of the same site throws
+ * `JiraWebhookBusyError`.
  */
 export interface JiraSiteWebhooks {
   state(props: JiraSiteWebhookOwner): Promise<JiraSiteWebhook>;
@@ -67,7 +69,8 @@ const vaultedJiraSiteWebhooksPropsSchema = z.object({
 
 /**
  * A new secret replaces the stored one only once Jira has accepted it, so a refused change
- * leaves a working webhook verifying.
+ * leaves a working webhook verifying. The changes in progress are held in memory, so one
+ * instance must serve every request.
  */
 export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
   private readonly sites: JiraSiteVault;
@@ -75,6 +78,7 @@ export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
   private readonly administration: SiteWebhookAdministration;
   private readonly throttle: JiraSiteThrottle;
   private readonly paths: ConnectPaths;
+  private readonly changing = new Set<string>();
 
   constructor(props: z.input<typeof vaultedJiraSiteWebhooksPropsSchema>) {
     const parsed = vaultedJiraSiteWebhooksPropsSchema.parse(props);
@@ -93,7 +97,41 @@ export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
   async register(props: JiraSiteWebhookOwner): Promise<JiraSiteWebhook> {
     this.throttle.attempt({ userId: props.userId });
     const { site } = await this.owned(props);
-    const admin = await this.signedIn({ ...props, site });
+    return this.alone({ workspaceId: props.workspaceId, site }, () =>
+      this.registerOwned({ ...props, site }),
+    );
+  }
+
+  async rotate(props: JiraSiteWebhookOwner): Promise<JiraSiteWebhook> {
+    this.throttle.attempt({ userId: props.userId });
+    const { site } = await this.owned(props);
+    return this.alone({ workspaceId: props.workspaceId, site }, () =>
+      this.rotateOwned({ ...props, site }),
+    );
+  }
+
+  /** Runs the change unless another of the same workspace's webhook on the site is running. */
+  private async alone<Answer>(
+    held: { workspaceId: string; site: string },
+    change: () => Promise<Answer>,
+  ): Promise<Answer> {
+    const key = JSON.stringify([held.workspaceId, held.site]);
+    if (this.changing.has(key)) {
+      throw new JiraWebhookBusyError({ site: held.site });
+    }
+    this.changing.add(key);
+    try {
+      return await change();
+    } finally {
+      this.changing.delete(key);
+    }
+  }
+
+  private async registerOwned(
+    props: JiraSiteWebhookOwner & { site: string },
+  ): Promise<JiraSiteWebhook> {
+    const { site } = props;
+    const admin = await this.signedIn(props);
 
     const held = { workspaceId: props.workspaceId, site };
     const secret = VaultedJiraSiteWebhooks.newSecret();
@@ -122,9 +160,10 @@ export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
     return this.shown(held);
   }
 
-  async rotate(props: JiraSiteWebhookOwner): Promise<JiraSiteWebhook> {
-    this.throttle.attempt({ userId: props.userId });
-    const { site } = await this.owned(props);
+  private async rotateOwned(
+    props: JiraSiteWebhookOwner & { site: string },
+  ): Promise<JiraSiteWebhook> {
+    const { site } = props;
     const held = { workspaceId: props.workspaceId, site };
     const registration = await this.webhooks.registration(held);
     const webhookId = registration?.jiraWebhookId ?? null;
@@ -132,7 +171,7 @@ export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
       throw new JiraWebhookNotRegisteredError({ site });
     }
 
-    const admin = await this.signedIn({ ...props, site });
+    const admin = await this.signedIn(props);
     const secret = VaultedJiraSiteWebhooks.newSecret();
     const webhook = this.definition({ hookId: registration.hookId, secret });
     await this.asked(site, () => admin.rotate({ ...webhook, webhookId }));

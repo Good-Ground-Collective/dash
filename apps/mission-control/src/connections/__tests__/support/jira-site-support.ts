@@ -12,6 +12,7 @@ import {
   siteWebhookAdministrationCapability,
   siteWebhooksCapability,
 } from '@dash/integrations-core';
+import { z } from 'zod';
 
 import { FakeSiteWebhookAdministration } from '#src/connections/__tests__/support/jira-webhooks/fake-site-webhook-administration.ts';
 import { FakeSiteWebhooks } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
@@ -134,28 +135,31 @@ export class FakeSiteCredentialInspector implements SiteCredentialInspector {
   }
 }
 
+const fakeJiraIntegrationPropsSchema = z.object({
+  inspector: z.custom<FakeSiteCredentialInspector>(),
+  finder: z.custom<FollowableWorkSearch>().optional(),
+  administration: z
+    .custom<FakeSiteWebhookAdministration>()
+    .default(() => new FakeSiteWebhookAdministration()),
+});
+
 /** Offers the fake inspector as the `jira` provider, so routes sit where Jira's will. */
 export class FakeJiraIntegration implements Integration {
   readonly id = 'jira';
   readonly provider = 'jira';
   private readonly capabilities: Capabilities;
 
-  constructor(props: {
-    inspector: FakeSiteCredentialInspector;
-    finder?: FollowableWorkSearch;
-    administration?: FakeSiteWebhookAdministration;
-  }) {
+  constructor(props: z.input<typeof fakeJiraIntegrationPropsSchema>) {
+    const { inspector, finder, administration } =
+      fakeJiraIntegrationPropsSchema.parse(props);
     const capabilities = CapabilitySet.empty()
-      .with(siteCredentialCapability, props.inspector)
+      .with(siteCredentialCapability, inspector)
       .with(siteWebhooksCapability, new FakeSiteWebhooks())
-      .with(
-        siteWebhookAdministrationCapability,
-        props.administration ?? new FakeSiteWebhookAdministration(),
-      );
+      .with(siteWebhookAdministrationCapability, administration);
     this.capabilities =
-      props.finder === undefined
+      finder === undefined
         ? capabilities
-        : capabilities.with(followableWorkCapability, props.finder);
+        : capabilities.with(followableWorkCapability, finder);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
