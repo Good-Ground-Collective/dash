@@ -21,6 +21,11 @@ const (
 	launchPrefix   = "launch-"
 	readyFile      = "ready.txt"
 
+	// wholeEnvironmentVariable asks the fake runner to keep its whole
+	// environment, which only a test that gives the daemon none of this
+	// machine's may do.
+	wholeEnvironmentVariable = "BENCH_TASKS_WHOLE_ENVIRONMENT"
+
 	// quietFor is how long a behaviour that is silent on purpose writes nothing,
 	// longer than the one-second silence limit the tests give a chat.
 	quietFor = 1500 * time.Millisecond
@@ -107,6 +112,13 @@ func runHelper(behaviour string) int {
 		return 2
 	}
 	keep(out, "env-"+taskID+".json", string(environment))
+	if os.Getenv(wholeEnvironmentVariable) == "1" {
+		whole, err := json.Marshal(os.Environ())
+		if err != nil {
+			return 2
+		}
+		keep(out, "environ-"+taskID+".json", string(whole))
+	}
 
 	if behaviour == oldRunner {
 		return refuseNewerProtocol(start)
@@ -123,6 +135,9 @@ func runHelper(behaviour string) int {
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"artifact","artifactId":"artifact-1","version":3,"verdict":"accepted"}`)
 		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Because.","artifactId":"artifact-1","version":3,"errors":[],"costUsd":0.25,"numTurns":4,"durationMs":10}`)
+	case "done-when-released":
+		waitForRelease(out, taskID)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
 	case "idle-exit":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"idle","sessionId":"session-1"}`)
