@@ -87,8 +87,9 @@ func idleLineThenWait(stdin *bufio.Reader, out, taskID string) int {
 func doneOnRelease(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 	waitForRelease(out, taskID)
-	line(`{"type":"future.thing","anything":true}`)
-	line(`{"type":"future.thing","anything":true}`)
+	for range 2000 {
+		line(`{"type":"future.thing","anything":true}`)
+	}
 	line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Finished.","errors":[],"costUsd":0.5,"numTurns":3,"durationMs":10}`)
 	keep(out, "finished-"+taskID, "finished")
 	if !awaitCancel(stdin, out, taskID) {

@@ -21,9 +21,9 @@ const (
 	stderrTailSize = 8 << 10
 	pipeDelay      = 2 * time.Second
 
-	// linesAhead is how many lines are read while the daemon waits on Dash, so
-	// that each is stamped when the runner wrote it and not when it is handled.
-	linesAhead = 256
+	// maxWaitingBytes is how much the runner may write while the daemon waits on
+	// Dash before the reading of its lines waits too.
+	maxWaitingBytes = 8 << 20
 )
 
 // lineEvent is one line of the runner's stdout, decoded, or why it could not be.
@@ -33,6 +33,7 @@ type lineEvent struct {
 	err  error
 	// readAt is when the line was read, which can be well before it is handled.
 	readAt time.Time
+	size   int
 }
 
 // child is a running runner process. Its lines arrive on lines until its stdout
@@ -69,7 +70,7 @@ func startChild(ctx context.Context, node, script, dir string, env []string, sec
 		cmd:     exec.CommandContext(runCtx, node, script),
 		release: release,
 		stderr:  tailBuffer{secrets: secrets},
-		lines:   make(chan lineEvent, linesAhead),
+		lines:   make(chan lineEvent),
 		exited:  make(chan struct{}),
 
 		outbox:  newOutbox(),
@@ -103,27 +104,63 @@ func startChild(ctx context.Context, node, script, dir string, env []string, sec
 		close(c.exited)
 	})
 	c.workers.Go(c.writeLines)
+	read := make(chan lineEvent)
 	c.workers.Go(func() {
-		defer close(c.lines)
-		c.readLines(stdout)
+		defer close(read)
+		readLines(stdout, read)
 	})
+	c.workers.Go(func() { queueLines(read, c.lines) })
 	return c, nil
 }
 
 // readLines decodes the runner's stdout until it ends. A line over the limit
 // ends the reading, and the rest is drained so the runner never blocks on it.
-func (c *child) readLines(stdout io.Reader) {
+func readLines(stdout io.Reader, lines chan<- lineEvent) {
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 64<<10), maxLineBytes)
 	for scanner.Scan() {
 		line, err := decodeLine(scanner.Bytes())
-		c.lines <- lineEvent{line: line, err: err, readAt: time.Now()}
+		lines <- lineEvent{line: line, err: err, readAt: time.Now(), size: len(scanner.Bytes())}
 	}
 	if err := scanner.Err(); err != nil {
-		c.lines <- lineEvent{err: fmt.Errorf("read the runner's output: %w", err)}
+		lines <- lineEvent{err: fmt.Errorf("read the runner's output: %w", err)}
 	}
 	if _, err := io.Copy(io.Discard, stdout); err != nil {
-		c.lines <- lineEvent{err: fmt.Errorf("drain the runner's output: %w", err)}
+		lines <- lineEvent{err: fmt.Errorf("drain the runner's output: %w", err)}
+	}
+}
+
+// queueLines passes on what is read in order and closes handled after the last.
+// It keeps taking lines while none is being handled, so that each is stamped
+// when the runner wrote it, until maxWaitingBytes of them wait.
+func queueLines(read <-chan lineEvent, handled chan<- lineEvent) {
+	defer close(handled)
+
+	var waiting []lineEvent
+	size := 0
+	for read != nil || len(waiting) > 0 {
+		var next lineEvent
+		var pass chan<- lineEvent
+		if len(waiting) > 0 {
+			next, pass = waiting[0], handled
+		}
+		take := read
+		if size >= maxWaitingBytes {
+			take = nil
+		}
+
+		select {
+		case event, open := <-take:
+			if !open {
+				read = nil
+				continue
+			}
+			waiting = append(waiting, event)
+			size += event.size
+		case pass <- next:
+			waiting = slices.Delete(waiting, 0, 1)
+			size -= next.size
+		}
 	}
 }
 
