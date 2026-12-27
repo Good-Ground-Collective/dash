@@ -56,6 +56,9 @@ type Supervisor struct {
 	// Supervisor without it runs nothing.
 	States *runstate.Store
 
+	// Stacks builds the stack each task runs in. Nil builds none.
+	Stacks Stacks
+
 	// Plugins says which plugins an agent's run, and a restricted one, has to
 	// turn off.
 	Plugins PluginLister
@@ -170,6 +173,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		Workspaces:       s.Workspaces,
 		Env:              s.Env,
 		States:           s.States,
+		Stacks:           s.Stacks,
 		Plugins:          s.Plugins,
 		ClaudeSettings:   s.ClaudeSettings,
 		GitVersion:       s.GitVersion,

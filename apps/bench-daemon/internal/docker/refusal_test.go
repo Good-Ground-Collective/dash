@@ -44,6 +44,7 @@ func TestClientRefusesABadNameBeforeCalling(t *testing.T) {
 			"create with image": only(client.CreateContainer(ctx, docker.ContainerSpec{Name: "box", Image: ref})),
 			"inspect image":     only(client.InspectImage(ctx, ref)),
 			"pull":              client.PullImage(ctx, ref, nil),
+			"remove image":      client.RemoveImage(ctx, ref),
 			"build tag":         only(client.BuildImage(ctx, docker.BuildOptions{Context: strings.NewReader(""), Tags: []string{ref}})),
 		})
 	}
