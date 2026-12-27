@@ -53,8 +53,8 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * `stop_requested_at` stays once set, and `stop_served_at` is when the current claim heard of it.
  *
  * `agent_profile_id` is the agent the task runs as, and null when it runs as its owner.
- * `claude_token_id` is the Claude token the run draws on, and null when it uses its bench's own
- * sign-in.
+ * `claude_token_id` is the Claude token the latest claim chose for the run, and null before a
+ * claim or once that token is removed.
  *
  * A `chat` task with `mission_objective_id` set is a mission, whose scope and settings are set with
  * it, and each workspace has at most one unended mission per objective, whoever started it,

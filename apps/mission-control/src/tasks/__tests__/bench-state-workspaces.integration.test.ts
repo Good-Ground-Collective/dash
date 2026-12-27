@@ -35,7 +35,7 @@ class TwinBenchServices {
       name: founding.name,
       info: {
         ...BenchFixtures.info().payload,
-        tasks: { ready: true, chat: true, agents: true },
+        tasks: { ready: true, chat: true, agents: true, personal: true },
         plugins: [{ id: 'flight-rules@flight-rules', version: '3.0.0' }],
       },
     });
@@ -111,10 +111,14 @@ describe('task services with one bench id in two workspaces', () => {
   it('offers each bench only what its own daemon said it can run', async () => {
     await expect(
       services.capabilities.of({ benchId: founding.id }),
-    ).resolves.toEqual({ chat: true, agents: true });
+    ).resolves.toEqual({ chat: true, agents: true, personal: true });
     await expect(
       services.capabilities.of({ benchId: neighbour.principalId }),
-    ).resolves.toEqual({ chat: false, agents: false });
+    ).resolves.toEqual({
+      chat: false,
+      agents: false,
+      personal: false,
+    });
   });
 
   it('finds flight-rules on the bench of the mission’s workspace', async () => {

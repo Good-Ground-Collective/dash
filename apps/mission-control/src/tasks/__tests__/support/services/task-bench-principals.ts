@@ -7,22 +7,21 @@ import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 const taskBenchPrincipalsPropsSchema = z.object({
   unpaired: z.custom<ReadonlySet<string>>().default(() => new Set<string>()),
   elsewhere: z.custom<ReadonlySet<string>>().default(() => new Set<string>()),
-  personal: z.custom<ReadonlySet<string>>().default(() => new Set<string>()),
 });
 
 /** The bench accounts of the task tests, as the service account repository lists them: all in the founding workspace but those named `elsewhere`, which it does not list there. */
 export class TaskBenchPrincipals {
   /** The bench ids `find` was asked for, in order. */
   readonly lookups: string[] = [];
+  /** The bench ids their pairer marked Personal, which a test adds to as it runs. */
+  readonly markedPersonal = new Set<string>();
   private readonly unpaired: ReadonlySet<string>;
   private readonly elsewhere: ReadonlySet<string>;
-  private readonly personal: ReadonlySet<string>;
 
   constructor(props: z.input<typeof taskBenchPrincipalsPropsSchema> = {}) {
     const parsed = taskBenchPrincipalsPropsSchema.parse(props);
     this.unpaired = parsed.unpaired;
     this.elsewhere = parsed.elsewhere;
-    this.personal = parsed.personal;
   }
 
   async find(props: { id: string }): Promise<ServicePrincipal | null> {
@@ -53,7 +52,7 @@ export class TaskBenchPrincipals {
       scopes: this.unpaired.has(id)
         ? ['heartbeat:write']
         : ['heartbeat:write', 'bench:tasks'],
-      personal: this.personal.has(id),
+      personal: this.markedPersonal.has(id),
       createdAt: '2026-03-01T09:00:00.000Z',
     }));
   }

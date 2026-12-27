@@ -55,6 +55,7 @@ describe('PrincipalOwnedTaskBenches creating', () => {
 describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
   it('refuses a follow-up and a retry onto an owned bench without bench:tasks', async () => {
     const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
+    await services.allowPersonalWork();
     services.startClock();
     const failed = await services.ended({ outcome: 'failed' });
     const heard = services.heard.changes.length;
@@ -156,13 +157,12 @@ const adas = { userId: ada, workspaceId: foundingWorkspaceId };
 
 /** The task services with benches a test marks Personal as it goes. */
 class PersonalBenchServices {
-  readonly personal = new Set<string>();
-  readonly services = new TaskServicesWorld({
-    personalBenches: this.personal,
-  });
+  readonly services = new TaskServicesWorld();
+  readonly personal = this.services.principals.markedPersonal;
 
   /** A task `requester` started on the desk bench, which failed. */
   async failedTaskOf(requester: TaskRequester): Promise<Task> {
+    await this.services.allowPersonalWork();
     const { task } = await this.services.queue.create({
       ...requester,
       question,

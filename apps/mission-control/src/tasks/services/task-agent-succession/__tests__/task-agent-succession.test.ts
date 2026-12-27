@@ -9,8 +9,9 @@ const { ada, deskBench, spareBench } = taskIds;
 const question = 'Which queue suits a long run?';
 
 let services: TaskServicesWorld;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
 });
 afterEach(() => {

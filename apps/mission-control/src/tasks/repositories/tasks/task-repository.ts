@@ -53,7 +53,7 @@ import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
-  claudeTokens: z.custom<Pick<ClaudeTokenSelection, 'choose'>>(),
+  claudeTokens: z.custom<Pick<ClaudeTokenSelection, 'choose' | 'chooseOwn'>>(),
 });
 
 export interface TaskRepository

@@ -152,9 +152,8 @@ describe('StoredOwnedTaskSettings with a Personal bench', () => {
   const graces = { ...requester, userId: taskIds.grace };
 
   it('refuses it as a colleague’s default, and takes it as its pairer’s', async () => {
-    const services = new TaskServicesWorld({
-      personalBenches: new Set([taskIds.deskBench]),
-    });
+    const services = new TaskServicesWorld();
+    services.principals.markedPersonal.add(taskIds.deskBench);
 
     await expect(
       services.settings.save({
@@ -172,14 +171,13 @@ describe('StoredOwnedTaskSettings with a Personal bench', () => {
   });
 
   it('reads a colleague’s saved default as none once the bench turns Personal', async () => {
-    const personal = new Set<string>();
-    const services = new TaskServicesWorld({ personalBenches: personal });
+    const services = new TaskServicesWorld();
     await services.settings.save({
       ...graces,
       defaultBenchId: taskIds.deskBench,
     });
 
-    personal.add(taskIds.deskBench);
+    services.principals.markedPersonal.add(taskIds.deskBench);
 
     expect((await services.settings.read(graces)).defaultBenchId).toBeNull();
   });

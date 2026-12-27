@@ -98,6 +98,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await started?.store.reset();
+  await started?.store.claudeTokens.holdOwnTokens();
 });
 
 afterAll(async () => {

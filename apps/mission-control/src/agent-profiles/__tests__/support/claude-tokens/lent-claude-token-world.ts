@@ -4,13 +4,14 @@ import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-
 import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
 import type { ClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { LentClaudeTokenRepository } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
+import type { OwnedClaudeTokenRepository } from '#src/agent-profiles/repositories/owned-claude-tokens/owned-claude-token-repository.ts';
 import {
   type ClaudeTokenRunReports,
   StoredClaudeTokenRunReports,
 } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import {
   type ClaudeTokenSelection,
-  LentClaudeTokenSelection,
+  RankedClaudeTokenSelection,
 } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 
@@ -18,6 +19,7 @@ import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-toke
 export interface LentClaudeTokenStore {
   tokens: ClaudeTokenRepository;
   lent: LentClaudeTokenRepository;
+  owned: OwnedClaudeTokenRepository;
   addAgent(): Promise<string>;
   addLoan(loan: {
     agentProfileId: string;
@@ -51,8 +53,9 @@ export class LentClaudeTokenWorld {
       tokens: this.tokens,
       cipher: ClaudeTokenFixtures.cipher(),
     });
-    this.selection = new LentClaudeTokenSelection({
+    this.selection = new RankedClaudeTokenSelection({
       lent: this.store.lent,
+      owned: this.store.owned,
       vault: this.vault,
     });
     this.runReports = new StoredClaudeTokenRunReports({
@@ -67,6 +70,18 @@ export class LentClaudeTokenWorld {
 
   addAgent(): Promise<string> {
     return this.store.addAgent();
+  }
+
+  /** Adds a new token of the world's owner, or of `ownerUserId`, lent to no agent. */
+  async hold(
+    props: { ownerUserId?: string; label?: string } = {},
+  ): Promise<string> {
+    const { id } = await this.vault.hold({
+      ownerUserId: props.ownerUserId ?? this.ownerUserId,
+      label: props.label ?? 'Laptop',
+      token: 'sk-ant-oat01-test-owned-value-DDDD',
+    });
+    return id;
   }
 
   /** Lends the agent a new token of the world's owner, or of `ownerUserId` when another person lends. */

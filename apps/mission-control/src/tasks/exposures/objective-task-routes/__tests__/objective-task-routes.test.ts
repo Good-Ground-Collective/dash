@@ -3,6 +3,7 @@ import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-peopl
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 
 const question = 'Which queue suits this epic?';
@@ -140,7 +141,7 @@ describe('GET /objectives/:id/tasks', () => {
       benchId: deskId,
       objectiveId: taskObjectives.githubEpic,
     });
-    await harness.finishTask({
+    await TaskQueueing.finished(harness.world, {
       taskId: harness.createdTaskId(first),
       benchId: deskId,
       artifact: { id: 'artifact-1', version: 1 },

@@ -17,8 +17,9 @@ import {
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
 });
 afterEach(() => {
@@ -34,6 +35,7 @@ describe('OwnedTaskQueue bench ownership', () => {
     services = new TaskServicesWorld({
       benchesElsewhere: new Set([taskIds.graceBench]),
     });
+    await services.allowPersonalWork();
     services.startClock();
     const { thread } = await services.queue.create({
       ...asAda,

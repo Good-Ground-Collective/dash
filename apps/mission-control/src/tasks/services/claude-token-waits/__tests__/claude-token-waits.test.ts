@@ -20,6 +20,7 @@ describe('SelectionClaudeTokenWaits', () => {
       question: 'What broke?',
       agentId,
     });
+    await services.allowPersonalWork();
     const own = await services.asked();
     const { waits } = services.world.claudeTokens;
     const offered = async () =>
@@ -66,6 +67,47 @@ describe('SelectionClaudeTokenWaits', () => {
 
     await expect(claudeTokens.waits.among([task, colleagues])).resolves.toEqual(
       new Set(),
+    );
+  });
+});
+
+describe('SelectionClaudeTokenWaits for a task with no agent', () => {
+  it('holds back the task, offers and view until its starter has a token of their own', async () => {
+    const services = new TaskServicesWorld();
+    services.capableBenches.allowPersonal(deskBench);
+    const task = await services.asked();
+    const { claudeTokens } = services.world;
+    const offered = async () =>
+      (await services.benchQueue.offers({ benchId: deskBench })).offers.map(
+        (offer) => offer.taskId,
+      );
+
+    await claudeTokens.hold({ ownerUserId: grace });
+
+    await expect(claudeTokens.waits.among([task])).resolves.toEqual(
+      new Set([task.id]),
+    );
+    await expect(offered()).resolves.toEqual([]);
+    await expect(
+      services.benchQueue.claim({ benchId: deskBench, taskId: task.id }),
+    ).rejects.toMatchObject({ name: 'TaskNotClaimableError' });
+
+    await claudeTokens.hold();
+
+    await expect(claudeTokens.waits.among([task])).resolves.toEqual(new Set());
+    await expect(offered()).resolves.toEqual([task.id]);
+  });
+
+  it('answers for each task by the own tokens of the person who started it', async () => {
+    const services = new TaskServicesWorld();
+    const task = await services.asked();
+    const colleagues = { ...task, id: 'colleagues', ownerUserId: grace };
+    const { claudeTokens } = services.world;
+
+    await claudeTokens.hold();
+
+    await expect(claudeTokens.waits.among([task, colleagues])).resolves.toEqual(
+      new Set(['colleagues']),
     );
   });
 });
