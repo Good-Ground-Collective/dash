@@ -67,7 +67,8 @@ type StackHealthCheck struct {
 
 // StackFileProblem is one reason a stack file is refused. Path is the dotted
 // location of the field at fault, empty for the file as a whole. Neither field
-// holds a value from the file.
+// holds text from the file, but for list indexes and the env names of a service
+// in Path.
 type StackFileProblem struct {
 	Path    string `json:"path"`
 	Message string `json:"message"`

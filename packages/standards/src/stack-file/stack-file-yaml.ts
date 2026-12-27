@@ -30,7 +30,7 @@ export class StackFileYaml {
     node: ParsedNode | null,
     depth: number,
     flow: boolean,
-    path: string,
+    segments: readonly (string | number)[],
   ): ContractDocument {
     if (node === null) return null;
     if (isAlias(node)) {
@@ -50,7 +50,7 @@ export class StackFileYaml {
       const inFlow = flow || node.flow === true;
 
       return node.items.map((item, index) =>
-        this.nodeValue(item, depth + 1, inFlow, `${path}${index}.`),
+        this.nodeValue(item, depth + 1, inFlow, [...segments, index]),
       );
     }
     if (!isMap(node)) {
@@ -68,12 +68,12 @@ export class StackFileYaml {
       if (entries.has(name)) {
         throw new StackFileRefusal({
           message: 'A mapping repeats a key.',
-          path: path.slice(0, -1),
+          segments: [...segments],
         });
       }
       entries.set(
         name,
-        this.nodeValue(value, depth + 1, inFlow, `${path}${name}.`),
+        this.nodeValue(value, depth + 1, inFlow, [...segments, name]),
       );
     }
 
@@ -84,7 +84,7 @@ export class StackFileYaml {
   private checkKeyLine(key: ParsedNode, flow: boolean): void {
     const [start, end] = key.range;
     const indicator =
-      /^(?:[ \r\n]|#[^\n]*)*:/.exec(this.text.slice(end))?.[0] ?? '';
+      StackFileYaml.INDICATOR.exec(this.text.slice(end))?.[0] ?? '';
     if (indicator === '') return;
 
     const split = `${this.text.slice(start, end)}${indicator}`.includes('\n');
@@ -108,6 +108,9 @@ export class StackFileYaml {
   /** A surrogate escape, which only the Go parser refuses as this one should, or `\/`, which it does not know. */
   private static readonly REFUSED_ESCAPE =
     /(?<!\\)(?:\\\\)*\\(?:\/|(?:u|U0000)[dD][89a-fA-F][0-9a-fA-F]{2})/;
+
+  /** Space and comments up to a key's `:`. A comment ends at its line break, so there is one way to match and the time stays linear. */
+  private static readonly INDICATOR = /^(?:[ \r\n]|#[^\n]*\n)*:/;
 
   /** The most characters the Go parser allows from the start of a key to its `:`. */
   private static readonly KEY_MAX = 1024;
@@ -142,7 +145,7 @@ export class StackFileYaml {
       });
     }
 
-    return new StackFileYaml(text).nodeValue(document.contents, 0, false, '');
+    return new StackFileYaml(text).nodeValue(document.contents, 0, false, []);
   }
 
   /** Refuses anchors, aliases, explicit tags and some escapes, and bounds the nesting before the composer recurses into it. */

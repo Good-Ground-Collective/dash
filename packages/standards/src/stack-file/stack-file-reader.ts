@@ -1,6 +1,5 @@
 import type { ContractValidation } from '#src/contracts/contract-validator.js';
 import type { StackFile } from '#src/contracts/stack-file/stack-file.js';
-import { stackProblemPathMax } from '#src/contracts/stack-file/stack-file-limits.js';
 import { stackFileValidator } from '#src/contracts/stack-file/stack-file-validator.js';
 import { StackFileRefusal } from '#src/stack-file/stack-file-refusal.js';
 import { StackFileText } from '#src/stack-file/stack-file-text.js';
@@ -28,12 +27,7 @@ export class YamlStackFileReader implements StackFileReader {
 
       return {
         ok: false,
-        problems: [
-          {
-            path: refusal.path.slice(0, stackProblemPathMax),
-            message: refusal.message,
-          },
-        ],
+        problems: [{ path: refusal.path, message: refusal.message }],
       };
     }
   }

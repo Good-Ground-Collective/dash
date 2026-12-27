@@ -8,7 +8,7 @@
       "type": "string"
     },
     "service": {
-      "description": "The name of the service in the stack file.",
+      "description": "The name of an optional service of the stack file, or of one the bench offers itself from its catalog.",
       "maxLength": 63,
       "pattern": "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$",
       "type": "string"

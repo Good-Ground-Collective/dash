@@ -26,14 +26,23 @@ type stackCheck struct {
 
 func (c *stackCheck) fail(path, message string) {
 	if len(c.problems) < StackProblemsMax {
-		c.problems = append(c.problems, StackFileProblem{Path: stackProblemPath(path), Message: message})
+		c.problems = append(c.problems, StackFileProblem{Path: stackProblemPath(stackSegments(path)), Message: message})
 	}
 }
 
-func stackProblemPath(path string) string {
-	runes := []rune(path)
+// stackSegments splits a path the check built. It holds only field names, list
+// indexes and env names, none of which has a `.` or is a number but an index.
+func stackSegments(path string) []any {
+	var segments []any
+	for name := range strings.SplitSeq(path, ".") {
+		if index, err := strconv.Atoi(name); err == nil {
+			segments = append(segments, index)
+		} else if name != "" {
+			segments = append(segments, name)
+		}
+	}
 
-	return string(runes[:min(len(runes), StackProblemPathMax)])
+	return segments
 }
 
 func stackField(path, name string) string {
@@ -133,6 +142,10 @@ func (c *stackCheck) command(into *[]string) func(string, any) {
 	}
 }
 
+func isStackEnvName(name string) bool {
+	return name != "__proto__" && len(name) <= StackEnvNameMax && stackEnvNamePattern.MatchString(name)
+}
+
 // env never puts a name that is not one in a path: it may hold the secret meant
 // for the value.
 func (c *stackCheck) env(into *map[string]string) func(string, any) {
@@ -148,7 +161,7 @@ func (c *stackCheck) env(into *map[string]string) func(string, any) {
 		}
 		*into = make(map[string]string, len(entries))
 		for _, name := range slices.Sorted(maps.Keys(entries)) {
-			if name == "__proto__" || len(name) > StackEnvNameMax || !stackEnvNamePattern.MatchString(name) {
+			if !isStackEnvName(name) {
 				c.fail(path, "Holds a name that is not an env name.")
 
 				continue

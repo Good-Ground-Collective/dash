@@ -30,7 +30,8 @@ type SandboxServiceRequestV1Payload struct {
 	// run or obey it.
 	Reason string `json:"reason"`
 
-	// The name of the service in the stack file.
+	// The name of an optional service of the stack file, or of one the bench offers
+	// itself from its catalog.
 	Service string `json:"service"`
 }
 

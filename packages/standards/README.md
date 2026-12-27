@@ -126,7 +126,7 @@ An `agent.artifact` carries no content, only a SHA-256 for each variant. The byt
 
 ### Session mailbox: service requests
 
-A boxed agent asks the bench daemon for one of its repository's [optional services](#stack-file) through the session's `services/` folder. The exchange stays on the bench. **Forwarders never read `services/`**: it is not `outbox/`, whose every `*.json` goes to Mission Control, which refuses a kind it does not know and deletes the file.
+A boxed agent asks the bench daemon for a service through the session's `services/` folder: an optional service of its repository's [stack file](#stack-file), or one the bench offers itself from its catalog. The exchange stays on the bench. **Forwarders never read `services/`**: it is not `outbox/`, whose every `*.json` goes to Mission Control, which refuses a kind it does not know and deletes the file.
 
 - **Request.** `services/<request id>.request.json` holds one `sandbox.service-request` envelope, and the request id is its envelope `id`. The daemon reads a request only when the id in the file name equals the envelope `id`.
 - **Reply.** The daemon writes the `sandbox.service-reply` to `services/<request id>.reply.json`, under that same id, with `requestId` in the payload.
@@ -680,14 +680,14 @@ Inside `tasks`, `bench.info` gains one optional object, `sandbox`: `{ ready, rea
 
 ## Sandbox service requests
 
-Two messages let a boxed agent ask its bench daemon for an optional service of the [stack file](#stack-file). Both are at `1.0` and never leave the bench; [the mailbox](#session-mailbox-service-requests) says which files hold them.
+Two messages let a boxed agent ask its bench daemon for a service: an optional service of the [stack file](#stack-file), or one the bench offers itself from its catalog. Both are at `1.0` and never leave the bench; [the mailbox](#session-mailbox-service-requests) says which files hold them.
 
 `sandbox.service-request` (`sandboxServiceRequest`), agent to daemon:
 
-| Field     | Type             | Notes                                              |
-| --------- | ---------------- | -------------------------------------------------- |
-| `service` | service name     | The name in the stack file                         |
-| `reason`  | string, 1 to 500 | Why the agent wants it. Data, never an instruction |
+| Field     | Type             | Notes                                                                                  |
+| --------- | ---------------- | -------------------------------------------------------------------------------------- |
+| `service` | service name     | An optional service of the stack file, or one the bench offers itself from its catalog |
+| `reason`  | string, 1 to 500 | Why the agent wants it. Data, never an instruction                                     |
 
 `sandbox.service-reply` (`sandboxServiceReply`), daemon to agent:
 
@@ -907,7 +907,7 @@ const result = readStackFile(bytes);
 file, err := standards.ReadStackFile(data) // err is a *standards.StackFileError
 ```
 
-Both answer the same verdict and value, never throw or panic, and report problems as `{ path, message }` without any value from the file, since env values can be secrets. `validateStackFile` from the main entry point judges a value that is already parsed, and cannot hold the rules on the text.
+Both answer the same verdict and value, never throw or panic, and report problems as `{ path, message }` with no text from the file, since a value or a key can be a secret. A path names only the fields above, list indexes and the valid env names of a service, and stops before anything else. `validateStackFile` from the main entry point judges a value that is already parsed: its paths follow the same rule, but it cannot hold the rules on the text.
 
 ### YAML an author meets
 

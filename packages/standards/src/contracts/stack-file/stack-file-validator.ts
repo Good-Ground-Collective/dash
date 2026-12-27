@@ -1,45 +1,31 @@
-import {
-  type ContractProblem,
-  type ContractValidation,
-  type ContractValidator,
-  ZodContractValidator,
+import type {
+  ContractValidation,
+  ContractValidator,
 } from '#src/contracts/contract-validator.js';
 import {
-  stackEnvNameSchema,
   stackFile,
   type StackFile,
 } from '#src/contracts/stack-file/stack-file.js';
-import {
-  stackProblemPathMax,
-  stackProblemsMax,
-} from '#src/contracts/stack-file/stack-file-limits.js';
+import { stackProblemsMax } from '#src/contracts/stack-file/stack-file-limits.js';
+import { StackProblemPath } from '#src/contracts/stack-file/stack-problem-path.js';
 
-/** A `ContractValidator` for stack files whose problems are safe to log: the list and each path are bounded, and a path stops before an env name that is not one, since such a name may hold the secret meant for the value. */
+/** A `ContractValidator` for stack files whose problems are safe to log: the list is bounded, and each path is a `StackProblemPath`. */
 export class StackFileValidator implements ContractValidator<StackFile> {
-  private readonly contract = new ZodContractValidator({ contract: stackFile });
-
   // eslint-disable-next-line preflight/no-unknown-parameters -- the validator judges untrusted input, so the parameter is deliberately unparsed
   validate(value: unknown): ContractValidation<StackFile> {
-    const result = this.contract.validate(value);
+    const parsed = stackFile.schema.safeParse(value);
 
-    if (result.ok) return result;
+    if (parsed.success) return { ok: true, value: parsed.data };
 
     return {
       ok: false,
-      problems: result.problems
+      problems: parsed.error.issues
         .slice(0, stackProblemsMax)
-        .map((problem) => this.bounded(problem)),
+        .map(({ path, message }) => ({
+          path: StackProblemPath.of(path),
+          message,
+        })),
     };
-  }
-
-  private bounded({ path, message }: ContractProblem): ContractProblem {
-    const named = /^(.*\.env)\.(.*)$/s.exec(path);
-    const safe =
-      named && !stackEnvNameSchema.safeParse(named[2]).success
-        ? (named[1] ?? '')
-        : path;
-
-    return { path: safe.slice(0, stackProblemPathMax), message };
   }
 }
 

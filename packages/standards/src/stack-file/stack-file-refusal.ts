@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
+import { StackProblemPath } from '#src/contracts/stack-file/stack-problem-path.js';
+
 const stackFileRefusalProps = z.object({
   message: z.string(),
-  path: z.string().default(''),
+  segments: z.array(z.union([z.string(), z.number()])).default([]),
 });
 
 /** Thrown while a stack file's text is read, and turned into a problem before the reader answers. Its message and path never hold a value from the file. */
@@ -11,9 +13,9 @@ export class StackFileRefusal extends Error {
   readonly path: string;
 
   constructor(props: z.input<typeof stackFileRefusalProps>) {
-    const { message, path } = stackFileRefusalProps.parse(props);
+    const { message, segments } = stackFileRefusalProps.parse(props);
 
     super(message);
-    this.path = path;
+    this.path = StackProblemPath.of(segments);
   }
 }

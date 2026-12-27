@@ -14,7 +14,7 @@ export const knownAddServiceRefusals = [
   'not-a-task',
 ] as const;
 
-/** Starts one of the repository's optional services beside a boxed task. */
+/** Starts a service beside a boxed task: an optional service of the repository's stack file, or one the bench offers itself from its catalog. */
 export const addService = new ToolDefinition({
   name: 'add_service',
   version: '1.0',

@@ -28,6 +28,9 @@
       ]
     }
   },
+  "colon-inside-a-comment.yaml": {
+    "image": "i"
+  },
   "crlf.yaml": {
     "image": "node:24",
     "services": {
@@ -100,6 +103,9 @@
       "optional": []
     }
   },
+  "hash-after-a-quote-inside-text.yaml": {
+    "image": "i"
+  },
   "hex-port.yaml": {
     "image": "i",
     "services": {
@@ -165,6 +171,35 @@
           "name": "s",
           "image": "i",
           "port": 80
+        }
+      ]
+    }
+  },
+  "quote-after-a-colon-inside-text.yaml": {
+    "image": "i"
+  },
+  "quote-inside-a-plain-value.yaml": {
+    "image": "i",
+    "services": {
+      "default": [
+        {
+          "name": "s",
+          "image": "i",
+          "port": 1,
+          "command": [
+            "a - \"b",
+            "c - 'd",
+            "e:- \"f",
+            "g:\"h",
+            "i :\"j",
+            "-\"k",
+            "l \"m",
+            "n - 'o"
+          ],
+          "env": {
+            "A": "p - \"q",
+            "B": "r:'s"
+          }
         }
       ]
     }

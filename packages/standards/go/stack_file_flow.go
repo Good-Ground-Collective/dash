@@ -26,7 +26,7 @@ func (t stackTree) lenient(node *yaml.Node, block int) bool {
 	if node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
 		alone := indentation(first) == start && start <= block
 
-		return alone || blockCommentTouches.MatchString(string(first[start:min(start+StackProblemPathMax, len(first))]))
+		return alone || blockCommentTouches.MatchString(string(first[start:]))
 	}
 	if node.Style&(yaml.FlowStyle|yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) == 0 {
 		return false
@@ -58,12 +58,17 @@ func indentation(line []rune) int {
 	return indent
 }
 
-// flowScan follows one flow collection or quoted string to where it ends.
+// flowScan follows one flow collection or quoted string to where it ends. It
+// reads each rune once: the text is hostile, and may be one long line.
 type flowScan struct {
-	depth    int
-	quote    rune
-	previous rune
-	refused  bool
+	depth int
+	quote rune
+	// plain is set inside a plain value, where a quote is text.
+	plain bool
+	// closed is set after a quoted string or a collection ends, where a `:` is
+	// an indicator whatever follows it.
+	closed  bool
+	refused bool
 }
 
 // underIndented reports a further line, whose first character stands at indent,
@@ -90,9 +95,10 @@ func (s *flowScan) read(line []rune, from int) bool {
 			case s.quote == '\'' && r == '\'' && i+1 < len(line) && line[i+1] == '\'':
 				i++
 			case r == s.quote:
-				s.quote, s.previous = 0, r
+				s.quote, s.closed = 0, true
+				s.refuseTouchingComment(line, i)
 				if s.depth == 0 {
-					return s.end(line, i)
+					return true
 				}
 			}
 
@@ -102,31 +108,55 @@ func (s *flowScan) read(line []rune, from int) bool {
 		case r == ' ':
 			continue
 		case r == '#' && (i == 0 || line[i-1] == ' '):
+			s.plain = false
+
 			return false
 		case r == '?' && i+1 < len(line) && line[i+1] != ' ':
 			s.refused = true
-		case r == '#' && strings.ContainsRune(`[{,]}"'`, line[i-1]):
+		case r == '#' && !s.plain:
 			s.refused = true
-		case (r == '"' || r == '\'') && strings.ContainsRune("\x00[{,:?-", s.previous):
+		case (r == '"' || r == '\'') && !s.plain:
 			s.quote = r
+
+			continue
 		case r == '[' || r == '{':
 			s.depth++
 		case r == ']' || r == '}':
 			s.depth--
 			if s.depth <= 0 {
-				return s.end(line, i)
+				s.refuseTouchingComment(line, i)
+
+				return true
 			}
 		}
-		s.previous = r
+		s.plain = s.plainAfter(line, i)
+		s.closed = r == ']' || r == '}'
 	}
 
 	return false
 }
 
-// end reports the end of the value at the rune at last, refusing a comment that
-// touches it.
-func (s *flowScan) end(line []rune, last int) bool {
-	s.refused = s.refused || (last+1 < len(line) && line[last+1] == '#')
+// plainAfter reports whether the scan is inside a plain value once it has read
+// the rune at i, which is outside any quoted string and is not a space. A `-`,
+// `?` or `:` against other text starts one, but for a `:` after a quoted string
+// or a collection.
+func (s *flowScan) plainAfter(line []rune, i int) bool {
+	separated := i+1 >= len(line) || strings.ContainsRune(` []{},`, line[i+1])
+	switch line[i] {
+	case '[', ']', '{', '}', ',':
+		return false
+	case ':':
+		return !separated && (s.plain || !s.closed)
+	case '-', '?':
+		return s.plain || !separated
+	default:
+		return true
+	}
+}
 
-	return true
+// refuseTouchingComment refuses a comment against the quote or bracket at last.
+// A quote inside a plain value is not one that closes a string, so a `#` after
+// it is text.
+func (s *flowScan) refuseTouchingComment(line []rune, last int) {
+	s.refused = s.refused || (last+1 < len(line) && line[last+1] == '#')
 }
