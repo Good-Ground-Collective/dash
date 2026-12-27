@@ -78,6 +78,44 @@ export class ReviewPicksDriver {
     await expect(this.panel()).toBeVisible();
   }
 
+  /**
+   * Makes the next page opened reload its data, by storing a time zone other than the browser's,
+   * and holds what that reload read. `read` settles once it has read, and `deliver` hands it to the
+   * page and waits for the panel to read the picks again.
+   */
+  async holdReload(): Promise<{
+    read: Promise<void>;
+    deliver: () => Promise<void>;
+  }> {
+    await this.page.request.post(
+      `${this.missionControl}/api/people/me/time-zone`,
+      { data: { timeZone: 'Pacific/Auckland' } },
+    );
+    const read = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    await this.page.route(
+      '**/__data.json*',
+      async (route) => {
+        const response = await route.fetch();
+        read.resolve();
+        await released.promise;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+
+    return {
+      read: read.promise,
+      deliver: async () => {
+        const readAgain = this.page.waitForResponse((response) =>
+          response.url().startsWith(`${this.missionControl}/review-picks/`),
+        );
+        released.resolve();
+        await readAgain;
+      },
+    };
+  }
+
   /** Waits until the page's live event stream is open, so no event is sent before it listens. */
   async listening(): Promise<void> {
     await expect

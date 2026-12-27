@@ -1,6 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import { MissionControlError } from '#lib/api/mission-control-error.ts';
   import { HttpReviewPicks } from '#lib/api/review-picks/review-picks.ts';
@@ -22,7 +22,7 @@
   const client = HttpReviewPicks.inBrowser({ baseUrl: API_BASE_URL });
   const liveEvents = getLiveEventStream();
 
-  /** What the browser re-read, shown in place of the page's copy until the page loads again. */
+  /** What the browser re-read, shown in place of the page's copy. */
   let reread = $state.raw<PullPicksState | null>(null);
   let busy = $state(false);
   let refusal = $state<string | null>(null);
@@ -38,11 +38,6 @@
     }),
   );
 
-  $effect(() => {
-    void picks;
-    reread = null;
-  });
-
   /** A quiet re-read keeps what's shown when Mission Control can't answer. Returns when the picks were made, `undefined` when the read failed. */
   const refresh = async (): Promise<number | null | undefined> => {
     const ticket = ++latestRead;
@@ -55,6 +50,17 @@
       return undefined;
     }
   };
+
+  /**
+   * A page load can read the picks before a re-read does and still arrive after it, so it never
+   * replaces a re-read: the picks are read again instead.
+   */
+  $effect(() => {
+    void picks;
+    untrack(() => {
+      if (reread !== null) void refresh();
+    });
+  });
 
   const settle = async () => {
     busy = false;
