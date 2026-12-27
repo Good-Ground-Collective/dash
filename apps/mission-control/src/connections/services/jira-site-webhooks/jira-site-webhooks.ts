@@ -45,9 +45,9 @@ export interface JiraSiteWebhookOwner {
  * unless the site is one the person added to that workspace. The changes count against the
  * person's site rate limit, and throw `JiraWebhookAdminRequiredError` when their account is
  * no Jira admin there, `JiraCredentialsRejectedError` when Atlassian refuses the token,
- * `JiraSiteRefusedError` when it finds no site or webhook, and `JiraSiteUnavailableError` when it gives no usable answer. A workspace
- * changes one site's webhook at a time: a change made during another of the same site throws
- * `JiraWebhookBusyError`.
+ * `JiraSiteRefusedError` when it finds no site or webhook, and `JiraSiteUnavailableError` when
+ * it gives no usable answer. A workspace changes one site's webhook at a time: a change made
+ * during another of the same site throws `JiraWebhookBusyError`.
  */
 export interface JiraSiteWebhooks {
   state(props: JiraSiteWebhookOwner): Promise<JiraSiteWebhook>;

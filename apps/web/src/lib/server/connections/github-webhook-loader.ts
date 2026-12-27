@@ -12,7 +12,9 @@ export type GithubWebhookLoaderProps = z.input<
   typeof githubWebhookLoaderPropsSchema
 >;
 
-/** Reads the GitHub App's webhook for the page that shows it. A failed read never fails the page. */
+/**
+ * Reads the GitHub App's webhook for the page that shows it. A failed read never fails the page.
+ */
 export interface GithubWebhookLoader {
   readonly read: (event: AuthPageLoadEvent) => Promise<GithubWebhookState>;
 }

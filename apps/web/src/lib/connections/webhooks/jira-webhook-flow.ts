@@ -23,7 +23,9 @@ export const jiraWebhookFlowPropsSchema = z.object({
 
 export type JiraWebhookFlowProps = z.input<typeof jiraWebhookFlowPropsSchema>;
 
-/** Answered on a rotation when Jira or Dash no longer holds the webhook, so it is registered anew. */
+/**
+ * Answered on a rotation when Jira or Dash no longer holds the webhook, so it is registered anew.
+ */
 const goneCodes = new Set(['JIRA_SITE_REFUSED', 'JIRA_WEBHOOK_NOT_REGISTERED']);
 
 /** Reads and changes the webhooks of the person's Jira sites. */
