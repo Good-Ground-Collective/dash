@@ -10,7 +10,7 @@ import (
 const maxReasonRunes = 500
 
 // Checker answers whether the bench can run tasks by rechecking the recorded
-// tools. A task supervisor asks it before it asks Dash for work.
+// tools, for status and bench.info to report.
 type Checker struct {
 	Store  Store
 	Runner Runner
@@ -40,10 +40,10 @@ func (c Checker) Status(ctx context.Context) Status {
 }
 
 // Read is Status in the shape of bench.info's tasks field. This daemon runs
-// chats and agents' tasks, so it always says so.
+// chats, agents' tasks and personal tasks, so it says so.
 func (c Checker) Read(ctx context.Context) *standards.BenchInfoV1PayloadTasks {
 	status := c.Status(ctx)
-	tasks := &standards.BenchInfoV1PayloadTasks{Ready: status.Ready, Chat: new(true), Agents: new(true)}
+	tasks := &standards.BenchInfoV1PayloadTasks{Ready: status.Ready, Chat: new(true), Agents: new(true), Personal: new(true)}
 	if status.Reason != "" {
 		reason := truncateRunes(status.Reason, maxReasonRunes)
 		tasks.Reason = &reason

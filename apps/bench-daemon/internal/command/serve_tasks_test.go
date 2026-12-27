@@ -2,6 +2,8 @@ package command_test
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,10 +61,10 @@ func (r shellRunner) Command(context.Context) (string, string, error) {
 	return "/bin/sh", r.script, nil
 }
 
-type fixedEnvironment struct{}
+type fixedEnvironment struct{ agenticStateDir string }
 
-func (fixedEnvironment) Environment(context.Context) (tasks.Environment, error) {
-	return tasks.Environment{ClaudePath: "/tools/claude"}, nil
+func (e fixedEnvironment) Environment(context.Context) (tasks.Environment, error) {
+	return tasks.Environment{ClaudePath: "/tools/claude", AgenticStateDir: e.agenticStateDir}, nil
 }
 
 // taskBench is what a bench needs to run tasks with a shell script as the
@@ -89,7 +91,7 @@ func newTaskBench(t *testing.T, script string) (*tasks.Supervisor, taskBench) {
 
 	template := &tasks.Supervisor{
 		Runner:      shellRunner{script: scriptPath},
-		Env:         fixedEnvironment{},
+		Env:         fixedEnvironment{agenticStateDir: taskStateRoot(t, base)},
 		Workspaces:  &tasks.TempWorkspaces{Root: where.root},
 		Environ:     func() []string { return append(os.Environ(), "MARKER="+where.marker) },
 		PollEvery:   5 * time.Millisecond,
@@ -99,6 +101,21 @@ func newTaskBench(t *testing.T, script string) (*tasks.Supervisor, taskBench) {
 		RefusedPoll: time.Hour,
 	}
 	return template, where
+}
+
+// taskStateRoot is the folder under base that holds the runs' folders. The
+// state folder in it cannot be listed, so it is made listable again when the
+// test ends, so that base can be deleted.
+func taskStateRoot(t *testing.T, base string) string {
+	t.Helper()
+
+	root := filepath.Join(base, "mailbox")
+	t.Cleanup(func() {
+		if err := os.Chmod(filepath.Join(root, ".tasks"), 0o700); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("restore the task state folder: %v", err)
+		}
+	})
+	return root
 }
 
 func (w taskBench) read(t *testing.T, name string) string {

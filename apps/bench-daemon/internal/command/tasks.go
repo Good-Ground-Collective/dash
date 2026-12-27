@@ -44,8 +44,9 @@ func (d *Daemon) taskSupervisor(bench pairedBench, out io.Writer) *tasks.Supervi
 // supervisedHost describes the bench as host does, except that the tasks field
 // says the bench is not ready, and why, while the task supervisor has a reason
 // of its own, such as Dash refusing the bench tasks. With no supervisor it
-// gives off, why the build runs no tasks, and when that is empty too it adds
-// nothing.
+// gives off, why the build runs no tasks, and when that is empty too it gives no
+// reason. A bench with a reason or with no supervisor is never said to run
+// personal tasks.
 type supervisedHost struct {
 	host       sampling.Host
 	supervisor *tasks.Supervisor
@@ -59,19 +60,33 @@ func (h supervisedHost) Info(ctx context.Context) (standards.BenchInfoV1Payload,
 	}
 	reason := h.off
 	if h.supervisor != nil {
-		reason = h.supervisor.Reason()
+		reason = h.supervisor.Reason(ctx)
 	}
 	if reason == "" {
+		if h.supervisor == nil {
+			info.Tasks = withoutPersonal(info.Tasks)
+		}
 		return info, nil
 	}
 	var tasksField standards.BenchInfoV1PayloadTasks
-	if info.Tasks != nil {
-		tasksField = *info.Tasks
+	if claimed := withoutPersonal(info.Tasks); claimed != nil {
+		tasksField = *claimed
 	}
 	tasksField.Ready = false
 	tasksField.Reason = &reason
 	info.Tasks = &tasksField
 	return info, nil
+}
+
+// withoutPersonal answers a copy of the tasks field that does not say the bench
+// runs personal tasks, or the field itself when it never did.
+func withoutPersonal(field *standards.BenchInfoV1PayloadTasks) *standards.BenchInfoV1PayloadTasks {
+	if field == nil || field.Personal == nil {
+		return field
+	}
+	denied := *field
+	denied.Personal = new(false)
+	return &denied
 }
 
 // stopWhenIdle calls stop once no task is running, or after the Daemon's

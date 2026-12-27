@@ -105,6 +105,10 @@ type spyLink struct {
 	readingUpdateFailures int
 
 	credentialFetches int
+	// rework changes what a claim answers about whose credentials the task runs
+	// with, and reanswer what Dash answers as credentials.
+	rework   func(*standards.TaskAssignedV1Payload)
+	reanswer func(dash.RunCredentials) dash.RunCredentials
 	// leaseLostOnRefresh answers every fetch of credentials after the first as
 	// Dash does a lost lease.
 	leaseLostOnRefresh bool
@@ -114,12 +118,17 @@ func (l *spyLink) RunCredentials(ctx context.Context, taskID, claimID string) (d
 	l.mu.Lock()
 	l.credentialFetches++
 	lost := l.leaseLostOnRefresh && l.credentialFetches > 1
+	reanswer := l.reanswer
 	l.mu.Unlock()
 
 	if lost {
 		return dash.RunCredentials{}, dash.ErrTaskLeaseLost
 	}
-	return l.Link.RunCredentials(ctx, taskID, claimID)
+	credentials, err := l.Link.RunCredentials(ctx, taskID, claimID)
+	if err == nil && reanswer != nil {
+		credentials = reanswer(credentials)
+	}
+	return credentials, err
 }
 
 func (l *spyLink) fetchedCredentials() int {
@@ -205,6 +214,7 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	earlier := l.earlier
 	repository := l.repository
 	limits := l.limits
+	rework := l.rework
 	l.mu.Unlock()
 
 	if refused {
@@ -222,6 +232,9 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	}
 	if limits != nil {
 		assigned.Payload.Limits = *limits
+	}
+	if rework != nil {
+		rework(&assigned.Payload)
 	}
 	return assigned, err
 }
@@ -316,17 +329,38 @@ func (b *syncBuffer) String() string {
 	return b.content.String()
 }
 
+type fixedSettings struct {
+	mu     sync.Mutex
+	reason string
+}
+
+func (s *fixedSettings) Blocker(context.Context) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reason, s.reason != ""
+}
+
 type watchedWorkspaces struct {
 	*tasks.TempWorkspaces
 
 	prepareDelay time.Duration
 	releaseErr   error
 
+	// onPrepare, when set, is called as each folder is asked for.
+	onPrepare func()
+
 	mu       sync.Mutex
+	prepared int
 	released []string
 }
 
 func (w *watchedWorkspaces) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
+	w.mu.Lock()
+	w.prepared++
+	w.mu.Unlock()
+	if w.onPrepare != nil {
+		w.onPrepare()
+	}
 	if !sleepFor(ctx, w.prepareDelay) {
 		return "", ctx.Err()
 	}
@@ -350,10 +384,22 @@ func sleepFor(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+func (w *watchedWorkspaces) preparations() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.prepared
+}
+
 func (w *watchedWorkspaces) wasReleased(taskID string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return slices.Contains(w.released, taskID)
+}
+
+// defaultPersonalCredentials are what a task queued without credentials of its
+// own runs with: a Claude token and no GitHub.
+func defaultPersonalCredentials() *dash.RunCredentials {
+	return &dash.RunCredentials{Claude: dash.ClaudeCredential{TokenID: "personal-token-1", Token: "fake-default-claude-value"}}
 }
 
 // bench is a Supervisor wired to a fake Dash and the fake runner.
@@ -373,7 +419,7 @@ type bench struct {
 func newBench(t *testing.T, behaviour string) *bench {
 	t.Helper()
 
-	server := dashtest.New(t, dashtest.Options{APIKey: testKey, BenchID: testBenchID})
+	server := dashtest.New(t, dashtest.Options{APIKey: testKey, BenchID: testBenchID, PersonalCredentials: defaultPersonalCredentials()})
 	client, err := dash.New(server.URL, nil)
 	if err != nil {
 		t.Fatalf("dash.New(%q) failed: %v", server.URL, err)

@@ -94,7 +94,8 @@ func run(ctx context.Context) error {
 		return harnessRunner.WithDirs(toolDirs...).Locate("flight-rules")
 	}
 	stateDir := filepath.Dir(backlogPath)
-	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner)
+	claudeSettings := harness.ClaudeSettings{ConfigDir: os.Getenv("CLAUDE_CONFIG_DIR"), Home: home}
+	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings)
 	daemon := &command.Daemon{
 		Keys:     keys,
 		Settings: settings.NewFile(configDir),
@@ -138,7 +139,7 @@ func run(ctx context.Context) error {
 // embedded in a release build, else the file devRunner names. It answers no
 // supervisor, so the daemon runs no tasks, and the reason for the owner to
 // read, when there is no runner or it could not be unpacked.
-func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner) (*tasks.Supervisor, string) {
+func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner, claudeSettings tasks.ClaimBlocker) (*tasks.Supervisor, string) {
 	source, err := runnerbundle.New(runnerbundle.Options{
 		StateDir:  stateDir,
 		Node:      runnerbundle.RecordedNode{Store: tools.Store, Locate: tools.Locate},
@@ -148,11 +149,13 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 		return nil, err.Error()
 	}
 	return &tasks.Supervisor{
-		Runner:     source,
-		Env:        tools,
-		Workspaces: tasks.NewGitWorkspaces(tasksDir, records, runner),
-		Plugins:    harness.PluginLister{Runner: runner},
-		Masker:     &mailbox.Masker{},
+		Runner:         source,
+		Env:            tools,
+		Workspaces:     tasks.NewGitWorkspaces(tasksDir, records, runner),
+		Plugins:        harness.PluginLister{Runner: runner},
+		Masker:         &mailbox.Masker{},
+		ClaudeSettings: claudeSettings,
+		GitVersion:     &tasks.GitCheck{Env: tools},
 	}, ""
 }
 

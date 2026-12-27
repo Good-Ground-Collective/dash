@@ -727,16 +727,29 @@ release.
 
 ## Running an agent's task
 
-A task Dash assigns to an agent runs as that agent and not as the bench's owner.
-Before each runner starts, including each time a chat is resumed, the daemon
-fetches the agent's Claude token and, when the agent has a GitHub identity, a
-token of its GitHub App. They reach the runner through its environment, and the
-GitHub token also through the token file described below: they are not written
-to the ledger or the start line, and the daemon masks them in everything it
-relays from the runner: the chat's text, deltas and tool lines, the answer and
-the errors. It masks every token it has fetched since it started, so a resumed
-chat does not repeat one that an earlier runner held. A task whose credentials
-cannot be fetched fails with `credentials_unavailable`.
+A run is given the credentials Dash hands out for it, in place of the Claude
+Code, `gh` and git logins of the bench. The limits of that are set out below. A
+task Dash assigns to an agent runs as that agent, with the agent's Claude token
+and, when the agent has a GitHub identity, a token of its GitHub App. A task
+with no agent is a personal run: it runs as the person who started it, with
+their Claude token and, when Dash serves it, a token of their linked GitHub
+account. A personal run with no GitHub goes on without it, and the daemon logs
+that it has no GitHub access.
+
+The daemon fetches the credentials before it makes the task's folder or runs git
+for it, including each time a chat is resumed. While Dash cannot be reached,
+does not answer in time or answers with a server error, the daemon asks again,
+up to five times in all with growing waits, which can take nearly three minutes
+when Dash does not answer. A refusal is not asked again. A task whose
+credentials cannot be fetched fails with `credentials_unavailable`, and no
+runner starts.
+
+The credentials reach the runner through its environment, and the GitHub token
+also through the token file described below. They are not written to the ledger
+or the start line, and the daemon masks them in everything it relays from the
+runner: the chat's text, deltas and tool lines, the answer and the errors. It
+masks every token it has fetched since it started, so a resumed chat does not
+repeat one that an earlier runner held.
 
 A run also writes to the mailbox and the heartbeat outbox: its answer document,
 permission prompts, questions, artifacts and notes. The daemon masks the same
@@ -748,42 +761,85 @@ The daemon remembers the values only while it is running, so this masking has tw
 gaps, tracked in
 [#1287](https://github.com/Good-Ground-Collective/dash/issues/1287):
 
-- After a daemon restart, the heartbeats an agent run left unsent, and any of its
+- After a daemon restart, the heartbeats a run left unsent, and any of its
   mailbox files not yet rewritten, are sent unmasked.
 - What the `dash-hooks` plugin sends while it holds the relay claim never passes
   through the daemon's masking.
 
-A GitHub App's token lasts an hour, and a chat or a mission can last longer. The
-daemon writes it, and nothing else, to
-`<mailbox root>/.tasks/<task id>-<random hex>/github-token`, readable by the
-bench's account alone, and gives only that run's runner the path, as
-`FLIGHT_RULES_GITHUB_APP_TOKEN_FILE`, which flight-rules reads each time it
-needs a token. When less than ten minutes of the token remain, the daemon
-fetches a new one and renames it over the old file, and it masks the new value
-as it does the first. It removes the file and its folder when the run ends, and
-at its next start removes any it was not running to remove. `GH_TOKEN` keeps the
-token the run started with, so a plain `gh` call outside flight-rules may lose
-access after an hour. A fix is tracked in
+Each run has a folder of its own, `<mailbox root>/.tasks/<task id>-<random hex>/`,
+readable by the bench's account alone. The daemon removes it when the run ends,
+and at its next start removes any it was not running to remove.
+
+- **gh.** `GH_CONFIG_DIR` points at an empty `gh` folder in the run's folder, so
+  `gh` does not read the logins in the bench's `gh` config. A run with no GitHub
+  also gets `GH_TOKEN=no-github-access`, a placeholder GitHub refuses, so that
+  `gh` does not fall back to a token it saved in the system keychain.
+- **git.** The run's environment empties git's list of credential helpers. With
+  a GitHub token the list then holds one helper, for `https://github.com`, which
+  reads the run's token file. An empty `GIT_ASKPASS` keeps git from asking an
+  askpass program for a login. Your other git settings, such as your name and
+  email, still apply.
+
+A GitHub token expires, and a chat or a mission can outlast it. The daemon writes
+it, and nothing else, to `github-token` in the run's folder, and gives the path
+to that run's runner as `FLIGHT_RULES_GITHUB_APP_TOKEN_FILE`, which flight-rules
+and the git helper read each time they need a token. When less than ten minutes
+of an agent's token remain, or fifteen of a person's, the daemon fetches a new
+one, renames it over the old file and masks the new value as it does the first.
+`GH_TOKEN` keeps the token the run started with, so a plain `gh` call outside
+flight-rules may lose access once that token expires. A fix is tracked in
 [#1289](https://github.com/Good-Ground-Collective/dash/issues/1289).
 
-The `.tasks` folder cannot be listed, which keeps a run from coming across another
-run's token. This is not full isolation: every run on a bench runs under
-the same OS account, which could change the folder's mode back.
+GitHub revokes a person's old token when it is refreshed for another of their
+runs. A run can then hold a dead token until its next check, about 30 seconds
+later, or a minute after a failed or unhelpful one. If the person's GitHub access
+is gone by then, the daemon removes the token file, logs it and lets the run go
+on. It keeps asking, and writes the file again if access comes back.
 
-The run turns on the agent's plugins and turns off every other plugin the bench
-has on, keeping `dash-heartbeats@dash` so Dash can follow it.
+No run inherits the daemon's Claude, Anthropic or GitHub credential variables,
+`ANTHROPIC_BASE_URL`, the `CLAUDE_CODE_USE_*` model provider switches, or the
+variables that point `gh` or git at another login or config.
 
-No task, with an agent or without, inherits the daemon's Claude, Anthropic or
-GitHub credential variables. An inherited Anthropic key would outrank the
-agent's Claude token. So tasks without an agent no longer use credentials from
-the daemon's environment: the bench's owner signs in to Claude Code and `gh` on
-the bench itself.
+The daemon cannot override what Claude Code reads from its own settings. So it
+takes no tasks while the Claude user settings, `settings.json` in
+`CLAUDE_CONFIG_DIR` or else in `~/.claude`, set `apiKeyHelper` or a non-empty
+`env`, or cannot be read as a JSON object. It reports why to Dash, and checks
+again on each poll. The check covers the user settings only, not a repository's
+`.claude/settings.json` or managed settings.
 
-An agent's run also drops the daemon's `ANTHROPIC_BASE_URL` and its
-`CLAUDE_CODE_USE_*` model provider switches. The daemon cannot drop what Claude
-Code reads from its own settings. An `apiKeyHelper`, or those variables set
-through a settings `env` block, outranks or redirects the agent's token, so
-bench owners must not configure them on a bench that runs agents.
+Emptying git's helper list needs git 2.31 or later, since an older git ignores
+the setting. So the daemon takes no tasks while the first `git` on a run's
+`PATH` is older, is missing or will not say its version, and reports why to
+Dash. It checks again on each poll, and before it starts each task, which fails
+with `toolchain_missing` when git has changed since it was claimed. A git
+upgraded in place clears by itself at the next poll. A newer git installed in
+another folder does not, since the folder of the recorded git comes first on a
+run's `PATH`: run `bench-daemon install` again. A git that passed is asked again
+after an hour, or as soon as its file changes.
+
+This is not full isolation: every run on a bench runs under the same OS account.
+git over SSH still uses that account's keys, git may read its `~/.netrc`, a run
+that sets out to can read a token `gh` saved in the system keychain, and a
+flight-rules GitHub App key configured on the bench stays readable. Emptying the
+helpers leaves the rest of the bench's git config in place, so an
+`http.<url>.extraHeader` or `http.cookieFile` setting, or a login written into a
+clone's remote URL, is still sent. A login or a token that the owner's shell
+startup files export, such as `~/.zshenv`, may reach the commands a run starts
+through that shell.
+
+Two of the bench's Claude logins also stay in reach. Claude Code does not pass
+`CLAUDE_CODE_OAUTH_TOKEN` to
+[a `claude` started from a hook or a Bash command](https://code.claude.com/docs/en/env-vars),
+so that one can use a login saved on the bench. And while the bench is signed in
+to a Claude apps gateway, Claude Code
+[uses the gateway's token](https://code.claude.com/docs/en/authentication#authentication-precedence)
+in place of the one the run was given.
+
+The `.tasks` folder cannot be listed, which keeps a run from coming across
+another run's token, but the account could change the folder's mode back.
+
+An agent's run turns on the agent's plugins and turns off every other plugin the
+bench has on, keeping `dash-heartbeats@dash` so Dash can follow it.
 
 ## Running a mission
 

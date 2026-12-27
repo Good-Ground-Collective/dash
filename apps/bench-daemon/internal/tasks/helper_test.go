@@ -11,6 +11,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 )
 
 const (
@@ -29,8 +31,15 @@ var credentialVariables = []string{
 	"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
 	"FLIGHT_RULES_GITHUB_APP_TOKEN", "FLIGHT_RULES_GITHUB_APP_TOKEN_FILE", "FLIGHT_RULES_GITHUB_APP_SLUG",
 	"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
+	"ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_UNIX_SOCKET", "ANTHROPIC_PROFILE", "ANTHROPIC_FEDERATION_RULE_ID",
+	"ANTHROPIC_IDENTITY_TOKEN", "ANTHROPIC_IDENTITY_TOKEN_FILE", "CLAUDE_CODE_USE_GATEWAY",
+	"CLAUDE_CODE_HOST_CREDS_FILE", "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR", "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",
+	"CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
 	"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
 	"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+	"GH_CONFIG_DIR", "GH_HOST", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",
+	"GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1",
+	"GIT_CONFIG_KEY_7", "GIT_CONFIG_VALUE_7", "GIT_CONFIG_PARAMETERS", "GIT_ASKPASS", "SSH_ASKPASS",
 }
 
 // runHelper is the fake runner: the test binary started again with the name of
@@ -85,6 +94,9 @@ func runHelper(behaviour string) int {
 		if value, set := os.LookupEnv(name); set {
 			seen[name] = value
 		}
+	}
+	if dir, set := os.LookupEnv("GH_CONFIG_DIR"); set {
+		seen["GH_CONFIG_STATE"] = describeFolder(dir)
 	}
 	if path, set := os.LookupEnv("FLIGHT_RULES_CONFIG"); set {
 		seen["FLIGHT_RULES_CONFIG"] = path
@@ -225,6 +237,21 @@ func runHelper(behaviour string) int {
 	return runWantedBehaviour(behaviour, stdin, out, taskID)
 }
 
+// describeFolder answers the mode of the folder and how many entries it holds
+// while the runner lives, which is all the test can see of a folder removed
+// afterwards.
+func describeFolder(dir string) string {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return err.Error()
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err.Error()
+	}
+	return fmt.Sprintf("%o %d", info.Mode().Perm(), len(entries))
+}
+
 // readConfig answers what the flight-rules config holds and its mode while the
 // runner lives, which is all the test can see of a file removed afterwards.
 func readConfig(path string) (content, mode string) {
@@ -327,12 +354,13 @@ func leaveGroupBehind(out string) int {
 func line(text string) { _, _ = fmt.Println(text) }
 
 // keep writes what the runner saw for the test to read, and ends the runner
-// when it cannot.
+// when it cannot. The file appears whole: it is written under a temporary name,
+// which no search for the runner's files matches, and renamed into place.
 func keep(dir, name, content string) {
 	if dir == "" {
 		return
 	}
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}

@@ -213,6 +213,28 @@ func (s *Server) ExpireTaskLease(taskID string) {
 	}
 }
 
+// RequeueLapsedMission offers a mission whose lease ran out again, with the
+// session to resume if it had one, as Mission Control does.
+func (s *Server) RequeueLapsedMission(taskID string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	if task := s.tasks.find(taskID); task != nil && task.mission != nil && task.state == taskLeaseExpired {
+		task.state = taskQueued
+	}
+}
+
+// EndChat ends the chat whatever state it is in, as Mission Control does when
+// it gives up on one, so it is no longer listed as open.
+func (s *Server) EndChat(taskID string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	if task := s.tasks.find(taskID); task != nil {
+		task.state = taskCancelled
+	}
+}
+
 // RefuseTasks makes every task route answer 403 while on, as Mission Control
 // does for a bench paired without the task permission.
 func (s *Server) RefuseTasks(on bool) {
@@ -386,6 +408,9 @@ func (s *Server) handleTaskRunCredentials(w http.ResponseWriter, r *http.Request
 	defer s.tasks.mu.Unlock()
 
 	task := s.tasks.find(r.PathValue("taskID"))
+	if task != nil && task.credentials == nil && task.agentID == nil && s.options.PersonalCredentials != nil {
+		task.work, task.credentials = new(dash.WorkPersonal), s.options.PersonalCredentials
+	}
 	switch {
 	case task == nil:
 		w.WriteHeader(http.StatusNotFound)

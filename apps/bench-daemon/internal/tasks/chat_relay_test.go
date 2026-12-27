@@ -29,7 +29,8 @@ type receivedMessage struct {
 }
 
 // logged answers the lines a runner behaviour kept in the named file, once
-// there are at least count of them.
+// there are at least count of them. A line still being written, which has no
+// newline yet, is neither counted nor answered.
 func logged(t *testing.T, b *bench, name string, count int) []string {
 	t.Helper()
 
@@ -39,7 +40,8 @@ func logged(t *testing.T, b *bench, name string, count int) []string {
 		if err != nil {
 			return false
 		}
-		lines = strings.Split(strings.TrimSpace(string(content)), "\n")
+		ended := content[:bytes.LastIndexByte(content, '\n')+1]
+		lines = strings.Split(strings.TrimSpace(string(ended)), "\n")
 		return len(lines) >= count && lines[0] != ""
 	})
 	return lines

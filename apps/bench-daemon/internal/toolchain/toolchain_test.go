@@ -73,8 +73,8 @@ func TestResolveNamesEveryMissingOrOldTool(t *testing.T) {
 		{"node missing", map[string]string{"claude": "2.1.0", "git": "git version 2.50.1"}, []string{"Node is missing: install Node 20 or later, or run install with --no-tasks"}},
 		{"all missing", map[string]string{}, []string{"Node is missing", "Claude is missing", "Git is missing"}},
 		{"node too old", map[string]string{"node": "v18.19.0", "claude": "2.1.0", "git": "git version 2.50.1"}, []string{"Node 18.19.0 is too old"}},
-		{"git too old", map[string]string{"node": "v20.0.0", "claude": "2.1.0", "git": "git version 2.16.9"}, []string{"Git 2.16.9 is too old"}},
-		{"git at the minimum", map[string]string{"node": "v20.0.0", "claude": "2.1.0", "git": "git version 2.17.0"}, nil},
+		{"git too old", map[string]string{"node": "v20.0.0", "claude": "2.1.0", "git": "git version 2.30.9"}, []string{"Git 2.30.9 is too old"}},
+		{"git at the minimum", map[string]string{"node": "v20.0.0", "claude": "2.1.0", "git": "git version 2.31.0"}, nil},
 		{"no version printed", map[string]string{"node": "garbage", "claude": "2.1.0", "git": "git version 2.50.1"}, []string{"Node at "}},
 	}
 	for _, test := range tests {

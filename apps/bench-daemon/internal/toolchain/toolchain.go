@@ -97,9 +97,30 @@ func requirements() []requirement {
 	return []requirement{
 		{name: "Node", program: "node", fix: "install Node 20 or later", least: minimum{major: 20}, tool: func(r *Record) *Tool { return &r.Node }},
 		{name: "Claude", program: "claude", fix: "install the claude CLI (Claude Code)", tool: func(r *Record) *Tool { return &r.Claude }},
-		{name: "Git", program: "git", fix: "install git 2.17 or later", least: minimum{major: 2, minor: 17}, tool: func(r *Record) *Tool { return &r.Git }},
+		gitRequirement(),
 	}
 }
+
+// gitRequirement is the git a task needs. 2.31 is the first that takes the
+// settings which keep a run from the bench's credential helpers.
+func gitRequirement() requirement {
+	return requirement{name: "Git", program: "git", fix: "install git 2.31 or later", least: minimum{major: 2, minor: 31}, tool: func(r *Record) *Tool { return &r.Git }}
+}
+
+// CheckGit reads the version out of what `git --version` printed, and says
+// whether that git is older than a task needs.
+func CheckGit(printed string) (version string, tooOld bool, err error) {
+	version, err = ParseVersion(printed)
+	if err != nil {
+		return "", false, err
+	}
+	return version, gitRequirement().tooOld(version), nil
+}
+
+// GitFix is what the owner of a paired bench without a good enough git has to
+// do. Installing again records the new git, whose folder may not be the one the
+// old git was recorded in.
+func GitFix() string { return gitRequirement().fix + ", then run bench-daemon install" }
 
 var versionPattern = regexp.MustCompile(`(\d+)\.(\d+)(?:\.(\d+))?`)
 
