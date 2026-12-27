@@ -1,7 +1,11 @@
 import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { roadmap, TrackerJira } from '#src/__tests__/support/tracker-jira.ts';
+import {
+  epicStandalone,
+  roadmap,
+  TrackerJira,
+} from '#src/__tests__/support/tracker-jira.ts';
 import {
   JiraAccessRefusedError,
   JiraRequestFailedError,
@@ -131,5 +135,34 @@ describe('HttpJiraSearch answers it cannot use', () => {
       name: JiraUnreachableError.name,
       cause: expect.anything(),
     });
+  });
+});
+
+describe('HttpJiraSearch pages Jira makes smaller for descriptions', () => {
+  it('follows the smaller pages Jira sends for descriptions, so the whole set is still read', async () => {
+    jira = await TrackerJira.start([
+      epicStandalone,
+      ...TrackerJira.children({ count: 1000, parent: 'DL-12' }),
+    ]);
+    jira.jira.describedPageSize = 25;
+
+    const snapshot = await jira.tracker(['DL-12']).read();
+
+    expect(snapshot.tickets).toHaveLength(1000);
+    expect(snapshot.truncated).toBe(false);
+  });
+
+  it('stops at 100 requests however small the pages are, and marks the read truncated', async () => {
+    jira = await TrackerJira.start([
+      epicStandalone,
+      ...TrackerJira.children({ count: 600, parent: 'DL-12' }),
+    ]);
+    jira.jira.describedPageSize = 5;
+
+    const snapshot = await jira.tracker(['DL-12']).read();
+
+    expect(snapshot.tickets).toHaveLength(500);
+    expect(snapshot.truncated).toBe(true);
+    expect(jira.jira.requests).toHaveLength(101);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { CoveringInitiatives } from '#src/missions/services/covering-initiatives/covering-initiatives.ts';
 import {
   ObjectivesFixtures,
@@ -7,7 +8,6 @@ import {
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { ConnectionObjectives } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
-import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 class Placed {
   /** A GitHub connection whose one initiative holds epic `E1`. */
@@ -27,7 +27,7 @@ class Placed {
       lastError: null,
       truncated: false,
       droppedKeys: [],
-      records: TrackerRecords.from({
+      records: InMemoryObjectiveRecords.readOf({
         ...ObjectivesFixtures.snapshot(),
         initiatives: [
           ObjectivesFixtures.initiative({

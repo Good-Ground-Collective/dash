@@ -785,6 +785,9 @@ importers:
       '@dash/integrations-core':
         specifier: workspace:*
         version: link:../core
+      '@good-ground-collective/agentic-communication-standards':
+        specifier: workspace:*
+        version: link:../../packages/standards
       '@octokit/auth-app':
         specifier: 'catalog:'
         version: 8.3.1
@@ -816,6 +819,9 @@ importers:
       '@dash/integrations-core':
         specifier: workspace:*
         version: link:../core
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
