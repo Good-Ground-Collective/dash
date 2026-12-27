@@ -782,7 +782,12 @@ local branch of the clone, `dash-task/<task id>`, which is never pushed. A
 staged version that is neither its file's nor the last commit's, an earlier save
 and the commits of a half-done merge or rebase go on branches named after it. A
 worktree inside the folder gets branches of its own,
-`dash-task/<task id>-worktree-<path>`. The branches stay until you delete them.
+`dash-task/<task id>-worktree-<path>`.
+
+The next save moves `dash-task/<task id>`, or deletes it when the folder holds
+nothing unsaved, and does the same with the branch of a worktree that is inside
+the folder again. An earlier save that nothing else reaches then goes on a
+branch beside it. The bench never deletes the branches beside it.
 
 Commits only the worktree's reflog still knows, such as amended or reset ones,
 or the originals of commits GitHub made again, go on a ref that is no branch.
@@ -803,16 +808,24 @@ same second as git's index, which is normal for a fresh checkout. So a task that
 changed nothing can leave a saved branch. A file git does not read stays as it
 was committed, so one branch can hold a mix. The bench never pushes it.
 
-A chat that expires keeps its session. When it is resumed, its new folder starts
-at the last commit the bench did not make, and the saved files come back as
-uncommitted changes. So the bench's own commits, with their unfiltered content,
-are not in the history the run commits on and pushes, and the filters run when
-it adds files. Work saved before a first commit comes back on the remote's default
+A chat with a repository keeps its session when it expires. When it is resumed
+and has a saved branch, its new folder starts at the last commit below that
+branch that the bench did not make, and the saved files come back as uncommitted
+changes. So the bench's own commits, with their unfiltered content, are not in
+the history the run commits on and pushes, and the filters run when it adds
+files. Work saved before a first commit comes back on the remote's default
 branch. The saved branch stays where it is until the next save.
 
-When a task checked out its saved branch and committed on top of it, a resume
-starts below the bench's commit all the same. The changes of the task's own
-commits come back uncommitted, and the commits stay on the saved branch.
+With no saved branch, the new folder starts at the remote's default branch. That
+is so when all the task's work was committed on another branch, or pushed. Its
+commits stay there, but the new folder does not start from them.
+
+When a task checked out its saved branch and committed on top of it, and no
+other branch, tag or remote-tracking ref reaches those commits, a resume starts
+below the bench's commit all the same. The changes of the task's own commits
+come back uncommitted. The commits stay on the saved branch until the next save,
+which moves them to a branch beside it unless something else reaches them by
+then.
 
 A resume brings back edits, deletions, new files, modes and links, and a file
 that was half merged with its conflict markers. A changed submodule pointer
@@ -839,8 +852,9 @@ Unfiltered content can still leave the clone in three ways:
 
 - The clone has no filter configured when the run commits. git then stores the
   files as they are in the folder.
-- Someone pushes a saved branch, or commits built on one. `git push --all` and
-  `git push --mirror` push every saved branch, as does naming one.
+- Someone pushes a saved branch, or commits built on one or taken from one.
+  `git push --all` and `git push --mirror` push every saved branch, as does
+  naming one.
 - The repository has a filter that also changes content its own clean step did
   not write. An ordinary commit and push by a resumed run can then publish
   unfiltered content.
@@ -858,7 +872,8 @@ everything. That happens when:
   has a commit its remote-tracking refs lack, its stashes and reflogs included.
 
 A repository started in a folder that holds tracked files has its files saved
-with the rest, and keeps the folder only for such a commit.
+with the rest, and keeps the folder only for such a commit. A version that is
+only staged in that repository is not saved.
 
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger
