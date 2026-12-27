@@ -1,5 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
+  import { tick } from 'svelte';
   import type { GithubUnlinkOutcome } from '#lib/connections/connect-github-flow.ts';
   import ConfirmDialog from '#lib/dialogs-ui/ConfirmDialog.svelte';
 
@@ -16,6 +17,7 @@
 
   let busy = $state(false);
   let problem = $state<string | null>(null);
+  let line = $state<HTMLDivElement>();
 
   const run = async (): Promise<void> => {
     if (busy) return;
@@ -26,17 +28,24 @@
     busy = false;
     if (outcome.kind === 'unlinked') {
       onUnlinked();
-    } else {
-      problem =
-        outcome.kind === 'problem'
-          ? outcome.message
-          : 'Your session ended. Sign in again to unlink GitHub.';
+      return;
     }
+    problem =
+      outcome.kind === 'problem'
+        ? outcome.message
+        : 'Your session ended. Sign in again to unlink GitHub.';
+    await refocus();
+  };
+
+  /** The dialog closes while the button is disabled, which leaves focus on the page's body. */
+  const refocus = async (): Promise<void> => {
+    await tick();
+    line?.querySelector('button')?.focus();
   };
 </script>
 
 <div class="linked" data-part="github-link">
-  <div class="row">
+  <div class="row" bind:this={line}>
     <span class="pill">{login}</span>
     <ConfirmDialog
       triggerLabel="Unlink"

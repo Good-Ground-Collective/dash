@@ -56,6 +56,7 @@
 
   /** The row's button goes with the link, so focus moves to the way back. */
   const showUnlinked = async (): Promise<void> => {
+    result = null;
     linkedLogin = null;
     accounts = [];
     addAccountUrl = null;
@@ -147,7 +148,9 @@
         Add another account
       </a>
     </div>
-  {:else if loadError !== null}
+  {/if}
+
+  {#if loadError !== null}
     <p class="auth-error" role="alert">{loadError}</p>
   {/if}
 

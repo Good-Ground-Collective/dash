@@ -94,3 +94,34 @@ describe('MissionChatState', () => {
     expect(Chats.state().href).toBe('/tasks/thread-1');
   });
 });
+
+describe('MissionChatState given why the mission failed', () => {
+  const failure = 'Failed: Its credentials were revoked';
+
+  it('says why a failed mission failed in place of Failed, in the same tone', () => {
+    const failed = new MissionChatState({
+      chat: Chats.of({ state: 'failed' }),
+      failure,
+    });
+
+    expect(failed).toMatchObject({
+      standing: 'failed',
+      label: failure,
+      tone: 'bad',
+    });
+  });
+
+  it.each<[Partial<MissionChat>, string]>([
+    [{ state: 'running' }, 'Running'],
+    [{ state: 'queued' }, 'Starting'],
+    [{ state: 'cancelled' }, 'Cancelled'],
+    [{ state: 'done' }, 'Done'],
+  ])('reads %o as %s whatever failure it is given', (changes, label) => {
+    const state = new MissionChatState({
+      chat: Chats.of(changes),
+      failure,
+    });
+
+    expect(state.label).toBe(label);
+  });
+});

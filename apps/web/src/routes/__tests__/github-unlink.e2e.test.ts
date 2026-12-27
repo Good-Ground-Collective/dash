@@ -115,11 +115,77 @@ test('a refused unlink says so on the row, and trying again works', async ({
     'Dash couldn’t unlink GitHub. Try again.',
   );
   await expect(LinkedAccount.button(page)).toBeEnabled();
+  await expect(LinkedAccount.button(page)).toBeFocused();
 
   await LinkedAccount.refuse(page, false);
   await LinkedAccount.unlink(page);
   await expect(LinkedAccount.connect(page)).toBeFocused();
   await expect(LinkedAccount.alert(page)).toHaveCount(0);
+});
+
+test('an ended session says to sign in again, with focus back on the button', async ({
+  page,
+}) => {
+  await page.route('**/api/connections/github/link', (route) =>
+    route.fulfill({
+      status: 401,
+      headers: {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-credentials': 'true',
+      },
+      json: { code: 'SIGN_IN_REQUIRED' },
+    }),
+  );
+  await LinkedAccount.open(page, 'owner');
+
+  await LinkedAccount.unlink(page);
+
+  await expect(LinkedAccount.alert(page)).toHaveText(
+    'Your session ended. Sign in again to unlink GitHub.',
+  );
+  await expect(LinkedAccount.button(page)).toBeFocused();
+});
+
+test('unlinking clears the banner that said GitHub is connected', async ({
+  page,
+}) => {
+  await visitor.open(
+    page,
+    'owner',
+    `${settings}?connect=linked&provider=github`,
+  );
+  const banner = page.getByText('GitHub is connected.');
+  await expect(banner).toBeVisible();
+
+  await LinkedAccount.unlink(page);
+
+  await expect(LinkedAccount.connect(page)).toBeVisible();
+  await expect(banner).toHaveCount(0);
+});
+
+test('an owner whose accounts fail to load is told, and can still add one', async ({
+  page,
+}) => {
+  await page.route('**/integrations/github/accounts?*', (route) =>
+    route.fulfill({
+      status: 500,
+      headers: {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-credentials': 'true',
+      },
+      json: { code: 'UNAVAILABLE' },
+    }),
+  );
+
+  await visitor.open(page, 'owner', settings);
+
+  await expect(page.getByRole('alert')).toContainText(
+    'Dash couldn’t load your GitHub accounts.',
+  );
+  await expect(
+    page.getByRole('link', { name: 'Add another account' }),
+  ).toBeVisible();
+  await expect(LinkedAccount.connect(page)).toHaveCount(0);
 });
 
 test('the button is disabled while the unlink runs', async ({ page }) => {
@@ -153,20 +219,6 @@ test('keeping the account in the dialog sends nothing', async ({ page }) => {
   expect(await LinkedAccount.unlinksSent(page)).toBe(0);
 });
 
-for (const [width, viewport] of Object.entries({ desktop, phone })) {
-  test(`a double click on Unlink only opens the dialog at ${width} width`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await LinkedAccount.open(page, 'owner');
-
-    await LinkedAccount.button(page).dblclick();
-
-    await expect(LinkedAccount.dialog(page)).toBeVisible();
-    expect(await LinkedAccount.unlinksSent(page)).toBe(0);
-  });
-}
-
 test('a second click that lands on the dialog’s confirm does not unlink', async ({
   page,
 }) => {
@@ -188,6 +240,20 @@ test('a double click on the dialog’s confirm sends one DELETE', async ({
   await LinkedAccount.button(page).click();
 
   await LinkedAccount.confirm(page).dblclick();
+
+  await expect(LinkedAccount.connect(page)).toBeVisible();
+  expect(await LinkedAccount.unlinksSent(page)).toBe(1);
+});
+
+test('Enter on the dialog’s focused confirm sends one DELETE', async ({
+  page,
+}) => {
+  await LinkedAccount.open(page, 'owner');
+  await LinkedAccount.button(page).click();
+
+  await LinkedAccount.confirm(page).focus();
+  await expect(LinkedAccount.confirm(page)).toBeFocused();
+  await page.keyboard.press('Enter');
 
   await expect(LinkedAccount.connect(page)).toBeVisible();
   expect(await LinkedAccount.unlinksSent(page)).toBe(1);

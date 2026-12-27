@@ -14,6 +14,7 @@ const scenarioSchema = z.enum([
   'paused',
   'stopping',
   'ended',
+  'failed',
 ]);
 
 const controlPath = new RegExp(
@@ -28,7 +29,7 @@ export const objectivePaths =
 /**
  * The `missionChat` of one objective and the task controls over it.
  * `POST /objectives/__stub/mission-chat?state=` picks `none`, `queued`, `running`, `paused`,
- * `stopping` or `ended`, on the passkeys epic unless `&on=` names another objective; with `&chat=stub` the block
+ * `stopping`, `ended` or `failed`, on the passkeys epic unless `&on=` names another objective; with `&chat=stub` the block
  * points at `StubTaskChat`'s thread and task, so the chat can be read. `GET
  * /objectives/__stub/mission-controls` lists the controls received.
  */
@@ -97,8 +98,9 @@ export class MissionChatStub {
     };
   }
 
-  private taskState(): 'queued' | 'running' | 'cancelled' {
+  private taskState(): 'queued' | 'running' | 'cancelled' | 'failed' {
     if (this.scenario === 'queued') return 'queued';
+    if (this.scenario === 'failed') return 'failed';
     return this.scenario === 'ended' ? 'cancelled' : 'running';
   }
 }
