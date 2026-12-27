@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/filelease"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 )
 
 const lastTry = "trying one last time to send what it left"
@@ -423,8 +424,10 @@ func TestServeSendsAWeekOldRunsHeartbeatsPastASessionThatFails(t *testing.T) {
 	}
 }
 
-func TestServeGoesOnWithAWeekOldBacklogThatIsStillShrinking(t *testing.T) {
-	b := newRunBench(t, writingScript)
+// leaveBeats leaves an old run with that many heartbeats waiting for a Dash
+// that takes a tenth of the last try over each batch, and answers its folders.
+func (b *runBench) leaveBeats(t *testing.T, beats int) runstate.State {
+	t.Helper()
 	b.daemon.RunLastTry = shortTry
 	b.daemon.HTTPClient = &http.Client{Transport: &interceptedDash{answer: func(path string, _ []byte) *http.Response {
 		if strings.HasSuffix(path, "/heartbeats/batch") {
@@ -432,15 +435,19 @@ func TestServeGoesOnWithAWeekOldBacklogThatIsStillShrinking(t *testing.T) {
 		}
 		return nil
 	}}}
-	outbox := filepath.Join(b.openRun(t, "task-old").HooksRoot(), "outbox")
-	const beats = 3000
-	if err := os.MkdirAll(outbox, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(outbox, "s-old.jsonl"), beatsOf("s-old", beats), 0o600); err != nil {
+	state := b.openRun(t, "task-old")
+	outbox := filepath.Join(state.HooksRoot(), "outbox")
+	if err := errors.Join(os.MkdirAll(outbox, 0o700), os.WriteFile(filepath.Join(outbox, "s-old.jsonl"), beatsOf("s-old", beats), 0o600)); err != nil {
 		t.Fatal(err)
 	}
 	b.endRun(t, "task-old", 8*24*time.Hour)
+	return state
+}
+
+func TestServeGoesOnWithAWeekOldBacklogThatIsStillShrinking(t *testing.T) {
+	b := newRunBench(t, writingScript)
+	const beats = 3000
+	b.leaveBeats(t, beats)
 
 	b.start(t)
 	b.stateRemoved(t, "task-old")
@@ -706,5 +713,51 @@ func TestServeGivesUpOnAWeekOldArtifactDashHoldsButNeverTakes(t *testing.T) {
 	}
 	if got := b.said.String(); !strings.Contains(got, "never sent") || !strings.Contains(got, "artifact.json") {
 		t.Errorf("output = %s, want the artifact reported", got)
+	}
+}
+
+func TestServeGoesOnWithAWeekOldBacklogAfterAPassingReadError(t *testing.T) {
+	skipIfModesAreIgnored(t)
+	b := newRunBench(t, writingScript)
+	const beats = 3000
+	outbox := filepath.Join(b.leaveBeats(t, beats).HooksRoot(), "outbox")
+
+	b.start(t)
+	waitFor(t, "the first heartbeats", func() bool { return len(b.server.Heartbeats()) > 0 })
+	unlock := lock(t, outbox)
+	waitFor(t, "the read error", func() bool { return strings.Contains(b.said.String(), "could not send heartbeats") })
+	b.morePolls(t)
+	unlock()
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	if got := len(b.server.Heartbeats()); got != beats {
+		t.Errorf("Dash stored %d of %d heartbeats, want all though the outbox could not be read for a moment", got, beats)
+	}
+}
+
+func TestServeSendsWhatAWeekOldRunLeftOnceItsFolderCanBeOpened(t *testing.T) {
+	skipIfModesAreIgnored(t)
+	b := newRunBench(t, writingScript)
+	const beats = 1000
+	unlockFolder := lock(t, b.leaveBeats(t, beats).Dir)
+	unlockRuns := b.lockRuns(t)
+
+	b.start(t)
+	waitFor(t, "the removal to fail", func() bool { return strings.Contains(b.said.String(), notRemoved) })
+	b.morePolls(t)
+	unlockFolder()
+	waitFor(t, "the last try", func() bool { return len(b.server.Heartbeats()) > 0 })
+	unlockRuns()
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	if got := len(b.server.Heartbeats()); got != beats {
+		t.Errorf("Dash stored %d of %d heartbeats, want all once the folder could be opened", got, beats)
+	}
+	for _, line := range []string{notRemoved, "though they could not be opened", lastTry} {
+		if got := strings.Count(b.said.String(), line); got != 1 {
+			t.Errorf("said %q %d times, want once:\n%s", line, got, b.said.String())
+		}
 	}
 }

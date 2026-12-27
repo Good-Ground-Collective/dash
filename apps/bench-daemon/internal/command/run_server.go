@@ -255,10 +255,11 @@ func (r *runServer) keeps(state runstate.State, confined *files.Confined, left [
 // lastTry times the last try to send what an expired run left. Only time in
 // which its senders could send counts.
 type lastTry struct {
-	// since is when less was last left than ever before, which was least, or
-	// Dash last held more of the content, which was held.
+	// since is when less was last left than the look before, which found left,
+	// or Dash last held more of the content, which was held. It is not the least
+	// there ever was, since a look that could not read a folder finds too little.
 	since time.Time
-	least int64
+	left  int64
 	held  int
 
 	// tried is how long the try has gone on in all, up to seen.
@@ -275,9 +276,10 @@ func (t *lastTry) over(left int64, held int, window, limit time.Duration) bool {
 		t.tried += now.Sub(t.seen)
 	}
 	t.seen = now
-	if t.since.IsZero() || left < t.least {
-		t.since, t.least = now, left
+	if t.since.IsZero() || left < t.left {
+		t.since = now
 	}
+	t.left = left
 	if held > t.held {
 		t.since, t.held = now, held
 	}
@@ -340,6 +342,10 @@ type ending struct {
 	kept, trying, lost, failed bool
 	try                        lastTry
 
+	// unopened says that lost is set only because the folders could not be
+	// opened.
+	unopened bool
+
 	// removeAgain is when to try again to remove the folders.
 	removeAgain time.Time
 }
@@ -354,11 +360,15 @@ func (e *ending) follow(state runstate.State) {
 // open answers the run's folder, trying again for as long as it cannot be
 // opened. It answers nil once there is nothing left to serve: ctx ended, or the
 // run's folders are gone, those of a run that ended long enough ago removed.
+// Once they can be opened after all, what is in them no longer counts as lost.
 func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan time.Time, last *ending) *files.Confined {
 	unopened := false
 	for {
 		confined, err := files.OpenConfined(state.Dir)
 		if err == nil {
+			if last.unopened {
+				last.lost, last.unopened = false, false
+			}
 			return confined
 		}
 		gone := errors.Is(err, fs.ErrNotExist)
@@ -379,7 +389,7 @@ func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan 
 			if !gone && !last.lost {
 				r.log("task %s: removing its state folders %s after it ended, though they could not be opened, so anything unsent in them is lost",
 					current.TaskID, undeliveredFor)
-				last.lost = true
+				last.lost, last.unopened = true, true
 			}
 			if !time.Now().Before(last.removeAgain) && r.remove(current.TaskID, last) {
 				return nil
