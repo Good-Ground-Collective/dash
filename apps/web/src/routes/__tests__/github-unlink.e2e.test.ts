@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { ConnectionControlsVisitor } from '#support/connections/connection-controls-visitor.ts';
+import { TypingElsewhere } from '#support/github/link/typing-elsewhere.ts';
 import { desktop, phone, TapTargets } from '#support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -29,6 +30,19 @@ class LinkedAccount {
 
   static alert(page: Page) {
     return page.locator('[data-part="github-link"]').getByRole('alert');
+  }
+
+  /** Holds the DELETE until the returned function is called. */
+  static async hold(page: Page): Promise<() => void> {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/connections/github/link', async (route) => {
+      await held;
+      await route.continue();
+    });
+    return release;
   }
 
   static connect(page: Page) {
@@ -189,14 +203,7 @@ test('an owner whose accounts fail to load is told, and can still add one', asyn
 });
 
 test('the button is disabled while the unlink runs', async ({ page }) => {
-  let release = (): void => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/api/connections/github/link', async (route) => {
-    await held;
-    await route.continue();
-  });
+  const release = await LinkedAccount.hold(page);
   await LinkedAccount.open(page, 'owner');
 
   await LinkedAccount.unlink(page);
@@ -204,6 +211,33 @@ test('the button is disabled while the unlink runs', async ({ page }) => {
   await expect(LinkedAccount.button(page)).toBeDisabled();
   release();
   await expect(LinkedAccount.connect(page)).toBeVisible();
+});
+
+test('a refusal leaves focus where the person moved it', async ({ page }) => {
+  await LinkedAccount.refuse(page, true);
+  const release = await LinkedAccount.hold(page);
+  await LinkedAccount.open(page, 'owner');
+  await LinkedAccount.unlink(page);
+  await TypingElsewhere.start(page);
+
+  release();
+  await expect(LinkedAccount.alert(page)).toBeVisible();
+  await expect(LinkedAccount.button(page)).toBeEnabled();
+
+  await TypingElsewhere.expectUninterrupted(page);
+});
+
+test('a success leaves focus where the person moved it', async ({ page }) => {
+  const release = await LinkedAccount.hold(page);
+  await LinkedAccount.open(page, 'owner');
+  await LinkedAccount.unlink(page);
+  await TypingElsewhere.start(page);
+
+  release();
+  await expect(LinkedAccount.connect(page)).toBeVisible();
+  await expect(page.locator('[data-part="github-link"]')).toHaveCount(0);
+
+  await TypingElsewhere.expectUninterrupted(page);
 });
 
 test('keeping the account in the dialog sends nothing', async ({ page }) => {
@@ -251,7 +285,9 @@ test('Enter on the dialog’s focused confirm sends one DELETE', async ({
   await LinkedAccount.open(page, 'owner');
   await LinkedAccount.button(page).click();
 
-  await LinkedAccount.confirm(page).focus();
+  await expect(LinkedAccount.dialog(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
   await expect(LinkedAccount.confirm(page)).toBeFocused();
   await page.keyboard.press('Enter');
 

@@ -54,15 +54,15 @@
       : [],
   );
 
-  /** The row's button goes with the link, so focus moves to the way back. */
-  const showUnlinked = async (): Promise<void> => {
+  /** The row's button goes with the link, so focus it held moves to the way back. */
+  const showUnlinked = async (props: { moveFocus: boolean }): Promise<void> => {
     result = null;
     linkedLogin = null;
     accounts = [];
     addAccountUrl = null;
     unlinked = true;
     await tick();
-    connectLink?.focus();
+    if (props.moveFocus) connectLink?.focus();
   };
 
   onMount(() => {
@@ -91,8 +91,8 @@
     <GithubLinkedAccountRow
       login={linkedLogin}
       unlink={async () => flow.unlink({ accounts: githubAccounts })}
-      onUnlinked={() => {
-        void showUnlinked();
+      onUnlinked={(answer) => {
+        void showUnlinked(answer);
       }}
     />
   {/if}

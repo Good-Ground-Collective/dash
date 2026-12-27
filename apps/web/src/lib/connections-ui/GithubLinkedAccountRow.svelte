@@ -12,7 +12,7 @@
   }: {
     login: string;
     unlink: () => Promise<GithubUnlinkOutcome>;
-    onUnlinked: () => void;
+    onUnlinked: (props: { moveFocus: boolean }) => void;
   } = $props();
 
   let busy = $state(false);
@@ -25,16 +25,27 @@
     problem = null;
 
     const outcome = await unlink();
+    const moveFocus = focusIsUnclaimed();
     busy = false;
     if (outcome.kind === 'unlinked') {
-      onUnlinked();
+      onUnlinked({ moveFocus });
       return;
     }
     problem =
       outcome.kind === 'problem'
         ? outcome.message
         : 'Your session ended. Sign in again to unlink GitHub.';
-    await refocus();
+    if (moveFocus) await refocus();
+  };
+
+  /** False once the person has moved focus elsewhere. Read it before the answer changes the page. */
+  const focusIsUnclaimed = (): boolean => {
+    const focused = document.activeElement;
+    return (
+      focused === null ||
+      focused === document.body ||
+      line?.contains(focused) === true
+    );
   };
 
   /** The dialog closes while the button is disabled, which leaves focus on the page's body. */
