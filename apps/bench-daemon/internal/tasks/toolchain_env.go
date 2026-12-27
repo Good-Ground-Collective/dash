@@ -12,6 +12,9 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
 
+// ErrRecordUnreadable means the toolchain record is there and cannot be read.
+var ErrRecordUnreadable = errors.New("the toolchain record cannot be read")
+
 // ToolchainEnv answers where the bench's node, claude and git are: from the
 // toolchain record that install wrote when there is one, since a service's own
 // PATH lacks what nvm, fnm and volta install, and otherwise from the PATH.
@@ -81,7 +84,7 @@ func (e ToolchainEnv) record() (toolchain.Record, error) {
 		return toolchain.Record{Tasks: true}, nil
 	}
 	if err != nil {
-		return toolchain.Record{}, err
+		return toolchain.Record{}, fmt.Errorf("%w: %w", ErrRecordUnreadable, err)
 	}
 	if !record.Tasks {
 		return toolchain.Record{}, errors.New("tasks are turned off on this bench (installed with --no-tasks)")

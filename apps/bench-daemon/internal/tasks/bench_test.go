@@ -334,7 +334,7 @@ type fixedSettings struct {
 	reason string
 }
 
-func (s *fixedSettings) Blocker() (string, bool) {
+func (s *fixedSettings) Blocker(context.Context) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.reason, s.reason != ""

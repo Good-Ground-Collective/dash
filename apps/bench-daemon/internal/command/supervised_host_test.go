@@ -2,6 +2,8 @@ package command
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -53,6 +55,7 @@ func TestSupervisedHostNeverSaysABenchRunsPersonalTasksWhenItDoesNot(t *testing.
 		{"no supervisor", supervisedHost{}, false},
 		{"a build that runs no tasks", supervisedHost{off: "tasks are off"}, false},
 		{"a supervisor with a reason", supervisedHost{supervisor: blockedSupervisor()}, false},
+		{"a supervisor whose git is too old", supervisedHost{supervisor: oldGitSupervisor(t)}, false},
 		{"a supervisor with none", supervisedHost{supervisor: &tasks.Supervisor{}}, true},
 	}
 	for _, tc := range cases {
@@ -77,8 +80,24 @@ func TestSupervisedHostNeverSaysABenchRunsPersonalTasksWhenItDoesNot(t *testing.
 
 type blockingSettings struct{}
 
-func (blockingSettings) Blocker() (string, bool) { return "the settings block", true }
+func (blockingSettings) Blocker(context.Context) (string, bool) { return "the settings block", true }
 
 func blockedSupervisor() *tasks.Supervisor {
 	return &tasks.Supervisor{ClaudeSettings: blockingSettings{}}
+}
+
+type toolDirEnvironment string
+
+func (e toolDirEnvironment) Environment(context.Context) (tasks.Environment, error) {
+	return tasks.Environment{ToolDirs: []string{string(e)}}, nil
+}
+
+func oldGitSupervisor(t *testing.T) *tasks.Supervisor {
+	t.Helper()
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\necho git version 2.30.0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return &tasks.Supervisor{GitVersion: &tasks.GitCheck{Env: toolDirEnvironment(dir)}}
 }

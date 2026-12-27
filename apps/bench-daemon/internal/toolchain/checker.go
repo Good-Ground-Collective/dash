@@ -10,7 +10,7 @@ import (
 const maxReasonRunes = 500
 
 // Checker answers whether the bench can run tasks by rechecking the recorded
-// tools. A task supervisor asks it before it asks Dash for work.
+// tools, for status and bench.info to report.
 type Checker struct {
 	Store  Store
 	Runner Runner

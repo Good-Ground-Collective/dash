@@ -20,9 +20,9 @@ func TestClaudeSettingsBlockWhatCanReplaceTheToken(t *testing.T) {
 		{name: "no settings of either kind", content: `{"model":"m"}`},
 		{name: "empty ones", content: `{"apiKeyHelper":"","env":{}}`},
 		{name: "null ones", content: `{"apiKeyHelper":null,"env":null}`},
-		{name: "an API key helper", content: `{"apiKeyHelper":"/bin/secret-value"}`, want: []string{"apiKeyHelper"}, wantBlock: true},
+		{name: "an API key helper", content: `{"apiKeyHelper":"/bin/secret-value"}`, want: []string{"apiKeyHelper", "Remove it from "}, wantBlock: true},
 		{name: "an env block", content: `{"env":{"ANTHROPIC_BASE_URL":"secret-value"}}`, want: []string{"env"}, wantBlock: true},
-		{name: "both", content: `{"env":{"A":"secret-value"},"apiKeyHelper":"secret-value"}`, want: []string{"apiKeyHelper and env"}, wantBlock: true},
+		{name: "both", content: `{"env":{"A":"secret-value"},"apiKeyHelper":"secret-value"}`, want: []string{"apiKeyHelper and env", "Remove them from "}, wantBlock: true},
 		{name: "a helper of another type", content: `{"apiKeyHelper":["secret-value"]}`, want: []string{"apiKeyHelper"}, wantBlock: true},
 		{name: "an env of another type", content: `{"env":"secret-value"}`, want: []string{"env"}, wantBlock: true},
 		{name: "an empty array for env", content: `{"env":[]}`, want: []string{"env"}, wantBlock: true},
@@ -39,7 +39,7 @@ func TestClaudeSettingsBlockWhatCanReplaceTheToken(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			reason, blocked := harness.ClaudeSettings{ConfigDir: dir}.Blocker()
+			reason, blocked := harness.ClaudeSettings{ConfigDir: dir}.Blocker(t.Context())
 
 			if blocked != tc.wantBlock {
 				t.Fatalf("Blocker() for %s = %q, %v; want blocked %v", tc.content, reason, blocked, tc.wantBlock)
@@ -65,7 +65,7 @@ func TestClaudeSettingsBlockWhatCanReplaceTheToken(t *testing.T) {
 func TestClaudeSettingsFindTheFileUnderHomeWithoutAConfigDir(t *testing.T) {
 	home := t.TempDir()
 	settings := harness.ClaudeSettings{Home: home}
-	if reason, blocked := settings.Blocker(); blocked {
+	if reason, blocked := settings.Blocker(t.Context()); blocked {
 		t.Fatalf("Blocker() with no settings file = %q, want nothing blocked", reason)
 	}
 	path := filepath.Join(home, ".claude", "settings.json")
@@ -76,7 +76,7 @@ func TestClaudeSettingsFindTheFileUnderHomeWithoutAConfigDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reason, blocked := settings.Blocker()
+	reason, blocked := settings.Blocker(t.Context())
 
 	if !blocked || !strings.Contains(reason, path) {
 		t.Errorf("Blocker() = %q, %v; want it blocked by %s", reason, blocked, path)
@@ -108,7 +108,7 @@ func TestClaudeSettingsBlockWhatTheyCannotCheck(t *testing.T) {
 			if tc.skip {
 				t.Skip("root reads any file")
 			}
-			if reason, blocked := tc.settings.Blocker(); !blocked || reason == "" {
+			if reason, blocked := tc.settings.Blocker(t.Context()); !blocked || reason == "" {
 				t.Errorf("Blocker() = %q, %v; want blocked with a reason", reason, blocked)
 			}
 		})
@@ -127,7 +127,7 @@ func TestClaudeSettingsReasonFitsBenchInfo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reason, blocked := harness.ClaudeSettings{ConfigDir: dir}.Blocker()
+	reason, blocked := harness.ClaudeSettings{ConfigDir: dir}.Blocker(t.Context())
 
 	if got := utf8.RuneCountInString(reason); !blocked || got > 500 || !strings.HasSuffix(reason, "settings.json") {
 		t.Errorf("Blocker() = %q (%d runes), %v; want a reason of at most 500 runes that ends with the file", reason, got, blocked)

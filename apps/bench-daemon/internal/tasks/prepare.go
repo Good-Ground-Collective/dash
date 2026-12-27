@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -153,21 +154,16 @@ func noCloneMessage(repository *string) string {
 func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, identity *runIdentity, mission *missionRun) []string {
 	inherited := s.environ()
 
-	var path string
 	env := make([]string, 0, len(inherited))
 	for _, entry := range inherited {
-		name, value, _ := strings.Cut(entry, "=")
-		if name == "PATH" {
-			path = value
-		}
+		name, _, _ := strings.Cut(entry, "=")
 		if !isDropped(name) {
 			env = append(env, entry)
 		}
 	}
 
-	dirs := append(mission.toolDirs(environment.ToolDirs), filepath.SplitList(path)...)
 	env = append(env,
-		"PATH="+strings.Join(dirs, string(filepath.ListSeparator)),
+		"PATH="+runnerPath(environment.ToolDirs, mission, inherited),
 		"AGENTIC_STATE_DIR="+environment.AgenticStateDir,
 		"DASH_STATE_DIR="+environment.DashStateDir,
 		"DASH_TASK_ID="+taskID,
@@ -175,6 +171,21 @@ func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, i
 	)
 	env = append(env, mission.environment()...)
 	return append(env, identity.environment()...)
+}
+
+// runnerPath is the PATH of a runner: the toolchain's directories, for a
+// mission the one of flight-rules too, and then the daemon's own. An entry that
+// is not absolute is left out, since it would name a folder of the task.
+func runnerPath(toolDirs []string, mission *missionRun, inherited []string) string {
+	var own string
+	for _, entry := range inherited {
+		if name, value, _ := strings.Cut(entry, "="); name == "PATH" {
+			own = value
+		}
+	}
+	dirs := append(mission.toolDirs(toolDirs), filepath.SplitList(own)...)
+	dirs = slices.DeleteFunc(dirs, func(dir string) bool { return !filepath.IsAbs(dir) })
+	return strings.Join(dirs, string(filepath.ListSeparator))
 }
 
 // isDropped says whether the daemon's variable of this name is kept from a
@@ -186,6 +197,10 @@ func isDropped(name string) bool {
 		"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
 		"FLIGHT_RULES_GITHUB_APP_TOKEN", "FLIGHT_RULES_GITHUB_APP_TOKEN_FILE", "FLIGHT_RULES_GITHUB_APP_SLUG",
 		"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
+		"ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_UNIX_SOCKET", "ANTHROPIC_PROFILE", "ANTHROPIC_FEDERATION_RULE_ID",
+		"ANTHROPIC_IDENTITY_TOKEN", "ANTHROPIC_IDENTITY_TOKEN_FILE", "CLAUDE_CODE_USE_GATEWAY",
+		"CLAUDE_CODE_HOST_CREDS_FILE", "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR", "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",
+		"CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
 		"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
 		"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
 		"GH_CONFIG_DIR", "GH_HOST", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",

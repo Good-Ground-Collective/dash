@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,7 +29,7 @@ type ClaudeSettings struct {
 // Blocker says whether the settings keep the bench from taking tasks, and why,
 // naming the file and the settings but no value. It reads the file each time. A
 // missing file blocks nothing. A file whose settings cannot be known blocks.
-func (s ClaudeSettings) Blocker() (reason string, blocked bool) {
+func (s ClaudeSettings) Blocker(context.Context) (reason string, blocked bool) {
 	folder := s.ConfigDir
 	if folder == "" {
 		folder = filepath.Join(s.Home, ".claude")
@@ -43,15 +44,19 @@ func (s ClaudeSettings) Blocker() (reason string, blocked bool) {
 		return "", false
 	}
 	if err != nil {
-		return fmt.Sprintf("Taking no tasks: the Claude settings cannot be read as a JSON object, so they cannot be checked: %s", shortPath(path)), true
+		return fmt.Sprintf("Taking no tasks: the Claude settings cannot be read as a JSON object, so they cannot be checked: %s", ShortPath(path)), true
 	}
 
 	found := redirecting(settings)
 	if len(found) == 0 {
 		return "", false
 	}
-	return fmt.Sprintf("Taking no tasks: the Claude settings set %s, which can replace or redirect a run's Claude token. Remove it from %s",
-		strings.Join(found, " and "), shortPath(path)), true
+	them := "it"
+	if len(found) > 1 {
+		them = "them"
+	}
+	return fmt.Sprintf("Taking no tasks: the Claude settings set %s, which can replace or redirect a run's Claude token. Remove %s from %s",
+		strings.Join(found, " and "), them, ShortPath(path)), true
 }
 
 // readSettings reads the JSON object in the file at path. Anything but a regular
@@ -98,8 +103,9 @@ func redirecting(settings map[string]json.RawMessage) []string {
 	return found
 }
 
-// shortPath is path, or its end when it is too long to name whole.
-func shortPath(path string) string {
+// ShortPath is path, or its end when it is too long to name whole in a reason
+// for bench.info.
+func ShortPath(path string) string {
 	runes := []rune(path)
 	if len(runes) <= maxSettingsPathRunes {
 		return path

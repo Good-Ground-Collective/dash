@@ -139,7 +139,7 @@ func run(ctx context.Context) error {
 // embedded in a release build, else the file devRunner names. It answers no
 // supervisor, so the daemon runs no tasks, and the reason for the owner to
 // read, when there is no runner or it could not be unpacked.
-func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner, claudeSettings tasks.ClaudeSettings) (*tasks.Supervisor, string) {
+func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner, claudeSettings tasks.ClaimBlocker) (*tasks.Supervisor, string) {
 	source, err := runnerbundle.New(runnerbundle.Options{
 		StateDir:  stateDir,
 		Node:      runnerbundle.RecordedNode{Store: tools.Store, Locate: tools.Locate},
@@ -155,6 +155,7 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 		Plugins:        harness.PluginLister{Runner: runner},
 		Masker:         &mailbox.Masker{},
 		ClaudeSettings: claudeSettings,
+		GitVersion:     &tasks.GitCheck{Env: tools},
 	}, ""
 }
 

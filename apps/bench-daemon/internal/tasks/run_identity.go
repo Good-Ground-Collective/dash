@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"slices"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -16,6 +20,10 @@ const (
 	// maxAgentPlugins is the most plugin ids a runner takes in one list of the
 	// start line.
 	maxAgentPlugins = 50
+
+	// credentialAttempts is how often a run's first credentials are asked for
+	// while Dash is out of reach.
+	credentialAttempts = 5
 
 	// withoutGitHubToken is the GH_TOKEN of a run with no GitHub. GitHub refuses
 	// it, and with a GH_TOKEN set gh never looks for a token the bench's own gh
@@ -128,17 +136,14 @@ func (r *runIdentity) answers(credentials dash.RunCredentials) bool {
 
 // fetchIdentity asks Dash for the credentials of this claim's run. They are
 // fetched before anything is done for the run, including each time a chat is
-// resumed.
+// resumed. An answer for other work is refused.
 func (s *Supervisor) fetchIdentity(ctx context.Context, task standards.TaskAssignedV1Payload) (*runIdentity, error) {
 	work, err := workOf(task)
 	if err != nil {
 		return nil, err
 	}
 
-	call, cancel := context.WithTimeout(ctx, callTimeout)
-	defer cancel()
-
-	credentials, err := s.Link.RunCredentials(call, task.TaskID, task.ClaimID)
+	credentials, err := s.askCredentials(ctx, task)
 	if err != nil {
 		return nil, fmt.Errorf("fetch the run's credentials: %w", err)
 	}
@@ -147,6 +152,38 @@ func (s *Supervisor) fetchIdentity(ctx context.Context, task standards.TaskAssig
 		return nil, errOtherWork
 	}
 	return identity, nil
+}
+
+// askCredentials asks for the run's credentials, and asks again after a growing
+// wait while Dash is out of reach or failing, so that a deploy of Dash or an
+// outage behind it does not end the task. It stops when ctx ends.
+func (s *Supervisor) askCredentials(ctx context.Context, task standards.TaskAssignedV1Payload) (dash.RunCredentials, error) {
+	wait := s.credentialsRetry()
+	for attempt := 1; ; attempt++ {
+		call, cancel := context.WithTimeout(ctx, callTimeout)
+		credentials, err := s.Link.RunCredentials(call, task.TaskID, task.ClaimID)
+		cancel()
+
+		if err == nil || attempt == credentialAttempts || ctx.Err() != nil || !isPassing(err) {
+			return credentials, err
+		}
+		if !sleep(ctx, backoff.Delay(attempt, wait, wait<<(credentialAttempts-2))) {
+			return credentials, err
+		}
+	}
+}
+
+// isPassing says whether the failure of a call to Dash may be gone when the call
+// is made again: Dash was not reached, did not answer in time or said it failed.
+// A refusal and an answer that cannot be used are not.
+func isPassing(err error) bool {
+	if status, ok := errors.AsType[*dash.StatusError](err); ok {
+		return status.Status >= http.StatusInternalServerError
+	}
+	if _, ok := errors.AsType[net.Error](err); ok {
+		return true
+	}
+	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // describeAgent is the start line's account of the agent. The run turns on the

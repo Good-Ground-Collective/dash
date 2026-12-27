@@ -41,6 +41,9 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	if supervisor.ClaudeSettings == nil {
 		t.Error("newTasks() has no ClaudeSettings, so a bench whose settings redirect the token would take tasks")
 	}
+	if supervisor.GitVersion == nil {
+		t.Error("newTasks() has no GitVersion check, so a bench with an old git would take tasks")
+	}
 	if supervisor.Masker == nil {
 		t.Error("newTasks() has no Masker, so a run's credentials would be forwarded unmasked")
 	}

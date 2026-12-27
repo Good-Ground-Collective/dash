@@ -60,7 +60,7 @@ func (h supervisedHost) Info(ctx context.Context) (standards.BenchInfoV1Payload,
 	}
 	reason := h.off
 	if h.supervisor != nil {
-		reason = h.supervisor.Reason()
+		reason = h.supervisor.Reason(ctx)
 	}
 	if reason == "" {
 		if h.supervisor == nil {

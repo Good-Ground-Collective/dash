@@ -737,8 +737,11 @@ account. A personal run with no GitHub goes on without it, and the daemon logs
 that it has no GitHub access.
 
 The daemon fetches the credentials before it makes the task's folder or runs git
-for it, including each time a chat is resumed. A task whose credentials cannot be
-fetched fails with `credentials_unavailable`, and no runner starts.
+for it, including each time a chat is resumed. While Dash cannot be reached,
+does not answer in time or answers with a server error, the daemon asks again,
+five times over about a minute at most. A refusal is not asked again. A task
+whose credentials cannot be fetched fails with `credentials_unavailable`, and no
+runner starts.
 
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger
@@ -774,8 +777,7 @@ and at its next start removes any it was not running to remove.
   a GitHub token the list then holds one helper, for `https://github.com`, which
   reads the run's token file. An empty `GIT_ASKPASS` keeps git from asking an
   askpass program for a login. Your other git settings, such as your name and
-  email, still apply. This needs git 2.31 or later, and a bench with an older
-  git is not ready to run tasks.
+  email, still apply.
 
 A GitHub token expires, and a chat or a mission can outlast it. The daemon writes
 it, and nothing else, to `github-token` in the run's folder, and gives the path
@@ -804,12 +806,31 @@ takes no tasks while the Claude user settings, `settings.json` in
 again on each poll. The check covers the user settings only, not a repository's
 `.claude/settings.json` or managed settings.
 
+Emptying git's helper list needs git 2.31 or later, since an older git ignores
+the setting. So the daemon takes no tasks while the first `git` on a run's
+`PATH` is older, is missing or will not say its version, and reports why to
+Dash. It checks again on each poll, so upgrading git is enough. A git that
+passed is asked again after an hour, or as soon as its file changes.
+
 This is not full isolation: every run on a bench runs under the same OS account.
 git over SSH still uses that account's keys, git may read its `~/.netrc`, a run
 that sets out to can read a token `gh` saved in the system keychain, and a
-flight-rules GitHub App key configured on the bench stays readable. The `.tasks`
-folder cannot be listed, which keeps a run from coming across another run's
-token, but the account could change the folder's mode back.
+flight-rules GitHub App key configured on the bench stays readable. Emptying the
+helpers leaves the rest of the bench's git config in place, so an
+`http.<url>.extraHeader` or `http.cookieFile` setting, or a login written into a
+clone's remote URL, is still sent.
+
+Two of the bench's Claude logins also stay in reach. Claude Code does not pass
+`CLAUDE_CODE_OAUTH_TOKEN` to
+[a `claude` started from a hook or a Bash command](https://code.claude.com/docs/en/env-vars),
+so that one can use a login saved on the bench. And while the bench is signed in
+to a Claude apps gateway, Claude Code
+[uses the gateway's token](https://code.claude.com/docs/en/authentication#authentication-precedence)
+in place of the one the run was given.
+
+The `.tasks` folder cannot be listed, which
+keeps a run from coming across another run's token, but the account could change
+the folder's mode back.
 
 An agent's run turns on the agent's plugins and turns off every other plugin the
 bench has on, keeping `dash-heartbeats@dash` so Dash can follow it.

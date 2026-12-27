@@ -20,7 +20,7 @@ func TestSupervisorTakesNoTaskWhileTheClaudeSettingsRedirectTheToken(t *testing.
 	b.supervisor.ClaudeSettings = harness.ClaudeSettings{ConfigDir: configDir}
 	b.server.QueueTask("May I?")
 
-	if reason := b.supervisor.Reason(); !strings.Contains(reason, "apiKeyHelper") || !strings.Contains(reason, settings) {
+	if reason := b.supervisor.Reason(t.Context()); !strings.Contains(reason, "apiKeyHelper") || !strings.Contains(reason, settings) {
 		t.Errorf("Reason() before the first poll = %q, want it to name apiKeyHelper and %s", reason, settings)
 	}
 	b.start()
@@ -29,7 +29,7 @@ func TestSupervisorTakesNoTaskWhileTheClaudeSettingsRedirectTheToken(t *testing.
 	if claimed := b.link.claimed(); len(claimed) != 0 {
 		t.Errorf("claimed %v while the settings redirect the token, want nothing", claimed)
 	}
-	if reason := b.supervisor.Reason(); strings.Contains(reason, "fake-key-helper") {
+	if reason := b.supervisor.Reason(t.Context()); strings.Contains(reason, "fake-key-helper") {
 		t.Errorf("Reason() = %q, want no value from the settings", reason)
 	}
 
@@ -38,11 +38,11 @@ func TestSupervisorTakesNoTaskWhileTheClaudeSettingsRedirectTheToken(t *testing.
 	}
 	b.waitForResult()
 
-	if reason := b.supervisor.Reason(); reason != "" {
+	if reason := b.supervisor.Reason(t.Context()); reason != "" {
 		t.Errorf("Reason() once the settings are gone = %q, want empty", reason)
 	}
 	log := b.output.String()
-	for _, want := range []string{"taking no tasks: ", "no longer keep this bench from taking tasks"} {
+	for _, want := range []string{"Taking no tasks: ", "this bench can take tasks again"} {
 		if got := strings.Count(log, want); got != 1 {
 			t.Errorf("log %q holds %q %d times, want once", log, want, got)
 		}

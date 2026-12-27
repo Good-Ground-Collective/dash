@@ -34,6 +34,7 @@ const (
 	defaultCancelGrace    = 10 * time.Second
 	defaultPermissionWait = 15 * time.Minute
 	defaultResultRetry    = 2 * time.Second
+	defaultCredentials    = 4 * time.Second
 	maxBackoff            = 5 * time.Minute
 	callTimeout           = 20 * time.Second
 	resultAttempts        = 5
@@ -55,7 +56,16 @@ type Supervisor struct {
 
 	// ClaudeSettings says whether the bench's Claude settings keep it from
 	// taking tasks. Nil means they are not looked at.
-	ClaudeSettings ClaudeSettings
+	ClaudeSettings ClaimBlocker
+
+	// GitVersion says whether the git a run would use keeps the bench from
+	// taking tasks. Nil means it is not looked at.
+	GitVersion ClaimBlocker
+
+	// CredentialsRetry is the first wait before asking again for a run's
+	// credentials while Dash is out of reach, which doubles with each try. Zero
+	// means 4 seconds, about a minute over every try at most.
+	CredentialsRetry time.Duration
 
 	// Masker is told the credentials each run is given, and keeps them out
 	// of what the run leaves in the mailbox. Whatever sends the bench's mailbox
@@ -122,8 +132,8 @@ type Supervisor struct {
 	outputLock sync.Mutex
 	own        Busy
 	swept      bool
-	// blocked says the Claude settings kept the last poll from claiming, read
-	// and written by Run's loop alone.
+	// blocked says something about the bench kept the last poll from claiming,
+	// read and written by Run's loop alone.
 	blocked  bool
 	prunedAt time.Time
 	// capacity is the latest Dash offered, read and written by Run's loop alone.
@@ -135,27 +145,29 @@ type Supervisor struct {
 // none of the running state, so a template can be started more than once.
 func (s *Supervisor) Clone() *Supervisor {
 	return &Supervisor{
-		TokenCheckEvery: s.TokenCheckEvery,
-		Link:            s.Link,
-		Runner:          s.Runner,
-		Workspaces:      s.Workspaces,
-		Env:             s.Env,
-		Plugins:         s.Plugins,
-		ClaudeSettings:  s.ClaudeSettings,
-		Masker:          s.Masker,
-		Out:             s.Out,
-		Clock:           s.Clock,
-		Environ:         s.Environ,
-		PollEvery:       s.PollEvery,
-		RefusedPoll:     s.RefusedPoll,
-		LeaseEvery:      s.LeaseEvery,
-		TimeLimit:       s.TimeLimit,
-		LimitGrace:      s.LimitGrace,
-		CancelGrace:     s.CancelGrace,
-		PermissionWait:  s.PermissionWait,
-		ResultRetry:     s.ResultRetry,
-		MessagePoll:     s.MessagePoll,
-		Busy:            s.Busy,
+		TokenCheckEvery:  s.TokenCheckEvery,
+		Link:             s.Link,
+		Runner:           s.Runner,
+		Workspaces:       s.Workspaces,
+		Env:              s.Env,
+		Plugins:          s.Plugins,
+		ClaudeSettings:   s.ClaudeSettings,
+		GitVersion:       s.GitVersion,
+		CredentialsRetry: s.CredentialsRetry,
+		Masker:           s.Masker,
+		Out:              s.Out,
+		Clock:            s.Clock,
+		Environ:          s.Environ,
+		PollEvery:        s.PollEvery,
+		RefusedPoll:      s.RefusedPoll,
+		LeaseEvery:       s.LeaseEvery,
+		TimeLimit:        s.TimeLimit,
+		LimitGrace:       s.LimitGrace,
+		CancelGrace:      s.CancelGrace,
+		PermissionWait:   s.PermissionWait,
+		ResultRetry:      s.ResultRetry,
+		MessagePoll:      s.MessagePoll,
+		Busy:             s.Busy,
 	}
 }
 
@@ -283,10 +295,10 @@ func (s *Supervisor) noteRecovery(state *askState) {
 }
 
 // Reason is a sentence for the bench's owner saying why the bench takes no
-// tasks, because of its Claude settings or else because of Dash, or empty when
-// nothing is wrong.
-func (s *Supervisor) Reason() string {
-	if reason, blocked := s.settingsBlocker(); blocked {
+// tasks, because of its Claude settings, its git or else because of Dash, or
+// empty when nothing is wrong.
+func (s *Supervisor) Reason(ctx context.Context) string {
+	if reason, blocked := s.claimBlocker(ctx); blocked {
 		return reason
 	}
 	s.mu.Lock()
@@ -298,10 +310,10 @@ func (s *Supervisor) Reason() string {
 // and claims the offers while slots are free, starting a runner for each task it
 // claims. It asks even when no slot is free, since a closed chat's folder is
 // released whether or not the bench has room, and Dash offers no task to a bench
-// that has none. It claims nothing while the bench's Claude settings keep it
-// from taking tasks.
+// that has none. It claims nothing while the bench's Claude settings or git keep
+// it from taking tasks.
 func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
-	s.checkSettings()
+	s.checkBlockers(ctx)
 	offers, err := s.Link.FetchTasks(ctx)
 	if err != nil {
 		return err
@@ -342,22 +354,31 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	return nil
 }
 
-func (s *Supervisor) settingsBlocker() (reason string, blocked bool) {
-	if s.ClaudeSettings == nil {
-		return "", false
+// claimBlocker answers the first thing about the bench that keeps it from
+// taking tasks.
+func (s *Supervisor) claimBlocker(ctx context.Context) (reason string, blocked bool) {
+	for _, blocker := range []ClaimBlocker{s.ClaudeSettings, s.GitVersion} {
+		if blocker == nil {
+			continue
+		}
+		if reason, blocked := blocker.Blocker(ctx); blocked {
+			return reason, true
+		}
 	}
-	return s.ClaudeSettings.Blocker()
+	return "", false
 }
 
-// checkSettings notes whether the Claude settings keep the bench from taking
-// tasks, and logs when that changes.
-func (s *Supervisor) checkSettings() {
-	reason, blocked := s.settingsBlocker()
+// checkBlockers notes whether the bench is kept from taking tasks, and logs when
+// that changes.
+func (s *Supervisor) checkBlockers(ctx context.Context) {
+	reason, blocked := s.claimBlocker(ctx)
 	switch {
+	case ctx.Err() != nil:
+		return
 	case blocked && !s.blocked:
-		s.say("taking no tasks: %s", reason)
+		s.say("%s", reason)
 	case !blocked && s.blocked:
-		s.say("the Claude settings no longer keep this bench from taking tasks")
+		s.say("this bench can take tasks again")
 	}
 	s.blocked = blocked
 }
@@ -413,6 +434,10 @@ func (s *Supervisor) cancelGrace() time.Duration {
 
 func (s *Supervisor) messagePoll() time.Duration {
 	return cmp.Or(s.MessagePoll, defaultMessagePoll)
+}
+
+func (s *Supervisor) credentialsRetry() time.Duration {
+	return cmp.Or(s.CredentialsRetry, defaultCredentials)
 }
 
 func (s *Supervisor) resultRetry() time.Duration {

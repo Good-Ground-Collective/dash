@@ -244,8 +244,8 @@ func TestSupervisorStopsAskingWhenTasksAreNotPermitted(t *testing.T) {
 	b.server.QueueTask("anyone there?")
 	b.start()
 
-	waitFor(t, "the reason", func() bool { return b.supervisor.Reason() != "" })
-	if got := b.supervisor.Reason(); got != "Paired without the task permission" {
+	waitFor(t, "the reason", func() bool { return b.supervisor.Reason(t.Context()) != "" })
+	if got := b.supervisor.Reason(t.Context()); got != "Paired without the task permission" {
 		t.Errorf("Reason() = %q, want %q", got, "Paired without the task permission")
 	}
 
