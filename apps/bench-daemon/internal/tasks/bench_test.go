@@ -15,6 +15,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -287,13 +288,25 @@ func (e failingEnv) Environment(context.Context) (tasks.Environment, error) {
 	return tasks.Environment{}, e.err
 }
 
+// staticPlugins answers the enabled plugins by their ids, with servers and
+// serversErr for the heartbeats plugin when it is one of them.
 type staticPlugins struct {
-	enabled []string
-	err     error
+	enabled    []string
+	servers    map[string]harness.MCPServer
+	serversErr error
+	err        error
 }
 
-func (p staticPlugins) Enabled(context.Context, string, string, []string) ([]string, error) {
-	return slices.Clone(p.enabled), p.err
+func (p staticPlugins) Enabled(context.Context, string, string, []string) ([]harness.EnabledPlugin, error) {
+	var enabled []harness.EnabledPlugin
+	for _, id := range p.enabled {
+		plugin := harness.EnabledPlugin{ID: id}
+		if id == harness.HeartbeatsPlugin {
+			plugin.MCPServers, plugin.MCPServersErr = p.servers, p.serversErr
+		}
+		enabled = append(enabled, plugin)
+	}
+	return enabled, p.err
 }
 
 type failingWorkspaces struct{ err error }

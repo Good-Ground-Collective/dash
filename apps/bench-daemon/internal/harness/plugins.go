@@ -8,11 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
+
+// HeartbeatsPlugin is the plugin Dash follows a run by.
+const HeartbeatsPlugin = "dash-heartbeats@dash"
 
 const (
 	hooksPackagePath = "node_modules/@good-ground-collective/dash-hooks/package.json"
@@ -20,7 +24,7 @@ const (
 	listTimeout      = 20 * time.Second
 )
 
-var trackedPlugins = []string{"flight-rules@flight-rules", "dash-heartbeats@dash"}
+var trackedPlugins = []string{"flight-rules@flight-rules", HeartbeatsPlugin}
 
 // Tooling is what Dash tracks on a bench besides the daemon and the harnesses:
 // the versions of its Claude Code plugins and of the dash-hooks package the
@@ -87,9 +91,14 @@ func (p *PluginReader) currentPlugins(ctx context.Context) []standards.BenchInfo
 }
 
 type listedPlugin struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-	Enabled bool   `json:"enabled"`
+	ID             string `json:"id"`
+	Version        string `json:"version"`
+	Enabled        bool   `json:"enabled"`
+	InstallPath    string `json:"installPath"`
+	ReadFromFolder string `json:"readFromFolder"`
+	// MCPServers stays undecoded, so that a server this daemon never starts
+	// cannot make the listing unreadable.
+	MCPServers json.RawMessage `json:"mcpServers"`
 }
 
 // PluginLister reads which plugins Claude Code has turned on.
@@ -97,14 +106,18 @@ type PluginLister struct {
 	// Runner runs the claude program.
 	Runner ExecRunner
 
+	// DataDir is the dash-heartbeats plugin's data directory, which its MCP
+	// servers are told of.
+	DataDir string
+
 	// Timeout bounds the claude command. Zero means twenty seconds.
 	Timeout time.Duration
 }
 
-// Enabled answers the ids of the plugins the claude at claudePath has turned on
-// for work in dir, whose project settings turn on plugins of their own. toolDirs
-// go first on the PATH it runs with.
-func (l PluginLister) Enabled(ctx context.Context, claudePath, dir string, toolDirs []string) ([]string, error) {
+// Enabled answers the plugins the claude at claudePath has turned on for work
+// in dir, whose project settings turn on plugins of their own, in the order of
+// their ids. toolDirs go first on the PATH it runs with.
+func (l PluginLister) Enabled(ctx context.Context, claudePath, dir string, toolDirs []string) ([]EnabledPlugin, error) {
 	runner := l.Runner.WithDirs(toolDirs...)
 	runner.Dir = dir
 	listed, err := listPlugins(ctx, runner, claudePath, l.Timeout)
@@ -112,14 +125,19 @@ func (l PluginLister) Enabled(ctx context.Context, claudePath, dir string, toolD
 		return nil, err
 	}
 
-	var enabled []string
+	var enabled []EnabledPlugin
 	for _, plugin := range listed {
-		if plugin.Enabled {
-			enabled = append(enabled, plugin.ID)
+		if !plugin.Enabled {
+			continue
 		}
+		turnedOn := EnabledPlugin{ID: plugin.ID}
+		if plugin.ID == HeartbeatsPlugin {
+			turnedOn.MCPServers, turnedOn.MCPServersErr = plugin.mcpServers(l.DataDir)
+		}
+		enabled = append(enabled, turnedOn)
 	}
-	slices.Sort(enabled)
-	return slices.Compact(enabled), nil
+	slices.SortStableFunc(enabled, func(a, b EnabledPlugin) int { return strings.Compare(a.ID, b.ID) })
+	return slices.CompactFunc(enabled, func(a, b EnabledPlugin) bool { return a.ID == b.ID }), nil
 }
 
 func listPlugins(ctx context.Context, runner ExecRunner, program string, timeout time.Duration) ([]listedPlugin, error) {

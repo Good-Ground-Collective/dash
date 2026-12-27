@@ -11,12 +11,11 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const (
-	heartbeatsPlugin = "dash-heartbeats@dash"
-
 	// maxAgentPlugins is the most plugin ids a runner takes in one list of the
 	// start line.
 	maxAgentPlugins = 50
@@ -48,7 +47,7 @@ var (
 // PluginLister answers which plugins the bench's Claude Code has turned on for
 // work in a folder. harness.PluginLister is one.
 type PluginLister interface {
-	Enabled(ctx context.Context, claudePath, dir string, toolDirs []string) ([]string, error)
+	Enabled(ctx context.Context, claudePath, dir string, toolDirs []string) ([]harness.EnabledPlugin, error)
 }
 
 // runIdentity is who one runner life of a task runs as: an agent, or the person
@@ -60,6 +59,9 @@ type runIdentity struct {
 	credentials dash.RunCredentials
 	// agent is the start line's account of the agent, nil for a personal run.
 	agent *startAgent
+	// restriction is what a personal run is kept from, nil when it is kept from
+	// nothing.
+	restriction *startRestriction
 	// folder is the run's own folder, set once it has been made.
 	folder runFolder
 }
@@ -190,16 +192,11 @@ func isPassing(err error) bool {
 // agent's plugins and turns off every other plugin the bench has on in dir, save
 // the one Dash follows the run by.
 func (s *Supervisor) describeAgent(ctx context.Context, agentID string, credentials dash.RunCredentials, environment Environment, dir string) (*startAgent, error) {
-	enabled, err := s.Plugins.Enabled(ctx, environment.ClaudePath, dir, environment.ToolDirs)
-	if err != nil {
-		return nil, fmt.Errorf("find the plugins to turn off for the agent: %w", err)
-	}
-
-	disabled := slices.DeleteFunc(enabled, func(id string) bool {
-		return id == heartbeatsPlugin || slices.Contains(credentials.Plugins, id)
+	disabled, _, err := s.pluginsToTurnOff(ctx, environment, dir, "the agent", func(id string) bool {
+		return id == harness.HeartbeatsPlugin || slices.Contains(credentials.Plugins, id)
 	})
-	if len(disabled) > maxAgentPlugins {
-		return nil, fmt.Errorf("this bench has %d plugins to turn off for the agent, and a run can turn off %d", len(disabled), maxAgentPlugins)
+	if err != nil {
+		return nil, err
 	}
 
 	return &startAgent{
@@ -207,6 +204,6 @@ func (s *Supervisor) describeAgent(ctx context.Context, agentID string, credenti
 		Name:           credentials.Name,
 		Persona:        credentials.Persona,
 		EnablePlugins:  append([]string{}, credentials.Plugins...),
-		DisablePlugins: append([]string{}, disabled...),
+		DisablePlugins: disabled,
 	}, nil
 }

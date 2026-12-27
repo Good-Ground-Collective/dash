@@ -7,7 +7,6 @@ export const runnerConfig = {
   runnerVersion: '0.0.0',
   sdkVersion: '0.3.353',
   minimumClaudeVersion: '2.1.326',
-  protocolVersion: 1,
   answerLimitBytes: 64 * 1024,
   claudeVersionTimeoutMs: 10_000,
   artifactTitleLimit: 200,

@@ -1,5 +1,10 @@
 export { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
 export {
+  DashToolCallAnswer,
+  type DashToolCallInvocation,
+  type DashToolCallOutput,
+} from '#src/services/dash-tool-call/dash-tool-call-answer.js';
+export {
   MailboxTaskArtifactPublisher,
   type TaskArtifactPublisher,
   type TaskArtifactPublisherProps,
