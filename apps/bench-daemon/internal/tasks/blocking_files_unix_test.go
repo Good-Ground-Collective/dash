@@ -69,6 +69,7 @@ func TestGitWorkspacesKeepsAFolderWithAPipeGitWouldWaitOn(t *testing.T) {
 	}{
 		{name: "a .gitignore", why: wait, pipe: func(f *chatFixture) string { return filepath.Join(f.dir, ".gitignore") }},
 		{name: "a .gitattributes", why: wait, pipe: func(f *chatFixture) string { return filepath.Join(f.dir, "deep", "er", ".gitattributes") }},
+		{name: "a .gitignore in a folder named almost like a git folder", why: wait, pipe: func(f *chatFixture) string { return filepath.Join(f.dir, "sub", ".GIT", ".gitignore") }},
 		{name: "info/exclude", why: wait, pipe: func(f *chatFixture) string { return filepath.Join(f.repos.clone, ".git", "info", "exclude") }},
 		{name: "info/attributes", why: wait, pipe: func(f *chatFixture) string { return filepath.Join(f.repos.clone, ".git", "info", "attributes") }},
 		{name: "a .gitignore of a repository inside", why: wait, pipe: func(f *chatFixture) string { return filepath.Join(inner(f), ".gitignore") }},
@@ -118,6 +119,34 @@ func TestGitWorkspacesJudgesARulesFileThatIsALinkByWhatItLeadsTo(t *testing.T) {
 		}
 		f.prepare("task-1")
 	}
+}
+
+func TestGitWorkspacesKeepsAFolderTooDeepToLookThrough(t *testing.T) {
+	f := newChatFixture(t)
+	f.write("unpushed.txt", unpushed)
+	root, err := os.OpenRoot(f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := root.MkdirAll(strings.Repeat("deep/", 1000), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	f.wantKept(syscall.ENAMETOOLONG.Error())
+}
+
+func TestGitWorkspacesMakesNoFolderInACloneGitWouldWaitIn(t *testing.T) {
+	f := newChatFixture(t)
+	pipe := filepath.Join(f.repos.clone, ".git", "info", "attributes")
+	makePipe(t, pipe)
+
+	quickly(t, []string{pipe}, func() {
+		_, err := f.workspaces.Prepare(t.Context(), chatAssignment("task-2"))
+		if err == nil || !strings.Contains(err.Error(), "git could wait for ever on") {
+			t.Errorf("Prepare() = %v, want an error naming the pipe", err)
+		}
+	})
 }
 
 // neverEnding answers a git that, asked for command, starts a child that

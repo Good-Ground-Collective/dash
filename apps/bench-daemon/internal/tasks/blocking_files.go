@@ -17,17 +17,21 @@ import (
 // every one below dir, ignored folders included, but follows no link to a
 // folder and stays out of git folders. The case of a name does not count, as it
 // does not on every disk. A folder that cannot be read is passed over, as git
-// cannot read it either.
+// cannot read it either, but not one whose path is too long to look at, as git
+// reaches it by a shorter one.
 func checkRulesInFolder(ctx context.Context, dir string) error {
 	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if errors.Is(err, syscall.ENAMETOOLONG) {
+			return err
+		}
 		if err != nil {
 			return nil
 		}
 		name := entry.Name()
-		if entry.IsDir() && strings.EqualFold(name, ".git") {
+		if entry.IsDir() && name == ".git" {
 			return filepath.SkipDir
 		}
 		if strings.EqualFold(name, ".gitignore") || strings.EqualFold(name, ".gitattributes") {
@@ -51,6 +55,9 @@ func checkRulesInGitFolder(common string) error {
 // path with nothing there cannot block.
 func checkCannotBlock(path string) error {
 	info, err := os.Stat(path)
+	if errors.Is(err, syscall.ENAMETOOLONG) {
+		return err
+	}
 	if err != nil || info.Mode().IsRegular() || info.IsDir() {
 		return nil
 	}

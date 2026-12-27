@@ -876,13 +876,17 @@ everything. That happens when:
   has a commit its remote-tracking refs lack, its stashes and reflogs included. A
   clean one can have such a commit too: a shallow clone of a tag, or a submodule
   whose remote has a tag on a commit that no branch reaches;
-- a clean repository in the folder uses a filter that changes its files;
-- a file in the folder cannot be read;
+- a clean repository in the folder uses a filter that changes its files, and git
+  reads one of them again;
+- a file that git has to read cannot be read;
 - git could wait for ever on a file it reads its rules from: a `.gitignore` or
   `.gitattributes` anywhere in the folder, or `info/exclude` or
   `info/attributes` in the git folder, that is a named pipe, a socket or a
-  device, or a link to one. The save then fails before git reads the folder;
+  device, or a link to one. The save then fails before git reads the folder. No
+  new folder is made in a clone with such an `info` file either;
 - the save takes more than 5 minutes. git and everything it started are stopped.
+  It is tried again every hour, and each try can leave a part of a large file in
+  the clone, as `tmp_pack_*` or `tmp_obj_*`, which `git gc` clears after two weeks.
 
 A save during clean-up runs on the loop that polls Dash, so the bench claims
 nothing new and cannot stop until the save ends. That takes at most those 5

@@ -215,10 +215,18 @@ func (g *GitWorkspaces) worktree(ctx context.Context, task standards.TaskAssigne
 // chat was saved on when there is one, and else from the remote's default
 // branch as just fetched. It holds the clone's lock throughout. A chat's entry is
 // disposable while the worktree is being added, so that a half-made folder is
-// never saved, where it would look like every file deleted, nor resumed in.
+// never saved, where it would look like every file deleted, nor resumed in. A
+// clone in which git could wait for ever, and so keep the lock, is refused.
 func (g *GitWorkspaces) attach(ctx context.Context, clone string, task standards.TaskAssignedV1, earlier *LedgerEntry, dir string) error {
 	defer g.clones.lock(clone)()
 
+	common, err := g.git(ctx, clone, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return err
+	}
+	if err := checkRulesInGitFolder(common); err != nil {
+		return err
+	}
 	if _, err := g.git(ctx, clone, "fetch", remoteName); err != nil {
 		return err
 	}
