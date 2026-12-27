@@ -173,3 +173,79 @@ func TestServerGivesEachAssignmentItsOwnEnvelopeID(t *testing.T) {
 		t.Errorf("two assignments carried the envelope ids %v, want two different ids", ids)
 	}
 }
+
+func TestServerServesAPersonalTaskItsCredentials(t *testing.T) {
+	server, client := newTaskServer(t)
+	credentials := dash.RunCredentials{
+		Restricted: true,
+		Claude:     dash.ClaudeCredential{TokenID: "claude-1", Token: "claude-test-value"},
+		GitHub:     &dash.GitHubCredential{Token: "github-test-value", Login: "octocat", ExpiresAt: time.Date(2030, 1, 1, 1, 0, 0, 0, time.UTC)},
+	}
+	id := server.QueuePersonalTask("why?", "research", credentials)
+
+	assigned, err := client.ClaimTask(t.Context(), "bench-7", benchKey, id)
+	if err != nil {
+		t.Fatalf("ClaimTask() failed: %v", err)
+	}
+	got, err := client.RunCredentials(t.Context(), "bench-7", benchKey, id, assigned.Payload.ClaimID)
+	if err != nil {
+		t.Fatalf("RunCredentials() failed: %v", err)
+	}
+
+	if diff := cmp.Diff(new(dash.WorkPersonal), assigned.Payload.Work); diff != "" {
+		t.Errorf("ClaimTask() work (-want +got):\n%s", diff)
+	}
+	credentials.Work = dash.WorkPersonal
+	if diff := cmp.Diff(credentials, got); diff != "" {
+		t.Errorf("RunCredentials() (-want +got):\n%s", diff)
+	}
+}
+
+func TestServerSaysAnAgentTaskIsAgentWork(t *testing.T) {
+	server, client := newTaskServer(t)
+	id := server.QueueAgentTask("why?", "research", "00000000-0000-4000-8000-0000000000a1", dash.RunCredentials{
+		Name:   "Scout",
+		Claude: dash.ClaudeCredential{TokenID: "claude-1", Token: "claude-test-value"},
+	})
+
+	assigned, err := client.ClaimTask(t.Context(), "bench-7", benchKey, id)
+	if err != nil {
+		t.Fatalf("ClaimTask() failed: %v", err)
+	}
+	got, err := client.RunCredentials(t.Context(), "bench-7", benchKey, id, assigned.Payload.ClaimID)
+	if err != nil {
+		t.Fatalf("RunCredentials() failed: %v", err)
+	}
+
+	if diff := cmp.Diff(new(dash.WorkAgent), assigned.Payload.Work); diff != "" {
+		t.Errorf("ClaimTask() work (-want +got):\n%s", diff)
+	}
+	if got.Work != dash.WorkAgent {
+		t.Errorf("RunCredentials() work = %q, want %q", got.Work, dash.WorkAgent)
+	}
+}
+
+func TestServerServesATaskWithNoWorkOnceItHasCredentials(t *testing.T) {
+	server, client := newTaskServer(t)
+	id := server.QueueTask("why?")
+	assigned, err := client.ClaimTask(t.Context(), "bench-7", benchKey, id)
+	if err != nil {
+		t.Fatalf("ClaimTask() failed: %v", err)
+	}
+
+	if _, err := client.RunCredentials(t.Context(), "bench-7", benchKey, id, assigned.Payload.ClaimID); err == nil {
+		t.Error("RunCredentials() before any credentials succeeded, want the 404")
+	}
+	server.RotateRunCredentials(id, dash.RunCredentials{
+		Name:   "Scout",
+		Claude: dash.ClaudeCredential{TokenID: "claude-1", Token: "claude-test-value"},
+	})
+	got, err := client.RunCredentials(t.Context(), "bench-7", benchKey, id, assigned.Payload.ClaimID)
+	if err != nil {
+		t.Fatalf("RunCredentials() failed: %v", err)
+	}
+
+	if assigned.Payload.Work != nil || got.Work != "" {
+		t.Errorf("work = %v in the assignment and %q in the answer, want neither", assigned.Payload.Work, got.Work)
+	}
+}
