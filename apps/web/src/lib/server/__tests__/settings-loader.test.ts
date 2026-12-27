@@ -95,6 +95,31 @@ describe('MissionControlSettingsLoader', () => {
       github: { status: 'failed' },
     });
   });
+
+  it('loads the App’s webhook beside the feed for Settings › GitHub', async () => {
+    const webhook = {
+      appUrl: 'https://github.com/apps/dash-synthetic',
+      lastDeliveryAt: null,
+      lastEvent: null,
+    };
+    const event = Visit.of({
+      '/integrations/github/feed': () => Response.json(feed),
+      '/api/github/webhook': () => Response.json(webhook),
+    });
+
+    await expect(loader.githubIntegration(event)).resolves.toEqual({
+      github: { status: 'loaded', feed },
+      webhook: { status: 'loaded', webhook },
+    });
+  });
+
+  it('keeps Settings › GitHub when the webhook can’t be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(loader.githubIntegration(Visit.of({}))).resolves.toMatchObject(
+      { webhook: { status: 'failed' } },
+    );
+  });
 });
 
 describe('MissionControlSettingsLoader security', () => {
@@ -244,6 +269,7 @@ describe('MissionControlSettingsLoader briefing and sign-in', () => {
     'viewer',
     'security',
     'github',
+    'githubIntegration',
     'watchedChecks',
     'benches',
     'briefing',

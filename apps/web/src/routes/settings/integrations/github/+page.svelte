@@ -1,6 +1,7 @@
 <script lang="ts">
   import GithubConnectionsPanel from '#lib/connections-ui/GithubConnectionsPanel.svelte';
   import GithubMark from '#lib/connections-ui/GithubMark.svelte';
+  import GithubWebhooksPanel from '#lib/connections-ui/webhooks/GithubWebhooksPanel.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
   import type { PageProps } from './$types';
 
@@ -14,3 +15,4 @@
 </SettingsPageTitle>
 
 <GithubConnectionsPanel github={data.github} />
+<GithubWebhooksPanel state={data.webhook} />

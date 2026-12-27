@@ -1,5 +1,11 @@
+/** What a row's pill says, and how it is coloured. */
+export interface PillState {
+  label: string;
+  tone: 'ok' | 'warn' | 'neutral';
+}
+
 /** Where a connected account, organization or site stands, as its row's pill says it. */
-export interface ConnectionState {
+export interface ConnectionState extends PillState {
   label: 'Connected' | 'Stale' | 'Failing' | 'Expired';
   tone: 'ok' | 'warn';
 }

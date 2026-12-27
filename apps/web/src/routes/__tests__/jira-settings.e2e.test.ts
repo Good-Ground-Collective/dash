@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const sentTokensSchema = z.object({ tokens: z.array(z.string()) });
+const changesSchema = z.object({ changes: z.array(z.string()) });
 
 const goodToken = 'synthetic-token-abcd';
 const mobile = { width: 390, height: 844 };
@@ -56,6 +57,24 @@ class Settings {
     await Settings.addButton().click();
   }
 
+  static webhooks(): Locator {
+    return page.getByRole('region', { name: 'Webhooks', exact: true });
+  }
+
+  static webhook(site: string): Locator {
+    return Settings.webhooks()
+      .getByRole('list', { name: 'Jira webhooks' })
+      .getByRole('listitem')
+      .filter({ hasText: site });
+  }
+
+  static async changes(): Promise<string[]> {
+    const response = await page.request.get(
+      `${missionControl}/__stub/jira-webhooks`,
+    );
+    return changesSchema.parse(await response.json()).changes;
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -73,9 +92,9 @@ class Settings {
 
   /** Every control in the panel is at least 44 px tall, the tap target. */
   static async assertTapTargets(): Promise<void> {
-    const controls = Settings.panel().locator(
-      'a, button, input:not([type="hidden"])',
-    );
+    const controls = page
+      .locator('section', { has: page.getByRole('heading', { level: 2 }) })
+      .locator('a, button, input:not([type="hidden"])');
     for (const control of await controls.all()) {
       const box = await control.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -188,6 +207,66 @@ test('removing a site asks first, then drops it', async () => {
     'example-synthetic.atlassian.net',
   );
 });
+
+test('registering a webhook turns its row to Receiving, and rotating keeps it so', async () => {
+  await Settings.open();
+  const row = Settings.webhook('second-synthetic.atlassian.net');
+  const pill = row.locator('[data-part="connection-pill"]');
+  await expect(pill).toHaveText('Not registered');
+  await expect(row).toContainText('Polling every 5 min');
+
+  await row.getByRole('button', { name: /^Register/u }).click();
+
+  await expect(pill).toHaveText('Receiving');
+  await expect(row).toContainText('No deliveries yet');
+
+  await page.request.post(`${missionControl}/__stub/jira-webhooks/deliver`);
+  await page.reload();
+  await expect(row).toContainText('Last delivery 5 minutes ago');
+
+  await row.getByRole('button', { name: /^Rotate secret/u }).click();
+
+  await expect
+    .poll(async () => Settings.changes())
+    .toEqual(['register', 'rotate']);
+  await expect(pill).toHaveText('Receiving');
+  await expect(
+    row.getByRole('button', { name: /^Rotate secret/u }),
+  ).toBeEnabled();
+});
+
+test('a site added or removed gains or loses its webhook row without a reload', async () => {
+  await Settings.open();
+
+  await Settings.add({ site: 'third-synthetic', token: goodToken });
+  await expect(Settings.webhook('third-synthetic.atlassian.net')).toContainText(
+    'Not registered',
+  );
+
+  const added = Settings.sites().last();
+  await added.getByRole('button', { name: /^Remove site/u }).click();
+  await added.getByRole('button', { name: /^Remove third-synthetic/u }).click();
+  await expect(Settings.webhook('third-synthetic')).toHaveCount(0);
+});
+
+for (const refusal of [
+  { token: 'notadmin-token-1234', pill: 'Needs Jira admin' },
+  { token: 'stale-token-1234', pill: 'Credentials rejected' },
+]) {
+  test(`a webhook change Jira refuses shows the pill ${refusal.pill}`, async () => {
+    await Settings.open();
+    const site = `${refusal.token.split('-')[0]}-synthetic`;
+    await Settings.add({ site, token: refusal.token });
+    const row = Settings.webhook(`${site}.atlassian.net`);
+
+    await row.getByRole('button', { name: /^Register/u }).click();
+
+    await expect(row.locator('[data-part="connection-pill"]')).toHaveText(
+      refusal.pill,
+    );
+    await expect(row.getByRole('button', { name: /^Register/u })).toBeEnabled();
+  });
+}
 
 test('without JavaScript a submit never sends the token anywhere', async ({
   browser,
