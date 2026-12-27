@@ -41,7 +41,7 @@ func TestBuildImageAnswersTheImageIDFromTheStream(t *testing.T) {
 }
 
 func TestPullAndBuildFailWhenTheStreamDoesNotFinish(t *testing.T) {
-	pull := func(ctx context.Context, c *docker.Client) error { return c.PullImage(ctx, "base:v1", nil) }
+	pull := func(ctx context.Context, c *docker.Client) error { return c.PullImage(ctx, "base:v1", "", nil) }
 	built := func(ctx context.Context, c *docker.Client) error { return only(build(ctx, c)) }
 	cutConnection := func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
@@ -180,7 +180,7 @@ func TestPullAndBuildStopAtABadLineWhileTheStreamStaysOpen(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()
 
-			pullErr := client.PullImage(ctx, "base:v1", nil)
+			pullErr := client.PullImage(ctx, "base:v1", "", nil)
 			_, buildErr := build(ctx, client)
 
 			if pullErr == nil || buildErr == nil || ctx.Err() != nil {

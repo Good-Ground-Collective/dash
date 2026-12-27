@@ -258,7 +258,8 @@ func (g *GitWorkspaces) defaultBranch(ctx context.Context, clone string) (string
 // Release removes the task's folder and its ledger entry. For a worktree it
 // asks the clone to remove it and then to prune what it knows of removed
 // ones, so the clone's worktree list no longer shows it. A folder that could
-// not be removed stays in the ledger for the next start.
+// not be removed stays in the ledger for the next start, and so does the entry
+// of a task whose stack is not gone.
 func (g *GitWorkspaces) Release(ctx context.Context, taskID string) error {
 	entries, err := g.ledger.Entries()
 	if err != nil {
@@ -334,7 +335,7 @@ func (g *GitWorkspaces) remove(ctx context.Context, entry LedgerEntry) error {
 	if filepath.Dir(filepath.Clean(entry.Dir)) != filepath.Clean(g.Root) {
 		return errors.Join(
 			fmt.Errorf("the ledger names %s for task %s, outside %s, so it was left alone", entry.Dir, entry.TaskID, g.Root),
-			g.ledger.Remove(entry.TaskID),
+			g.forget(entry.TaskID),
 		)
 	}
 
@@ -354,7 +355,7 @@ func (g *GitWorkspaces) remove(ctx context.Context, entry LedgerEntry) error {
 	if failure := errors.Join(deleteErr, pruneErr); failure != nil {
 		return fmt.Errorf("remove the folder for task %s: %w", entry.TaskID, errors.Join(removeErr, failure))
 	}
-	return g.ledger.Remove(entry.TaskID)
+	return g.forget(entry.TaskID)
 }
 
 func (g *GitWorkspaces) git(ctx context.Context, dir string, args ...string) (string, error) {

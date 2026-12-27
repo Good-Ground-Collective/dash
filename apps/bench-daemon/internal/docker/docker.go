@@ -12,9 +12,11 @@ import (
 type Engine interface {
 	Ping(ctx context.Context) error
 	Version(ctx context.Context) (Version, error)
+	Info(ctx context.Context) (Info, error)
 
 	InspectImage(ctx context.Context, ref string) (Image, error)
-	PullImage(ctx context.Context, ref string, progress func(Progress)) error
+	PullImage(ctx context.Context, ref, platform string, progress func(Progress)) error
+	RemoveImage(ctx context.Context, ref string) error
 	BuildImage(ctx context.Context, options BuildOptions) (string, error)
 	PruneImages(ctx context.Context, labels map[string]string) (int64, error)
 	PruneBuildCache(ctx context.Context, limits CacheLimits) (int64, error)

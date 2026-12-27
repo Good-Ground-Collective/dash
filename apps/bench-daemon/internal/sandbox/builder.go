@@ -1,0 +1,176 @@
+package sandbox
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+const (
+	defaultHealthLimit = 5 * time.Minute
+	defaultHealthPoll  = 500 * time.Millisecond
+	defaultCleanup     = time.Minute
+)
+
+// Builder builds the stacks of tasks on one engine.
+type Builder struct {
+	Engine  docker.Engine
+	Records Recorder
+
+	// Caps answers the bench's caps, asked for each stack.
+	Caps func() (Caps, error)
+
+	// Version is the daemon's, which picks the base image.
+	Version string
+	// DevelopmentImage is the base image of a daemon that is not a release.
+	DevelopmentImage string
+
+	// HealthLimit bounds the wait for one service. Zero means 5 minutes.
+	HealthLimit time.Duration
+	// HealthPoll is the time between looks at a service being waited for. Zero
+	// means half a second.
+	HealthPoll time.Duration
+	// CleanupLimit bounds the removal of a stack. Zero means one minute.
+	CleanupLimit time.Duration
+
+	builds tagLocks
+}
+
+// Request is the task a stack is built for.
+type Request struct {
+	TaskID  string
+	ClaimID string
+	// Repository is the task's owner/name, or empty, when Dir is not looked at.
+	Repository string
+	// Dir is the task's folder, the clone of its repository.
+	Dir string
+	// ReusedFolder says an agent has worked in Dir before, so what is built
+	// from it is not shared with other tasks.
+	ReusedFolder bool
+}
+
+// Build makes the task's stack: its image, its network and its default
+// services, each healthy. What an earlier run of the task left is removed
+// first, and a build that fails or is cancelled removes what it made.
+func (b *Builder) Build(ctx context.Context, request Request) (*Stack, error) {
+	if err := b.Remove(ctx, request.TaskID); err != nil {
+		return nil, fmt.Errorf("remove what an earlier run of the task left: %w", err)
+	}
+
+	stack, err := b.build(ctx, request)
+	if err != nil {
+		return nil, errors.Join(err, b.Remove(context.WithoutCancel(ctx), request.TaskID))
+	}
+	return stack, nil
+}
+
+func (b *Builder) build(ctx context.Context, request Request) (*Stack, error) {
+	file, err := readStackFile(request)
+	if err != nil {
+		return nil, err
+	}
+	caps, err := b.Caps()
+	if err != nil {
+		return nil, fmt.Errorf("read the bench's caps: %w", err)
+	}
+	limits, err := caps.limits(ctx, b.Engine)
+	if err != nil {
+		return nil, err
+	}
+
+	image, err := b.stackImage(ctx, request, file)
+	if err != nil {
+		return nil, err
+	}
+	stack := b.newStack(request, image.ID, limits)
+	if file.Services != nil {
+		stack.Optional = file.Services.Optional
+	}
+
+	if err := b.createNetwork(ctx, request, stack.Network); err != nil {
+		return nil, err
+	}
+	return stack, stack.startDefaults(ctx, file.Services)
+}
+
+func (b *Builder) createNetwork(ctx context.Context, request Request, network string) error {
+	if err := b.Records.RecordNetwork(request.TaskID, network); err != nil {
+		return fmt.Errorf("record the task network: %w", err)
+	}
+	spec := docker.NetworkSpec{Name: network, Labels: createdLabels(request.TaskID, request.ClaimID)}
+	if _, err := b.Engine.CreateNetwork(context.WithoutCancel(ctx), spec); err != nil {
+		return fmt.Errorf("create the task network: %w", err)
+	}
+	return ctx.Err()
+}
+
+func (s *Stack) startDefaults(ctx context.Context, services *standards.StackServices) error {
+	if services == nil {
+		return nil
+	}
+	for _, service := range services.Default {
+		if err := s.StartService(ctx, service); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Release removes a stack Build answered.
+func (b *Builder) Release(ctx context.Context, stack *Stack) error {
+	return stack.Remove(ctx)
+}
+
+func (b *Builder) healthLimit() time.Duration {
+	if b.HealthLimit > 0 {
+		return b.HealthLimit
+	}
+	return defaultHealthLimit
+}
+
+func (b *Builder) healthPoll() time.Duration {
+	if b.HealthPoll > 0 {
+		return b.HealthPoll
+	}
+	return defaultHealthPoll
+}
+
+func (b *Builder) cleanupLimit() time.Duration {
+	if b.CleanupLimit > 0 {
+		return b.CleanupLimit
+	}
+	return defaultCleanup
+}
+
+// tagLocks lets one build at a time make each image tag.
+type tagLocks struct {
+	mu   sync.Mutex
+	held map[string]chan struct{}
+}
+
+// lock waits for the tag, or for ctx to end, and answers the function that
+// gives it up.
+func (l *tagLocks) lock(ctx context.Context, tag string) (func(), error) {
+	l.mu.Lock()
+	if l.held == nil {
+		l.held = map[string]chan struct{}{}
+	}
+	turn, ok := l.held[tag]
+	if !ok {
+		turn = make(chan struct{}, 1)
+		l.held[tag] = turn
+	}
+	l.mu.Unlock()
+
+	select {
+	case turn <- struct{}{}:
+		return func() { <-turn }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}

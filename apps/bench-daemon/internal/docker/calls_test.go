@@ -43,6 +43,7 @@ func calls() []call {
 		Mounts: []docker.Mount{{Type: docker.BindMount, Source: "/srv/clone", Target: "/workspace"}, {Type: docker.VolumeMount, Source: "store", Target: "/store", ReadOnly: true}},
 		Limits: docker.Limits{NanoCPUs: 2e9, MemoryBytes: 1 << 30, PIDs: 256},
 		Health: &docker.HealthCheck{Test: []string{"CMD", "true"}, Interval: time.Second, Retries: 3},
+		CapAdd: []string{"CHOWN"},
 	}
 	return []call{
 		{
@@ -65,11 +66,30 @@ func calls() []call {
 		{
 			name: "pull image",
 			invoke: func(ctx context.Context, c *docker.Client) error {
-				return c.PullImage(ctx, "localhost:5000/base:v1", nil)
+				return c.PullImage(ctx, "localhost:5000/base:v1", "", nil)
 			},
 			method: "POST", path: "/v1.44/images/create",
 			query: url.Values{"fromImage": {"localhost:5000/base"}, "tag": {"v1"}}, status: 200,
 			reply: `{"status":"Status: Image is up to date for base:v1"}` + "\n",
+		},
+		{
+			name: "pull image",
+			invoke: func(ctx context.Context, c *docker.Client) error {
+				return c.PullImage(ctx, "base:v1", "linux/amd64", nil)
+			},
+			method: "POST", path: "/v1.44/images/create",
+			query: url.Values{"fromImage": {"base"}, "tag": {"v1"}, "platform": {"linux/amd64"}}, status: 200,
+			reply: `{"status":"Status: Downloaded newer image for base:v1"}` + "\n",
+		},
+		{
+			name:   "remove image",
+			invoke: func(ctx context.Context, c *docker.Client) error { return c.RemoveImage(ctx, "dash-sandbox/repo:abc") },
+			method: "DELETE", path: "/v1.44/images/dash-sandbox/repo:abc", status: 200, reply: `[]`,
+		},
+		{
+			name:   "read the engine info",
+			invoke: func(ctx context.Context, c *docker.Client) error { return only(c.Info(ctx)) },
+			method: "GET", path: "/v1.44/info", status: 200, reply: `{"NCPU":8}`,
 		},
 		{
 			name: "build image",
@@ -136,7 +156,8 @@ func calls() []call {
 "WorkingDir":"/workspace","Labels":{"task":"t1"},"OpenStdin":true,"StdinOnce":true,"AttachStdin":true,"AttachStdout":true,"AttachStderr":true,"Tty":false,
 "Healthcheck":{"Test":["CMD","true"],"Interval":1000000000,"Retries":3},
 "HostConfig":{"RestartPolicy":{"Name":"no"},"Mounts":[{"Type":"bind","Source":"/srv/clone","Target":"/workspace"},{"Type":"volume","Source":"store","Target":"/store","ReadOnly":true}],
-"NanoCpus":2000000000,"Memory":1073741824,"PidsLimit":256,"NetworkMode":"net"},
+"NanoCpus":2000000000,"Memory":1073741824,"PidsLimit":256,"NetworkMode":"net",
+"CapDrop":["ALL"],"CapAdd":["CHOWN"],"SecurityOpt":["no-new-privileges"],"Init":true},
 "NetworkingConfig":{"EndpointsConfig":{"net":{"Aliases":["agent"]}}}}`,
 			status: 201, reply: `{"Id":"c1","Warnings":["no swap limit"]}`,
 		},
@@ -347,7 +368,7 @@ func TestClientReadsTheAnswers(t *testing.T) {
 	client := fakeEngine(t, func(w http.ResponseWriter, r *http.Request) {
 		replies := map[string]string{
 			"/version":                  dockerVersion,
-			"/v1.44/images/base/json":   `{"Id":"sha256:ab","RepoTags":["base:v1"],"Size":5,"Config":{"Labels":{"task":"t1"}}}`,
+			"/v1.44/images/base/json":   `{"Id":"sha256:ab","RepoTags":["base:v1"],"Size":5,"Config":{"Labels":{"task":"t1"},"OnBuild":["RUN true"]}}`,
 			"/v1.44/networks":           `[{"Id":"n1","Name":"net","Labels":{"task":"t1"}}]`,
 			"/v1.44/containers/create":  `{"Id":"c1","Warnings":["no swap limit"]}`,
 			"/v1.44/containers/json":    `[{"Id":"c1","Names":["/box"],"Image":"base","State":"exited","Labels":{"task":"t1"}}]`,
@@ -365,7 +386,7 @@ func TestClientReadsTheAnswers(t *testing.T) {
 		t.Errorf("Version() error %v (-want +got):\n%s", err, diff)
 	}
 	image, err := client.InspectImage(ctx, "base")
-	if diff := cmp.Diff(docker.Image{ID: "sha256:ab", Tags: []string{"base:v1"}, Size: 5, Labels: mine}, image); diff != "" || err != nil {
+	if diff := cmp.Diff(docker.Image{ID: "sha256:ab", Tags: []string{"base:v1"}, Size: 5, Labels: mine, OnBuild: []string{"RUN true"}}, image); diff != "" || err != nil {
 		t.Errorf("InspectImage() error %v (-want +got):\n%s", err, diff)
 	}
 	networks, err := client.ListNetworks(ctx, mine)

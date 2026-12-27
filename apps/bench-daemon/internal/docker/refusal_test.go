@@ -43,7 +43,8 @@ func TestClientRefusesABadNameBeforeCalling(t *testing.T) {
 		refused(ref, map[string]error{
 			"create with image": only(client.CreateContainer(ctx, docker.ContainerSpec{Name: "box", Image: ref})),
 			"inspect image":     only(client.InspectImage(ctx, ref)),
-			"pull":              client.PullImage(ctx, ref, nil),
+			"pull":              client.PullImage(ctx, ref, "", nil),
+			"remove image":      client.RemoveImage(ctx, ref),
 			"build tag":         only(client.BuildImage(ctx, docker.BuildOptions{Context: strings.NewReader(""), Tags: []string{ref}})),
 		})
 	}
@@ -75,7 +76,7 @@ func TestPullImageNeedsATagOrADigest(t *testing.T) {
 				_, _ = io.WriteString(w, `{"status":"Status: Downloaded newer image for it"}`)
 			})
 
-			err := client.PullImage(t.Context(), tc.ref, nil)
+			err := client.PullImage(t.Context(), tc.ref, "", nil)
 
 			if refused := tc.tag == ""; errors.Is(err, docker.ErrInvalidName) != refused || (err != nil) != refused {
 				t.Errorf("PullImage(%q) = %v, want refused %v", tc.ref, err, refused)

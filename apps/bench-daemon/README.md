@@ -96,7 +96,8 @@ credential (see Headless Linux). It is never on screen, and the only plain file
 it lives in is the 0600 key file of a headless macOS install (see Running headless on a Mac).
 `bench-daemon status` says which store holds it. The
 config file, `bench-daemon/config.json` in the user's config directory, holds
-only Dash's address and the bench id.
+only Dash's address, the bench id and your own choices: `autoUpdate` (see
+Updating) and the caps on task containers (see Task stacks).
 
 Metrics samples that Dash has not yet taken wait in
 `bench-daemon/metrics-backlog.jsonl` under `$XDG_STATE_HOME` when that is an
@@ -924,6 +925,58 @@ has none.
 A mission that is paused, or waiting on background work, writes nothing for as
 long as that lasts, so its runner has no silence limit.
 
+## Task stacks
+
+A task that runs in a container gets a stack: an image, a network of its own
+and the services its repository declares in `.dash/stack.yaml`. No task uses one
+yet, so a bench needs no container runtime to take tasks.
+
+The image is the one the stack file names, or is built from its Dockerfile, or
+with neither is the Dash sandbox image of the daemon's release,
+`ghcr.io/good-ground-collective/dash-bench-sandbox:bench-daemon-v<version>`,
+which is published a few minutes after the daemon. Naming that repository, with
+any tag or none, always means the daemon's own. A development build has no
+release, so it takes the image named by `BENCH_DAEMON_SANDBOX_IMAGE`, which may
+exist only on this machine. A release build ignores the variable.
+
+A built image is kept, and reused until the Dockerfile or the daemon's version
+changes. The files a Dockerfile copies are not part of that. So a folder an
+agent has already worked in, as a resumed chat's, may use a kept image but never
+makes one that another task would use.
+
+The repository is treated as untrusted:
+
+- Every other image it names is pulled from its registry, even when the bench
+  holds one of that name, so a repository cannot read an image that only your
+  machine has. The daemon sends no registry login.
+- The build context is the clone without any `.git`, without what
+  `.dockerignore` or `<Dockerfile>.dockerignore` leaves out, and without links
+  that point out of it. It is limited to 512 MiB and 200,000 files and folders.
+- A stack file or Dockerfile that is a link, or lies in `.git`, is refused.
+- A Dockerfile can't name another frontend, or use a variable only the engine
+  knows to say which image it starts from.
+
+Default services start on the task's network, each under its name, and the task
+waits until each is healthy, for at most five minutes. A service with a health
+check is asked through it. For any other, a second, short-lived container of the
+sandbox image connects to its port, so it costs one more container and needs the
+sandbox image even when the repository uses another.
+
+Every container runs under an init process, may not gain privileges and drops
+all capabilities; services keep the three that database images need to start.
+Each is also capped, and a stack file cannot change the caps. Set them in the
+daemon's config file:
+
+| Field                | Default | What it caps, for each container |
+| -------------------- | ------- | -------------------------------- |
+| `sandboxCpus`        | 4       | processors, at most the engine's |
+| `sandboxMemoryBytes` | 8 GiB   | memory, in bytes                 |
+| `sandboxPids`        | 4096    | processes                        |
+
+`bench-daemon pair` keeps them. Everything a stack creates is labelled with the
+task and written in the task's ledger entry before it is made, and is removed
+however the task ends.
+
 ## Updating harnesses
 
 Dash can ask the daemon to update an agent harness, such as Claude Code, from
@@ -1001,6 +1054,8 @@ line, arguments, a path or an environment.
 - `internal/service` writes the launchd agent, launchd daemon or systemd
   service and drives the service manager.
 - `internal/selfupdate` finds, verifies and installs newer releases.
+- `internal/docker` talks to the container engine, and `internal/sandbox` builds
+  the stack a task runs in.
 - `internal/harnessupdate` holds the allowlist of harness updates and runs them,
   and `internal/activity` follows which agents are working so an update can wait.
 - `internal/dashtest` is a fake Dash for tests, `internal/servicetest` is a

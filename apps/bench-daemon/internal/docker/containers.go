@@ -31,6 +31,10 @@ type ContainerSpec struct {
 	Mounts  []Mount
 	Limits  Limits
 	Health  *HealthCheck
+	// CapAdd names the capabilities the container keeps. Every container
+	// drops all others, may not gain privileges and runs under an init
+	// process.
+	CapAdd []string
 }
 
 // MountType is what a Mount's source names.
@@ -112,6 +116,10 @@ type hostConfig struct {
 	Memory        int64   `json:",omitempty"`
 	PidsLimit     int64   `json:",omitempty"`
 	NetworkMode   string  `json:",omitempty"`
+	CapDrop       []string
+	CapAdd        []string `json:",omitempty"`
+	SecurityOpt   []string
+	Init          bool
 }
 
 type endpoint struct {
@@ -150,6 +158,7 @@ func (s ContainerSpec) body() createBody {
 		HostConfig: hostConfig{
 			Mounts: s.Mounts, NanoCPUs: s.Limits.NanoCPUs, Memory: s.Limits.MemoryBytes,
 			PidsLimit: s.Limits.PIDs, NetworkMode: s.Network,
+			CapDrop: []string{"ALL"}, CapAdd: s.CapAdd, SecurityOpt: []string{"no-new-privileges"}, Init: true,
 		},
 	}
 	body.HostConfig.RestartPolicy.Name = "no"
