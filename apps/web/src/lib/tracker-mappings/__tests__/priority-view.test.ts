@@ -11,10 +11,10 @@ describe('PriorityView', () => {
   });
 
   it('lists a space field’s options, then the other seen values, for an admin token', () => {
-    const space = ServedMapping.seededSpace(['Critical', 'Major']);
+    const space = ServedMapping.seededSpace(['Sev 1', 'Major']);
 
     expect(PriorityView.unplaced(space)).toEqual([
-      { value: 'Critical', ticketCount: 3 },
+      { value: 'Sev 1', ticketCount: 3 },
       { value: 'Major', ticketCount: 0 },
       { value: 'Blocker', ticketCount: 1 },
     ]);
@@ -23,7 +23,7 @@ describe('PriorityView', () => {
   it('offers each row the seen values of a space field for a non-admin token', () => {
     const space = ServedMapping.seededSpace([]);
     const seen = [
-      { value: 'Critical', ticketCount: 3 },
+      { value: 'Sev 1', ticketCount: 3 },
       { value: 'Blocker', ticketCount: 1 },
     ];
 

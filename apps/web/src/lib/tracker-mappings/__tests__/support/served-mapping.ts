@@ -111,8 +111,9 @@ export class ServedMapping {
     return {
       ...ServedMapping.seeded(),
       provider: 'jira',
-      scopeKey: 'jira:acme:OPS',
+      scopeKey: 'jira:acme.atlassian.net/OPS',
       title: 'OPS',
+      site: 'acme.atlassian.net',
       priority: {
         field,
         rows: [
@@ -121,7 +122,7 @@ export class ServedMapping {
           { priority: 'P3', values: [] },
         ],
         values: [
-          { value: 'Critical', ticketCount: 3 },
+          { value: 'Sev 1', ticketCount: 3 },
           { value: 'Blocker', ticketCount: 1 },
         ],
       },
