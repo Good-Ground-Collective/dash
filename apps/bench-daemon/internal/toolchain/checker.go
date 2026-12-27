@@ -20,6 +20,14 @@ type Checker struct {
 	// rechecks with it, giving the directories of the recorded tools. A nil
 	// RunnerWith rechecks with Runner as it is.
 	RunnerWith func(dirs []string) Runner
+
+	// Sandbox fills bench.info's tasks.sandbox. Nil leaves the field out.
+	Sandbox SandboxProbe
+}
+
+// SandboxProbe says whether the bench can run a task in a container.
+type SandboxProbe interface {
+	Probe(ctx context.Context) *standards.BenchInfoV1PayloadTasksSandbox
 }
 
 // Status loads the record and rechecks it. A bench with no record is not
@@ -47,6 +55,9 @@ func (c Checker) Read(ctx context.Context) *standards.BenchInfoV1PayloadTasks {
 	if status.Reason != "" {
 		reason := truncateRunes(status.Reason, maxReasonRunes)
 		tasks.Reason = &reason
+	}
+	if c.Sandbox != nil {
+		tasks.Sandbox = c.Sandbox.Probe(ctx)
 	}
 	record := status.Record
 	if record.Node.Path != "" {

@@ -13,7 +13,7 @@ import (
 func TestNewTasksRunsTheEmbeddedRunner(t *testing.T) {
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, t.TempDir())
+	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, nil, t.TempDir())
 
 	if supervisor == nil || off != "" {
 		t.Errorf("newTasks() = %v, %q, want a supervisor and no reason", supervisor, off)
