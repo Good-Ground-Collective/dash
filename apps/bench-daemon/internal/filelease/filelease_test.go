@@ -104,7 +104,8 @@ func TestHoldClearsAnEarlierVersionsLockFileOnceItIsOld(t *testing.T) {
 	if err := os.Chtimes(path, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := lock.Hold(t.Context(), func() error { return nil }); err != nil {
+	patient := filelease.Lock{Path: path}
+	if err := patient.Hold(t.Context(), func() error { return nil }); err != nil {
 		t.Errorf("Hold() with an old lock file failed: %v", err)
 	}
 }

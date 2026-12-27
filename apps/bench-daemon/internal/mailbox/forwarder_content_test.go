@@ -309,6 +309,8 @@ func TestForwarderKeepsFilesAndUploadsAgainWhenTheMailboxAnswers409(t *testing.T
 	hash := r.writeContent(t, "s1", "# hi")
 	first := r.write(t, "s1", "a-1.json", artifactEnvelope("a-1", artifactOne, 1, "s1", hash))
 	waitFor(t, "the first envelope to be deleted", func() bool { return !fileExists(first) })
+	content := r.contentFile("s1", hash)
+	waitFor(t, "the first content file to be deleted", func() bool { return !fileExists(content) })
 
 	r.server.ForgetArtifacts()
 	r.writeContent(t, "s1", "# hi")
