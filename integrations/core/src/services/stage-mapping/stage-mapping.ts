@@ -9,7 +9,10 @@ export interface TrackerStatus {
   category: StatusCategory | null;
 }
 
-/** Decides which of Dash's five stages a tracker status belongs to. Every mapping from a tracker's status to a stage goes through here. */
+/**
+ * Decides which of Dash's six stages a tracker status belongs to. Every mapping from a tracker's
+ * status to a stage goes through here.
+ */
 export interface StageMapping {
   stageOf(status: TrackerStatus): WorkItemStage;
 }

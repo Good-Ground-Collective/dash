@@ -67,6 +67,10 @@
     background: var(--warn);
   }
 
+  .task[data-stage='verification'] .dot {
+    background: color-mix(in srgb, var(--ok) 50%, var(--surface));
+  }
+
   .task[data-stage='wont_do'] .dot {
     background: var(--ink-muted);
   }

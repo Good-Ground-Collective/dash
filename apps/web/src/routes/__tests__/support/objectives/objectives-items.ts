@@ -255,11 +255,22 @@ export class ObjectivesItems {
         ...StubObjectiveBase.of('E_status', 'Status page', 12),
         progress: null,
         firstTaskIssue: 200,
-        tasks: Array.from({ length: 27 }, (_, index) => ({
-          title: `Status check ${String(index + 1)}`,
-        })),
+        tasks: ObjectivesItems.statusChecks(),
       },
     ];
+  }
+
+  /** 27 open checks, the last waiting on QA and past the 25 the list shows. */
+  private static statusChecks(): StubTask[] {
+    const open = Array.from({ length: 26 }, (_, index) => ({
+      title: `Status check ${String(index + 1)}`,
+    }));
+    const inQA: StubTask = {
+      title: 'Status check 27',
+      status: 'QA',
+      stage: 'verification',
+    };
+    return [...open, inQA];
   }
 
   /** A done epic with a priority, a parked one, and a done one with no priority, so every kind of row has an example. */

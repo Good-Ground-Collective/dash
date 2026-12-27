@@ -100,10 +100,10 @@ export class AttentionRules {
     return days > 0 ? { kind: 'overdue', dueDate, days } : null;
   }
 
-  /** Only work someone has started, in Doing or Review, can sit idle. */
+  /** Only work someone has started, in Doing, Review or Verification, can sit idle. */
   static idle(props: Moment & { ticket: TicketRecord }): IdleReason | null {
     const { stage, lastActivityAt } = props.ticket;
-    if (stage !== 'doing' && stage !== 'review') {
+    if (stage !== 'doing' && stage !== 'review' && stage !== 'verification') {
       return null;
     }
     const workingDays = WorkingDays.between({

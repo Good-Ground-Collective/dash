@@ -46,7 +46,7 @@ test('Status mapping is in the Settings sidebar and lists each GitHub Project wi
   ).toHaveAttribute('aria-current', 'page');
   await expect(
     statusMapping.tracker('Public launch').getByRole('listitem'),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
   const review = statusMapping.row({
     title: 'Public launch',
     status: 'In Review',
@@ -154,6 +154,37 @@ test('Reset to default clears the choice and Objectives shows the default stage 
       exact: true,
     }),
   ).toBeVisible();
+});
+
+test('a QA status defaults to Verification, and a status moved there counts as done', async () => {
+  const passkeys = objectives.main().locator('[data-objective="E_passkeys"]');
+  await statusMapping.open();
+  const qa = statusMapping.row({ title: 'Public launch', status: 'QA' });
+  await expect(qa).toContainText('Default: Verification');
+  await expect(qa.getByRole('combobox')).toHaveValue('verification');
+  const review = statusMapping.row({
+    title: 'Public launch',
+    status: 'In Review',
+  });
+
+  await review.getByRole('combobox').selectOption('verification');
+
+  await expect(
+    statusMapping
+      .panel()
+      .getByRole('status')
+      .filter({ hasText: 'now Verification' }),
+  ).toBeVisible();
+  await expect(
+    passkeys.getByRole('button', { name: '5 done, 1 open', exact: true }),
+  ).toBeVisible();
+  await expect(
+    objectivesPage
+      .locator('[data-task]')
+      .filter({ hasText: 'Show a passkey nickname' }),
+  ).toHaveAttribute('data-stage', 'verification');
+  await review.getByRole('button', { name: /Reset to default/u }).click();
+  await expect(review.getByRole('combobox')).toHaveValue('review');
 });
 
 test('a change Mission Control refuses shows the problem and the row keeps the stage it had', async () => {
