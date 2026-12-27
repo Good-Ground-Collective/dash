@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import {
   fixedNow,
   ObjectivesFixtures,
@@ -9,7 +10,6 @@ import type { TicketRecord } from '#src/objectives/contracts/objective-records.t
 import type { Overlay } from '#src/objectives/contracts/objectives.ts';
 import type { ConnectionObjectives } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { ObjectiveRollup } from '#src/objectives/services/objective-rollup/objective-rollup.ts';
-import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 const connection: ConnectionObjectives = {
   connectionId: ownedId,
@@ -21,7 +21,7 @@ const connection: ConnectionObjectives = {
   lastError: null,
   truncated: false,
   droppedKeys: [],
-  records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
+  records: InMemoryObjectiveRecords.readOf(ObjectivesFixtures.snapshot()),
 };
 
 const todo = { state: 'open', statusName: 'To do', stage: 'todo' } as const;
@@ -285,7 +285,7 @@ describe('ObjectiveRollup epics in no initiative', () => {
   const withLooseEpic: ConnectionObjectives = {
     ...connection,
     provider: 'jira',
-    records: TrackerRecords.from({
+    records: InMemoryObjectiveRecords.readOf({
       ...snapshot,
       epics: snapshot.epics.map((epic) =>
         epic.externalId === 'E1' ? { ...epic, initiativeIds: [] } : epic,

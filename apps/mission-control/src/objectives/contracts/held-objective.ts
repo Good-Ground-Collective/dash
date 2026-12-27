@@ -1,4 +1,4 @@
-import type { ProviderId } from '@dash/integrations-core';
+import type { ProviderId, SandboxMark } from '@dash/integrations-core';
 
 import type { TicketRecord } from '#src/objectives/contracts/objective-records.ts';
 
@@ -9,6 +9,8 @@ export interface HeldObjective {
   provider: ProviderId;
   level: 'initiative' | 'epic';
   url: string;
+  /** The mark in the objective's own body, null when it has none. */
+  sandbox: SandboxMark | null;
   /** The objective's own tickets, open and closed. */
   tickets: readonly TicketRecord[];
   /**

@@ -39,6 +39,7 @@ describe('JiraTaskTracker followed ideas', () => {
         scopeKey: 'jira:example.atlassian.net/IDEA',
         labels: [],
         projectStatus: null,
+        sandbox: null,
         statusCategory: 'indeterminate',
         lastActivityAt: '2026-11-20T10:30:00.000Z',
       },
@@ -80,6 +81,7 @@ describe('JiraTaskTracker followed tickets', () => {
         scopeKey: 'jira:example.atlassian.net/DL',
         labels: [],
         projectStatus: null,
+        sandbox: null,
         statusCategory: 'done',
         lastActivityAt: '2026-11-20T10:30:00.000Z',
         epicId: '10010',
@@ -122,7 +124,7 @@ describe('JiraTaskTracker request shape', () => {
     ]);
   });
 
-  it('asks for description, issue links and the engineer fields on idea and epic searches, and only issue links on ticket searches', async () => {
+  it('asks for description, issue links and the engineer fields on idea and epic searches, and description and issue links on ticket searches', async () => {
     jira = await TrackerJira.start(roadmap, [
       { id: 'customfield_1', name: 'Engineer', custom: true },
       { id: 'customfield_2', name: 'Assigned Engineer', custom: true },
@@ -140,7 +142,11 @@ describe('JiraTaskTracker request shape', () => {
       ]),
     );
     expect(asked[1]).toEqual(asked[0]);
-    expect(asked[2]).toEqual([...jiraSearchFields, 'issuelinks']);
+    expect(asked[2]).toEqual([
+      ...jiraSearchFields,
+      'description',
+      'issuelinks',
+    ]);
   });
 
   it('searches the followed keys, the epics an idea is implemented by, then their children', async () => {

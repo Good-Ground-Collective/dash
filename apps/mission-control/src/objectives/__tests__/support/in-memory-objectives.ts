@@ -1,3 +1,4 @@
+import type { TrackerSnapshot } from '@dash/integrations-core';
 import { DistinctObjectives } from '#src/objectives/definitions/distinct-objectives/distinct-objectives.ts';
 import type {
   DependencyRecord,
@@ -26,6 +27,7 @@ import type {
   ObjectiveSyncState,
   ObjectiveSyncStateReader,
 } from '#src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts';
+import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 interface StoredSync {
   lastSyncedAt: Date | null;
@@ -234,12 +236,18 @@ export class InMemoryObjectiveRecords
 
   /** The records as `recordsFor` hands them back. */
   static asRead(records: ObjectiveRecords): StoredObjectiveRecords {
-    const {
-      details: _details,
-      dependencies: _dependencies,
-      ...stored
-    } = records;
-    return stored;
+    const { details, dependencies: _dependencies, ...stored } = records;
+    return {
+      ...stored,
+      sandboxMarks: details.flatMap(({ nodeId, sandbox }) =>
+        sandbox === null ? [] : [{ nodeId, sandbox }],
+      ),
+    };
+  }
+
+  /** A read of `snapshot` as `recordsFor` hands it back. */
+  static readOf(snapshot: TrackerSnapshot): StoredObjectiveRecords {
+    return InMemoryObjectiveRecords.asRead(TrackerRecords.from(snapshot));
   }
 
   static empty(): ObjectiveRecords {

@@ -49,9 +49,9 @@ afterAll(async () => {
   await store?.close();
 });
 
-describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
-  const launch = { workspaceId: foundingWorkspaceId, nodeId: 'PVT_launch' };
+const launch = { workspaceId: foundingWorkspaceId, nodeId: 'PVT_launch' };
 
+describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
   it('stores an objective’s description and engineer and reads one back by its node id', async () => {
     await stored.records.replace(records, fixedNow);
 
@@ -60,6 +60,7 @@ describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
       level: 'initiative',
       description: '## Launch\n\nShip the new billing flow.',
       engineer: null,
+      sandbox: null,
     });
     expect(
       await stored.database.reader.detailFor({
