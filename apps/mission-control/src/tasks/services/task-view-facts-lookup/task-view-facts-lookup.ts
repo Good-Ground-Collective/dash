@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { macOperatingSystem } from '#src/benches/definitions/bench-operating-system/bench-operating-system.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
@@ -45,13 +46,7 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
   ): Promise<ReadonlySet<string>> {
     const queued = tasks.flatMap((task) =>
       task?.state === 'queued' && task.benchId !== null
-        ? [
-            {
-              taskId: task.id,
-              benchId: task.benchId,
-              needs: CombinedTaskViewFactsLookup.needsOf(task),
-            },
-          ]
+        ? [{ task, benchId: task.benchId }]
         : [],
     );
 
@@ -60,10 +55,10 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
     );
 
     return new Set(
-      queued.flatMap(({ taskId, benchId, needs }) =>
-        needs.every((need) => reported.get(benchId)?.[need] === true)
+      queued.flatMap(({ task, benchId }) =>
+        CombinedTaskViewFactsLookup.runs(reported.get(benchId), task)
           ? []
-          : [taskId],
+          : [task.id],
       ),
     );
   }
@@ -80,8 +75,20 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
     return new Map(reports);
   }
 
-  private static needsOf(task: Task): (keyof ReportedCapabilities)[] {
-    const work = task.agentId === null ? 'personal' : 'agents';
-    return task.kind === 'chat' ? ['chat', work] : [work];
+  /** Whether the bench, as it last reported, can run the task. */
+  private static runs(
+    reported: ReportedCapabilities | undefined,
+    task: Task,
+  ): boolean {
+    if (reported === undefined) {
+      return false;
+    }
+    const runsWork =
+      task.agentId === null ? reported.personal : reported.agents;
+    const runsKind = task.kind !== 'chat' || reported.chat;
+    const runsSandbox =
+      task.mission?.settings.sandbox !== 'host' ||
+      reported.os === macOperatingSystem;
+    return runsWork && runsKind && runsSandbox;
   }
 }

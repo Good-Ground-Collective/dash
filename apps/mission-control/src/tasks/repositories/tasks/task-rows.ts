@@ -1,3 +1,5 @@
+import { sandboxMarkSchema } from '@dash/integrations-core';
+
 import type { NewTask, Task } from '#src/tasks/contracts/task.ts';
 import {
   missionSettingsSchema,
@@ -6,6 +8,14 @@ import {
 import type { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 type TaskRow = typeof taskTable.$inferSelect;
+
+/**
+ * A stored `sandbox` that is neither word reads as `container`, so it never reads as `host` and one
+ * bad row does not fail every read it is part of. No bench is offered or claims such a task.
+ */
+const storedMissionSettingsSchema = missionSettingsSchema.extend({
+  sandbox: sandboxMarkSchema.catch('container'),
+});
 
 /** A task as the table holds it, read and written. */
 export class TaskRows {
@@ -100,7 +110,7 @@ export class TaskRows {
           objectiveId,
           scopeKind,
           scopeId,
-          settings: missionSettingsSchema.parse(settings),
+          settings: storedMissionSettingsSchema.parse(settings),
         };
   }
 }

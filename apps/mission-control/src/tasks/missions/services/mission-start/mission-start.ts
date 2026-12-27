@@ -1,6 +1,8 @@
+import type { SandboxMark } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
+import { macOperatingSystem } from '#src/benches/definitions/bench-operating-system/bench-operating-system.ts';
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
@@ -12,6 +14,8 @@ import {
   MissionAlreadyRunningError,
   MissionBenchCannotChatError,
   MissionClaudeTokenNotLentError,
+  MissionHostNeedsMacError,
+  MissionHostNotConfirmedError,
   MissionScopeUnknownError,
   MissionTooLargeError,
 } from '#src/tasks/missions/errors.ts';
@@ -19,6 +23,8 @@ import type {
   MissionTaskRepository,
   NewMission,
 } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
+import { MissionSandbox } from '#src/tasks/missions/definitions/mission-sandbox/mission-sandbox.ts';
+import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { MissionPrompt } from '#src/tasks/missions/services/mission-prompt/mission-prompt.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type {
@@ -32,6 +38,7 @@ import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slo
 
 const storedMissionStartPropsSchema = z.object({
   objectives: z.custom<ObjectiveLinks>(),
+  holdings: z.custom<MissionObjectives>(),
   routing: z.custom<TaskRouting>(),
   capabilities: z.custom<BenchCapabilities>(),
   tokenLoans: z.custom<Pick<ClaudeTokenSelection, 'isLent'>>(),
@@ -55,6 +62,10 @@ export interface MissionStart {
    * `TaskRouting.route` does for the bench, which refuses a Personal bench the person did not
    * pair with `TaskBenchPersonalError`, and with `MissionAlreadyRunningError` while the
    * workspace has an unended mission on the objective, whoever started it.
+   *
+   * Where the mission runs is decided here from the stored marks, as `MissionSandbox` reads them. A
+   * mission for the host is refused with `MissionHostNeedsMacError` for a bench that is not a
+   * Mac, and then with `MissionHostNotConfirmedError` unless the person confirmed it.
    */
   start(request: MissionStartRequest): Promise<StartedMission>;
 }
@@ -68,12 +79,17 @@ export class StoredMissionStart implements MissionStart {
 
   async start(request: MissionStartRequest): Promise<StartedMission> {
     const objective = await this.props.objectives.resolve(request);
-    const mission = StoredMissionStart.missionOn({ request, objective });
+    const sandbox = await this.sandboxOf(request);
+    const mission = StoredMissionStart.missionOn({
+      request,
+      objective,
+      sandbox,
+    });
     const route = await this.props.routing.route({
       ...request,
       workOwnerId: request.userId,
     });
-    await this.requireRunnable({ request, benchId: route.bench.id });
+    await this.requireRunnable({ request, sandbox, benchId: route.bench.id });
 
     const now = new Date();
     const started = await this.props.missions.start(
@@ -92,13 +108,29 @@ export class StoredMissionStart implements MissionStart {
     return { threadId: started.thread.id, taskId: started.task.id };
   }
 
+  private async sandboxOf(request: MissionStartRequest): Promise<SandboxMark> {
+    const held = await this.props.holdings.find({
+      workspaceId: request.workspaceId,
+      id: request.objectiveId,
+    });
+    return MissionSandbox.resolve(held).sandbox;
+  }
+
   private async requireRunnable(props: {
     request: MissionStartRequest;
+    sandbox: SandboxMark;
     benchId: string;
   }): Promise<void> {
-    const { benchId, request } = props;
-    if (!(await this.props.capabilities.of({ benchId })).chat) {
+    const { benchId, request, sandbox } = props;
+    const { chat, os } = await this.props.capabilities.of({ benchId });
+    if (!chat) {
       throw new MissionBenchCannotChatError({ benchId });
+    }
+    if (sandbox === 'host' && os !== macOperatingSystem) {
+      throw new MissionHostNeedsMacError({ benchId });
+    }
+    if (sandbox === 'host' && request.hostConfirmed !== true) {
+      throw new MissionHostNotConfirmedError();
     }
 
     const { claudeTokenId, agentId } = request;
@@ -128,8 +160,9 @@ export class StoredMissionStart implements MissionStart {
   private static missionOn(props: {
     request: MissionStartRequest;
     objective: ObjectiveScope;
+    sandbox: SandboxMark;
   }): TaskMission {
-    const { request, objective } = props;
+    const { request, objective, sandbox } = props;
     const { objectiveId, trustedLogins, baseBranch, ticketsInFlight } = request;
     const url = objective.links.epic ?? objective.links.initiative ?? '';
     const scope = ObjectiveMissionScope.of({
@@ -144,7 +177,7 @@ export class StoredMissionStart implements MissionStart {
       objectiveId,
       scopeKind: scope.scopeKind,
       scopeId: scope.scopeId,
-      settings: { trustedLogins, baseBranch, ticketsInFlight },
+      settings: { trustedLogins, baseBranch, ticketsInFlight, sandbox },
     };
   }
 

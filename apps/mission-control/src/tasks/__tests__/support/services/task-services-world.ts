@@ -216,6 +216,7 @@ export class TaskServicesWorld {
           trustedLogins: ['octocat'],
           baseBranch: 'main',
           ticketsInFlight: 1,
+          sandbox: 'container',
         },
       },
     });

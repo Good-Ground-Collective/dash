@@ -5,7 +5,7 @@ import type { MissionObjective } from '#src/tasks/missions/contracts/mission-obj
 import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
 import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
-import { GithubIssueReference } from '#src/tasks/missions/definitions/github-issue-reference/github-issue-reference.ts';
+import { TrackerNodeName } from '#src/tasks/missions/definitions/tracker-node-name/tracker-node-name.ts';
 
 const ticketBreakdownCheckPropsSchema = z.object({
   cycles: z.custom<Pick<ObjectiveDependencyCycles, 'findIn'>>(),
@@ -47,7 +47,7 @@ export class TicketBreakdownCheck implements MissionReadinessCheck {
     return { status: 'pass', detail: null };
   }
 
-  /** Each ticket as `owner/name#number`, or by its title where its URL names no GitHub issue. */
+  /** Each ticket as `TrackerNodeName` names it, or by its id where the connection lacks it. */
   private static names(
     objective: MissionObjective,
     cycle: readonly string[],
@@ -57,10 +57,7 @@ export class TicketBreakdownCheck implements MissionReadinessCheck {
         const ticket = objective.connectionTickets.find(
           (candidate) => candidate.nodeId === nodeId,
         );
-        const issue = GithubIssueReference.of(ticket?.url ?? '');
-        return issue === null
-          ? (ticket?.title ?? nodeId)
-          : `${issue.repository}#${issue.number}`;
+        return ticket === undefined ? nodeId : TrackerNodeName.of(ticket);
       })
       .join(', ');
   }

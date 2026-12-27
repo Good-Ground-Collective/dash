@@ -4,8 +4,10 @@ import { characterHueSchema } from '#src/auth/definitions/character-hues/charact
 import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
 import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
 
+const chatSettingsSchema = missionSettingsSchema.omit({ sandbox: true });
+
 /** The chat running, or that last ran, a mission the workspace started on an objective. */
-export const missionChatSchema = missionSettingsSchema.extend({
+export const missionChatSchema = chatSettingsSchema.extend({
   threadId: z.uuid().describe('The chat’s thread, which `/tasks/:id` opens.'),
   taskId: z
     .uuid()

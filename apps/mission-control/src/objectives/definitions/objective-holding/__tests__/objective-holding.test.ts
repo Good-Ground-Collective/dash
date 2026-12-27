@@ -53,4 +53,27 @@ describe('ObjectiveHolding sandbox marks', () => {
     );
     expect(ObjectiveHolding.of(connections, 'E1')?.sandbox).toBeNull();
   });
+
+  it('holds an initiative’s epics with their marks, and none for an epic', () => {
+    const connection = Held.connection(ownedId, null);
+    const marked = {
+      ...connection,
+      records: {
+        ...connection.records,
+        sandboxMarks: [{ nodeId: 'E1', sandbox: 'host' as const }],
+      },
+    };
+
+    const initiative = ObjectiveHolding.of([marked], 'PVT_launch');
+
+    expect(initiative?.epics).toContainEqual({
+      nodeId: 'E1',
+      title: 'Epic E1',
+      url: 'https://github.com/acme/app/issues/E1',
+      state: 'open',
+      sandbox: 'host',
+    });
+    expect(initiative?.title).toBe('Launch');
+    expect(ObjectiveHolding.of([marked], 'E1')?.epics).toEqual([]);
+  });
 });
