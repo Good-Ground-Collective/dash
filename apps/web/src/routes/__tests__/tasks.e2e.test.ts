@@ -251,6 +251,34 @@ test('the thread page words each task’s state and links where it leads', async
   await expect(Tasks.task('attic bench')).toContainText('Waiting for Attic');
 });
 
+test('a task whose credentials were revoked says so on the list and its thread', async () => {
+  const label = 'Failed: Its credentials were revoked';
+  await Tasks.openThread(atticThread);
+  await Tasks.advanceLatest('failed&failureReason=credentials_revoked');
+  await expect(
+    Tasks.task('attic bench').locator('[data-part="task-state"]'),
+  ).toHaveText(label);
+
+  await Tasks.openList();
+  await expect(
+    page
+      .getByRole('list', { name: 'Research threads' })
+      .getByRole('listitem')
+      .filter({ hasText: 'attic bench' }),
+  ).toContainText(label);
+});
+
+test('a chat whose credentials were revoked says so on its thread', async () => {
+  await page.request.post(
+    `${missionControl}/api/tasks/__stub/chat/start?state=failed&failureReason=credentials_revoked`,
+  );
+  await Tasks.openThread(chatThreadId);
+
+  await expect(
+    Tasks.task('Why is the importer slow?').locator('[data-part="task-state"]'),
+  ).toHaveText('Failed: Its credentials were revoked');
+});
+
 test('following up adds a task, cancelling ends it, and retrying queues it again', async () => {
   await Tasks.openThread(importerThread);
 

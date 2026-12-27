@@ -38,8 +38,16 @@ export interface GithubAccountReads {
   }): Promise<OrganizationLookup>;
 }
 
-/** Calls Mission Control's `GET /integrations/github/accounts` with credentials. */
-export class HttpGithubAccounts implements GithubAccountReads {
+/** Ending the link between the signed-in person and their GitHub account. */
+export interface GithubAccountUnlink {
+  /** Also stops the person's personal runs that use the account. Succeeds when nothing was linked. Rejects like `GithubAccountReads.list`. */
+  unlink(): Promise<void>;
+}
+
+/** Calls Mission Control's GitHub account routes with credentials. */
+export class HttpGithubAccounts
+  implements GithubAccountReads, GithubAccountUnlink
+{
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
   private readonly timeoutMs: number;
@@ -73,6 +81,17 @@ export class HttpGithubAccounts implements GithubAccountReads {
       response,
       schema: organizationLookupSchema,
     });
+  }
+
+  async unlink(): Promise<void> {
+    const path = 'api/connections/github/link';
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    await this.endpoint.readNoContent({ path, response });
   }
 
   private async get(url: URL): Promise<Response> {

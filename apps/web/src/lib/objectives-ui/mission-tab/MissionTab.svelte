@@ -10,6 +10,7 @@
   import { MissionDecisions } from '#lib/objectives/mission-chat/mission-decisions.ts';
   import { MissionActivity } from '#lib/objectives/mission/chat/mission-activity.ts';
   import { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
+  import { MissionChatFailure } from '#lib/objectives/mission/chat/mission-chat-failure.ts';
   import { MissionChatWait } from '#lib/objectives/mission/chat/mission-chat-wait.ts';
   import { ObjectiveMission as ObjectiveMissionView } from '#lib/objectives/mission/objective-mission.ts';
   import type { ObjectiveDetailProgress } from '#lib/objectives/objective-detail.ts';
@@ -81,6 +82,9 @@
   let chatWait = $derived(
     MissionChatWait.of({ taskId: chat?.taskId ?? null, task, benches }),
   );
+  let chatFailure = $derived(
+    MissionChatFailure.of({ taskId: chat?.taskId ?? null, task }),
+  );
   let activity = $derived(
     MissionActivity.of({
       entries: liveChat?.entries ?? [],
@@ -130,6 +134,7 @@
       {report}
       {chat}
       {chatWait}
+      {chatFailure}
       {initiative}
       {epic}
       {stopMessage}

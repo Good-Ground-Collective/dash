@@ -156,6 +156,25 @@ describe('TaskStateView.of for tasks that ended', () => {
     });
   });
 
+  it.each(['research', 'chat'])(
+    'says a failed %s task had its credentials revoked',
+    (kind) => {
+      expect(
+        TaskStateView.of({
+          task: SampleTasks.task({
+            kind,
+            state: 'failed',
+            failureReason: 'credentials_revoked',
+          }),
+          benchOnline: true,
+        }),
+      ).toMatchObject({
+        kind: 'failed',
+        label: 'Failed: Its credentials were revoked',
+      });
+    },
+  );
+
   it('gives a cancelled task Retry', () => {
     expect(
       TaskStateView.of({
