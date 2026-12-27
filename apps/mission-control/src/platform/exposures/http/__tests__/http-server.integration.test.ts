@@ -23,6 +23,13 @@ const errorBodySchema = z.object({ code: z.string().optional() });
 
 const skipOverride = Symbol.for('skip-override');
 
+const mappingWrites = {
+  'PUT /objectives/mappings/:mappingId/stages/:stage': 'browser',
+  'PUT /objectives/mappings/:mappingId/priority': 'browser',
+  'PUT /objectives/mappings/:mappingId/priority/:priority': 'browser',
+  'PUT /objectives/mappings/:mappingId/due-date': 'browser',
+} as const;
+
 /** Serves every module `main.ts` does and records each write route as Fastify registers it. */
 class ServedInventory {
   readonly routes: WriteRoute[] = [];
@@ -151,6 +158,7 @@ describe('the write routes main.ts serves', () => {
       'POST /api/tasks/:taskId/cancel': 'browser',
       'POST /api/tasks/:taskId/retry': 'browser',
       'PUT /api/tasks/settings': 'browser',
+      ...mappingWrites,
     });
   });
 });

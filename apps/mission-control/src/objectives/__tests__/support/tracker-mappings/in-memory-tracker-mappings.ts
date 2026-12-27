@@ -31,7 +31,23 @@ interface HeldMapping extends TrackerMapping {
 }
 
 export class InMemoryTrackerMappings implements TrackerMappingRepository {
-  private readonly held: HeldMapping[] = [];
+  private held: HeldMapping[] = [];
+
+  /** A way back to the mappings as they are now, as a rolled back transaction leaves them. */
+  snapshot(): () => void {
+    const copy = structuredClone(this.held);
+    return () => {
+      this.held = copy;
+    };
+  }
+
+  async seenValues(props: { mappingId: string }): Promise<SeenTrackerValue[]> {
+    return [...(this.find(props.mappingId)?.seen.values() ?? [])].toSorted(
+      (left, right) =>
+        left.value.localeCompare(right.value) ||
+        left.kind.localeCompare(right.kind),
+    );
+  }
 
   async findOrCreate(props: {
     workspaceId: string;

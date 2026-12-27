@@ -39,6 +39,11 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
   }): Promise<TrackerMapping>;
   /** The workspace’s mappings, by scope key. */
   list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]>;
+  /** Every value reads have met in the mapping’s scope, priority values included, by value. */
+  seenValues(props: {
+    mappingId: string;
+    transaction?: Transaction | undefined;
+  }): Promise<SeenTrackerValue[]>;
   /** The mapping’s rows that hold a value, furthest-along stage last. */
   stageValues(props: {
     mappingId: string;
@@ -154,6 +159,22 @@ export class DrizzleTrackerMappingRepository
       .where(eq(trackerMappingTable.workspaceId, props.workspaceId))
       .groupBy(trackerMappingTable.id)
       .orderBy(asc(trackerMappingTable.scopeKey));
+  }
+
+  async seenValues(props: {
+    mappingId: string;
+    transaction?: Transaction | undefined;
+  }): Promise<SeenTrackerValue[]> {
+    const seen = trackerMappingSeenValueTable;
+    return (props.transaction ?? this.database.orm)
+      .select({
+        kind: seen.kind,
+        value: seen.value,
+        ticketCount: seen.ticketCount,
+      })
+      .from(seen)
+      .where(eq(seen.mappingId, props.mappingId))
+      .orderBy(asc(seen.value), asc(seen.kind));
   }
 
   async stageValues(props: {

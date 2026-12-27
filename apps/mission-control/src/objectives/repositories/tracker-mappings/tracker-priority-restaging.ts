@@ -22,12 +22,12 @@ export class TrackerPriorityRestaging {
   /**
    * Re-stages every ticket of the mapping's scope, on any of the workspace's connections, whose
    * value was read from the chosen priority field. Nothing moves while no field is chosen, since
-   * the rows do not apply then.
+   * the rows do not apply then. Answers the connections that hold a re-staged ticket.
    */
   static async restage(props: {
     transaction: Transaction;
     mappingId: string;
-  }): Promise<void> {
+  }): Promise<string[]> {
     const { transaction, mappingId } = props;
     const [mapping] = await transaction
       .select()
@@ -35,11 +35,11 @@ export class TrackerPriorityRestaging {
       .where(eq(trackerMappingTable.id, mappingId));
     const scope = TrackerScopes.parse(mapping?.scopeKey ?? '');
     if (mapping === undefined || mapping.priorityField === null || !scope) {
-      return;
+      return [];
     }
 
     const rows = trackerMappingPriorityValueTable;
-    await transaction
+    const restaged = await transaction
       .update(objectiveTicketTable)
       .set({
         priority: sql`(
@@ -66,7 +66,9 @@ export class TrackerPriorityRestaging {
           ),
           TrackerPriorityRestaging.inScope(scope),
         ),
-      );
+      )
+      .returning({ connectionId: objectiveTicketTable.connectionId });
+    return [...new Set(restaged.map(({ connectionId }) => connectionId))];
   }
 
   private static inScope(scope: TrackerScope): SQL | undefined {
