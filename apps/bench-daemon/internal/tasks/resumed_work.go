@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -27,7 +28,10 @@ func (g *GitWorkspaces) addWorktree(ctx context.Context, clone, dir, start strin
 		_, err := g.git(ctx, clone, "worktree", "add", "--detach", dir, start)
 		return err
 	}
-	if err := g.resumeSavedWork(ctx, clone, dir, start); err != nil {
+	err := within(ctx, cmp.Or(g.ResumeLimit, defaultResumeLimit), func(ctx context.Context) error {
+		return g.resumeSavedWork(ctx, clone, dir, start)
+	})
+	if err != nil {
 		return fmt.Errorf("the saved work is still on the branch %s, but could not be brought back: %w", branch, err)
 	}
 	return nil
@@ -56,13 +60,15 @@ func (g *GitWorkspaces) resumeSavedWork(ctx context.Context, clone, dir, branch 
 		}
 	}
 
-	if _, err := g.git(ctx, clone, "worktree", "add", "--detach", dir, start); err != nil {
+	saver := workSaver{git: g.Git, program: g.program()}
+	ordinary := quietRepo{saver: saver, dir: clone, env: gitEnvironment}
+	if _, err := ordinary.run(ctx, "worktree", "add", "--detach", dir, start); err != nil {
 		return err
 	}
 	if start == saved {
 		return nil
 	}
-	repo, err := workSaver{git: g.Git, program: g.program()}.withoutHooks(ctx, dir)
+	repo, err := saver.withoutHooks(ctx, dir)
 	if err != nil {
 		return err
 	}

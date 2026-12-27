@@ -834,7 +834,10 @@ comes back staged. It does not bring back:
 - a merge or rebase that was under way, or what else was staged;
 - ignored files that were not added to git;
 - worktrees inside the folder;
-- a repository inside the folder that was clean and fully pushed.
+- a repository inside the folder that was clean and fully pushed;
+- the branch the task had checked out. The folder comes back on a detached HEAD,
+  so after a new commit, `git push origin <branch>` succeeds without sending that
+  commit. The next save keeps it.
 
 Two details can differ. A file with CRLF line endings under `text=auto` comes
 back with LF. On macOS, a rename that changes only the case of letters is
@@ -845,8 +848,9 @@ changes content its own clean step did not write can garble them, in files the
 task did not touch too. Git LFS and git-crypt are documented to leave such
 content alone, but the bench has not been tested with either.
 
-If the saved work cannot be brought back, the resume fails, the half-made folder
-is removed, and the log names the branch the work is still on.
+If the saved work cannot be brought back, or that takes more than 15 minutes, the
+resume fails, the half-made folder is removed, and the log names the branch the
+work is still on.
 
 Unfiltered content can still leave the clone in three ways:
 
@@ -869,7 +873,21 @@ everything. That happens when:
 - a submodule that was never checked out is in conflict;
 - a submodule or another repository in the folder has uncommitted work;
 - such a repository, or a submodule that was since removed or deinitialised,
-  has a commit its remote-tracking refs lack, its stashes and reflogs included.
+  has a commit its remote-tracking refs lack, its stashes and reflogs included. A
+  clean one can have such a commit too: a shallow clone of a tag, or a submodule
+  whose remote has a tag on a commit that no branch reaches;
+- a clean repository in the folder uses a filter that changes its files;
+- a file in the folder cannot be read;
+- git could wait for ever on a file it reads its rules from: a `.gitignore` or
+  `.gitattributes` anywhere in the folder, or `info/exclude` or
+  `info/attributes` in the git folder, that is a named pipe, a socket or a
+  device, or a link to one. The save then fails before git reads the folder;
+- the save takes more than 5 minutes. git and everything it started are stopped.
+
+A save during clean-up runs on the loop that polls Dash, so the bench claims
+nothing new and cannot stop until the save ends. That takes at most those 5
+minutes for each folder, after any wait for another task that is adding or
+removing a folder of the same clone.
 
 A repository started in a folder that holds tracked files has its files saved
 with the rest, and keeps the folder only for such a commit. A version that is

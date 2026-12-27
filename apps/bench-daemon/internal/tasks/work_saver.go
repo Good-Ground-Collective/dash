@@ -108,6 +108,9 @@ func (s workSaver) save(ctx context.Context, clone, folder, branch string) error
 		return fmt.Errorf("%s is no longer a folder", folder)
 	default:
 		restoreOwnerAccess(folder)
+		if err := checkRulesInFolder(ctx, folder); err != nil {
+			return err
+		}
 	}
 
 	quiet, err := s.quiet(ctx, clone)
@@ -252,6 +255,9 @@ func (s workSaver) snapshot(ctx context.Context, task taskFolder, dir, common st
 		return snapshot{}, fmt.Errorf("%s is no longer the worktree it was made as", dir)
 	}
 	gitDir := paths[2]
+	if err := checkRulesInGitFolder(paths[1]); err != nil {
+		return snapshot{}, err
+	}
 
 	var held snapshot
 	if held.head, held.headTree, err = repo.headCommit(ctx); err != nil {
@@ -755,7 +761,7 @@ func worktreeGitDirs(common string) (map[string]string, error) {
 // recordedPath is where a worktree's git folder says its .git file is, or empty
 // when it does not say.
 func recordedPath(gitDir string) string {
-	content, err := os.ReadFile(filepath.Join(gitDir, "gitdir"))
+	content, err := readRegularFile(filepath.Join(gitDir, "gitdir"))
 	if err != nil {
 		return ""
 	}

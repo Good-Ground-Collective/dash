@@ -230,7 +230,7 @@ func (r quietRepo) pendingCommits(ctx context.Context, gitDir string) ([]string,
 	commits = strings.Fields(listed)
 
 	for _, name := range pendingFiles {
-		content, err := os.ReadFile(filepath.Join(gitDir, name))
+		content, err := readRegularFile(filepath.Join(gitDir, name))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -318,7 +318,7 @@ func (r quietRepo) reflogCommits(ctx context.Context, gitDir string, born bool) 
 		}
 		named = strings.Fields(listed)
 	} else {
-		content, err := os.ReadFile(filepath.Join(gitDir, "logs", "HEAD"))
+		content, err := readRegularFile(filepath.Join(gitDir, "logs", "HEAD"))
 		if err != nil && (!errors.Is(err, fs.ErrNotExist) || present(filepath.Join(gitDir, "reftable"))) {
 			return nil, fmt.Errorf("read the reflog of a branch with no commit: %w", err)
 		}
@@ -434,7 +434,7 @@ func (r quietRepo) writeSettledTree(ctx context.Context, conflicted []string, sa
 
 // copyFile copies the content of the file at from to the file at to.
 func copyFile(from, to string) error {
-	content, err := os.ReadFile(from)
+	content, err := readRegularFile(from)
 	if err != nil {
 		return err
 	}
@@ -458,7 +458,7 @@ func copyIndex(ctx context.Context, repo quietRepo, path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	content, err := os.ReadFile(index)
+	content, err := readRegularFile(index)
 	if err != nil {
 		return false, err
 	}

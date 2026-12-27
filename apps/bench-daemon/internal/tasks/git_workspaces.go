@@ -25,6 +25,9 @@ const (
 	remoteName     = "origin"
 
 	maxGitStderr = 512
+
+	defaultSaveLimit   = 5 * time.Minute
+	defaultResumeLimit = 15 * time.Minute
 )
 
 var gitEnvironment = []string{"GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=true", "SSH_ASKPASS=true"}
@@ -92,6 +95,15 @@ type GitWorkspaces struct {
 	// LeftoverGrace is how long ReleaseAll lets a runner an earlier daemon left
 	// end after asking it to, before it kills it. Zero means 3 seconds.
 	LeftoverGrace time.Duration
+
+	// SaveLimit is how long saving a chat's work may take. A save that takes
+	// longer fails, so the folder is kept. Zero means 5 minutes.
+	SaveLimit time.Duration
+
+	// ResumeLimit is how long making a chat's folder from its saved work may
+	// take, which includes what the repository's filters download. Zero means 15
+	// minutes.
+	ResumeLimit time.Duration
 
 	ledger *Ledger
 	clones cloneLocks
@@ -503,10 +515,26 @@ func (g *GitWorkspaces) save(ctx context.Context, entry LedgerEntry, cloneKept b
 		return nil
 	}
 	saver := workSaver{git: g.Git, program: g.program()}
-	if err := saver.save(ctx, entry.Clone, entry.Dir, savedBranch(entry.TaskID)); err != nil {
+	err := within(ctx, cmp.Or(g.SaveLimit, defaultSaveLimit), func(ctx context.Context) error {
+		return saver.save(ctx, entry.Clone, entry.Dir, savedBranch(entry.TaskID))
+	})
+	if err != nil {
 		return err
 	}
 	return g.ledger.SetDisposable(entry.TaskID, true)
+}
+
+// within runs work with a context that ends after limit, and says so in the
+// error when that is what stopped it.
+func within(ctx context.Context, limit time.Duration, work func(context.Context) error) error {
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+
+	err := work(limited)
+	if err != nil && limited.Err() != nil && ctx.Err() == nil {
+		return fmt.Errorf("stopped at its time limit of %s: %w", limit, err)
+	}
+	return err
 }
 
 func (g *GitWorkspaces) program() string {

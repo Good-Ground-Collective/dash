@@ -139,7 +139,8 @@ func (r ExecRunner) Capture(ctx context.Context, env []string, program string, a
 }
 
 // Stream is Capture writing all of standard output to stdout, for a listing
-// that must not be cut short.
+// that must not be cut short. When ctx ends, so does everything the program
+// started.
 func (r ExecRunner) Stream(ctx context.Context, env []string, stdout io.Writer, program string, args ...string) (stderr []byte, err error) {
 	path, err := lookup(program, r.searchDirs())
 	if err != nil {
@@ -153,7 +154,12 @@ func (r ExecRunner) Stream(ctx context.Context, env []string, stdout io.Writer, 
 	command.Stdout = stdout
 	command.Stderr = &errs
 	command.WaitDelay = killedProgramGrace
-	if err := command.Run(); err != nil {
+	leadGroup(command)
+	err = command.Run()
+	if ctx.Err() != nil {
+		killGroup(command)
+	}
+	if err != nil {
 		return errs.buffer.Bytes(), fmt.Errorf("run %s: %w", program, err)
 	}
 	return errs.buffer.Bytes(), nil
