@@ -7,6 +7,9 @@ export const metadataMappingSchema = z.record(z.string(), z.unknown());
 
 export type MetadataMapping = z.infer<typeof metadataMappingSchema>;
 
+/** The longest yaml block that is parsed. The parser compares each new key with every earlier one, so the time a block takes grows with the square of its length, and the blocks come from tracker bodies anyone may write. */
+export const metadataYamlMaxLength = 4096;
+
 export type MetadataReading =
   | { malformed: false; value: MetadataMapping }
   | { malformed: true; reason: string };
@@ -25,6 +28,13 @@ export class YamlFenceMarkdownMetadata implements MarkdownMetadata {
     }
 
     const yaml = markdown.slice(fence.start, fence.end);
+
+    if (yaml.length > metadataYamlMaxLength) {
+      return {
+        malformed: true,
+        reason: `The yaml block is longer than ${String(metadataYamlMaxLength)} characters.`,
+      };
+    }
 
     let value: unknown;
 

@@ -25,6 +25,14 @@ describe('JiraSandboxMark', () => {
     ).toBe('host');
   });
 
+  it('reads a block of 4,096 characters after a long description', () => {
+    const yaml = 'sandbox: host\n#'.padEnd(4096, 'x');
+
+    expect(
+      markSchema.parse(document(paragraph('x'.repeat(25_000)), context(yaml))),
+    ).toBe('host');
+  });
+
   it('reads the mark past nodes Dash can’t read elsewhere in the document', () => {
     expect(
       markSchema.parse(
@@ -68,7 +76,11 @@ describe('JiraSandboxMark documents with no mark', () => {
     ['a boolean', marked('true')],
     ['a list', marked('[host]')],
     ['malformed yaml', marked('"host')],
-    ['deep nesting', marked('['.repeat(30_000))],
+    ['deep nesting', marked('['.repeat(3_000))],
+    [
+      'a block longer than 4,096 characters',
+      document(context('sandbox: host\n#'.padEnd(4097, 'x'))),
+    ],
   ])('reads %s as unmarked', (_, description) => {
     expect(markSchema.parse(description)).toBeNull();
   });

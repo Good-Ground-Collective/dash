@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FakeGithubGraphql } from '#src/__tests__/support/fake-github-graphql.ts';
 import { LlmContextBodies } from '#src/__tests__/support/llm-context/llm-context-bodies.ts';
+import { mappedFields } from '#src/__tests__/support/tracker-field-nodes/tracker-field-nodes.ts';
 import { TrackerGithub } from '#src/__tests__/support/tracker-github.ts';
 import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 
@@ -164,6 +165,21 @@ describe('sandbox marks across GitHub’s queries', () => {
       'host',
       null,
     ]);
+    expect(snapshot.tickets.map(({ sandbox }) => sandbox)).toEqual([
+      'host',
+      null,
+    ]);
+  });
+
+  it('reads the mark of a ticket whose fields are mapped', async () => {
+    const github = MarkedProject.github({ tickets: [host] });
+
+    const snapshot = await github
+      .tracker()
+      .read({ ...organisation, fieldMapping: { acme: mappedFields } });
+
+    expect(github.documents.has('DashMappedTicketDetails')).toBe(true);
+    expect(snapshot.tickets.map(({ sandbox }) => sandbox)).toEqual(['host']);
   });
 
   it('gives a ticket GitHub no longer answers for no mark', async () => {
