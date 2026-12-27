@@ -576,3 +576,39 @@ func TestServeGivesARunThatGoesOnAfterAFailedRemovalAWeekOfItsOwn(t *testing.T) 
 		t.Errorf("Dash stored %d questions and %d heartbeats, want 1 of each", questions, beats)
 	}
 }
+
+func TestServeCountsOnlyItsOwnTimeAsTheSenderTowardsTheLimit(t *testing.T) {
+	b := newRunBench(t, writingScript)
+	const limit = 4 * time.Second
+	b.daemon.RunLastTry, b.daemon.RunLastTryLimit = time.Hour, limit
+	b.server.SetMailboxOutage(true)
+	b.server.SetOutage(true)
+	b.oldRun(t, "task-old", 8*24*time.Hour)
+
+	began := time.Now()
+	b.start(t)
+	waitFor(t, "the last try", func() bool { return strings.Contains(b.said.String(), lastTry) })
+	tried := time.Now()
+	waitFor(t, "most of the limit to pass", func() bool { return time.Since(tried) > limit*3/4 })
+	letGo := b.anotherSender(t)
+	waitFor(t, "the daemon to notice the other sender", func() bool {
+		return strings.Contains(b.said.String(), "keeping the state folders of task task-old")
+	})
+	lost := time.Now()
+	waitFor(t, "the rest of the limit to pass", func() bool { return time.Since(lost) > limit/2 })
+	if !b.heldRun(t, "task-old") {
+		t.Fatal("the run was removed while another process was the sender")
+	}
+
+	back := time.Now()
+	letGo()
+	b.stateRemoved(t, "task-old")
+	after := time.Since(back)
+	b.stop()
+	if held := lost.Sub(began) + after; held < limit {
+		t.Errorf("gave up after at most %s as the sender, want %s", held, limit)
+	}
+	if after > limit*3/4 {
+		t.Errorf("went on for %s after the claim came back, want only what was left of %s", after, limit)
+	}
+}
