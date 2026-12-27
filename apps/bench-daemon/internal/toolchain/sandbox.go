@@ -1,0 +1,112 @@
+package toolchain
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+const (
+	sandboxProbeLimit   = 5 * time.Second
+	maxRuntimeTextRunes = 100
+
+	noRuntimeReason     = "No container runtime: start OrbStack or Docker"
+	silentRuntimeReason = "The container runtime is not answering: restart OrbStack or Docker"
+	brokenRuntimeReason = "The container runtime answered with an error: restart OrbStack or Docker"
+	oldRuntimeReason    = "The container runtime is too old: update OrbStack or Docker"
+	newRuntimeReason    = "The container runtime is too new for this bench daemon: update the daemon"
+	deniedRuntimeReason = "No access to the container runtime: add this user to the docker group"
+)
+
+// ContainerEngine is what says whether the bench can run containers.
+type ContainerEngine interface {
+	Ping(ctx context.Context) error
+	Version(ctx context.Context) (docker.Version, error)
+}
+
+// SandboxCheck asks the container engine whether the bench can run a task in a
+// container, for bench.info to report and for the task supervisor to heed. Its
+// reasons are fixed sentences, so that bench.info does not change between two
+// checks that found the same thing.
+type SandboxCheck struct {
+	Engine ContainerEngine
+	// Limit bounds one check. Zero means 5 seconds.
+	Limit time.Duration
+}
+
+// Probe answers bench.info's tasks.sandbox field.
+func (c SandboxCheck) Probe(ctx context.Context) *standards.BenchInfoV1PayloadTasksSandbox {
+	ctx, cancel := context.WithTimeout(ctx, c.limit())
+	defer cancel()
+
+	if err := c.Engine.Ping(ctx); err != nil {
+		return notReadySandbox(unansweredReason(err), nil)
+	}
+	version, err := c.Engine.Version(ctx)
+	if err != nil {
+		return notReadySandbox(unansweredReason(err), nil)
+	}
+
+	found := containerRuntime(version)
+	switch err := version.CheckAPI(); {
+	case errors.Is(err, docker.ErrEngineTooOld):
+		return notReadySandbox(oldRuntimeReason, found)
+	case errors.Is(err, docker.ErrEngineTooNew):
+		return notReadySandbox(newRuntimeReason, found)
+	default:
+		return &standards.BenchInfoV1PayloadTasksSandbox{Ready: true, Runtime: found}
+	}
+}
+
+// Blocker says the bench takes no tasks while it cannot run containers.
+func (c SandboxCheck) Blocker(ctx context.Context) (reason string, blocked bool) {
+	sandbox := c.Probe(ctx)
+	if sandbox.Ready {
+		return "", false
+	}
+	return *sandbox.Reason, true
+}
+
+func (c SandboxCheck) limit() time.Duration {
+	if c.Limit == 0 {
+		return sandboxProbeLimit
+	}
+	return c.Limit
+}
+
+func notReadySandbox(reason string, found *standards.BenchInfoV1PayloadTasksSandboxRuntime) *standards.BenchInfoV1PayloadTasksSandbox {
+	return &standards.BenchInfoV1PayloadTasksSandbox{Ready: false, Reason: &reason, Runtime: found}
+}
+
+func unansweredReason(err error) string {
+	switch {
+	case errors.Is(err, docker.ErrPermissionDenied):
+		return deniedRuntimeReason
+	case errors.Is(err, context.DeadlineExceeded):
+		return silentRuntimeReason
+	case errors.Is(err, docker.ErrUnavailable):
+		return noRuntimeReason
+	default:
+		return brokenRuntimeReason
+	}
+}
+
+// containerRuntime names the product the engine is part of, or answers nil for
+// an engine that gives no version.
+func containerRuntime(version docker.Version) *standards.BenchInfoV1PayloadTasksSandboxRuntime {
+	if version.Engine == "" {
+		return nil
+	}
+	name := "Docker Engine"
+	switch {
+	case strings.Contains(strings.ToLower(version.KernelVersion), "orbstack"):
+		name = "OrbStack"
+	case strings.HasPrefix(version.Platform, "Docker Desktop"):
+		name = "Docker Desktop"
+	}
+	return &standards.BenchInfoV1PayloadTasksSandboxRuntime{Name: name, Version: truncateRunes(version.Engine, maxRuntimeTextRunes)}
+}

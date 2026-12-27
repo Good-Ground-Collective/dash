@@ -174,6 +174,25 @@ describe('OwnerTaskBenchPicker chat support', () => {
   );
 });
 
+describe('OwnerTaskBenchPicker container support', () => {
+  it('lists a bench that cannot run containers as ready for tasks', async () => {
+    const state = BenchCases.state(BenchCases.minutesAgo(1), {
+      ...BenchCases.reporting({}),
+      tasks: {
+        ready: true,
+        sandbox: {
+          ready: false,
+          reason: 'No container runtime: start OrbStack or Docker',
+        },
+      },
+    });
+
+    const [bench] = await BenchCases.benches(state).list(requester);
+
+    expect(bench).toMatchObject({ ready: true, reason: null });
+  });
+});
+
 describe('OwnerTaskBenchPicker with a Personal bench', () => {
   const personal = { ...principal, personal: true };
   const colleague = {
