@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import {
   fixedNow,
   ObjectivesFixtures,
@@ -7,7 +8,6 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { ConnectionObjectives } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
-import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 const jiraConnection: ConnectionObjectives = {
   connectionId: ownedId,
@@ -19,7 +19,7 @@ const jiraConnection: ConnectionObjectives = {
   lastError: null,
   truncated: false,
   droppedKeys: [],
-  records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
+  records: InMemoryObjectiveRecords.readOf(ObjectivesFixtures.snapshot()),
 };
 
 describe('ObjectivesAssembly', () => {

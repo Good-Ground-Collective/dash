@@ -25,7 +25,7 @@ current="$data/current"
 . "$(dirname "$0")/plugin-install.sh"
 
 install_is_needed() {
-  active=$(active_install "$current" "$data")
+  active=$(active_install "$current" "$data" "$root")
   [ -z "$active" ] || ! cmp -s "$root/package.json" "$active/package.json" || ! satisfies_pin "$root" "$active"
 }
 
@@ -98,7 +98,13 @@ refresh_is_due() {
   [ -z "$(find "$stamp" -mmin "-$refresh_minutes" 2>/dev/null)" ]
 }
 
+# shipped_install_is_in_use: an install shipped inside the plugin's folder is updated with the plugin, so the hooks never install or refresh over it.
+shipped_install_is_in_use() {
+  [ "$(active_install "$current" "$data" "$root")" = "$root" ]
+}
+
 start_session() {
+  shipped_install_is_in_use && return 0
   if install_is_needed; then
     install_pinned
   elif [ "$active" = "$data" ] || refresh_is_due; then
@@ -111,6 +117,7 @@ pin_is_met_by_staged_install() {
 }
 
 check_pin_in_background() {
+  shipped_install_is_in_use && return 0
   active=$(active_install "$current" "$data")
   pin_is_met_by_staged_install "$active" && return 0
   take_lock || return 0
@@ -130,7 +137,7 @@ else
   check_pin_in_background
 fi
 
-active=$(active_install "$current" "$data")
+active=$(active_install "$current" "$data" "$root")
 if [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ]; then
   exec "$active/node_modules/.bin/dash-hooks" "$@"
 fi

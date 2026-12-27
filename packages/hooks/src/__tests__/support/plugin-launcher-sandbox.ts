@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import {
   chmod,
   copyFile,
+  cp,
   mkdir,
   readdir,
   readFile,
@@ -20,6 +21,7 @@ import { promisify } from 'node:util';
 
 import { z } from 'zod';
 
+import { DashHooksInstall } from '#src/__tests__/support/dash-hooks-install/dash-hooks-install.js';
 import { InstallLockFixture } from '#src/__tests__/support/install-lock/install-lock-fixture.js';
 import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { RunTracker } from '#src/__tests__/support/run-tracker/run-tracker.js';
@@ -35,8 +37,6 @@ export const pluginRoot = fileURLToPath(
   new URL('../../../../../plugins/dash-heartbeats', import.meta.url),
 );
 
-const launcherScript = path.join(pluginRoot, 'scripts', 'dash-hooks.sh');
-const toolLauncherScript = path.join(pluginRoot, 'scripts', 'dash-mcp.sh');
 /** The launcher refreshes an install whose stamp is older than this many minutes (one day). */
 const dueAfterMinutes = 24 * 60;
 const hooksPackage = '@good-ground-collective/dash-hooks';
@@ -86,6 +86,8 @@ export class PluginLauncherSandbox {
       ),
   });
 
+  /** The plugin folder the launchers run from: the repository's, until `installInPluginRoot` copies it. */
+  private root = pluginRoot;
   private readonly toolLaunchers: ToolLauncherProcess[] = [];
   private readonly runs = new RunTracker();
 
@@ -116,20 +118,7 @@ export class PluginLauncherSandbox {
       layout === 'flat'
         ? this.pluginData
         : path.join(this.installs, this.seedInstall);
-    const installedBin = path.join(installDirectory, 'node_modules', '.bin');
-    const packageDirectory = path.join(
-      installDirectory,
-      'node_modules',
-      hooksPackage,
-    );
-    await mkdir(installedBin, { recursive: true });
-    await mkdir(packageDirectory, { recursive: true });
-    await copyFile(this.hooksTemplate, path.join(installedBin, 'dash-hooks'));
-    await chmod(path.join(installedBin, 'dash-hooks'), 0o755);
-    await writeFile(
-      path.join(packageDirectory, 'package.json'),
-      JSON.stringify({ name: hooksPackage, version }),
-    );
+    await DashHooksInstall.write(installDirectory, version, this.hooksTemplate);
     await copyFile(
       path.join(pluginRoot, 'package.json'),
       path.join(installDirectory, 'package.json'),
@@ -137,6 +126,35 @@ export class PluginLauncherSandbox {
     if (layout === 'staged') {
       await symlink(path.join('installs', this.seedInstall), this.current);
     }
+  }
+
+  /**
+   * Copies the plugin into the sandbox, as an image ships it, with dash-hooks `version` installed
+   * inside the plugin's folder. Every later run uses that copy. Returns the copy's folder,
+   * symlinks resolved.
+   */
+  async installInPluginRoot(version: string): Promise<string> {
+    const copy = path.join(this.directory, 'plugin');
+    await cp(pluginRoot, copy, {
+      recursive: true,
+      filter: (source) => path.basename(source) !== 'node_modules',
+    });
+    this.root = await realpath(copy);
+    await DashHooksInstall.write(this.root, version, this.hooksTemplate);
+    return this.root;
+  }
+
+  /** Runs the plugin's `bin/dash-hooks` as the Bash tool does: with no plugin variables, finding the install under `configDirectory`. */
+  async runBinShim(args: string[], configDirectory: string): Promise<void> {
+    const env = await this.environment();
+    await promisify(execFile)(path.join(this.root, 'bin', 'dash-hooks'), args, {
+      env: {
+        PATH: env.PATH,
+        STUB_RECORD: this.record,
+        HOME: this.directory,
+        CLAUDE_CONFIG_DIR: configDirectory,
+      },
+    });
   }
 
   /**
@@ -197,7 +215,7 @@ export class PluginLauncherSandbox {
   ): Promise<Record<string, string>> {
     return {
       PATH: `${this.binDirectory}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
-      CLAUDE_PLUGIN_ROOT: pluginRoot,
+      CLAUDE_PLUGIN_ROOT: this.root,
       CLAUDE_PLUGIN_DATA: this.pluginData,
       DASH_STATE_DIR: this.stateDirectory,
       STUB_RECORD: this.record,
@@ -225,7 +243,7 @@ export class PluginLauncherSandbox {
     env: Record<string, string | undefined> = {},
   ): Promise<ToolLauncherProcess> {
     const launcher = new ToolLauncherProcess({
-      script: toolLauncherScript,
+      script: path.join(this.root, 'scripts', 'dash-mcp.sh'),
       env: { ...(await this.environment()), ...env },
     });
     this.toolLaunchers.push(launcher);
@@ -351,7 +369,8 @@ export class PluginLauncherSandbox {
     args: string[],
     env: Record<string, string>,
   ): Promise<void> {
-    await promisify(execFile)(launcherScript, args, {
+    const script = path.join(this.root, 'scripts', 'dash-hooks.sh');
+    await promisify(execFile)(script, args, {
       env: await this.environment(env),
     });
   }

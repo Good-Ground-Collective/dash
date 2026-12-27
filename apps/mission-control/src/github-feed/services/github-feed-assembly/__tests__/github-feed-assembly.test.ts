@@ -78,6 +78,28 @@ describe('GithubFeedAssembly one item seen by several connections', () => {
   });
 });
 
+describe('GithubFeedAssembly items changed at the same time', () => {
+  it('lists them by id, whatever order they were read in', () => {
+    const read = AssembledConnections.read();
+    const [run] = read.records.workflowRuns;
+    const runs =
+      run === undefined
+        ? []
+        : ['run-b', 'run-a'].map((nodeId) => ({ ...run, nodeId }));
+
+    const feed = GithubFeedAssembly.assemble(
+      [
+        AssembledConnections.read({
+          records: { ...read.records, workflowRuns: runs },
+        }),
+      ],
+      asAda,
+    );
+
+    expect(feed.failedRuns.map(({ id }) => id)).toEqual(['run-a', 'run-b']);
+  });
+});
+
 describe('GithubFeedAssembly check rollups', () => {
   it('leaves out a check rollup stored for an older head', () => {
     const read = AssembledConnections.read();

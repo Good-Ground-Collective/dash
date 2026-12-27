@@ -1,0 +1,11 @@
+{
+  "image": "node:24",
+  "services": {
+    "default": [
+      {
+        "name": "redis",
+        "image": "redis:8"
+      }
+    ]
+  }
+}

@@ -1,10 +1,14 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk/core';
 import type { z } from 'zod';
 
+import type { StartBoxed } from '#src/protocol/contracts/boxed/start-boxed.schema.ts';
+import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
 import type { StartAgent } from '#src/protocol/contracts/start-agent.schema.ts';
 import type { StartRestriction } from '#src/protocol/contracts/restriction/start-restriction.schema.ts';
 import type { DashToolApproval } from '#src/run/services/dash-tool-approval/dash-tool-approval.ts';
 import { PassedServerDashToolApproval } from '#src/run/services/dash-tool-approval/passed-server-dash-tool-approval.ts';
+import type { ImagePluginIds } from '#src/run/services/image-plugin-ids/image-plugin-ids.ts';
+import { InlineImagePluginIds } from '#src/run/services/image-plugin-ids/inline-image-plugin-ids.ts';
 import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options/agent-run-options.ts';
 import type { RunContext } from '#src/run/services/task-run/agent-run-options/run-context.ts';
 import { sdkAgentRunOptionsPropsSchema } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options-props.ts';
@@ -16,8 +20,10 @@ const heartbeatsPlugin = 'dash-heartbeats@dash';
  * The SDK options of a run. The task's folder is a fresh worktree of a repository the bench owner
  * cloned, holding only committed files and so no `settings.local.json`, or an empty scratch folder,
  * so the project settings loaded here are the ones the owner gets running `claude` in that
- * repository. `permissionMode` stays `default` because the other modes skip `canUseTool`, which
- * would keep the prompts from the person who started the task. A run for an agent overrides which
+ * repository. On the bench machine `permissionMode` stays `default`, so that the person who started
+ * the task gets its prompts. A boxed run has its container as the boundary: it bypasses permissions,
+ * with `canUseTool` still getting the few calls Claude Code asks about anyway, and loads the image's
+ * plugins by path, to which the same plugin rules apply. A run for an agent overrides which
  * plugins the settings enable. People other than the bench's pairer can queue tasks too, and their
  * runs are restricted: the pairer's plugins and MCP servers carry the pairer's own connector
  * credentials, so such a run turns every plugin but heartbeats off and loads only the MCP servers
@@ -27,6 +33,7 @@ export class SdkAgentRunOptions implements AgentRunOptions {
   private readonly props: z.output<typeof sdkAgentRunOptionsPropsSchema>;
   private readonly dashTools: DashToolApproval =
     new PassedServerDashToolApproval();
+  private readonly imagePlugins: ImagePluginIds = new InlineImagePluginIds();
 
   constructor(props: z.input<typeof sdkAgentRunOptionsPropsSchema>) {
     this.props = sdkAgentRunOptionsPropsSchema.parse(props);
@@ -63,7 +70,11 @@ export class SdkAgentRunOptions implements AgentRunOptions {
       systemPrompt: {
         type: 'preset',
         preset: 'claude_code',
-        append: [start.agent?.persona, instructions]
+        append: [
+          start.agent?.persona,
+          instructions,
+          start.boxed && this.props.taskPrompt.boxInstructions(),
+        ]
           .filter(Boolean)
           .join('\n\n'),
       },
@@ -82,22 +93,37 @@ export class SdkAgentRunOptions implements AgentRunOptions {
     if (start.model !== undefined) {
       options.model = start.model;
     }
-    if (start.agent !== undefined) {
-      options.settings = { enabledPlugins: this.enabledPlugins(start.agent) };
+    const settings = this.settings(start);
+    if (settings !== undefined) {
+      options.settings = settings;
     }
     if (start.restriction !== undefined) {
       this.restrict(options, start.restriction);
     }
+    if (start.boxed !== undefined) {
+      this.box(options, start.boxed);
+    }
     return options;
   }
 
+  private settings(start: StartLine) {
+    const { agent, restriction, boxed } = start;
+    if (!agent && !restriction && !boxed) {
+      return undefined;
+    }
+
+    const switches = restriction
+      ? this.turnedOff(restriction.disablePlugins)
+      : this.agentSwitches(agent);
+    const enabledPlugins = Object.fromEntries(
+      boxed ? this.withImagePlugins(switches) : switches,
+    );
+    return restriction
+      ? { enabledPlugins, disableClaudeAiConnectors: true }
+      : { enabledPlugins };
+  }
+
   private restrict(options: Options, restriction: StartRestriction): void {
-    options.settings = {
-      enabledPlugins: Object.fromEntries(
-        this.turnedOff(restriction.disablePlugins),
-      ),
-      disableClaudeAiConnectors: true,
-    };
     options.strictMcpConfig = true;
     options.mcpServers = restriction.onlyMcpServers;
     options.hooks = {
@@ -105,14 +131,37 @@ export class SdkAgentRunOptions implements AgentRunOptions {
     };
   }
 
+  private box(options: Options, boxed: StartBoxed): void {
+    options.permissionMode = 'bypassPermissions';
+    options.allowDangerouslySkipPermissions = true;
+    options.plugins = boxed.pluginPaths.map((path) => ({
+      type: 'local',
+      path,
+    }));
+  }
+
   private turnedOff(ids: string[]): [string, boolean][] {
     return ids.filter((id) => id !== heartbeatsPlugin).map((id) => [id, false]);
   }
 
-  private enabledPlugins(agent: StartAgent): Record<string, boolean> {
-    return Object.fromEntries([
+  private agentSwitches(agent: StartAgent | undefined): [string, boolean][] {
+    if (agent === undefined) {
+      return [];
+    }
+    return [
       ...this.turnedOff(agent.disablePlugins),
-      ...agent.enablePlugins.map((id) => [id, true]),
-    ]);
+      ...agent.enablePlugins.map((id): [string, boolean] => [id, true]),
+    ];
+  }
+
+  /** The same switches for the image's plugins, with its heartbeats on whatever the rules say. */
+  private withImagePlugins(switches: [string, boolean][]): [string, boolean][] {
+    return [
+      ...switches.flatMap(([id, enabled]): [string, boolean][] => [
+        [id, enabled],
+        [this.imagePlugins.twinOf(id), enabled],
+      ]),
+      [this.imagePlugins.heartbeats, true],
+    ];
   }
 }

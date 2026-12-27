@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Builds and publishes the bench sandbox image (apps/bench-sandbox/Dockerfile).
+# `build` builds one platform, proves it works and holds no credentials, and
+# with --push publishes exactly that image as :<sha>-<arch>. `publish` joins the
+# two pushed architectures into one multi-arch index, tagged with the
+# bench-daemon release and the commit SHA.
+# Run from anywhere in the repository.
+# Usage: bin/bench-sandbox-image build <linux/amd64|linux/arm64> [--version bench-daemon-vX.Y.Z] [--push]
+#        bin/bench-sandbox-image publish <bench-daemon-vX.Y.Z>
+# Credentials come from the environment only. `build` reads NODE_AUTH_TOKEN
+# (read:packages); pushing and publishing read GHCR_PUSH_USERNAME and
+# GHCR_PUSH_TOKEN (write:packages).
+# IMAGE_CACHE_FROM and IMAGE_CACHE_TO, when set, pass through to buildx as
+# --cache-from and --cache-to.
+set -euo pipefail
+
+usage='usage: bin/bench-sandbox-image build <linux/amd64|linux/arm64> [--version bench-daemon-vX.Y.Z] [--push]
+       bin/bench-sandbox-image publish <bench-daemon-vX.Y.Z>'
+repository=ghcr.io/good-ground-collective/dash-bench-sandbox
+dockerfile=apps/bench-sandbox/Dockerfile
+
+usage_error() {
+  echo "$usage" >&2
+  exit 2
+}
+
+is_release() {
+  [[ $1 =~ ^bench-daemon-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+}
+
+require() {
+  for name in "$@"; do
+    if [[ -z ${!name:-} ]]; then
+      echo "error: $name is not set" >&2
+      exit 2
+    fi
+  done
+}
+
+command=${1:-}
+platform=
+release=
+push=
+case $command in
+  build)
+    platform=${2:-}
+    [[ $platform == linux/amd64 || $platform == linux/arm64 ]] || usage_error
+    shift 2
+    while (($#)); do
+      if [[ $1 == --push ]]; then
+        push=1
+        shift
+      elif [[ $1 == --version ]] && is_release "${2:-}"; then
+        release=$2
+        shift 2
+      else
+        usage_error
+      fi
+    done
+    if [[ -n $push && -z $release ]]; then
+      echo "--push needs --version" >&2
+      usage_error
+    fi
+    require NODE_AUTH_TOKEN
+    [[ -z $push ]] || require GHCR_PUSH_USERNAME GHCR_PUSH_TOKEN
+    ;;
+  publish)
+    release=${2:-}
+    if (($# != 2)) || ! is_release "$release"; then
+      usage_error
+    fi
+    require GHCR_PUSH_USERNAME GHCR_PUSH_TOKEN
+    ;;
+  *) usage_error ;;
+esac
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+if [[ (-n $push || $command == publish) && -n $(git status --porcelain) ]]; then
+  echo "refusing to push from a dirty tree: the tag must name the commit it was built from" >&2
+  exit 1
+fi
+sha=$(git rev-parse HEAD)
+
+# Points DOCKER_CONFIG at a throwaway folder holding the push credential, so it never reaches a keychain or ~/.docker.
+log_in() {
+  local plugins=${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins auth
+  config=$(mktemp -d)
+  trap 'rm -rf "$config"' EXIT
+  [[ ! -d $plugins ]] || ln -s "$plugins" "$config/cli-plugins"
+  auth=$(printf '%s:%s' "$GHCR_PUSH_USERNAME" "$GHCR_PUSH_TOKEN" | base64 | tr -d '\n')
+  printf '{"auths":{"ghcr.io":{"auth":"%s"}}}' "$auth" >"$config/config.json"
+  export DOCKER_CONFIG=$config
+}
+
+if [[ $command == publish ]]; then
+  log_in
+  docker buildx imagetools create --tag "$repository:$release" --tag "$repository:$sha" \
+    "$repository:$sha-amd64" "$repository:$sha-arm64"
+  for tag in "$release" "$sha"; do
+    platforms=$(docker buildx imagetools inspect "$repository:$tag" \
+      --format '{{range .Manifest.Manifests}}{{.Platform.OS}}/{{.Platform.Architecture}}{{println}}{{end}}')
+    for expected in linux/amd64 linux/arm64; do
+      if ! grep -q -x "$expected" <<<"$platforms"; then
+        echo "error: $repository:$tag does not list $expected" >&2
+        exit 1
+      fi
+    done
+    echo "published $repository:$tag (linux/amd64, linux/arm64)"
+  done
+  exit 0
+fi
+
+image=$repository:$sha-${platform#linux/}
+base=$(sed -n 's/^ARG NODE_IMAGE=//p' "$dockerfile")
+
+cache=()
+[[ -z ${IMAGE_CACHE_FROM:-} ]] || cache+=(--cache-from "$IMAGE_CACHE_FROM")
+[[ -z ${IMAGE_CACHE_TO:-} ]] || cache+=(--cache-to "$IMAGE_CACHE_TO")
+
+# No provenance attestation, so that what is pushed is the one image that was tested and scanned.
+docker buildx build --platform "$platform" --load --provenance=false ${cache[@]+"${cache[@]}"} \
+  --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN \
+  --build-arg IMAGE_VERSION="${release:-dev}" --build-arg IMAGE_REVISION="$sha" \
+  --file "$dockerfile" --tag "$image" .
+
+bin/test-bench-sandbox-image "$image" "$platform"
+
+secrets=(NODE_AUTH_TOKEN)
+[[ -z $push ]] || secrets+=(GHCR_PUSH_TOKEN)
+bin/image-secret-scan --platform "$platform" "$image" "$base" "${secrets[@]}"
+
+if [[ -n $push ]]; then
+  log_in
+  docker push --quiet "$image"
+  echo "pushed $image"
+fi

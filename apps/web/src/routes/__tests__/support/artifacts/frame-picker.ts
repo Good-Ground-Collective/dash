@@ -1,4 +1,4 @@
-import type { ConsoleMessage, Page } from '@playwright/test';
+import { type ConsoleMessage, expect, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 const pickedMessageSchema = z.object({
@@ -22,8 +22,17 @@ export class FramePicker {
 
   constructor(private readonly page: Page) {}
 
-  /** Listens on the parent page and turns picker mode on in the frame titled `title`. */
+  /**
+   * Listens on the parent page and turns picker mode on in the frame titled `title`, once Dash has
+   * seen that frame load. Dash sends its own picker mode, off here, when the frame loads, which can
+   * be after the frame's content is already visible, so turning it on any earlier can be undone.
+   * Needs `watchLoads` on the page.
+   */
   async start(title: string): Promise<void> {
+    await expect(
+      this.page.locator(`iframe[title="${title}"]`),
+      `frame "${title}" has loaded`,
+    ).toHaveAttribute('data-frame-loaded', 'true');
     this.page.on('console', this.onConsole);
     await this.page.evaluate((frameTitle) => {
       addEventListener('message', (event) => {
@@ -54,4 +63,19 @@ export class FramePicker {
       });
     }
   };
+
+  /** Marks each frame `page` sees load from its next navigation on, for `start` to wait for. */
+  static async watchLoads(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+      document.addEventListener(
+        'load',
+        (event) => {
+          if (event.target instanceof HTMLIFrameElement) {
+            event.target.dataset['frameLoaded'] = 'true';
+          }
+        },
+        true,
+      );
+    });
+  }
 }

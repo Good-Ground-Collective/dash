@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "sandbox.service-reply",
+  "id": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f",
+  "emittedAt": "2026-12-26T09:30:00Z",
+  "payload": {
+    "requestId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "outcome": "refused",
+    "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "issues": [
+      {
+        "path": "service",
+        "message": "No service has this name."
+      }
+    ]
+  }
+}

@@ -200,7 +200,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
           eq(connectionTable.kind, 'owned'),
         ),
       )
-      .orderBy(asc(connectionTable.accountLogin));
+      .orderBy(asc(connectionTable.accountLogin), asc(connectionTable.id));
     const repositories = await ConnectionRows.repositoriesOf({
       orm: this.database.orm,
       connectionIds: rows.map((row) => row.id),

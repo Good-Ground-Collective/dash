@@ -51,6 +51,10 @@ export class BenchTaskPrompt implements TaskPrompt {
     ].join('\n');
   }
 
+  boxInstructions(): string {
+    return 'You are working in a container. You may install packages freely, and you can ask for extra services, such as a database, with the `add_service` tool.';
+  }
+
   continueMission(mission: StartMission): string {
     const target = `${mission.scope} ${mission.id}`;
     return `Continue the mission: read \`flight-rules mission status ${target}\`, run \`flight-rules mission start ${target} --resume\` if the lease lapsed, and carry on with the orchestrate skill.`;

@@ -175,6 +175,20 @@ export {
   missionWaveLimit,
 } from '#src/messages/mission/mission-vocabulary.js';
 export {
+  type SandboxServiceReply,
+  sandboxServiceReply,
+} from '#src/messages/sandbox/service-reply.js';
+export {
+  type SandboxServiceRequest,
+  sandboxServiceRequest,
+} from '#src/messages/sandbox/service-request.js';
+export {
+  knownSandboxServiceRefusals,
+  sandboxServiceIssuesMax,
+  sandboxServiceRefusalMax,
+  sandboxServiceRequestReasonMax,
+} from '#src/messages/sandbox/service-vocabulary.js';
+export {
   type TaskAssigned,
   type TaskResult,
   type TaskUpdate,
@@ -192,6 +206,7 @@ export {
   knownTaskOutcomes,
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,
+  knownTaskSandboxModes,
   knownTaskStates,
   knownTaskWorkTypes,
   taskAnswerMax,

@@ -1,10 +1,11 @@
 import type { ProviderId } from '@dash/integrations-core';
-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import type {
   DetailRecord,
+  ObjectiveMarkRecord,
   ObjectiveRecords,
   ObjectiveSyncTarget,
 } from '#src/objectives/contracts/objective-records.ts';
@@ -27,12 +28,12 @@ import type { Database } from '#src/platform/services/database/database.ts';
 /**
  * What `recordsFor` returns of an objective's records: everything but the descriptions and
  * Engineers, which `detailFor` reads one objective at a time, and the blocked-by edges, which the
- * dependency reader reads.
+ * dependency reader reads. `sandboxMarks` holds the objectives that are marked.
  */
 export type StoredObjectiveRecords = Omit<
   ObjectiveRecords,
   'details' | 'dependencies'
->;
+> & { sandboxMarks: readonly ObjectiveMarkRecord[] };
 
 /** The epics, initiatives and placements of one readable connection Dash has tried to read, with no tickets or activity. */
 export interface ConnectionPlacements {
@@ -178,6 +179,10 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
           placements: of(rows.placements).map(ObjectiveRecordRows.placement),
           tickets: of(rows.tickets).map(ObjectiveRecordRows.ticket),
           activity: of(rows.activity).map(ObjectiveRecordRows.activity),
+          sandboxMarks: of(rows.sandboxMarks).map(({ nodeId, sandbox }) => ({
+            nodeId,
+            sandbox,
+          })),
         },
       };
     });
@@ -289,7 +294,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
   private async rowsWithin(ids: readonly string[]) {
     const orm = this.database.orm;
     const within = [...ids];
-    const [placementRows, tickets, activity] = await Promise.all([
+    const [placementRows, tickets, activity, sandboxMarks] = await Promise.all([
       this.placementRowsWithin(within),
       orm
         .select()
@@ -303,7 +308,20 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         .select()
         .from(objectiveActivityTable)
         .where(inArray(objectiveActivityTable.connectionId, within)),
+      orm
+        .select({
+          connectionId: objectiveDetailTable.connectionId,
+          nodeId: objectiveDetailTable.nodeId,
+          sandbox: objectiveDetailTable.sandbox,
+        })
+        .from(objectiveDetailTable)
+        .where(
+          and(
+            inArray(objectiveDetailTable.connectionId, within),
+            isNotNull(objectiveDetailTable.sandbox),
+          ),
+        ),
     ]);
-    return { ...placementRows, tickets, activity };
+    return { ...placementRows, tickets, activity, sandboxMarks };
   }
 }

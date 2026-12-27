@@ -1,0 +1,12 @@
+{
+  "image": "node:24",
+  "services": {
+    "default": [
+      {
+        "name": "Redis",
+        "image": "redis:8",
+        "port": 6379
+      }
+    ]
+  }
+}

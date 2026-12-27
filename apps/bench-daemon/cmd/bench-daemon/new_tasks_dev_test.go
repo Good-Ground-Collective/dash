@@ -16,7 +16,7 @@ import (
 func TestNewTasksIsOffWithTheReasonWhenNoRunnerIsNamed(t *testing.T) {
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, t.TempDir())
+	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, nil, t.TempDir())
 
 	if supervisor != nil {
 		t.Errorf("newTasks() supervisor = %v, want nil", supervisor)
@@ -33,7 +33,7 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	}
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, t.TempDir())
+	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{}, harness.ClaudeSettings{Home: t.TempDir()}, noRuntime{}, t.TempDir())
 
 	if supervisor == nil || off != "" {
 		t.Fatalf("newTasks() = %v, %q, want a supervisor and no reason", supervisor, off)
@@ -43,6 +43,9 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	}
 	if supervisor.GitVersion == nil {
 		t.Error("newTasks() has no GitVersion check, so a bench with an old git would take tasks")
+	}
+	if supervisor.Sandbox != nil {
+		t.Error("newTasks() heeds the sandbox check, so a bench with no runtime would take no tasks")
 	}
 	if supervisor.Masker == nil {
 		t.Error("newTasks() has no Masker, so a run's credentials would be forwarded unmasked")

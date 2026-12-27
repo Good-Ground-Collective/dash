@@ -73,6 +73,11 @@ type TaskAssignedV1Payload struct {
 	// exited.
 	ResumeSessionID *string `json:"resumeSessionId,omitempty,omitzero"`
 
+	// Where the task runs. Open: `container` (its own container on the bench), `host`
+	// (the bench itself), or a newer value. Absent: `container`. A reader refuses a
+	// value it does not know and never treats it as `host`.
+	Sandbox *string `json:"sandbox,omitempty,omitzero"`
+
 	// How many of the bench slots the task takes. Absent: 1.
 	Slots *int `json:"slots,omitempty,omitzero"`
 
@@ -433,6 +438,12 @@ func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if plain.ResumeSessionID != nil && utf8.RuneCountInString(string(*plain.ResumeSessionID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "resumeSessionId", 256)
+	}
+	if plain.Sandbox != nil && utf8.RuneCountInString(string(*plain.Sandbox)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "sandbox", 1)
+	}
+	if plain.Sandbox != nil && utf8.RuneCountInString(string(*plain.Sandbox)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "sandbox", 64)
 	}
 	if plain.Slots != nil && 21 < *plain.Slots {
 		return fmt.Errorf("field %s: must be <= %v", "slots", 21)

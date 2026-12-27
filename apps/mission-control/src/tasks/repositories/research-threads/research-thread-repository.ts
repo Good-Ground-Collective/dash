@@ -95,7 +95,10 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
             : eq(researchThreadTable.status, props.status),
         ),
       )
-      .orderBy(desc(researchThreadTable.updatedAt));
+      .orderBy(
+        desc(researchThreadTable.updatedAt),
+        desc(researchThreadTable.id),
+      );
   }
 
   async listForObjective(props: {

@@ -171,7 +171,10 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
   }): Promise<ServicePrincipal[]> {
     const rows = await this.select()
       .where(eq(serviceProfileTable.workspaceId, props.workspaceId))
-      .orderBy(asc(serviceProfileTable.createdAt));
+      .orderBy(
+        asc(serviceProfileTable.createdAt),
+        asc(serviceProfileTable.principalId),
+      );
     return rows.map((row) => this.toServicePrincipal(row));
   }
 

@@ -63,6 +63,10 @@ type Supervisor struct {
 	// taking tasks. Nil means it is not looked at.
 	GitVersion ClaimBlocker
 
+	// Sandbox says whether the lack of a container runtime keeps the bench from
+	// taking tasks. Nil means it is not looked at.
+	Sandbox ClaimBlocker
+
 	// CredentialsRetry is the first wait before asking again for a run's
 	// credentials while Dash is out of reach, which doubles with each try. Zero
 	// means 4 seconds, with which the waits add up to a minute at most. Each try
@@ -166,6 +170,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		Plugins:          s.Plugins,
 		ClaudeSettings:   s.ClaudeSettings,
 		GitVersion:       s.GitVersion,
+		Sandbox:          s.Sandbox,
 		CredentialsRetry: s.CredentialsRetry,
 		Masker:           s.Masker,
 		Out:              s.Out,
@@ -310,8 +315,8 @@ func (s *Supervisor) noteRecovery(state *askState) {
 }
 
 // Reason is a sentence for the bench's owner saying why the bench takes no
-// tasks, because of its Claude settings, its git or else because of Dash, or
-// empty when nothing is wrong.
+// tasks, because of its Claude settings, its git, its container runtime or else
+// because of Dash, or empty when nothing is wrong.
 func (s *Supervisor) Reason(ctx context.Context) string {
 	if reason, blocked := s.claimBlocker(ctx); blocked {
 		return reason
@@ -325,10 +330,10 @@ func (s *Supervisor) Reason(ctx context.Context) string {
 // and claims the offers while slots are free, starting a runner for each task it
 // claims. It asks even when no slot is free, since a closed chat's folder is
 // released whether or not the bench has room, and Dash offers no task to a bench
-// that has none. It claims nothing while the bench's Claude settings or git keep
-// it from taking tasks. A task offered again while an earlier life of it is
-// still running here is left for a later poll, so that the two never share its
-// folder or ledger entry.
+// that has none. It claims nothing while the bench's Claude settings, git or
+// container runtime keep it from taking tasks. A task offered again while an
+// earlier life of it is still running here is left for a later poll, so that
+// the two never share its folder or ledger entry.
 func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	s.checkBlockers(ctx)
 	offers, err := s.Link.FetchTasks(ctx)
@@ -377,7 +382,7 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 // claimBlocker answers the first thing about the bench that keeps it from
 // taking tasks.
 func (s *Supervisor) claimBlocker(ctx context.Context) (reason string, blocked bool) {
-	for _, blocker := range []ClaimBlocker{s.ClaudeSettings, s.GitVersion} {
+	for _, blocker := range []ClaimBlocker{s.ClaudeSettings, s.GitVersion, s.Sandbox} {
 		if blocker == nil {
 			continue
 		}

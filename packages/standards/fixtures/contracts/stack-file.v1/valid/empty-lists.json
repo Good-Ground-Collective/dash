@@ -1,0 +1,7 @@
+{
+  "image": "node:24",
+  "services": {
+    "default": [],
+    "optional": []
+  }
+}
