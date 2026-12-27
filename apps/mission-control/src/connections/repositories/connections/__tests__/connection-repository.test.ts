@@ -196,6 +196,46 @@ describe('InMemoryConnectionRepository', () => {
   }));
 });
 
+describe.skipIf(databaseUrl === null)(
+  'DrizzleConnectionRepository connection order',
+  () => {
+    it('lists connections of one account recorded at the same time by id', async () => {
+      const { orm } = GithubRecordsDatabase.required(store).database;
+      const ids = [
+        '00000000-0000-4000-8000-000000000027',
+        '00000000-0000-4000-8000-000000000020',
+      ];
+      await orm
+        .insert(workspaceTable)
+        .values({ id: otherWorkspaceId, name: 'Other' })
+        .onConflictDoNothing();
+      await orm.insert(connectionTable).values(
+        ids.map((id) => ({
+          id,
+          workspaceId: otherWorkspaceId,
+          provider: 'github',
+          kind: 'owned' as const,
+          installationId: id,
+          accountExternalId: id,
+          accountLogin: 'tied-org',
+          accountKind: 'organization' as const,
+          accountUrl: 'https://github.com/tied-org',
+          settingsUrl: 'https://github.com/tied-org/settings',
+          repositorySelection: 'all' as const,
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+        })),
+      );
+
+      const listed = await Stored.repository().listOwned({
+        provider: 'github',
+        workspaceId: otherWorkspaceId,
+      });
+
+      expect(listed.map(({ id }) => id)).toEqual(ids.toReversed());
+    });
+  },
+);
+
 describe.skipIf(databaseUrl === null)('DrizzleConnectionRepository', () => {
   beforeEach(async () => {
     await GithubRecordsDatabase.required(store)

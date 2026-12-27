@@ -1,6 +1,6 @@
 {
-  "id": "2e87784f-7215-4f9e-9949-34a317f6eace",
-  "prevId": "6322e514-2314-4cab-b006-51715c89c323",
+  "id": "24900e2e-bde1-4b57-bdde-668f2d6dd8e3",
+  "prevId": "67d6d1cc-9bfc-443d-8e4f-d9b483595ad4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9649,6 +9649,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sandbox": {
+          "name": "sandbox",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "synced_at": {
           "name": "synced_at",
           "type": "timestamp with time zone",
@@ -9683,7 +9689,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "objective_detail_sandbox_check": {
+          "name": "objective_detail_sandbox_check",
+          "value": "\"objective_detail\".\"sandbox\" in ('host', 'container')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.objective_epic": {
@@ -10197,6 +10208,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "sandbox": {
+          "name": "sandbox",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -10226,7 +10243,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "objective_ticket_sandbox_check": {
+          "name": "objective_ticket_sandbox_check",
+          "value": "\"objective_ticket\".\"sandbox\" in ('host', 'container')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.user_objectives_setting": {

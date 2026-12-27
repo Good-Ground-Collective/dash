@@ -185,6 +185,13 @@
           "minLength": 1,
           "type": "string"
         },
+        "sandbox": {
+          "description": "Where the task runs. Open: `container` (its own container on the bench), `host` (the bench itself), or a newer value. Absent: `container`. A reader refuses a value it does not know and never treats it as `host`.",
+          "examples": ["container", "host"],
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
         "slots": {
           "description": "How many of the bench slots the task takes. Absent: 1.",
           "maximum": 21,
@@ -228,7 +235,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.4"],
+      "examples": ["1.5"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

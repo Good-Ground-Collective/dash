@@ -20,6 +20,8 @@ import {
   missionProblem,
 } from '#src/messages/mission/mission-notes.js';
 import { missionStatus } from '#src/messages/mission/mission-status.js';
+import { sandboxServiceReply } from '#src/messages/sandbox/service-reply.js';
+import { sandboxServiceRequest } from '#src/messages/sandbox/service-request.js';
 import {
   taskAssigned,
   taskResult,
@@ -51,6 +53,8 @@ export const messageRegistry = [
   benchConfig,
   benchCommand,
   benchCommandResult,
+  sandboxServiceRequest,
+  sandboxServiceReply,
 ] as const;
 
 export type RegisteredMessage = (typeof messageRegistry)[number];

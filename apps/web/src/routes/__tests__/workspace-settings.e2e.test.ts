@@ -80,6 +80,7 @@ test('deleting the only workspace leaves New workspace in the menu', async ({
   await pages.confirm('Delete');
 
   await expect(page).toHaveURL('/');
+  await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
   await page.getByRole('menuitem', { name: 'New workspace' }).click();
   await expect(page).toHaveURL(created);

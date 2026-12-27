@@ -1,3 +1,4 @@
+import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -56,7 +57,7 @@ describe('TaskAssignment limits', () => {
 });
 
 describe('TaskAssignment agent', () => {
-  it('names the agent in a 1.4 message, and no agent for its owner’s own task', async () => {
+  it('names the agent in the message, and no agent for its owner’s own task', async () => {
     const agentId = services.agents.add({});
     services.capableBenches.allowAgents(bench);
     await services.world.claudeTokens.lend({ agentId });
@@ -78,7 +79,7 @@ describe('TaskAssignment agent', () => {
       taskId: task.id,
     });
 
-    expect(agentMessage.schemaVersion).toBe('1.4');
+    expect(agentMessage.schemaVersion).toBe(taskAssigned.version);
     expect(agentMessage.payload.agentId).toBe(agentId);
     expect(ownMessage.payload.agentId).toBeUndefined();
     expect(agentMessage.payload.work).toBe('agent');
@@ -87,7 +88,7 @@ describe('TaskAssignment agent', () => {
 });
 
 describe('TaskAssignment mission', () => {
-  it('names the mission and its slots in a 1.4 message', async () => {
+  it('names the mission and its slots in the message', async () => {
     services.capableBenches.allowChat(bench);
     const chat = await TaskQueueing.queue(services.world, {
       kind: 'chat',
@@ -120,7 +121,7 @@ describe('TaskAssignment mission', () => {
       taskId: plain.id,
     });
 
-    expect(message.schemaVersion).toBe('1.4');
+    expect(message.schemaVersion).toBe(taskAssigned.version);
     expect(message.payload.mission).toEqual({
       scope: 'epic',
       id: '1197',

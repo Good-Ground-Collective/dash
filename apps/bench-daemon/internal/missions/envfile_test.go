@@ -103,7 +103,8 @@ func TestEnvFilePathFindsFlightRulesAndExpandsThePathVariable(t *testing.T) {
 	for name, form := range map[string]string{"without braces": "$PATH", "with braces": "${PATH}"} {
 		t.Run(name, func(t *testing.T) {
 			b := newBench(t)
-			b.installFlightRules("echo \"$PATH\" > " + filepath.Join(b.programs, "path.seen") + "\ncat " + filepath.Join(b.programs, "status.json"))
+			seenFile := filepath.Join(b.programs, "path.seen")
+			b.installFlightRules("echo \"$PATH\" > " + seenFile + ".part\nmv " + seenFile + ".part " + seenFile + "\ncat " + filepath.Join(b.programs, "status.json"))
 			if err := os.WriteFile(filepath.Join(b.programs, "status.json"), []byte(epicStatus(t, "")), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +122,7 @@ func TestEnvFilePathFindsFlightRulesAndExpandsThePathVariable(t *testing.T) {
 			b.writeEnv("PATH="+b.programs+":"+form+"\n", 0o600)
 			waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) >= 1 })
 
-			seen, err := os.ReadFile(filepath.Join(b.programs, "path.seen"))
+			seen, err := os.ReadFile(seenFile)
 			if err != nil {
 				t.Fatal(err)
 			}

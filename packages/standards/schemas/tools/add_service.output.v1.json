@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "host": {
+      "description": "Set when `status` is `started`: the host name to reach the service at.",
+      "maxLength": 253,
+      "minLength": 1,
+      "type": "string"
+    },
+    "issues": {
+      "description": "Set when `status` is `refused`: the problems found.",
+      "items": {
+        "properties": {
+          "message": {
+            "description": "What is wrong there.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "path": {
+            "description": "Where the problem is; empty when it is the request as a whole.",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": ["path", "message"],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "port": {
+      "description": "Set when `status` is `started`: the port the service listens on.",
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "reason": {
+      "description": "Set when `status` is `refused`: why. Open: a known value such as `unknown-service` or `not-a-task`, or a newer one.",
+      "examples": [
+        "unknown-service",
+        "already-running",
+        "start-failed",
+        "not-boxed",
+        "not-a-task"
+      ],
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+    },
+    "status": {
+      "description": "`started` when the service runs, with `host` and `port`. `refused` with the `reason`. `queued` when the daemon has not answered yet.",
+      "enum": ["started", "refused", "queued"],
+      "type": "string"
+    }
+  },
+  "required": ["status"],
+  "type": "object"
+}

@@ -5,20 +5,32 @@ import type { TrackerMappingRepository } from '#src/objectives/repositories/trac
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const severity = { id: 'customfield_1', name: 'Severity' };
+const jiraSpace = {
+  provider: 'jira',
+  scopeKey: 'jira:acme.atlassian.net/DL',
+} as const;
+const githubOrganization = {
+  provider: 'github',
+  scopeKey: 'github:acme',
+} as const;
 
 /** What every `TrackerMappingRepository` does with priority and due date. */
 export class TrackerFieldCases {
   static define(repository: () => TrackerMappingRepository): void {
     TrackerFieldCases.fields(repository);
+    TrackerFieldCases.reset(repository);
     TrackerFieldCases.rows(repository);
     TrackerFieldCases.seen(repository);
+    TrackerFieldCases.removal(repository);
   }
 
-  private static async jiraMapping(mappings: TrackerMappingRepository) {
+  private static async mappingOf(
+    mappings: TrackerMappingRepository,
+    scope: typeof jiraSpace | typeof githubOrganization,
+  ) {
     const { id } = await mappings.findOrCreate({
       workspaceId: foundingWorkspaceId,
-      provider: 'jira',
-      scopeKey: 'jira:acme.atlassian.net/DL',
+      ...scope,
     });
     const read = async () => {
       const [mapping] = await mappings.fieldMappings({
@@ -42,7 +54,10 @@ export class TrackerFieldCases {
     describe('choosing the priority and due date fields', () => {
       it('holds each chosen field with its name, and none once cleared', async () => {
         const mappings = repository();
-        const { id, read } = await TrackerFieldCases.jiraMapping(mappings);
+        const { id, read } = await TrackerFieldCases.mappingOf(
+          mappings,
+          jiraSpace,
+        );
 
         await mappings.setPriorityField({ mappingId: id, field: severity });
         await mappings.setDueDateField({ mappingId: id, field: severity });
@@ -57,7 +72,10 @@ export class TrackerFieldCases {
 
       it('keeps the rows when the field read stays the same, and empties them when it changes', async () => {
         const mappings = repository();
-        const { id, read, see } = await TrackerFieldCases.jiraMapping(mappings);
+        const { id, read, see } = await TrackerFieldCases.mappingOf(
+          mappings,
+          jiraSpace,
+        );
         await see('High');
 
         await mappings.setPriorityField({
@@ -77,11 +95,46 @@ export class TrackerFieldCases {
     });
   }
 
+  private static reset(repository: () => TrackerMappingRepository): void {
+    describe('resetting the priority field', () => {
+      it('no longer applies a chosen field’s rows once the choice is reset', async () => {
+        const mappings = repository();
+        const { id, read, see } = await TrackerFieldCases.mappingOf(
+          mappings,
+          jiraSpace,
+        );
+        await mappings.setPriorityField({ mappingId: id, field: severity });
+        await mappings.setPriority({
+          mappingId: id,
+          priority: 'P3',
+          values: ['High', 'Sev 1'],
+        });
+        await see('High', 'Sev 1');
+
+        await mappings.setPriorityField({ mappingId: id, field: null });
+
+        expect(await read()).toMatchObject({
+          priorityField: null,
+          priorities: [],
+          seenPriorities: [],
+        });
+
+        await see('High', 'Sev 1');
+        expect((await read())?.priorities).toEqual([
+          { value: 'High', priority: 'P1' },
+        ]);
+      });
+    });
+  }
+
   private static rows(repository: () => TrackerMappingRepository): void {
     describe('setting a priority row', () => {
       it('replaces the row’s values and refuses one another row holds', async () => {
         const mappings = repository();
-        const { id, read } = await TrackerFieldCases.jiraMapping(mappings);
+        const { id, read } = await TrackerFieldCases.mappingOf(
+          mappings,
+          jiraSpace,
+        );
         const row = { mappingId: id };
         await mappings.setPriority({
           ...row,
@@ -119,7 +172,10 @@ export class TrackerFieldCases {
     describe('meeting priority values', () => {
       it('places a value in its default row only the first time it is met', async () => {
         const mappings = repository();
-        const { id, read, see } = await TrackerFieldCases.jiraMapping(mappings);
+        const { id, read, see } = await TrackerFieldCases.mappingOf(
+          mappings,
+          jiraSpace,
+        );
 
         await see('High', 'Someday', 'P2 soon');
         await mappings.setPriority({
@@ -132,6 +188,54 @@ export class TrackerFieldCases {
         expect(await read()).toMatchObject({
           priorities: [{ value: 'P2 soon', priority: 'P2' }],
           seenPriorities: ['High', 'P2 soon', 'Someday'],
+        });
+      });
+    });
+  }
+
+  private static removal(repository: () => TrackerMappingRepository): void {
+    describe('clearing the priority field of a mapping with P rows', () => {
+      it('leaves a GitHub organization no rows and no seen values', async () => {
+        const mappings = repository();
+        const { id, read, see } = await TrackerFieldCases.mappingOf(
+          mappings,
+          githubOrganization,
+        );
+        await mappings.setPriorityField({ mappingId: id, field: severity });
+        await mappings.setPriority({
+          mappingId: id,
+          priority: 'P1',
+          values: ['Sev 0'],
+        });
+        await see('High');
+
+        await mappings.setPriorityField({ mappingId: id, field: null });
+
+        expect(await read()).toMatchObject({
+          priorityField: null,
+          priorities: [],
+          seenPriorities: [],
+        });
+      });
+
+      it('keeps the rows of a Jira space that chose the system Priority', async () => {
+        const mappings = repository();
+        const { id, read, see } = await TrackerFieldCases.mappingOf(
+          mappings,
+          jiraSpace,
+        );
+        await mappings.setPriorityField({
+          mappingId: id,
+          field: { id: 'priority', name: 'Priority' },
+        });
+        await see('High');
+
+        await mappings.setPriorityField({ mappingId: id, field: null });
+
+        expect(await read()).toMatchObject({
+          priorityField: null,
+          priorities: [{ value: 'High', priority: 'P1' }],
+          seenPriorities: ['High'],
         });
       });
     });

@@ -133,6 +133,7 @@ query DashTicketDetails($ids: [ID!]!) {
   nodes(ids: $ids) {
     ... on Issue {
       id
+      body
       labels(first: 20) { nodes { name } }
       assignees(first: 10) { nodes { login } }
       projectItems(first: 10) {
@@ -153,6 +154,7 @@ query DashMappedTicketDetails($ids: [ID!]!, ${mappedFieldVariables}) {
   nodes(ids: $ids) {
     ... on Issue {
       id
+      body
       labels(first: 20) { nodes { name } }
       assignees(first: 10) { nodes { login } }
       projectItems(first: 10) {
@@ -206,8 +208,9 @@ query DashProjectFields($projectId: ID!) {
 /**
  * The GraphQL documents the task tracker and the field reader send: the Projects followed, by node
  * id (`projectsById`), then each Project's `epic`-labelled issues with their Priority and Target
- * date fields and their sub-issues in order, then the labels, assignees, latest comment, closing
- * pull requests and blocking issues of the sub-issues actually found. GitHub prices a nested
+ * date fields and their sub-issues in order, then the body, labels, assignees, latest comment,
+ * closing pull requests and blocking issues of the sub-issues actually found. Bodies are asked for
+ * only there, by id, so one answer holds at most `ticketDetailsBatchSize` of them. GitHub prices a nested
  * connection by how many parents could fill it, so those are asked for once per ticket found,
  * `ticketDetailsBatchSize` at a time (`ticketDetails`), instead of under every possible sub-issue
  * of every epic page. When the Project's owner has mapped fields, the details also select the

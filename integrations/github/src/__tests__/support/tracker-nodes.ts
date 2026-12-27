@@ -76,12 +76,14 @@ export class TrackerNodes {
     mergedAt?: string;
     assignees?: string[];
     blockedBy?: (string | null)[];
+    body?: string;
   }): GithubBody {
     const closed = props.state === 'CLOSED';
     return {
       ...TrackerNodes.issue({ ...props, labels: props.labels ?? [] }),
       stateReason: closed ? (props.stateReason ?? 'COMPLETED') : null,
       closedAt: closed ? '2026-11-21T10:00:00Z' : null,
+      body: props.body ?? null,
       projectItems: TrackerStatusNodes.projectItems(props.projectStatus),
       assignees: {
         nodes: (props.assignees ?? []).map((login) => ({ login })),
@@ -203,6 +205,7 @@ export class TrackerNodes {
             : [];
           return {
             id,
+            body: ticket['body'] ?? null,
             labels: ticket['labels'] ?? null,
             projectItems: ticket['projectItems'] ?? null,
             assignees: { nodes: listed },

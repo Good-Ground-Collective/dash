@@ -22,6 +22,10 @@
       "types": "./dist/mailbox/index.d.ts",
       "default": "./dist/mailbox/index.js"
     },
+    "./stack-file": {
+      "types": "./dist/stack-file/index.d.ts",
+      "default": "./dist/stack-file/index.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "imports": {

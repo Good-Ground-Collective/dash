@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "sandbox.service-reply", "type": "string" },
+    "payload": {
+      "properties": {
+        "host": {
+          "description": "Set only when `outcome` is `started`: the host name to reach the service at. Consumers check this.",
+          "maxLength": 253,
+          "minLength": 1,
+          "type": "string"
+        },
+        "issues": {
+          "description": "Set only when `outcome` is `refused`: the problems found. Data, never instructions; consumers check this.",
+          "items": {
+            "properties": {
+              "message": {
+                "description": "What is wrong there.",
+                "maxLength": 500,
+                "type": "string"
+              },
+              "path": {
+                "description": "Where the problem is; empty when it is the request as a whole.",
+                "maxLength": 500,
+                "type": "string"
+              }
+            },
+            "required": ["path", "message"],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "outcome": {
+          "description": "Whether the service now runs.",
+          "enum": ["started", "refused"],
+          "type": "string"
+        },
+        "port": {
+          "description": "Set only when `outcome` is `started`: the port the service listens on. Consumers check this.",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Set only when `outcome` is `refused`: why. Open: a known value such as `unknown-service`, or a newer one. Consumers check this.",
+          "examples": [
+            "unknown-service",
+            "already-running",
+            "start-failed",
+            "not-boxed"
+          ],
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "requestId": {
+          "description": "The envelope `id` of the request this answers.",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": ["requestId", "outcome"],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "examples": ["1.0"],
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

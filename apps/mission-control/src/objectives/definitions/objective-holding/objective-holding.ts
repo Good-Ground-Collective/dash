@@ -23,7 +23,7 @@ export class ObjectiveHolding {
     }
 
     const { connection, level, record } = chosen;
-    const { placements, tickets } = connection.records;
+    const { placements, tickets, sandboxMarks } = connection.records;
     const epicIds = new Set(
       level === 'epic'
         ? [id]
@@ -37,6 +37,8 @@ export class ObjectiveHolding {
       provider: connection.provider,
       level,
       url: record.url,
+      sandbox:
+        sandboxMarks.find(({ nodeId }) => nodeId === id)?.sandbox ?? null,
       tickets: tickets.filter(({ epicNodeId }) => epicIds.has(epicNodeId)),
       connectionTickets: tickets,
     };

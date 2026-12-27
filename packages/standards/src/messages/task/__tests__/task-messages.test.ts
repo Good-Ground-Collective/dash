@@ -13,6 +13,7 @@ import {
   knownTaskKinds,
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,
+  knownTaskSandboxModes,
   knownTaskStates,
   taskAnswerMax,
   taskEarlierMax,
@@ -282,4 +283,23 @@ describe('task.result failure rule', () => {
       expect(validateResult(message)).toBe(true);
     },
   );
+});
+
+describe('task.assigned sandbox', () => {
+  it('parses a 1.4 message without the field, and leaves it absent', () => {
+    const message = { ...TaskMessages.assigned({}), schemaVersion: '1.4' };
+
+    expect(validateAssigned(message)).toBe(true);
+    expect(taskAssigned.schema.parse(message).payload).not.toHaveProperty(
+      'sandbox',
+    );
+  });
+
+  it('knows the container and host modes, and reads a newer one as it is', () => {
+    expect(knownTaskSandboxModes).toEqual(['container', 'host']);
+    expect(
+      taskAssigned.schema.parse(TaskMessages.assigned({ sandbox: 'vm' }))
+        .payload.sandbox,
+    ).toBe('vm');
+  });
 });

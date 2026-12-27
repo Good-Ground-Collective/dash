@@ -19,7 +19,10 @@ var errOutboxFull = errors.New("queue a line for the runner: too many bytes wait
 // their total size and not by their number, so a stream of small lines is never
 // refused while one large line waits.
 type outbox struct {
-	mu     sync.Mutex
+	mu sync.Mutex
+	// start is the runner's start line while it waits, which is written before
+	// any other.
+	start  []byte
 	lines  [][]byte
 	queued int
 	wake   chan struct{}
@@ -46,8 +49,19 @@ func (o *outbox) push(line []byte) error {
 	return nil
 }
 
+// pushStart queues the start line whatever its size. A runner takes no other
+// line before it.
+func (o *outbox) pushStart(line []byte) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.start = line
+	o.queued += len(line)
+	o.notify()
+}
+
 // pushFirst queues the line ahead of the lines waiting and whatever their size,
-// for a line that must reach the runner whatever is queued, as a cancel must.
+// behind only a start line not yet written, for a line that must reach the runner
+// whatever is queued, as a cancel must.
 func (o *outbox) pushFirst(line []byte) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -63,15 +77,13 @@ func (o *outbox) notify() {
 	}
 }
 
-// next answers the oldest line waiting, waiting for one until stop closes, when
-// it answers false.
+// next answers the start line or else the line at the front, waiting for one
+// until stop closes, when it answers false.
 func (o *outbox) next(stop <-chan struct{}) ([]byte, bool) {
 	for {
 		o.mu.Lock()
-		if len(o.lines) > 0 {
-			line := o.lines[0]
-			o.lines[0] = nil
-			o.lines = o.lines[1:]
+		if o.start != nil || len(o.lines) > 0 {
+			line := o.take()
 			o.queued -= len(line)
 			o.mu.Unlock()
 			return line, true
@@ -84,4 +96,17 @@ func (o *outbox) next(stop <-chan struct{}) ([]byte, bool) {
 			return nil, false
 		}
 	}
+}
+
+// take removes the line to write next. The caller holds mu and has seen that one
+// waits.
+func (o *outbox) take() []byte {
+	if line := o.start; line != nil {
+		o.start = nil
+		return line
+	}
+	line := o.lines[0]
+	o.lines[0] = nil
+	o.lines = o.lines[1:]
+	return line
 }

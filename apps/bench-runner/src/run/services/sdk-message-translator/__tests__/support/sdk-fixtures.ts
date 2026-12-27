@@ -5,6 +5,7 @@ export class SdkFixtures {
   init(props: {
     sessionId?: string;
     model?: string;
+    permissionMode?: string;
     pluginErrors?: { plugin: string; type: string; message: string }[];
   }): SDKMessage {
     const message = {
@@ -13,6 +14,7 @@ export class SdkFixtures {
       session_id: props.sessionId ?? 'session-1',
       model: props.model ?? 'claude-test',
       plugin_errors: props.pluginErrors,
+      permissionMode: props.permissionMode ?? 'default',
     };
     // SAFETY: a fixture carrying only the fields the runner reads
     return message as SDKMessage;

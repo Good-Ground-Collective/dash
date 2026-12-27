@@ -43,6 +43,10 @@ const pathCasesSchema = z.object({
       artifactsDirectory: z.string(),
       artifactFile: z.string(),
       sessionDescriptorFile: z.string(),
+      requestId: z.string(),
+      servicesDirectory: z.string(),
+      serviceRequestFile: z.string(),
+      serviceReplyFile: z.string(),
     }),
   ),
   readers: z.array(
@@ -55,6 +59,7 @@ const pathCasesSchema = z.object({
     }),
   ),
   invalidReaders: z.array(z.string()),
+  invalidRequestIds: z.array(z.string()).nonempty(),
 });
 
 const cases = pathCasesSchema.parse(
@@ -101,6 +106,13 @@ describe('SessionMailbox', () => {
     expect(mailbox.artifactsDirectory).toBe(expected.artifactsDirectory);
     expect(mailbox.artifactFile(expected.sha256)).toBe(expected.artifactFile);
     expect(mailbox.sessionDescriptorFile).toBe(expected.sessionDescriptorFile);
+    expect(mailbox.servicesDirectory).toBe(expected.servicesDirectory);
+    expect(mailbox.serviceRequestFile(expected.requestId)).toBe(
+      expected.serviceRequestFile,
+    );
+    expect(mailbox.serviceReplyFile(expected.requestId)).toBe(
+      expected.serviceReplyFile,
+    );
   });
 });
 
@@ -132,6 +144,20 @@ describe('SessionMailbox refusals', () => {
       MailboxPathError,
     );
   });
+
+  it.each(cases.invalidRequestIds)(
+    'refuses the service request id %j',
+    (requestId) => {
+      const mailbox = new SessionMailbox({ root: '/state', sessionId: 's' });
+
+      expect(() => mailbox.serviceRequestFile(requestId)).toThrow(
+        MailboxPathError,
+      );
+      expect(() => mailbox.serviceReplyFile(requestId)).toThrow(
+        MailboxPathError,
+      );
+    },
+  );
 
   it('refuses an empty session ID, which would be the root itself', () => {
     expect(() => new SessionMailbox({ root: '/state', sessionId: '' })).toThrow(
