@@ -32,10 +32,19 @@ func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ti
 		case event, open := <-lines:
 			if !open {
 				lines = nil
+				if t.restriction.pending() {
+					t.refuseRestriction(runner)
+				}
 				continue
 			}
 			t.noteOutput(limit, event.line)
+			if t.restriction.pending() {
+				t.checkRestriction(runner, event)
+				continue
+			}
 			t.handle(ctx, runner, event)
+		case <-t.restriction.overdue():
+			t.refuseRestriction(runner)
 		case <-renewal.C:
 			t.renew(ctx, runner)
 		case <-limit.C:

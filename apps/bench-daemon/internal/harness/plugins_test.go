@@ -184,7 +184,85 @@ func TestPluginListerAnswersTheEnabledPluginsOfAFolder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enabled() failed: %v", err)
 	}
-	if diff := cmp.Diff([]string{"a@market", "b@market"}, got); diff != "" {
+	want := []harness.EnabledPlugin{{ID: "a@market"}, {ID: "b@market"}}
+	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Enabled() (-want +got):\n%s", diff)
+	}
+}
+
+// enabledFrom is what a lister answers for a claude that prints the listing.
+func enabledFrom(t *testing.T, listing string) []harness.EnabledPlugin {
+	t.Helper()
+
+	work := t.TempDir()
+	if err := os.WriteFile(filepath.Join(work, "listing.json"), []byte(listing), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	writeProgram(t, dir, "claude", "/bin/cat listing.json")
+
+	got, err := harness.PluginLister{DataDir: "/data/heartbeats"}.Enabled(t.Context(), filepath.Join(dir, "claude"), work, nil)
+	if err != nil {
+		t.Fatalf("Enabled() failed: %v", err)
+	}
+	return got
+}
+
+func TestPluginListerAnswersTheHeartbeatsServersReadyToStart(t *testing.T) {
+	const declared = `"mcpServers":{"dash":{"command":"${CLAUDE_PLUGIN_ROOT}/scripts/dash-mcp.sh",
+	  "args":["--data","${CLAUDE_PLUGIN_DATA}"],"env":{"CONFIG":"${CLAUDE_PLUGIN_ROOT}/config.json"},"alwaysLoad":true}}`
+
+	cases := []struct {
+		name string
+		at   string
+		root string
+	}{
+		{"from where it is installed", `"installPath":"/cache/dash-heartbeats/1.0.0"`, "/cache/dash-heartbeats/1.0.0"},
+		{"from the folder of its marketplace", `"installPath":"/cache/dash-heartbeats/1.0.0","readFromFolder":"/market/dash-heartbeats"`, "/market/dash-heartbeats"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := enabledFrom(t, `[
+			  {"id":"other@dash","version":"1.0.0","enabled":true,"installPath":"/cache/other","mcpServers":{"web":{"type":"http","url":"https://example.invalid","args":"odd"}}},
+			  {"id":"dash-heartbeats@dash","version":"1.0.0","enabled":true,`+tc.at+`,`+declared+`}
+			]`)
+
+			want := []harness.EnabledPlugin{{
+				ID: "dash-heartbeats@dash",
+				MCPServers: map[string]harness.MCPServer{"dash": {
+					Command: tc.root + "/scripts/dash-mcp.sh",
+					Args:    []string{"--data", "/data/heartbeats"},
+					Env: map[string]string{
+						"CONFIG":             tc.root + "/config.json",
+						"CLAUDE_PLUGIN_ROOT": tc.root,
+						"CLAUDE_PLUGIN_DATA": "/data/heartbeats",
+					},
+					AlwaysLoad: true,
+				}},
+			}, {ID: "other@dash"}}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("Enabled() (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestPluginListerSaysWhenAHeartbeatsServerCannotBeStarted(t *testing.T) {
+	cases := []struct {
+		name   string
+		listed string
+	}{
+		{"no command", `"installPath":"/cache/hb","mcpServers":{"dash":{"type":"http","url":"https://example.invalid"}}`},
+		{"no folder", `"mcpServers":{"dash":{"command":"dash-mcp"}}`},
+		{"not a set of servers", `"installPath":"/cache/hb","mcpServers":["dash"]`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := enabledFrom(t, `[{"id":"dash-heartbeats@dash","enabled":true,`+tc.listed+`}]`)
+
+			if len(got) != 1 || got[0].MCPServersErr == nil || got[0].MCPServers != nil {
+				t.Errorf("Enabled() = %+v, want the plugin with why its servers cannot start", got)
+			}
+		})
 	}
 }

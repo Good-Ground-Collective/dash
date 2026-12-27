@@ -13,6 +13,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 )
@@ -43,7 +44,7 @@ func (e mailboxEnvironment) Environment(context.Context) (tasks.Environment, err
 
 type noPlugins struct{}
 
-func (noPlugins) Enabled(context.Context, string, string, []string) ([]string, error) {
+func (noPlugins) Enabled(context.Context, string, string, []string) ([]harness.EnabledPlugin, error) {
 	return nil, nil
 }
 

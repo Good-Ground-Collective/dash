@@ -35,13 +35,14 @@ export interface MappingApplier {
   }): Promise<ObjectiveRecords>;
   /**
    * Moves every stored row of the scope, on any of the workspace's connections, to the stage
-   * the mapping now says. Call it in the transaction that changes the mapping.
+   * the mapping now says. Call it in the transaction that changes the mapping. Answers the
+   * connections that hold a row of the scope.
    */
   restage(props: {
     workspaceId: string;
     scopeKey: string;
     transaction: Transaction;
-  }): Promise<void>;
+  }): Promise<string[]>;
 }
 
 const trackedMappingApplierPropsSchema = z.object({
@@ -90,11 +91,11 @@ export class TrackedMappingApplier implements MappingApplier {
     workspaceId: string;
     scopeKey: string;
     transaction: Transaction;
-  }): Promise<void> {
+  }): Promise<string[]> {
     const { workspaceId, transaction } = props;
     const scope = TrackerScopes.parse(props.scopeKey);
     if (scope === null) {
-      return;
+      return [];
     }
     await this.rows.holdReads({ workspaceId, transaction });
 
@@ -120,6 +121,7 @@ export class TrackedMappingApplier implements MappingApplier {
         transaction,
       });
     }
+    return [...new Set(rows.map(({ connectionId }) => connectionId))];
   }
 
   /**

@@ -10,7 +10,8 @@ import (
 
 const protocolVersion = 1
 
-// startLine is the first line the daemon writes to a runner, in protocol version 1.
+// startLine is the first line the daemon writes to a runner, in protocol
+// version 1, or 2 when it has a restriction.
 type startLine struct {
 	Type                string        `json:"type"`
 	Protocol            int           `json:"protocol"`
@@ -36,6 +37,9 @@ type startLine struct {
 
 	// Agent is absent for a personal run.
 	Agent *startAgent `json:"agent,omitempty"`
+
+	// Restriction is for a personal run its starter did not pair the bench for.
+	Restriction *startRestriction `json:"restriction,omitempty"`
 }
 
 // startMission is the mission the runner keeps going, by the scope and id
@@ -246,6 +250,8 @@ func decodeLine(raw []byte) (any, error) {
 	switch head.Type {
 	case "ready":
 		return decodeAs[readyLine](raw)
+	case "restriction.applied":
+		return decodeAs[restrictionAppliedLine](raw)
 	case "session":
 		return decodeAs[sessionLine](raw)
 	case "rate_limit":

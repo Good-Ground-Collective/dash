@@ -50,6 +50,10 @@ import {
 import { ObjectiveAttentionRoutes } from '#src/objectives/exposures/objective-attention-routes/objective-attention-routes.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
+import {
+  TrackerMappingRoutes,
+  type TrackerMappingStores,
+} from '#src/objectives/exposures/tracker-mapping-routes/tracker-mapping-routes.ts';
 import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
 import { ObjectivesSettingsRoutes } from '#src/objectives/exposures/objectives-settings-routes/objectives-settings-routes.ts';
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
@@ -126,6 +130,7 @@ const objectivesModulePropsSchema = z.object({
   mappedRows: z
     .custom<TrackerMappedRowRepository>()
     .describe('The stored rows a mapping change restages.'),
+  mappingStores: z.custom<TrackerMappingStores>(),
   tracking: z
     .custom<ObjectiveTracking>()
     .describe(
@@ -158,7 +163,8 @@ const objectivesModulePropsSchema = z.object({
  * `GET`/`PUT`/`DELETE /objectives/status-stages`, which lists no status, `GET`/`PUT`/
  * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
  * and Jira space, `GET /objectives/field-mapping/fields` for the fields a tracker offers to
- * map, and `POST /objectives/:id/sync`, which reads an objective's connection now.
+ * map, the workspace's mappings under `/objectives/mappings`, and
+ * `POST /objectives/:id/sync`, which reads an objective's connection now.
  */
 export class ObjectivesModule
   implements
@@ -178,16 +184,17 @@ export class ObjectivesModule
 
   constructor(input: z.input<typeof objectivesModulePropsSchema>) {
     const props = objectivesModulePropsSchema.parse(input);
+    const applier = new TrackedMappingApplier({
+      mappings: props.trackerMappings,
+      rows: props.mappedRows,
+    });
     this.reconcile = new TrackedObjectiveReconcile({
       trackers: props.tracking.trackers,
       pauses: props.tracking.pauses,
       reader: props.reader,
       writer: props.writer,
       ticketPriorities: ObjectivesModule.ticketPriorities(props),
-      stages: new TrackedMappingApplier({
-        mappings: props.trackerMappings,
-        rows: props.mappedRows,
-      }),
+      stages: applier,
     });
     this.dependencyCycles = new StoredObjectiveDependencyCycles({
       reader: props.reader,
@@ -213,6 +220,7 @@ export class ObjectivesModule
       }),
       new StatusStageRoutes(props),
       FieldMappingRoutes.on(props),
+      TrackerMappingRoutes.on({ ...props, applier }),
       ObjectiveAttentionRoutes.on(props),
       ObjectiveSyncRoutes.on({ ...props, workflows: this.workflows }),
     ];
@@ -316,6 +324,7 @@ export class ObjectivesModule
       fieldMappingRepository: new DrizzleFieldMappingRepository({ database }),
       trackerMappings: new DrizzleTrackerMappingRepository({ database }),
       mappedRows: new DrizzleTrackerMappedRowRepository(),
+      mappingStores: TrackerMappingRoutes.storedIn(props),
       artifacts: new DrizzleArtifactTickets({ database }),
       artifactComments: new DrizzleArtifactComments({ database }),
       agentQuestions: new DrizzleAgentQuestionTickets({ database }),

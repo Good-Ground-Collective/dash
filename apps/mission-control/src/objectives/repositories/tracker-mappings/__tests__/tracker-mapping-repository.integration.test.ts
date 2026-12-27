@@ -10,7 +10,7 @@ import {
 } from 'vitest';
 
 import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import { TrackerValueAlreadyMappedError } from '#src/objectives/errors.ts';
+import { TrackerValueAlreadyMappedError } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import { TrackerFieldCases } from '#src/objectives/repositories/tracker-mappings/__tests__/support/tracker-field-cases.ts';
 import { TrackerMappingCases } from '#src/objectives/repositories/tracker-mappings/__tests__/support/tracker-mapping-cases.ts';
 import { DrizzleTrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';

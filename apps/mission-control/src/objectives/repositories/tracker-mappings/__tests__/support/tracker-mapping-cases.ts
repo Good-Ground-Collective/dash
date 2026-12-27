@@ -4,7 +4,7 @@ import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-f
 import {
   TrackerStageSourceConflictError,
   TrackerValueAlreadyMappedError,
-} from '#src/objectives/errors.ts';
+} from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import type { TrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
