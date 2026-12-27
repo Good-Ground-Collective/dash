@@ -71,6 +71,44 @@ class HeldStarts implements ObjectiveMissionStarts {
       checks: [{ id: 'github', status, detail: null }],
     });
   }
+
+  /** Answers with a `host` check, `warn` being a mission marked for a Mac host. */
+  answerHost(
+    question: number,
+    status: 'pass' | 'warn' | 'fail',
+    marked = 'acme/app#7',
+  ): void {
+    this.questions[question]?.resolve({
+      ready: status !== 'fail',
+      checks: [
+        {
+          id: 'host',
+          status,
+          detail:
+            status === 'pass' ? null : `Marked for a Mac host: ${marked}.`,
+        },
+      ],
+    });
+  }
+}
+
+/** A draft with a reviewer, whose first readiness question was answered with a `host` check. */
+class HostDrafts {
+  static async answered(status: 'pass' | 'warn' | 'fail') {
+    const starts = new HeldStarts();
+    const draft = Drafts.goodie(starts);
+    draft.addLogin('ada');
+    const asked = draft.check();
+    starts.answerHost(0, status);
+    await asked;
+    return { draft, starts };
+  }
+
+  static async confirmed() {
+    const held = await HostDrafts.answered('warn');
+    held.draft.confirmHost(true);
+    return held;
+  }
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -84,9 +122,9 @@ describe('MissionStartDraftSvelte.check', () => {
     const newer = draft.check();
 
     starts.answer(1, 'pass');
-    await newer;
+    expect(await newer).toBe(true);
     starts.answer(0, 'fail');
-    await older;
+    expect(await older).toBe(false);
 
     expect(draft.checks.map(({ status }) => status)).toEqual(['pass']);
     expect(draft.checking).toBe(false);
@@ -121,6 +159,127 @@ describe('MissionStartDraftSvelte.canStart', () => {
     await asked;
 
     expect(draft.canStart).toBe(status === 'pass' && logins.length > 0);
+  });
+});
+
+describe('MissionStartDraftSvelte.hostConfirmed', () => {
+  it('starts off and holds Start back for a mission marked for a host', async () => {
+    const { draft } = await HostDrafts.answered('warn');
+
+    expect(draft.requiresHost).toBe(true);
+    expect(draft.hostConfirmed).toBe(false);
+    expect(draft.canStart).toBe(false);
+  });
+
+  it('lets the mission start once confirmed, until it is switched off', async () => {
+    const { draft } = await HostDrafts.confirmed();
+
+    expect(draft.hostConfirmed).toBe(true);
+    expect(draft.canStart).toBe(true);
+
+    draft.confirmHost(false);
+
+    expect(draft.canStart).toBe(false);
+  });
+
+  it.each(['agent', 'bench'])('is withdrawn by another %s', async (choice) => {
+    const { draft } = await HostDrafts.confirmed();
+
+    if (choice === 'agent') draft.pickAgent('triage');
+    else draft.pickBench('studio');
+
+    expect(draft.hostConfirmed).toBe(false);
+    expect(draft.canStart).toBe(false);
+  });
+
+  it.each(['agent', 'bench'])(
+    'does not come back when the %s is changed and changed back',
+    async (choice) => {
+      const { draft } = await HostDrafts.confirmed();
+      const pick = (id: string): void =>
+        choice === 'agent' ? draft.pickAgent(id) : draft.pickBench(id);
+      const first = choice === 'agent' ? draft.agentId : draft.benchId;
+
+      pick('studio');
+      pick(first);
+
+      expect(draft.checking).toBe(false);
+      expect(draft.hostConfirmed).toBe(false);
+      expect(draft.canStart).toBe(false);
+    },
+  );
+});
+
+describe('MissionStartDraftSvelte.hostConfirmed across checks', () => {
+  it('counts a new check of the same choices as loading, keeping the last checks', async () => {
+    const { draft } = await HostDrafts.confirmed();
+
+    void draft.check();
+
+    expect(draft.checking).toBe(true);
+    expect(draft.checks).toHaveLength(1);
+    expect(draft.hostConfirmed).toBe(false);
+    expect(draft.canStart).toBe(false);
+    draft.confirmHost(true);
+    expect(draft.hostConfirmed).toBe(false);
+  });
+
+  it('is not carried to an answer marking other work', async () => {
+    const { draft, starts } = await HostDrafts.confirmed();
+
+    const asked = draft.check();
+    starts.answerHost(1, 'warn', 'acme/app#9');
+    await asked;
+
+    expect(draft.requiresHost).toBe(true);
+    expect(draft.hostConfirmed).toBe(false);
+    expect(draft.canStart).toBe(false);
+  });
+
+  it('is withdrawn by a failed check, and ignored after it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { draft, starts } = await HostDrafts.confirmed();
+
+    const asked = draft.check();
+    starts.questions[1]?.reject(new Error('down'));
+    await asked;
+    draft.confirmHost(true);
+
+    expect(draft.checkFailed).toBe(true);
+    expect(draft.hostConfirmed).toBe(false);
+    expect(draft.canStart).toBe(false);
+  });
+
+  it.each(['pass', 'fail'] as const)(
+    'ignores a confirmation when the host check is %s',
+    async (status) => {
+      const { draft } = await HostDrafts.answered(status);
+
+      draft.confirmHost(true);
+
+      expect(draft.hostConfirmed).toBe(false);
+      expect(draft.canStart).toBe(status === 'pass');
+    },
+  );
+
+  it('takes only the latest answer of two checks of the same choices', async () => {
+    const starts = new HeldStarts();
+    const draft = Drafts.goodie(starts);
+    draft.addLogin('ada');
+    const older = draft.check();
+    const newer = draft.check();
+
+    starts.answerHost(0, 'pass');
+    expect(await older).toBe(false);
+
+    expect(draft.checking).toBe(true);
+    expect(draft.canStart).toBe(false);
+
+    starts.answerHost(1, 'warn');
+    expect(await newer).toBe(true);
+
+    expect(draft.requiresHost).toBe(true);
+    expect(draft.canStart).toBe(false);
   });
 });
 
