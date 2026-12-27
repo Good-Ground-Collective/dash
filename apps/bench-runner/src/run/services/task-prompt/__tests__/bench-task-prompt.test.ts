@@ -64,3 +64,17 @@ describe('BenchTaskPrompt', () => {
     );
   });
 });
+
+describe('BenchTaskPrompt in a box', () => {
+  it('speaks of the container and add_service only to a boxed run', () => {
+    const box = prompts.boxInstructions();
+
+    expect(box).toContain('container');
+    expect(box).toContain('install packages freely');
+    expect(box).toContain('`add_service`');
+    for (const host of [prompts.instructions(), prompts.chatInstructions()]) {
+      expect(host).not.toContain('container');
+      expect(host).not.toContain('add_service');
+    }
+  });
+});
