@@ -957,16 +957,20 @@ The repository is treated as untrusted:
   from another image or stage.
 - The build context is the clone without any `.git`, without what
   `.dockerignore` or `<Dockerfile>.dockerignore` leaves out, and without links
-  that point out of it. It is limited to 512 MiB and 200,000 files and folders.
+  whose own text points out of it. A link that leads out only through another
+  link is still sent, as a link and never as the file behind it. The context is
+  limited to 512 MiB and 200,000 files and folders.
 - A stack file or Dockerfile that is a link, or lies in `.git`, is refused.
 - A Dockerfile that one version of the engine could read as naming another image
   than the daemon does is refused, with a message that says what to change. An
   image's name must be written plainly, without escapes. Only a `FROM` can take
   it from a variable, which needs an `ARG` with a plain value before the first
-  `FROM`, used as `$NAME`, `${NAME}` or with `:-`, `-`, `:+` or `+`. A variable
-  that the engine sets itself, such as `TARGETARCH`, can't be part of the name.
-  Flags can't hold quotes, escapes or spaces once they are read, a heredoc is
-  opened as `<<NAME`, and `ONBUILD` can't be used with another escape character.
+  `FROM`, used as `$NAME`, `${NAME}` or with `:-`, `-`, `:+` or `+`. An `ARG`
+  without a value counts as empty, so `${NAME:-word}` works with it, but `-` and
+  `+` are refused. A variable that the engine sets itself, such as `TARGETARCH`,
+  can't be part of the name. Flags can't hold quotes, escapes or spaces once they
+  are read, a heredoc is opened as `<<NAME`, and `ONBUILD` can't be used with
+  another escape character.
 - A Dockerfile can't name a frontend other than `docker/dockerfile`, and is
   always built with the engine's own.
 - A Dockerfile stage can't ask for a platform other than the engine's own.
@@ -1004,7 +1008,10 @@ time limit. Capping builds is tracked in
 [issue 1554](https://github.com/Good-Ground-Collective/dash/issues/1554).
 
 Everything a stack creates is labelled with the task and written in the task's
-ledger entry before it is made, and is removed however the task ends.
+ledger entry before it is made. The daemon removes the containers and the
+network however the task ends, and keeps the images it built. If the daemon is
+killed, or the engine doesn't answer, containers and networks can be left
+behind, and a restart does not remove them yet.
 
 ## Updating harnesses
 
