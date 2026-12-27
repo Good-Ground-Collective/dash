@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { objectiveMissionResponseSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import {
+  missionReadinessSchema,
+  objectiveMissionResponseSchema,
+} from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 
 class MissionWire {
@@ -93,5 +96,16 @@ describe('objectiveMissionResponseSchema missionChat', () => {
       spendUsd: 0,
       pausedAt: new Date('2026-12-05T10:00:00Z'),
     });
+  });
+});
+
+describe('missionReadinessSchema', () => {
+  it('reads a report with the host line', () => {
+    const report = {
+      ready: false,
+      checks: [{ id: 'host', status: 'fail', detail: '“Desk” is not a Mac.' }],
+    };
+
+    expect(missionReadinessSchema.parse(report)).toEqual(report);
   });
 });

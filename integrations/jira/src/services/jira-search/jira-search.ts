@@ -4,6 +4,7 @@ import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
 import { jiraSearchFields } from '#src/contracts/jira-search-queries.ts';
 import {
   type JiraIssue,
+  jiraMarkPageSchema,
   jiraSearchPageSchema,
 } from '#src/contracts/jira-search-response.ts';
 import {
@@ -28,6 +29,9 @@ const httpJiraSearchPropsSchema = jiraConnectionPropsSchema.extend({
     .describe('Pages followed before the result is marked truncated.'),
 });
 
+/** How many times `maxPages` requests a search with descriptions may make, since Jira answers it with smaller pages. */
+const describedPageAllowance = 10;
+
 interface JiraSearchBody {
   jql: string;
   fields: readonly string[];
@@ -43,17 +47,28 @@ export interface JiraSearchResult {
 
 /** Runs a JQL search and returns every issue it matches, up to a cap. */
 export interface JiraSearch {
-  /** `limit` asks for no more than that many issues, from a single page, and marks the result truncated when more matched. */
+  /**
+   * `limit` asks for no more than that many issues, from a single page, and marks the result
+   * truncated when more matched. `marksOnly` reads each description for its sandbox mark and
+   * returns no description.
+   */
   search(
     jql: string,
     options?: {
       limit?: number | undefined;
       extraFields?: readonly string[] | undefined;
+      marksOnly?: boolean | undefined;
     },
   ): Promise<JiraSearchResult>;
 }
 
-/** Searches a Jira Cloud site through `/rest/api/3/search/jql` with an email and API token, following `nextPageToken` for at most `maxPages` pages of `pageSize`: 10 pages of 100 unless the caller asks for less. */
+/**
+ * Searches a Jira Cloud site through `/rest/api/3/search/jql` with an email and API token,
+ * following `nextPageToken` for at most `maxPages` pages of `pageSize`: 10 pages of 100 unless the
+ * caller asks for less. A search that asks for descriptions gets smaller pages from Jira, so it
+ * follows them until it holds as many issues as those full pages would, within
+ * `describedPageAllowance` times as many requests.
+ */
 export class HttpJiraSearch implements JiraSearch {
   private readonly site: string;
   private readonly authorization: string;
@@ -75,18 +90,33 @@ export class HttpJiraSearch implements JiraSearch {
     options: {
       limit?: number | undefined;
       extraFields?: readonly string[] | undefined;
+      marksOnly?: boolean | undefined;
     } = {},
   ): Promise<JiraSearchResult> {
     const extraFields = options.extraFields ?? [];
     if (options.limit !== undefined) {
-      return this.searchOnePage({ jql, limit: options.limit, extraFields });
+      return this.searchOnePage({
+        jql,
+        limit: options.limit,
+        extraFields,
+        marksOnly: options.marksOnly,
+      });
     }
 
     const issues: JiraIssue[] = [];
     let nextPageToken: string | undefined;
 
-    for (let page = 0; page < this.maxPages; page += 1) {
-      const answer = await this.fetchPage({ jql, nextPageToken, extraFields });
+    const maxRequests = extraFields.includes('description')
+      ? this.maxPages * describedPageAllowance
+      : this.maxPages;
+
+    for (let page = 0; page < maxRequests; page += 1) {
+      const answer = await this.fetchPage({
+        jql,
+        nextPageToken,
+        extraFields,
+        marksOnly: options.marksOnly,
+      });
       issues.push(...answer.issues);
 
       if (
@@ -97,6 +127,10 @@ export class HttpJiraSearch implements JiraSearch {
         return { issues, truncated: false };
       }
       nextPageToken = answer.nextPageToken;
+
+      if (issues.length >= this.maxPages * this.pageSize) {
+        break;
+      }
     }
     return { issues, truncated: true };
   }
@@ -105,6 +139,7 @@ export class HttpJiraSearch implements JiraSearch {
     jql: string;
     limit: number;
     extraFields: readonly string[];
+    marksOnly: boolean | undefined;
   }): Promise<JiraSearchResult> {
     const limit = Math.min(props.limit, this.pageSize);
     const answer = await this.fetchPage({
@@ -112,6 +147,7 @@ export class HttpJiraSearch implements JiraSearch {
       nextPageToken: undefined,
       extraFields: props.extraFields,
       maxResults: limit,
+      marksOnly: props.marksOnly,
     });
     const hasMore =
       answer.isLast !== true &&
@@ -128,6 +164,7 @@ export class HttpJiraSearch implements JiraSearch {
     nextPageToken: string | undefined;
     extraFields: readonly string[];
     maxResults?: number;
+    marksOnly?: boolean | undefined;
   }) {
     const body: JiraSearchBody = {
       jql: props.jql,
@@ -148,8 +185,10 @@ export class HttpJiraSearch implements JiraSearch {
       throw failure;
     }
 
+    const pageSchema =
+      props.marksOnly === true ? jiraMarkPageSchema : jiraSearchPageSchema;
     try {
-      return jiraSearchPageSchema.parse(await response.json());
+      return pageSchema.parse(await response.json());
     } catch (cause) {
       throw new JiraResponseUnreadableError({ site: this.site, cause });
     }

@@ -92,6 +92,7 @@ describe('TrackerRecords details', () => {
       level: 'initiative',
       description: '## Launch\n\nShip the new billing flow.',
       engineer: null,
+      sandbox: null,
     });
     expect(records.details.find(({ nodeId }) => nodeId === 'E1')).toEqual({
       nodeId: 'E1',
@@ -103,6 +104,7 @@ describe('TrackerRecords details', () => {
         source: 'jira-idea',
         inherited: true,
       },
+      sandbox: null,
     });
   });
 
@@ -186,5 +188,35 @@ describe('TrackerRecords mapping inputs', () => {
         statusCategory: 'indeterminate',
       });
     }
+  });
+});
+
+describe('TrackerRecords sandbox marks', () => {
+  it('records each mark read, and null where the read gave none', () => {
+    const snapshot = ObjectivesFixtures.snapshot();
+    const records = TrackerRecords.from({
+      ...snapshot,
+      epics: snapshot.epics.map((epic) =>
+        epic.externalId === 'E1' ? { ...epic, sandbox: 'host' } : epic,
+      ),
+      tickets: snapshot.tickets.map((ticket) =>
+        ticket.externalId === 'T1'
+          ? { ...ticket, sandbox: 'container' }
+          : ticket,
+      ),
+    });
+
+    expect(
+      records.details
+        .filter(({ nodeId }) => ['E1', 'E2'].includes(nodeId))
+        .map(({ nodeId, sandbox }) => [nodeId, sandbox]),
+    ).toEqual([
+      ['E1', 'host'],
+      ['E2', null],
+    ]);
+    expect(records.tickets.slice(0, 2).map(({ sandbox }) => sandbox)).toEqual([
+      'container',
+      null,
+    ]);
   });
 });

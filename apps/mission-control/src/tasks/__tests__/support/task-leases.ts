@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { macOperatingSystem } from '#src/benches/definitions/bench-operating-system/bench-operating-system.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
 import type {
@@ -30,13 +31,17 @@ export class TaskLeases {
 
   /**
    * Decides both whether the bench may be offered the task and whether it may claim it: the task is
-   * queued for that bench and of the bench's workspace, is not a chat, an agent task or a task with no
-   * agent for a bench that does not run them, and is not paused without an unacknowledged owner message among
-   * `messages`. The weight limit applies only when `maxSlotWeight` is given.
+   * queued for that bench and of the bench's workspace, is not a chat, an agent task or a task with
+   * no agent for a bench that does not run them, is not a mission on the host for a bench that is
+   * no Mac, and is not paused without an unacknowledged owner message among `messages`. The weight
+   * limit applies only when `maxSlotWeight` is given.
    */
   static isClaimableBy(
     task: Task,
-    claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents' | 'personal'> &
+    claim: Pick<
+      TaskClaimProps,
+      'benchId' | 'chat' | 'agents' | 'personal' | 'os'
+    > &
       Pick<TaskOfferOptions, 'maxSlotWeight'> & {
         benchWorkspaceId: string | null;
       },
@@ -57,6 +62,10 @@ export class TaskLeases {
       !(claim.chat === false && task.kind === 'chat') &&
       !(claim.agents === false && task.agentId !== null) &&
       !(claim.personal === false && task.agentId === null) &&
+      !(
+        task.mission?.settings.sandbox === 'host' &&
+        claim.os !== macOperatingSystem
+      ) &&
       !keptPaused
     );
   }

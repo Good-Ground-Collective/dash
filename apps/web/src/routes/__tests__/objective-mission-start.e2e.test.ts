@@ -262,7 +262,7 @@ for (const viewport of [
       const sheet = await start.open(epicPath);
       await expect(page.locator('html')).toHaveAttribute('data-mode', scheme);
       await sheet.getByText('Run settings').click();
-      await expect(sheet.locator('[data-check]')).toHaveCount(4);
+      await expect(sheet.locator('[data-check]')).toHaveCount(5);
 
       const box = await sheet.boundingBox();
       expect(box?.width).toBe(

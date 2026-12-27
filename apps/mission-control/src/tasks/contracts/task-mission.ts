@@ -1,3 +1,4 @@
+import { sandboxMarkSchema } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { threadScopeKindSchema } from '#src/tasks/definitions/task-states/task-states.ts';
@@ -28,6 +29,11 @@ export const missionSettingsSchema = z.object({
     .min(1)
     .max(20)
     .describe('The most tickets the mission works on at once.'),
+  sandbox: sandboxMarkSchema
+    .default('container')
+    .describe(
+      'Where the mission runs, decided by Mission Control when it starts: `host` on a Mac itself, else `container`.',
+    ),
 });
 
 export type MissionSettings = z.infer<typeof missionSettingsSchema>;

@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@dash/integrations-core": "workspace:*",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

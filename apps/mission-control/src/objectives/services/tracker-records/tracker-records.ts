@@ -115,6 +115,7 @@ export class TrackerRecords {
       level: objective.level,
       description: objective.description,
       engineer: objective.engineer,
+      sandbox: objective.sandbox ?? null,
     };
   }
 
@@ -136,6 +137,7 @@ export class TrackerRecords {
       dueDate: ticket.dueDate,
       priorityRaw: ticket.priorityRaw ?? null,
       priorityFieldId: ticket.priorityFieldId ?? null,
+      sandbox: ticket.sandbox ?? null,
       lastActivityAt: ticket.lastActivityAt,
       scopeKey: ticket.scopeKey,
       statusLabels: ticket.labels,

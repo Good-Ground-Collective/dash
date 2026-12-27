@@ -61,6 +61,7 @@ export class TaskAssignment {
           task.kind === 'chat' ? (task.sessionId ?? undefined) : undefined,
         agentId: task.agentId ?? undefined,
         work: task.agentId === null ? 'personal' : 'agent',
+        sandbox: task.mission?.settings.sandbox ?? 'container',
         ...TaskAssignment.missionFields(task),
       },
     });

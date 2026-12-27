@@ -11,6 +11,7 @@ const mission: TaskMission = {
     trustedLogins: ['octocat', 'coderabbitai[bot]'],
     baseBranch: 'main',
     ticketsInFlight: 3,
+    sandbox: 'container',
   },
 };
 

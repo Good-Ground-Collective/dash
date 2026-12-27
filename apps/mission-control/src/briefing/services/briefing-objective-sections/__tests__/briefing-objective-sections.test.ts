@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { BriefingObjectiveSections } from '#src/briefing/services/briefing-objective-sections/briefing-objective-sections.ts';
 import {
   JiraReconciling,
@@ -7,7 +8,6 @@ import {
 } from '#src/objectives/__tests__/support/jira-reconciling.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
-import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 describe('BriefingObjectiveSections Jira work', () => {
   const objectives = ObjectivesAssembly.assemble({
@@ -23,7 +23,7 @@ describe('BriefingObjectiveSections Jira work', () => {
           lastError: null,
           truncated: false,
           droppedKeys: [],
-          records: TrackerRecords.from(JiraReconciling.snapshot()),
+          records: InMemoryObjectiveRecords.readOf(JiraReconciling.snapshot()),
         },
       ],
       overlays: new Map(),

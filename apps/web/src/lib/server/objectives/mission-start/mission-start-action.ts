@@ -53,9 +53,20 @@ const refusals = new Map<string, string>([
   ['CLAUDE_TOKEN_NOT_LENT', 'That Claude token isn’t lent to this agent.'],
   ['MISSION_TOO_LARGE', 'That bench hasn’t the slots for this many tickets.'],
   ['OBJECTIVE_HAS_NO_MISSION_SCOPE', 'This objective can’t run as a mission.'],
+  ['TASK_HOST_NEEDS_MAC', 'This mission needs a Mac bench.'],
+  [
+    'TASK_HOST_NOT_CONFIRMED',
+    'This mission runs on the Mac itself and needs your confirmation.',
+  ],
 ]);
 
 const unusable = 'Check the run settings and try again.';
+
+/** Only the exact word confirms a run on the host; anything else is left out of the start. */
+const hostConfirmationSchema = z.preprocess(
+  (value) => (value === 'true' ? true : undefined),
+  z.boolean().optional(),
+);
 
 /** An id the form leaves empty, so that Mission Control picks. */
 const chosenIdSchema = z.preprocess(
@@ -68,6 +79,7 @@ const missionStartFormSchema = missionStartRequestSchema.extend({
   claudeTokenId: chosenIdSchema,
   baseBranch: z.string().trim().pipe(baseBranchSchema),
   ticketsInFlight: z.coerce.number().pipe(ticketsInFlightSchema),
+  hostConfirmed: hostConfirmationSchema,
 });
 
 /** The Objective page's `?/startMission` form action: starts a mission and opens its chat. */
@@ -94,6 +106,7 @@ export class MissionControlMissionStartAction implements MissionStartAction {
       trustedLogins: form.getAll('trustedLogins'),
       baseBranch: form.get('baseBranch') ?? '',
       ticketsInFlight: form.get('ticketsInFlight') ?? '',
+      hostConfirmed: form.get('hostConfirmed'),
     });
     if (id === undefined || !parsed.success) {
       return fail(400, { missionStart: { message: unusable } });

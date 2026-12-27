@@ -111,13 +111,19 @@ describe('task services with one bench id in two workspaces', () => {
   it('offers each bench only what its own daemon said it can run', async () => {
     await expect(
       services.capabilities.of({ benchId: founding.id }),
-    ).resolves.toEqual({ chat: true, agents: true, personal: true });
+    ).resolves.toEqual({
+      chat: true,
+      agents: true,
+      personal: true,
+      os: 'darwin',
+    });
     await expect(
       services.capabilities.of({ benchId: neighbour.principalId }),
     ).resolves.toEqual({
       chat: false,
       agents: false,
       personal: false,
+      os: 'darwin',
     });
   });
 
