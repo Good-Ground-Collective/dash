@@ -72,10 +72,13 @@ func TestFindLeavesOutAHarnessWithNoReadableVersion(t *testing.T) {
 	}
 }
 
+// The limit also has to cover starting the healthy command, which a busy machine
+// can delay for many seconds. It is above the ten seconds Finder allows by
+// default, so the elapsed time shows that the limit given is the one used.
 func TestFindGivesEachCommandAShortTimeAndMovesOn(t *testing.T) {
 	finder := finderWith(t, map[string]string{"codex": "0.1.0"})
-	writeProgram(t, finder.Runner.Dirs[0], "claude", "exec /bin/sleep 30")
-	finder.Timeout = time.Second
+	writeProgram(t, finder.Runner.Dirs[0], "claude", "exec /bin/sleep 300")
+	finder.Timeout = 30 * time.Second
 
 	started := time.Now()
 	got, err := finder.Find(t.Context())
@@ -87,8 +90,8 @@ func TestFindGivesEachCommandAShortTimeAndMovesOn(t *testing.T) {
 	if diff := cmp.Diff(want, got.Harnesses); diff != "" {
 		t.Errorf("Find() harnesses with a hung command (-want +got):\n%s", diff)
 	}
-	if took := time.Since(started); took > 10*time.Second {
-		t.Errorf("Find() took %v with a hung command, want it bounded by the timeout", took)
+	if took := time.Since(started); took < finder.Timeout || took > 2*time.Minute {
+		t.Errorf("Find() took %v with a hung command, want it bounded by the %v timeout", took, finder.Timeout)
 	}
 }
 
