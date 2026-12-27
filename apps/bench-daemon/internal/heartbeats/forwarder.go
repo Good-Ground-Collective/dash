@@ -33,6 +33,14 @@ type Forwarder struct {
 	Dir  Dir
 	Send SendFunc
 
+	// Claim says when this Forwarder may send. Nil means the single-sender
+	// claim in Dir's relay.pid, which the hooks' relay also takes.
+	Claim Claim
+
+	// RelayLog receives the problems with single heartbeats. Nil writes them
+	// to Dir's relay.log.
+	RelayLog func(now time.Time, format string, args ...any)
+
 	// Out receives a line when sending starts failing and when it recovers. Nil discards them.
 	Out io.Writer
 
@@ -46,6 +54,12 @@ type Forwarder struct {
 	MaxBackoff time.Duration
 }
 
+// Claim is what a Forwarder must hold to send. relaylock.Lock is one.
+type Claim interface {
+	Acquire(ctx context.Context) (bool, error)
+	Release(ctx context.Context) error
+}
+
 // Run forwards the outbox until ctx is done, which is not an error. It takes
 // the claim before every pass over the outbox, so a claim that went stale or
 // that another process took is noticed within a poll: it is written again when
@@ -53,7 +67,10 @@ type Forwarder struct {
 // another live process holds it. While it waits it asks the process holding
 // the claim to hand it over, and the hooks' relay does so within a poll.
 func (f *Forwarder) Run(ctx context.Context) error {
-	claim := relaylock.Lock{PIDPath: f.Dir.RelayPID()}
+	claim := f.Claim
+	if claim == nil {
+		claim = relaylock.Lock{PIDPath: f.Dir.RelayPID()}
+	}
 	defer f.giveUpClaim(ctx, claim)
 
 	failures := 0
@@ -72,8 +89,10 @@ func (f *Forwarder) Run(ctx context.Context) error {
 		}
 		if waiting {
 			waiting = false
-			f.Dir.withdrawTakeover()
-			f.say("took over sending heartbeats")
+			if f.Claim == nil {
+				f.Dir.withdrawTakeover()
+				f.say("took over sending heartbeats")
+			}
 		}
 
 		err = f.deliverAll(ctx)
@@ -105,7 +124,7 @@ func (f *Forwarder) Run(ctx context.Context) error {
 // waitForClaim says why Run is not sending, once per wait, and asks the
 // holder to hand the claim over.
 func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
-	if *waiting {
+	if *waiting || f.Claim != nil {
 		return
 	}
 	*waiting = true
@@ -123,8 +142,10 @@ func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
 // giveUpClaim lets go of the claim and withdraws the takeover request. It
 // uses a context of its own, so the claim is still given up when ctx is what
 // ended Run.
-func (f *Forwarder) giveUpClaim(ctx context.Context, claim relaylock.Lock) {
-	f.Dir.withdrawTakeover()
+func (f *Forwarder) giveUpClaim(ctx context.Context, claim Claim) {
+	if f.Claim == nil {
+		f.Dir.withdrawTakeover()
+	}
 
 	releasing, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()

@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 )
 
 const cursorFixtures = "../../../../packages/hooks/src/services/relay-cursor-store/__tests__/fixtures"
@@ -48,7 +50,7 @@ func TestReadBatchStartsOverWhenTheCursorOffsetIsBeyondTheFile(t *testing.T) {
 	file, inode := writeOutbox(t, numberedLines(0, 2))
 	acked := int64(0)
 
-	got, err := readBatch(file, Cursor{Inode: inode, Offset: 100_000, AckedSeq: &acked})
+	got, err := readBatch(files.Host{}, file, Cursor{Inode: inode, Offset: 100_000, AckedSeq: &acked})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +68,7 @@ func TestReadBatchPassesOverALineLongerThanOneReadAndCarriesOn(t *testing.T) {
 	content := slices.Concat(long, []byte("\n"), numberedLines(0, 1))
 	file, inode := writeOutbox(t, content)
 
-	first, err := readBatch(file, Cursor{})
+	first, err := readBatch(files.Host{}, file, Cursor{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +76,7 @@ func TestReadBatchPassesOverALineLongerThanOneReadAndCarriesOn(t *testing.T) {
 		t.Fatalf("first batch = %d entries ending at %d, unreadable %v, want none, ending at %d, unreadable [0]", len(first.entries), first.endOffset, first.unreadableOffsets, maxBytes)
 	}
 
-	second, err := readBatch(file, Cursor{Inode: inode, Offset: first.endOffset})
+	second, err := readBatch(files.Host{}, file, Cursor{Inode: inode, Offset: first.endOffset})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +88,7 @@ func TestReadBatchPassesOverALineLongerThanOneReadAndCarriesOn(t *testing.T) {
 func TestReadBatchMovesPastAFullReadWithNoNewline(t *testing.T) {
 	file, _ := writeOutbox(t, bytes.Repeat([]byte("a"), maxBytes))
 
-	got, err := readBatch(file, Cursor{})
+	got, err := readBatch(files.Host{}, file, Cursor{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +176,7 @@ func TestReadBatchReadsAResumedSessionFromTheStartOfItsNewOutbox(t *testing.T) {
 	copyFixture(t, dir, "cursor-acked.json", "s1")
 	file, _ := writeOutbox(t, numberedLines(0, 9))
 
-	got, err := readBatch(file, dir.loadCursor("s1"))
+	got, err := readBatch(files.Host{}, file, dir.loadCursor("s1"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,12 +7,19 @@ package heartbeats
 import (
 	"path/filepath"
 	"strings"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 )
 
 // Dir is the directory the hooks keep their state in.
 type Dir struct {
 	Root string
+
+	// Files reads and writes what is under Root. Nil means files.Host.
+	Files files.FS
 }
+
+func (d Dir) files() files.FS { return files.Or(d.Files) }
 
 // ResolveDir finds the hooks' state directory the way the hooks do: the
 // absolute DASH_STATE_DIR, else dash inside the absolute XDG_STATE_HOME, else

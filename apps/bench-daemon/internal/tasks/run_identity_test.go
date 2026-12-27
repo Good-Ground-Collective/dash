@@ -579,11 +579,11 @@ func TestSupervisorMasksWhatARunLeavesInTheMailbox(t *testing.T) {
 	restoreTaskStateAccess(t, root)
 	b.supervisor.Masker = &mailbox.Masker{}
 	b.supervisor.Env = staticEnv{tasks.Environment{ClaudePath: "/tools/claude", AgenticStateDir: root}}
-	b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
+	taskID := b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
 	b.start()
 	b.waitForResult()
 
-	raw, err := os.ReadFile(filepath.Join(root, "session-1", "outbox", "q-1.json"))
+	raw, err := os.ReadFile(filepath.Join(b.stateRoots(taskID).MailboxRoot(), "session-1", "outbox", "q-1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

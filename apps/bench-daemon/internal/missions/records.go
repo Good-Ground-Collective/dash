@@ -8,11 +8,11 @@ package missions
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -62,7 +62,12 @@ func (r Record) usable() bool {
 // that do not parse and records that lack what a report needs, so a record
 // half-understood never starts a command. A missing folder holds none.
 func ReadRecords(dir string) []Record {
-	entries, err := os.ReadDir(dir)
+	return ReadRecordsIn(files.Host{}, dir)
+}
+
+// ReadRecordsIn is ReadRecords of a folder read through from.
+func ReadRecordsIn(from files.FS, dir string) []Record {
+	entries, err := from.ReadDir(dir)
 	if err != nil {
 		return nil
 	}
@@ -74,7 +79,7 @@ func ReadRecords(dir string) []Record {
 			continue
 		}
 
-		raw, err := os.ReadFile(filepath.Join(dir, name))
+		raw, err := from.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			continue
 		}

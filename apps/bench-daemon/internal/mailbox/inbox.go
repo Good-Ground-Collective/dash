@@ -8,8 +8,8 @@ import (
 	"slices"
 	"syscall"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -70,7 +70,9 @@ func (p *Poller) pollInbox(ctx context.Context) error {
 	for _, item := range batch.Items {
 		id, err := p.settle(item)
 		if err != nil {
-			unwritten++
+			if !errors.Is(err, ErrRunMailbox) {
+				unwritten++
+			}
 			p.logRelay("could not write the inbox file %s of session %s, will try again: %v", item.FileName, item.SessionID, err)
 			continue
 		}
@@ -94,44 +96,38 @@ func (p *Poller) pollInbox(ctx context.Context) error {
 	return nil
 }
 
-// settle writes one inbox item, replacing an existing file only for an item
-// that supersedes it, and answers with the id to acknowledge: the item's, or
-// empty when it can only be logged.
+// settle writes one inbox item into each mailbox that holds its session,
+// replacing an existing file only for an item that supersedes it, and answers
+// with the id to acknowledge: the item's, or empty when it can only be logged.
 func (p *Poller) settle(item dash.InboxItem) (string, error) {
 	session, err := standards.SessionDirectory(p.Root, item.SessionID)
 	if err != nil {
 		p.logRelay("ignored the inbox file %s: %v", item.FileName, err)
 		return item.AckID, nil
 	}
-	file, err := standards.InboxFile(session, item.FileName)
-	if err != nil {
+	if _, err := standards.InboxFile(session, item.FileName); err != nil {
 		p.logRelay("ignored the inbox file %s of session %s: %v", item.FileName, item.SessionID, err)
 		return "", nil
 	}
 
-	present, err := exists(session)
-	if err != nil {
-		return "", fmt.Errorf("check the session folder: %w", err)
-	}
-	if !present {
+	targets, release, findErr := p.holders(item.SessionID)
+	defer release()
+	if len(targets) == 0 && findErr == nil {
 		p.logRelay("dropped the inbox file %s: session %s has no mailbox folder", item.FileName, item.SessionID)
 		return item.AckID, nil
 	}
 
-	if !item.Supersedes {
-		written, err := exists(file)
+	failures := []error{findErr}
+	for _, target := range targets {
+		file, err := standards.InboxFile(target.session, item.FileName)
 		if err != nil {
-			return "", fmt.Errorf("check the inbox file: %w", err)
+			return "", err
 		}
-		if written {
-			return item.AckID, nil
+		if err := target.put(file, item.Envelope, item.Supersedes); err != nil {
+			failures = append(failures, err)
 		}
 	}
-
-	if err := atomicfile.Write(file, item.Envelope, answerMode); err != nil {
-		return "", err
-	}
-	return item.AckID, nil
+	return item.AckID, errors.Join(failures...)
 }
 
 // acknowledgePending posts every id in the pending-acknowledgement set, at
@@ -156,8 +152,8 @@ func (p *Poller) acknowledgePending(ctx context.Context) error {
 // exists is false only when nothing is there: ENOENT, or ENOTDIR for a path
 // through something that is not a folder. Any other failure to look is an
 // error, never read as absent or present.
-func exists(path string) (bool, error) {
-	_, err := os.Stat(path)
+func exists(in files.FS, path string) (bool, error) {
+	_, err := in.Stat(path)
 	switch {
 	case err == nil:
 		return true, nil

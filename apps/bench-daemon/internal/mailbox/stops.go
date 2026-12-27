@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -56,41 +55,45 @@ func (p *Poller) pollStops(ctx context.Context) error {
 	return nil
 }
 
-// deliverStop is true when the stop's file is in its session's inbox, written
-// now or already there, and false with no error when the session has no
-// mailbox folder here.
+// deliverStop is true when the stop is dealt with: its file is in its
+// session's inbox, written now or already there, or its session belonged to a
+// task run that has ended. It is false with no error when no mailbox here holds
+// the session.
 func (p *Poller) deliverStop(stop standards.AgentStopV1) (bool, error) {
-	session, err := standards.SessionDirectory(p.Root, stop.Payload.SessionID)
-	if err != nil {
-		return false, err
-	}
-	file, err := standards.StopFile(session, stop.ID)
-	if err != nil {
-		return false, err
-	}
-
-	present, err := exists(session)
-	if err != nil {
-		return false, fmt.Errorf("check the session folder: %w", err)
-	}
-	if !present {
-		return false, nil
-	}
-
-	written, err := exists(file)
-	if err != nil {
-		return false, fmt.Errorf("check the stop file: %w", err)
-	}
-	if written {
-		return true, nil
+	targets, release, findErr := p.holders(stop.Payload.SessionID)
+	defer release()
+	if len(targets) == 0 && findErr == nil {
+		return p.dropStopOfEndedRun(stop)
 	}
 
 	content, err := json.Marshal(stop)
 	if err != nil {
 		return false, fmt.Errorf("encode the stop: %w", err)
 	}
-	if err := atomicfile.Write(file, content, answerMode); err != nil {
+	failures := []error{findErr}
+	for _, target := range targets {
+		file, err := standards.StopFile(target.session, stop.ID)
+		if err != nil {
+			return false, err
+		}
+		if err := target.put(file, content, false); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	if err := errors.Join(failures...); err != nil {
 		return false, err
 	}
+	return true, nil
+}
+
+func (p *Poller) dropStopOfEndedRun(stop standards.AgentStopV1) (bool, error) {
+	if p.Runs == nil {
+		return false, nil
+	}
+	ended, err := p.Runs.Ended(stop.Payload.SessionID)
+	if err != nil || !ended {
+		return false, err
+	}
+	p.logRelay("dropped the stop request %s: the task run of session %s has ended", stop.ID, stop.Payload.SessionID)
 	return true, nil
 }

@@ -130,6 +130,7 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 	switch line := t.masked(event.line).(type) {
 	case sessionLine:
 		t.sessionID = line.SessionID
+		t.bindSession()
 		t.remember(ctx, sessionRunning)
 		t.update(ctx, runner, stateRunning, nil)
 	case rateLimitLine:

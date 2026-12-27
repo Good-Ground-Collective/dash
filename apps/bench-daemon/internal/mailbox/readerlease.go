@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -36,6 +36,13 @@ const (
 type ReaderLeaseKeeper struct {
 	// Root is the mailbox root the lease file is kept under.
 	Root string
+
+	// Files reads and writes what is under Root. Nil means files.Host.
+	Files files.FS
+
+	// Bench, when set, is the keeper of the bench-wide root: this keeper's
+	// lease is not kept while that one is refused.
+	Bench *ReaderLeaseKeeper
 
 	// Holding is the single-sender claim; the lease is kept only while it is held.
 	Holding *Holding
@@ -117,11 +124,20 @@ func (l *ReaderLeaseKeeper) renewIfHeld() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if !l.Holding.Held() || len(l.rejecting) > 0 {
+	if !l.Holding.Held() || len(l.rejecting) > 0 || l.Bench.refused() {
 		l.removeIfWritten()
 		return
 	}
 	l.keepGoing(l.write())
+}
+
+func (l *ReaderLeaseKeeper) refused() bool {
+	if l == nil {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.rejecting) > 0
 }
 
 func (l *ReaderLeaseKeeper) removeIfWritten() {
@@ -147,10 +163,10 @@ func (l *ReaderLeaseKeeper) write() error {
 	if err != nil {
 		return fmt.Errorf("encode reader lease: %w", err)
 	}
-	if err := os.MkdirAll(standards.ReadersDirectory(l.Root), 0o700); err != nil {
+	if err := files.Or(l.Files).MkdirAll(standards.ReadersDirectory(l.Root), 0o700); err != nil {
 		return fmt.Errorf("create reader lease folder: %w", err)
 	}
-	if err := atomicfile.Write(file, content, 0o600); err != nil {
+	if err := files.Or(l.Files).Write(file, content, 0o600); err != nil {
 		return err
 	}
 	l.written = true
@@ -162,7 +178,7 @@ func (l *ReaderLeaseKeeper) remove() error {
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := files.Or(l.Files).Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove reader lease: %w", err)
 	}
 	return nil
