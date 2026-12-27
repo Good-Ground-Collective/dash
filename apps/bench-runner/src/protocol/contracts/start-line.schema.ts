@@ -1,11 +1,16 @@
 import { z } from 'zod';
 
 import { startAgentSchema } from '#src/protocol/contracts/start-agent.schema.ts';
+import { startRestrictionSchema } from '#src/protocol/contracts/restriction/start-restriction.schema.ts';
 import { startMissionSchema } from '#src/protocol/contracts/mission/start-mission.schema.ts';
 
-export const startLineSchema = z.object({
+const startFieldsSchema = z.object({
   type: z.literal('start'),
-  protocol: z.literal(1).describe('Protocol version the daemon speaks'),
+  protocol: z
+    .union([z.literal(1), z.literal(2)])
+    .describe(
+      'Protocol version the daemon speaks; 2 for a line with a restriction',
+    ),
   taskId: z.string().min(1).describe('The task this runner executes'),
   question: z
     .string()
@@ -71,6 +76,27 @@ export const startLineSchema = z.object({
   agent: startAgentSchema
     .optional()
     .describe('The agent the run is for; absent means the bench as it is'),
+  restriction: startRestrictionSchema
+    .optional()
+    .describe(
+      'What the run is kept from when its starter did not pair the bench; absent means nothing',
+    ),
 });
+
+export const startLineSchema = startFieldsSchema
+  .refine(
+    (start) => (start.protocol === 2) === (start.restriction !== undefined),
+    {
+      path: ['protocol'],
+      message: 'Protocol 2 is for a line with a restriction, and only that',
+    },
+  )
+  .refine(
+    (start) => start.restriction === undefined || start.agent === undefined,
+    {
+      path: ['restriction'],
+      message: 'A run for an agent takes no restriction',
+    },
+  );
 
 export type StartLine = z.infer<typeof startLineSchema>;

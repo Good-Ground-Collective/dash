@@ -18,6 +18,8 @@ func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
 
 	reported := t.result
 	switch {
+	case t.restriction.refused:
+		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, t.unconfirmedFailure(runner))
 	case reported != nil && reported.Outcome == outcomeDone:
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeDone, nil)
 	case t.silent:

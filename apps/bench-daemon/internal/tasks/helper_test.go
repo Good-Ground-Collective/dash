@@ -108,7 +108,14 @@ func runHelper(behaviour string) int {
 	}
 	keep(out, "env-"+taskID+".json", string(environment))
 
+	if behaviour == oldRunner {
+		return refuseNewerProtocol(start)
+	}
 	line(`{"type":"ready","protocol":1,"runnerVersion":"test","sdkVersion":"test"}`)
+	if status, ran := runRestrictedBehaviour(behaviour, start, stdin, out, taskID); ran {
+		return status
+	}
+	confirmRestriction(start)
 	line(`{"type":"future.thing","anything":true}`)
 
 	switch behaviour {

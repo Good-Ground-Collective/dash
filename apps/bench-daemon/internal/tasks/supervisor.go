@@ -51,7 +51,8 @@ type Supervisor struct {
 	Workspaces Workspaces
 	Env        EnvSource
 
-	// Plugins says which plugins an agent's run has to turn off.
+	// Plugins says which plugins an agent's run, and a restricted one, has to
+	// turn off.
 	Plugins PluginLister
 
 	// ClaudeSettings says whether the bench's Claude settings keep it from
@@ -117,6 +118,10 @@ type Supervisor struct {
 	// when it names none.
 	PermissionWait time.Duration
 
+	// RestrictionWait is how long a restricted run's runner has to confirm the
+	// restriction. Zero means one minute.
+	RestrictionWait time.Duration
+
 	// ResultRetry is the time between attempts to deliver a result, and a chat's
 	// transcript lines. Zero means 2 seconds.
 	ResultRetry time.Duration
@@ -166,6 +171,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		LimitGrace:       s.LimitGrace,
 		CancelGrace:      s.CancelGrace,
 		PermissionWait:   s.PermissionWait,
+		RestrictionWait:  s.RestrictionWait,
 		ResultRetry:      s.ResultRetry,
 		MessagePoll:      s.MessagePoll,
 		Busy:             s.Busy,

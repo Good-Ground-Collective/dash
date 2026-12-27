@@ -29,6 +29,8 @@ import {
 import { InMemoryFieldMappings } from '#src/objectives/__tests__/support/field-mappings/in-memory-field-mappings.ts';
 import { InMemoryTrackerMappedRowRepository } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapped-row-repository.ts';
 import { InMemoryTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mappings.ts';
+import { InMemoryTrackerMappingChanges } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-mapping-changes.ts';
+import { InMemoryTrackerScopeCatalog } from '#src/objectives/__tests__/support/tracker-mappings/in-memory-tracker-scope-catalog.ts';
 import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import {
@@ -85,6 +87,11 @@ export class ObjectivesHarness {
     follows: this.follows,
   });
   readonly trackerMappings = new InMemoryTrackerMappings();
+  readonly mappedRows = new InMemoryTrackerMappedRowRepository();
+  readonly mappingChanges = new InMemoryTrackerMappingChanges({
+    mappings: this.trackerMappings,
+  });
+  readonly scopeCatalog = new InMemoryTrackerScopeCatalog();
   readonly liveEvents = new InProcessLiveEvents();
   readonly timeZones = new InMemoryViewerTimeZones();
   readonly artifacts = new InMemoryArtifacts();
@@ -153,7 +160,11 @@ export class ObjectivesHarness {
       settings: new InMemoryObjectivesSettings(),
       fieldMappingRepository: this.fieldMappings,
       trackerMappings: this.trackerMappings,
-      mappedRows: new InMemoryTrackerMappedRowRepository(),
+      mappedRows: this.mappedRows,
+      mappingStores: {
+        changes: this.mappingChanges,
+        catalog: this.scopeCatalog,
+      },
       liveEvents: this.liveEvents,
     });
   }

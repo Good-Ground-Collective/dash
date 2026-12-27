@@ -6,7 +6,7 @@ import type { MappedField } from '#src/objectives/contracts/field-mapping.ts';
 import type { TrackerMapping } from '#src/objectives/contracts/tracker-mappings/tracker-mappings.ts';
 import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
-import { TrackerValueAlreadyMappedError } from '#src/objectives/errors.ts';
+import { TrackerValueAlreadyMappedError } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
 import {
   trackerMappingPriorityValueTable,
   trackerMappingSeenValueTable,

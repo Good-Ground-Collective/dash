@@ -91,6 +91,9 @@ type taskRun struct {
 	started bool
 	ended   bool
 
+	// restriction is what the runner still has to confirm it applied.
+	restriction restrictionCheck
+
 	// waitingOnPermission says the runner waits on a permission prompt, so the
 	// chat's silence limit is stopped.
 	waitingOnPermission bool
@@ -214,13 +217,15 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.remember(ctx, sessionRunning)
 		s.recordRunner(ctx, run.assigned.TaskID, runner)
 	}
-	if err := runner.send(run.startLine(dir, environment.ClaudePath, identity.agent)); err != nil {
+	if err := runner.send(run.startLine(dir, environment.ClaudePath, identity.agent).restricted(identity.restriction)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
-	if run.isChat() {
-		run.relay = newChatRelay(s, run.assigned.TaskID, run.assigned.ClaimID, runner)
-		run.relay.start(ctx)
-	}
+	run.awaitRestriction(identity.restriction, func() {
+		if run.isChat() {
+			run.relay = newChatRelay(s, run.assigned.TaskID, run.assigned.ClaimID, runner)
+			run.relay.start(ctx)
+		}
+	})
 	run.noteOutput(limit, nil)
 	run.supervise(ctx, runner, renewal, limit)
 	if err := runner.wait(); err != nil {
