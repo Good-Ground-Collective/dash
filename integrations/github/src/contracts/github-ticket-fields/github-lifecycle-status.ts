@@ -4,6 +4,7 @@ const lifecycle: readonly WorkItemStage[] = [
   'todo',
   'doing',
   'review',
+  'verification',
   'done',
   'wont_do',
 ];
@@ -11,23 +12,23 @@ const lifecycle: readonly WorkItemStage[] = [
 /** Picks the status further along the lifecycle from a ticket's `status:` labels and its project Status. */
 export class GithubLifecycleStatus {
   /**
-   * The furthest lifecycle rank a `status:` label may claim. Labels cap at review because an open
-   * issue never reads done or won't do from a label.
+   * The furthest lifecycle rank a `status:` label may claim. Labels cap at verification because
+   * an open issue never reads done or won't do from a label.
    */
   private static get furthestLabelRank(): number {
-    return lifecycle.indexOf('review');
+    return lifecycle.indexOf('verification');
   }
 
   /**
    * For an open issue: the project Status, or the furthest-along `status:` label when that is
-   * further along than the project Status (todo < in progress < in review). Labels ranking done
-   * or won't do (`status:closed`, `status:done`, `status:wont-do`, `status:duplicate`) are
-   * ignored, since only closing the issue finishes it. A tie keeps the project Status, and a
-   * ticket with no usable label keeps it unchanged, null included.
+   * further along than the project Status (todo < in progress < in review < verification).
+   * Labels ranking done or won't do (`status:closed`, `status:done`, `status:wont-do`,
+   * `status:duplicate`) are ignored, since only closing the issue finishes it. A tie keeps the
+   * project Status, and a ticket with no usable label keeps it unchanged, null included.
    *
    * Limit: the label-versus-project-Status ranking uses the default stage mapping
    * (`stageMapping`) and does not see the owner's Settings stage overrides. A custom project
-   * Status the owner maps to a later stage (say "Testing" mapped to Review) ranks by its default
+   * Status the owner maps to a later stage (say "UAT" mapped to Review) ranks by its default
    * stage, so it can lose to an earlier-ranked `status:` label. Honouring the overrides needs
    * the comparison to run after Mission Control applies them.
    */

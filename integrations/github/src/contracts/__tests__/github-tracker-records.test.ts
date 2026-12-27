@@ -146,7 +146,7 @@ describe('GithubTrackerRecords stages', () => {
       snapshot.tickets.map(({ statusName, stage }) => [statusName, stage]),
     ).toEqual([
       ['In progress', 'doing'],
-      ['Ready for QA', 'review'],
+      ['Ready for QA', 'verification'],
       ['Open', 'todo'],
     ]);
   });

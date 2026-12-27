@@ -71,6 +71,19 @@ export class TaskBenchNotPairedForTasksError extends Error {
   }
 }
 
+/** Work was aimed at a bench its pairer marked Personal, and someone else owns the work. Fastify answers with `statusCode` and `code`. */
+export class TaskBenchPersonalError extends Error {
+  override name = 'TaskBenchPersonalError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_BENCH_PERSONAL';
+
+  constructor(props: { benchId: string }) {
+    super(
+      `Bench “${props.benchId}” is Personal, so it takes only the work of the person who paired it.`,
+    );
+  }
+}
+
 /** A task named a bench that its agent is not assigned to. Fastify answers with `statusCode` and `code`. */
 export class TaskBenchNotAssignedError extends Error {
   override name = 'TaskBenchNotAssignedError';

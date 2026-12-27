@@ -10,7 +10,7 @@ import {
 
 import {
   trackerMappingProviders,
-  trackerMappingStages,
+  type TrackerMappingStage,
   trackerValueKinds,
   trackerValueSources,
 } from '#src/objectives/contracts/tracker-mappings/tracker-mappings.ts';
@@ -60,7 +60,7 @@ export const trackerMappingStageValueTable = pgTable(
     mappingId: uuid('mapping_id')
       .notNull()
       .references(() => trackerMappingTable.id, { onDelete: 'cascade' }),
-    stage: text('stage', { enum: trackerMappingStages }).notNull(),
+    stage: text('stage').$type<TrackerMappingStage>().notNull(),
     source: text('source', { enum: trackerValueSources }).notNull(),
     value: text('value').notNull(),
   },

@@ -1,6 +1,6 @@
 {
-  "id": "67ff453c-01c5-415d-afd5-4525f147b29b",
-  "prevId": "e44260cb-2f4c-4d28-80af-a68844d360cc",
+  "id": "37b2adb6-e92e-4943-89bb-71002dec8032",
+  "prevId": "59897497-fb12-458b-bae8-5a1d8d4cad18",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3725,6 +3725,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "personal": {
+          "name": "personal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

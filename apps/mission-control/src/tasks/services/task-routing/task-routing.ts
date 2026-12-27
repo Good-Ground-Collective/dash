@@ -15,13 +15,14 @@ const agentTaskRoutingPropsSchema = z.object({
 
 export interface TaskRouting {
   /**
-   * Picks the bench for a task. `benchId` is what the person asked for; `previousBenchId` is where the work ran before, kept when the agent may still run there.
+   * Picks the bench for a task owned by `workOwnerId`, its original starter. `benchId` is what the person asked for; `previousBenchId` is where the work ran before, kept when the agent may still run there.
    *
    * An agent with no bench to keep goes to its default bench, else the person's. An agent with assigned benches runs only on one of them, however the bench was chosen. Rejects with `AgentProfileNotFoundError` for an agent that is archived, unknown or another workspace's, with `TaskBenchNotAssignedError` when the bench, named or a default, is outside the agent's assigned benches, and as `OwnedTaskBenches.choose` does.
    */
   route(
     props: TaskRequester & {
       agentId: string | null;
+      workOwnerId: string;
       benchId?: string | undefined;
       previousBenchId?: string | null | undefined;
     },
@@ -41,16 +42,18 @@ export class AgentTaskRouting implements TaskRouting {
   async route(
     props: TaskRequester & {
       agentId: string | null;
+      workOwnerId: string;
       benchId?: string | undefined;
       previousBenchId?: string | null | undefined;
     },
   ): Promise<TaskRoute> {
-    const { userId, workspaceId, agentId, benchId } = props;
+    const { userId, workspaceId, workOwnerId, agentId, benchId } = props;
     const previous = props.previousBenchId ?? undefined;
     if (agentId === null) {
       const bench = await this.benches.choose({
         userId,
         workspaceId,
+        workOwnerId,
         benchId: benchId ?? previous,
       });
       return { agentId, bench };
@@ -60,6 +63,7 @@ export class AgentTaskRouting implements TaskRouting {
     const bench = await this.benches.choose({
       userId,
       workspaceId,
+      workOwnerId,
       benchId: benchId ?? AgentTaskRouting.preferred({ agent, previous }),
     });
     if (!AgentTaskRouting.mayRunOn(agent, bench.id)) {

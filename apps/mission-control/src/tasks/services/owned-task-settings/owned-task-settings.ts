@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { PersonalBench } from '#src/benches/definitions/personal-bench/personal-bench.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type {
@@ -21,7 +22,8 @@ const storedOwnedTaskSettingsPropsSchema = z.object({
 export interface OwnedTaskSettings {
   /**
    * The person's default bench in the workspace and, for each bench of the workspace, its task
-   * limits in minutes and its slots: the defaults for a bench nothing was chosen for.
+   * limits in minutes and its slots: the defaults for a bench nothing was chosen for. A default
+   * that is now someone else's Personal bench reads as none.
    */
   read(props: TaskRequester): Promise<TaskSettingsView>;
   /**
@@ -29,7 +31,8 @@ export interface OwnedTaskSettings {
    * settings of the benches named in `benches`, which bind every member's work on them, then
    * answers as `read` does. Rejects with `BenchNotFoundError`, and saves nothing, when any bench
    * named is not one `read` answers, and with `TaskBenchNotPairedForTasksError` for a default bench
-   * not paired for tasks. Those checks run before any write; the writes themselves are separate, so
+   * not paired for tasks, and with `TaskBenchPersonalError` for a default bench that is someone
+   * else's Personal one. Those checks run before any write; the writes themselves are separate, so
    * a storage failure part way through can leave the default bench and the benches saved before it
    * changed.
    */
@@ -64,10 +67,13 @@ export class StoredOwnedTaskSettings implements OwnedTaskSettings {
       ownerUserId: props.userId,
       workspaceId: props.workspaceId,
     });
+    const chosenDefault = benches.find(
+      (bench) =>
+        bench.id === settings?.defaultBenchId &&
+        !PersonalBench.refuses({ bench, workOwnerId: props.userId }),
+    );
     return {
-      defaultBenchId:
-        benches.find((bench) => bench.id === settings?.defaultBenchId)?.id ??
-        null,
+      defaultBenchId: chosenDefault?.id ?? null,
       benches: benches.map((bench) => {
         const saved = chosen.get(bench.id);
         return {
@@ -100,6 +106,7 @@ export class StoredOwnedTaskSettings implements OwnedTaskSettings {
       await this.benches.require({
         userId,
         workspaceId,
+        workOwnerId: userId,
         benchId: defaultBenchId,
       });
     }

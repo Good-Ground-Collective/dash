@@ -7,8 +7,8 @@ import type {
   ResearchThread,
 } from '#src/tasks/contracts/task.ts';
 import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-states.ts';
-import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import { ThreadInsertion } from '#src/tasks/repositories/research-threads/thread-insertion.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleResearchThreadRepositoryPropsSchema = z.object({
@@ -61,18 +61,7 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
     thread: NewResearchThread;
     now: Date;
   }): Promise<ResearchThread> {
-    const [row] = await this.database.orm
-      .insert(researchThreadTable)
-      .values({
-        ...props.thread,
-        createdAt: props.now,
-        updatedAt: props.now,
-      })
-      .returning();
-    if (row === undefined) {
-      throw new TaskStoreWriteError({ record: 'research thread' });
-    }
-    return row;
+    return ThreadInsertion.store({ executor: this.database.orm, ...props });
   }
 
   async find(props: {

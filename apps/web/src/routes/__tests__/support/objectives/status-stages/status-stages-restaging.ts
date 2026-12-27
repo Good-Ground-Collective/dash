@@ -90,17 +90,27 @@ export class StatusStagesRestaging {
     return counts;
   }
 
+  /** The progress count a stage adds to, with verification counted as done. */
+  private static countedAs(
+    stage: StubStage,
+  ): 'done' | 'review' | 'doing' | null {
+    if (stage === 'verification') return 'done';
+    return stage === 'todo' || stage === 'wont_do' ? null : stage;
+  }
+
   private static move(props: {
     counts: { done: number; review: number; doing: number; total: number };
     before: StubStage;
     after: StubStage;
   }): void {
     const { counts, before, after } = props;
-    if (before === 'done' || before === 'review' || before === 'doing') {
-      counts[before] -= 1;
+    const from = StatusStagesRestaging.countedAs(before);
+    const to = StatusStagesRestaging.countedAs(after);
+    if (from !== null) {
+      counts[from] -= 1;
     }
-    if (after === 'done' || after === 'review' || after === 'doing') {
-      counts[after] += 1;
+    if (to !== null) {
+      counts[to] += 1;
     }
     if (after === 'wont_do') {
       counts.total -= 1;

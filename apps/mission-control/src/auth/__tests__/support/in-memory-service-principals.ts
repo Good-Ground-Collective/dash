@@ -55,7 +55,11 @@ export class InMemoryServicePrincipalRepository implements ServicePrincipalRepos
     }
 
     const createdAt = new Date();
-    const principal = { ...record, createdAt: createdAt.toISOString() };
+    const principal = {
+      ...record,
+      personal: false,
+      createdAt: createdAt.toISOString(),
+    };
     this.principals.set(record.id, principal);
     this.users.push({
       id: record.id,
