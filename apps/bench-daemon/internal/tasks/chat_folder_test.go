@@ -248,6 +248,7 @@ func TestSupervisorLeavesAnOfferAloneWhileAnEarlierLifeOfTheTaskIsRunning(t *tes
 				t.Cleanup(func() { b.release(behind) })
 				want = append(want, behind)
 				waitFor(t, "the task behind it to be claimed", func() bool { return slices.Contains(b.link.claimed(), behind) })
+				b.file("start-" + behind + ".json")
 			}
 			polled := b.link.fetched()
 			waitFor(t, "more polls", func() bool { return b.link.fetched() >= polled+3 })
