@@ -851,11 +851,12 @@ pairer's own personal runs are not restricted.
 The daemon names what to turn off and which server to load on the runner's start
 line. The runner gives both to Claude Code, the server under a strict MCP
 configuration, and confirms what it gave. Only its `ready` line may come before
-that, and the daemon sends the run no message from its owner until then. A
-runner that confirms something else, writes anything else first, or has not
-confirmed within a minute is killed, and the run fails with `runner_error`. The start line of a restricted run is of a
-newer protocol version, so a runner that does not know the restriction refuses
-it and never starts Claude.
+that. The start line carries the opening question, and the daemon sends the run
+no further message from its owner until the confirmation. A runner that confirms
+something else, writes anything else first, or has not confirmed within a minute
+is killed, and the run fails with `runner_error`. The start line of a restricted
+run is of a newer protocol version, so a runner that does not know the
+restriction refuses it and never starts Claude.
 
 A bench with a
 [`managed-mcp.json`](https://code.claude.com/docs/en/managed-mcp) cannot run a
@@ -867,7 +868,8 @@ The restriction does not block everything of the pairer's:
   not loaded.
 - The rest of the bench user's settings still applies: their hooks, commands,
   agents, skills, `CLAUDE.md`, permission rules and output styles. So do the
-  repository's own settings, hooks and `env`.
+  repository's own settings, hooks and `env`. The user settings' own `env` does
+  not reach a run, since a bench that has one takes no tasks.
 - The run has the bench's OS account. It can read `~/.claude.json`, and it can
   start another `claude` from Bash, which loads the pairer's plugins and servers.
 

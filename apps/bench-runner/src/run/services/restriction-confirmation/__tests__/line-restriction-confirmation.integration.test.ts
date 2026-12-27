@@ -7,6 +7,7 @@ import {
 import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
 import { ScriptedQuery } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
+import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options.ts';
 import { TaskHarness } from '#src/run/services/task-run/__tests__/support/task-harness.ts';
 
 const cancelText = '{"type":"cancel","reason":"owner"}';
@@ -26,6 +27,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const restriction = {
@@ -96,6 +98,28 @@ describe('LineRestrictionConfirmation in a run that confirms nothing', () => {
 
     expect(harness.lineTypes).not.toContain('restriction.applied');
   });
+
+  it.each([
+    ['research', 'research', {}],
+    ['a chat', 'chat', { kind: 'chat', idleTimeoutMs: 1 }],
+  ] as const)(
+    'never starts Claude for %s whose options lack the restriction',
+    async (_name, method, overrides) => {
+      vi.spyOn(SdkAgentRunOptions.prototype, method).mockReturnValue({});
+      const query = new ScriptedQuery({ steps: [] });
+      const harness = new TaskHarness({ query });
+      harness.send(starts.text({ protocol: 2, restriction, ...overrides }));
+
+      await harness.run();
+
+      expect(query.calls).toEqual([]);
+      expect(harness.lineTypes).toEqual(['ready', 'result']);
+      expect(harness.result).toMatchObject({
+        outcome: 'failed',
+        errors: ['Claude Code was not started with the restriction of the run'],
+      });
+    },
+  );
 
   it('confirms nothing when the claude is too old to start', async () => {
     const harness = new TaskHarness({

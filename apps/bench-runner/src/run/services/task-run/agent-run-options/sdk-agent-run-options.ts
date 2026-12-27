@@ -3,6 +3,8 @@ import type { z } from 'zod';
 
 import type { StartAgent } from '#src/protocol/contracts/start-agent.schema.ts';
 import type { StartRestriction } from '#src/protocol/contracts/restriction/start-restriction.schema.ts';
+import type { DashToolApproval } from '#src/run/services/dash-tool-approval/dash-tool-approval.ts';
+import { PassedServerDashToolApproval } from '#src/run/services/dash-tool-approval/passed-server-dash-tool-approval.ts';
 import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options/agent-run-options.ts';
 import type { RunContext } from '#src/run/services/task-run/agent-run-options/run-context.ts';
 import { sdkAgentRunOptionsPropsSchema } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options-props.ts';
@@ -23,6 +25,8 @@ const heartbeatsPlugin = 'dash-heartbeats@dash';
  */
 export class SdkAgentRunOptions implements AgentRunOptions {
   private readonly props: z.output<typeof sdkAgentRunOptionsPropsSchema>;
+  private readonly dashTools: DashToolApproval =
+    new PassedServerDashToolApproval();
 
   constructor(props: z.input<typeof sdkAgentRunOptionsPropsSchema>) {
     this.props = sdkAgentRunOptionsPropsSchema.parse(props);
@@ -97,7 +101,7 @@ export class SdkAgentRunOptions implements AgentRunOptions {
     options.strictMcpConfig = true;
     options.mcpServers = restriction.onlyMcpServers;
     options.hooks = {
-      PreToolUse: [{ hooks: [this.props.dashTools.preToolUse] }],
+      PreToolUse: [{ hooks: [this.dashTools.preToolUse] }],
     };
   }
 

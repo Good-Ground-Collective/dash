@@ -27,16 +27,18 @@ export class LineRestrictionConfirmation implements RestrictionConfirmation {
     this.props = lineRestrictionConfirmationPropsSchema.parse(props);
   }
 
+  assertApplied(start: StartLine, options: Options): void {
+    if (start.restriction !== undefined) {
+      this.restricted(options);
+    }
+  }
+
   confirm(start: StartLine, options: Options): void {
     if (start.restriction === undefined) {
       return;
     }
-    const restricted = restrictedOptionsSchema.safeParse(options);
-    if (!restricted.success) {
-      throw new RestrictionNotAppliedError();
-    }
 
-    const { settings, mcpServers } = restricted.data;
+    const { settings, mcpServers } = this.restricted(options);
     this.props.writer.write({
       type: 'restriction.applied',
       disabledPlugins: Object.entries(settings.enabledPlugins)
@@ -44,5 +46,15 @@ export class LineRestrictionConfirmation implements RestrictionConfirmation {
         .map(([id]) => id),
       mcpServers: Object.keys(mcpServers),
     });
+  }
+
+  private restricted(
+    options: Options,
+  ): z.output<typeof restrictedOptionsSchema> {
+    const restricted = restrictedOptionsSchema.safeParse(options);
+    if (!restricted.success) {
+      throw new RestrictionNotAppliedError();
+    }
+    return restricted.data;
   }
 }

@@ -421,7 +421,7 @@ func TestSupervisorHoldsAResumedRestrictedChatToItsConfirmation(t *testing.T) {
 func TestSupervisorGivesAnUnconfirmedRunnerNoOwnerMessage(t *testing.T) {
 	b := restrictedBench(t, confirmOnRelease)
 	chat := b.server.QueuePersonalTask("Why?", "chat", restrictedCredentials())
-	b.server.SendChatMessage(chat, "hello")
+	b.server.SendUrgentChatMessage(chat, "hello")
 	b.start()
 	b.runnerFiles(chat)
 

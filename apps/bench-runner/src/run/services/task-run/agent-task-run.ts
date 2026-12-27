@@ -232,6 +232,7 @@ export class AgentTaskRun implements TaskRun {
       const { chat } = this;
       if (chat !== null) {
         const options = this.runOptions.chat({ start, abort, facts });
+        this.restriction.assertApplied(start, options);
         const query = this.props.query({ prompt: chat.prompt(), options });
         this.restriction.confirm(start, options);
         return await chat.drive({
@@ -242,6 +243,7 @@ export class AgentTaskRun implements TaskRun {
       }
 
       const options = this.runOptions.research({ start, abort, facts });
+      this.restriction.assertApplied(start, options);
       const messages = this.props.query({
         prompt: this.props.taskPrompt.prompt(start),
         options,
