@@ -5,9 +5,10 @@ import {
   fixedNow,
 } from '#src/connections/__tests__/support/connections-harness.ts';
 import { FakeSiteWebhooks } from '#src/connections/__tests__/support/jira-webhooks/jira-webhook-support.ts';
+import { DbosWebhookDispatch } from '#src/connections/services/webhook-dispatch/webhook-dispatch.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const harness = new ConnectionsHarness();
+let harness = new ConnectionsHarness();
 const site = 'example-synthetic.atlassian.net';
 const secret = 'synthetic-webhook-secret';
 const payload = '{ "webhookEvent": "jira:issue_updated" }';
@@ -15,6 +16,7 @@ let hookId = '';
 
 beforeEach(async () => {
   ConnectionsHarness.freezeClock();
+  harness = new ConnectionsHarness();
   const held = await harness.jiraWebhookVault.hold({
     workspaceId: foundingWorkspaceId,
     site,
@@ -24,8 +26,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  harness.deliveries.deliveries.splice(0);
-  harness.jiraWebhookRows.rows.clear();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   await harness.stop();
 });
@@ -79,6 +80,28 @@ describe('ConnectionsModule Jira webhooks', () => {
       at: fixedNow.toISOString(),
       event: 'jira:issue_updated',
     });
+  });
+
+  it('starts dispatch once for a delivery a module handles', async () => {
+    const start = vi
+      .spyOn(DbosWebhookDispatch.prototype, 'start')
+      .mockResolvedValue();
+    harness.webhookEvents.register({
+      provider: 'jira',
+      event: 'jira:issue_updated',
+      actions: null,
+      handle: async () => {},
+    });
+
+    const response = await Deliveries.send();
+
+    expect(response.statusCode).toBe(200);
+    expect(harness.deliveries.deliveries).toMatchObject([
+      { deliveryId: `${hookId}:delivery-1`, dispatchPending: true },
+    ]);
+    expect(start.mock.calls).toMatchObject([
+      [{ deliveryId: `${hookId}:delivery-1`, installationId: site }],
+    ]);
   });
 
   it('answers a redelivery 200 without recording it twice', async () => {

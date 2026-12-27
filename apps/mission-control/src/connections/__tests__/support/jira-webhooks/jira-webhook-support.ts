@@ -68,7 +68,7 @@ export class FakeSiteWebhooks implements SiteWebhooks {
   }
 }
 
-/** Site webhooks in memory, with the same rules as the database: one for each workspace and site. */
+/** Site webhooks in memory: one for each workspace and site, as in the database. */
 export class InMemoryJiraSiteWebhookRepository implements JiraSiteWebhookRepository {
   readonly rows = new Map<string, StoredJiraSiteWebhook>();
 
