@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2eGroupConfig } from './src/routes/__tests__/support/projects/e2e-group-config.ts';
 import { E2ePortOffset } from './src/routes/__tests__/support/projects/e2e-port-offset.ts';
 import { baseStubProjects } from './src/routes/__tests__/support/projects/base-stub-projects.ts';
 import { StubProjects } from './src/routes/__tests__/support/projects/stub-projects.ts';
@@ -61,7 +62,7 @@ const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
 const setupToken = process.env['DASH_E2E_SETUP_TOKEN'] ?? 'stub-setup-token';
 
-export default defineConfig({
+const suite = defineConfig({
   testDir: 'src',
   testMatch: '**/__tests__/*.e2e.test.ts',
   forbidOnly: Boolean(process.env['CI']),
@@ -270,4 +271,12 @@ export default defineConfig({
   ],
 });
 
-// Temporary, so CI runs this suite while its memory is measured.
+const group = process.env['DASH_E2E_GROUP'];
+
+export default group === undefined
+  ? suite
+  : E2eGroupConfig.narrow(
+      suite,
+      group.split(','),
+      process.env['DASH_E2E_GROUP_REPORT'],
+    );

@@ -12,11 +12,11 @@ for p in filter(str.isdigit, os.listdir('/proc')):
         pss = next(int(l.split()[1]) for l in open(f'/proc/{p}/smaps_rollup') if l.startswith('Pss:'))
     except (OSError, StopIteration):
         continue
-    if 'serve-mission-control-stub' in c: k = 'stub'
+    if c.startswith('/bin/sh -c'): k = 'sh'
+    elif 'serve-mission-control-stub' in c: k = 'stub'
     elif c.startswith('node build'): k = 'web'
     elif 'chrome' in c or 'headless_shell' in c: k = 'chromium'
     elif 'playwright' in c: k = 'playwright'
-    elif c.startswith('/bin/sh -c'): k = 'sh'
     else: k = 'other'
     n[k] += 1; m[k] += pss // 1024
 print(' '.join(f'{k}={n[k]}:{m[k]}MB' for k in sorted(m)))
