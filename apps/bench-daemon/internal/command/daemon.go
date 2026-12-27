@@ -184,6 +184,10 @@ type Daemon struct {
 	// thirty minutes.
 	RunLastTry time.Duration
 
+	// RunLastTryLimit is how long the daemon tries that in all, however much
+	// gets through. Zero means a day.
+	RunLastTryLimit time.Duration
+
 	// TasksOff says why this build runs no tasks, for the owner to read in
 	// bench.info. It is empty when Tasks is set, or when nothing needs saying.
 	TasksOff string

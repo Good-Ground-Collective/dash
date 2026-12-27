@@ -100,9 +100,26 @@ func (f *Forwarder) send(ctx context.Context, stem string, sent *batch) error {
 		f.logRelay(now, "Dash refused a heartbeat from %s%s: %s", outbox, seqLabel(sent.entries[i].seq), describeIssues(result.Issues))
 	}
 	for _, offset := range sent.unreadableOffsets {
+		if f.Dir.Files != nil && f.alreadyPassedOver(stem) {
+			break
+		}
 		f.logRelay(now, "outbox line at byte %d of %s is not JSON and was passed over", offset, outbox)
 	}
 	return nil
+}
+
+// alreadyPassedOver is false the first time it is asked about a session. An
+// agent can fill a task run's outbox with what is not JSON, so only the first
+// such line of each file is logged.
+func (f *Forwarder) alreadyPassedOver(stem string) bool {
+	if _, passed := f.passedOver[stem]; passed {
+		return true
+	}
+	if f.passedOver == nil {
+		f.passedOver = map[string]struct{}{}
+	}
+	f.passedOver[stem] = struct{}{}
+	return false
 }
 
 func (f *Forwarder) logRelay(now time.Time, format string, args ...any) {

@@ -52,6 +52,10 @@ type Forwarder struct {
 	// unreachable. Zero means one second and five minutes.
 	MinBackoff time.Duration
 	MaxBackoff time.Duration
+
+	// passedOver holds the sessions of a task run with a line that is not
+	// JSON, so only the first is logged.
+	passedOver map[string]struct{}
 }
 
 // Claim is what a Forwarder must hold to send. relaylock.Lock is one.

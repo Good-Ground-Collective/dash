@@ -31,10 +31,12 @@ const (
 	// five minutes while Dash is unreachable, ten once it refuses the key.
 	defaultRunLastTry = 30 * time.Minute
 
+	defaultRunLastTryLimit = 24 * time.Hour
+
 	maxReported = 20
 
-	// deleteAgainPolls is how many polls go by before what could not be
-	// deleted of removed runs is tried again.
+	// deleteAgainPolls is how many polls go by before a run's folders that
+	// could not be removed, or deleted once removed, are tried again.
 	deleteAgainPolls = 60
 )
 
@@ -48,6 +50,10 @@ func (d *Daemon) runStates() *runstate.Store {
 func (d *Daemon) runPoll() time.Duration { return cmp.Or(d.RunPoll, defaultRunPoll) }
 
 func (d *Daemon) runLastTry() time.Duration { return cmp.Or(d.RunLastTry, defaultRunLastTry) }
+
+func (d *Daemon) runLastTryLimit() time.Duration {
+	return cmp.Or(d.RunLastTryLimit, defaultRunLastTryLimit)
+}
 
 // runServer sends what task runs leave in their own state folders, one worker
 // to a run, so one run's trouble never delays another's. The workers send only
@@ -150,23 +156,23 @@ func closed(done <-chan struct{}) bool {
 }
 
 // serve forwards one run's folders until ctx ends, or until the run has ended,
-// nothing is left waiting and the folders are removed. When removing them fails
-// they are opened again, since what was open may be set aside for deletion.
+// nothing is left waiting and the folders are removed. While removing them
+// fails nothing is sent, unless more has come in. They are opened again after
+// each failure, since what was open may be set aside for deletion.
 func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	tick := time.NewTicker(r.poll)
 	defer tick.Stop()
 
-	var said saidOfRemoval
-	confined := r.open(ctx, state, tick.C, &said)
+	var last ending
+	confined := r.open(ctx, state, tick.C, &last)
 	if confined == nil {
 		return
 	}
 	defer func() { _ = confined.Close() }()
 
-	stop := r.forward(ctx, state, confined)
+	stop, sending := r.forward(ctx, state, confined), true
 	defer func() { stop() }()
 
-	var try lastTry
 	for {
 		select {
 		case <-ctx.Done():
@@ -181,83 +187,122 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 		if !held {
 			return
 		}
-		if !current.Ended() {
-			try = lastTry{}
-			continue
-		}
-		if r.keeps(current, confined, waiting(current, confined), &try, &said) {
+		last.follow(current)
+		if !current.Ended() || r.keeps(current, confined, waiting(current, confined), &last) {
+			if !sending {
+				stop, sending = r.forward(ctx, current, confined), true
+			}
 			continue
 		}
 
-		stop()
-		left := waiting(current, confined)
-		if !r.keeps(current, confined, left, &try, &said) {
-			if !said.lost {
+		if sending {
+			stop()
+			sending = false
+			left := waiting(current, confined)
+			if r.keeps(current, confined, left, &last) {
+				continue
+			}
+			if len(left) > 0 && !last.lost {
 				r.report(current, left)
-				said.lost = len(left) > 0
+				last.lost = true
 			}
-			if r.remove(current.TaskID, &said) {
-				return
-			}
-			reopened := r.open(ctx, current, tick.C, &said)
-			if reopened == nil {
-				return
-			}
-			_ = confined.Close()
-			confined = reopened
 		}
-		stop = r.forward(ctx, current, confined)
+		if time.Now().Before(last.removeAgain) {
+			continue
+		}
+		if r.remove(current.TaskID, &last) {
+			return
+		}
+		reopened := r.open(ctx, current, tick.C, &last)
+		if reopened == nil {
+			return
+		}
+		_ = confined.Close()
+		confined = reopened
 	}
 }
 
 // keeps reports whether an ended run's folders stay so that its senders can
 // send what is left. undeliveredFor after the run ended they stay only while
 // another process holds the claim, or until the last try is over.
-func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, try *lastTry, said *saidOfRemoval) bool {
-	if len(left) == 0 || said.lost {
+func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, last *ending) bool {
+	if len(left) == 0 {
+		last.try.pause()
+		return false
+	}
+	if last.lost {
 		return false
 	}
 	expired := time.Since(state.EndedAt) > undeliveredFor
 	if !expired || !r.holding.Held() {
-		*try = lastTry{}
-		if !said.kept {
+		last.try.pause()
+		if !last.kept {
 			r.log("keeping the state folders of task %s until what it left waiting is sent", state.TaskID)
-			said.kept = true
+			last.kept = true
 		}
 		return true
 	}
 
-	if !said.trying {
+	if !last.trying {
 		r.log("task %s: ended over %s ago, trying one last time to send what it left", state.TaskID, undeliveredFor)
-		said.trying = true
+		last.trying = true
 	}
 	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
-	return !try.over(int64(len(left))+hooks.Unsent(), r.daemon.runLastTry())
+	return !last.try.over(int64(len(left))+hooks.Unsent(), r.daemon.runLastTry(), r.daemon.runLastTryLimit())
 }
 
-// lastTry times how long an expired run's senders have got no further.
+// lastTry times the last try to send what an expired run left. Only time in
+// which its senders could send counts.
 type lastTry struct {
+	// since is when less was last left than ever before, which was least.
 	since time.Time
 	least int64
+
+	// tried is how long the try has gone on in all, up to seen.
+	tried time.Duration
+	seen  time.Time
 }
 
-// over takes how much is left and reports whether window has passed since that
-// was last less than ever before.
-func (t *lastTry) over(left int64, window time.Duration) bool {
-	if t.since.IsZero() || left < t.least {
-		t.since, t.least = time.Now(), left
+// over takes how much is left, and reports whether window has passed without
+// less being left, or the try has gone on for limit whatever it got through.
+func (t *lastTry) over(left int64, window, limit time.Duration) bool {
+	now := time.Now()
+	if !t.seen.IsZero() {
+		t.tried += now.Sub(t.seen)
 	}
-	return time.Since(t.since) >= window
+	t.seen = now
+	if t.since.IsZero() || left < t.least {
+		t.since, t.least = now, left
+	}
+	return now.Sub(t.since) >= window || t.tried >= limit
 }
 
-// saidOfRemoval is what one worker has said about removing a run's folders,
-// so that it says each only once.
-type saidOfRemoval struct{ kept, trying, lost, failed bool }
+// pause stops the clock until over is called again, which gives the try a
+// whole window again but not a new limit.
+func (t *lastTry) pause() { t.since, t.seen = time.Time{}, time.Time{} }
+
+// ending is what one worker has done about one ending of its run. The flags
+// are what it has said, so that it says each only once.
+type ending struct {
+	at                         time.Time
+	kept, trying, lost, failed bool
+	try                        lastTry
+
+	// removeAgain is when to try again to remove the folders.
+	removeAgain time.Time
+}
+
+// follow starts afresh when the run has gone on, or ended again, since.
+func (e *ending) follow(state runstate.State) {
+	if !e.at.Equal(state.EndedAt) {
+		*e = ending{at: state.EndedAt}
+	}
+}
 
 // open answers the run's folder, trying again for as long as it cannot be
 // opened. It answers nil once there is nothing left to serve: ctx ended, or the
 // run's folders are gone, those of a run that ended long enough ago removed.
-func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan time.Time, said *saidOfRemoval) *files.Confined {
+func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan time.Time, last *ending) *files.Confined {
 	unopened := false
 	for {
 		confined, err := files.OpenConfined(state.Dir)
@@ -274,14 +319,17 @@ func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan 
 		if stateErr == nil && (!held || (gone && !current.Ended())) {
 			return nil
 		}
+		if stateErr == nil {
+			last.follow(current)
+		}
 		expired := current.Ended() && time.Since(current.EndedAt) > undeliveredFor
 		if stateErr == nil && (gone && current.Ended() || expired) {
-			if !gone && !said.lost {
+			if !gone && !last.lost {
 				r.log("task %s: removing its state folders %s after it ended, though they could not be opened, so anything unsent in them is lost",
 					current.TaskID, undeliveredFor)
-				said.lost = true
+				last.lost = true
 			}
-			if r.remove(current.TaskID, said) {
+			if !time.Now().Before(last.removeAgain) && r.remove(current.TaskID, last) {
 				return nil
 			}
 		}
@@ -296,13 +344,14 @@ func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan 
 
 // remove has the folders of an ended run deleted, and says why it could not the
 // first time it cannot.
-func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
+func (r *runServer) remove(taskID string, last *ending) bool {
 	err := r.states.Remove(taskID)
-	if err != nil && !said.failed && !errors.Is(err, runstate.ErrRunGoesOn) {
+	if err != nil && !last.failed && !errors.Is(err, runstate.ErrRunGoesOn) {
 		r.log("%v", err)
-		said.failed = true
+		last.failed = true
 	}
 	if err != nil {
+		last.removeAgain = time.Now().Add(deleteAgainPolls * r.poll)
 		return false
 	}
 

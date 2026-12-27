@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -453,5 +454,123 @@ func TestServeDoesNotCountTheTimeAnotherProcessIsTheSender(t *testing.T) {
 	b.wantDelivered(t)
 	if got := b.said.String(); strings.Count(got, lastTry) != 1 || strings.Count(got, keeping) != 1 {
 		t.Errorf("output = %s, want each line once", got)
+	}
+}
+
+func TestServeEndsTheLastTryAtItsLimitHoweverMuchGetsThrough(t *testing.T) {
+	b := newRunBench(t, writingScript)
+	b.daemon.RunLastTry, b.daemon.RunLastTryLimit = time.Hour, shortTry
+	outbox := filepath.Join(b.openRun(t, "task-old").HooksRoot(), "outbox")
+	sparse := filepath.Join(outbox, "s-old.jsonl")
+	if err := errors.Join(os.MkdirAll(outbox, 0o700), os.WriteFile(sparse, nil, 0o600), os.Truncate(sparse, 1<<40)); err != nil {
+		t.Fatal(err)
+	}
+	b.endRun(t, "task-old", 8*24*time.Hour)
+
+	b.start(t)
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	if got := b.said.String(); !strings.Contains(got, "never sent") || !strings.Contains(got, "s-old.jsonl") {
+		t.Errorf("output = %s, want the heartbeats reported", got)
+	}
+	log, err := os.ReadFile(filepath.Join(b.daemon.HooksState.Root, "relay.log"))
+	if got := strings.Count(string(log), "was passed over"); err != nil || got != 1 {
+		t.Errorf("relay.log says %d times, %v, that something was passed over, want once for the file", got, err)
+	}
+}
+
+// lockRuns keeps the folders of runs from being removed until unlock.
+func (b *runBench) lockRuns(t *testing.T) (unlock func()) {
+	t.Helper()
+	runs := b.template.States.Dir
+	if err := os.Chmod(runs, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	unlock = func() {
+		if err := os.Chmod(runs, 0o700); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(unlock)
+	return unlock
+}
+
+const notRemoved = "remove the state folders of task task-old"
+
+func TestServeSendsNothingMoreForARunItReportedAndCannotRemove(t *testing.T) {
+	skipIfModesAreIgnored(t)
+	b := newRunBench(t, writingScript)
+	b.daemon.RunLastTry = shortTry
+	b.server.SetMailboxOutage(true)
+	b.server.SetOutage(true)
+	b.oldRun(t, "task-old", 8*24*time.Hour)
+	unlock := b.lockRuns(t)
+
+	b.start(t)
+	waitFor(t, "the removal to fail", func() bool { return strings.Contains(b.said.String(), notRemoved) })
+	failed, requests := time.Now(), b.server.MailboxRequests()
+	waitFor(t, "more tries to remove it", func() bool { return time.Since(failed) > 2*shortTry })
+	if got := b.server.MailboxRequests(); got != requests {
+		t.Errorf("made %d more mailbox requests, want none", got-requests)
+	}
+	unlock()
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	for _, line := range []string{notRemoved, "never sent", "could not send the mailbox", "could not send heartbeats"} {
+		if got := strings.Count(b.said.String(), line); got != 1 {
+			t.Errorf("said %q %d times, want once:\n%s", line, got, b.said.String())
+		}
+	}
+}
+
+func TestServeStillSendsWhatComesInWhileItCannotRemoveARun(t *testing.T) {
+	skipIfModesAreIgnored(t)
+	b := newRunBench(t, writingScript)
+	state := b.openRun(t, "task-old")
+	b.endRun(t, "task-old", 8*24*time.Hour)
+	unlock := b.lockRuns(t)
+
+	b.start(t)
+	waitFor(t, "the removal to fail", func() bool { return strings.Contains(b.said.String(), notRemoved) })
+	plantWaiting(t, state, "s-task-old")
+	waitFor(t, "what came in to be sent", func() bool {
+		return len(b.server.MailboxQuestions()) == 1 && len(b.server.Heartbeats()) == 1
+	})
+	unlock()
+	b.stateRemoved(t, "task-old")
+	b.stop()
+	b.wantDelivered(t)
+}
+
+func TestServeGivesARunThatGoesOnAfterAFailedRemovalAWeekOfItsOwn(t *testing.T) {
+	skipIfModesAreIgnored(t)
+	b := newRunBench(t, writingScript)
+	b.daemon.RunPoll, b.daemon.RunLastTry = 50*time.Millisecond, shortTry
+	b.server.SetMailboxOutage(true)
+	b.server.SetOutage(true)
+	b.oldRun(t, "task-old", 8*24*time.Hour)
+	unlock := b.lockRuns(t)
+	b.start(t)
+	waitFor(t, "the removal to fail", func() bool { return strings.Contains(b.said.String(), notRemoved) })
+
+	unlock()
+	b.openRun(t, "task-old")
+	b.endRun(t, "task-old", time.Hour)
+	const keeping = "keeping the state folders of task task-old"
+	waitFor(t, "the daemon to keep what the run left", func() bool {
+		return strings.Contains(b.said.String(), keeping) || !b.heldRun(t, "task-old")
+	})
+	if !b.heldRun(t, "task-old") {
+		t.Fatal("the run was removed with what it left an hour ago unsent")
+	}
+	b.server.SetMailboxOutage(false)
+	b.server.SetOutage(false)
+	b.stateRemoved(t, "task-old")
+	b.stop()
+
+	if questions, beats := len(b.server.MailboxQuestions()), len(b.server.Heartbeats()); questions != 1 || beats != 1 {
+		t.Errorf("Dash stored %d questions and %d heartbeats, want 1 of each", questions, beats)
 	}
 }
