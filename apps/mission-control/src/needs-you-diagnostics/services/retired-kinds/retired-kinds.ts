@@ -41,7 +41,7 @@ export class RetiredKinds {
         label: 'Jira due dates',
         count: counts.jiraDue,
         reason: `${retiredReason}, and Dash no longer reads Jira due dates`,
-        link: { label: 'Jira settings', href: '/settings/jira' },
+        link: { label: 'Jira settings', href: '/settings/integrations/jira' },
       },
       {
         kind: 'orphaned_objectives',

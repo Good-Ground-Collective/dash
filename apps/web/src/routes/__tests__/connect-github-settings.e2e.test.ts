@@ -27,23 +27,23 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   );
 });
 
-test('Settings › Connections adds an account and comes back to Settings', async () => {
+test('Settings › GitHub adds an account and comes back to Settings', async () => {
   await page.request.post(
     `${missionControl}/integrations/github/__stub/feed?name=populated`,
   );
-  await page.goto('/settings/github');
-  const connections = page.getByRole('region', { name: 'Connections' });
+  await page.goto('/settings/integrations/github');
+  const connections = page.getByRole('region', { name: 'Accounts' });
   const addAnother = connections.getByRole('link', {
     name: 'Add another account',
   });
   await expect(addAnother).toHaveAttribute(
     'href',
-    /returnTo=%2Fsettings%2Fgithub/u,
+    /returnTo=%2Fsettings%2Fintegrations%2Fgithub/u,
   );
 
   await addAnother.click();
 
-  await expect(page).toHaveURL('/settings/github');
+  await expect(page).toHaveURL('/settings/integrations/github');
   await expect(
     page.getByRole('status').filter({
       hasText:
@@ -54,12 +54,12 @@ test('Settings › Connections adds an account and comes back to Settings', asyn
   await expect(page.getByText('Request sent.')).toHaveCount(0);
 });
 
-test('Settings › Connections announces a failed trip to GitHub as an alert', async () => {
+test('Settings › GitHub announces a failed trip to GitHub as an alert', async () => {
   await page.goto(
-    '/settings/github?connect=error&provider=github&reason=denied',
+    '/settings/integrations/github?connect=error&provider=github&reason=denied',
   );
 
-  await expect(page).toHaveURL('/settings/github');
+  await expect(page).toHaveURL('/settings/integrations/github');
   await expect(
     page
       .getByRole('alert')
@@ -70,7 +70,7 @@ test('Settings › Connections announces a failed trip to GitHub as an alert', a
 /** The Settings › GitHub page as a person with an organisation and a personal account sees it. */
 class Settings {
   static async open(): Promise<void> {
-    await page.goto('/settings/github');
+    await page.goto('/settings/integrations/github');
     await expect(Settings.personal()).toBeVisible();
   }
 
@@ -124,16 +124,12 @@ class Settings {
   }
 }
 
-test('only a personal account offers the Projects token, with what it is for and GitHub’s pre-filled page', async () => {
+test('only a personal account offers the Projects token, with GitHub’s pre-filled page', async () => {
   await Settings.open();
 
   await expect(
     page.getByRole('region', { name: 'Read my personal Projects' }),
   ).toHaveCount(1);
-  await expect(Settings.personal()).toContainText(
-    'its initiatives need a Projects token of yours',
-  );
-  await expect(Settings.section()).toContainText('read:project');
   await expect(
     Settings.section().getByRole('link', { name: /Create a token on GitHub/u }),
   ).toHaveAttribute('href', tokenPageUrl);

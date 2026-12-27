@@ -1,11 +1,16 @@
 <script lang="ts">
   import GithubConnectionsPanel from '#lib/connections-ui/GithubConnectionsPanel.svelte';
+  import GithubMark from '#lib/connections-ui/GithubMark.svelte';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
 </script>
 
-<SettingsPageTitle title="GitHub connections" />
+<SettingsPageTitle title="GitHub">
+  {#snippet mark()}
+    <GithubMark size={24} />
+  {/snippet}
+</SettingsPageTitle>
 
 <GithubConnectionsPanel github={data.github} />

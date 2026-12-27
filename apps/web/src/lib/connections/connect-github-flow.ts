@@ -32,7 +32,10 @@ export type ConnectGithubFlowProps = z.input<
   typeof connectGithubFlowPropsSchema
 >;
 
-/** Loads the accounts a person can connect, for the setup step and Settings › Connections alike. */
+/**
+ * Loads the accounts a person can connect, for the setup step and
+ * Settings › Integrations › GitHub alike.
+ */
 export class ConnectGithubFlow {
   private readonly accounts: GithubAccountReads;
   private readonly returnTo: string;

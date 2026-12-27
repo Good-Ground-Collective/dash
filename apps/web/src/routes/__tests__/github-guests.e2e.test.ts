@@ -45,23 +45,9 @@ test('Settings › GitHub offers guest access instead of saying it is on its way
     'href',
     'https://github.com/settings/tokens/new?scopes=repo,read:org&description=Dash',
   );
-  const scopes = settings.section().getByRole('list', {
-    name: 'Scopes the token needs',
-  });
-  await expect(scopes).toContainText('workflow runs on the default branch');
-  await expect(scopes).toContainText('read:org');
-  await expect(settings.section()).toContainText('single sign-on');
-  await expect(settings.section()).not.toContainText('Dash only ever reads');
-  await expect(settings.section()).not.toContainText('Dash only reads');
-  await expect(settings.section()).not.toContainText(
-    'Pull requests: Read and write',
-  );
-  await expect(settings.section()).toContainText(
-    'workflow runs of the repositories your watch rules cover, and posts the reviews you submit',
-  );
-  await expect(settings.section()).toContainText(
-    'keeps each token encrypted and never shows it again',
-  );
+  await expect(settings.section().locator('p')).toHaveText([
+    'No organizations are connected with a token yet.',
+  ]);
 });
 
 test('a token with extra scopes is added with a warning naming them', async () => {

@@ -47,8 +47,8 @@ class Picker {
   }
 
   static async addSite(): Promise<void> {
-    await page.goto('/settings/jira');
-    const settings = page.getByRole('region', { name: 'Jira sites' });
+    await page.goto('/settings/integrations/jira');
+    const settings = page.getByRole('region', { name: 'Sites', exact: true });
     await expect(
       settings.getByRole('button', { name: 'Add site' }),
     ).toBeEnabled();
@@ -135,7 +135,7 @@ test('with no Jira site the section says so and links to Settings', async () => 
     await Picker.panel()
       .getByRole('link', { name: 'Connect one in Settings' })
       .click();
-    await expect(page).toHaveURL(/\/settings\/jira$/u);
+    await expect(page).toHaveURL(/\/settings\/integrations\/jira$/u);
   } finally {
     await page.unroute(route);
   }

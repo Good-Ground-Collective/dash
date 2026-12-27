@@ -5,6 +5,7 @@ import { desktop, phone } from './support/layout/tap-targets.ts';
 import { BenchRefusalCapture } from '#support/visual/benches/bench-refusal-capture.ts';
 import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
+import { IntegrationsCapture } from '#support/visual/integrations/integrations-capture.ts';
 import { MissionChatCapture } from '#support/visual/mission-chat/mission-chat-capture.ts';
 import { ObjectiveCaptures } from './support/visual/objectives/objective-captures.ts';
 import { PullReviewCapture } from './support/visual/pull-review-capture.ts';
@@ -214,18 +215,15 @@ for (const theme of themes) {
         testInfo,
       });
 
-      await BusyDay.capture({
+      const signedIn = {
         page,
         missionControl,
         name: `${theme}-${mode}`,
         testInfo,
-      });
-      await CiTabCapture.capture({
-        page,
-        missionControl,
-        name: `${theme}-${mode}`,
-        testInfo,
-      });
+      };
+      await BusyDay.capture(signedIn);
+      await CiTabCapture.capture(signedIn);
+      await IntegrationsCapture.capture(signedIn);
     });
 
     test(`${theme} ${mode}: objective detail and question studio`, async ({

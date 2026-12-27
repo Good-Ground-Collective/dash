@@ -1,0 +1,26 @@
+/** Every Settings section as its sidebar link reads, in the order the sidebar lists them. */
+export const settingsSections = [
+  { href: '/settings/profile', label: 'Profile' },
+  { href: '/settings/security', label: 'Security' },
+  { href: '/settings/workspace', label: 'General' },
+  { href: '/settings/workspace/members', label: 'Members' },
+  { href: '/settings/workspace/invites', label: 'Invites' },
+  { href: '/settings/integrations/github', label: 'GitHub' },
+  { href: '/settings/integrations/jira', label: 'Jira' },
+  { href: '/settings/watched-checks', label: 'Watched checks' },
+  { href: '/settings/review-bots', label: 'Review bots' },
+  { href: '/settings/ticket-links', label: 'Ticket links' },
+  { href: '/settings/status-mapping', label: 'Status mapping' },
+  { href: '/settings/agents', label: 'Agents' },
+  { href: '/settings/service-accounts', label: 'Service accounts' },
+  { href: '/settings/benches', label: 'Benches' },
+  { href: '/settings/tasks', label: 'Tasks' },
+  { href: '/settings/summaries', label: 'Session summaries' },
+  { href: '/settings/claude-tokens', label: 'Claude tokens' },
+  { href: '/settings/filtered-mentions', label: 'Filtered mentions' },
+  {
+    href: '/settings/needs-you-diagnostics',
+    label: 'Needs you diagnostics',
+  },
+  { href: '/settings/briefings', label: 'Spend' },
+] as const;
