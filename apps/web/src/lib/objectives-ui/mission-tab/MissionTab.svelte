@@ -10,6 +10,7 @@
   import { MissionDecisions } from '#lib/objectives/mission-chat/mission-decisions.ts';
   import { MissionActivity } from '#lib/objectives/mission/chat/mission-activity.ts';
   import { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
+  import { MissionChatWait } from '#lib/objectives/mission/chat/mission-chat-wait.ts';
   import { ObjectiveMission as ObjectiveMissionView } from '#lib/objectives/mission/objective-mission.ts';
   import type { ObjectiveDetailProgress } from '#lib/objectives/objective-detail.ts';
   import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
@@ -74,6 +75,9 @@
   );
   let facts = $derived(chat === null ? null : new MissionChatFacts({ chat }));
   let speaker = $derived(chat === null ? null : ChatSpeakers.of(chat));
+  let chatWait = $derived(
+    MissionChatWait.of({ taskId: chat?.taskId ?? null, task }),
+  );
   let activity = $derived(
     MissionActivity.of({
       entries: liveChat?.entries ?? [],
@@ -83,6 +87,7 @@
           ? TaskStateView.of({ task: task.task, benchOnline: true }).kind
           : null,
       pausedAt: facts?.pausedAt ?? null,
+      wait: chatWait,
     }),
   );
 </script>
@@ -118,7 +123,14 @@
     <MissionSidebar {progress} {decisions} {waves} {facts} />
   {/snippet}
   {#snippet panel()}
-    <ObjectiveMission {report} {chat} {initiative} {epic} {stopMessage} />
+    <ObjectiveMission
+      {report}
+      {chat}
+      {chatWait}
+      {initiative}
+      {epic}
+      {stopMessage}
+    />
   {/snippet}
 </MissionTabLayout>
 

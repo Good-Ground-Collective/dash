@@ -97,7 +97,7 @@ export const taskViewSchema = z.object({
   waitingForBench: z
     .boolean()
     .describe(
-      "Whether a queued task is waiting because its bench's daemon does not report in its latest `bench.info` that it can run it: agents for an agent task, personal work for a task with no agent.",
+      "Whether a queued task is waiting because its bench's daemon does not report in its latest `bench.info` that it can run it: agents for an agent task, personal work for a task with no agent, and also chats for a chat.",
     ),
   waitingFor: z
     .enum(['claude_token'])

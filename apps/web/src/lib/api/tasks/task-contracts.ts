@@ -37,8 +37,9 @@ export const taskSchema = z.object({
   waitingFor: z
     .enum(['claude_token'])
     .nullish()
+    .catch(null)
     .describe(
-      'What a queued task waits for besides its bench: `claude_token` when the person who started it has no usable Claude token. `null` when nothing, and absent from a Mission Control that predates token waits.',
+      'What a queued task waits for besides its bench: `claude_token` when the person who started it has no usable Claude token. `null` when nothing, and absent from a Mission Control that predates token waits. A wait this web does not know reads as `null`.',
     ),
   kind: z
     .string()

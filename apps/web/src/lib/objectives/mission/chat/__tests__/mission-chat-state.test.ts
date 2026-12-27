@@ -28,8 +28,11 @@ class Chats {
     };
   }
 
-  static state(changes: Partial<MissionChat> = {}): MissionChatState {
-    return new MissionChatState({ chat: Chats.of(changes) });
+  static state(
+    changes: Partial<MissionChat> = {},
+    wait: string | null = null,
+  ): MissionChatState {
+    return new MissionChatState({ chat: Chats.of(changes), wait });
   }
 }
 
@@ -63,6 +66,29 @@ describe('MissionChatState', () => {
       });
     },
   );
+
+  it('says what a queued mission waits for in place of Starting, in the same tone', () => {
+    const waiting = Chats.state(
+      { state: 'queued' },
+      'Waiting for a Claude token',
+    );
+
+    expect(waiting).toMatchObject({
+      standing: 'starting',
+      label: 'Waiting for a Claude token',
+      tone: Chats.state({ state: 'queued' }).tone,
+    });
+  });
+
+  it.each<[Partial<MissionChat>, string]>([
+    [{ state: 'queued', pausedAt: at }, 'Paused'],
+    [{ state: 'queued', pauseRequestedAt: at }, 'Pausing'],
+    [{ state: 'queued', stopRequestedAt: at }, 'Stopping'],
+    [{ state: 'cancelled' }, 'Cancelled'],
+    [{ state: 'running' }, 'Running'],
+  ])('reads %o as %s whatever it is said to wait for', (changes, label) => {
+    expect(Chats.state(changes, 'Waiting for Studio Mac').label).toBe(label);
+  });
 
   it('links to the chat’s thread', () => {
     expect(Chats.state().href).toBe('/tasks/thread-1');

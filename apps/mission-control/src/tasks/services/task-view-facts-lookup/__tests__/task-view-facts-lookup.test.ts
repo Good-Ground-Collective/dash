@@ -68,6 +68,23 @@ describe('CombinedTaskViewFactsLookup', () => {
     },
   );
 
+  it('counts a queued chat as waiting for a bench that does not run chats, with an agent or without', async () => {
+    const { benches, personal, agent, waiting } = await LookupWorld.start();
+    const chats = [personal, agent].map((task) => ({
+      ...task,
+      kind: 'chat' as const,
+    }));
+    benches.allowPersonal(deskBench);
+    benches.allowAgents(deskBench);
+
+    const withoutChat = await waiting(chats);
+    benches.allowChat(deskBench);
+    const withChat = await waiting(chats);
+
+    expect(withoutChat).toEqual(['personal-task', 'agent-task']);
+    expect(withChat).toEqual([]);
+  });
+
   it('does not count a running task as waiting for its bench, with an agent or without', async () => {
     const { personal, agent, waiting } = await LookupWorld.start();
 

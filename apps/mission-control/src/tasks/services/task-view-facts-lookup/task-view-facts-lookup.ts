@@ -49,10 +49,7 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
             {
               taskId: task.id,
               benchId: task.benchId,
-              needs:
-                task.agentId === null
-                  ? ('personal' as const)
-                  : ('agents' as const),
+              needs: CombinedTaskViewFactsLookup.needsOf(task),
             },
           ]
         : [],
@@ -64,7 +61,9 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
 
     return new Set(
       queued.flatMap(({ taskId, benchId, needs }) =>
-        reported.get(benchId)?.[needs] === true ? [] : [taskId],
+        needs.every((need) => reported.get(benchId)?.[need] === true)
+          ? []
+          : [taskId],
       ),
     );
   }
@@ -79,5 +78,10 @@ export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
       ),
     );
     return new Map(reports);
+  }
+
+  private static needsOf(task: Task): (keyof ReportedCapabilities)[] {
+    const work = task.agentId === null ? 'personal' : 'agents';
+    return task.kind === 'chat' ? ['chat', work] : [work];
   }
 }

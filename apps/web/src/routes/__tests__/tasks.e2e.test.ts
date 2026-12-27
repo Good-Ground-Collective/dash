@@ -130,10 +130,11 @@ test('a queued task with no usable Claude token says it waits for one, on the li
 
   await Tasks.openThread(tokenWaitThread);
   const task = Tasks.task('nightly report');
-  await expect(task).toContainText('Waiting for a Claude token');
+  const state = task.locator('[data-part="task-state"]');
+  await expect(state).toHaveText('Waiting for a Claude token');
   await task.getByRole('button', { name: 'Cancel' }).click();
 
-  await expect(task).toContainText('Cancelled');
+  await expect(state).toHaveText('Cancelled');
 });
 
 test('a queued chat with no usable Claude token says it waits for one on its thread, and can be cancelled', async () => {
@@ -145,14 +146,15 @@ test('a queued chat with no usable Claude token says it waits for one on its thr
     await Tasks.openThread(chatThreadId);
   };
 
+  const state = chat.locator('[data-part="task-state"]');
   await start('');
-  await expect(chat).toContainText('Queued');
+  await expect(state).toHaveText('Queued');
 
   await start('&waitingFor=claude_token');
-  await expect(chat).toContainText('Waiting for a Claude token');
+  await expect(state).toHaveText('Waiting for a Claude token');
   await chat.getByRole('button', { name: 'Cancel' }).click();
 
-  await expect(chat).toContainText('Cancelled');
+  await expect(state).toHaveText('Cancelled');
 });
 
 test('an empty or over-long question shows an error and posts nothing', async () => {
