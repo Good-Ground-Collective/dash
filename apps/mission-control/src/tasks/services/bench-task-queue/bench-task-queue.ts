@@ -50,7 +50,8 @@ export interface BenchTaskQueue {
   /**
    * What the bench may claim, what it holds, its slots, and its chats that have not ended. The
    * offers together weigh no more than the bench's free slots. A chat is offered only while the
-   * bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A
+   * bench's latest `bench.info` reports chat, an agent task only while it reports agents, and a
+   * task with no agent only while it reports personal work. A
    * `resumable` chat holds no slot, and a task waiting for a Claude token is not offered. `benchId`
    * is the bench's own account, taken from its key.
    */
@@ -58,8 +59,8 @@ export interface BenchTaskQueue {
   /**
    * Hands the bench the queued task as a `task.assigned` message under a new claim and a lease.
    * Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this
-   * bench, the task weighs more than the bench's free slots, or the task's agent has no usable
-   * Claude token.
+   * bench, the task weighs more than the bench's free slots, or the person who started it has no
+   * usable Claude token for it.
    */
   claim(props: {
     benchId: string;

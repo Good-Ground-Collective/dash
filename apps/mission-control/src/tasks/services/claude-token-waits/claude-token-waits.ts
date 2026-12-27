@@ -4,19 +4,22 @@ import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-t
 import type { Task } from '#src/tasks/contracts/task.ts';
 
 const selectionClaudeTokenWaitsPropsSchema = z.object({
-  selection: z.custom<Pick<ClaudeTokenSelection, 'agentsWithUsableToken'>>(),
+  selection:
+    z.custom<
+      Pick<ClaudeTokenSelection, 'agentsWithUsableToken' | 'ownUsable'>
+    >(),
 });
 
-/** Which queued tasks cannot start because their agent has no Claude token of the person who started them to run on. */
+/** Which queued tasks cannot start because the person who started them has no Claude token to run them on: none lent to the task's agent, or none of their own for a task with no agent. */
 export interface ClaudeTokenWaits {
-  /** The ids of those among `tasks`. A task with no agent never waits for a token. */
+  /** The ids of those among `tasks`. */
   among(tasks: readonly (Task | null)[]): Promise<ReadonlySet<string>>;
 }
 
 export class SelectionClaudeTokenWaits implements ClaudeTokenWaits {
   private readonly selection: Pick<
     ClaudeTokenSelection,
-    'agentsWithUsableToken'
+    'agentsWithUsableToken' | 'ownUsable'
   >;
 
   constructor(props: z.input<typeof selectionClaudeTokenWaitsPropsSchema>) {
@@ -26,22 +29,40 @@ export class SelectionClaudeTokenWaits implements ClaudeTokenWaits {
 
   async among(tasks: readonly (Task | null)[]): Promise<ReadonlySet<string>> {
     const queued = tasks.flatMap((task) =>
-      task?.state === 'queued' && task.agentId !== null
-        ? [
+      task?.state === 'queued' ? [task] : [],
+    );
+    const now = new Date();
+
+    const waiting = await Promise.all([
+      this.amongAgentTasks(queued, now),
+      this.amongPersonalTasks(queued, now),
+    ]);
+
+    return new Set(waiting.flat());
+  }
+
+  private async amongAgentTasks(
+    queued: readonly Task[],
+    now: Date,
+  ): Promise<string[]> {
+    const agentTasks = queued.flatMap((task) =>
+      task.agentId === null
+        ? []
+        : [
             {
               taskId: task.id,
               agentId: task.agentId,
               starterUserId: task.ownerUserId,
             },
-          ]
-        : [],
+          ],
     );
-    const now = new Date();
-    const starters = new Set(queued.map(({ starterUserId }) => starterUserId));
+    const starters = new Set(
+      agentTasks.map(({ starterUserId }) => starterUserId),
+    );
 
     const waiting = await Promise.all(
       [...starters].map(async (starterUserId) => {
-        const started = queued.filter(
+        const started = agentTasks.filter(
           (task) => task.starterUserId === starterUserId,
         );
         const supplied = await this.selection.agentsWithUsableToken({
@@ -55,6 +76,36 @@ export class SelectionClaudeTokenWaits implements ClaudeTokenWaits {
       }),
     );
 
-    return new Set(waiting.flat());
+    return waiting.flat();
+  }
+
+  private async amongPersonalTasks(
+    queued: readonly Task[],
+    now: Date,
+  ): Promise<string[]> {
+    const personal = queued.filter((task) => task.agentId === null);
+    const workspaceIds = new Set(
+      personal.map(({ workspaceId }) => workspaceId),
+    );
+
+    const waiting = await Promise.all(
+      [...workspaceIds].map(async (workspaceId) => {
+        const queuedThere = personal.filter(
+          (task) => task.workspaceId === workspaceId,
+        );
+        const supplied = await this.selection.ownUsable({
+          starterUserIds: [
+            ...new Set(queuedThere.map(({ ownerUserId }) => ownerUserId)),
+          ],
+          workspaceId,
+          now,
+        });
+        return queuedThere.flatMap(({ id, ownerUserId }) =>
+          supplied.has(ownerUserId) ? [] : [id],
+        );
+      }),
+    );
+
+    return waiting.flat();
   }
 }

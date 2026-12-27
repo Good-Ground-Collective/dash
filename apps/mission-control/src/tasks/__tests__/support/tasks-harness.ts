@@ -12,7 +12,6 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
-import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
 import { MissionModuleWiring } from '#src/tasks/__tests__/support/missions/mission-module-wiring.ts';
@@ -47,7 +46,7 @@ const tasksHarnessPropsSchema = z.object({
   otherCookie: z.string().min(1),
 });
 
-/** Mission Control with auth and the tasks module over in-memory records, a signed-in owner (Ada), a second person (Grace), and the live events published. */
+/** Mission Control with auth and the tasks module over in-memory records, a signed-in owner (Ada), a second person (Grace), and the live events published. Ada and Grace each have a Claude token of their own. */
 export class TasksHarness {
   readonly accounts: ServiceAccountHarness;
   readonly world: InMemoryTaskWorld;
@@ -88,11 +87,12 @@ export class TasksHarness {
     return this.accounts.personIdOf({ email: 'grace@example.com' });
   }
 
-  /** Pairs a bench named `benchId` for the person whose cookie it is, with the task permission unless `tasks` is false, and answers the bench's id. */
+  /** Pairs a bench named `benchId` for the person whose cookie it is, with the task permission unless `tasks` is false, has its daemon report personal work unless `reports` is false, and answers the bench's id. */
   async pairBench(props: {
     benchId: string;
     tasks?: boolean;
     cookie?: string;
+    reports?: boolean;
   }): Promise<string> {
     const cookie = props.cookie ?? this.cookie;
     const created = await this.accounts.createAccount({
@@ -123,6 +123,12 @@ export class TasksHarness {
       id,
       cookie === this.otherCookie ? this.otherId() : this.ownerId(),
     );
+    if (props.reports ?? true) {
+      await this.report({
+        benchPrincipalId: id,
+        payload: { tasks: { ready: true, personal: true } },
+      });
+    }
     return id;
   }
 
@@ -144,7 +150,7 @@ export class TasksHarness {
   async reportChat(benchPrincipalId: string): Promise<void> {
     await this.report({
       benchPrincipalId,
-      payload: { tasks: { ready: true, chat: true } },
+      payload: { tasks: { ready: true, chat: true, personal: true } },
     });
   }
 
@@ -232,35 +238,6 @@ export class TasksHarness {
     return { threadId: created.thread.id, taskId: created.task.id };
   }
 
-  /** The bench takes the owner's task and ends it `done`, with the answer document `artifact` when given. */
-  async finishTask(props: {
-    taskId: string;
-    benchId: string;
-    artifact?: { id: string; version: number };
-  }): Promise<void> {
-    const now = new Date();
-    const claimed = await this.world.tasks.claim({
-      benchId: props.benchId,
-      taskId: props.taskId,
-      now,
-    });
-    if (claimed.kind !== 'claimed' || claimed.task.claimId === null) {
-      throw new TypeError(`The claim came to ${claimed.kind}`);
-    }
-    const ended: TaskFinishProps = {
-      benchId: props.benchId,
-      taskId: props.taskId,
-      claimId: claimed.task.claimId,
-      outcome: 'done',
-      answer: 'An answer.',
-      now,
-    };
-    if (props.artifact !== undefined) {
-      ended.artifact = props.artifact;
-    }
-    await this.world.tasks.finish(ended);
-  }
-
   /** The id of the task a `POST /api/tasks` answered with. */
   createdTaskId(answer: TasksHttpAnswer): string {
     return createdTaskSchema.parse(answer.body).task.id;
@@ -322,6 +299,9 @@ export class TasksHarness {
         MissionModuleWiring.over({ ...parts, changes }),
       ],
     }).build();
+    const cookies = await HarnessPeople.signIn({ accounts, people });
+    await world.claudeTokens.holdOwnTokens([...people.keys()]);
+
     return new TasksHarness({
       accounts,
       world,
@@ -333,7 +313,7 @@ export class TasksHarness {
       published,
       liveEvents,
       app,
-      ...(await HarnessPeople.signIn({ accounts, people })),
+      ...cookies,
     });
   }
 }

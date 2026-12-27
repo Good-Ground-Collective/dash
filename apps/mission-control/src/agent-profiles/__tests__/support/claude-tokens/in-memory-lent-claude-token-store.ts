@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import { InMemoryLentClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-tokens.ts';
+import { InMemoryOwnedClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-owned-claude-tokens.ts';
 import type { LentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
 import { FoundingMembers } from '#src/workspaces/__tests__/support/founding-members.ts';
@@ -20,6 +21,7 @@ export class InMemoryLentClaudeTokenStore implements LentClaudeTokenStore {
   readonly tokens = new InMemoryClaudeTokens();
   readonly workspaces: InMemoryWorkspaces;
   readonly lent: InMemoryLentClaudeTokens;
+  readonly owned: InMemoryOwnedClaudeTokens;
 
   constructor(
     props: z.input<typeof inMemoryLentClaudeTokenStorePropsSchema> = {},
@@ -30,6 +32,10 @@ export class InMemoryLentClaudeTokenStore implements LentClaudeTokenStore {
       tokens: this.tokens,
       workspaces: this.workspaces,
       profiles: new InMemoryAgentProfiles(),
+    });
+    this.owned = new InMemoryOwnedClaudeTokens({
+      tokens: this.tokens,
+      workspaces: this.workspaces,
     });
   }
 

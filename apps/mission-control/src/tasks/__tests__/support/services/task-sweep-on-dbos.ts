@@ -78,6 +78,7 @@ export class TaskSweepOnDbos {
     this.heard.changes.length = 0;
     this.heard.endings.length = 0;
     await this.store?.reset();
+    await this.store?.claudeTokens.holdOwnTokens();
     const minutes = 1 + Math.floor(Math.random() * 1_000_000);
     return new Date(taskEpoch.getTime() + minutes * 60_000);
   }

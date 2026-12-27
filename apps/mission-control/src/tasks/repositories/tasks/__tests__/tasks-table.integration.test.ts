@@ -246,7 +246,10 @@ describe.skipIf(inject('databaseUrl') === null)(
 
       const claims = new DrizzleTaskClaimRepository({
         database: missions.database,
-        claudeTokens: { choose: () => Promise.reject(new Error('unused')) },
+        claudeTokens: {
+          choose: () => Promise.reject(new Error('unused')),
+          chooseOwn: () => Promise.reject(new Error('unused')),
+        },
       });
       const now = new Date(DeploymentBeforeMissionWorkspaces.at(10));
       await expect(

@@ -1,6 +1,8 @@
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 
 import { AgentTaskCases } from '#src/tasks/__tests__/support/agents/agent-task-cases.ts';
+import { PersonalTaskCases } from '#src/tasks/__tests__/support/cases/claude-tokens/personal-task-cases.ts';
+import { PersonalTokenClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/personal-token-claim-cases.ts';
 import { ClaudeTokenClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/claude-token-claim-cases.ts';
 import { DepartedLenderCases } from '#src/tasks/__tests__/support/cases/claude-tokens/departed-lender-cases.ts';
 import { LenderClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/lender-claim-cases.ts';
@@ -20,8 +22,15 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TaskWorlds } from '#src/tasks/__tests__/support/task-worlds.ts';
 
 TaskWorlds.behaves({
+  databaseName: 'dash_test_personal_claims',
+  cases: (world) => PersonalTokenClaimCases.define(world),
+  databaseCases: (database) => PersonalTaskCases.define(database),
+});
+
+TaskWorlds.behaves({
   databaseName: 'dash_test_task_claims',
   cases: (world) => {
+    beforeEach(() => world().claudeTokens.holdOwnTokens());
     ClaimCases.define(world);
     ClaudeTokenClaimCases.define(world);
     PinnedTokenClaimCases.define(world);

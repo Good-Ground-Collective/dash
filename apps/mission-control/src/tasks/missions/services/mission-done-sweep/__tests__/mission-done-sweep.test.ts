@@ -143,6 +143,7 @@ class SyncedObjectives {
 
 beforeEach(async () => {
   world = new InMemoryTaskWorld();
+  await world.claudeTokens.holdOwnTokens();
   records = new InMemoryObjectiveRecords();
   records.add(
     ObjectivesFixtures.target({

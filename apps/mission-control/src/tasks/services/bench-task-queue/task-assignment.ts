@@ -60,6 +60,7 @@ export class TaskAssignment {
         resumeSessionId:
           task.kind === 'chat' ? (task.sessionId ?? undefined) : undefined,
         agentId: task.agentId ?? undefined,
+        work: task.agentId === null ? 'personal' : 'agent',
         ...TaskAssignment.missionFields(task),
       },
     });

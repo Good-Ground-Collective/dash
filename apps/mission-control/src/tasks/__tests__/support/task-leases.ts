@@ -29,13 +29,13 @@ export class TaskLeases {
 
   /**
    * Decides both whether the bench may be offered the task and whether it may claim it: the task is
-   * queued for that bench and of the bench's workspace, is not a chat or an agent task for a bench
-   * that does not run them, and is not paused without an unacknowledged owner message among
+   * queued for that bench and of the bench's workspace, is not a chat, an agent task or a task with no
+   * agent for a bench that does not run them, and is not paused without an unacknowledged owner message among
    * `messages`. The weight limit applies only when `maxSlotWeight` is given.
    */
   static isClaimableBy(
     task: Task,
-    claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents'> &
+    claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents' | 'personal'> &
       Pick<TaskOfferOptions, 'maxSlotWeight'> & {
         benchWorkspaceId: string | null;
       },
@@ -55,6 +55,7 @@ export class TaskLeases {
       task.workspaceId === claim.benchWorkspaceId &&
       !(claim.chat === false && task.kind === 'chat') &&
       !(claim.agents === false && task.agentId !== null) &&
+      !(claim.personal === false && task.agentId === null) &&
       !keptPaused
     );
   }
@@ -95,10 +96,7 @@ export class TaskLeases {
     return new Date(now.getTime() + taskLimits.leaseTtlMs);
   }
 
-  static start(
-    task: Task,
-    claim: { claudeTokenId: string | null; now: Date },
-  ): void {
+  static start(task: Task, claim: { claudeTokenId: string; now: Date }): void {
     task.state = 'running';
     task.claudeTokenId = claim.claudeTokenId;
     task.claimId = randomUUID();

@@ -5,13 +5,14 @@ import type {
   TaskState,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 
-/** What a bench asks for when it claims a task. A chat is refused when `chat` is `false`, as for a bench that does not run chats, and an agent task when `agents` is `false`. */
+/** What a bench asks for when it claims a task. A chat is refused when `chat` is `false`, as for a bench that does not run chats, an agent task when `agents` is `false`, and a task with no agent when `personal` is `false`. */
 export interface TaskClaimProps {
   benchId: string;
   taskId: string;
   now: Date;
   chat?: boolean;
   agents?: boolean;
+  personal?: boolean;
 }
 
 /** What a bench's claim on a task came to. */
@@ -78,6 +79,8 @@ export interface TaskOfferOptions {
   chat?: boolean;
   /** Agent tasks are left out when `false`. */
   agents?: boolean;
+  /** Tasks with no agent are left out when `false`. */
+  personal?: boolean;
   /** Tasks that weigh more slots than this are left out. */
   maxSlotWeight?: number;
 }

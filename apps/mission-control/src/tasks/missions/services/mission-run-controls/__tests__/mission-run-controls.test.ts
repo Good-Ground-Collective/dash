@@ -9,8 +9,9 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 let services: TaskServicesWorld;
 let controls: StoredMissionRunControls;
-beforeEach(() => {
+beforeEach(async () => {
   services = new TaskServicesWorld();
+  await services.allowPersonalWork();
   services.startClock();
   const { tasks, chatTasks, threads, missionRunControls } = services.world;
   controls = new StoredMissionRunControls({

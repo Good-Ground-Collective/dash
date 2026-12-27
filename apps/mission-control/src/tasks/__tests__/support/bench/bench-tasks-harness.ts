@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import type { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -87,7 +88,7 @@ export class BenchTasksHarness {
     this.chat = new BenchChatHarness({ harness: this });
   }
 
-  /** Pairs a bench of the owner's, with `bench:tasks` when `tasks` is set. */
+  /** Pairs a bench of the owner's, with `bench:tasks` when `tasks` is set, whose daemon reports personal work. */
   async pair(props: { name: string; tasks: boolean }): Promise<PairedBench> {
     const created = await this.accounts.createAccount({
       cookie: this.cookie,
@@ -122,6 +123,16 @@ export class BenchTasksHarness {
       context: await this.accounts.auth.identity.auth.$context,
       workspaceId: foundingWorkspaceId,
       input: { serviceAccountId: principalId },
+    });
+    await this.records.update({
+      principalId,
+      reportedAt: new Date(),
+      change: {
+        info: {
+          ...BenchFixtures.info().payload,
+          tasks: { ready: true, personal: true },
+        },
+      },
     });
     return { principalId, authorization: `Bearer ${reissued.secret}` };
   }
@@ -304,6 +315,9 @@ export class BenchTasksHarness {
   }
 
   static async start(): Promise<BenchTasksHarness> {
-    return new BenchTasksHarness(await BenchTaskApp.launch());
+    const parts = await BenchTaskApp.launch();
+    await parts.world.claudeTokens.holdOwnTokens([parts.ownerUserId]);
+
+    return new BenchTasksHarness(parts);
   }
 }

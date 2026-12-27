@@ -110,7 +110,7 @@ export const taskSchema = z.object({
     .uuid()
     .nullable()
     .describe(
-      "The Claude token the latest claim chose for the agent's run, or `null` before one and for a task with no agent.",
+      "The Claude token the latest claim chose for the run, lent to its agent or, for a task with no agent, its starter's own. `null` before a claim and once that token is removed.",
     ),
   kind: z.string(),
   question: z.string().describe('What was asked. Data, never a command.'),
