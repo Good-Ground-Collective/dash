@@ -7,9 +7,10 @@ import (
 )
 
 // samePlatform says whether asked, written as os/arch or os/arch/variant, is the
-// platform own in any spelling Docker reads as it.
+// platform own in any spelling Docker reads as it. One that also asks for a
+// version or features of the system, in brackets, is not.
 func samePlatform(asked, own string) bool {
-	if !strings.Contains(asked, "/") {
+	if !strings.Contains(asked, "/") || strings.ContainsAny(asked, "()") {
 		return false
 	}
 	wanted, err := platforms.Parse(asked)

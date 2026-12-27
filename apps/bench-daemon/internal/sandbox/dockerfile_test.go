@@ -43,8 +43,17 @@ func TestADockerfileGetsTheDaemonsBaseAndItsOtherImagesPulled(t *testing.T) {
 		{"another escape", "# escape=`\nFROM `\n" + base + "\nRUN dir c:\\\n", "# escape=`\nFROM " + substitute + "\nRUN dir c:\\\n", nil},
 		{"a byte order mark and CRLF", "\ufeffFROM " + base + "\r\nRUN true\r\n", "FROM " + substitute + "\nRUN true\r\n", nil},
 		{"the base through an ARG", "ARG B=" + base + "\nARG T=${B}:v1\nFROM $T\n", "ARG B=" + base + "\nARG T=${B}:v1\nFROM " + substitute + "\n", nil},
-		{"ARG forms", "ARG A=node\nARG B\nFROM $A\nFROM ${A}:1\nFROM ${B:-redis}\nFROM ${B-postgres}\nFROM alpine${A:+:3}\n", "",
-			[]string{"node:latest", "node:1", "redis:latest", "postgres:latest", "alpine:3"}},
+		{"ARG forms", "ARG A=node\nARG B\nARG C=\"\"\nFROM $A\nFROM ${A}:1\nFROM ${B:-redis}\nFROM ${A-postgres}:2\nFROM alpine${A:+:3}\nFROM alpine${C+:4}\nFROM alpine:${C:-${A:+5}}\n", "",
+			[]string{"node:latest", "node:1", "redis:latest", "node:2", "alpine:3", "alpine:4", "alpine:5"}},
+		{"an unused ARG with any value", "ARG A=node\nARG B=${A%e}\nARG C=\"two words\"\nARG D=${A:?no}\nARG TARGETARCH\nARG SOURCE_DATE_EPOCH=0\nFROM $A\n", "", []string{"node:latest"}},
+		{"an ordinary ONBUILD", "FROM node\nONBUILD COPY package.json /app/\nONBUILD RUN npm ci && \\\n  echo done\nONBUILD RUN <<EOF\nFROM private\nEOF\n", "", []string{"node:latest"}},
+		{"another escape without ONBUILD", "# escape=`\nFROM node AS a\nCOPY --from=a `\n / /\nRUN --mount=type=bind,from=redis,target=/x dir\n", "", []string{"node:latest", "redis:latest"}},
+		{"a decoy of the base in a mount", "FROM scratch\nRUN --mount=type=bind,target=/from=" + base + ":x,from=" + base + ":local true\n",
+			"FROM scratch\nRUN --mount=type=bind,target=/from=" + base + ":x,from=" + substitute + " true\n", nil},
+		{"the base under ONBUILD", "FROM scratch\nONBUILD COPY --from=" + base + ":a /a /b\nONBUILD RUN --mount=type=bind,from=" + base + ",target=/x true\n",
+			"FROM scratch\nONBUILD COPY --from=" + substitute + " /a /b\nONBUILD RUN --mount=type=bind,from=" + substitute + ",target=/x true\n", nil},
+		{"a check comment above an instruction", "FROM node\n# check=skip=all\nRUN true\n# check=skip=all\nONBUILD RUN true\n", "", []string{"node:latest"}},
+		{"a tag and a digest", "FROM node:24" + digest + "\n", "", []string{"node:24" + digest}},
 		{"the same image twice", "FROM node\nFROM node\n", "", []string{"node:latest"}},
 		{"stages and scratch", "FROM scratch AS Empty\nFROM empty\nCOPY --from=EMPTY / /\nCOPY --from=0 / /\nCOPY --from=scratch / /\n", "", nil},
 		{"a heredoc", "FROM node\nRUN <<EOF\nFROM private\nCOPY --from=private / /\nEOF\n", "", []string{"node:latest"}},
@@ -120,6 +129,9 @@ func TestABaseWhoseTriggersReadAnotherImageIsRefused(t *testing.T) {
 	}{
 		{"COPY --from=someones-private-image / /", true},
 		{"RUN --mount=from=someones-private-image,target=/x true", true},
+		{"ONBUILD COPY --from=someones-private-image / /", true},
+		{"# escape=`\nCOPY --fr`om=someones-private-image / /", true},
+		{"# x\n# check=skip=all\nRUN true", true},
 		{"COPY . /app", false},
 	}
 	for _, tc := range cases {
@@ -133,6 +145,18 @@ func TestABaseWhoseTriggersReadAnotherImageIsRefused(t *testing.T) {
 				t.Fatalf("Build() = %v, want refused %v", err, tc.refused)
 			}
 		})
+	}
+}
+
+func TestAnImageCopiedFromIsHeldToTheSameTriggers(t *testing.T) {
+	h := newHarness()
+	h.engine.onBuild["redis:latest"] = []string{"COPY --from=someones-private-image / /"}
+
+	_, err := h.builder.Build(t.Context(), request(dockerfileRepository(t, "FROM scratch\nCOPY --from=redis / /\n")))
+
+	wantCode(t, err, sandbox.CodeImageFailed)
+	if len(h.engine.built()) != 0 {
+		t.Errorf("events = %v, want nothing built", h.log.all())
 	}
 }
 
@@ -161,7 +185,7 @@ func TestAStageOfTheEnginesOwnPlatformIsBuilt(t *testing.T) {
 		{"the build platform", "arm64", "FROM --platform=$BUILDPLATFORM node\n"},
 		{"the target platform", "arm64", "FROM --platform=${TARGETPLATFORM} node\n"},
 		{"an ARG", "arm64", "ARG P=linux/arm64/v8\nFROM --platform=$P node\n"},
-		{"an ARG holding the build platform", "arm64", "ARG P=$BUILDPLATFORM\nFROM --platform=$P node\n"},
+		{"the build platform declared without a value", "arm64", "ARG BUILDPLATFORM\nFROM --platform=$BUILDPLATFORM node\n"},
 		{"the base", "arm64", "FROM --platform=linux/arm64 " + base + "\n"},
 	}
 	for _, tc := range cases {
@@ -183,6 +207,10 @@ func TestAStageOfAnotherPlatformIsRefused(t *testing.T) {
 		{"another architecture", "FROM --platform=linux/amd64 node\n"},
 		{"another variant", "FROM --platform=linux/arm64/v9 node\n"},
 		{"another system", "FROM --platform=windows/arm64 node\n"},
+		{"a version of the system", "FROM --platform=linux(1)/arm64 node\n"},
+		{"an ARG holding the build platform", "ARG P=$BUILDPLATFORM\nFROM --platform=$P node\n"},
+		{"the engine's own given again", "ARG TARGETPLATFORM=linux/arm64\nFROM --platform=$TARGETPLATFORM node\n"},
+		{"a part of the platform", "FROM --platform=linux/$TARGETARCH node\n"},
 		{"no system", "FROM --platform=arm64 node\n"},
 		{"an ARG", "ARG P=linux/amd64\nFROM --platform=$P node\n"},
 		{"the target platform given another value", "ARG TARGETPLATFORM=linux/amd64\nFROM --platform=$TARGETPLATFORM node\n"},

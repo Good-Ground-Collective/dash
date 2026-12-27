@@ -2,10 +2,8 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"strings"
-
-	"github.com/moby/buildkit/frontend/dockerfile/parser"
 )
 
 // prepareDockerfile substitutes the base and puts every image the Dockerfile
@@ -30,46 +28,36 @@ func (b *Builder) prepareDockerfile(ctx context.Context, source []byte) ([]byte,
 			return nil, imageFailure("the sandbox image could not be had", err)
 		}
 	}
-	pulled := map[externalImage]bool{}
 	for _, image := range plan.images {
-		if pulled[image] {
-			continue
-		}
-		pulled[image] = true
 		if err := b.pullNamed(ctx, image); err != nil {
-			return nil, imageFailure("the image "+image.ref+" the Dockerfile names could not be had", err)
+			return nil, imageFailure("the image "+image+" the Dockerfile names could not be had", err)
 		}
 	}
 	return plan.content, nil
 }
 
-func (b *Builder) pullNamed(ctx context.Context, image externalImage) error {
-	if err := b.Engine.PullImage(ctx, image.ref, nil); err != nil {
+func (b *Builder) pullNamed(ctx context.Context, ref string) error {
+	if err := b.Engine.PullImage(ctx, ref, nil); err != nil {
 		return err
 	}
-	if !image.stageBase {
-		return nil
-	}
-	held, err := b.Engine.InspectImage(ctx, image.ref)
+	held, err := b.Engine.InspectImage(ctx, ref)
 	if err != nil {
 		return err
 	}
 	return checkTriggers(held.OnBuild)
 }
 
-// checkTriggers refuses a base whose ONBUILD instructions read from an image or
-// a stage, which would reach an image nothing pulled.
+// checkTriggers refuses an image whose own ONBUILD instructions read from an
+// image or a stage, which would reach an image nothing pulled. The engine reads
+// them of every image a build uses, not only of one a stage starts from.
 func checkTriggers(triggers []string) error {
-	for _, instruction := range triggers {
-		parsed, err := parser.Parse(strings.NewReader(instruction))
+	for _, text := range triggers {
+		command, err := readTrigger(text)
 		if err != nil {
-			return fmt.Errorf("read its ONBUILD instructions: %w", err)
+			return fmt.Errorf("its ONBUILD instructions are not supported: %w", err)
 		}
-		for _, node := range parsed.AST.Children {
-			from, err := sources(node)
-			if err != nil || len(from) > 0 {
-				return fmt.Errorf("its ONBUILD instructions read from another image, which is not supported")
-			}
+		if len(sources(command)) > 0 {
+			return errors.New("its ONBUILD instructions read from another image, which is not supported")
 		}
 	}
 	return nil

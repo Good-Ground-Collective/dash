@@ -948,16 +948,29 @@ which ends the step it is running. A task whose build ran out of time fails.
 
 The repository is treated as untrusted:
 
-- Every other image it names is pulled from its registry, even when the bench
-  holds one of that name, so a repository cannot read an image that only your
-  machine has. The daemon sends no registry login.
+- Every image it names in its stack file or Dockerfile is pulled from its
+  registry, even when the bench holds one of that name, so a repository cannot
+  read an image that only your machine has. The exceptions are the daemon's own
+  sandbox image and the images it built, which are not pulled again. The daemon
+  sends no registry login.
+- An image that a Dockerfile names may not have `ONBUILD` instructions that read
+  from another image or stage.
 - The build context is the clone without any `.git`, without what
   `.dockerignore` or `<Dockerfile>.dockerignore` leaves out, and without links
   that point out of it. It is limited to 512 MiB and 200,000 files and folders.
 - A stack file or Dockerfile that is a link, or lies in `.git`, is refused.
-- A Dockerfile can't name another frontend, or use a variable only the engine
-  knows to say which image it starts from.
+- A Dockerfile that one version of the engine could read as naming another image
+  than the daemon does is refused, with a message that says what to change. An
+  image's name must be written plainly, without escapes. Only a `FROM` can take
+  it from a variable, which needs an `ARG` with a plain value before the first
+  `FROM`, used as `$NAME`, `${NAME}` or with `:-`, `-`, `:+` or `+`. A variable
+  that the engine sets itself, such as `TARGETARCH`, can't be part of the name.
+  Flags can't hold quotes, escapes or spaces once they are read, a heredoc is
+  opened as `<<NAME`, and `ONBUILD` can't be used with another escape character.
+- A Dockerfile can't name a frontend other than `docker/dockerfile`, and is
+  always built with the engine's own.
 - A Dockerfile stage can't ask for a platform other than the engine's own.
+  `$BUILDPLATFORM` and `$TARGETPLATFORM` work as the whole value of `--platform`.
 - A repository can't name an image under `dash-sandbox/`, which is where the
   daemon keeps the images it builds.
 
@@ -986,8 +999,9 @@ The steps of a Dockerfile build have no memory, CPU or PID cap, because the
 engine's build call ignores them (tested on Docker 29.4). A build can therefore
 exhaust the container VM's memory on a Mac, or the host's on Linux. A build
 the daemon can't cancel, because the daemon was killed or the engine doesn't
-answer, can go on running in the engine. This has to be settled before tasks are
-switched to containers.
+answer, can go on running in the engine. This is accepted because a build has a
+time limit. Capping builds is tracked in
+[issue 1554](https://github.com/Good-Ground-Collective/dash/issues/1554).
 
 Everything a stack creates is labelled with the task and written in the task's
 ledger entry before it is made, and is removed however the task ends.

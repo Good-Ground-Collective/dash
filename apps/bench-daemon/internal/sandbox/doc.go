@@ -3,7 +3,11 @@
 // takes all of it away again.
 //
 // The repository is not trusted. A file of it is opened only inside the clone
-// and never through a link, an image it names is always pulled from its
-// registry, and no environment value of its stack file reaches an error, a label
-// or the ledger. The names of its services do.
+// and never through a link, and no environment value of its stack file reaches
+// an error, a label or the ledger. The names of its services do.
+//
+// An image it names is always pulled from its registry, so that it cannot read
+// one that only this machine holds. The daemon's own base image and the images
+// it built are not pulled again. A Dockerfile is read with BuildKit's parser,
+// and refused where a version of the engine could find another image in it.
 package sandbox
