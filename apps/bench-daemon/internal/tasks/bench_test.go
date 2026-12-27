@@ -324,7 +324,9 @@ func (failingWorkspaces) Remember(context.Context, string, tasks.Session) error 
 
 func (failingWorkspaces) Sessions(context.Context) ([]tasks.LedgerEntry, error) { return nil, nil }
 
-func (failingWorkspaces) ReleaseAll(context.Context) error { return nil }
+func (failingWorkspaces) Shelve(context.Context, string) error { return nil }
+
+func (failingWorkspaces) ReleaseAll(context.Context, time.Time) error { return nil }
 
 type syncBuffer struct {
 	mu      sync.Mutex
