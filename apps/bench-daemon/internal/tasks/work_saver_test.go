@@ -2,8 +2,10 @@ package tasks_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -159,6 +161,12 @@ func (f *chatFixture) saved() map[string]string {
 func (f *chatFixture) savedBranches() []string {
 	f.t.Helper()
 	return strings.Fields(git(f.t, f.repos.clone, "for-each-ref", "--format=%(refname:short)", "refs/heads/dash-task"))
+}
+
+// savedRefs are the saved branches and then the refs of left behind commits.
+func (f *chatFixture) savedRefs() []string {
+	f.t.Helper()
+	return append(f.savedBranches(), strings.Fields(git(f.t, f.repos.clone, "for-each-ref", "--format=%(refname)", "refs/dash-task"))...)
 }
 
 // reached says whether a branch of the clone reaches the commit.
@@ -655,7 +663,7 @@ func TestGitWorkspacesSavesAndRemovesLockedWorktrees(t *testing.T) {
 	}
 }
 
-const leftBehindRef = savedRef + "-reflog"
+const leftBehindRef = "refs/" + savedRef + "/reflog"
 
 // abandon commits on the detached HEAD of dir and goes back, so that only the
 // reflog knows the commit.
@@ -720,10 +728,20 @@ func TestGitWorkspacesSavesTheCommitsOnlyTheReflogKnows(t *testing.T) {
 			}
 			return []string{commit}
 		}},
-		{name: "in a worktree inside the folder", want: []string{savedRef + "-worktree-nested-reflog"}, leave: func(t *testing.T, f *chatFixture) []string {
+		{name: "in a worktree inside the folder", want: []string{"refs/" + savedRef + "-worktree-nested/reflog"}, leave: func(t *testing.T, f *chatFixture) []string {
 			nested := filepath.Join(f.dir, "nested")
 			git(t, f.dir, "worktree", "add", "--detach", nested)
 			return []string{f.abandon(nested, "work")}
+		}},
+		{name: "pushed under another id", want: []string{leftBehindRef}, leave: func(t *testing.T, f *chatFixture) []string {
+			git(t, f.dir, "checkout", "-b", "feature")
+			commit := f.commit(f.dir, "work", "work")
+			f.commit(f.repos.pusher, "work", "work")
+			git(t, f.repos.pusher, "commit", "--amend", "-m", "made again")
+			git(t, f.repos.pusher, "push", "origin", "HEAD:feature")
+			git(t, f.dir, "fetch", "origin")
+			git(t, f.dir, "reset", "--hard", "refs/remotes/origin/feature")
+			return []string{commit}
 		}},
 		{name: "none, when every commit is on a branch", leave: func(t *testing.T, f *chatFixture) []string {
 			git(t, f.dir, "checkout", "-b", "feature")
@@ -739,8 +757,8 @@ func TestGitWorkspacesSavesTheCommitsOnlyTheReflogKnows(t *testing.T) {
 
 			f.shelve()
 
-			if diff := cmp.Diff(tc.want, f.savedBranches(), cmpopts.EquateEmpty()); diff != "" {
-				t.Fatalf("saved branches (-want +got):\n%s", diff)
+			if diff := cmp.Diff(tc.want, f.savedRefs(), cmpopts.EquateEmpty()); diff != "" {
+				t.Fatalf("saved refs (-want +got):\n%s", diff)
 			}
 			if len(commits) == 0 {
 				return
@@ -752,7 +770,7 @@ func TestGitWorkspacesSavesTheCommitsOnlyTheReflogKnows(t *testing.T) {
 	}
 }
 
-func TestGitWorkspacesKeepsOneBranchOfLeftBehindCommitsAndResumesWithoutIt(t *testing.T) {
+func TestGitWorkspacesKeepsOneRefOfLeftBehindCommitsAndResumesWithoutIt(t *testing.T) {
 	f := newChatFixture(t)
 	first := f.abandon(f.dir, "first")
 	f.shelve()
@@ -770,11 +788,48 @@ func TestGitWorkspacesKeepsOneBranchOfLeftBehindCommitsAndResumesWithoutIt(t *te
 	if got := git(t, f.repos.clone, "for-each-ref", "--format=%(refname) %(objectname)"); got != refs {
 		t.Errorf("refs after a save with nothing new = %q, want %q", got, refs)
 	}
-	if diff := cmp.Diff([]string{leftBehindRef}, f.savedBranches()); diff != "" {
-		t.Fatalf("saved branches (-want +got):\n%s", diff)
+	if diff := cmp.Diff([]string{leftBehindRef}, f.savedRefs()); diff != "" {
+		t.Fatalf("saved refs (-want +got):\n%s", diff)
 	}
 	f.wantReachedBy(leftBehindRef, first)
 	f.wantReachedBy(leftBehindRef, second)
+}
+
+func TestGitWorkspacesSavesAHeadThatOnlyAnEarlierReflogRefReaches(t *testing.T) {
+	f := newChatFixture(t)
+	commit := f.abandon(f.dir, "work")
+	f.shelve()
+	f.dir = f.prepare("task-1")
+	git(t, f.dir, "checkout", "--detach", commit)
+
+	f.shelve()
+
+	if diff := cmp.Diff([]string{savedRef, leftBehindRef}, f.savedRefs()); diff != "" {
+		t.Fatalf("saved refs (-want +got):\n%s", diff)
+	}
+	if got := git(t, f.repos.clone, "rev-parse", savedRef); got != commit {
+		t.Errorf("saved branch = %s, want %s", got, commit)
+	}
+}
+
+func TestGitWorkspacesLeavesLeftBehindCommitsOutOfAPush(t *testing.T) {
+	for _, push := range [][]string{{"push"}, {"push", "--all"}} {
+		t.Run(strings.Join(push, " "), func(t *testing.T) {
+			f := newChatFixture(t)
+			f.abandon(f.dir, "work")
+			f.shelve()
+			if diff := cmp.Diff([]string{leftBehindRef}, f.savedRefs()); diff != "" {
+				t.Fatalf("saved refs (-want +got):\n%s", diff)
+			}
+			pushed := f.commit(f.repos.clone, "pushed", "pushed")
+
+			git(t, f.repos.clone, push...)
+
+			if got, want := git(t, f.repos.origin, "for-each-ref", "--format=%(refname) %(objectname)"), "refs/heads/main "+pushed; got != want {
+				t.Errorf("refs of the origin = %q, want %q", got, want)
+			}
+		})
+	}
 }
 
 func TestGitWorkspacesKeepsAFolderWhoseRemovedSubmoduleHasUnpushedCommits(t *testing.T) {
@@ -877,6 +932,242 @@ func TestGitWorkspacesSavesOnlyTheHeadOfAWorktreeWhoseFilesAreGone(t *testing.T)
 	}
 	if got := f.prepare("task-1"); git(t, got, "rev-parse", "HEAD") != commit {
 		t.Errorf("the folder made again is not at %s", commit)
+	}
+}
+
+// gitDirOf is the git folder the clone keeps of the worktree at dir.
+func gitDirOf(t *testing.T, dir string) string {
+	t.Helper()
+	return git(t, dir, "rev-parse", "--path-format=absolute", "--git-dir")
+}
+
+// recordRelativePath writes where the worktree at dir is as git does with
+// worktree.useRelativePaths, which not every git the tests run on knows.
+func recordRelativePath(t *testing.T, dir string) {
+	t.Helper()
+
+	gitDir := gitDirOf(t, dir)
+	top := git(t, dir, "rev-parse", "--path-format=absolute", "--show-toplevel")
+	relative, err := filepath.Rel(gitDir, filepath.Join(top, ".git"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(gitDir, "gitdir"), relative+"\n")
+}
+
+func removeAll(t *testing.T, dir string) {
+	t.Helper()
+
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGitWorkspacesSavesAGoneWorktreeRecordedByARelativePath(t *testing.T) {
+	cases := []struct {
+		name string
+		// lose makes a commit only a reflog knows, takes the files away and
+		// answers the commit.
+		lose func(t *testing.T, f *chatFixture) string
+		want string
+	}{
+		{name: "a worktree inside the folder", want: "refs/" + savedRef + "-worktree-nested/reflog", lose: func(t *testing.T, f *chatFixture) string {
+			nested := filepath.Join(f.dir, "nested")
+			git(t, f.dir, "worktree", "add", "--detach", nested)
+			commit := f.abandon(nested, "work")
+			recordRelativePath(t, nested)
+			removeAll(t, nested)
+			return commit
+		}},
+		{name: "the emptied task folder", want: leftBehindRef, lose: func(t *testing.T, f *chatFixture) string {
+			commit := f.abandon(f.dir, "work")
+			recordRelativePath(t, f.dir)
+			removeAll(t, f.dir)
+			if err := os.Mkdir(f.dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			return commit
+		}},
+		{name: "the missing task folder", want: leftBehindRef, lose: func(t *testing.T, f *chatFixture) string {
+			commit := f.abandon(f.dir, "work")
+			recordRelativePath(t, f.dir)
+			removeAll(t, f.dir)
+			return commit
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChatFixture(t)
+			commit := tc.lose(t, f)
+
+			f.release()
+
+			if diff := cmp.Diff([]string{tc.want}, f.savedRefs()); diff != "" {
+				t.Fatalf("saved refs (-want +got):\n%s", diff)
+			}
+			f.wantReachedBy(tc.want, commit)
+		})
+	}
+}
+
+// wantUnsaved releases a chat whose folder is gone, and wants an error saying
+// why, with the chat and the git folder of its worktree kept.
+func (f *chatFixture) wantUnsaved(why, gitDir string) {
+	f.t.Helper()
+
+	err := f.workspaces.Release(f.t.Context(), "task-1")
+
+	if err == nil || !strings.Contains(err.Error(), why) {
+		f.t.Errorf("Release() = %v, want an error saying %q", err, why)
+	}
+	if entries := ledgerEntries(f.t, f.repos.root); len(entries) != 1 || entries[0].Disposable {
+		f.t.Errorf("ledger = %+v, want the entry kept, not disposable", entries)
+	}
+	if _, err := os.Stat(gitDir); err != nil {
+		f.t.Errorf("Stat(%s) = %v, want the worktree's git folder kept", gitDir, err)
+	}
+}
+
+func TestGitWorkspacesKeepsAGoneWorktreeWhoseSubmoduleHasUnpushedCommits(t *testing.T) {
+	f := newChatFixture(t)
+	git(t, f.dir, "submodule", "add", newInnerRepository(t), "inner")
+	f.commit(filepath.Join(f.dir, "inner"), "new", "new")
+	gitDir := gitDirOf(t, f.dir)
+	recordRelativePath(t, f.dir)
+	removeAll(t, f.dir)
+
+	f.wantUnsaved("not pushed", gitDir)
+}
+
+func TestGitWorkspacesKeepsWhatItCannotTellIsSaved(t *testing.T) {
+	cases := []struct {
+		name  string
+		why   string
+		spoil func(t *testing.T, gitDir string)
+	}{
+		{name: "a git folder with no record of its worktree", why: "does not say where its worktree is", spoil: func(t *testing.T, gitDir string) {
+			removeAll(t, filepath.Join(gitDir, "gitdir"))
+		}},
+		{name: "a git folder with an empty record of its worktree", why: "does not say where its worktree is", spoil: func(t *testing.T, gitDir string) {
+			writeFile(t, filepath.Join(gitDir, "gitdir"), "")
+		}},
+		{name: "a submodule repository with no HEAD", why: "is damaged", spoil: func(t *testing.T, gitDir string) {
+			removeAll(t, filepath.Join(gitDir, "modules", "inner", "HEAD"))
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChatFixture(t)
+			git(t, f.dir, "submodule", "add", newInnerRepository(t), "inner")
+			f.commit(f.dir, "work", "work")
+			gitDir := gitDirOf(t, f.dir)
+			removeAll(t, f.dir)
+			tc.spoil(t, gitDir)
+
+			f.wantUnsaved(tc.why, gitDir)
+		})
+	}
+}
+
+// changedListing is a git whose worktree list is passed through change.
+type changedListing struct {
+	tasks.GitRunner
+	change func(listed string) string
+}
+
+func (c changedListing) Stream(ctx context.Context, env []string, stdout io.Writer, program string, args ...string) ([]byte, error) {
+	if !slices.Contains(args, "worktree") || !slices.Contains(args, "list") {
+		return c.GitRunner.Stream(ctx, env, stdout, program, args...)
+	}
+	var listed bytes.Buffer
+	stderr, err := c.GitRunner.Stream(ctx, env, &listed, program, args...)
+	_, writeErr := io.WriteString(stdout, c.change(listed.String()))
+	return stderr, errors.Join(err, writeErr)
+}
+
+func TestGitWorkspacesFailsWhenTheWorktreeListAndTheGitFoldersDisagree(t *testing.T) {
+	cases := []struct {
+		name   string
+		why    string
+		change func(t *testing.T, f *chatFixture, gitDir, listed string) string
+	}{
+		{name: "a listed worktree with no git folder", why: "its git folder cannot be found", change: func(t *testing.T, _ *chatFixture, gitDir, listed string) string {
+			if err := os.Rename(gitDir, filepath.Join(t.TempDir(), "moved")); err != nil {
+				t.Error(err)
+			}
+			return listed
+		}},
+		{name: "a git folder of a worktree that is not listed", why: "git does not list the worktree", change: func(_ *testing.T, f *chatFixture, _, listed string) string {
+			return strings.ReplaceAll(listed, filepath.Base(f.dir), "other")
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newChatFixture(t)
+			f.abandon(f.dir, "work")
+			gitDir := gitDirOf(t, f.dir)
+			removeAll(t, f.dir)
+			f.workspaces.Git = changedListing{GitRunner: f.workspaces.Git, change: func(listed string) string {
+				return tc.change(t, f, gitDir, listed)
+			}}
+
+			err := f.workspaces.Release(t.Context(), "task-1")
+
+			if err == nil || !strings.Contains(err.Error(), tc.why) {
+				t.Errorf("Release() = %v, want an error saying %q", err, tc.why)
+			}
+			if entries := ledgerEntries(t, f.repos.root); len(entries) != 1 || entries[0].Disposable {
+				t.Errorf("ledger = %+v, want the entry kept, not disposable", entries)
+			}
+		})
+	}
+}
+
+func TestGitWorkspacesSavesATaskBesideTheDamagedRecordOfAnotherWorktree(t *testing.T) {
+	damages := []struct {
+		name   string
+		damage func(t *testing.T, record string)
+	}{
+		{name: "missing", damage: func(t *testing.T, record string) { removeAll(t, record) }},
+		{name: "empty", damage: func(t *testing.T, record string) { writeFile(t, record, "") }},
+		{name: "garbled", damage: func(t *testing.T, record string) { writeFile(t, record, "\x01\x02 no path") }},
+	}
+	for _, tc := range damages {
+		for _, gone := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, folder gone %v", tc.name, gone), func(t *testing.T) {
+				f := newChatFixture(t)
+				other := filepath.Join(t.TempDir(), "other")
+				git(t, f.repos.clone, "worktree", "add", "--detach", other)
+				tc.damage(t, filepath.Join(gitDirOf(t, other), "gitdir"))
+				commit := f.commit(f.dir, "work", "work")
+				if gone {
+					removeAll(t, f.dir)
+				}
+
+				f.release()
+
+				if got := git(t, f.repos.clone, "rev-parse", savedRef); got != commit {
+					t.Errorf("saved branch = %s, want %s", got, commit)
+				}
+				f.dir = f.prepare("task-1")
+				f.release()
+			})
+		}
+	}
+}
+
+func TestGitWorkspacesReleasesAChatWithNeitherFolderNorWorktree(t *testing.T) {
+	f := newChatFixture(t)
+	removeAll(t, f.dir)
+	git(t, f.repos.clone, "worktree", "prune")
+
+	f.release()
+
+	if entries := ledgerEntries(t, f.repos.root); len(entries) != 0 {
+		t.Errorf("ledger = %v, want it empty", entries)
+	}
+	if got := f.savedBranches(); len(got) != 0 {
+		t.Errorf("saved branches = %v, want none", got)
 	}
 }
 

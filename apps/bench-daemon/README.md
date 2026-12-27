@@ -773,11 +773,16 @@ exists nowhere else: uncommitted and untracked files, and commits no branch, tag
 or remote-tracking ref reaches. Ignored files are not saved. The work goes on a
 local branch of the clone, `dash-task/<task id>`, which is never pushed. A
 staged version that differs from its file, an earlier save and the commits of a
-half-done merge or rebase go on branches named after it. Commits only the
-worktree's reflog still knows, such as amended or reset ones, go on one branch,
-`dash-task/<task id>-reflog`, which a resume does not start from. A worktree
-inside the folder gets branches of its own,
-`dash-task/<task id>-worktree-<path>`. The branches stay until you delete them.
+half-done merge or rebase go on branches named after it. A worktree inside the
+folder gets branches of its own, `dash-task/<task id>-worktree-<path>`. The
+branches stay until you delete them.
+
+Commits only the worktree's reflog still knows, such as amended or reset ones,
+or the originals of commits GitHub made again, go on a ref that is no branch.
+`git branch` does not list it, a push does not send it unless you name it or use
+`--mirror`, and a resume does not start from it. To look at it, run
+`git log refs/dash-task/<task id>/reflog` in the clone. A worktree inside the
+folder has its own, `refs/dash-task/<task id>-worktree-<path>/reflog`.
 
 Saving runs no hook, filter, signing or file system monitor, and needs no git
 identity. git may still normalise line endings as your settings and the
@@ -792,6 +797,8 @@ The bench keeps the folder, logs why and tries again later when it cannot save
 everything. That happens when:
 
 - the clone cannot be found, or the folder is no longer the worktree it was;
+- the clone's record of the task's worktree, or a submodule's repository, is
+  damaged;
 - the saved branch is checked out outside the task's folder;
 - a submodule or another repository in the folder has uncommitted work;
 - such a repository, or a submodule that was since removed or deinitialised,

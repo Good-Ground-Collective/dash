@@ -269,11 +269,11 @@ func (r quietRepo) reflogCommits(ctx context.Context, gitDir string, born bool) 
 	return slices.Compact(named), nil
 }
 
-// unreached answers those of commits that no branch, tag or remote-tracking ref
-// reaches. One that is gone is left out.
+// unreached answers those of commits that no branch, tag, remote-tracking ref or
+// leftBehindRef reaches. One that is gone is left out.
 func (r quietRepo) unreached(ctx context.Context, commits []string) ([]string, error) {
 	args := append([]string{"rev-list", "--ignore-missing"}, commits...)
-	listed, err := r.run(ctx, append(args, "--not", "--branches", "--tags", "--remotes")...)
+	listed, err := r.run(ctx, append(args, "--not", "--branches", "--tags", "--remotes", "--glob=refs/"+savedBranchPrefix+"*")...)
 	if err != nil {
 		return nil, err
 	}

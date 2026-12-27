@@ -21,8 +21,6 @@ const (
 	shortCommit       = 12
 	maxNestedName     = 100
 	commitsPerCommand = 500
-
-	leftBehindSuffix = "-reflog"
 )
 
 var (
@@ -39,11 +37,17 @@ var pendingFiles = []string{
 // savedBranch is the branch a task's work is saved on.
 func savedBranch(taskID string) string { return savedBranchPrefix + taskID }
 
+// leftBehindRef holds the commits that only the reflog of the worktree saved on
+// branch knows. It is no branch, as most are copies of commits that were pushed
+// under another id.
+func leftBehindRef(branch string) string { return "refs/" + branch + "/reflog" }
+
 // workSaver puts what a task's folder holds that exists nowhere else on local
-// branches of its clone, which are never pushed. It runs nothing from the
+// branches of its clone, which are never pushed, and commits only a reflog
+// knows on a ref that is no branch. It runs nothing from the
 // repository: no hook, filter, signing or file system monitor, and it needs no
-// git identity. It only ever adds commits and moves or deletes its own saved
-// branches, and leaves the worktree's index as it was. What it cannot put in
+// git identity. It only ever adds commits and moves or deletes its own refs,
+// and leaves the worktree's index as it was. What it cannot put in
 // the clone, a commit of a repository inside the folder that is not pushed,
 // makes the save fail.
 type workSaver struct {
@@ -65,6 +69,9 @@ type taskFolder struct {
 	// own are the resolved paths of the worktrees that are the task's: the one
 	// at its folder and those below it.
 	own map[string]bool
+	// gitDirs are the git folders the clone keeps of its worktrees, by the
+	// worktree's resolved path.
+	gitDirs map[string]string
 	// elsewhere are the branches checked out outside the task's folder.
 	elsewhere map[string]bool
 }
@@ -114,16 +121,22 @@ func (s workSaver) save(ctx context.Context, clone, folder, branch string) error
 		return err
 	}
 
+	common = resolvePath(common)
+	gitDirs, err := worktreeGitDirs(common)
+	if err != nil {
+		return err
+	}
+
 	root := resolvePath(folder)
-	task := taskFolder{clone: quiet, common: resolvePath(common), own: map[string]bool{}, elsewhere: map[string]bool{}}
+	task := taskFolder{clone: quiet, common: common, own: map[string]bool{}, gitDirs: gitDirs, elsewhere: map[string]bool{}}
 	var held *listedWorktree
 	var nested []listedWorktree
 	for _, worktree := range worktrees {
-		worktree.path = resolvePath(worktree.path)
+		worktree.path = resolvePath(fromGitDir(filepath.Join(common, "worktrees", "any"), worktree.path))
 		switch {
 		case worktree.path == root:
 			held = &worktree
-		case strings.HasPrefix(worktree.path, root+string(filepath.Separator)):
+		case isBelow(worktree.path, root):
 			nested = append(nested, worktree)
 		default:
 			task.elsewhere[worktree.branch] = true
@@ -131,11 +144,19 @@ func (s workSaver) save(ctx context.Context, clone, folder, branch string) error
 		}
 		task.own[worktree.path] = true
 	}
+	for path, gitDir := range gitDirs {
+		if (path == root || isBelow(path, root)) && !task.own[path] {
+			return fmt.Errorf("git does not list the worktree %s, whose git folder is %s", path, gitDir)
+		}
+	}
 
 	if held == nil && info != nil {
 		if entries, err := os.ReadDir(folder); err != nil || len(entries) > 0 {
 			return errors.Join(fmt.Errorf("%s is not a worktree of %s", folder, clone), err)
 		}
+	}
+	if gitDir := filepath.Join(common, "worktrees", filepath.Base(root)); held == nil && damagedRecord(gitDir) {
+		return fmt.Errorf("the files of %s are gone and %s does not say where its worktree is", folder, gitDir)
 	}
 	for _, worktree := range nested {
 		relative, err := filepath.Rel(root, worktree.path)
@@ -196,28 +217,17 @@ func (s workSaver) goneSnapshot(ctx context.Context, task taskFolder, worktree l
 		held.tree = held.headTree
 	}
 
-	links, err := filepath.Glob(filepath.Join(task.common, "worktrees", "*", "gitdir"))
-	if err != nil {
+	gitDir, found := task.gitDirs[worktree.path]
+	if !found {
+		return snapshot{}, fmt.Errorf("the files of the worktree %s are gone and its git folder cannot be found", worktree.path)
+	}
+	if held.pending, err = task.clone.pendingCommits(ctx, gitDir); err != nil {
 		return snapshot{}, err
 	}
-	for _, link := range links {
-		content, err := os.ReadFile(link)
-		if err != nil {
-			return snapshot{}, err
-		}
-		if resolvePath(filepath.Dir(strings.TrimSpace(string(content)))) != worktree.path {
-			continue
-		}
-		gitDir := filepath.Dir(link)
-		if held.pending, err = task.clone.pendingCommits(ctx, gitDir); err != nil {
-			return snapshot{}, err
-		}
-		if held.visited, err = task.clone.reflogCommits(ctx, gitDir, held.head != ""); err != nil {
-			return snapshot{}, err
-		}
-		return held, s.checkModules(ctx, filepath.Join(gitDir, "modules"))
+	if held.visited, err = task.clone.reflogCommits(ctx, gitDir, held.head != ""); err != nil {
+		return snapshot{}, err
 	}
-	return held, nil
+	return held, s.checkModules(ctx, filepath.Join(gitDir, "modules"))
 }
 
 // snapshot reads the worktree at dir into trees, through a copy of its index.
@@ -444,9 +454,14 @@ func (s workSaver) checkStarted(ctx context.Context, dir string) error {
 
 // checkModules checks every submodule repository kept under dir, at any depth.
 // They are deleted with the worktree's git folder, and a submodule that was
-// removed or deinitialised has no files left that would show it.
+// removed or deinitialised has no files left that would show it. A folder with
+// only a part of a repository is an error, as its commits cannot be read.
 func (s workSaver) checkModules(ctx context.Context, dir string) error {
-	if present(filepath.Join(dir, "HEAD")) && present(filepath.Join(dir, "objects")) {
+	hasHead, hasObjects := present(filepath.Join(dir, "HEAD")), present(filepath.Join(dir, "objects"))
+	if hasHead != hasObjects {
+		return fmt.Errorf("the submodule repository %s is damaged", dir)
+	}
+	if hasHead {
 		repo, err := s.quiet(ctx, dir, "GIT_DIR="+dir, "GIT_WORK_TREE="+dir)
 		if err != nil {
 			return err
@@ -507,8 +522,8 @@ func keep(ctx context.Context, task taskFolder, held snapshot, branch, taskID st
 		if old.id != "" && holds(old) {
 			return old.id, nil
 		}
-		for ref, saved := range existing {
-			if !strings.HasSuffix(ref, leftBehindSuffix) && holds(saved) {
+		for _, saved := range existing {
+			if holds(saved) {
 				return saved.id, nil
 			}
 		}
@@ -547,7 +562,7 @@ func keep(ctx context.Context, task taskFolder, held snapshot, branch, taskID st
 			continue
 		}
 		beside := branch + "-" + extra[:shortCommit]
-		if err := task.move(ctx, beside, extra, ""); err != nil {
+		if err := task.move(ctx, branchRefs+beside, extra, ""); err != nil {
 			return err
 		}
 	}
@@ -560,18 +575,17 @@ func keep(ctx context.Context, task taskFolder, held snapshot, branch, taskID st
 	}
 	switch {
 	case superseded && old.id != "":
-		return task.move(ctx, branch, "", old.id)
+		return task.move(ctx, branchRefs+branch, "", old.id)
 	case !superseded && tip != old.id:
-		return task.move(ctx, branch, tip, old.id)
+		return task.move(ctx, branchRefs+branch, tip, old.id)
 	}
 	return nil
 }
 
 // keepLeftBehind puts the commits HEAD has been at that no ref reaches, such as
-// amended ones, on one branch beside the saved one: a commit with the newest of
-// each line of them as parents, and what the branch held before. It runs after
-// keep, whose branches count as reaching a commit, so it has no say in what a
-// resume starts from.
+// amended ones, on the worktree's leftBehindRef: a commit with the newest of
+// each line of them as parents, and what the ref held before. It runs after
+// keep, whose branches count as reaching a commit.
 func keepLeftBehind(ctx context.Context, task taskFolder, visited []string, branch, taskID string) error {
 	var left []string
 	for chunk := range slices.Chunk(visited, commitsPerCommand) {
@@ -592,8 +606,8 @@ func keepLeftBehind(ctx context.Context, task taskFolder, visited []string, bran
 		return nil
 	}
 
-	beside := branch + leftBehindSuffix
-	old, err := task.clone.run(ctx, "for-each-ref", "--format=%(objectname)", branchRefs+beside)
+	ref := leftBehindRef(branch)
+	old, err := task.clone.run(ctx, "for-each-ref", "--format=%(objectname)", ref)
 	if err != nil {
 		return err
 	}
@@ -608,21 +622,76 @@ func keepLeftBehind(ctx context.Context, task taskFolder, visited []string, bran
 	if err != nil {
 		return err
 	}
-	return task.move(ctx, beside, commit, old)
+	return task.move(ctx, ref, commit, old)
 }
 
-// move points the branch at commit, or deletes it for an empty commit, when it
+// move points the ref at commit, or deletes it for an empty commit, when it
 // still is where it was: at old, or nowhere for an empty old.
-func (t taskFolder) move(ctx context.Context, branch, commit, old string) error {
-	if t.elsewhere[branch] {
+func (t taskFolder) move(ctx context.Context, ref, commit, old string) error {
+	if branch, isBranch := strings.CutPrefix(ref, branchRefs); isBranch && t.elsewhere[branch] {
 		return fmt.Errorf("the branch %s is checked out outside the task's folder", branch)
 	}
-	args := []string{"update-ref", "--no-deref", branchRefs + branch, commit, old}
+	args := []string{"update-ref", "--no-deref", ref, commit, old}
 	if commit == "" {
-		args = []string{"update-ref", "--no-deref", "-d", branchRefs + branch, old}
+		args = []string{"update-ref", "--no-deref", "-d", ref, old}
 	}
 	_, err := t.clone.run(ctx, args...)
 	return err
+}
+
+// worktreeGitDirs answers the git folder that common keeps of each worktree, by
+// the worktree's resolved path. One that does not say where its worktree is, is
+// left out, as git leaves it out of its list.
+func worktreeGitDirs(common string) (map[string]string, error) {
+	kept := filepath.Join(common, "worktrees")
+	entries, err := os.ReadDir(kept)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	gitDirs := map[string]string{}
+	for _, entry := range entries {
+		gitDir := filepath.Join(kept, entry.Name())
+		if recorded := recordedPath(gitDir); recorded != "" {
+			gitDirs[resolvePath(filepath.Dir(fromGitDir(gitDir, recorded)))] = gitDir
+		}
+	}
+	return gitDirs, nil
+}
+
+// recordedPath is where a worktree's git folder says its .git file is, or empty
+// when it does not say.
+func recordedPath(gitDir string) string {
+	content, err := os.ReadFile(filepath.Join(gitDir, "gitdir"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(content))
+}
+
+// damagedRecord says whether gitDir is there but does not say where its
+// worktree is. git names it after the worktree's folder, which is then all that
+// tells whose it is.
+func damagedRecord(gitDir string) bool {
+	return present(gitDir) && recordedPath(gitDir) == ""
+}
+
+// fromGitDir is a path as a worktree's git folder records it, which may be
+// relative to that folder. A git older than relative worktree paths lists them
+// as they are recorded; as all these folders lie side by side, any of them will
+// do as gitDir.
+func fromGitDir(gitDir, path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(gitDir, path)
+}
+
+func isBelow(path, folder string) bool {
+	return strings.HasPrefix(path, folder+string(filepath.Separator))
 }
 
 // resolvePath is path with its links followed, as far as it exists, so that a
