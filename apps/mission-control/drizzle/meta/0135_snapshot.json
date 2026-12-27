@@ -1,5 +1,5 @@
 {
-  "id": "2966e61f-71a8-413e-87c3-1958bdb0406f",
+  "id": "e44260cb-2f4c-4d28-80af-a68844d360cc",
   "prevId": "a970cd85-a071-42ad-a06f-f40c45df889e",
   "version": "7",
   "dialect": "postgresql",
@@ -3725,13 +3725,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
-        },
-        "personal": {
-          "name": "personal",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -9755,6 +9748,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_labels": {
+          "name": "status_labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_status": {
+          "name": "project_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_activity_at": {
           "name": "last_activity_at",
           "type": "timestamp with time zone",
@@ -9852,6 +9863,24 @@
         },
         "priority": {
           "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_labels": {
+          "name": "status_labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_status": {
+          "name": "project_status",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -10090,6 +10119,24 @@
         },
         "priority": {
           "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_labels": {
+          "name": "status_labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_status": {
+          "name": "project_status",
           "type": "text",
           "primaryKey": false,
           "notNull": false

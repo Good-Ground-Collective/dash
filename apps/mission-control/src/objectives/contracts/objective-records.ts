@@ -25,6 +25,24 @@ const trackedRecordSchema = z.object({
   stage: workItemStageSchema,
   priority: prioritySchema.nullable(),
   lastActivityAt: timestampSchema,
+  scopeKey: z
+    .string()
+    .nullable()
+    .describe(
+      'Which tracker mapping the item follows. Null when it follows none, or no read has stored it yet.',
+    ),
+  statusLabels: z
+    .array(z.string())
+    .nullable()
+    .describe(
+      'Every label name the tracker reported, which a mapping picks statuses from. Null until a read stores it.',
+    ),
+  projectStatus: z
+    .string()
+    .nullable()
+    .describe(
+      'The Project’s Status option as the tracker spells it. Null when there is none, or no read has stored it yet.',
+    ),
 });
 
 export const initiativeRecordSchema = trackedRecordSchema.extend({

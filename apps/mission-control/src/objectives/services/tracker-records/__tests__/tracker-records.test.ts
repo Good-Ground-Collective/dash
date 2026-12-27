@@ -155,3 +155,34 @@ describe('TrackerRecords ticket due date and priority value', () => {
     ]);
   });
 });
+
+describe('TrackerRecords mapping inputs', () => {
+  it('stores a record’s scope, label names and raw Project Status', () => {
+    const inputs = {
+      scopeKey: 'github:other-org',
+      labels: ['status:in-review', 'Bug'],
+      projectStatus: 'Ready for QA',
+    };
+    const { epic, initiative, ticket } = ObjectivesFixtures;
+
+    const stored = TrackerRecords.from({
+      initiatives: [
+        initiative({ externalId: 'PVT_launch', title: 'Launch', ...inputs }),
+      ],
+      epics: [epic({ externalId: 'E1', ...inputs })],
+      tickets: [
+        ticket({ externalId: 'T1', epicId: 'E1', position: 0, ...inputs }),
+      ],
+      activity: [],
+      truncated: false,
+    });
+
+    for (const [record] of [stored.initiatives, stored.epics, stored.tickets]) {
+      expect(record).toMatchObject({
+        scopeKey: 'github:other-org',
+        statusLabels: ['status:in-review', 'Bug'],
+        projectStatus: 'Ready for QA',
+      });
+    }
+  });
+});

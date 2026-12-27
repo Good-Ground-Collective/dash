@@ -15,6 +15,13 @@ const query: TrackerQuery = {
   projectIds: ['PVT_1', 'PVT_2'],
 };
 
+const adaEngineer = {
+  name: 'Ada Lovelace',
+  avatarUrl: 'https://avatars.githubusercontent.com/u/1?s=48',
+  source: 'github-assignee',
+  inherited: false,
+};
+
 describe('GithubTaskTracker initiatives', () => {
   it('reads an organisation’s Projects, closed ones as closed, with the latest status update’s target date', async () => {
     const snapshot = await TrackerGithub.organisation().tracker().read(query);
@@ -33,6 +40,9 @@ describe('GithubTaskTracker initiatives', () => {
         stage: 'todo',
         priority: null,
         dueDate: '2026-12-31',
+        scopeKey: null,
+        labels: [],
+        projectStatus: null,
         lastActivityAt: '2026-11-20T09:00:00Z',
       },
       expect.objectContaining({
@@ -191,18 +201,16 @@ describe('GithubTaskTracker epic fields', () => {
       url: 'https://github.com/acme/app/issues/10',
       level: 'epic',
       description: 'Epic body',
-      engineer: {
-        name: 'Ada Lovelace',
-        avatarUrl: 'https://avatars.githubusercontent.com/u/1?s=48',
-        source: 'github-assignee',
-        inherited: false,
-      },
+      engineer: adaEngineer,
       title: 'Issue 10',
       state: 'open',
       statusName: 'Open',
       stage: 'todo',
       priority: 'P2',
       dueDate: '2026-12-15',
+      scopeKey: 'github:acme',
+      labels: ['epic', 'P1'],
+      projectStatus: null,
       lastActivityAt: '2026-11-20T09:00:00Z',
       initiativeIds: ['PVT_1'],
     });

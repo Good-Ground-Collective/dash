@@ -20,6 +20,9 @@ const record = {
   stage: 'todo',
   priority: null,
   lastActivityAt: '2026-11-25T09:00:00.000Z',
+  scopeKey: null,
+  statusLabels: null,
+  projectStatus: null,
 } as const;
 
 /**
