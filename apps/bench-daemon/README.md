@@ -841,6 +841,40 @@ another run's token, but the account could change the folder's mode back.
 An agent's run turns on the agent's plugins and turns off every other plugin the
 bench has on, keeping `dash-heartbeats@dash` so Dash can follow it.
 
+The plugins and MCP servers of a bench carry the connector credentials of the
+person who paired it, such as Slack, Gmail and Jira. So a personal run started
+by anyone else, which Mission Control marks `restricted`, turns off every plugin
+but `dash-heartbeats@dash` and loads only that plugin's MCP server: no user,
+local or project MCP server, no other plugin's and no claude.ai connector. The
+pairer's own personal runs are not restricted.
+
+The daemon names what to turn off and which server to load on the runner's start
+line. The runner gives both to Claude Code, the server under a strict MCP
+configuration, and confirms what it gave. Only its `ready` line may come before
+that, and the daemon sends the run no message from its owner until then. A
+runner that confirms something else, writes anything else first, or has not
+confirmed within a minute is killed, and the run fails with `runner_error`. The start line of a restricted run is of a
+newer protocol version, so a runner that does not know the restriction refuses
+it and never starts Claude.
+
+A bench with a
+[`managed-mcp.json`](https://code.claude.com/docs/en/managed-mcp) cannot run a
+restricted run: Claude Code exits at startup, and the run fails.
+
+The restriction does not block everything of the pairer's:
+
+- A plugin that managed settings turn on stays on, though its MCP servers are
+  not loaded.
+- The rest of the bench user's settings still applies: their hooks, commands,
+  agents, skills, `CLAUDE.md`, permission rules and output styles. So do the
+  repository's own settings, hooks and `env`.
+- The run has the bench's OS account. It can read `~/.claude.json`, and it can
+  start another `claude` from Bash, which loads the pairer's plugins and servers.
+
+A chat resumed restricted after an earlier life that was not may still list a
+tool whose server is gone. The server is not started, and a call never reaches
+it.
+
 ## Running a mission
 
 A mission is a chat that drives an epic or an initiative with flight-rules. The

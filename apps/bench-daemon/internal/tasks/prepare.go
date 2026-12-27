@@ -138,10 +138,12 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		return prepared
 	}
 
-	if prepared.identity.work != dash.WorkAgent {
-		return prepared
+	switch identity := prepared.identity; {
+	case identity.work == dash.WorkAgent:
+		identity.agent, err = s.describeAgent(ctx, *assigned.Payload.AgentID, identity.credentials, prepared.environment, prepared.dir)
+	case identity.credentials.Restricted:
+		identity.restriction, err = s.describeRestriction(ctx, prepared.environment, prepared.dir)
 	}
-	prepared.identity.agent, err = s.describeAgent(ctx, *assigned.Payload.AgentID, prepared.identity.credentials, prepared.environment, prepared.dir)
 	if err != nil {
 		prepared.code, prepared.err = codeRunnerError, err
 	}

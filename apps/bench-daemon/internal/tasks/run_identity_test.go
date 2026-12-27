@@ -203,7 +203,9 @@ func TestSupervisorRunsAPersonalTaskWithOnlyItsStartersCredentials(t *testing.T)
 			}
 			b := newBench(t, behaviour)
 			inheritCredentials(b)
-			b.supervisor.Plugins = staticPlugins{err: errors.New("a personal run turns no plugin off")}
+			if !tc.credentials.Restricted {
+				b.supervisor.Plugins = staticPlugins{err: errors.New("an unrestricted run turns no plugin off")}
+			}
 			taskID := b.server.QueuePersonalTask("Why?", tc.kind, tc.credentials)
 			stop := b.start()
 			env, start := b.runnerFiles(taskID)

@@ -22,6 +22,8 @@ import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts
 import { FlightRulesMissionControls } from '#src/run/services/mission-controls/flight-rules-mission-controls.ts';
 import { FlightRulesMissionKeeper } from '#src/run/services/mission-keeper/flight-rules-mission-keeper.ts';
 import type { MissionKeeper } from '#src/run/services/mission-keeper/mission-keeper.ts';
+import { LineRestrictionConfirmation } from '#src/run/services/restriction-confirmation/line-restriction-confirmation.ts';
+import type { RestrictionConfirmation } from '#src/run/services/restriction-confirmation/restriction-confirmation.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import { LineStepMessages } from '#src/run/services/step-messages/line-step-messages.ts';
 import type { StepMessages } from '#src/run/services/step-messages/step-messages.ts';
@@ -38,6 +40,7 @@ export class AgentTaskRun implements TaskRun {
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
   private readonly runTimeLimit = new RunTimeLimit();
   private readonly runOptions: AgentRunOptions;
+  private readonly restriction: RestrictionConfirmation;
   private readonly stepMessages: StepMessages;
   private publishing = false;
   private chat: ChatSession | null = null;
@@ -47,6 +50,9 @@ export class AgentTaskRun implements TaskRun {
     this.stepMessages = new LineStepMessages({
       writer: this.props.writer,
       timeoutMs: runnerConfig.stepMessagesTimeoutMs,
+    });
+    this.restriction = new LineRestrictionConfirmation({
+      writer: this.props.writer,
     });
     this.runOptions = new SdkAgentRunOptions({
       stepMessages: this.stepMessages,
@@ -64,7 +70,7 @@ export class AgentTaskRun implements TaskRun {
     const { writer } = this.props;
     writer.write({
       type: 'ready',
-      protocol: runnerConfig.protocolVersion,
+      protocol: start.protocol,
       runnerVersion: this.props.runnerVersion,
       sdkVersion: this.props.sdkVersion,
     });
@@ -225,20 +231,22 @@ export class AgentTaskRun implements TaskRun {
 
       const { chat } = this;
       if (chat !== null) {
+        const options = this.runOptions.chat({ start, abort, facts });
+        const query = this.props.query({ prompt: chat.prompt(), options });
+        this.restriction.confirm(start, options);
         return await chat.drive({
-          query: this.props.query({
-            prompt: chat.prompt(),
-            options: this.runOptions.chat({ start, abort, facts }),
-          }),
+          query,
           observe: (message) => this.observe(message, facts),
           abort,
         });
       }
 
+      const options = this.runOptions.research({ start, abort, facts });
       const messages = this.props.query({
         prompt: this.props.taskPrompt.prompt(start),
-        options: this.runOptions.research({ start, abort, facts }),
+        options,
       });
+      this.restriction.confirm(start, options);
       for await (const message of messages) {
         if (abort.reason !== null) {
           return { kind: 'aborted', reason: abort.reason };

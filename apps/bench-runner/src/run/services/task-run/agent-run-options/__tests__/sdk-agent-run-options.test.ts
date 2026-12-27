@@ -91,3 +91,58 @@ describe('SdkAgentRunOptions with an agent', () => {
     expect(runOptions.research(run)).not.toHaveProperty('env');
   });
 });
+
+describe('SdkAgentRunOptions with a restriction', () => {
+  const onlyMcpServers = {
+    'plugin:dash-heartbeats:dash': {
+      command: '/plugins/dash/mcp.sh',
+      args: [],
+      env: {},
+      alwaysLoad: true,
+    },
+  };
+  const restriction = {
+    disablePlugins: ['noise@acme', 'dash-heartbeats@dash'],
+    onlyMcpServers,
+  };
+  const restricted = {
+    settings: {
+      enabledPlugins: { 'noise@acme': false },
+      disableClaudeAiConnectors: true,
+    },
+    strictMcpConfig: true,
+    mcpServers: onlyMcpServers,
+    settingSources: ['user', 'project', 'local'],
+  };
+
+  it('restricts research, a chat and a resumed chat', () => {
+    const run = contexts.of({ protocol: 2, restriction });
+    const resumed = contexts.of({
+      protocol: 2,
+      restriction,
+      kind: 'chat',
+      resumeSessionId: 'session-1',
+    });
+
+    for (const options of [
+      runOptions.research(run),
+      runOptions.chat(run),
+      runOptions.chat(resumed),
+    ]) {
+      expect(options).toMatchObject(restricted);
+      expect(options.hooks?.PreToolUse).toHaveLength(1);
+    }
+    expect(runOptions.chat(resumed).resume).toBe('session-1');
+    expect(runOptions.chat(run).hooks).toHaveProperty('PostToolUse');
+  });
+
+  it('keeps the MCP servers of every other run', () => {
+    for (const run of [contexts.of(), contexts.of({ agent })]) {
+      for (const options of [runOptions.research(run), runOptions.chat(run)]) {
+        expect(options).not.toHaveProperty('strictMcpConfig');
+        expect(options).not.toHaveProperty('mcpServers');
+        expect(options.hooks ?? {}).not.toHaveProperty('PreToolUse');
+      }
+    }
+  });
+});
