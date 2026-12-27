@@ -72,7 +72,11 @@
       "refusedNoteFile": "/home/ada/.local/state/agentic/a_b_c_d/notes/.5d2c1a40-8b7e-4f3a-9c61-2e0f4a7b8d13.refused.json",
       "artifactsDirectory": "/home/ada/.local/state/agentic/a_b_c_d/artifacts",
       "artifactFile": "/home/ada/.local/state/agentic/a_b_c_d/artifacts/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
-      "sessionDescriptorFile": "/home/ada/.local/state/agentic/a_b_c_d/session.json"
+      "sessionDescriptorFile": "/home/ada/.local/state/agentic/a_b_c_d/session.json",
+      "requestId": "4a1f9b2c-6d3e-4f8a-b7c5-1e2d3c4b5a69",
+      "servicesDirectory": "/home/ada/.local/state/agentic/a_b_c_d/services",
+      "serviceRequestFile": "/home/ada/.local/state/agentic/a_b_c_d/services/4a1f9b2c-6d3e-4f8a-b7c5-1e2d3c4b5a69.request.json",
+      "serviceReplyFile": "/home/ada/.local/state/agentic/a_b_c_d/services/4a1f9b2c-6d3e-4f8a-b7c5-1e2d3c4b5a69.reply.json"
     },
     {
       "env": { "AGENTIC_STATE_DIR": "/srv/agentic" },
@@ -94,7 +98,11 @@
       "refusedNoteFile": "/srv/agentic/abc-123/notes/.n1.refused.json",
       "artifactsDirectory": "/srv/agentic/abc-123/artifacts",
       "artifactFile": "/srv/agentic/abc-123/artifacts/000000000000000000000000000000000000000000000000000000000000000f",
-      "sessionDescriptorFile": "/srv/agentic/abc-123/session.json"
+      "sessionDescriptorFile": "/srv/agentic/abc-123/session.json",
+      "requestId": "r1",
+      "servicesDirectory": "/srv/agentic/abc-123/services",
+      "serviceRequestFile": "/srv/agentic/abc-123/services/r1.request.json",
+      "serviceReplyFile": "/srv/agentic/abc-123/services/r1.reply.json"
     }
   ],
   "readers": [
@@ -113,5 +121,15 @@
       "readerFile": "/srv/agentic/readers.d/bench-daemon.json"
     }
   ],
-  "invalidReaders": ["", "Hooks", "a/b", "../escape", "a.b", "a_b", "a b"]
+  "invalidReaders": ["", "Hooks", "a/b", "../escape", "a.b", "a_b", "a b"],
+  "invalidRequestIds": [
+    "",
+    "..",
+    "../escape",
+    "a/b",
+    "a\\b",
+    "a.b",
+    "a b",
+    "a\u0000b"
+  ]
 }

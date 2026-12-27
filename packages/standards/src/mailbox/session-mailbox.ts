@@ -42,6 +42,11 @@ export class SessionMailbox {
     return path.join(this.sessionDirectory, 'artifacts');
   }
 
+  /** The folder where a boxed agent and the daemon exchange service requests and replies, beside `outbox/` so forwarders globbing `outbox/*.json` never see them. */
+  get servicesDirectory(): string {
+    return path.join(this.sessionDirectory, 'services');
+  }
+
   get sessionDescriptorFile(): string {
     return path.join(this.sessionDirectory, 'session.json');
   }
@@ -112,6 +117,22 @@ export class SessionMailbox {
       this.sessionDirectory,
       'notes',
       `.${SessionMailbox.fileId(noteId)}.refused.json`,
+    );
+  }
+
+  /** The file holding the `sandbox.service-request` with this envelope ID. */
+  serviceRequestFile(requestId: string): string {
+    return path.join(
+      this.servicesDirectory,
+      `${SessionMailbox.fileId(requestId)}.request.json`,
+    );
+  }
+
+  /** The file holding the `sandbox.service-reply` to the request with this envelope ID. */
+  serviceReplyFile(requestId: string): string {
+    return path.join(
+      this.servicesDirectory,
+      `${SessionMailbox.fileId(requestId)}.reply.json`,
     );
   }
 

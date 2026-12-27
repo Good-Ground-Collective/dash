@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { ContractFixtures } from '#src/contracts/__tests__/support/contract-fixtures.js';
 import type { ContractDocument } from '#src/contracts/contract-document.js';
-import { contractDocumentSchema } from '#src/contracts/contract-document.js';
 import { codeReview } from '#src/contracts/code-review/code-review.js';
 import { codeReviewTransport } from '#src/contracts/code-review/code-review-transport.js';
 import { evidenceManifest } from '#src/contracts/evidence-manifest.js';
 import { missionMemory } from '#src/contracts/mission-memory/mission-memory.js';
 import { refusedNote } from '#src/contracts/mission-memory/refused-note.js';
+import { stackFile } from '#src/contracts/stack-file/stack-file.js';
+import { validateStackFile } from '#src/contracts/stack-file/stack-file-validator.js';
 import { contractRegistry } from '#src/contracts/registry.js';
 import { subagentStatus } from '#src/contracts/subagent-status.js';
 import {
@@ -29,6 +30,12 @@ const validators = new Map<
   [evidenceManifest.name, validateEvidenceManifest],
   [missionMemory.name, validateMissionMemory],
   [refusedNote.name, validateRefusedNote],
+  [stackFile.name, validateStackFile],
+]);
+
+/** Invalid fixtures that break a rule JSON Schema cannot state, so only Zod and the validator refuse them. */
+const beyondJsonSchema = new Set([
+  'stack-file:invalid/duplicate-service-name.json',
 ]);
 
 describe('contract registry', () => {
@@ -40,6 +47,7 @@ describe('contract registry', () => {
       'evidence-manifest',
       'mission-memory',
       'refused-note',
+      'stack-file',
     ]);
     expect(contractRegistry.every(({ version }) => version === '1.0')).toBe(
       true,
@@ -47,7 +55,10 @@ describe('contract registry', () => {
   });
 });
 
-describe.each(contractRegistry)('$name contract', (contract) => {
+/** Each fixture reaches the validators as `JSON.parse` gives it: `contractDocumentSchema` would drop a `__proto__` key, which they have to judge. */
+const contractSuites = describe.each(contractRegistry);
+
+contractSuites('$name contract', (contract) => {
   it('has a valid and an invalid fixture', async () => {
     const fixtures = await ContractFixtures.load(contract);
 
@@ -62,10 +73,12 @@ describe.each(contractRegistry)('$name contract', (contract) => {
     const validate = validators.get(contract.name);
 
     for (const { file, valid, json: fixture } of fixtures) {
-      const json = contractDocumentSchema.parse(fixture);
+      const json: ContractDocument = JSON.parse(JSON.stringify(fixture));
 
       expect(contract.schema.safeParse(json).success, file).toBe(valid);
-      expect(validateJsonSchema(json), file).toBe(valid);
+      expect(validateJsonSchema(json), file).toBe(
+        valid || beyondJsonSchema.has(`${contract.name}:${file}`),
+      );
       expect(validate?.(json).ok, file).toBe(valid);
     }
   });

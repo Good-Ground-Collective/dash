@@ -1,0 +1,6 @@
+image: i
+services:
+  default:
+    - name: s
+      image: i
+      port: +8e3

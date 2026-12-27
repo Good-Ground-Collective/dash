@@ -1,0 +1,16 @@
+# The image the task runs in.
+image: node:24
+services:
+  default:
+    - name: postgres
+      image: postgres:18-alpine
+      command: [postgres, -c, fsync=off]
+      env: { POSTGRES_PASSWORD: dash }
+      port: 5432
+      healthCheck:
+        command: [pg_isready, -U, postgres]
+        intervalSeconds: 2
+        timeoutSeconds: 5
+        retries: 10
+        startPeriodSeconds: 5
+  optional: []
