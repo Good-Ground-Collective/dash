@@ -153,6 +153,9 @@ runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<SQL
 SELECT 'CREATE ROLE mission_control LOGIN'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mission_control') \gexec
 ALTER ROLE mission_control WITH LOGIN PASSWORD '${DB_PASSWORD}';
+SELECT 'CREATE ROLE mission_control_app NOLOGIN'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mission_control_app') \gexec
+GRANT mission_control_app TO mission_control;
 SELECT 'CREATE DATABASE mission_control OWNER mission_control'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'mission_control') \gexec
 ALTER DATABASE mission_control OWNER TO mission_control;

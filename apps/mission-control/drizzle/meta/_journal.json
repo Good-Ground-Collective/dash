@@ -967,6 +967,13 @@
       "when": 1798337944979,
       "tag": "0140_credentials_revoked",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798357114100,
+      "tag": "0141_task_row_security",
+      "breakpoints": true
     }
   ]
 }

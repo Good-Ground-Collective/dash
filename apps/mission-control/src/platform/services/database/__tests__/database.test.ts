@@ -18,6 +18,7 @@ import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.t
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -93,5 +94,43 @@ describe.skipIf(databaseUrl === null)(
 describe('PostgresDatabase', () => {
   it('rejects a connection URL that is not Postgres', () => {
     expect(() => new PostgresDatabase({ url: 'not-a-url' })).toThrow(ZodError);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('PostgresDatabase.inWorkspace', () => {
+  it('rolls back what the work wrote when it throws', async () => {
+    const database = Stored.database();
+    const before = await Stored.image();
+
+    const work = database.inWorkspace(foundingWorkspaceId, async (tx) => {
+      await tx
+        .update(userTable)
+        .set({ image: 'https://example.com/never-kept.png' })
+        .where(eq(userTable.id, adaId));
+      throw new Error('the work failed');
+    });
+
+    await expect(work).rejects.toThrow('the work failed');
+    expect(await Stored.image()).toBe(before);
+  });
+
+  it('leaves neither the role nor the workspace on the pooled connection', async () => {
+    const database = Stored.database();
+    const session = sql`select pg_backend_pid() as pid, current_user as role, current_setting('app.workspace_id', true) as workspace`;
+
+    const inside = await database.inWorkspace(foundingWorkspaceId, (tx) =>
+      tx.execute(session),
+    );
+    const after = await database.system.execute(session);
+
+    expect(inside.rows[0]).toMatchObject({
+      role: 'mission_control_app',
+      workspace: foundingWorkspaceId,
+    });
+    expect(after.rows[0]).toMatchObject({
+      pid: inside.rows[0]?.['pid'],
+      workspace: '',
+    });
+    expect(after.rows[0]?.['role']).not.toBe('mission_control_app');
   });
 });
