@@ -12,6 +12,7 @@ import {
   knownTaskOutcomes,
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,
+  knownTaskSandboxModes,
   knownTaskStates,
   knownTaskWorkTypes,
   taskAnswerMax,
@@ -196,6 +197,11 @@ export const taskFields = {
     .optional()
     .describe(
       "Whose credentials the run uses. Open: `agent` (the agent's GitHub App and a Claude token its starter lent it), `personal` (the starter's own Claude token and linked GitHub account), or a newer value. A daemon refuses a value it does not know. Never the bench's own logins.",
+    ),
+  sandbox: openStringSchema(knownTaskSandboxModes)
+    .optional()
+    .describe(
+      'Where the task runs. Open: `container` (its own container on the bench), `host` (the bench itself), or a newer value. Absent: `container`. A reader refuses a value it does not know and never treats it as `host`.',
     ),
   mission: taskMissionSchema
     .optional()

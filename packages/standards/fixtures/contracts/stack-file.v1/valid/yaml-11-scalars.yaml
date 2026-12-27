@@ -1,0 +1,17 @@
+image: i
+services:
+  default:
+    - name: s
+      image: i
+      port: 010
+      env:
+        A: yes
+        B: on
+        C: 1_000
+        D: 0b1
+        E: 2001-01-01
+        F: "true"
+        G: '12'
+        H: <<
+        I: 1:30
+        J: .e1

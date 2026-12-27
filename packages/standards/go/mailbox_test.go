@@ -40,6 +40,10 @@ type mailboxCases struct {
 		ArtifactsDirectory    string            `json:"artifactsDirectory"`
 		ArtifactFile          string            `json:"artifactFile"`
 		SessionDescriptorFile string            `json:"sessionDescriptorFile"`
+		RequestID             string            `json:"requestId"`
+		ServicesDirectory     string            `json:"servicesDirectory"`
+		ServiceRequestFile    string            `json:"serviceRequestFile"`
+		ServiceReplyFile      string            `json:"serviceReplyFile"`
 	} `json:"sessions"`
 	Readers []struct {
 		Env              map[string]string `json:"env"`
@@ -48,7 +52,8 @@ type mailboxCases struct {
 		ReadersDirectory string            `json:"readersDirectory"`
 		ReaderFile       string            `json:"readerFile"`
 	} `json:"readers"`
-	InvalidReaders []string `json:"invalidReaders"`
+	InvalidReaders    []string `json:"invalidReaders"`
+	InvalidRequestIDs []string `json:"invalidRequestIds"`
 }
 
 func loadMailboxCases(t *testing.T) mailboxCases {
@@ -145,6 +150,23 @@ func TestSessionPaths(t *testing.T) {
 			content, err := ArtifactContentFile(directory, c.SHA256)
 			if err != nil {
 				t.Fatal(err)
+			}
+			request, err := ServiceRequestFile(directory, c.RequestID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reply, err := ServiceReplyFile(directory, c.RequestID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := ServicesDirectory(directory); got != c.ServicesDirectory {
+				t.Errorf("ServicesDirectory(%q) = %q, want %q", directory, got, c.ServicesDirectory)
+			}
+			if request != c.ServiceRequestFile {
+				t.Errorf("ServiceRequestFile(%q, %q) = %q, want %q", directory, c.RequestID, request, c.ServiceRequestFile)
+			}
+			if reply != c.ServiceReplyFile {
+				t.Errorf("ServiceReplyFile(%q, %q) = %q, want %q", directory, c.RequestID, reply, c.ServiceReplyFile)
 			}
 			if comment != c.CommentFile {
 				t.Errorf("CommentFile(%q, %q) = %q, want %q", directory, c.EnvelopeID, comment, c.CommentFile)
@@ -248,5 +270,20 @@ func TestMailboxRefusesIDsThatCouldLeaveTheFolder(t *testing.T) {
 	}
 	if _, err := RefusedArtifactFile("/state/s", "a", 0); !errors.Is(err, ErrInvalidMailboxID) {
 		t.Errorf("RefusedArtifactFile with version 0 error = %v, want ErrInvalidMailboxID", err)
+	}
+}
+
+func TestServiceFilesRefuseIDsThatCouldLeaveTheFolder(t *testing.T) {
+	ids := loadMailboxCases(t).InvalidRequestIDs
+	if len(ids) == 0 {
+		t.Fatal("no invalid request ids in the fixtures")
+	}
+	for _, id := range ids {
+		if _, err := ServiceRequestFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("ServiceRequestFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+		if _, err := ServiceReplyFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("ServiceReplyFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
 	}
 }

@@ -1,0 +1,18 @@
+{
+  "image": "node:24",
+  "services": {
+    "default": [
+      {
+        "name": "redis",
+        "image": "redis:8",
+        "port": 6379,
+        "env": {
+          "constructor": "a",
+          "prototype": "b",
+          "toString": "",
+          "_1": "line\none"
+        }
+      }
+    ]
+  }
+}

@@ -16,6 +16,7 @@ describe('tool registry', () => {
       ['publish_artifact', '1.0'],
       ['remember', '1.0'],
       ['recall', '1.0'],
+      ['add_service', '1.0'],
     ]);
   });
 });

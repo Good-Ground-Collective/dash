@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "sandbox.service-request",
+  "id": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f",
+  "emittedAt": "2026-12-26T09:30:00Z",
+  "payload": {
+    "service": null,
+    "reason": "The queue tests need it."
+  }
+}
