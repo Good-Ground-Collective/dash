@@ -62,6 +62,9 @@ export class RecallTracker {
       priority: null,
       lastActivityAt: '2026-12-01T00:00:00Z',
       dueDate: null,
+      scopeKey: null,
+      statusLabels: null,
+      projectStatus: null,
     });
     this.reads += 1;
     await this.records.replace({

@@ -27,6 +27,8 @@ describe('ObjectivesModule webhook handlers', () => {
     ['issues', 'opened'],
     ['issues', 'deleted'],
     ['issues', 'transferred'],
+    ['issues', 'labeled'],
+    ['issues', 'unlabeled'],
     ['sub_issues', 'sub_issue_added'],
     ['sub_issues', 'sub_issue_removed'],
     ['sub_issues', 'parent_issue_added'],
@@ -47,7 +49,6 @@ describe('ObjectivesModule webhook handlers', () => {
   });
 
   it.each([
-    ['issues', 'labeled'],
     ['issues', 'milestoned'],
     ['pull_request', 'closed'],
     ['push', null],

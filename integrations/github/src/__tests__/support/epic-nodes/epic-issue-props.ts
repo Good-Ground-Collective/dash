@@ -11,6 +11,7 @@ export interface EpicAssignee {
 export interface EpicIssueProps {
   number: number;
   labels?: string[];
+  repositoryOwner?: string;
   state?: 'OPEN' | 'CLOSED';
   stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
   tickets?: GithubJson[];

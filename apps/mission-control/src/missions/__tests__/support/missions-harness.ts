@@ -140,6 +140,9 @@ export class MissionsHarness {
       priority: null,
       lastActivityAt: '2026-12-01T00:00:00Z',
       dueDate: null,
+      scopeKey: null,
+      statusLabels: null,
+      projectStatus: null,
     });
     await this.records.replace({
       connectionId,

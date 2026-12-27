@@ -78,6 +78,9 @@ export class ObjectivesFixtures {
       priority: null,
       dueDate: null,
       lastActivityAt: recently,
+      scopeKey: null,
+      labels: [],
+      projectStatus: null,
       ...props,
     };
   }
@@ -95,6 +98,9 @@ export class ObjectivesFixtures {
       priority: null,
       dueDate: null,
       lastActivityAt: recently,
+      scopeKey: null,
+      labels: [],
+      projectStatus: null,
       initiativeIds: ['PVT_launch'],
       ...props,
     };
@@ -115,6 +121,9 @@ export class ObjectivesFixtures {
       priority: null,
       dueDate: null,
       lastActivityAt: recently,
+      scopeKey: null,
+      labels: [],
+      projectStatus: null,
       ...props,
     };
   }

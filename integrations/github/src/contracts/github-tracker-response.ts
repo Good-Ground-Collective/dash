@@ -20,6 +20,7 @@ const labelsSchema = z
       .filter((priority) => priority !== null)
       .toSorted();
     return {
+      names,
       epic: names.some((name) => name.toLowerCase() === 'epic'),
       priority: ranked[0] ?? null,
       statusLabels: githubStatusLabelsSchema.parse(names),
@@ -51,9 +52,20 @@ const issueSchema = z.object({
     ),
   closedAt: timestampSchema.nullable(),
   updatedAt: timestampSchema,
+  repository: z
+    .object({ owner: z.object({ login: z.string().min(1) }) })
+    .nullish()
+    .describe(
+      'The repository the issue is in, whose owner may differ from the Project’s.',
+    ),
 });
 
-const noLabels = { epic: false, priority: null, statusLabels: [] };
+const noLabels = {
+  names: [],
+  epic: false,
+  priority: null,
+  statusLabels: [],
+};
 
 /** What a sub-issue shows when the details query has no answer for it. */
 export const githubNoTicketDetail = {

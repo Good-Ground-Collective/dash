@@ -34,6 +34,9 @@ export class ObjectiveRecordRows {
       priority: row.priority,
       dueDate: row.dueDate,
       lastActivityAt: row.lastActivityAt.toISOString(),
+      scopeKey: row.scopeKey,
+      statusLabels: row.statusLabels,
+      projectStatus: row.projectStatus,
     };
   }
 
@@ -64,6 +67,9 @@ export class ObjectiveRecordRows {
       stage: row.stage,
       priority: row.priority,
       lastActivityAt: row.lastActivityAt.toISOString(),
+      scopeKey: row.scopeKey,
+      statusLabels: row.statusLabels,
+      projectStatus: row.projectStatus,
     };
   }
 
