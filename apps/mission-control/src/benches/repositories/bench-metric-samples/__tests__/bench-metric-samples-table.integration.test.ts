@@ -17,7 +17,10 @@ afterEach(async () => {
   await database?.close();
 });
 
-/** Two workspaces with a bench and a sample each, stored before samples had a workspace of their own. */
+/**
+ * Two workspaces with a bench and a sample each, stored before samples had a workspace of their
+ * own.
+ */
 class StoredSamples {
   static statements(): string[] {
     return sides.flatMap((rows) => [

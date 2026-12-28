@@ -14,7 +14,11 @@ type TaskTransaction = Parameters<
 
 /** What the repositories that write a task's transcript share: taking the task's turn, and reading a stored line. */
 export class TranscriptRows {
-  /** Takes the task's row for update, so writers of one task's transcript take turns, and answers the workspace their lines belong to and the highest `seq` the task holds, or 0. The lock lasts until the transaction ends. */
+  /**
+   * Takes the task's row for update, so writers of one task's transcript take turns, and answers
+   * the workspace their lines belong to and the highest `seq` the task holds, or 0. The lock lasts
+   * until the transaction ends.
+   */
   static async lockTranscript(
     transaction: TaskTransaction,
     taskId: string,

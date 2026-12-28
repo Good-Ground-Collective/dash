@@ -9,6 +9,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
+import { TranscriptTaskMissingError } from '#src/tasks/errors.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -28,6 +29,17 @@ export class TranscriptWorkspaceCases {
       await expect(
         TranscriptWorkspaceCases.workspacesOf(database(), chat.id),
       ).resolves.toEqual([taskIds.otherWorkspace]);
+    });
+
+    it('refuses lines for a task that does not exist', async () => {
+      await expect(
+        database().transcript.store({
+          taskId: randomUUID(),
+          claimId: randomUUID(),
+          entries: [{ seq: 1, role: 'agent', text: 'Looking.' }],
+          now: TaskFixtures.after(1),
+        }),
+      ).rejects.toBeInstanceOf(TranscriptTaskMissingError);
     });
 
     it("refuses a line in another workspace than its task's", async () => {

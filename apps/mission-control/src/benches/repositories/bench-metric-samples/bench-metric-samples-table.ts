@@ -17,7 +17,12 @@ import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * Each resource sample a bench reported, kept 48 hours. A bench has one sample per `sampled_at`, so a daemon that resends after an outage stores each once. `rolled_up_at` is null until the sample's 5-minute window has been rolled up; a sample that arrives late for a window already rolled up starts out null again, and the next rollup run recomputes that window. It belongs to `workspace_id`, its bench's workspace, which the row carries so that row-level security reads it without looking up the bench.
+ * Each resource sample a bench reported, kept 48 hours. A bench has one sample per `sampled_at`, so
+ * a daemon that resends after an outage stores each once. `rolled_up_at` is null until the sample's
+ * 5-minute window has been rolled up; a sample that arrives late for a window already rolled up
+ * starts out null again, and the next rollup run recomputes that window. It belongs to
+ * `workspace_id`, its bench's workspace, which the row carries so that row-level security reads it
+ * without looking up the bench.
  */
 export const benchMetricSampleTable = pgTable(
   'bench_metric_sample',
