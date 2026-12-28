@@ -53,8 +53,8 @@ beforeEach(async () => {
   if (databaseUrl === null) {
     return;
   }
-  await database.orm.delete(trackerMappingTable);
-  await database.orm
+  await database.system.delete(trackerMappingTable);
+  await database.system
     .insert(workspaceTable)
     .values([
       { id: foundingWorkspaceId, name: 'Founding' },
@@ -78,7 +78,7 @@ describe.skipIf(databaseUrl === null)('writing inside a transaction', () => {
     const { id: mappingId } = await mappings.findOrCreate(acme);
     const row = { mappingId, source: 'label', values: ['wip'] } as const;
 
-    await database.orm.transaction(async (transaction) => {
+    await database.system.transaction(async (transaction) => {
       await mappings.setStage({
         workspaceId: foundingWorkspaceId,
         ...row,
@@ -122,7 +122,7 @@ describe.skipIf(databaseUrl === null)('seeing a value again', () => {
       mappingId,
       values: [{ ...seen, ticketCount: 2 }],
     });
-    await database.orm
+    await database.system
       .update(trackerMappingSeenValueTable)
       .set({ lastSeenAt: new Date(0) });
 
@@ -132,7 +132,7 @@ describe.skipIf(databaseUrl === null)('seeing a value again', () => {
       values: [{ ...seen, ticketCount: 7 }],
     });
 
-    const [stored] = await database.orm
+    const [stored] = await database.system
       .select()
       .from(trackerMappingSeenValueTable)
       .where(eq(trackerMappingSeenValueTable.mappingId, mappingId));
@@ -161,16 +161,18 @@ describe.skipIf(databaseUrl === null)('deleting a mapping’s workspace', () => 
       values: [{ kind: 'label', value: 'wip', ticketCount: 1 }],
     });
 
-    await database.orm
+    await database.system
       .delete(workspaceTable)
       .where(eq(workspaceTable.id, otherWorkspaceId));
 
-    expect(await database.orm.select().from(trackerMappingTable)).toEqual([]);
+    expect(await database.system.select().from(trackerMappingTable)).toEqual(
+      [],
+    );
     expect(
-      await database.orm.select().from(trackerMappingStageValueTable),
+      await database.system.select().from(trackerMappingStageValueTable),
     ).toEqual([]);
     expect(
-      await database.orm.select().from(trackerMappingSeenValueTable),
+      await database.system.select().from(trackerMappingSeenValueTable),
     ).toEqual([]);
   });
 });

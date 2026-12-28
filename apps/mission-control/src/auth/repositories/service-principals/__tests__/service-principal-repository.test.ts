@@ -168,7 +168,7 @@ describe.skipIf(databaseUrl === null)(
       )) {
         await StoredPrincipals.open().create(record);
       }
-      await database.orm
+      await database.system
         .update(serviceProfileTable)
         .set({ createdAt: new Date('2026-01-01T00:00:00Z') })
         .where(eq(serviceProfileTable.workspaceId, other.id));

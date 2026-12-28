@@ -24,7 +24,7 @@ export class DrizzleUserPresenceRepository implements UserPresenceRepository {
   }
 
   async read(props: { userId: string }): Promise<Presence> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         away: userPresenceTable.away,
         updatedAt: userPresenceTable.updatedAt,
@@ -38,7 +38,7 @@ export class DrizzleUserPresenceRepository implements UserPresenceRepository {
   }
 
   async setAway(props: { userId: string; away: boolean }): Promise<Presence> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .insert(userPresenceTable)
       .values({ userId: props.userId, away: props.away })
       .onConflictDoUpdate({

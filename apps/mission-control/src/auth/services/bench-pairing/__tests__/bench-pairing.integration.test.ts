@@ -75,7 +75,7 @@ describe.skipIf(databaseUrl === null)('Pairing a bench', () => {
     const person = BenchPairingPerson.required(signedIn);
 
     const { paired } = await world.pairBench({ person, benchId: 'mac-studio' });
-    const stored = await world.database.orm.execute(
+    const stored = await world.database.system.execute(
       sql`select (select coalesce(string_agg(t::text, ' '), '') from apikey t) || (select coalesce(string_agg(t::text, ' '), '') from device_code t) as everything`,
     );
 
@@ -117,7 +117,7 @@ describe.skipIf(databaseUrl === null)('Pairing a bench again', () => {
         reporterName: 'seth-laptop',
       }),
     ).toBe(201);
-    const counts = await world.database.orm.execute(
+    const counts = await world.database.system.execute(
       sql`select (select count(*)::int from service_profile where bench_id = 'mac-studio') as accounts, (select count(*)::int from apikey) as keys`,
     );
     expect(counts.rows).toEqual([{ accounts: 1, keys: 1 }]);
@@ -251,7 +251,7 @@ describe.skipIf(databaseUrl === null)(
         userCode: pairing.userCode,
         benchId: 'mac-studio',
       });
-      const stored = await world.database.orm.execute(
+      const stored = await world.database.system.execute(
         sql`select (select count(*)::int from apikey) as keys, (select count(*)::int from service_profile) as accounts, (select status from device_code) as status`,
       );
       const denied = await person.deny(pairing.userCode);

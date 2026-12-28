@@ -59,8 +59,8 @@ class Stored {
     });
   }
 
-  static orm() {
-    return ObjectiveRecordsDatabase.required(store).database.orm;
+  static system() {
+    return ObjectiveRecordsDatabase.required(store).database.system;
   }
 
   /** Stores one labelled epic and ticket on the connection, through the applier. */
@@ -105,7 +105,7 @@ class Stored {
     const rows = [];
     for (const table of [objectiveEpicTable, objectiveTicketTable]) {
       rows.push(
-        ...(await Stored.orm()
+        ...(await Stored.system()
           .select({ stage: table.stage })
           .from(table)
           .where(eq(table.connectionId, connectionId))),
@@ -118,7 +118,7 @@ class Stored {
   static async place(before: () => Promise<void> = async () => {}) {
     const mappings = Stored.mappings();
     const { id: mappingId } = await mappings.findOrCreate(scope);
-    await Stored.orm().transaction(async (transaction) => {
+    await Stored.system().transaction(async (transaction) => {
       await mappings.setStage({
         workspaceId: foundingWorkspaceId,
         mappingId,
@@ -148,7 +148,7 @@ beforeEach(async () => {
     return;
   }
   await store.reset();
-  await Stored.orm().delete(trackerMappingTable);
+  await Stored.system().delete(trackerMappingTable);
   await store.addGracesConnection({
     id: secondId,
     workspaceId: foundingWorkspaceId,
@@ -205,7 +205,7 @@ describe.skipIf(databaseUrl === null)('restaging Jira rows', () => {
     const mappings = Stored.mappings();
     const { id: mappingId } = await mappings.findOrCreate(space);
     const restage = async (values: string[]) =>
-      Stored.orm().transaction(async (transaction) => {
+      Stored.system().transaction(async (transaction) => {
         const row = { mappingId, stage: 'review', source: 'status' } as const;
         await mappings.setStage({
           workspaceId: foundingWorkspaceId,

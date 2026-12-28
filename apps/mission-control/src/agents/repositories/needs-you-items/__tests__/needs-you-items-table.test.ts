@@ -60,7 +60,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await store?.reset();
-  await store?.database.orm.delete(needsYouItemTable);
+  await store?.database.system.delete(needsYouItemTable);
 });
 
 afterAll(async () => {
@@ -77,15 +77,15 @@ describe.skipIf(databaseUrl === null)(
     ])(
       'accepts %s row and refuses it with a break column set',
       async (_kind, row) => {
-        const { orm } = GithubRecordsDatabase.required(store).database;
+        const { system } = GithubRecordsDatabase.required(store).database;
 
         await expect(
-          orm.insert(needsYouItemTable).values(row),
+          system.insert(needsYouItemTable).values(row),
         ).resolves.toBeDefined();
-        await orm.delete(needsYouItemTable);
+        await system.delete(needsYouItemTable);
 
         await expect(
-          orm.insert(needsYouItemTable).values({ ...row, ...strayBreak }),
+          system.insert(needsYouItemTable).values({ ...row, ...strayBreak }),
         ).rejects.toMatchObject({
           cause: { constraint: 'needs_you_item_subject_check' },
         });
@@ -98,10 +98,10 @@ describe.skipIf(databaseUrl === null)(
   'The needs_you_item workspace column',
   () => {
     it('refuses an item with no workspace', async () => {
-      const { orm } = GithubRecordsDatabase.required(store).database;
+      const { system } = GithubRecordsDatabase.required(store).database;
 
       await expect(
-        orm.execute(
+        system.execute(
           sql`insert into ${needsYouItemTable} (kind, reported_by, session_id) values ('needs_input', ${reporterId}, 'session-1')`,
         ),
       ).rejects.toMatchObject({
@@ -116,7 +116,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('closes open objective and Jira items, and leaves every other kind open', async () => {
       const { database, needsYou } = GithubRecordsDatabase.required(store);
-      await database.orm.insert(needsYouItemTable).values([
+      await database.system.insert(needsYouItemTable).values([
         {
           workspaceId: foundingWorkspaceId,
           kind: 'orphaned_objective',
@@ -162,9 +162,9 @@ describe.skipIf(databaseUrl === null)(
         'utf8',
       );
 
-      await database.orm.execute(sql.raw(close));
+      await database.system.execute(sql.raw(close));
 
-      const stillOpen = await database.orm
+      const stillOpen = await database.system
         .select({ kind: needsYouItemTable.kind })
         .from(needsYouItemTable)
         .where(isNull(needsYouItemTable.resolvedAt));

@@ -234,12 +234,12 @@ describe.skipIf(databaseUrl === null)(
       );
       const before = await briefings.spentSince({ since: Hours.at(0) });
 
-      await database.orm.delete(userTable).where(eq(userTable.id, graceId));
+      await database.system.delete(userTable).where(eq(userTable.id, graceId));
 
       await expect(briefings.spentSince({ since: Hours.at(0) })).resolves.toBe(
         before,
       );
-      const rows = await database.orm
+      const rows = await database.system
         .select({ userId: briefingTable.userId })
         .from(briefingTable)
         .orderBy(briefingTable.startedAt);
@@ -251,7 +251,7 @@ describe.skipIf(databaseUrl === null)(
       await briefings.record(
         BriefingRuns.succeeded({ userId: graceId, startedAt: Hours.at(8) }),
       );
-      await database.orm.delete(userTable).where(eq(userTable.id, graceId));
+      await database.system.delete(userTable).where(eq(userTable.id, graceId));
 
       await expect(briefings.history({ ...ada, limit: 10 })).resolves.toEqual(
         [],
@@ -314,7 +314,7 @@ describe.skipIf(databaseUrl === null)(
       const { database } = BriefingsDatabase.required(store);
 
       await expect(
-        database.orm.execute(sql`
+        database.system.execute(sql`
         insert into briefing (workspace_id, trigger, status, started_at, finished_at, error, failure_reason)
         values (${foundingWorkspaceId}, 'manual', 'failed', now(), now(), 'error', 'unknown')
       `),

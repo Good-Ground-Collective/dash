@@ -37,7 +37,7 @@ export class DrizzleReviewPickSpendRepository implements ReviewPickSpendReposito
   }
 
   async record(spend: NewReviewPickSpend): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(reviewPickSpendTable)
       .values({
         userId: spend.userId,
@@ -61,7 +61,7 @@ export class DrizzleReviewPickSpendRepository implements ReviewPickSpendReposito
   }
 
   async spentSince(props: { since: Date }): Promise<number> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         total: sql<string>`coalesce(sum(${reviewPickSpendTable.costMicroUsd}), 0)`,
       })
@@ -71,7 +71,7 @@ export class DrizzleReviewPickSpendRepository implements ReviewPickSpendReposito
   }
 
   async deleteSpentBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(reviewPickSpendTable)
       .where(lt(reviewPickSpendTable.spentAt, props.cutoff))
       .returning({ id: reviewPickSpendTable.id });

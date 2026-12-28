@@ -44,7 +44,7 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
       failure: set.failure,
       pickedAt: set.pickedAt,
     };
-    await this.database.orm
+    await this.database.system
       .insert(reviewPickSetTable)
       .values({ workspaceId, pullRequestNodeId: set.nodeId, ...row })
       .onConflictDoUpdate({
@@ -61,15 +61,17 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
     workspaceId: string;
     nodeId: string;
   }): Promise<ReviewPickSet | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(reviewPickSetTable)
-      .where(
-        and(
-          eq(reviewPickSetTable.workspaceId, props.workspaceId),
-          eq(reviewPickSetTable.pullRequestNodeId, props.nodeId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(reviewPickSetTable)
+        .where(
+          and(
+            eq(reviewPickSetTable.workspaceId, props.workspaceId),
+            eq(reviewPickSetTable.pullRequestNodeId, props.nodeId),
+          ),
         ),
-      );
+    );
     if (row === undefined) {
       return null;
     }

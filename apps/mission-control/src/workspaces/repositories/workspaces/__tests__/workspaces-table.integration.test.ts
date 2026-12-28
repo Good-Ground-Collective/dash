@@ -36,7 +36,7 @@ class DeploymentBeforeActiveWorkspaces {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 
@@ -91,7 +91,7 @@ beforeAll(async () => {
       `insert into service_profile (principal_id, owner_user_id, bench_id, description) values ('${bench}', '${person}', 'studio-mac', 'Desk'), ('${outsiderBench}', '${outsider}', 'loft-mac', 'Loft')`,
       `insert into device_code (device_code, user_code, user_id, expires_at, status) values ('approved-code', 'APPROVED', '${person}', now() + interval '1 day', 'approved'), ('pending-code', 'PENDING', '${person}', now() + interval '1 day', 'pending')`,
     ]) {
-      await deployment.database.orm.execute(statement);
+      await deployment.database.system.execute(statement);
     }
     await deployment.upgrade();
   }

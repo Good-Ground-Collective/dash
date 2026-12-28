@@ -65,7 +65,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
 
   async question(): Promise<string> {
     const id = randomUUID();
-    await this.database.orm.insert(agentQuestionTable).values({
+    await this.database.system.insert(agentQuestionTable).values({
       id,
       reportedBy: artifactPrincipals.first,
       sessionId: 'session-1',
@@ -76,14 +76,14 @@ export class ArtifactsDatabase implements ArtifactWorld {
   }
 
   async stampVersion(versionId: string, at: Date): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(artifactVersionTable)
       .set({ createdAt: at })
       .where(eq(artifactVersionTable.id, versionId));
   }
 
   async closeQuestion(questionId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(agentQuestionTable)
       .set({ status: 'withdrawn', closedAt: new Date() })
       .where(eq(agentQuestionTable.id, questionId));
@@ -91,7 +91,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
 
   async questionAbout(ticket: string): Promise<string> {
     const id = randomUUID();
-    await this.database.orm.insert(agentQuestionTable).values({
+    await this.database.system.insert(agentQuestionTable).values({
       id,
       reportedBy: artifactPrincipals.first,
       sessionId: 'session-1',
@@ -102,25 +102,25 @@ export class ArtifactsDatabase implements ArtifactWorld {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(artifactCommentTable);
-    await orm.delete(artifactRenderTable);
-    await orm.delete(artifactVersionTable);
-    await orm.delete(artifactTable);
-    await orm.delete(artifactObjectTable);
-    await orm.delete(agentQuestionTable);
-    await orm.delete(serviceProfileTable);
-    await orm.delete(researchThreadTable);
-    await orm
+    const system = this.database.system;
+    await system.delete(artifactCommentTable);
+    await system.delete(artifactRenderTable);
+    await system.delete(artifactVersionTable);
+    await system.delete(artifactTable);
+    await system.delete(artifactObjectTable);
+    await system.delete(agentQuestionTable);
+    await system.delete(serviceProfileTable);
+    await system.delete(researchThreadTable);
+    await system
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(artifactPrincipals)));
     await this.seedUsers();
     await SeededFoundingWorkspace.in(this.database);
-    await orm
+    await system
       .insert(workspaceTable)
       .values({ id: otherArtifactWorkspaceId, name: 'Another workspace' })
       .onConflictDoNothing();
-    await orm.insert(serviceProfileTable).values([
+    await system.insert(serviceProfileTable).values([
       {
         principalId: artifactPrincipals.first,
         ownerUserId: artifactPrincipals.owner,
@@ -154,14 +154,14 @@ export class ArtifactsDatabase implements ArtifactWorld {
 
   /** Deletes an agent's account, which takes its artifacts with it. */
   async deletePrincipal(principalId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(userTable)
       .where(inArray(userTable.id, [principalId]));
   }
 
   /** Deletes a question the way an agent's account deletion would. */
   async deleteQuestion(questionId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(agentQuestionTable)
       .where(inArray(agentQuestionTable.id, [questionId]));
   }
@@ -171,7 +171,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
   }
 
   private async seedUsers(): Promise<void> {
-    await this.database.orm.insert(userTable).values([
+    await this.database.system.insert(userTable).values([
       {
         id: artifactPrincipals.owner,
         name: artifactOwnerName,

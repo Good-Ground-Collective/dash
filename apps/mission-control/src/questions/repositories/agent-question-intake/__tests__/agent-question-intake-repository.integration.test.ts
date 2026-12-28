@@ -40,12 +40,12 @@ beforeAll(async () => {
 beforeEach(async () => {
   if (store === undefined) return;
   await store.reset();
-  const { orm } = store.database;
-  await orm
+  const { system } = store.database;
+  await system
     .insert(workspaceTable)
     .values({ id: elsewhere, name: 'Another workspace' })
     .onConflictDoNothing();
-  await orm
+  await system
     .update(serviceProfileTable)
     .set({ workspaceId: elsewhere })
     .where(eq(serviceProfileTable.principalId, principalId));

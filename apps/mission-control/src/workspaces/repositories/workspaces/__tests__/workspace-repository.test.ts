@@ -59,7 +59,7 @@ describe.skipIf(databaseUrl === null)('workspaces in Postgres', () => {
       workspaces.create({ name: 'Orphan', ownerUserId: crypto.randomUUID() }),
     ).rejects.toThrow();
 
-    expect(await database.orm.select().from(workspaceTable)).toEqual([]);
+    expect(await database.system.select().from(workspaceTable)).toEqual([]);
   });
 
   it('drops memberships with their person or their workspace', async () => {
@@ -72,12 +72,16 @@ describe.skipIf(databaseUrl === null)('workspaces in Postgres', () => {
       role: 'member',
     });
 
-    await database.orm.delete(userTable).where(eq(userTable.id, grace));
-    expect(await database.orm.select().from(workspaceMemberTable)).toHaveLength(
-      1,
-    );
+    await database.system.delete(userTable).where(eq(userTable.id, grace));
+    expect(
+      await database.system.select().from(workspaceMemberTable),
+    ).toHaveLength(1);
 
-    await database.orm.delete(workspaceTable).where(eq(workspaceTable.id, id));
-    expect(await database.orm.select().from(workspaceMemberTable)).toEqual([]);
+    await database.system
+      .delete(workspaceTable)
+      .where(eq(workspaceTable.id, id));
+    expect(await database.system.select().from(workspaceMemberTable)).toEqual(
+      [],
+    );
   });
 });

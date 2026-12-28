@@ -67,7 +67,7 @@ describe.skipIf(databaseUrl === null)(
 
       expect(await AcmeReads.priorities(ownedId)).toEqual(['P1', 'P1']);
 
-      const seen = await stored.database.database.orm
+      const seen = await stored.database.database.system
         .select()
         .from(trackerMappingSeenValueTable)
         .where(eq(trackerMappingSeenValueTable.kind, 'priority'));

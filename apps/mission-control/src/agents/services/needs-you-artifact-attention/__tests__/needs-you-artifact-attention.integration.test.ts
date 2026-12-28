@@ -143,7 +143,7 @@ describe.skipIf(databaseUrl === null)(
       const pending = await world.pending({ audience: 'owner' });
       await world.accept(pending);
 
-      await store?.database.orm
+      await store?.database.system
         .delete(artifactTable)
         .where(eq(artifactTable.id, pending.artifactId));
 

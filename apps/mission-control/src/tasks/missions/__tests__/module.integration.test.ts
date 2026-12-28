@@ -33,7 +33,7 @@ class MissionServer {
   /** Stores an epic Ada can read, and a desk bench that is paired for tasks and reports chat. */
   static async seed(store: TasksDatabase): Promise<void> {
     const { database } = store;
-    await database.orm.delete(connectionTable);
+    await database.system.delete(connectionTable);
     const connectionId = await SeededConnection.in(database, {
       provider: 'github',
       kind: 'owned',
@@ -46,7 +46,7 @@ class MissionServer {
       repositorySelection: 'all',
       connectedBy: ada,
     });
-    await database.orm.insert(objectiveEpicTable).values({
+    await database.system.insert(objectiveEpicTable).values({
       connectionId,
       nodeId: 'I_epic',
       title: 'Missions',
@@ -57,7 +57,7 @@ class MissionServer {
       lastActivityAt: new Date(),
       syncedAt: new Date(),
     });
-    await database.orm.insert(objectiveSyncTable).values({
+    await database.system.insert(objectiveSyncTable).values({
       connectionId,
       lastAttemptedAt: new Date(),
       lastSyncedAt: new Date(),
@@ -133,8 +133,8 @@ class MissionServer {
     store: TasksDatabase,
     connectionId: string,
   ): Promise<void> {
-    const { orm } = store.database;
-    await orm.insert(objectiveEpicTable).values({
+    const { system } = store.database;
+    await system.insert(objectiveEpicTable).values({
       connectionId,
       nodeId: 'I_host_epic',
       title: 'Host work',
@@ -145,7 +145,7 @@ class MissionServer {
       lastActivityAt: new Date(),
       syncedAt: new Date(),
     });
-    await orm.insert(objectiveDetailTable).values({
+    await system.insert(objectiveDetailTable).values({
       connectionId,
       nodeId: 'I_host_epic',
       level: 'epic',

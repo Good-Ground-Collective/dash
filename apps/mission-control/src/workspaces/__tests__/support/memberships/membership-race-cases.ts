@@ -75,7 +75,7 @@ export class MembershipRaceCases {
       eq(workspaceMemberTable.role, 'owner'),
     );
     expect(
-      await deployment.database.orm.$count(workspaceMemberTable, owners),
+      await deployment.database.system.$count(workspaceMemberTable, owners),
     ).toBe(1);
   }
 
@@ -112,7 +112,7 @@ export class MembershipRaceCases {
           isNull(workspaceInviteTable.revokedAt),
         );
         expect(
-          await deployment().database.orm.$count(workspaceInviteTable, open),
+          await deployment().database.system.$count(workspaceInviteTable, open),
         ).toBe(0);
       },
     );
@@ -140,7 +140,7 @@ export class MembershipRaceCases {
         MembershipRaceCases.holdMember(scene.graceId),
       );
 
-      const left = await database.orm
+      const left = await database.system
         .select()
         .from(claudeTokenLoanTable)
         .innerJoin(
@@ -158,7 +158,7 @@ export class MembershipRaceCases {
       await scene.setRole(scene.graceId, 'owner');
       const name = async () => {
         const [row] = await deployment()
-          .database.orm.select({ name: workspaceTable.name })
+          .database.system.select({ name: workspaceTable.name })
           .from(workspaceTable)
           .where(eq(workspaceTable.id, scene.workspaceId));
         return row?.name;

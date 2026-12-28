@@ -26,8 +26,8 @@ export class ArtifactDatabaseCases {
 
       await database().deletePrincipal(artifactPrincipals.first);
 
-      expect(await db.orm.select().from(artifactTable)).toEqual([]);
-      expect(await db.orm.select().from(artifactVersionTable)).toEqual([]);
+      expect(await db.system.select().from(artifactTable)).toEqual([]);
+      expect(await db.system.select().from(artifactVersionTable)).toEqual([]);
     });
     it('detaches a deleted question and keeps the artifact', async () => {
       const questionId = await database().question();
@@ -59,7 +59,7 @@ export class ArtifactDatabaseCases {
 
       await expect(
         database()
-          .database.orm.update(artifactVersionTable)
+          .database.system.update(artifactVersionTable)
           .set({ status: outside })
           .where(eq(artifactVersionTable.id, envelope(1))),
       ).rejects.toThrow();

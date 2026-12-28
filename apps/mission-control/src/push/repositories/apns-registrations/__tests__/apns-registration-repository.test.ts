@@ -119,7 +119,7 @@ describe.skipIf(databaseUrl === null)(
       ]);
 
       await expect(
-        database.orm
+        database.system
           .select()
           .from(apnsRegistrationTable)
           .where(eq(apnsRegistrationTable.apnsToken, first)),
@@ -133,7 +133,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('lists a person’s registrations oldest first, and no one else’s', async () => {
       const { apnsRegistrations, database } = PushDatabase.required(store);
-      const [secondPhone] = await database.orm
+      const [secondPhone] = await database.system
         .insert(deviceTokenTable)
         .values({
           userId: adaId,
@@ -171,7 +171,7 @@ describe.skipIf(databaseUrl === null)(
       const { database } = PushDatabase.required(store);
 
       await expect(
-        database.orm.insert(apnsRegistrationTable).values({
+        database.system.insert(apnsRegistrationTable).values({
           deviceTokenId: adaPhoneId,
           userId: adaId,
           apnsToken: first,
@@ -277,7 +277,7 @@ describe.skipIf(databaseUrl === null)(
         environment: 'sandbox',
       });
 
-      await database.orm
+      await database.system
         .delete(deviceTokenTable)
         .where(eq(deviceTokenTable.id, adaPhoneId));
 
@@ -295,7 +295,7 @@ describe.skipIf(databaseUrl === null)(
         environment: 'sandbox',
       });
 
-      await database.orm.delete(userTable).where(eq(userTable.id, adaId));
+      await database.system.delete(userTable).where(eq(userTable.id, adaId));
 
       await expect(
         apnsRegistrations.listForUser({ userId: adaId }),

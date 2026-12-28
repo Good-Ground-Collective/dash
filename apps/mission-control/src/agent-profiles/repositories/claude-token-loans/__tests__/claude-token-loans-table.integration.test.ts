@@ -111,7 +111,7 @@ describe.skipIf(databaseUrl === null)('the Claude token loans table', () => {
 
     await expect(
       opened()
-        .database.orm.insert(claudeTokenLoanTable)
+        .database.system.insert(claudeTokenLoanTable)
         .values([
           { ...pinnedByAda, claudeTokenId: first },
           { ...pinnedByAda, claudeTokenId: second },
@@ -129,7 +129,7 @@ describe.skipIf(databaseUrl === null)('the Claude token loans table', () => {
       await ClaudeTokenLoanCases.arrange(opened());
 
     await expect(
-      opened().database.orm.insert(claudeTokenLoanTable).values({
+      opened().database.system.insert(claudeTokenLoanTable).values({
         agentProfileId,
         claudeTokenId: first,
         lenderUserId: agentProfilePeople.grace,
@@ -142,18 +142,18 @@ describe.skipIf(databaseUrl === null)('the Claude token loans table', () => {
   it('drops the loans of a deleted profile', async () => {
     const { agentProfileId, first } =
       await ClaudeTokenLoanCases.arrange(opened());
-    await opened().database.orm.insert(claudeTokenLoanTable).values({
+    await opened().database.system.insert(claudeTokenLoanTable).values({
       agentProfileId,
       claudeTokenId: first,
       lenderUserId: agentProfilePeople.ada,
     });
 
     await opened()
-      .database.orm.delete(agentProfileTable)
+      .database.system.delete(agentProfileTable)
       .where(eq(agentProfileTable.id, agentProfileId));
 
     expect(
-      await opened().database.orm.select().from(claudeTokenLoanTable),
+      await opened().database.system.select().from(claudeTokenLoanTable),
     ).toEqual([]);
   });
 });

@@ -74,7 +74,7 @@ export class PersonalBenchesWorld {
 
   /** Grace joins the second workspace, so she can act in it. */
   async graceJoinsAnotherWorkspace(): Promise<PersonalBenchRequester> {
-    await this.store.database.orm.insert(workspaceMemberTable).values({
+    await this.store.database.system.insert(workspaceMemberTable).values({
       workspaceId: taskIds.otherWorkspace,
       userId: taskIds.grace,
       role: 'member',

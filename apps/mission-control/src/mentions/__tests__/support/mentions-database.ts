@@ -62,13 +62,13 @@ export class MentionsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(webhookDeliveryTable);
-    await orm.delete(connectionTable);
-    await orm
+    const system = this.database.system;
+    await system.delete(webhookDeliveryTable);
+    await system.delete(connectionTable);
+    await system
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(mentionPeople)));
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       { id: mentionPeople.ada, name: 'Ada Example', email: 'ada@example.com' },
       {
         id: mentionPeople.grace,
@@ -77,7 +77,7 @@ export class MentionsDatabase {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm.insert(workspaceMemberTable).values(
+    await system.insert(workspaceMemberTable).values(
       Object.values(mentionPeople).map((userId) => ({
         workspaceId: foundingWorkspaceId,
         userId,
@@ -90,13 +90,13 @@ export class MentionsDatabase {
   async addWorkspace(
     props: { memberOf?: string; only?: boolean } = {},
   ): Promise<string> {
-    const orm = this.database.orm;
-    await orm
+    const system = this.database.system;
+    await system
       .insert(workspaceTable)
       .values({ id: otherWorkspaceId, name: 'ThinkLP' })
       .onConflictDoNothing();
     if (props.memberOf !== undefined) {
-      await orm.insert(workspaceMemberTable).values({
+      await system.insert(workspaceMemberTable).values({
         workspaceId: otherWorkspaceId,
         userId: props.memberOf,
         role: 'member',
@@ -110,7 +110,7 @@ export class MentionsDatabase {
 
   /** Takes the person out of the founding workspace. */
   async leave(userId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(workspaceMemberTable)
       .where(
         and(
@@ -139,7 +139,7 @@ export class MentionsDatabase {
       accountUrl: 'https://github.com/acme-widgets',
       connectedBy: props.connectedBy,
     });
-    await this.database.orm
+    await this.database.system
       .insert(connectionGithubGuestCredentialTable)
       .values({
         connectionId: props.id,
@@ -172,7 +172,7 @@ export class MentionsDatabase {
       accountUrl: 'https://example.atlassian.net',
       connectedBy: props.connectedBy,
     });
-    await this.database.orm.insert(connectionJiraCredentialTable).values({
+    await this.database.system.insert(connectionJiraCredentialTable).values({
       connectionId: props.id,
       workspaceId,
       connectedBy: props.connectedBy,
@@ -193,7 +193,7 @@ export class MentionsDatabase {
     provider: string;
     login: string;
   }): Promise<void> {
-    await this.database.orm.insert(linkedAccountTable).values({
+    await this.database.system.insert(linkedAccountTable).values({
       userId: props.userId,
       provider: props.provider,
       externalId: `${props.provider}-${props.login}`,

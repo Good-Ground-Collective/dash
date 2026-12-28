@@ -100,8 +100,8 @@ export class DepartureScene {
       graceId,
       workspaceIds: [workspaceId, elsewhere.id],
     });
-    const { orm } = deployment.database;
-    await orm.insert(deviceCodeTable).values({
+    const { system } = deployment.database;
+    await system.insert(deviceCodeTable).values({
       deviceCode: 'device-code',
       userCode: 'USERCODE',
       userId: graceId,
@@ -135,8 +135,8 @@ export class DepartureScene {
     graceId: string;
     workspaceIds: string[];
   }): Promise<{ agentId: string; elsewhereAgentId: string; tokenId: string }> {
-    const { orm } = props.deployment.database;
-    const [agent, elsewhereAgent] = await orm
+    const { system } = props.deployment.database;
+    const [agent, elsewhereAgent] = await system
       .insert(agentProfileTable)
       .values(
         props.workspaceIds.map((id) => ({
@@ -147,7 +147,7 @@ export class DepartureScene {
         })),
       )
       .returning({ id: agentProfileTable.id });
-    const [token] = await orm
+    const [token] = await system
       .insert(claudeTokenTable)
       .values({
         id: crypto.randomUUID(),
@@ -157,7 +157,7 @@ export class DepartureScene {
         lastFour: 'AAAA',
       })
       .returning({ id: claudeTokenTable.id });
-    await orm.insert(claudeTokenLoanTable).values(
+    await system.insert(claudeTokenLoanTable).values(
       [agent!.id, elsewhereAgent!.id].map((agentProfileId) => ({
         claudeTokenId: token!.id,
         lenderUserId: props.graceId,

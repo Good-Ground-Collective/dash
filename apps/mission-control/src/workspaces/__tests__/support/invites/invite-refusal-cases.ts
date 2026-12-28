@@ -105,7 +105,7 @@ export class InviteRefusalCases {
     it('refuses at completion a link that no longer exists', async () => {
       const { token } = await deployment().invite();
       const ceremony = await deployment().startSignUp({ token });
-      await deployment().database.orm.delete(workspaceInviteTable);
+      await deployment().database.system.delete(workspaceInviteTable);
 
       await expect(ceremony.finish()).resolves.toMatchObject({
         statusCode: 404,

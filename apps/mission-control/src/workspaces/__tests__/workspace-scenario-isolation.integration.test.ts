@@ -62,7 +62,7 @@ describe.skipIf(databaseUrl === null)('approving a bench pairing', () => {
             (row.includes(a.idPrefix) || row.includes(a.workspaceId)),
         ),
       ).toEqual([]);
-      const benches = await server.database.orm.execute(
+      const benches = await server.database.system.execute(
         `select workspace_id as "workspaceId" from service_profile where bench_id = '${benchId}' order by 1`,
       );
       expect(
@@ -91,7 +91,7 @@ describe.skipIf(databaseUrl === null)('approving a bench pairing', () => {
 describe.skipIf(databaseUrl === null)('reading the connect status', () => {
   it('gives a person who is a plain member of both workspaces only B’s connections while they act in B', async () => {
     await world.reset();
-    await server.database.orm.execute(
+    await server.database.system.execute(
       `update workspace_member set role = 'member' where user_id = '${cyId}'`,
     );
 

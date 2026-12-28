@@ -29,11 +29,11 @@ export class DeviceTokensDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(deviceTokenTable);
-    await orm.delete(userTable);
+    const system = this.database.system;
+    await system.delete(deviceTokenTable);
+    await system.delete(userTable);
 
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       {
         id: adaId,
         name: 'Ada',

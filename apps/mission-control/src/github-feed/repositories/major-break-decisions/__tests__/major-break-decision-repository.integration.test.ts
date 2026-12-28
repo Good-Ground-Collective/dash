@@ -154,8 +154,8 @@ describe.skipIf(databaseUrl === null)(
 
       await MajorBreakDecisionFixtures.adaRecord(store, [turnedAway], now);
 
-      const orm = GithubRecordsDatabase.required(store).database.orm;
-      const rows = await orm.select().from(majorBreakDecisionTable);
+      const system = GithubRecordsDatabase.required(store).database.system;
+      const rows = await system.select().from(majorBreakDecisionTable);
       expect(
         rows.map(({ userId, workflow }) => `${userId}:${workflow}`).toSorted(),
       ).toEqual([`${adaId}:lint`, `${graceId}:ci`].toSorted());
@@ -268,7 +268,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       await GithubRecordsDatabase.required(store)
-        .database.orm.delete(connectionTable)
+        .database.system.delete(connectionTable)
         .where(eq(connectionTable.id, guestId));
 
       expect(await decisions.since({ ...asAda, since: new Date(0) })).toEqual(

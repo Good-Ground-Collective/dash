@@ -33,8 +33,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await store?.database.orm.delete(reviewPickSetTable);
-  await store?.database.orm
+  await store?.database.system.delete(reviewPickSetTable);
+  await store?.database.system
     .insert(workspaceTable)
     .values([
       { id: workspaceId, name: 'Storefront' },
@@ -146,7 +146,7 @@ describe.skipIf(databaseUrl === null)(
         failure: 'refused',
         pickedAt: new Date('2026-11-27T09:00:00.000Z'),
       });
-      const rows = await SpendDatabase.required(store).database.orm.execute(
+      const rows = await SpendDatabase.required(store).database.system.execute(
         sql`select count(*)::int as total from review_pick_set`,
       );
       expect(rows.rows[0]).toEqual({ total: 1 });

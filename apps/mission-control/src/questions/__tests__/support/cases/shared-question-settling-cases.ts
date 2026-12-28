@@ -133,7 +133,7 @@ export class SharedQuestionSettlingCases {
             expect(
               await subject
                 .world()
-                .store.database.orm.select()
+                .store.database.system.select()
                 .from(missionNoteTable)
                 .where(eq(missionNoteTable.questionId, asked.questionId)),
             ).toHaveLength(1);
@@ -284,7 +284,7 @@ export class SharedQuestionSettlingCases {
           const asked = await subject.world().ask();
           const [thread] = await subject
             .world()
-            .store.database.orm.insert(researchThreadTable)
+            .store.database.system.insert(researchThreadTable)
             .values({
               workspaceId: foundingWorkspaceId,
               ownerUserId: sharedPeople.bea,
@@ -293,7 +293,7 @@ export class SharedQuestionSettlingCases {
             .returning();
           await subject
             .world()
-            .store.database.orm.insert(taskTable)
+            .store.database.system.insert(taskTable)
             .values({
               workspaceId: foundingWorkspaceId,
               threadId: thread?.id ?? '',

@@ -122,7 +122,7 @@ describe.skipIf(databaseUrl === null)(
         );
       }
       await database.sessions.markSilent(SweepCutoffs.everythingSilent());
-      await database.database.orm.execute(
+      await database.database.system.execute(
         sql`update agent_session set updated_at = now() - interval '2 days' where session_id = 'quiet'`,
       );
       await database.heartbeats.record(
@@ -159,7 +159,7 @@ describe.skipIf(databaseUrl === null)(
         since: new Date(0),
         workspaceId: otherWorkspaceId,
       });
-      const heartbeats = await database.database.orm.execute(
+      const heartbeats = await database.database.system.execute(
         sql`select session_id as "sessionId", workspace_id as "workspaceId" from agent_heartbeat order by session_id`,
       );
 
@@ -208,7 +208,7 @@ describe.skipIf(databaseUrl === null)(
           AgentRecordsDatabase.record({ sessionId, seq: 1 }),
         );
       }
-      await database.database.orm.execute(
+      await database.database.system.execute(
         sql`update agent_session set started_at = '2026-11-26T08:00:00Z'`,
       );
 

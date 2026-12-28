@@ -74,14 +74,14 @@ it.skipIf(databaseUrl === null)(
       }),
     });
 
-    await opened.database.orm
+    await opened.database.system
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.principalId, missionIds.deskBench));
-    await opened.database.orm
+    await opened.database.system
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.ownerUserId, missionIds.grace));
     await expect(
-      opened.database.orm
+      opened.database.system
         .delete(userTable)
         .where(eq(userTable.id, missionIds.grace)),
     ).rejects.toMatchObject({
@@ -89,7 +89,7 @@ it.skipIf(databaseUrl === null)(
     });
 
     await expect(
-      opened.database.orm
+      opened.database.system
         .select({ reportedBy: missionStopTable.reportedBy })
         .from(missionStopTable),
     ).resolves.toEqual([{ reportedBy: missionIds.spareBench }]);

@@ -35,11 +35,11 @@ export class SummariesDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(userSummarySettingTable);
-    await orm.delete(agentSummarySpendTable);
-    await orm.delete(userTable);
-    await orm.insert(userTable).values([
+    const system = this.database.system;
+    await system.delete(userSummarySettingTable);
+    await system.delete(agentSummarySpendTable);
+    await system.delete(userTable);
+    await system.insert(userTable).values([
       {
         id: adaId,
         name: 'Ada',

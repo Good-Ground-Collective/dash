@@ -78,13 +78,13 @@ export class DeploymentBeforeMissionWorkspaces {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 
   async run(statements: readonly string[]): Promise<void> {
     for (const statement of statements) {
-      await this.database.orm.execute(statement);
+      await this.database.system.execute(statement);
     }
   }
 

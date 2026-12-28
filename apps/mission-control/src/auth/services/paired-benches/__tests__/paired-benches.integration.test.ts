@@ -29,7 +29,7 @@ describe.skipIf(databaseUrl === null)('Pairing a bench in Postgres', () => {
     const person = await world.signedInPerson();
 
     await world.pairBench({ person, benchId: 'mac-studio' });
-    const stored = await world.database.orm.execute(
+    const stored = await world.database.system.execute(
       sql`select p.workspace_id = s.active_workspace_id as same from service_profile p, session s`,
     );
 
@@ -47,7 +47,7 @@ class TwoWorkspaces {
   static async start() {
     const world = BenchPairingWorld.required(started);
     const person = await world.signedInPerson();
-    const rows = await world.database.orm.execute(
+    const rows = await world.database.system.execute(
       sql`select id from "user" where kind <> 'service'`,
     );
     const userId = idRowsSchema.parse(rows.rows)[0]?.id ?? '';
@@ -69,7 +69,7 @@ class TwoWorkspaces {
   }
 
   static async benches(world: BenchPairingWorld, benchId: string) {
-    const rows = await world.database.orm.execute(
+    const rows = await world.database.system.execute(
       sql`select workspace_id as "workspaceId", principal_id as "principalId" from service_profile where bench_id = ${benchId}`,
     );
     return benchRowsSchema.parse(rows.rows);
@@ -81,13 +81,13 @@ describe.skipIf(databaseUrl === null)('Pairing across workspaces', () => {
     const world = BenchPairingWorld.required(started);
     const person = await world.signedInPerson();
     await world.pairBench({ person, benchId: 'mac-studio' });
-    await world.database.orm.execute(
+    await world.database.system.execute(
       sql`update service_profile set personal = true where bench_id = 'mac-studio'`,
     );
 
     const again = await world.pairBench({ person, benchId: 'mac-studio' });
 
-    const stored = await world.database.orm.execute(
+    const stored = await world.database.system.execute(
       sql`select personal from service_profile where bench_id = 'mac-studio'`,
     );
     expect(again.paired.rotated).toBe(true);
@@ -134,11 +134,11 @@ describe.skipIf(databaseUrl === null)(
       const { world, person, userId, otherWorkspaceId } =
         await TwoWorkspaces.start();
       const colleague = crypto.randomUUID();
-      await world.database.orm.execute(
+      await world.database.system.execute(
         sql`insert into "user" (id, name, email) values (${colleague}, 'Linus', 'linus@example.com')`,
       );
 
-      const rows = await world.database.orm.execute(
+      const rows = await world.database.system.execute(
         sql`select workspace_id as id from workspace_member where user_id = ${userId} and workspace_id <> ${otherWorkspaceId}`,
       );
       const approving = idRowsSchema.parse(rows.rows)[0]?.id ?? '';

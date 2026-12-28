@@ -61,7 +61,7 @@ class Sweeping {
     keptAt?: Date;
   }) {
     await Sweeping.overlay(props);
-    await Sweeping.database.database.orm
+    await Sweeping.database.database.system
       .insert(objectiveOverlayOrphanTable)
       .values({
         ...props,
@@ -83,7 +83,7 @@ class Sweeping {
   }
 
   static async orphanRows() {
-    return Sweeping.database.database.orm
+    return Sweeping.database.database.system
       .select({
         workspaceId: objectiveOverlayOrphanTable.workspaceId,
         nodeId: objectiveOverlayOrphanTable.nodeId,
@@ -100,14 +100,14 @@ class Sweeping {
   }
 
   static async overlayNodes() {
-    const rows = await Sweeping.database.database.orm
+    const rows = await Sweeping.database.database.system
       .select({ nodeId: objectiveOverlayTable.nodeId })
       .from(objectiveOverlayTable);
     return rows.map(({ nodeId }) => nodeId).toSorted();
   }
 
   static async orphanNodes() {
-    const rows = await Sweeping.database.database.orm
+    const rows = await Sweeping.database.database.system
       .select({ nodeId: objectiveOverlayOrphanTable.nodeId })
       .from(objectiveOverlayOrphanTable);
     return rows.map(({ nodeId }) => nodeId).toSorted();
@@ -157,7 +157,7 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
     expect(first).toEqual({ recorded: 2, removed: 0 });
     expect(second).toEqual({ recorded: 0, removed: 0 });
     expect(
-      await Sweeping.database.database.orm
+      await Sweeping.database.database.system
         .select()
         .from(objectiveOverlayOrphanTable)
         .where(
@@ -274,7 +274,7 @@ describe.skipIf(databaseUrl === null)(
         error: 'Reading the tracker failed.',
         attemptedAt: new Date(fixedNow.getTime() + day),
       });
-      await Sweeping.database.database.orm
+      await Sweeping.database.database.system
         .update(connectionTable)
         .set({ suspended: true })
         .where(eq(connectionTable.id, ownedId));
@@ -325,7 +325,7 @@ describe.skipIf(databaseUrl === null)('objective_overlay_orphan', () => {
     await Sweeping.overlay({ nodeId: 'PVT_docs' });
 
     await expect(
-      Sweeping.database.database.orm.execute(
+      Sweeping.database.database.system.execute(
         sql`insert into objective_overlay_orphan (workspace_id, node_id, kind) values (${foundingWorkspaceId}, 'PVT_docs', 'ticket')`,
       ),
     ).rejects.toThrow();

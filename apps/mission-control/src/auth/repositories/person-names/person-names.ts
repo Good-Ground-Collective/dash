@@ -26,7 +26,7 @@ export class DrizzlePersonNames implements PersonNames {
       return new Map();
     }
 
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ userId: userTable.id, name: userTable.name })
       .from(userTable)
       .where(inArray(userTable.id, [...userIds]));

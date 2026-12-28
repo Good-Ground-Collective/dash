@@ -38,7 +38,7 @@ export class DrizzlePushSubscriptionRepository implements PushSubscriptionReposi
     p256dh: string;
     auth: string;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(pushSubscriptionTable)
       .values(props)
       .onConflictDoUpdate({
@@ -52,7 +52,7 @@ export class DrizzlePushSubscriptionRepository implements PushSubscriptionReposi
   }
 
   async deleteOwn(props: { userId: string; endpoint: string }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(pushSubscriptionTable)
       .where(
         and(
@@ -63,13 +63,13 @@ export class DrizzlePushSubscriptionRepository implements PushSubscriptionReposi
   }
 
   async deleteById(props: { id: string }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(pushSubscriptionTable)
       .where(eq(pushSubscriptionTable.id, props.id));
   }
 
   async listForUser(props: { userId: string }): Promise<WebPushTarget[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         kind: sql<'webpush'>`'webpush'`,
         id: pushSubscriptionTable.id,

@@ -35,7 +35,7 @@ class OrphanRemoval {
       id: 'gone',
       changes: { parked: true },
     });
-    await OrphanRemoval.database.database.orm
+    await OrphanRemoval.database.database.system
       .insert(objectiveOverlayOrphanTable)
       .values({
         workspaceId: foundingWorkspaceId,

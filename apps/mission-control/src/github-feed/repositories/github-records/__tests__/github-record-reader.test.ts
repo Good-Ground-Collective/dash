@@ -245,7 +245,7 @@ describe.skipIf(databaseUrl === null)(
       await readLongAgo(ownedId, longAgo);
       await readLongAgo(guestId, longAgo);
       await GithubRecordsDatabase.required(store)
-        .database.orm.update(connectionTable)
+        .database.system.update(connectionTable)
         .set({ suspended: true })
         .where(eq(connectionTable.id, guestId));
 

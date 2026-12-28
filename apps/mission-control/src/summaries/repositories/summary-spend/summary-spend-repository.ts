@@ -36,7 +36,7 @@ export class DrizzleSummarySpendRepository implements SummarySpendRepository {
   }
 
   async record(spend: NewSummarySpend): Promise<void> {
-    await this.database.orm.insert(agentSummarySpendTable).values({
+    await this.database.system.insert(agentSummarySpendTable).values({
       userId: spend.userId,
       status: spend.status,
       model: spend.model,
@@ -50,7 +50,7 @@ export class DrizzleSummarySpendRepository implements SummarySpendRepository {
   }
 
   async spentSince(props: { since: Date }): Promise<number> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         total: sql<string>`coalesce(sum(${agentSummarySpendTable.costMicroUsd}), 0)`,
       })
@@ -60,7 +60,7 @@ export class DrizzleSummarySpendRepository implements SummarySpendRepository {
   }
 
   async deleteSpentBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(agentSummarySpendTable)
       .where(lt(agentSummarySpendTable.spentAt, props.cutoff))
       .returning({ id: agentSummarySpendTable.id });

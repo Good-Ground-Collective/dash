@@ -8,14 +8,13 @@ import type {
 /** A database that has never been connected to: the modules only keep it until a request reaches a repository. */
 export class UnconnectedDatabase implements Database {
   readonly name = 'database';
-  readonly orm = drizzle.mock();
-  readonly system = this.orm;
+  readonly system = drizzle.mock();
 
   inWorkspace<T>(
     _workspaceId: string,
     fn: (tx: Transaction) => Promise<T>,
   ): Promise<T> {
-    return this.orm.transaction(fn);
+    return this.system.transaction(fn);
   }
 
   async check(): Promise<void> {}

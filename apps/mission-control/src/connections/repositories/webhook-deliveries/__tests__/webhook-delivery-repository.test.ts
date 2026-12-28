@@ -41,14 +41,14 @@ class Deliveries {
 
   static async receivedAt(deliveryId: string, receivedAt: Date) {
     await GithubRecordsDatabase.required(store)
-      .database.orm.update(webhookDeliveryTable)
+      .database.system.update(webhookDeliveryTable)
       .set({ receivedAt })
       .where(eq(webhookDeliveryTable.deliveryId, deliveryId));
   }
 
   static async stored() {
     return GithubRecordsDatabase.required(store)
-      .database.orm.select()
+      .database.system.select()
       .from(webhookDeliveryTable)
       .orderBy(webhookDeliveryTable.deliveryId);
   }
@@ -64,7 +64,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await store?.database.orm.delete(webhookDeliveryTable);
+  await store?.database.system.delete(webhookDeliveryTable);
 });
 
 afterAll(async () => {

@@ -44,7 +44,7 @@ export class IsolationWorld {
     const emptied = (await this.tables())
       .map((name) => `delete from "${name}"`)
       .join('; ');
-    await this.database.orm.transaction(async (transaction) => {
+    await this.database.system.transaction(async (transaction) => {
       await transaction.execute(
         sql.raw(
           `set local session_replication_role = replica; ${emptied}; set local session_replication_role = origin`,
@@ -58,14 +58,14 @@ export class IsolationWorld {
 
   /** Makes the person's session act in the side's workspace. */
   async activate(person: Person, side: IsolationSide): Promise<void> {
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`update session set active_workspace_id = ${side.workspaceId} where token = ${`session-${person}`}`,
     );
   }
 
   /** Deletes the side's connections, and everything read through them. */
   async disconnect(side: IsolationSide): Promise<void> {
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`delete from connection where workspace_id = ${side.workspaceId}`,
     );
   }
@@ -79,7 +79,7 @@ export class IsolationWorld {
       }
       const found = rowsSchema.parse(
         (
-          await this.database.orm.execute(
+          await this.database.system.execute(
             sql.raw(`select t::text as row from "${table}" t`),
           )
         ).rows,
@@ -106,7 +106,7 @@ export class IsolationWorld {
   }
 
   private async tables(): Promise<string[]> {
-    const found = await this.database.orm.execute(
+    const found = await this.database.system.execute(
       sql`select tablename as name from pg_tables where schemaname = 'public' order by tablename`,
     );
     return tablesSchema.parse(found.rows).map(({ name }) => name);

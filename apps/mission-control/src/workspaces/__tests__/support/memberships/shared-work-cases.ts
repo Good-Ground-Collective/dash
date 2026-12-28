@@ -37,19 +37,19 @@ export class SharedWorkCases {
 
   private static refusedForAStarter(deployment: () => InviteDeployment): void {
     it('is refused for a starter whose thread holds a colleague’s message, and loses nothing', async () => {
-      const { orm, ownerId } = await SharedWorkCases.seeded(deployment());
+      const { system, ownerId } = await SharedWorkCases.seeded(deployment());
       const held = () =>
-        orm.execute(
+        system.execute(
           sql`select research_thread.owner_user_id as "starterId", task_chat_message.author_user_id as "writerId", task_chat_message.text
               from research_thread
               join task on task.thread_id = research_thread.id
               join task_chat_message on task_chat_message.task_id = task.id`,
         );
 
-      await orm.delete(userTable).where(eq(userTable.kind, 'service'));
+      await system.delete(userTable).where(eq(userTable.kind, 'service'));
       for (const [table, column] of sharedColumns) {
         if (table !== 'research_thread') {
-          await orm.execute(
+          await system.execute(
             sql`update ${sql.identifier(table)} set ${sql.identifier(column)} = ${colleagueId}`,
           );
         }
@@ -71,8 +71,8 @@ export class SharedWorkCases {
     it.each(sharedColumns)(
       'is refused while %s.%s names them',
       async (table, column) => {
-        const { orm } = await SharedWorkCases.seeded(deployment());
-        await orm.execute(
+        const { system } = await SharedWorkCases.seeded(deployment());
+        await system.execute(
           sql`update ${sql.identifier(table)} set ${sql.identifier(column)} = ${leaverId}`,
         );
 
@@ -89,15 +89,15 @@ export class SharedWorkCases {
     deployment: () => InviteDeployment,
   ): void {
     it('works for someone who has only rows of their own', async () => {
-      const { orm } = await SharedWorkCases.seeded(deployment());
-      await orm.insert(claudeTokenTable).values({
+      const { system } = await SharedWorkCases.seeded(deployment());
+      await system.insert(claudeTokenTable).values({
         id: crypto.randomUUID(),
         ownerUserId: leaverId,
         label: 'Laptop',
         sealedToken: 'sealed',
         lastFour: 'AAAA',
       });
-      await orm.insert(sessionTable).values({
+      await system.insert(sessionTable).values({
         userId: leaverId,
         token: 'leaver',
         expiresAt: new Date(),
@@ -105,15 +105,17 @@ export class SharedWorkCases {
 
       await SharedWorkCases.deletePerson(deployment(), leaverId);
 
-      expect(await orm.$count(userTable, eq(userTable.id, leaverId))).toBe(0);
+      expect(await system.$count(userTable, eq(userTable.id, leaverId))).toBe(
+        0,
+      );
     });
   }
 
   /** One seeded workspace, and two more people with no part in it. */
   private static async seeded(deployment: InviteDeployment) {
-    const { orm } = deployment.database;
+    const { system } = deployment.database;
     const ownerId = await deployment.personId('ada@example.com');
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       { id: colleagueId, name: 'Linus', email: 'linus@example.com' },
       { id: leaverId, name: 'Margaret', email: 'margaret@example.com' },
     ]);
@@ -123,15 +125,17 @@ export class SharedWorkCases {
       memberId: colleagueId,
     });
     for (const statement of data.statements()) {
-      await orm.execute(sql.raw(statement));
+      await system.execute(sql.raw(statement));
     }
-    return { orm, ownerId };
+    return { system, ownerId };
   }
 
   private static async deletePerson(
     deployment: InviteDeployment,
     id: string,
   ): Promise<void> {
-    await deployment.database.orm.delete(userTable).where(eq(userTable.id, id));
+    await deployment.database.system
+      .delete(userTable)
+      .where(eq(userTable.id, id));
   }
 }

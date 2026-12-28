@@ -83,7 +83,7 @@ export class DeploymentBeforeNeedsYouItemWorkspaces {
 
   /** The workspace each item ended up in, by the name it was added under. */
   async itemWorkspaces(): Promise<Record<string, string>> {
-    const { rows } = await this.database.orm.execute(
+    const { rows } = await this.database.system.execute(
       sql`select coalesce(node_id, mention_external_id, issue_key, break_workflow, session_id, 'artifactCard') as "name", workspace_id as "workspaceId" from needs_you_item`,
     );
     return Object.fromEntries(
@@ -97,14 +97,14 @@ export class DeploymentBeforeNeedsYouItemWorkspaces {
   }
 
   async memberships(): Promise<unknown[]> {
-    const { rows } = await this.database.orm.execute(
+    const { rows } = await this.database.system.execute(
       sql`select workspace_id as "workspaceId", user_id as "userId", role from workspace_member order by user_id`,
     );
     return rows;
   }
 
   private async run(statement: string): Promise<void> {
-    await this.database.orm.execute(sql.raw(statement));
+    await this.database.system.execute(sql.raw(statement));
   }
 
   private async addSources(props: {

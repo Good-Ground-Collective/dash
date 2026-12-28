@@ -61,13 +61,13 @@ describe.skipIf(inject('databaseUrl') === null)(
     });
 
     it('marks the person’s personal runs in another workspace too', async () => {
-      const { orm } = world.store.database;
-      await orm.insert(workspaceMemberTable).values({
+      const { system } = world.store.database;
+      await system.insert(workspaceMemberTable).values({
         workspaceId: taskIds.otherWorkspace,
         userId: taskIds.ada,
         role: 'member',
       });
-      await orm
+      await system
         .update(serviceProfileTable)
         .set({ workspaceId: taskIds.otherWorkspace })
         .where(eq(serviceProfileTable.principalId, taskIds.spareBench));

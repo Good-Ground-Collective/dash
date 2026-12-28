@@ -90,7 +90,7 @@ export class StoredFieldMappings {
       priority,
       values,
     });
-    await this.database.database.orm.transaction(async (transaction) => {
+    await this.database.database.system.transaction(async (transaction) => {
       await TrackerPriorityRestaging.restage({ transaction, mappingId });
     });
   }
@@ -115,7 +115,7 @@ export class StoredFieldMappings {
       connectionId: ownedId,
       provider: 'github',
     });
-    const projects = await this.database.database.orm
+    const projects = await this.database.database.system
       .select()
       .from(connectionGithubProjectFollowTable)
       .orderBy(connectionGithubProjectFollowTable.projectId);
@@ -139,7 +139,7 @@ export class StoredFieldMappings {
   }
 
   private async followProjects(): Promise<void> {
-    await this.database.database.orm
+    await this.database.database.system
       .insert(connectionGithubProjectFollowTable)
       .values(
         ['PVT_north', 'PVT_south'].map((projectId, index) => ({

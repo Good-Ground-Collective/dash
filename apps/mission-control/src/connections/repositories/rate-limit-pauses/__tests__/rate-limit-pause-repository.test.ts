@@ -66,7 +66,7 @@ describe.skipIf(databaseUrl === null)('DrizzleRateLimitPauseRepository', () => {
     const { pauses, database } = RateLimitPauseDatabase.required(store);
     await pauses.pause({ connectionId: jiraSites.adaExample, until: later });
 
-    await database.orm.delete(connectionTable);
+    await database.system.delete(connectionTable);
 
     expect(
       await pauses.pausedUntil({ connectionId: jiraSites.adaExample }),

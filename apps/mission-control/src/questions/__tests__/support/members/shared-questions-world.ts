@@ -99,7 +99,7 @@ export class SharedQuestionsWorld {
   ): Promise<AskedUnderItem> {
     const sessionId = `session-${randomUUID()}`;
     const reportedBy = benches[workspace];
-    const [item] = await this.store.database.orm
+    const [item] = await this.store.database.system
       .insert(needsYouItemTable)
       .values({
         workspaceId:
@@ -181,7 +181,7 @@ export class SharedQuestionsWorld {
   }
 
   async resolvedAt(itemId: string): Promise<Date | null> {
-    const [row] = await this.store.database.orm
+    const [row] = await this.store.database.system
       .select({ resolvedAt: needsYouItemTable.resolvedAt })
       .from(needsYouItemTable)
       .where(eq(needsYouItemTable.id, itemId));
@@ -249,27 +249,27 @@ export class SharedQuestionsWorld {
   }
 
   private static async seed(store: AgentQuestionsDatabase): Promise<void> {
-    const orm = store.database.orm;
-    await orm.delete(researchThreadTable);
+    const system = store.database.system;
+    await system.delete(researchThreadTable);
     await store.reset();
-    await orm.delete(missionNoteTable);
-    await orm
+    await system.delete(missionNoteTable);
+    await system
       .insert(workspaceTable)
       .values({ id: workspaceB, name: 'Workspace B' })
       .onConflictDoNothing();
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       { id: sharedPeople.noor, name: 'Noor', email: 'noor@example.com' },
       { id: sharedPeople.bea, name: 'Bea', email: 'bea@example.com' },
       { id: benches.b, name: 'Bea’s Mac', email: 'bea-mac@example.com' },
     ]);
-    await orm.insert(serviceProfileTable).values({
+    await system.insert(serviceProfileTable).values({
       principalId: benches.b,
       ownerUserId: sharedPeople.bea,
       workspaceId: workspaceB,
       benchId: 'bea-mac',
       description: 'The other desk',
     });
-    await orm.insert(workspaceMemberTable).values([
+    await system.insert(workspaceMemberTable).values([
       ...[sharedPeople.ada, sharedPeople.grace, sharedPeople.noor].map(
         (userId) => ({
           workspaceId: foundingWorkspaceId,

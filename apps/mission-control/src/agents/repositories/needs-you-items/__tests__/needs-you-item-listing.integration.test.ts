@@ -88,11 +88,11 @@ describe.skipIf(databaseUrl === null)(
     it('stays, to be listed again if they come back', async () => {
       const { database } = GithubRecordsDatabase.required(store);
       const membership = { workspaceId: otherWorkspaceId, userId: adaId };
-      await database.orm
+      await database.system
         .insert(workspaceMemberTable)
         .values({ ...membership, role: 'member' });
 
-      await database.orm
+      await database.system
         .delete(workspaceMemberTable)
         .where(
           and(

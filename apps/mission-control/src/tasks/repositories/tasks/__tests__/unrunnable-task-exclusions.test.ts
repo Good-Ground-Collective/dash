@@ -212,7 +212,7 @@ class StoredSettings {
       kind: 'chat',
       mission: MissionFixtures.ASKED,
     });
-    await store.database.orm
+    await store.database.system
       .update(taskTable)
       .set({ missionSettings: sql`${JSON.stringify(settings)}::jsonb` })
       .where(eq(taskTable.id, task.id));

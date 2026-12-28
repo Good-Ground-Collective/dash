@@ -52,7 +52,7 @@ export class VerdictsDatabase {
   /** Empties the database to Ada and her Jira site. */
   async reset(): Promise<void> {
     await this.store.reset();
-    await this.store.database.orm.execute('delete from mention_spend');
+    await this.store.database.system.execute('delete from mention_spend');
     await this.store.addJiraSite({
       id: mentionConnections.jiraSite,
       connectedBy: mentionPeople.ada,

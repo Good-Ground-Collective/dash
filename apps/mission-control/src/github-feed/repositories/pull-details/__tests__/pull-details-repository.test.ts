@@ -53,7 +53,7 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
     };
 
     await expect(repository.pullRequestFor(reading)).resolves.toBeNull();
-    await database.orm.insert(workspaceMemberTable).values({
+    await database.system.insert(workspaceMemberTable).values({
       workspaceId: foundingWorkspaceId,
       userId: adaId,
       role: 'member',

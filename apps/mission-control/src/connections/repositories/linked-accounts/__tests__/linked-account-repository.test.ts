@@ -41,7 +41,7 @@ class Stored {
 
   static async image(): Promise<string | null> {
     const [row] = await Stored.database()
-      .orm.select({ image: userTable.image })
+      .system.select({ image: userTable.image })
       .from(userTable)
       .where(eq(userTable.id, adaId));
     return row?.image ?? null;
@@ -81,7 +81,7 @@ describe.skipIf(databaseUrl === null)(
     it('leaves a photo that is already set alone when the account is saved again', async () => {
       const database = Stored.database();
       const repository = new DrizzleLinkedAccountRepository({ database });
-      await database.orm
+      await database.system
         .update(userTable)
         .set({ image: 'https://example.test/own.png' })
         .where(eq(userTable.id, adaId));

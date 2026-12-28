@@ -14,7 +14,7 @@ export class CredentialDates {
     dates: Record<string, string>;
   }): Promise<void> {
     for (const [connectionId, date] of Object.entries(props.dates)) {
-      await props.database.orm
+      await props.database.system
         .update(props.table)
         .set({ createdAt: new Date(date) })
         .where(eq(props.table.connectionId, connectionId));

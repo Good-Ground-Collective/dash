@@ -48,7 +48,7 @@ export class TranscriptWorkspaceCases {
       const chat = await TranscriptWorkspaceCases.chatElsewhere(database());
 
       await expect(
-        database().database.orm.insert(taskTranscriptEntryTable).values({
+        database().database.system.insert(taskTranscriptEntryTable).values({
           workspaceId: foundingWorkspaceId,
           taskId: chat.id,
           seq: 1,
@@ -97,7 +97,7 @@ export class TranscriptWorkspaceCases {
     database: TasksDatabase,
     taskId: string,
   ): Promise<string[]> {
-    const rows = await database.database.orm
+    const rows = await database.database.system
       .select({ workspaceId: taskTranscriptEntryTable.workspaceId })
       .from(taskTranscriptEntryTable)
       .where(eq(taskTranscriptEntryTable.taskId, taskId));

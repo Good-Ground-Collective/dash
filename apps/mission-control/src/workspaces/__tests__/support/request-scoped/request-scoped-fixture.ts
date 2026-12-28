@@ -12,6 +12,7 @@ export const requestScopedOwners = {
   version: { column: 'version_id', row: 'artifact' },
   bench: { column: 'service_profile_id', row: 'bench' },
   benchPrincipal: { column: 'principal_id', row: 'bench' },
+  apiKeyReference: { column: 'reference_id', row: 'bench' },
   agentProfile: { column: 'agent_profile_id', row: 'agentProfile' },
   mention: { column: 'mention_id', row: 'mention' },
   mapping: { column: 'mapping_id', row: 'mapping' },

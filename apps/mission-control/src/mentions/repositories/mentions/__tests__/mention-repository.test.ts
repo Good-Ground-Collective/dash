@@ -117,7 +117,7 @@ describe.skipIf(databaseUrl === null)(
         connectionId: mentionConnections.jiraSite,
         mentions: [SyntheticMentions.jira({ text: '@Ada Example FYI' })],
       });
-      await database.orm
+      await database.system
         .update(mentionTable)
         .set({ classifiedAt: new Date('2026-12-01T11:30:00.000Z') });
 
@@ -151,7 +151,7 @@ describe.skipIf(databaseUrl === null)(
         mentions: [mention],
       });
       const judged = new Date('2026-12-01T11:30:00.000Z');
-      await database.orm.update(mentionTable).set({ classifiedAt: judged });
+      await database.system.update(mentionTable).set({ classifiedAt: judged });
 
       await mentions.store({
         ...ada,
@@ -294,7 +294,7 @@ describe.skipIf(databaseUrl === null)(
         mentions: [SyntheticMentions.jira()],
       });
 
-      await database.orm
+      await database.system
         .delete(connectionTable)
         .where(eq(connectionTable.id, mentionConnections.jiraSite));
 

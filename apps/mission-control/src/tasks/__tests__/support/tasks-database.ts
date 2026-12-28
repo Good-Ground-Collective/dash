@@ -113,7 +113,7 @@ export class TasksDatabase implements TaskWorld {
   }
 
   async benchSettingsSavedBy(benchId: string): Promise<string | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ updatedBy: taskBenchSettingsTable.updatedBy })
       .from(taskBenchSettingsTable)
       .where(eq(taskBenchSettingsTable.benchId, benchId));
@@ -124,14 +124,14 @@ export class TasksDatabase implements TaskWorld {
     benchId: string;
     workspaceId: string;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(serviceProfileTable)
       .set({ workspaceId: props.workspaceId })
       .where(eq(serviceProfileTable.principalId, props.benchId));
   }
 
   async leaveWorkspace(userId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(workspaceMemberTable)
       .where(
         and(
@@ -149,32 +149,34 @@ export class TasksDatabase implements TaskWorld {
 
   /** Marks the bench Personal straight in its row, whatever work is waiting on it. */
   async markPersonal(benchId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(serviceProfileTable)
       .set({ personal: true })
       .where(eq(serviceProfileTable.principalId, benchId));
   }
 
   async removeBench(benchId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.principalId, benchId));
   }
 
   /** Removes the person's benches first, because a person with benches cannot be deleted. */
   async removeUser(userId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.ownerUserId, userId));
-    await this.database.orm.delete(userTable).where(eq(userTable.id, userId));
+    await this.database.system
+      .delete(userTable)
+      .where(eq(userTable.id, userId));
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
+    const system = this.database.system;
     for (const table of resetTables) {
-      await orm.delete(table);
+      await system.delete(table);
     }
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       { id: taskIds.ada, name: 'Ada', email: 'ada@example.com' },
       { id: taskIds.grace, name: 'Grace', email: 'grace@example.com' },
       {
@@ -194,12 +196,12 @@ export class TasksDatabase implements TaskWorld {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm
+    await system
       .insert(workspaceTable)
       .values({ id: taskIds.otherWorkspace, name: 'Another team' })
       .onConflictDoNothing();
     await this.seatPeople();
-    await orm.insert(serviceProfileTable).values([
+    await system.insert(serviceProfileTable).values([
       {
         principalId: taskIds.deskBench,
         ownerUserId: taskIds.ada,
@@ -229,7 +231,7 @@ export class TasksDatabase implements TaskWorld {
   }
 
   private async seatPeople(): Promise<void> {
-    await this.database.orm.insert(workspaceMemberTable).values(
+    await this.database.system.insert(workspaceMemberTable).values(
       [taskIds.ada, taskIds.grace].map((userId) => ({
         workspaceId: foundingWorkspaceId,
         userId,

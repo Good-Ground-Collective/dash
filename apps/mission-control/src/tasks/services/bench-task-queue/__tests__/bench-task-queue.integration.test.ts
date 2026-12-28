@@ -139,7 +139,7 @@ describe.skipIf(inject('databaseUrl') === null)(
       'leaves a marked chat past its %s with its bench until the lease lapses',
       async () => {
         const task = await bench.revoked('chat');
-        await world.store.database.orm.execute(
+        await world.store.database.system.execute(
           `update task set started_at = now() - interval '30 days', last_progress_at = now() - interval '30 days' where id = '${task.id}'`,
         );
 

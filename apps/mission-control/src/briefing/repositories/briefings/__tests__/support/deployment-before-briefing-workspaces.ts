@@ -53,7 +53,7 @@ export class DeploymentBeforeBriefingWorkspaces {
     workspaceId: string;
     joinedAt?: string;
   }): Promise<void> {
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`insert into workspace_member (workspace_id, user_id, role, created_at) values (${props.workspaceId}, ${briefedPeople[props.person]}, 'member', ${props.joinedAt ?? '2026-11-01T00:00:00Z'})`,
     );
   }
@@ -70,7 +70,7 @@ export class DeploymentBeforeBriefingWorkspaces {
       props.legacy === true ? 'paragraphs' : 'sections',
     );
 
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`insert into briefing (user_id, trigger, status, started_at, finished_at, model, cost_micro_usd, ${column}) values (${owner}, 'manual', 'succeeded', ${ranAt}, ${ranAt}, ${props.name}, 1000, ${text})`,
     );
   }
@@ -99,7 +99,7 @@ export class DeploymentBeforeBriefingWorkspaces {
 
   /** Every run by name. `workspaceId` is absent before the upgrade. */
   async runs(): Promise<Record<string, StoredRun>> {
-    const { rows } = await this.database.orm.execute(
+    const { rows } = await this.database.system.execute(
       sql`select model as "name", user_id as "userId", to_jsonb(briefing) ->> 'workspace_id' as "workspaceId", sections, paragraphs, (to_jsonb(briefing) - '{workspace_id,user_id,sections,paragraphs}'::text[])::text as "unchanged" from briefing`,
     );
     return Object.fromEntries(
@@ -115,21 +115,21 @@ export class DeploymentBeforeBriefingWorkspaces {
 
   /** Micro-USD spent by the runs of the month they started in. */
   async monthSpend(): Promise<number> {
-    const { rows } = await this.database.orm.execute(
+    const { rows } = await this.database.system.execute(
       sql`select coalesce(sum(cost_micro_usd), 0)::int as "spent" from briefing where started_at >= '2026-11-01T00:00:00Z'`,
     );
     return z.object({ spent: z.number() }).parse(rows[0]).spent;
   }
 
   async workspaceIds(): Promise<string[]> {
-    const { rows } = await this.database.orm.execute(
+    const { rows } = await this.database.system.execute(
       sql`select id from workspace order by id`,
     );
     return rows.map((row) => z.object({ id: z.uuid() }).parse(row).id);
   }
 
   async memberships(): Promise<unknown[]> {
-    const { rows } = await this.database.orm.execute(
+    const { rows } = await this.database.system.execute(
       sql`select workspace_id as "workspaceId", user_id as "userId", role from workspace_member order by user_id`,
     );
     return rows;
@@ -196,12 +196,12 @@ export class DeploymentBeforeBriefingWorkspaces {
       }),
     });
     for (const [name, id] of Object.entries(briefedPeople)) {
-      await deployment.database.orm.execute(
+      await deployment.database.system.execute(
         sql`insert into "user" (id, name, email, kind, created_at) values (${id}, ${name}, ${`${name}@example.com`}, 'user', ${`2026-01-0${id.slice(-1)}T00:00:00Z`})`,
       );
     }
     for (const { id, createdAt } of props.workspaces) {
-      await deployment.database.orm.execute(
+      await deployment.database.system.execute(
         sql`insert into workspace (id, name, created_at) values (${id}, 'Team', ${createdAt})`,
       );
     }

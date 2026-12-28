@@ -48,13 +48,13 @@ export class AgentQuestionsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(agentQuestionTable);
-    await orm.delete(needsYouItemTable);
-    await orm.delete(agentSessionTable);
-    await orm.delete(serviceProfileTable);
-    await orm.delete(userTable);
-    await orm.insert(userTable).values([
+    const system = this.database.system;
+    await system.delete(agentQuestionTable);
+    await system.delete(needsYouItemTable);
+    await system.delete(agentSessionTable);
+    await system.delete(serviceProfileTable);
+    await system.delete(userTable);
+    await system.insert(userTable).values([
       { id: questionIds.ada, name: 'Ada', email: 'ada@example.com' },
       { id: questionIds.grace, name: 'Grace', email: 'grace@example.com' },
       {
@@ -69,7 +69,7 @@ export class AgentQuestionsDatabase {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm.insert(serviceProfileTable).values([
+    await system.insert(serviceProfileTable).values([
       {
         principalId: questionIds.studioMac,
         ownerUserId: questionIds.ada,
@@ -89,7 +89,7 @@ export class AgentQuestionsDatabase {
 
   /** Stores a Needs you item for the studio Mac's session and answers its id. */
   async needsYouItemId(): Promise<string> {
-    const [item] = await this.database.orm
+    const [item] = await this.database.system
       .insert(needsYouItemTable)
       .values({
         workspaceId: foundingWorkspaceId,

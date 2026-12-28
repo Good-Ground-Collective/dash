@@ -82,7 +82,7 @@ export class DrizzleWorkspaceAdministrationRepository implements WorkspaceAdmini
     renamedBy: string;
   }): Promise<RenamedWorkspace> {
     const { workspaceId } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       await WorkspaceRosterLock.hold({
         transaction,
         workspaceId,
@@ -112,7 +112,7 @@ export class DrizzleWorkspaceAdministrationRepository implements WorkspaceAdmini
     deletedBy: string;
   }): Promise<{ memberIds: string[] }> {
     const { workspaceId } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       await WorkspaceRosterLock.hold({
         transaction,
         workspaceId,
@@ -150,7 +150,7 @@ export class DrizzleWorkspaceAdministrationRepository implements WorkspaceAdmini
   async listMembers(props: {
     workspaceId: string;
   }): Promise<WorkspaceMember[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         userId: workspaceMemberTable.userId,
         name: userTable.name,
@@ -172,7 +172,7 @@ export class DrizzleWorkspaceAdministrationRepository implements WorkspaceAdmini
     changedBy: string;
   }): Promise<WorkspaceMember> {
     const { workspaceId, userId, role } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const ownerIds = await WorkspaceRosterLock.hold({
         transaction,
         workspaceId,
@@ -220,7 +220,7 @@ export class DrizzleWorkspaceAdministrationRepository implements WorkspaceAdmini
     removedBy: string;
   }): Promise<void> {
     const { workspaceId, userId, removedBy } = props;
-    await this.database.orm.transaction(async (transaction) => {
+    await this.database.system.transaction(async (transaction) => {
       const ownerIds = await WorkspaceRosterLock.hold({
         transaction,
         workspaceId,

@@ -40,12 +40,12 @@ export class MissionNotesDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(missionNoteTable);
-    await orm.delete(missionNoteResumeTable);
-    await orm.delete(serviceProfileTable);
-    await orm.delete(userTable);
-    await orm.insert(userTable).values([
+    const system = this.database.system;
+    await system.delete(missionNoteTable);
+    await system.delete(missionNoteResumeTable);
+    await system.delete(serviceProfileTable);
+    await system.delete(userTable);
+    await system.insert(userTable).values([
       { id: noteIds.ada, name: 'Ada', email: 'ada@example.com' },
       { id: noteIds.grace, name: 'Grace', email: 'grace@example.com' },
       {
@@ -65,11 +65,11 @@ export class MissionNotesDatabase {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm
+    await system
       .insert(workspaceTable)
       .values({ id: noteIds.otherWorkspace, name: 'Elsewhere' })
       .onConflictDoNothing();
-    await orm.insert(serviceProfileTable).values([
+    await system.insert(serviceProfileTable).values([
       {
         principalId: noteIds.deskBench,
         ownerUserId: noteIds.ada,
@@ -96,11 +96,11 @@ export class MissionNotesDatabase {
 
   /** Removes the person and the bench they paired, as removing their account does. */
   async removePerson(userId: string): Promise<void> {
-    const orm = this.database.orm;
-    await orm
+    const system = this.database.system;
+    await system
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.ownerUserId, userId));
-    await orm.delete(userTable).where(eq(userTable.id, userId));
+    await system.delete(userTable).where(eq(userTable.id, userId));
   }
 
   async close(): Promise<void> {

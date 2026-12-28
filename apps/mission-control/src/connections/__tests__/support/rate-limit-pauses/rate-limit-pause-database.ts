@@ -38,14 +38,14 @@ export class RateLimitPauseDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm
+    const system = this.database.system;
+    await system
       .delete(connectionTable)
       .where(eq(connectionTable.provider, 'jira'));
-    await orm
+    await system
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(jiraPeople)));
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       { id: jiraPeople.ada, name: 'Ada Example', email: 'ada@example.com' },
       {
         id: jiraPeople.grace,
@@ -68,7 +68,7 @@ export class RateLimitPauseDatabase {
       accountUrl: `https://${site}`,
       connectedBy: props.connectedBy,
     });
-    await this.database.orm.insert(connectionJiraCredentialTable).values({
+    await this.database.system.insert(connectionJiraCredentialTable).values({
       connectionId: props.id,
       workspaceId: foundingWorkspaceId,
       connectedBy: props.connectedBy,

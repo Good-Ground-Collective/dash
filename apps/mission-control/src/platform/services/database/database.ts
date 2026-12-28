@@ -27,16 +27,15 @@ export type DatabaseExecutor = Pick<
 
 /** An open database transaction, for work that has to stand or fall with its caller's. */
 export type Transaction = Parameters<
-  Parameters<Database['orm']['transaction']>[0]
+  Parameters<Database['system']['transaction']>[0]
 >[0];
 
 export interface Database extends HealthProbe {
-  readonly orm: NodePgDatabase;
-  /** The same executor as `orm`, as the tables' owner, which row-level security does not limit. */
+  /** Runs as the tables' owner, which row-level security does not limit. */
   readonly system: NodePgDatabase;
   /**
    * Runs `fn` in one transaction that row-level security limits to the workspace's rows.
-   * Everything inside `fn` must use `tx`: a query on `orm` or `system` there takes another pooled
+   * Everything inside `fn` must use `tx`: a query on `system` there takes another pooled
    * connection as the owner, silently bypasses row-level security, and can deadlock on the row
    * locks the open transaction holds.
    */
@@ -50,7 +49,6 @@ export interface Database extends HealthProbe {
 
 export class PostgresDatabase implements Database {
   readonly name = 'database';
-  readonly orm: NodePgDatabase;
   readonly system: NodePgDatabase;
   private readonly pool: pg.Pool;
 
@@ -61,15 +59,14 @@ export class PostgresDatabase implements Database {
       connectionTimeoutMillis: 5000,
       query_timeout: queryTimeoutMilliseconds,
     });
-    this.orm = drizzle({ client: this.pool });
-    this.system = this.orm;
+    this.system = drizzle({ client: this.pool });
   }
 
   inWorkspace<T>(
     workspaceId: string,
     fn: (tx: Transaction) => Promise<T>,
   ): Promise<T> {
-    return this.orm.transaction(async (tx) => {
+    return this.system.transaction(async (tx) => {
       await tx.execute(sql`set local role mission_control_app`);
       await tx.execute(
         sql`select set_config('app.workspace_id', ${workspaceId}, true)`,

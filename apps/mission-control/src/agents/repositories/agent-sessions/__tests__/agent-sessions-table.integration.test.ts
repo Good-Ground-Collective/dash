@@ -34,7 +34,7 @@ class DeploymentBeforeSessionWorkspaces {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 
@@ -61,7 +61,7 @@ class DeploymentBeforeSessionWorkspaces {
       `insert into agent_session_usage (reported_by, session_id, measure, series, start_time_unix_nano, time_unix_nano, value) values ('${bench}', 's', 'input_tokens', 'a', 1, 2, 3), ('${revoked}', 's', 'input_tokens', 'a', 1, 2, 3)`,
       `insert into agent_heartbeat (reported_by, reporter_name, session_id, seq, harness, status, emitted_at) values ('${bench}', 'studio-mac', 's', 1, 'claude-code', 'working', now()), ('${revoked}', 'old-mac', 's', 1, 'claude-code', 'working', now()), (null, 'gone-mac', 's', 2, 'claude-code', 'working', now())`,
     ]) {
-      await this.database.orm.execute(statement);
+      await this.database.system.execute(statement);
     }
   }
 

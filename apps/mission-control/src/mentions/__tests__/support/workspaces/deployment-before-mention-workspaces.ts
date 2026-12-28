@@ -24,7 +24,7 @@ export class DeploymentBeforeMentionWorkspaces {
 
   /** A `guest` connection in the workspace and a mention called `connected` read through it. */
   async addConnectedMention(props: { workspaceId: string }): Promise<void> {
-    await this.database.orm.execute(
+    await this.database.system.execute(
       `insert into connection (id, workspace_id, provider, kind, account_external_id, account_login, account_kind, account_url, connected_by) values ('${connection}', '${props.workspaceId}', 'jira', 'guest', '1', 'acme', 'organization', 'https://example.com', '${person}')`,
     );
     await this.addMention({
@@ -39,7 +39,7 @@ export class DeploymentBeforeMentionWorkspaces {
   }): Promise<void> {
     const connectionId =
       props.connectionId === null ? 'null' : `'${props.connectionId}'`;
-    await this.database.orm.execute(
+    await this.database.system.execute(
       `insert into mention (user_id, connection_id, provider, external_id, url, kind, author_handle, author_name, text, subject, mentioned_at) values ('${person}', ${connectionId}, 'jira', '${props.externalId}', 'https://example.com', 'comment', 'acct-grace', 'Grace', 'Ready?', 'DL-10', now())`,
     );
   }
@@ -49,7 +49,7 @@ export class DeploymentBeforeMentionWorkspaces {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 
@@ -71,11 +71,11 @@ export class DeploymentBeforeMentionWorkspaces {
         migration: 'mention_workspaces',
       }),
     });
-    await deployment.database.orm.execute(
+    await deployment.database.system.execute(
       `insert into "user" (id, name, email, kind) values ('${person}', 'Ada', 'ada@example.com', 'user')`,
     );
     for (const { id, createdAt } of props.workspaces) {
-      await deployment.database.orm.execute(
+      await deployment.database.system.execute(
         `insert into workspace (id, name, created_at) values ('${id}', 'Team', '${createdAt}')`,
       );
     }

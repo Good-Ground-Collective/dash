@@ -90,7 +90,7 @@ describe.skipIf(databaseUrl === null)('DrizzleProjectsTokenRepository', () => {
     await Stored.hold('v1.first');
 
     await GithubRecordsDatabase.required(store)
-      .database.orm.delete(connectionTable)
+      .database.system.delete(connectionTable)
       .where(eq(connectionTable.id, ownedId));
 
     expect(await Stored.tokens().find(owned)).toBeNull();

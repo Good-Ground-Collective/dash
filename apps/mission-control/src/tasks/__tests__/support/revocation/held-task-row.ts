@@ -13,7 +13,7 @@ export class HeldTaskRow {
     task: Task,
   ): Promise<() => Promise<void>> {
     const gate = new Gate();
-    const holding = world.store.database.orm.transaction(
+    const holding = world.store.database.system.transaction(
       async (transaction) => {
         await transaction
           .select({ id: taskTable.id })

@@ -266,7 +266,7 @@ describe.skipIf(databaseUrl === null)(
       const database = AgentRecordsDatabase.required(store);
       await database.heartbeats.record(AgentRecordsDatabase.record({ seq: 1 }));
       await database.heartbeats.record(AgentRecordsDatabase.record({ seq: 2 }));
-      await database.database.orm.execute(
+      await database.database.system.execute(
         sql`update agent_heartbeat set received_at = now() - interval '31 days' where seq = 1`,
       );
 

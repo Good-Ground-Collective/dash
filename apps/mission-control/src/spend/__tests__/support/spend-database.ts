@@ -28,9 +28,9 @@ export class SpendDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(userTable);
-    await orm.insert(userTable).values([
+    const system = this.database.system;
+    await system.delete(userTable);
+    await system.insert(userTable).values([
       {
         id: adaId,
         name: 'Ada',

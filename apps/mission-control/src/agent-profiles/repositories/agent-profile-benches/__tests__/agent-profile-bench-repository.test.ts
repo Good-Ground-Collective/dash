@@ -63,7 +63,7 @@ describe.skipIf(databaseUrl === null)('assigned benches in Postgres', () => {
 
     await expect(
       opened()
-        .database.orm.insert(agentProfileBenchTable)
+        .database.system.insert(agentProfileBenchTable)
         .values([
           { agentProfileId, benchId: forge, isDefault: true },
           { agentProfileId, benchId: anvil, isDefault: true },

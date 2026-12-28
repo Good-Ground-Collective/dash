@@ -90,7 +90,7 @@ describe.skipIf(databaseUrl === null)(
         foundingWorkspaceId,
       );
       expect(inbox.map(({ answer }) => answer)).toEqual([response.body]);
-      const decisions = await world.store.database.orm
+      const decisions = await world.store.database.system
         .select()
         .from(missionNoteTable)
         .where(eq(missionNoteTable.questionId, asked.questionId));

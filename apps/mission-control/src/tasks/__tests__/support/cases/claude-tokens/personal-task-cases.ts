@@ -32,7 +32,7 @@ export class PersonalTaskCases {
       const claim = { benchId: deskBench, taskId: task.id };
 
       await database()
-        .database.orm.delete(agentProfileTable)
+        .database.system.delete(agentProfileTable)
         .where(eq(agentProfileTable.id, agent.id));
       const waiting = await database().tasks.claim({
         workspaceId: foundingWorkspaceId,

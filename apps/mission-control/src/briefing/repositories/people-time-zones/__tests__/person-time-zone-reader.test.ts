@@ -39,11 +39,11 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('DrizzlePersonTimeZoneReader', () => {
   it('lists each person with their own zone and leaves services out', async () => {
     const { database, people } = BriefingsDatabase.required(store);
-    await database.orm
+    await database.system
       .update(userTable)
       .set({ timeZone: 'Asia/Tokyo' })
       .where(eq(userTable.id, graceId));
-    await database.orm.insert(userTable).values({
+    await database.system.insert(userTable).values({
       name: 'Bot',
       email: 'bot@example.com',
       kind: 'service',

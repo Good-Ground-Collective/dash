@@ -50,10 +50,32 @@ class FoundingBackfill {
       .split('--> statement-breakpoint')
       .filter((statement) => statement.trim().startsWith('INSERT'));
     for (const statement of inserts) {
-      await FoundingBackfill.database().orm.execute(sql.raw(statement));
+      await FoundingBackfill.database().system.execute(sql.raw(statement));
     }
   }
 }
+
+const accounts: (typeof userTable.$inferInsert)[] = [
+  {
+    id: people.service,
+    name: 'Bench',
+    email: 'bench@service.invalid',
+    kind: 'service',
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+  },
+  {
+    id: people.second,
+    name: 'Grace',
+    email: 'grace@example.com',
+    createdAt: new Date('2026-03-01T00:00:00Z'),
+  },
+  {
+    id: people.first,
+    name: 'Ada',
+    email: 'ada@example.com',
+    createdAt: new Date('2026-02-01T00:00:00Z'),
+  },
+];
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -64,8 +86,8 @@ beforeAll(async () => {
   }
 });
 beforeEach(async () => {
-  await database?.orm.delete(workspaceTable);
-  await database?.orm.delete(userTable);
+  await database?.system.delete(workspaceTable);
+  await database?.system.delete(userTable);
 });
 afterAll(async () => {
   await database?.close();
@@ -73,40 +95,19 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null)('the founding workspace backfill', () => {
   it('puts every person in the workspace, the earliest as its owner', async () => {
-    await FoundingBackfill.database()
-      .orm.insert(userTable)
-      .values([
-        {
-          id: people.service,
-          name: 'Bench',
-          email: 'bench@service.invalid',
-          kind: 'service',
-          createdAt: new Date('2026-01-01T00:00:00Z'),
-        },
-        {
-          id: people.second,
-          name: 'Grace',
-          email: 'grace@example.com',
-          createdAt: new Date('2026-03-01T00:00:00Z'),
-        },
-        {
-          id: people.first,
-          name: 'Ada',
-          email: 'ada@example.com',
-          createdAt: new Date('2026-02-01T00:00:00Z'),
-        },
-      ]);
+    const { system } = FoundingBackfill.database();
+    await system.insert(userTable).values(accounts);
 
     await FoundingBackfill.run();
 
     expect(
-      await FoundingBackfill.database()
-        .orm.select({ id: workspaceTable.id, name: workspaceTable.name })
+      await system
+        .select({ id: workspaceTable.id, name: workspaceTable.name })
         .from(workspaceTable),
     ).toEqual([{ id: foundingWorkspaceId, name: 'Good Ground Collective' }]);
     expect(
-      await FoundingBackfill.database()
-        .orm.select({
+      await system
+        .select({
           userId: workspaceMemberTable.userId,
           role: workspaceMemberTable.role,
         })
@@ -119,7 +120,7 @@ describe.skipIf(databaseUrl === null)('the founding workspace backfill', () => {
   });
 
   it('inserts nothing when there is no person', async () => {
-    await FoundingBackfill.database().orm.insert(userTable).values({
+    await FoundingBackfill.database().system.insert(userTable).values({
       id: people.service,
       name: 'Bench',
       email: 'bench@service.invalid',
@@ -129,10 +130,12 @@ describe.skipIf(databaseUrl === null)('the founding workspace backfill', () => {
     await FoundingBackfill.run();
 
     expect(
-      await FoundingBackfill.database().orm.select().from(workspaceTable),
+      await FoundingBackfill.database().system.select().from(workspaceTable),
     ).toEqual([]);
     expect(
-      await FoundingBackfill.database().orm.select().from(workspaceMemberTable),
+      await FoundingBackfill.database()
+        .system.select()
+        .from(workspaceMemberTable),
     ).toEqual([]);
   });
 });

@@ -110,14 +110,14 @@ describe.skipIf(databaseUrl === null)(
     it('refuses a card with no artifact and an agent row that names one', async () => {
       const pending = await world.pending();
       if (store === undefined) throw new TypeError('The database is open');
-      const { orm } = store.database;
+      const { system } = store.database;
 
-      const withoutArtifact = orm.insert(needsYouItemTable).values({
+      const withoutArtifact = system.insert(needsYouItemTable).values({
         workspaceId: foundingWorkspaceId,
         kind: 'artifact_to_look_at',
         ownerUserId: questionIds.ada,
       });
-      const agentWithArtifact = orm.insert(needsYouItemTable).values({
+      const agentWithArtifact = system.insert(needsYouItemTable).values({
         workspaceId: foundingWorkspaceId,
         kind: 'needs_input',
         reportedBy: questionIds.studioMac,

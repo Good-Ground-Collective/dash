@@ -61,7 +61,7 @@ describe.skipIf(databaseUrl === null)('DrizzleDeviceTokenRepository', () => {
 
   it('finds a row only when its owner is a person', async () => {
     const { tokens, database } = DeviceTokensDatabase.required(store);
-    const [service] = await database.orm
+    const [service] = await database.system
       .insert(userTable)
       .values({
         name: 'Build bot',
@@ -166,7 +166,7 @@ describe.skipIf(databaseUrl === null)(
       const { tokens, database } = DeviceTokensDatabase.required(store);
       await tokens.insert({ userId: adaId, tokenHash: 'hash-1', ...phone });
 
-      await database.orm.delete(userTable).where(eq(userTable.id, adaId));
+      await database.system.delete(userTable).where(eq(userTable.id, adaId));
 
       await expect(
         tokens.findByHash({ tokenHash: 'hash-1' }),

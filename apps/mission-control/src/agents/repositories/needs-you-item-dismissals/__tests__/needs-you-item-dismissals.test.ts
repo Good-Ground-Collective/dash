@@ -41,18 +41,18 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await store?.database.orm
+  await store?.database.system
     .delete(userTable)
     .where(eq(userTable.id, reportedBy));
   await store?.reset();
-  await store?.database.orm.delete(needsYouItemTable);
-  await store?.database.orm
+  await store?.database.system.delete(needsYouItemTable);
+  await store?.database.system
     .insert(userTable)
     .values({ id: reportedBy, name: 'Agent', email: 'agent@example.com' });
   if (store !== undefined) {
     await SeededFoundingWorkspace.in(store.database);
   }
-  await store?.database.orm.insert(serviceProfileTable).values({
+  await store?.database.system.insert(serviceProfileTable).values({
     principalId: reportedBy,
     ownerUserId: adaId,
     workspaceId: foundingWorkspaceId,
@@ -68,7 +68,7 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
   it('leaves out a request the person dismissed and lists it to everyone else', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
-    const [row] = await database.orm
+    const [row] = await database.system
       .insert(needsYouItemTable)
       .values({
         workspaceId: foundingWorkspaceId,
@@ -108,7 +108,7 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
 describe.skipIf(databaseUrl === null)('A dismissed request asked again', () => {
   it('lists a dismissed request to its owner while an open mailbox question is linked to it, and not once that question closed', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
-    const [row] = await database.orm
+    const [row] = await database.system
       .insert(needsYouItemTable)
       .values({
         workspaceId: foundingWorkspaceId,
@@ -123,7 +123,7 @@ describe.skipIf(databaseUrl === null)('A dismissed request asked again', () => {
       userIds: [adaId],
     });
     const questionId = randomUUID();
-    await database.orm.insert(agentQuestionTable).values({
+    await database.system.insert(agentQuestionTable).values({
       id: questionId,
       reportedBy,
       sessionId: 'asking',
@@ -139,7 +139,7 @@ describe.skipIf(databaseUrl === null)('A dismissed request asked again', () => {
       }),
     ).toMatchObject([{ id: row?.id, asks: [{ questionId }] }]);
 
-    await database.orm
+    await database.system
       .update(agentQuestionTable)
       .set({ status: 'withdrawn', closedAt: new Date() })
       .where(eq(agentQuestionTable.id, questionId));
@@ -156,7 +156,7 @@ describe.skipIf(databaseUrl === null)('A dismissed request asked again', () => {
 describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
   it('records nothing and answers asked while a mailbox question is open and linked to the item, and records once it closed', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
-    const [row] = await database.orm
+    const [row] = await database.system
       .insert(needsYouItemTable)
       .values({
         workspaceId: foundingWorkspaceId,
@@ -167,7 +167,7 @@ describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
       .returning();
     const id = row?.id ?? '';
     const questionId = randomUUID();
-    await database.orm.insert(agentQuestionTable).values({
+    await database.system.insert(agentQuestionTable).values({
       id: questionId,
       reportedBy,
       sessionId: 'asking',
@@ -180,11 +180,11 @@ describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
       id,
       userIds: [adaId],
     });
-    const rows = await database.orm
+    const rows = await database.system
       .select()
       .from(needsYouItemDismissalTable)
       .where(eq(needsYouItemDismissalTable.itemId, id));
-    await database.orm
+    await database.system
       .update(agentQuestionTable)
       .set({ status: 'withdrawn', closedAt: new Date() })
       .where(eq(agentQuestionTable.id, questionId));
@@ -206,7 +206,7 @@ describe.skipIf(databaseUrl === null)(
 
     async function dismissedItem(): Promise<string> {
       const { database, needsYou } = GithubRecordsDatabase.required(store);
-      const [row] = await database.orm
+      const [row] = await database.system
         .insert(needsYouItemTable)
         .values({
           workspaceId: foundingWorkspaceId,
@@ -272,7 +272,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('leaves a request that is not dismissed by this person, or that an open question holds, open', async () => {
       const { database, needsYou } = GithubRecordsDatabase.required(store);
-      const [row] = await database.orm
+      const [row] = await database.system
         .insert(needsYouItemTable)
         .values({
           workspaceId: foundingWorkspaceId,
@@ -289,7 +289,7 @@ describe.skipIf(databaseUrl === null)(
         userIds: [adaId],
       });
       const questionId = randomUUID();
-      await database.orm.insert(agentQuestionTable).values({
+      await database.system.insert(agentQuestionTable).values({
         id: questionId,
         reportedBy,
         sessionId: 'asking',

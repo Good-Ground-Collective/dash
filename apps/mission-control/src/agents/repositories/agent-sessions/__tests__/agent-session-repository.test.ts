@@ -44,7 +44,7 @@ describe.skipIf(databaseUrl === null)('DrizzleAgentSessionRepository', () => {
     await record({ sessionId: 'active', seq: 1 });
     await record({ sessionId: 'active', seq: 2, agentId: 'plan-1' });
     await record({ sessionId: 'quiet', seq: 1 });
-    await database.database.orm.execute(
+    await database.database.system.execute(
       sql`update agent_session set updated_at = now() - interval '2 days' where session_id = 'quiet' or agent_id = ''`,
     );
 
@@ -187,10 +187,10 @@ describe.skipIf(databaseUrl === null)(
           agentId: 'plan-2',
         }),
       );
-      await database.database.orm.execute(
+      await database.database.system.execute(
         sql`update agent_session set updated_at = '2026-11-27T09:00:00Z' where session_id = 'busy' and agent_id <> 'plan-2'`,
       );
-      await database.database.orm.execute(
+      await database.database.system.execute(
         sql`update agent_session set updated_at = '2026-11-27T09:55:00Z' where session_id = 'busy' and agent_id = 'plan-2'`,
       );
       const cutoffs = production;
@@ -314,10 +314,10 @@ describe.skipIf(databaseUrl === null)(
           agentId: 'plan-1',
         }),
       );
-      await database.database.orm.execute(
+      await database.database.system.execute(
         sql`update agent_session set updated_at = '2026-11-27T08:50:00Z' where session_id = 'parked' and agent_id = ''`,
       );
-      await database.database.orm.execute(
+      await database.database.system.execute(
         sql`update agent_session set updated_at = '2026-11-27T09:40:00Z' where session_id = 'parked' and agent_id = 'plan-1'`,
       );
 

@@ -91,7 +91,7 @@ describe.skipIf(databaseUrl === null)(
         ).values(),
       ]).toEqual([expect.objectContaining({ parked: true, priority: 'P1' })]);
       expect(
-        await database.database.orm
+        await database.database.system
           .select({ updatedBy: objectiveOverlayTable.updatedBy })
           .from(objectiveOverlayTable),
       ).toEqual([{ updatedBy: graceId }]);
@@ -143,17 +143,17 @@ describe.skipIf(databaseUrl === null)(
       });
       await database.orphans.recordMissingNodes();
 
-      await database.database.orm
+      await database.database.system
         .delete(userTable)
         .where(eq(userTable.id, graceId));
 
       expect(
-        await database.database.orm
+        await database.database.system
           .select({ updatedBy: objectiveOverlayTable.updatedBy })
           .from(objectiveOverlayTable),
       ).toEqual([{ updatedBy: null }]);
       expect(
-        await database.database.orm
+        await database.database.system
           .select({ updatedBy: objectiveOverlayOrphanTable.updatedBy })
           .from(objectiveOverlayOrphanTable),
       ).toEqual([{ updatedBy: null }]);

@@ -47,12 +47,12 @@ export class MissionStatusesDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(missionStopTable);
-    await orm.delete(missionStatusTable);
-    await orm.delete(serviceProfileTable);
-    await orm.delete(userTable);
-    await orm.insert(userTable).values([
+    const system = this.database.system;
+    await system.delete(missionStopTable);
+    await system.delete(missionStatusTable);
+    await system.delete(serviceProfileTable);
+    await system.delete(userTable);
+    await system.insert(userTable).values([
       { id: missionIds.ada, name: 'Ada', email: 'ada@example.com' },
       { id: missionIds.grace, name: 'Grace', email: 'grace@example.com' },
       {
@@ -77,7 +77,7 @@ export class MissionStatusesDatabase {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm
+    await system
       .insert(workspaceTable)
       .values({ id: missionIds.otherWorkspace, name: 'Elsewhere' })
       .onConflictDoNothing();
@@ -89,7 +89,7 @@ export class MissionStatusesDatabase {
   }
 
   private async seedProfiles(): Promise<void> {
-    await this.database.orm.insert(serviceProfileTable).values([
+    await this.database.system.insert(serviceProfileTable).values([
       {
         principalId: missionIds.deskBench,
         ownerUserId: missionIds.ada,

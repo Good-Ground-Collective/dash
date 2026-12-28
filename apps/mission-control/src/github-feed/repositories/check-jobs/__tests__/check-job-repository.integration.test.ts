@@ -100,7 +100,7 @@ describe.skipIf(databaseUrl === null)('DrizzleCheckJobRepository', () => {
   it('finds the job through a connection somebody else in the workspace made', async () => {
     const database = GithubRecordsDatabase.required(store);
     await database.addGrace();
-    await database.database.orm
+    await database.database.system
       .update(connectionTable)
       .set({ connectedBy: graceId })
       .where(eq(connectionTable.id, ownedId));
@@ -128,7 +128,7 @@ describe.skipIf(databaseUrl === null)(
 
     it('finds nothing through a suspended installation', async () => {
       await GithubRecordsDatabase.required(store)
-        .database.orm.update(connectionTable)
+        .database.system.update(connectionTable)
         .set({ suspended: true })
         .where(eq(connectionTable.id, ownedId));
 

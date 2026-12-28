@@ -60,7 +60,7 @@ export class DepartedStarterStopHarness {
   }
 
   async stored(task: Task) {
-    const [row] = await this.store.database.orm
+    const [row] = await this.store.database.system
       .select()
       .from(taskTable)
       .where(eq(taskTable.id, task.id));
@@ -69,7 +69,7 @@ export class DepartedStarterStopHarness {
 
   /** Puts the task where a chat whose runner exited is. */
   async resumable(task: Task): Promise<Task> {
-    await this.store.database.orm
+    await this.store.database.system
       .update(taskTable)
       .set({
         state: 'resumable',

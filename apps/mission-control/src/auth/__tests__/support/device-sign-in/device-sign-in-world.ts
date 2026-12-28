@@ -57,20 +57,20 @@ export class DeviceSignInWorld {
 
   /** Moves every session's start back, as if the sign-in happened `minutes` ago. */
   async ageSessions(props: { minutes: number }): Promise<void> {
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`update session set created_at = now() - make_interval(mins => ${props.minutes})`,
     );
   }
 
   async sessionCount(): Promise<number> {
-    const counted = await this.database.orm.execute(
+    const counted = await this.database.system.execute(
       sql`select count(*)::int as sessions from session`,
     );
     return z.object({ sessions: z.number() }).parse(counted.rows[0]).sessions;
   }
 
   async deviceCount(): Promise<number> {
-    const counted = await this.database.orm.execute(
+    const counted = await this.database.system.execute(
       sql`select count(*)::int as devices from device_token`,
     );
     return z.object({ devices: z.number() }).parse(counted.rows[0]).devices;
@@ -80,14 +80,14 @@ export class DeviceSignInWorld {
   async everythingStored(): Promise<string> {
     const tables = tableNamesSchema.parse(
       (
-        await this.database.orm.execute(
+        await this.database.system.execute(
           sql`select table_name as "tableName" from information_schema.tables where table_schema = 'public'`,
         )
       ).rows,
     );
     const dumps = await Promise.all(
       tables.map((table) =>
-        this.database.orm.execute(
+        this.database.system.execute(
           sql`select coalesce(string_agg(t::text, ' '), '') as dump from ${sql.identifier(table.tableName)} t`,
         ),
       ),
@@ -101,10 +101,10 @@ export class DeviceSignInWorld {
   }
 
   private async clear(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.execute(sql`delete from device_token`);
-    await orm.execute(sql`delete from "user"`);
-    await orm.execute(sql`delete from setup_token`);
+    const system = this.database.system;
+    await system.execute(sql`delete from device_token`);
+    await system.execute(sql`delete from "user"`);
+    await system.execute(sql`delete from setup_token`);
   }
 
   /** The world once the suite has started it. */

@@ -23,7 +23,7 @@ let store: ObjectiveRecordsDatabase | undefined;
 class JiraSiteChecks {
   static async checkedAt(): Promise<string | undefined> {
     const [row] = await ObjectiveRecordsDatabase.required(store)
-      .database.orm.select({
+      .database.system.select({
         checkedAt: connectionJiraCredentialTable.checkedAt,
       })
       .from(connectionJiraCredentialTable)

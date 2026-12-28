@@ -27,7 +27,7 @@ export class DrizzlePersonTimeZoneReader implements PersonTimeZoneReader {
   }
 
   async people(): Promise<PersonTimeZone[]> {
-    return this.database.orm
+    return this.database.system
       .select({ userId: userTable.id, timeZone: userTable.timeZone })
       .from(userTable)
       .where(eq(userTable.kind, 'user'))

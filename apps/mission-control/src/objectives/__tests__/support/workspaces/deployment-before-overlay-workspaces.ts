@@ -101,7 +101,7 @@ export class DeploymentBeforeOverlayWorkspaces {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 
@@ -120,7 +120,7 @@ export class DeploymentBeforeOverlayWorkspaces {
   }
 
   private async run(statement: SQL): Promise<void> {
-    await this.database.orm.execute(statement);
+    await this.database.system.execute(statement);
   }
 
   static async open(props: {

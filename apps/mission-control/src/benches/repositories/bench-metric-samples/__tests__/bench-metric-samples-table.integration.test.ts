@@ -66,12 +66,12 @@ describe.skipIf(databaseUrl === null)(
         `insert into "user" (id, name, email, kind) values ('${person}', 'Ada', 'ada@example.com', 'user')`,
         ...StoredSamples.statements(),
       ]) {
-        await database.orm.execute(statement);
+        await database.system.execute(statement);
       }
 
       await database.migrate({ migrationsFolder: MigrationsFolder.path() });
 
-      const samples = await database.orm.execute(
+      const samples = await database.system.execute(
         `select service_profile_id as "benchId", workspace_id as "workspaceId" from bench_metric_sample order by service_profile_id`,
       );
       expect(samples.rows).toEqual(

@@ -84,11 +84,11 @@ export class InviteDeployment {
 
   async reset(): Promise<void> {
     await this.app?.close();
-    await this.database.orm.delete(serviceProfileTable);
-    await this.database.orm.delete(workspaceTable);
-    await this.database.orm.delete(userTable);
-    await this.database.orm.delete(setupTokenTable);
-    await this.database.orm.delete(verificationTable);
+    await this.database.system.delete(serviceProfileTable);
+    await this.database.system.delete(workspaceTable);
+    await this.database.system.delete(userTable);
+    await this.database.system.delete(setupTokenTable);
+    await this.database.system.delete(verificationTable);
 
     this.identity = new BetterAuthIdentity({
       storage: new DrizzleAuthStore({ database: this.database }).storage,
@@ -137,7 +137,7 @@ export class InviteDeployment {
   }
 
   async workspaceId(): Promise<string> {
-    const [workspace] = await this.database.orm
+    const [workspace] = await this.database.system
       .select({ id: workspaceTable.id })
       .from(workspaceTable)
       .orderBy(workspaceTable.createdAt);
@@ -145,7 +145,7 @@ export class InviteDeployment {
   }
 
   async personId(email: string): Promise<string> {
-    const people = await this.database.orm.select().from(userTable);
+    const people = await this.database.system.select().from(userTable);
     return people.find((person) => person.email === email)!.id;
   }
 
@@ -272,7 +272,7 @@ export class InviteDeployment {
   async spoil(
     change: Partial<typeof workspaceInviteTable.$inferInsert>,
   ): Promise<void> {
-    await this.database.orm.update(workspaceInviteTable).set(change);
+    await this.database.system.update(workspaceInviteTable).set(change);
   }
 
   /** Everything a sign-up or a join writes, counted. */
@@ -283,13 +283,13 @@ export class InviteDeployment {
     passkeys: number;
     spentInvites: number;
   }> {
-    const { orm } = this.database;
-    const invites = await orm.select().from(workspaceInviteTable);
+    const { system } = this.database;
+    const invites = await system.select().from(workspaceInviteTable);
     return {
-      people: await orm.$count(userTable),
-      members: await orm.$count(workspaceMemberTable),
-      sessions: await orm.$count(sessionTable),
-      passkeys: await orm.$count(passkeyTable),
+      people: await system.$count(userTable),
+      members: await system.$count(workspaceMemberTable),
+      sessions: await system.$count(sessionTable),
+      passkeys: await system.$count(passkeyTable),
       spentInvites: invites.filter((invite) => invite.usedAt !== null).length,
     };
   }
@@ -301,13 +301,13 @@ export class InviteDeployment {
     work: () => Promise<Result>;
   }): Promise<Result> {
     const table = sql.identifier(props.table);
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`alter table ${table} add constraint refused_by_test check (${sql.raw(props.rule)}) not valid`,
     );
     try {
       return await props.work();
     } finally {
-      await this.database.orm.execute(
+      await this.database.system.execute(
         sql`alter table ${table} drop constraint refused_by_test`,
       );
     }

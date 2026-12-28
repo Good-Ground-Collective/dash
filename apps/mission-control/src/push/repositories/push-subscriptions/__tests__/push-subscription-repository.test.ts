@@ -125,7 +125,7 @@ describe.skipIf(databaseUrl === null)(
       const { subscriptions, database } = PushDatabase.required(store);
       await subscriptions.save({ userId: adaId, endpoint: first, ...keys });
 
-      await database.orm.delete(userTable).where(eq(userTable.id, adaId));
+      await database.system.delete(userTable).where(eq(userTable.id, adaId));
 
       await expect(
         subscriptions.listForUser({ userId: adaId }),

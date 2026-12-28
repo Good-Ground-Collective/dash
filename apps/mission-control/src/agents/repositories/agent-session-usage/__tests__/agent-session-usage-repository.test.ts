@@ -194,7 +194,7 @@ describe.skipIf(databaseUrl === null)(
         samples: [sample({})],
       });
 
-      const rows = await database.orm.execute(
+      const rows = await database.system.execute(
         sql`select workspace_id as "workspaceId" from agent_session_usage`,
       );
       expect(rows.rows).toEqual([{ workspaceId: otherWorkspaceId }]);

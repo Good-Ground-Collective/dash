@@ -23,7 +23,7 @@ export class DrizzleSummarySettingsRepository implements SummarySettingsReposito
   }
 
   async enabled(props: { userId: string }): Promise<boolean> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ enabled: userSummarySettingTable.enabled })
       .from(userSummarySettingTable)
       .where(eq(userSummarySettingTable.userId, props.userId));
@@ -31,7 +31,7 @@ export class DrizzleSummarySettingsRepository implements SummarySettingsReposito
   }
 
   async setEnabled(props: { userId: string; enabled: boolean }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(userSummarySettingTable)
       .values({ userId: props.userId, enabled: props.enabled })
       .onConflictDoUpdate({

@@ -110,7 +110,7 @@ export class PermissionAskCases {
           answeredByUserId: null,
         });
         await expect(
-          this.required().store.database.orm.select().from(missionNoteTable),
+          this.required().store.database.system.select().from(missionNoteTable),
         ).resolves.toEqual([]);
         expect(this.required().published).toEqual([]);
       },
@@ -121,7 +121,7 @@ export class PermissionAskCases {
     it('refuses a starter who has left the workspace', async () => {
       const asked = await this.askedInGracesChat();
       await this.required()
-        .store.database.orm.delete(workspaceMemberTable)
+        .store.database.system.delete(workspaceMemberTable)
         .where(
           and(
             eq(workspaceMemberTable.workspaceId, foundingWorkspaceId),
@@ -243,8 +243,8 @@ export class PermissionAskCases {
   }
 
   private async startedBy(userId: string, sessionId: string): Promise<void> {
-    const { orm } = this.required().store.database;
-    const [thread] = await orm
+    const { system } = this.required().store.database;
+    const [thread] = await system
       .insert(researchThreadTable)
       .values({
         workspaceId: foundingWorkspaceId,
@@ -252,7 +252,7 @@ export class PermissionAskCases {
         title: 'Cache',
       })
       .returning();
-    await orm.insert(taskTable).values({
+    await system.insert(taskTable).values({
       workspaceId: foundingWorkspaceId,
       threadId: z.uuid().parse(thread?.id),
       origin: 'new',
