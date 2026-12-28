@@ -66,7 +66,7 @@ export class InviteFailureCases {
 
       const ceremony = await deployment().startSignUp({ token });
       await deployment()
-        .database.orm.insert(userTable)
+        .database.system.insert(userTable)
         .values({ name: 'Grace', email: 'grace@example.com' });
       await expect(ceremony.finish()).resolves.toMatchObject({
         statusCode: 409,

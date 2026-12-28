@@ -212,7 +212,7 @@ describe.skipIf(databaseUrl === null)('Postgres session cancel', () => {
     const recording = AgentQuestionFixtures.recording();
     await world.database.questions.record(recording);
 
-    await world.database.database.orm
+    await world.database.database.system
       .transaction(async (transaction) => {
         const cancelled = await world.database.questions.cancelSession(
           questionIds.studioMac,

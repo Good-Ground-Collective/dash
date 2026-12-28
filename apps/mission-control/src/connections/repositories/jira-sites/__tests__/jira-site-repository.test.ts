@@ -80,14 +80,14 @@ beforeAll(async () => {
 beforeEach(async () => {
   const database = GithubRecordsDatabase.required(store).database;
   await store?.reset();
-  await database.orm
+  await database.system
     .delete(connectionTable)
     .where(eq(connectionTable.provider, 'jira'));
-  await database.orm.delete(userTable).where(eq(userTable.id, graceId));
-  await database.orm
+  await database.system.delete(userTable).where(eq(userTable.id, graceId));
+  await database.system
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
-  await database.orm
+  await database.system
     .insert(workspaceTable)
     .values({ id: otherWorkspaceId, name: 'Another workspace' })
     .onConflictDoNothing();
@@ -113,7 +113,7 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
       connectedAt: expect.any(String),
     });
     const [connection] = await GithubRecordsDatabase.required(store)
-      .database.orm.select()
+      .database.system.select()
       .from(connectionTable)
       .where(eq(connectionTable.id, firstId));
     expect(connection).toMatchObject({
@@ -247,7 +247,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('deletes the credential with its connection', async () => {
       await Stored.save();
-      const { orm } = GithubRecordsDatabase.required(store).database;
+      const { system } = GithubRecordsDatabase.required(store).database;
 
       await Stored.sites().remove({
         connectionId: firstId,
@@ -255,7 +255,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(
-        await orm
+        await system
           .select()
           .from(connectionJiraCredentialTable)
           .where(eq(connectionJiraCredentialTable.connectionId, firstId)),

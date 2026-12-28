@@ -121,7 +121,7 @@ export class DepartedOwnerCases {
     world: SharedQuestionsWorld,
     userId: string,
   ): Promise<void> {
-    await world.store.database.orm
+    await world.store.database.system
       .delete(workspaceMemberTable)
       .where(
         and(

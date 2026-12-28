@@ -22,12 +22,12 @@ export class WorkspaceDeletionCases {
         const { database } = deployment();
         const run = async (statements: string[]) => {
           for (const statement of statements) {
-            await database.orm.execute(sql.raw(statement));
+            await database.system.execute(sql.raw(statement));
           }
         };
         const contents = () => WorkspaceDeletionCases.contents(deployment());
         const ownerId = await deployment().personId('ada@example.com');
-        await database.orm
+        await database.system
           .insert(userTable)
           .values({ id: memberId, name: 'Linus', email: 'linus@example.com' });
         const kept = new SeededWorkspaceData({ tag: 'b', ownerId, memberId });
@@ -61,7 +61,7 @@ export class WorkspaceDeletionCases {
             });
           }
         }
-        const places = await database.orm.execute(
+        const places = await database.system.execute(
           sql`select active_workspace_id as "activeWorkspaceId" from session where token = 'session-a'
               union all select active_workspace_id from device_token where token_hash = 'device-a'`,
         );
@@ -79,7 +79,7 @@ export class WorkspaceDeletionCases {
   ): Promise<Record<string, unknown[]>> {
     const contents: Record<string, unknown[]> = {};
     for (const table of Object.keys(tableScopes)) {
-      const { rows } = await deployment.database.orm.execute(
+      const { rows } = await deployment.database.system.execute(
         sql`select to_jsonb(held)::text as "row" from ${sql.identifier(table)} as held order by 1`,
       );
       contents[table] = rows;

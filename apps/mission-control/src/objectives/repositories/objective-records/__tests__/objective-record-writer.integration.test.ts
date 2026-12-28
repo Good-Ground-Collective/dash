@@ -172,7 +172,7 @@ describe.skipIf(databaseUrl === null)('stored sandbox marks', () => {
       syncedAt: fixedNow,
     });
 
-    await database.orm.transaction((transaction) =>
+    await database.system.transaction((transaction) =>
       applier.restage({
         workspaceId: foundingWorkspaceId,
         scopeKey: 'github:acme',

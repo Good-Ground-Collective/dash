@@ -165,7 +165,7 @@ export class BenchPairingWorld {
 
   /** Moves every session's start back, as if the sign-in happened `minutes` ago. */
   async ageSessions(props: { minutes: number }): Promise<void> {
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`update session set created_at = now() - make_interval(mins => ${props.minutes})`,
     );
   }
@@ -195,14 +195,14 @@ export class BenchPairingWorld {
   }
 
   private async clear(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.execute(sql`delete from device_code`);
-    await orm.execute(sql`delete from agent_heartbeat`);
-    await orm.execute(sql`delete from agent_session`);
-    await orm.execute(sql`delete from needs_you_item`);
-    await orm.execute(sql`delete from "user" where kind = 'service'`);
-    await orm.execute(sql`delete from "user"`);
-    await orm.execute(sql`delete from setup_token`);
+    const system = this.database.system;
+    await system.execute(sql`delete from device_code`);
+    await system.execute(sql`delete from agent_heartbeat`);
+    await system.execute(sql`delete from agent_session`);
+    await system.execute(sql`delete from needs_you_item`);
+    await system.execute(sql`delete from "user" where kind = 'service'`);
+    await system.execute(sql`delete from "user"`);
+    await system.execute(sql`delete from setup_token`);
   }
 
   /** The world once the suite has started it. */

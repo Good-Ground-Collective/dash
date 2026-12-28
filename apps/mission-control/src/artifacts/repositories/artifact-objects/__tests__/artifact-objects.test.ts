@@ -96,7 +96,7 @@ ArtifactWorlds.behaves('ArtifactObjects', {
         }),
       ).toBe(true);
       expect(
-        await database().database.orm.select().from(artifactObjectTable),
+        await database().database.system.select().from(artifactObjectTable),
       ).toHaveLength(1);
     });
   },

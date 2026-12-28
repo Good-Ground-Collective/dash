@@ -70,7 +70,9 @@ class FirstSetup {
   }
 
   static async person(): Promise<typeof userTable.$inferSelect> {
-    const [person] = await FirstSetup.database().orm.select().from(userTable);
+    const [person] = await FirstSetup.database()
+      .system.select()
+      .from(userTable);
     if (person === undefined) {
       throw new TypeError('Setup created no person');
     }
@@ -107,9 +109,9 @@ describe.skipIf(databaseUrl === null)('first setup in Postgres', () => {
     }
   });
   beforeEach(async () => {
-    await database?.orm.delete(workspaceTable);
-    await database?.orm.delete(userTable);
-    await database?.orm.delete(setupTokenTable);
+    await database?.system.delete(workspaceTable);
+    await database?.system.delete(userTable);
+    await database?.system.delete(setupTokenTable);
   });
   afterAll(async () => {
     await database?.close();
@@ -121,7 +123,7 @@ describe.skipIf(databaseUrl === null)('first setup in Postgres', () => {
     expect(response.status).toBe(200);
     const person = await FirstSetup.person();
     const [workspace] = await FirstSetup.database()
-      .orm.select()
+      .system.select()
       .from(workspaceTable);
     const workspaces = new DrizzleWorkspaceRepository({
       database: FirstSetup.database(),
@@ -137,7 +139,7 @@ describe.skipIf(databaseUrl === null)('first setup in Postgres', () => {
   });
 
   it('creates neither the person nor the workspace when the membership fails', async () => {
-    await FirstSetup.database().orm.execute(
+    await FirstSetup.database().system.execute(
       sql`alter table workspace_member add constraint refuse_members check (false) not valid`,
     );
 
@@ -145,17 +147,17 @@ describe.skipIf(databaseUrl === null)('first setup in Postgres', () => {
       const response = await FirstSetup.run();
 
       expect(response.ok).toBe(false);
-      expect(await FirstSetup.database().orm.select().from(userTable)).toEqual(
-        [],
-      );
       expect(
-        await FirstSetup.database().orm.select().from(workspaceTable),
+        await FirstSetup.database().system.select().from(userTable),
       ).toEqual([]);
       expect(
-        await FirstSetup.database().orm.select().from(setupTokenTable),
+        await FirstSetup.database().system.select().from(workspaceTable),
+      ).toEqual([]);
+      expect(
+        await FirstSetup.database().system.select().from(setupTokenTable),
       ).toHaveLength(1);
     } finally {
-      await FirstSetup.database().orm.execute(
+      await FirstSetup.database().system.execute(
         sql`alter table workspace_member drop constraint refuse_members`,
       );
     }

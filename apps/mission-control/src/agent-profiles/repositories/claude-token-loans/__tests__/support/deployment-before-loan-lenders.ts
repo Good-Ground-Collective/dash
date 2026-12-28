@@ -35,7 +35,7 @@ export class DeploymentBeforeLoanLenders {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 

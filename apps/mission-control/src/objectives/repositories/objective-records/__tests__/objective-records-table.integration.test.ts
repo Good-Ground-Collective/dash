@@ -62,7 +62,7 @@ class MigrationStatements {
     for (const statement of statements.filter((text) =>
       text.trimStart().startsWith(props.prefix ?? ''),
     )) {
-      await props.database.database.orm.execute(sql.raw(statement));
+      await props.database.database.system.execute(sql.raw(statement));
     }
   }
 }
@@ -97,7 +97,7 @@ describe.skipIf(databaseUrl === null)(
         file: '0014_personal_objectives_cleared.sql',
       });
 
-      const remaining = await database.database.orm
+      const remaining = await database.database.system
         .select({ connectionId: objectiveSyncTable.connectionId })
         .from(objectiveSyncTable);
       expect(remaining).toEqual([{ connectionId: ownedId }]);
@@ -108,16 +108,16 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)('0050_objective_status_stages', () => {
   it('backfills a closed row as Done and leaves an open row as To do, in every objective table', async () => {
     const database = ObjectiveRecordsDatabase.required(store);
-    const { orm } = database.database;
-    await orm.insert(objectiveInitiativeTable).values([
+    const { system } = database.database;
+    await system.insert(objectiveInitiativeTable).values([
       { ...unmigrated, nodeId: 'init-open', title: 'Open', state: 'open' },
       { ...unmigrated, nodeId: 'init-shut', title: 'Shut', state: 'closed' },
     ]);
-    await orm.insert(objectiveEpicTable).values([
+    await system.insert(objectiveEpicTable).values([
       { ...unmigrated, nodeId: 'epic-open', title: 'Open', state: 'open' },
       { ...unmigrated, nodeId: 'epic-shut', title: 'Shut', state: 'closed' },
     ]);
-    await orm.insert(objectiveTicketTable).values([
+    await system.insert(objectiveTicketTable).values([
       {
         ...unmigrated,
         nodeId: 'ticket-open',
@@ -147,7 +147,7 @@ describe.skipIf(databaseUrl === null)('0050_objective_status_stages', () => {
       objectiveEpicTable,
       objectiveTicketTable,
     ]) {
-      const rows = await orm
+      const rows = await system
         .select({
           title: table.title,
           statusName: table.statusName,
@@ -166,7 +166,7 @@ describe.skipIf(databaseUrl === null)('objective_detail', () => {
   it('goes with its connection, and leaves another connection’s rows', async () => {
     const database = ObjectiveRecordsDatabase.required(store);
     await database.addPersonalConnection();
-    const { orm } = database.database;
+    const { system } = database.database;
     const row = {
       level: 'epic',
       description: 'Text',
@@ -176,14 +176,16 @@ describe.skipIf(databaseUrl === null)('objective_detail', () => {
       engineerInherited: false,
       syncedAt: fixedNow,
     } as const;
-    await orm.insert(objectiveDetailTable).values([
+    await system.insert(objectiveDetailTable).values([
       { ...row, connectionId: ownedId, nodeId: 'E1' },
       { ...row, connectionId: personalId, nodeId: 'E1' },
     ]);
 
-    await orm.delete(connectionTable).where(eq(connectionTable.id, personalId));
+    await system
+      .delete(connectionTable)
+      .where(eq(connectionTable.id, personalId));
 
-    const remaining = await orm
+    const remaining = await system
       .select({ connectionId: objectiveDetailTable.connectionId })
       .from(objectiveDetailTable);
     expect(remaining).toEqual([{ connectionId: ownedId }]);
@@ -245,9 +247,9 @@ describe.skipIf(databaseUrl === null)(
       const database = ObjectiveRecordsDatabase.required(store);
       await database.addPersonalConnection();
       await database.addJiraSite({ id: jiraSiteId });
-      const { orm } = database.database;
-      await orm.insert(objectiveInitiativeTable).values(syncedInitiatives);
-      await orm
+      const { system } = database.database;
+      await system.insert(objectiveInitiativeTable).values(syncedInitiatives);
+      await system
         .insert(connectionGithubProjectFollowTable)
         .values(followedAlready);
 
@@ -256,7 +258,7 @@ describe.skipIf(databaseUrl === null)(
         file: '0089_github_project_follow_backfill.sql',
       });
 
-      const follows = await orm
+      const follows = await system
         .select({
           connectionId: connectionGithubProjectFollowTable.connectionId,
           projectId: connectionGithubProjectFollowTable.projectId,

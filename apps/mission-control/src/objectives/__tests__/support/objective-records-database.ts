@@ -53,15 +53,17 @@ export class ObjectiveRecordsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm
+    const system = this.database.system;
+    await system
       .delete(connectionTable)
       .where(inArray(connectionTable.provider, ['github', 'jira']));
-    await orm.delete(objectiveOverlayOrphanTable);
-    await orm.delete(objectiveOverlayTable);
-    await orm.delete(trackerMappingTable);
-    await orm.delete(userTable).where(inArray(userTable.id, [adaId, graceId]));
-    await orm.insert(userTable).values([
+    await system.delete(objectiveOverlayOrphanTable);
+    await system.delete(objectiveOverlayTable);
+    await system.delete(trackerMappingTable);
+    await system
+      .delete(userTable)
+      .where(inArray(userTable.id, [adaId, graceId]));
+    await system.insert(userTable).values([
       { id: adaId, name: 'Ada', email: 'ada@example.com' },
       { id: graceId, name: 'Grace', email: 'grace@example.com' },
     ]);
@@ -140,7 +142,7 @@ export class ObjectiveRecordsDatabase {
       connectedBy: adaId,
     });
     if (props.withCredential !== false) {
-      await this.database.orm.insert(connectionJiraCredentialTable).values({
+      await this.database.system.insert(connectionJiraCredentialTable).values({
         connectionId: props.id,
         workspaceId: foundingWorkspaceId,
         connectedBy: adaId,
@@ -154,7 +156,7 @@ export class ObjectiveRecordsDatabase {
 
   /** Gives Ada's personal connection a stored Projects token. */
   async addProjectsToken(): Promise<void> {
-    await this.database.orm.insert(connectionProjectsTokenTable).values({
+    await this.database.system.insert(connectionProjectsTokenTable).values({
       connectionId: personalId,
       sealedToken: 'v1.sealed.for.test',
       lastFour: '6789',

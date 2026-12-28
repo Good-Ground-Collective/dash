@@ -62,9 +62,11 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await store?.reset();
-  await store?.database.orm.delete(needsYouItemTable);
-  await store?.database.orm.delete(userTable).where(eq(userTable.id, graceId));
-  await store?.database.orm
+  await store?.database.system.delete(needsYouItemTable);
+  await store?.database.system
+    .delete(userTable)
+    .where(eq(userTable.id, graceId));
+  await store?.database.system
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
 });

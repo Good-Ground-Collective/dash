@@ -30,11 +30,11 @@ TaskWorlds.behaves({
       );
 
       await database()
-        .database.orm.delete(taskTable)
+        .database.system.delete(taskTable)
         .where(eq(taskTable.id, chat.id));
 
       expect(
-        await database().database.orm.select().from(taskImageTable),
+        await database().database.system.select().from(taskImageTable),
       ).toEqual([]);
     });
   },

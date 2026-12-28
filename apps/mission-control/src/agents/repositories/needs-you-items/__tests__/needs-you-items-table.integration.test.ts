@@ -147,14 +147,14 @@ beforeAll(async () => {
 beforeEach(async () => {
   if (store === undefined) return;
   const { database } = store;
-  await database.orm.delete(needsYouItemTable);
-  await database.orm.delete(artifactTable);
-  await database.orm
+  await database.system.delete(needsYouItemTable);
+  await database.system.delete(artifactTable);
+  await database.system
     .delete(serviceProfileTable)
     .where(eq(serviceProfileTable.principalId, bench));
-  await database.orm.delete(userTable).where(eq(userTable.id, bench));
+  await database.system.delete(userTable).where(eq(userTable.id, bench));
   await store.reset();
-  await database.orm
+  await database.system
     .insert(workspaceTable)
     .values({ id: other, name: 'Another workspace' })
     .onConflictDoNothing();
@@ -179,17 +179,17 @@ class SeededArtifact {
   /** Stores an artifact a bench of Ada's published in the founding workspace, and answers its id. */
   static async inFounding(): Promise<string> {
     const { database } = GithubRecordsDatabase.required(store);
-    await database.orm
+    await database.system
       .insert(userTable)
       .values({ id: bench, name: 'Bench', email: 'bench@example.com' });
-    await database.orm.insert(serviceProfileTable).values({
+    await database.system.insert(serviceProfileTable).values({
       principalId: bench,
       ownerUserId: adaId,
       workspaceId: foundingWorkspaceId,
       description: 'A synthetic bench',
     });
     const id = randomUUID();
-    await database.orm.insert(artifactTable).values({
+    await database.system.insert(artifactTable).values({
       id,
       serviceProfileId: bench,
       workspaceId: foundingWorkspaceId,
@@ -209,7 +209,7 @@ describe.skipIf(databaseUrl === null)(
       const { database } = GithubRecordsDatabase.required(store);
 
       await expect(
-        database.orm
+        database.system
           .insert(needsYouItemTable)
           .values({ ...majorBreak, workspaceId: other }),
       ).rejects.toMatchObject({
@@ -222,7 +222,7 @@ describe.skipIf(databaseUrl === null)(
       const artifactId = await SeededArtifact.inFounding();
 
       await expect(
-        database.orm.insert(needsYouItemTable).values({
+        database.system.insert(needsYouItemTable).values({
           kind: 'artifact_to_look_at',
           ownerUserId: adaId,
           artifactId,
@@ -249,7 +249,7 @@ describe.skipIf(databaseUrl === null)(
         accountKind: 'user',
         accountUrl: 'https://github.com/elsewhere',
       });
-      await database.orm.insert(needsYouItemTable).values([
+      await database.system.insert(needsYouItemTable).values([
         { ...majorBreak, connectionId, workspaceId: other },
         {
           kind: 'needs_input',
@@ -265,11 +265,11 @@ describe.skipIf(databaseUrl === null)(
         },
       ]);
 
-      await database.orm
+      await database.system
         .delete(workspaceTable)
         .where(eq(workspaceTable.id, other));
 
-      const left = await database.orm.select().from(needsYouItemTable);
+      const left = await database.system.select().from(needsYouItemTable);
       expect(left.map(({ sessionId }) => sessionId)).toEqual(['session-2']);
     });
   },

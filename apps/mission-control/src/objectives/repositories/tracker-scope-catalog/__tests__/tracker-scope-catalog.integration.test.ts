@@ -39,7 +39,7 @@ class Stored {
   /** Two followed Acme Projects and one of its repositories, and a Jira site. */
   static async seed(): Promise<void> {
     const { database } = ObjectiveRecordsDatabase.required(store);
-    await database.orm.insert(connectionGithubProjectFollowTable).values(
+    await database.system.insert(connectionGithubProjectFollowTable).values(
       ['PVT_1', 'PVT_2'].map((projectId, number) => ({
         connectionId: ownedId,
         projectId,
@@ -48,7 +48,7 @@ class Stored {
         owner: 'Acme',
       })),
     );
-    await database.orm.insert(connectionRepositoryTable).values({
+    await database.system.insert(connectionRepositoryTable).values({
       connectionId: ownedId,
       externalId: 'R1',
       fullName: 'Acme/app',

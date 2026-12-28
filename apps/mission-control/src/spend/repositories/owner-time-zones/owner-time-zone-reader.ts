@@ -24,7 +24,7 @@ export class DrizzleOwnerTimeZoneReader implements OwnerTimeZoneReader {
   }
 
   async zone(): Promise<string> {
-    const [owner] = await this.database.orm
+    const [owner] = await this.database.system
       .select({ timeZone: userTable.timeZone })
       .from(userTable)
       .where(eq(userTable.kind, 'user'))

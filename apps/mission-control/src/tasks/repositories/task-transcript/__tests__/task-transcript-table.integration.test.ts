@@ -61,12 +61,12 @@ describe.skipIf(databaseUrl === null)(
         `insert into "user" (id, name, email, kind) values ('${person}', 'Ada', 'ada@example.com', 'user')`,
         ...StoredLines.statements(),
       ]) {
-        await database.orm.execute(statement);
+        await database.system.execute(statement);
       }
 
       await database.migrate({ migrationsFolder: MigrationsFolder.path() });
 
-      const lines = await database.orm.execute(
+      const lines = await database.system.execute(
         `select task_id as "taskId", workspace_id as "workspaceId" from task_transcript_entry order by task_id`,
       );
       expect(lines.rows).toEqual(

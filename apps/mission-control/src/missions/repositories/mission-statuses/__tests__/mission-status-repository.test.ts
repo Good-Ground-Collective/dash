@@ -62,7 +62,7 @@ it.skipIf(databaseUrl === null)(
       message: MissionStatusFixtures.message(),
     });
 
-    await opened.database.orm
+    await opened.database.system
       .delete(serviceProfileTable)
       .where(eq(serviceProfileTable.principalId, missionIds.deskBench));
 

@@ -44,7 +44,7 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
       failure: set.failure,
       pickedAt: set.pickedAt,
     };
-    await this.database.orm
+    await this.database.system
       .insert(reviewPickSetTable)
       .values({ workspaceId, pullRequestNodeId: set.nodeId, ...row })
       .onConflictDoUpdate({
@@ -61,7 +61,7 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
     workspaceId: string;
     nodeId: string;
   }): Promise<ReviewPickSet | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(reviewPickSetTable)
       .where(

@@ -66,7 +66,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
   }
 
   async record(run: NewBriefingRun): Promise<BriefingRun> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .insert(briefingTable)
       .values({
         userId: run.userId,
@@ -98,7 +98,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
   }
 
   async latestSucceeded(props: BriefingOwner): Promise<BriefingRun | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(briefingTable)
       .where(and(this.ownedBy(props), eq(briefingTable.status, 'succeeded')))
@@ -119,7 +119,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
   async history(
     props: BriefingOwner & { limit: number },
   ): Promise<BriefingRun[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(briefingTable)
       .where(this.ownedBy(props))
@@ -129,7 +129,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
   }
 
   async spentSince(props: { since: Date }): Promise<number> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         spent: sql<string>`coalesce(sum(${briefingTable.costMicroUsd}), 0)`,
       })
@@ -139,7 +139,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
   }
 
   async runsSince(props: { since: Date }): Promise<number> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ runs: sql<string>`count(*)` })
       .from(briefingTable)
       .where(
@@ -152,7 +152,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
   }
 
   async deleteStartedBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(briefingTable)
       .where(lt(briefingTable.startedAt, props.cutoff))
       .returning({ id: briefingTable.id });

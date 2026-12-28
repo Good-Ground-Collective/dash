@@ -87,7 +87,7 @@ class Stored {
 
   static async ticket() {
     const { database } = ObjectiveRecordsDatabase.required(store);
-    const [ticket] = await database.orm
+    const [ticket] = await database.system
       .select({
         stage: objectiveTicketTable.stage,
         priority: objectiveTicketTable.priority,

@@ -24,7 +24,7 @@ export class StoredRecords {
     syncedAt: Date,
     connectionId = ownedId,
   ) {
-    const [connection] = await this.database.database.orm
+    const [connection] = await this.database.database.system
       .select({ workspaceId: connectionTable.workspaceId })
       .from(connectionTable)
       .where(eq(connectionTable.id, connectionId));
@@ -55,7 +55,7 @@ export class StoredRecords {
   }
 
   async orphans() {
-    return this.database.database.orm
+    return this.database.database.system
       .select()
       .from(objectiveOverlayOrphanTable);
   }

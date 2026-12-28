@@ -30,7 +30,7 @@ ArtifactWorlds.behaves('Artifact library', {
           ArtifactFixtures.version(versionId, { artifactId }),
         );
         await artifacts.markAccepted({ versionId });
-        await database().database.orm.execute(
+        await database().database.system.execute(
           sql`update artifact_version set created_at = ${at}::timestamptz where id = ${versionId}`,
         );
         n += 1;

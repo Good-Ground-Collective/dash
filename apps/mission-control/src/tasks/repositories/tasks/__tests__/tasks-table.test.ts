@@ -55,8 +55,10 @@ describe.skipIf(databaseUrl === null)(
       });
       const values = TaskRows.values(TaskFixtures.task(thread.id));
 
+      const { system } = store.database;
+
       await expect(
-        store.database.orm.insert(taskTable).values({ ...values, ...columns }),
+        system.insert(taskTable).values({ ...values, ...columns }),
       ).rejects.toMatchObject({
         cause: { code: '23514', constraint: 'task_mission_columns_check' },
       });
@@ -78,7 +80,7 @@ describe.skipIf(databaseUrl === null)(
         kind: 'chat',
         mission: MissionFixtures.ASKED,
       });
-      await store.database.orm
+      await store.database.system
         .update(taskTable)
         .set({ missionSettings: { ...settings, ticketsInFlight: 0 } })
         .where(eq(taskTable.id, task.id));

@@ -49,7 +49,7 @@ class Stored {
 
   static async makerOf(connectionId: string) {
     const [row] = await GithubRecordsDatabase.required(store)
-      .database.orm.select({ connectedBy: connectionTable.connectedBy })
+      .database.system.select({ connectedBy: connectionTable.connectedBy })
       .from(connectionTable)
       .where(eq(connectionTable.id, connectionId));
     return row?.connectedBy ?? undefined;
@@ -200,16 +200,16 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleConnectionRepository connection order',
   () => {
     it('lists connections of one account recorded at the same time by id', async () => {
-      const { orm } = GithubRecordsDatabase.required(store).database;
+      const { system } = GithubRecordsDatabase.required(store).database;
       const ids = [
         '00000000-0000-4000-8000-000000000027',
         '00000000-0000-4000-8000-000000000020',
       ];
-      await orm
+      await system
         .insert(workspaceTable)
         .values({ id: otherWorkspaceId, name: 'Other' })
         .onConflictDoNothing();
-      await orm.insert(connectionTable).values(
+      await system.insert(connectionTable).values(
         ids.map((id) => ({
           id,
           workspaceId: otherWorkspaceId,
@@ -239,7 +239,7 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)('DrizzleConnectionRepository', () => {
   beforeEach(async () => {
     await GithubRecordsDatabase.required(store)
-      .database.orm.insert(workspaceTable)
+      .database.system.insert(workspaceTable)
       .values({ id: otherWorkspaceId, name: 'Other' })
       .onConflictDoNothing();
   });

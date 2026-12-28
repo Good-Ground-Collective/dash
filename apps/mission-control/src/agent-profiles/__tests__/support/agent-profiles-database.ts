@@ -56,15 +56,15 @@ export class AgentProfilesDatabase {
 
   /** Deleting the people takes their profiles with them. Service accounts go first, since a person who owns one cannot be deleted. */
   async reset(): Promise<void> {
-    await this.database.orm.delete(serviceProfileTable);
-    await this.database.orm.delete(agentProfileTable);
-    await this.database.orm.delete(userTable);
+    await this.database.system.delete(serviceProfileTable);
+    await this.database.system.delete(agentProfileTable);
+    await this.database.system.delete(userTable);
     await SeededFoundingWorkspace.in(this.database);
-    await this.database.orm
+    await this.database.system
       .insert(workspaceTable)
       .values({ id: otherAgentWorkspaceId, name: 'Another workspace' })
       .onConflictDoNothing();
-    await this.database.orm.insert(userTable).values([
+    await this.database.system.insert(userTable).values([
       {
         id: agentProfilePeople.ada,
         name: 'Ada',
@@ -76,7 +76,7 @@ export class AgentProfilesDatabase {
         email: 'grace@example.com',
       },
     ]);
-    await this.database.orm.insert(workspaceMemberTable).values(
+    await this.database.system.insert(workspaceMemberTable).values(
       Object.values(agentProfilePeople).map((userId) => ({
         workspaceId: foundingWorkspaceId,
         userId,
@@ -87,7 +87,7 @@ export class AgentProfilesDatabase {
 
   /** Takes the person out of the founding workspace, as leaving it does. */
   async leave(userId: string): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(workspaceMemberTable)
       .where(
         and(
@@ -99,7 +99,7 @@ export class AgentProfilesDatabase {
 
   /** Makes the person a member of the second workspace too. */
   async joinOther(userId: string): Promise<void> {
-    await this.database.orm.insert(workspaceMemberTable).values({
+    await this.database.system.insert(workspaceMemberTable).values({
       workspaceId: otherAgentWorkspaceId,
       userId,
       role: 'member',

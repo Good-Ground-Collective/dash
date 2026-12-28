@@ -115,7 +115,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('deletes a workspace’s runs with the workspace', async () => {
-      await deployment?.database.orm
+      await deployment?.database.system
         .delete(workspaceTable)
         .where(eq(workspaceTable.id, newer));
 

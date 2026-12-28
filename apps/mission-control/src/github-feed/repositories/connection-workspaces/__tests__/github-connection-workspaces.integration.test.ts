@@ -102,7 +102,7 @@ describe.skipIf(databaseUrl === null)(
         truncated: false,
         syncedAt: fixedNow,
       });
-      await database.orm.update(connectionTable).set({ suspended: true });
+      await database.system.update(connectionTable).set({ suspended: true });
       const holds = (workspaceId: string, nodeId: string) =>
         Repositories.current().holdsPullRequest({ workspaceId, nodeId });
 

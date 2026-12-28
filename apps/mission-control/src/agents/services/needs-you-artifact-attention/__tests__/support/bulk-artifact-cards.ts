@@ -39,7 +39,7 @@ export class BulkArtifactCards {
         audience: 'owner',
       }),
     }));
-    await this.database.orm.insert(artifactTable).values(
+    await this.database.system.insert(artifactTable).values(
       versions.map((version) => ({
         id: version.artifactId,
         serviceProfileId: version.principalId,
@@ -52,7 +52,7 @@ export class BulkArtifactCards {
         latestVersion: version.version,
       })),
     );
-    await this.database.orm.insert(artifactVersionTable).values(
+    await this.database.system.insert(artifactVersionTable).values(
       versions.map((version) => ({
         id: version.versionId,
         artifactId: version.artifactId,
@@ -67,7 +67,7 @@ export class BulkArtifactCards {
         status: 'accepted' as const,
       })),
     );
-    await this.database.orm.insert(needsYouItemTable).values(
+    await this.database.system.insert(needsYouItemTable).values(
       versions.map((version) => ({
         workspaceId: version.workspaceId,
         kind: 'artifact_to_look_at' as const,

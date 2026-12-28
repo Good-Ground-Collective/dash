@@ -50,14 +50,14 @@ export class GithubRecordsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(connectionTable);
-    await orm.delete(userTable).where(eq(userTable.id, adaId));
-    await orm
+    const system = this.database.system;
+    await system.delete(connectionTable);
+    await system.delete(userTable).where(eq(userTable.id, adaId));
+    await system
       .insert(userTable)
       .values({ id: adaId, name: 'Ada', email: 'ada@example.com' });
     await SeededFoundingWorkspace.in(this.database);
-    await orm.insert(connectionTable).values([
+    await system.insert(connectionTable).values([
       {
         id: ownedId,
         workspaceId: foundingWorkspaceId,
@@ -85,7 +85,7 @@ export class GithubRecordsDatabase {
         connectedBy: adaId,
       },
     ]);
-    await orm.insert(connectionRepositoryTable).values([
+    await system.insert(connectionRepositoryTable).values([
       {
         connectionId: ownedId,
         externalId: '1',
@@ -107,9 +107,9 @@ export class GithubRecordsDatabase {
 
   /** Adds Grace, who has no connection of her own. */
   async addGrace(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(userTable).where(eq(userTable.id, graceId));
-    await orm
+    const system = this.database.system;
+    await system.delete(userTable).where(eq(userTable.id, graceId));
+    await system
       .insert(userTable)
       .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
   }

@@ -34,7 +34,7 @@ export class CysChoicesInA {
     const { a } = this.world;
     const repository = `${a.marker}-org/store`;
     await this.link();
-    await this.server.database.orm.execute(
+    await this.server.database.system.execute(
       `update github_pull_request set head_sha = '${'a'.repeat(40)}' where node_id = 'PR_shared'`,
     );
     await this.lendAToken();
@@ -75,7 +75,7 @@ export class CysChoicesInA {
     const sealed = new AesGcmTokenCipher({
       secret: this.server.modules.config.authSecret,
     }).seal({ plaintext: 'cy-token', context: `${cyId}:github:access` });
-    await this.server.database.orm.execute(
+    await this.server.database.system.execute(
       `insert into linked_account (user_id, provider, external_id, login, url, sealed_access_token) values ('${cyId}', 'github', '5333', 'cy-hub', 'https://github.com/cy-hub', '${sealed}')`,
     );
   }
@@ -83,10 +83,10 @@ export class CysChoicesInA {
   private async lendAToken(): Promise<void> {
     const { a } = this.world;
     const tokenId = 'cccccccc-0000-4000-8000-000000000033';
-    await this.server.database.orm.execute(
+    await this.server.database.system.execute(
       `insert into claude_token (id, owner_user_id, label, sealed_token, last_four) values ('${tokenId}', '${cyId}', 'cy token', 'sealed', 'AAAA')`,
     );
-    await this.server.database.orm.execute(
+    await this.server.database.system.execute(
       `insert into claude_token_loan (claude_token_id, agent_profile_id, lender_user_id) values ('${tokenId}', '${a.id(30)}', '${cyId}')`,
     );
   }

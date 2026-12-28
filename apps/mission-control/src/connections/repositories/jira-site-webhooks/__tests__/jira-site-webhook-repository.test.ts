@@ -60,10 +60,10 @@ beforeEach(async () => {
   if (store === undefined) {
     return;
   }
-  const { orm } = store.database;
-  await orm.delete(jiraSiteWebhookTable);
+  const { system } = store.database;
+  await system.delete(jiraSiteWebhookTable);
   await store.reset();
-  await orm
+  await system
     .insert(workspaceTable)
     .values({ id: otherWorkspaceId, name: 'Other' })
     .onConflictDoNothing();
@@ -138,8 +138,8 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)('a registered Jira site webhook', () => {
   it('notes the last delivery and the registration, and forgets who registered it with their connection', async () => {
     await Stored.save();
-    const { orm } = GithubRecordsDatabase.required(store).database;
-    await orm.insert(connectionTable).values({
+    const { system } = GithubRecordsDatabase.required(store).database;
+    await system.insert(connectionTable).values({
       id: connectionId,
       workspaceId: foundingWorkspaceId,
       provider: 'jira',
@@ -171,7 +171,7 @@ describe.skipIf(databaseUrl === null)('a registered Jira site webhook', () => {
       registeredBy: connectionId,
       registeredAt: at.toISOString(),
     });
-    await orm
+    await system
       .delete(connectionTable)
       .where(eq(connectionTable.id, connectionId));
 

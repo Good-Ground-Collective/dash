@@ -34,7 +34,7 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('DrizzleWebhookPayloadRepository', () => {
   it('gives back the body a stored delivery carried', async () => {
     const { database, payloads } = MentionsDatabase.required(store);
-    await database.orm.insert(webhookDeliveryTable).values({
+    await database.system.insert(webhookDeliveryTable).values({
       provider: 'github',
       deliveryId: 'delivery-1',
       event: 'issue_comment',

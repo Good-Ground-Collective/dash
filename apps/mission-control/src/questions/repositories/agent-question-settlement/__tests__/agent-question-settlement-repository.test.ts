@@ -99,7 +99,7 @@ describe.skipIf(databaseUrl === null)(
       const hold = new LockGate();
       const linked = new LockGate();
 
-      const intake = store?.database.orm.transaction(async (transaction) => {
+      const intake = store?.database.system.transaction(async (transaction) => {
         await AgentQuestionLinking.link({
           workspaceId: foundingWorkspaceId,
           questions: world.questions,
@@ -145,7 +145,7 @@ describe.skipIf(databaseUrl === null)(
       const hold = new LockGate();
       const resolved = new LockGate();
 
-      const resolution = store?.database.orm.transaction(
+      const resolution = store?.database.system.transaction(
         async (transaction) => {
           const done = await AgentQuestionSettling.resolveWhenNothingIsAsked({
             items: world.items,

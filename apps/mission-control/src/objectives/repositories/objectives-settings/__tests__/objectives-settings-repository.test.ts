@@ -75,7 +75,7 @@ describe.skipIf(databaseUrl === null)(
 
     it('reads values it does not know as no choice', async () => {
       await ObjectiveRecordsDatabase.required(store)
-        .database.orm.insert(userObjectivesSettingTable)
+        .database.system.insert(userObjectivesSettingTable)
         .values({
           userId: adaId,
           show: ['archived', 'done'],

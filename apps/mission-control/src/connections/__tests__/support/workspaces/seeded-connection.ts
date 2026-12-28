@@ -15,13 +15,13 @@ export class SeededConnection {
     const workspaceId = row.workspaceId ?? foundingWorkspaceId;
     await (workspaceId === foundingWorkspaceId
       ? SeededFoundingWorkspace.in(database)
-      : database.orm
+      : database.system
           .insert(workspaceTable)
           .values({ id: workspaceId, name: 'Another workspace' })
           .onConflictDoNothing());
 
     const id = row.id ?? crypto.randomUUID();
-    await database.orm
+    await database.system
       .insert(connectionTable)
       .values({ ...row, id, workspaceId });
     return id;

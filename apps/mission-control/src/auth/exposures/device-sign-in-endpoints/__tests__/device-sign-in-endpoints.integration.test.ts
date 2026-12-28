@@ -68,7 +68,7 @@ describe.skipIf(databaseUrl === null)('Signing a phone in natively', () => {
     await phone.signIn();
 
     await phone.mint({ name: 'Seth’s iPhone' });
-    const stored = await world.database.orm.execute(
+    const stored = await world.database.system.execute(
       sql`select d.active_workspace_id = m.workspace_id as same from device_token d join workspace_member m on m.user_id = d.user_id`,
     );
 

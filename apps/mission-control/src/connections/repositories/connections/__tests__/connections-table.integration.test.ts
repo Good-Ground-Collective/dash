@@ -20,7 +20,7 @@ class DeploymentBeforeConnectionWorkspaces {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 
@@ -57,7 +57,7 @@ class DeploymentBeforeConnectionWorkspaces {
       submission(crypto.randomUUID(), `'${connection}'`),
       submission(crypto.randomUUID(), 'null'),
     ]) {
-      await database.orm.execute(statement);
+      await database.system.execute(statement);
     }
     await database.migrate({ migrationsFolder: MigrationsFolder.path() });
 

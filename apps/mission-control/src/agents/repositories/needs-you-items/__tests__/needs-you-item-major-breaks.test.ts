@@ -79,7 +79,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await store?.reset();
-  await store?.database.orm
+  await store?.database.system
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' })
     .onConflictDoNothing();

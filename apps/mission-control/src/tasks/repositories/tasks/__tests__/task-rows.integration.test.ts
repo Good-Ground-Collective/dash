@@ -29,7 +29,7 @@ describe.skipIf(databaseUrl === null)('the stored network of a task', () => {
 
   it('reads a row that holds none, as every earlier task does, as internet', async () => {
     const { id } = await TaskQueueing.queue(store);
-    const rows = await store.database.orm
+    const rows = await store.database.system
       .select({ network: taskTable.network })
       .from(taskTable)
       .where(eq(taskTable.id, id));
@@ -48,7 +48,7 @@ describe.skipIf(databaseUrl === null)('the stored network of a task', () => {
     const { id } = await TaskQueueing.queue(store);
 
     await expect(
-      store.database.orm.execute(
+      store.database.system.execute(
         `update task set network = 'lan' where id = '${id}'`,
       ),
     ).rejects.toMatchObject({

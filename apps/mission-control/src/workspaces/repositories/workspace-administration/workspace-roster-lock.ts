@@ -8,7 +8,7 @@ import {
 } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 export type Transaction = Parameters<
-  Parameters<Database['orm']['transaction']>[0]
+  Parameters<Database['system']['transaction']>[0]
 >[0];
 
 /**

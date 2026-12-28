@@ -72,7 +72,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await store?.reset();
   await Stored.database()
-    .orm.delete(connectionTable)
+    .system.delete(connectionTable)
     .where(eq(connectionTable.provider, 'jira'));
   await Stored.site({
     connectionId: firstSiteId,
@@ -142,12 +142,12 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraFollowRepository', () => {
     await follows.follow({ ...firstSite, work: novaIdea });
 
     await Stored.database()
-      .orm.delete(connectionTable)
+      .system.delete(connectionTable)
       .where(eq(connectionTable.id, firstSiteId));
 
     expect(
       await Stored.database()
-        .orm.select()
+        .system.select()
         .from(connectionJiraFollowTable)
         .where(eq(connectionJiraFollowTable.connectionId, firstSiteId)),
     ).toEqual([]);

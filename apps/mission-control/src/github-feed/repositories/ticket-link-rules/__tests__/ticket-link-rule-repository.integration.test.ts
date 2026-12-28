@@ -57,9 +57,9 @@ beforeEach(async () => {
     return;
   }
   await store.reset();
-  const orm = store.database.orm;
-  await orm.delete(userTable).where(eq(userTable.id, graceId));
-  await orm
+  const system = store.database.system;
+  await system.delete(userTable).where(eq(userTable.id, graceId));
+  await system
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
 });
@@ -165,7 +165,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       await GithubRecordsDatabase.required(store)
-        .database.orm.delete(connectionTable)
+        .database.system.delete(connectionTable)
         .where(eq(connectionTable.id, guestId));
 
       expect(

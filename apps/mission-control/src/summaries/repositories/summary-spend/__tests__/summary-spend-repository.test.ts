@@ -120,7 +120,9 @@ describe.skipIf(databaseUrl === null)(
         spentAt: new Date('2026-11-10T00:00:00.000Z'),
       });
 
-      await database.orm.execute(sql`delete from "user" where id = ${graceId}`);
+      await database.system.execute(
+        sql`delete from "user" where id = ${graceId}`,
+      );
 
       await expect(
         spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),

@@ -16,9 +16,9 @@ export class WorkspacesDatabase {
   }
 
   async reset(): Promise<void> {
-    await this.database.orm.delete(workspaceTable);
-    await this.database.orm.delete(userTable);
-    await this.database.orm.insert(userTable).values([
+    await this.database.system.delete(workspaceTable);
+    await this.database.system.delete(userTable);
+    await this.database.system.insert(userTable).values([
       { id: workspacePeople.ada, name: 'Ada', email: 'ada@example.com' },
       { id: workspacePeople.grace, name: 'Grace', email: 'grace@example.com' },
     ]);

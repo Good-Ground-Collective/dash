@@ -89,11 +89,11 @@ describe.skipIf(databaseUrl === null)('a connection that goes', () => {
   it('leaves the workspace’s mapping behind', async () => {
     await stored.chooseSeverity();
     await stored.see('High');
-    const { orm } = stored.database.database;
+    const { system } = stored.database.database;
 
-    await orm.delete(connectionTable).where(eq(connectionTable.id, ownedId));
+    await system.delete(connectionTable).where(eq(connectionTable.id, ownedId));
 
-    const kept = await orm.select().from(trackerMappingTable);
+    const kept = await system.select().from(trackerMappingTable);
     expect(kept.map(({ scopeKey }) => scopeKey)).toEqual(['github:acme']);
   });
 });

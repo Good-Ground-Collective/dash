@@ -34,7 +34,7 @@ export class DrizzleReviewPickTriggersRepository implements ReviewPickTriggersRe
       return [];
     }
 
-    const inserted = await this.database.orm
+    const inserted = await this.database.system
       .insert(reviewPickTriggerTable)
       .values(
         props.nodeIds.map((nodeId) => ({

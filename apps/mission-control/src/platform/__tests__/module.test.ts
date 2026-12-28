@@ -15,8 +15,7 @@ import type { WorkflowRuntime } from '#src/platform/services/workflows/workflow-
 class RecordingDatabase implements Database {
   readonly events: string[];
   readonly name = 'database';
-  readonly orm = drizzle.mock();
-  readonly system = this.orm;
+  readonly system = drizzle.mock();
 
   constructor(props: { events: string[] }) {
     this.events = props.events;
@@ -34,7 +33,7 @@ class RecordingDatabase implements Database {
     _workspaceId: string,
     fn: (tx: Transaction) => Promise<T>,
   ): Promise<T> {
-    return this.orm.transaction(fn);
+    return this.system.transaction(fn);
   }
 }
 

@@ -45,7 +45,7 @@ export class DrizzleApnsRegistrationRepository implements ApnsRegistrationReposi
     apnsToken: string;
     environment: ApnsEnvironment;
   }): Promise<void> {
-    await this.database.orm.transaction(async (transaction) => {
+    await this.database.system.transaction(async (transaction) => {
       await transaction.execute(
         sql`select pg_advisory_xact_lock(hashtext(${props.apnsToken}))`,
       );
@@ -72,13 +72,13 @@ export class DrizzleApnsRegistrationRepository implements ApnsRegistrationReposi
   }
 
   async deleteForDevice(props: { deviceTokenId: string }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(apnsRegistrationTable)
       .where(eq(apnsRegistrationTable.deviceTokenId, props.deviceTokenId));
   }
 
   async deleteGone(props: { id: string; apnsToken: string }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(apnsRegistrationTable)
       .where(
         and(
@@ -89,7 +89,7 @@ export class DrizzleApnsRegistrationRepository implements ApnsRegistrationReposi
   }
 
   async listForUser(props: { userId: string }): Promise<ApnsTarget[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         id: apnsRegistrationTable.id,
         apnsToken: apnsRegistrationTable.apnsToken,

@@ -35,7 +35,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await store?.reset();
-  await store?.database.orm
+  await store?.database.system
     .insert(workspaceTable)
     .values([
       { id: workspaceId, name: 'Storefront' },
@@ -135,7 +135,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('forgets a person’s triggers when the person is deleted', async () => {
-      const { orm } = SpendDatabase.required(store).database;
+      const { system } = SpendDatabase.required(store).database;
       await Triggers.repository().recordFirst({
         userId: adaId,
         workspaceId,
@@ -143,9 +143,9 @@ describe.skipIf(databaseUrl === null)(
         requestedAt,
       });
 
-      await orm.delete(userTable).where(sql`${userTable.id} = ${adaId}`);
+      await system.delete(userTable).where(sql`${userTable.id} = ${adaId}`);
 
-      const rows = await orm.execute(
+      const rows = await system.execute(
         sql`select count(*)::int as total from review_pick_trigger`,
       );
       expect(rows.rows[0]).toEqual({ total: 0 });

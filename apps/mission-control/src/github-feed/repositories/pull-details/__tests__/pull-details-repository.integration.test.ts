@@ -133,7 +133,7 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
     await Pulls.read({ connectionId: guestId });
     await Pulls.read({ connectionId: ownedId });
     await GithubRecordsDatabase.required(store)
-      .database.orm.update(connectionTable)
+      .database.system.update(connectionTable)
       .set({ suspended: true })
       .where(eq(connectionTable.id, ownedId));
 
@@ -329,7 +329,7 @@ describe.skipIf(databaseUrl === null)(
         Pulls.repository().pullRequestFor(adaAsks),
       ).resolves.toMatchObject({ connectionId: guestId });
 
-      await database.database.orm
+      await database.database.system
         .update(connectionTable)
         .set({ suspended: true })
         .where(eq(connectionTable.id, guestId));

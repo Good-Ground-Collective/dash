@@ -38,7 +38,7 @@ export class FieldMappingMove {
   }
 
   async rows(statement: string): Promise<unknown[][]> {
-    const result = await this.database?.orm.execute(statement);
+    const result = await this.database?.system.execute(statement);
     return (result?.rows ?? []).map((row) => Object.values(row));
   }
 

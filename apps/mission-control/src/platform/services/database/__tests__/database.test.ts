@@ -30,7 +30,7 @@ class Stored {
 
   static async image(): Promise<string | null> {
     const [row] = await Stored.database()
-      .orm.select({ image: userTable.image })
+      .system.select({ image: userTable.image })
       .from(userTable)
       .where(eq(userTable.id, adaId));
     return row?.image ?? null;
@@ -73,7 +73,7 @@ describe.skipIf(databaseUrl === null)(
         sealedRefreshToken: null,
         refreshTokenExpiresAt: null,
       });
-      await database.orm
+      await database.system
         .update(userTable)
         .set({ image: null })
         .where(eq(userTable.id, adaId));
@@ -82,7 +82,7 @@ describe.skipIf(databaseUrl === null)(
         'utf8',
       );
 
-      await database.orm.execute(sql.raw(backfill));
+      await database.system.execute(sql.raw(backfill));
 
       expect(await Stored.image()).toBe(
         'https://avatars.githubusercontent.com/u/583231?v=4&s=72',

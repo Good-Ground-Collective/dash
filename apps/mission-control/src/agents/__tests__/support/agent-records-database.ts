@@ -71,20 +71,20 @@ export class AgentRecordsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(agentHeartbeatTable);
-    await orm.delete(agentSessionTable);
-    await orm.delete(agentSessionUsageTable);
-    await orm.delete(needsYouItemTable);
-    await orm
+    const system = this.database.system;
+    await system.delete(agentHeartbeatTable);
+    await system.delete(agentSessionTable);
+    await system.delete(agentSessionUsageTable);
+    await system.delete(needsYouItemTable);
+    await system
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(reporterIds)));
     await SeededFoundingWorkspace.in(this.database);
-    await orm
+    await system
       .insert(workspaceTable)
       .values({ id: otherWorkspaceId, name: 'Another workspace' })
       .onConflictDoNothing();
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       {
         id: reporterIds.bench,
         name: 'Studio Mac',
@@ -100,7 +100,7 @@ export class AgentRecordsDatabase {
 
   /** Sets when Mission Control last heard from `sessionId`, on every row it has. */
   async heardAt(props: { sessionId: string; at: Date }): Promise<void> {
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`update agent_session set updated_at = ${props.at} where session_id = ${props.sessionId}`,
     );
   }
@@ -117,7 +117,7 @@ export class AgentRecordsDatabase {
           `No item opened for ${item.agentId ?? 'the session'}`,
         );
       }
-      await this.database.orm.execute(
+      await this.database.system.execute(
         sql`update needs_you_item set opened_at = to_timestamp(${1 + apartSeconds * (index + 1)}) where id = ${opened.id}`,
       );
     }
@@ -133,7 +133,7 @@ export class AgentRecordsDatabase {
       props.measure === undefined
         ? sql``
         : sql` and measure = ${props.measure}`;
-    await this.database.orm.execute(
+    await this.database.system.execute(
       sql`update agent_session_usage set updated_at = ${props.at} where session_id = ${props.sessionId}${measure}`,
     );
   }

@@ -38,11 +38,11 @@ export class BriefingsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(briefingTable);
-    await orm.delete(userTable);
-    await orm.delete(workspaceTable);
-    await orm.insert(userTable).values([
+    const system = this.database.system;
+    await system.delete(briefingTable);
+    await system.delete(userTable);
+    await system.delete(workspaceTable);
+    await system.insert(userTable).values([
       {
         id: adaId,
         name: 'Ada',
@@ -57,10 +57,10 @@ export class BriefingsDatabase {
       },
     ]);
     const workspaceIds = [foundingWorkspaceId, otherWorkspaceId];
-    await orm
+    await system
       .insert(workspaceTable)
       .values(workspaceIds.map((id) => ({ id, name: 'Team' })));
-    await orm.insert(workspaceMemberTable).values(
+    await system.insert(workspaceMemberTable).values(
       workspaceIds.flatMap((workspaceId) =>
         [adaId, graceId].map((userId) => ({
           workspaceId,

@@ -187,7 +187,7 @@ withDatabase('DrizzleBenchMetricSampleRepository workspace column', () => {
     }
 
     await expect(
-      records.database.orm
+      records.database.system
         .select({
           bench: benchMetricSampleTable.serviceProfileId,
           workspaceId: benchMetricSampleTable.workspaceId,
@@ -205,7 +205,7 @@ withDatabase('DrizzleBenchMetricSampleRepository workspace column', () => {
     await records.pairNeighbourStudioMac();
 
     await expect(
-      records.database.orm.insert(benchMetricSampleTable).values({
+      records.database.system.insert(benchMetricSampleTable).values({
         ...BenchMetricSampleRows.row({
           principalId: benchIds.studioMac,
           sample: BenchFixtures.sample('2026-11-30T12:00:00.000Z'),

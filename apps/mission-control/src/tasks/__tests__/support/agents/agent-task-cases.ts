@@ -50,7 +50,7 @@ export class AgentTaskCases {
       ).resolves.toEqual([task]);
 
       await database()
-        .database.orm.delete(agentProfileTable)
+        .database.system.delete(agentProfileTable)
         .where(eq(agentProfileTable.id, agent.id));
       await expect(
         database().tasks.find({

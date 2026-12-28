@@ -86,12 +86,12 @@ export class DeploymentBeforeCredentialWorkspaces {
   }
 
   async rows(query: string): Promise<unknown[]> {
-    const result = await this.database.orm.execute(query);
+    const result = await this.database.system.execute(query);
     return result.rows;
   }
 
   private async run(statement: string): Promise<void> {
-    await this.database.orm.execute(statement);
+    await this.database.system.execute(statement);
   }
 
   /** Someone else for each credential, since one person held an organization or site only once. */

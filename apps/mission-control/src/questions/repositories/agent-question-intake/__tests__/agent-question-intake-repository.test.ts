@@ -138,7 +138,7 @@ describe.skipIf(databaseUrl === null)(
       'stores a session-level question without an item once its session row is %s',
       async (status) => {
         const { intake, items, questions } = world;
-        await store?.database.orm.insert(agentSessionTable).values({
+        await store?.database.system.insert(agentSessionTable).values({
           reportedBy: principalId,
           workspaceId: foundingWorkspaceId,
           sessionId: AgentQuestionFixtures.SESSION,
@@ -176,7 +176,7 @@ describe.skipIf(databaseUrl === null)(
           highestSeq: 1,
           reportedAt: new Date(),
         };
-        await store?.database.orm.insert(agentSessionTable).values([
+        await store?.database.system.insert(agentSessionTable).values([
           { ...row, status: 'working' },
           { ...row, agentId: 'explore-1', status },
         ]);
@@ -193,7 +193,7 @@ describe.skipIf(databaseUrl === null)(
 
     it('opens an item for a subagent whose own row is still working', async () => {
       const { intake, items } = world;
-      await store?.database.orm.insert(agentSessionTable).values({
+      await store?.database.system.insert(agentSessionTable).values({
         reportedBy: principalId,
         workspaceId: foundingWorkspaceId,
         sessionId: AgentQuestionFixtures.SESSION,

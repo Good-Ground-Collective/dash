@@ -41,16 +41,16 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   if (store === undefined) return;
-  const { orm } = store.database;
+  const { system } = store.database;
   await store.reset();
-  await orm
+  await system
     .insert(workspaceTable)
     .values({ id: other, name: 'Another workspace' })
     .onConflictDoNothing();
-  await orm
+  await system
     .insert(userTable)
     .values({ id: otherBench, name: 'Bench', email: 'other@example.com' });
-  await orm.insert(serviceProfileTable).values({
+  await system.insert(serviceProfileTable).values({
     principalId: otherBench,
     ownerUserId: questionIds.ada,
     workspaceId: other,
@@ -63,7 +63,7 @@ beforeEach(async () => {
     await GateThumbnails.finish({ renders: world.renders, pending });
     const questionId = await world.hold([pending]);
     attached[workspaceId] = { artifactId: pending.artifactId, questionId };
-    await orm
+    await system
       .update(artifactTable)
       .set({
         workspaceId,
@@ -95,7 +95,7 @@ describe.skipIf(databaseUrl === null).each([
     });
 
     const items = await NeedsYouItemAsks.attach({
-      executor: database.orm,
+      executor: database.system,
       items: open.filter(
         (item): item is AgentNeedsYouItem => item.kind === 'needs_input',
       ),
@@ -117,7 +117,7 @@ describe.skipIf(databaseUrl === null).each([
 
   it('reads only the artifacts of that workspace for the questions, as a push does', async () => {
     const { database } = AgentQuestionsDatabase.required(store);
-    await database.orm
+    await database.system
       .update(agentQuestionTable)
       .set({ reportedBy: otherBench, needsYouItemId: null })
       .where(eq(agentQuestionTable.id, attached[other]?.questionId ?? ''));

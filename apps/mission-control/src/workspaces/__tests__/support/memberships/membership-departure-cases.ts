@@ -63,25 +63,25 @@ export class MembershipDepartureCases {
     deployment: InviteDeployment,
     scene: DepartureScene,
   ): Promise<void> {
-    const { orm } = deployment.database;
-    const loans = await orm
+    const { system } = deployment.database;
+    const loans = await system
       .select({ agentProfileId: claudeTokenLoanTable.agentProfileId })
       .from(claudeTokenLoanTable);
     expect(loans).toEqual([{ agentProfileId: scene.elsewhereAgentId }]);
-    expect(await orm.$count(claudeTokenTable)).toBe(1);
+    expect(await system.$count(claudeTokenTable)).toBe(1);
     const here = and(
       eq(sessionTable.userId, scene.graceId),
       eq(sessionTable.activeWorkspaceId, scene.workspaceId),
     );
-    expect(await orm.$count(sessionTable, here)).toBe(0);
+    expect(await system.$count(sessionTable, here)).toBe(0);
     await expect(
-      orm
+      system
         .select({ active: deviceTokenTable.activeWorkspaceId })
         .from(deviceTokenTable),
     ).resolves.toEqual([{ active: null }]);
-    expect(await orm.$count(deviceCodeTable)).toBe(0);
+    expect(await system.$count(deviceCodeTable)).toBe(0);
     const graces = eq(workspaceMemberTable.userId, scene.graceId);
-    expect(await orm.$count(workspaceMemberTable, graces)).toBe(1);
+    expect(await system.$count(workspaceMemberTable, graces)).toBe(1);
   }
 
   private static isRefused(

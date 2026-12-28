@@ -39,11 +39,11 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('DrizzleOwnerTimeZoneReader', () => {
   it('follows the first person to sign up', async () => {
     const { database, ownerTimeZone } = SpendDatabase.required(store);
-    await database.orm
+    await database.system
       .update(userTable)
       .set({ timeZone: 'Europe/London' })
       .where(eq(userTable.id, adaId));
-    await database.orm
+    await database.system
       .update(userTable)
       .set({ timeZone: 'Asia/Tokyo' })
       .where(eq(userTable.id, graceId));
@@ -53,14 +53,14 @@ describe.skipIf(databaseUrl === null)('DrizzleOwnerTimeZoneReader', () => {
 
   it('skips services that signed up before the first person', async () => {
     const { database, ownerTimeZone } = SpendDatabase.required(store);
-    await database.orm.insert(userTable).values({
+    await database.system.insert(userTable).values({
       name: 'Bot',
       email: 'bot@example.com',
       kind: 'service',
       timeZone: 'Asia/Tokyo',
       createdAt: new Date('2025-01-01T00:00:00Z'),
     });
-    await database.orm
+    await database.system
       .update(userTable)
       .set({ timeZone: 'Europe/London' })
       .where(eq(userTable.id, adaId));
@@ -70,7 +70,7 @@ describe.skipIf(databaseUrl === null)('DrizzleOwnerTimeZoneReader', () => {
 
   it('falls back to the default zone while no person has signed up', async () => {
     const { database, ownerTimeZone } = SpendDatabase.required(store);
-    await database.orm.delete(userTable);
+    await database.system.delete(userTable);
 
     await expect(ownerTimeZone.zone()).resolves.toBe('America/New_York');
   });

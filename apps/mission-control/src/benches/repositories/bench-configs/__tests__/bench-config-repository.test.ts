@@ -134,7 +134,7 @@ describe('DrizzleBenchConfigRepository OS', () => {
       os: 'darwin',
     });
     const updatedAt = async (): Promise<number | undefined> => {
-      const [row] = await database.orm
+      const [row] = await database.system
         .select({ at: benchConfigTable.updatedAt })
         .from(benchConfigTable)
         .where(eq(benchConfigTable.principalId, principalId));
@@ -172,7 +172,7 @@ describe('DrizzleBenchConfigRepository OS', () => {
       os: 'linux',
     });
 
-    await database.orm
+    await database.system
       .delete(userTable)
       .where(eq(userTable.id, benchAccountIds.studioMac));
 

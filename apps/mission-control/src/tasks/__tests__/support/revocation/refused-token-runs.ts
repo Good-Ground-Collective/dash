@@ -40,7 +40,7 @@ export class RefusedTokenRuns {
     world: RevocationWorld,
     claudeTokenId: string,
   ): Promise<Date | null | undefined> {
-    const [token] = await world.store.database.orm
+    const [token] = await world.store.database.system
       .select({ brokenAt: claudeTokenTable.brokenAt })
       .from(claudeTokenTable)
       .where(eq(claudeTokenTable.id, claudeTokenId));

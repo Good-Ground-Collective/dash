@@ -210,7 +210,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       const [sync] = await GithubRecordsDatabase.required(store)
-        .database.orm.select()
+        .database.system.select()
         .from(githubSyncTable)
         .where(eq(githubSyncTable.connectionId, ownedId));
       expect(sync).toMatchObject({

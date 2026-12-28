@@ -63,7 +63,7 @@ class ClosingRace {
     finish: () => Promise<AgentQuestionClosingResult>;
   }> {
     const { database } = this.database;
-    const held = database.orm.transaction(async (transaction) => {
+    const held = database.system.transaction(async (transaction) => {
       const result = await AgentQuestionClosing.close({
         questions: this.database.questions,
         links: this.database.links,
@@ -87,7 +87,7 @@ class ClosingRace {
   }
 
   async itemResolvedAt(id: string): Promise<Date | null | undefined> {
-    const [item] = await this.database.database.orm
+    const [item] = await this.database.database.system
       .select()
       .from(needsYouItemTable)
       .where(eq(needsYouItemTable.id, id));

@@ -38,7 +38,7 @@ export class IsolationStage implements CaseStage {
   }
 
   async run(statement: string): Promise<void> {
-    await this.server.database.orm.execute(sql.raw(statement));
+    await this.server.database.system.execute(sql.raw(statement));
   }
 
   answering(answer: OutsideAnswer): void {

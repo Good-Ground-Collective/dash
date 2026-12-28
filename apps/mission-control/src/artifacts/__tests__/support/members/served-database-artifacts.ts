@@ -117,15 +117,15 @@ export class ServedDatabaseArtifacts {
     database: ArtifactsDatabase;
     accounts: ServiceAccountHarness;
   }): Promise<void> {
-    const { orm } = props.database.database;
-    await orm.insert(userTable).values(
+    const { system } = props.database.database;
+    await system.insert(userTable).values(
       props.accounts.tables.user.map(({ id }) => ({
         id,
         name: id,
         email: `member-${id}@example.com`,
       })),
     );
-    await orm
+    await system
       .insert(workspaceTable)
       .values(
         props.accounts.tables.workspace.map(({ id, name }) => ({ id, name })),

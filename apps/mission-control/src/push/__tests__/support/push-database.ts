@@ -40,12 +40,12 @@ export class PushDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(pushSubscriptionTable);
-    await orm.delete(apnsRegistrationTable);
-    await orm.delete(deviceTokenTable);
-    await orm.delete(userTable);
-    await orm.insert(userTable).values([
+    const system = this.database.system;
+    await system.delete(pushSubscriptionTable);
+    await system.delete(apnsRegistrationTable);
+    await system.delete(deviceTokenTable);
+    await system.delete(userTable);
+    await system.insert(userTable).values([
       {
         id: adaId,
         name: 'Ada',
@@ -59,7 +59,7 @@ export class PushDatabase {
         createdAt: new Date('2026-02-01T00:00:00Z'),
       },
     ]);
-    await orm.insert(deviceTokenTable).values([
+    await system.insert(deviceTokenTable).values([
       {
         id: adaPhoneId,
         userId: adaId,

@@ -59,7 +59,7 @@ describe.skipIf(databaseUrl === null)('Claude tokens in Postgres', () => {
     tokens: opened().tokens,
     breakToken: async (id) => {
       await opened()
-        .database.orm.update(claudeTokenTable)
+        .database.system.update(claudeTokenTable)
         .set(broken)
         .where(eq(claudeTokenTable.id, id));
     },
@@ -67,7 +67,7 @@ describe.skipIf(databaseUrl === null)('Claude tokens in Postgres', () => {
 
   it('refuses a five-hour utilization above 1', async () => {
     await expect(
-      opened().database.orm.insert(claudeTokenTable).values({
+      opened().database.system.insert(claudeTokenTable).values({
         id: crypto.randomUUID(),
         ownerUserId: agentProfilePeople.ada,
         label: 'Laptop',

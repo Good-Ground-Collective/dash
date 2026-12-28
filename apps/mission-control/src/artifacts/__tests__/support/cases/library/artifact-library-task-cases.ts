@@ -98,7 +98,7 @@ export class ArtifactLibraryTaskCases {
     bare: string;
     elsewhere: string;
   }> {
-    const { orm } = database.database;
+    const { system } = database.database;
     const workspaceId = foundingWorkspaceId;
     const [mineThread, colleagueThread, otherThread] =
       await ArtifactLibraryTaskCases.threads(database);
@@ -110,7 +110,7 @@ export class ArtifactLibraryTaskCases {
       kind: 'chat',
       question: 'Hi',
     } as const;
-    const rows = await orm
+    const rows = await system
       .insert(taskTable)
       .values([
         {
@@ -148,7 +148,7 @@ export class ArtifactLibraryTaskCases {
   /** The ids of the person's thread, a colleague's and the person's thread in another workspace. */
   private static async threads(database: ArtifactsDatabase): Promise<string[]> {
     const workspaceId = foundingWorkspaceId;
-    const threads = await database.database.orm
+    const threads = await database.database.system
       .insert(researchThreadTable)
       .values([
         { workspaceId, ownerUserId: own, title: 'Mine' },

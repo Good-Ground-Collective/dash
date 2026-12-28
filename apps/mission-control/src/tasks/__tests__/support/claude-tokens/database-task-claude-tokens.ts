@@ -56,6 +56,6 @@ export class DatabaseTaskClaudeTokens implements LentClaudeTokenStore {
     lenderUserId: string;
     pinned: boolean;
   }): Promise<void> {
-    await this.database.orm.insert(claudeTokenLoanTable).values(loan);
+    await this.database.system.insert(claudeTokenLoanTable).values(loan);
   }
 }

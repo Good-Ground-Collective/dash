@@ -114,7 +114,7 @@ export class AskingSessionWorld {
     } = {},
   ): Promise<AgentQuestionClosingResult> {
     const message = AgentQuestionFixtures.terminalMessage(questionId);
-    return this.store.database.orm.transaction(async (transaction) => {
+    return this.store.database.system.transaction(async (transaction) => {
       const result = await AgentQuestionClosing.close({
         questions: this.intake.questions,
         links: this.intake.links,
@@ -151,7 +151,7 @@ export class AskingSessionWorld {
 
   /** The stored item, open or resolved, with why it resolved. */
   async stored(id: string) {
-    const [row] = await this.store.database.orm
+    const [row] = await this.store.database.system
       .select()
       .from(needsYouItemTable)
       .where(eq(needsYouItemTable.id, id));
@@ -165,7 +165,7 @@ export class AskingSessionWorld {
 
   /** Whether the session's own row is `lost`, as the watchdog leaves it. */
   async sessionIsLost(): Promise<boolean> {
-    const [row] = await this.store.database.orm
+    const [row] = await this.store.database.system
       .select({ liveness: agentSessionTable.liveness })
       .from(agentSessionTable)
       .where(
@@ -194,7 +194,7 @@ export class AskingSessionWorld {
   /** Makes the session silent for three hours, so the watchdog finds it lost. */
   async goQuiet(): Promise<void> {
     const at = new Date(Date.now() - quietMilliseconds);
-    await this.store.database.orm.execute(
+    await this.store.database.system.execute(
       sql`update agent_session set updated_at = ${at} where session_id = ${AgentQuestionFixtures.SESSION}`,
     );
   }
@@ -203,7 +203,7 @@ export class AskingSessionWorld {
     store: AgentQuestionsDatabase,
   ): Promise<AskingSessionWorld> {
     await store.reset();
-    await store.database.orm.delete(agentHeartbeatTable);
+    await store.database.system.delete(agentHeartbeatTable);
     return new AskingSessionWorld(store);
   }
 }

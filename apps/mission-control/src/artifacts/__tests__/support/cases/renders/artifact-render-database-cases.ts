@@ -25,7 +25,7 @@ export class ArtifactRenderDatabaseCases {
       );
 
       expect(
-        await database().database.orm.select().from(artifactRenderTable),
+        await database().database.system.select().from(artifactRenderTable),
       ).toEqual([]);
     });
   }

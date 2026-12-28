@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await store?.database.orm.delete(reviewPickSpendTable);
+  await store?.database.system.delete(reviewPickSpendTable);
   await store?.reset();
 });
 
@@ -121,7 +121,7 @@ describe.skipIf(databaseUrl === null)(
       const spend = Spending.repository();
       await spend.record(Spending.call({ userId: graceId, costMicroUsd: 77 }));
 
-      await SpendDatabase.required(store).database.orm.execute(
+      await SpendDatabase.required(store).database.system.execute(
         sql`delete from "user" where id = ${graceId}`,
       );
 

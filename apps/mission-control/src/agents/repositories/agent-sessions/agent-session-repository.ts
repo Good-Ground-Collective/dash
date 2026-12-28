@@ -205,7 +205,7 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     }) => Promise<void>;
     whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]> {
-    const orm = this.database.system;
+    const system = this.database.system;
     const silence = sql<AgentLiveness>`case when ${agentSessionTable.status} = 'waiting' then ${DrizzleAgentSessionRepository.silenceBy(props.waiting)} else ${DrizzleAgentSessionRepository.silenceBy(props.working)} end`;
     const eligible = and(
       or(
@@ -220,7 +220,7 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
       ),
       sql`${agentSessionTable.liveness} <> ${silence}`,
     );
-    const candidates = await orm
+    const candidates = await system
       .select({
         reportedBy: agentSessionTable.reportedBy,
         sessionId: agentSessionTable.sessionId,

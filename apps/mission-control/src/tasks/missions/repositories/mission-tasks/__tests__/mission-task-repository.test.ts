@@ -182,7 +182,7 @@ describe.skipIf(databaseUrl === null)('A stored mission', () => {
       throw new TypeError(`The start came to ${started.kind}, wanted started`);
     }
 
-    await store.database.orm
+    await store.database.system
       .delete(claudeTokenTable)
       .where(eq(claudeTokenTable.id, tokenId));
 

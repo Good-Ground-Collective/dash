@@ -131,12 +131,12 @@ describe.skipIf(databaseUrl === null)(
       await follows.follow({ ...owned, project: launchProject });
 
       await Stored.database()
-        .orm.delete(connectionTable)
+        .system.delete(connectionTable)
         .where(eq(connectionTable.id, ownedId));
 
       expect(
         await Stored.database()
-          .orm.select()
+          .system.select()
           .from(connectionGithubProjectFollowTable)
           .where(eq(connectionGithubProjectFollowTable.connectionId, ownedId)),
       ).toEqual([]);

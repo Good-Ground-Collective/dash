@@ -86,7 +86,7 @@ export class InviteRaceCases {
         200, 409,
       ]);
       const members = await deployment()
-        .database.orm.select()
+        .database.system.select()
         .from(workspaceMemberTable)
         .where(eq(workspaceMemberTable.workspaceId, workspaceId));
       expect(members).toHaveLength(2);

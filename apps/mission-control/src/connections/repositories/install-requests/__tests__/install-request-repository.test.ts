@@ -119,7 +119,7 @@ describe.skipIf(databaseUrl === null)(
     it('keeps another workspace’s requests apart, the same account’s included', async () => {
       const other = { ...ada, workspaceId: crypto.randomUUID() };
       await GithubRecordsDatabase.required(store)
-        .database.orm.insert(workspaceTable)
+        .database.system.insert(workspaceTable)
         .values({ id: other.workspaceId, name: 'Other' });
       await Stored.requestAt({
         accountExternalId: '7',

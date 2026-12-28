@@ -39,8 +39,8 @@ export class BenchConfigsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm
+    const system = this.database.system;
+    await system
       .delete(userTable)
       .where(
         inArray(userTable.id, [
@@ -48,8 +48,10 @@ export class BenchConfigsDatabase {
           benchAccountIds.otherMac,
         ]),
       );
-    await orm.delete(userTable).where(eq(userTable.id, benchAccountIds.owner));
-    await orm.insert(userTable).values([
+    await system
+      .delete(userTable)
+      .where(eq(userTable.id, benchAccountIds.owner));
+    await system.insert(userTable).values([
       { id: benchAccountIds.owner, name: 'Ada', email: 'ada@example.com' },
       {
         id: benchAccountIds.studioMac,
@@ -65,7 +67,7 @@ export class BenchConfigsDatabase {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm.insert(serviceProfileTable).values([
+    await system.insert(serviceProfileTable).values([
       {
         principalId: benchAccountIds.studioMac,
         ownerUserId: benchAccountIds.owner,
@@ -85,7 +87,7 @@ export class BenchConfigsDatabase {
 
   /** The `bench_config` rows that exist, by bench account. */
   async storedIds(): Promise<string[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ id: benchConfigTable.principalId })
       .from(benchConfigTable);
     return rows.map((row) => row.id);

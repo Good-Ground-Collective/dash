@@ -101,7 +101,7 @@ export class DbosConnectFixture {
 
   private async seed(store: ObjectiveRecordsDatabase): Promise<void> {
     await store.reset();
-    await store.database.orm
+    await store.database.system
       .insert(userTable)
       .values({ id: linusId, name: 'Linus', email: 'linus@example.com' })
       .onConflictDoNothing();

@@ -71,14 +71,14 @@ class Items {
 
   static async openedAt(props: { id: string; at: Date }): Promise<void> {
     await AgentRecordsDatabase.required(store)
-      .database.orm.update(needsYouItemTable)
+      .database.system.update(needsYouItemTable)
       .set({ openedAt: props.at })
       .where(eq(needsYouItemTable.id, props.id));
   }
 
   static async reasons(): Promise<Record<string, string | null>> {
     const rows = await AgentRecordsDatabase.required(store)
-      .database.orm.select({
+      .database.system.select({
         sessionId: needsYouItemTable.sessionId,
         agentId: needsYouItemTable.agentId,
         resolvedReason: needsYouItemTable.resolvedReason,

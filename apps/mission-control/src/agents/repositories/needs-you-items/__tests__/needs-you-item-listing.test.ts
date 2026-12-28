@@ -34,7 +34,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await store?.reset();
-  await store?.database.orm.delete(needsYouItemTable);
+  await store?.database.system.delete(needsYouItemTable);
 });
 
 afterAll(async () => {
@@ -62,7 +62,7 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
       idleBefore: new Date(0),
     });
     const later = Date.now() + 60_000;
-    await database.orm.insert(needsYouItemTable).values(
+    await database.system.insert(needsYouItemTable).values(
       Array.from({ length: lostCount }, (_, index) => ({
         workspaceId: foundingWorkspaceId,
         kind: 'stopped_responding' as const,
@@ -79,7 +79,7 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
 
   it('lists no objective or Jira item, even one that is still open', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
-    await database.orm.insert(needsYouItemTable).values({
+    await database.system.insert(needsYouItemTable).values({
       workspaceId: foundingWorkspaceId,
       kind: 'orphaned_objective',
       ownerUserId: adaId,
@@ -102,7 +102,7 @@ describe.skipIf(databaseUrl === null)('Open Needs you items ordered', () => {
       sessionId: `same-instant-${String(index)}`,
       openedAt,
     }));
-    await database.orm.insert(needsYouItemTable).values(inserted);
+    await database.system.insert(needsYouItemTable).values(inserted);
 
     const ids = (await needsYou.listOpen(asAda)).map(({ id }) => id);
 

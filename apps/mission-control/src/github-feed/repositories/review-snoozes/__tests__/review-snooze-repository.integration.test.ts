@@ -47,9 +47,9 @@ beforeEach(async () => {
     return;
   }
   await store.reset();
-  const orm = store.database.orm;
-  await orm.delete(userTable).where(eq(userTable.id, graceId));
-  await orm
+  const system = store.database.system;
+  await system.delete(userTable).where(eq(userTable.id, graceId));
+  await system
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
 });
@@ -197,7 +197,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       await GithubRecordsDatabase.required(store)
-        .database.orm.delete(userTable)
+        .database.system.delete(userTable)
         .where(eq(userTable.id, graceId));
 
       expect(await snoozes.activeFor({ userId: graceId, now })).toEqual([]);
@@ -277,7 +277,9 @@ describe.skipIf(databaseUrl === null)(
       });
 
       const [row] = await GithubRecordsDatabase.required(store)
-        .database.orm.select({ snoozedAt: githubReviewSnoozeTable.snoozedAt })
+        .database.system.select({
+          snoozedAt: githubReviewSnoozeTable.snoozedAt,
+        })
         .from(githubReviewSnoozeTable);
 
       expect(row?.snoozedAt).toEqual(now);

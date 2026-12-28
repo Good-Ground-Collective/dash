@@ -41,7 +41,7 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('DrizzleViewerTimeZoneReader', () => {
   it('reads the zone of the person asked about', async () => {
     const { database } = SpendDatabase.required(store);
-    await database.orm
+    await database.system
       .update(userTable)
       .set({ timeZone: 'Asia/Tokyo' })
       .where(eq(userTable.id, graceId));
@@ -57,7 +57,7 @@ describe.skipIf(databaseUrl === null)('DrizzleViewerTimeZoneReader', () => {
 
   it('falls back for a zone the runtime doesn’t know, or no such person', async () => {
     const { database } = SpendDatabase.required(store);
-    await database.orm
+    await database.system
       .update(userTable)
       .set({ timeZone: 'Mars/Olympus_Mons' })
       .where(eq(userTable.id, adaId));

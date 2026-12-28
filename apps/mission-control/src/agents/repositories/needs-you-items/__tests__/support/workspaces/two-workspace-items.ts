@@ -54,26 +54,26 @@ export class TwoWorkspaceItems {
 
   /** Empties what an earlier test left, then seeds both workspaces. */
   async reset(): Promise<void> {
-    const { orm } = this.store.database;
-    await orm.delete(needsYouItemTable);
-    await orm.delete(artifactTable);
+    const { system } = this.store.database;
+    await system.delete(needsYouItemTable);
+    await system.delete(artifactTable);
     const benchIds = [reportingBenchId, otherBenchId];
-    await orm
+    await system
       .delete(serviceProfileTable)
       .where(inArray(serviceProfileTable.principalId, benchIds));
-    await orm.delete(userTable).where(inArray(userTable.id, benchIds));
-    await orm
+    await system.delete(userTable).where(inArray(userTable.id, benchIds));
+    await system
       .delete(workspaceTable)
       .where(eq(workspaceTable.id, otherWorkspaceId));
     await this.store.reset();
-    await orm
+    await system
       .insert(workspaceTable)
       .values({ id: otherWorkspaceId, name: 'Another workspace' });
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       { id: reportingBenchId, name: 'Bench', email: 'bench@example.com' },
       { id: otherBenchId, name: 'Other bench', email: 'other@example.com' },
     ]);
-    await orm.insert(serviceProfileTable).values([
+    await system.insert(serviceProfileTable).values([
       {
         principalId: reportingBenchId,
         ownerUserId: adaId,
@@ -164,7 +164,7 @@ export class TwoWorkspaceItems {
   private async openCard(workspaceId: string): Promise<string> {
     const { database } = this.store;
     const artifactId = randomUUID();
-    await database.orm.insert(artifactTable).values({
+    await database.system.insert(artifactTable).values({
       id: artifactId,
       serviceProfileId:
         workspaceId === foundingWorkspaceId ? reportingBenchId : otherBenchId,
@@ -174,7 +174,7 @@ export class TwoWorkspaceItems {
       kind: 'html',
       latestVersion: 1,
     });
-    await database.orm.insert(artifactVersionTable).values({
+    await database.system.insert(artifactVersionTable).values({
       id: randomUUID(),
       artifactId,
       version: 1,
@@ -185,7 +185,7 @@ export class TwoWorkspaceItems {
       variants: [],
       status: 'accepted',
     });
-    const [card] = await database.orm
+    const [card] = await database.system
       .insert(needsYouItemTable)
       .values({
         workspaceId,

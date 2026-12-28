@@ -77,7 +77,7 @@ export class ArtifactCommentDatabaseCases {
       );
 
       expect(
-        await store.database.orm.select().from(artifactCommentTable),
+        await store.database.system.select().from(artifactCommentTable),
       ).toEqual([]);
     });
   }

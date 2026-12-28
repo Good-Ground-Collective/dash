@@ -70,7 +70,7 @@ describe.skipIf(databaseUrl === null)('DrizzleUserPresenceRepository', () => {
     const presence = new DrizzleUserPresenceRepository({ database });
     await presence.setAway({ userId: adaId, away: true });
 
-    await database.orm.delete(userTable);
+    await database.system.delete(userTable);
 
     await expect(presence.read({ userId: adaId })).resolves.toMatchObject({
       away: false,

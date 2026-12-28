@@ -21,12 +21,12 @@ describe.skipIf(databaseUrl === null)('The Personal benches migration', () => {
       `insert into workspace (id, name) values ('${workspace}', 'Team')`,
       `insert into service_profile (principal_id, owner_user_id, workspace_id, bench_id, description) values ('${bench}', '${pairer}', '${workspace}', 'desk', 'The desk machine')`,
     ]) {
-      await database.orm.execute(statement);
+      await database.system.execute(statement);
     }
 
     await database.migrate({ migrationsFolder: MigrationsFolder.path() });
 
-    const stored = await database.orm.execute(
+    const stored = await database.system.execute(
       sql`select personal from service_profile`,
     );
     expect(stored.rows).toEqual([{ personal: false }]);

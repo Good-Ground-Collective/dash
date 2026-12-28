@@ -73,16 +73,16 @@ export class BenchRecordsDatabase {
   }
 
   async reset(): Promise<void> {
-    const orm = this.database.orm;
-    await orm.delete(benchMetricSampleTable);
-    await orm.delete(benchMetricRollupTable);
-    await orm.delete(benchCommandTable);
-    await orm.delete(benchStateTable);
-    await orm.delete(serviceProfileTable);
-    await orm
+    const system = this.database.system;
+    await system.delete(benchMetricSampleTable);
+    await system.delete(benchMetricRollupTable);
+    await system.delete(benchCommandTable);
+    await system.delete(benchStateTable);
+    await system.delete(serviceProfileTable);
+    await system
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(benchIds)));
-    await orm.insert(userTable).values([
+    await system.insert(userTable).values([
       { id: benchIds.owner, name: 'Ada', email: 'ada@example.com' },
       {
         id: benchIds.studioMac,
@@ -96,7 +96,7 @@ export class BenchRecordsDatabase {
       },
     ]);
     await SeededFoundingWorkspace.in(this.database);
-    await orm.insert(serviceProfileTable).values([
+    await system.insert(serviceProfileTable).values([
       {
         principalId: benchIds.studioMac,
         ownerUserId: benchIds.owner,
@@ -116,17 +116,17 @@ export class BenchRecordsDatabase {
 
   /** Adds a second workspace with a bench of its own that is also called `studio-mac`. */
   async pairNeighbourStudioMac(): Promise<void> {
-    const orm = this.database.orm;
-    await orm
+    const system = this.database.system;
+    await system
       .insert(workspaceTable)
       .values({ id: otherWorkspaceId, name: 'Another workspace' })
       .onConflictDoNothing();
-    await orm.insert(userTable).values({
+    await system.insert(userTable).values({
       id: benchIds.neighbourStudioMac,
       name: 'Neighbour Studio Mac',
       email: 'neighbour-studio-mac@example.com',
     });
-    await orm.insert(serviceProfileTable).values({
+    await system.insert(serviceProfileTable).values({
       principalId: benchIds.neighbourStudioMac,
       ownerUserId: benchIds.owner,
       workspaceId: otherWorkspaceId,

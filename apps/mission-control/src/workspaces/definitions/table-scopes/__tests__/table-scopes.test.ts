@@ -9,6 +9,7 @@ import {
   databaseSchemaSchema,
 } from '#src/workspaces/services/table-scope-check/database-schema.ts';
 import { RegistryTableScopeCheck } from '#src/workspaces/services/table-scope-check/table-scope-check.ts';
+import { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
 import { tableScopes } from '#src/workspaces/definitions/table-scopes/table-scopes.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -20,13 +21,13 @@ const workspaceTables = Object.entries(tableScopes)
 /** The public schema of a migrated database, as Postgres's catalogs tell it. */
 class MigratedSchema {
   static async of(database: PostgresDatabase): Promise<DatabaseSchema> {
-    const tables = await database.orm.execute(sql`
+    const tables = await database.system.execute(sql`
       select c.relname as "table"
       from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind in ('r', 'p')
     `);
-    const columns = await database.orm.execute(sql`
+    const columns = await database.system.execute(sql`
       select table_name as "table", column_name as "column", is_nullable = 'NO' as "notNull"
       from information_schema.columns
       where table_schema = 'public'
@@ -40,12 +41,12 @@ class MigratedSchema {
   }
 
   private static async rowSecurity(database: PostgresDatabase) {
-    const rowSecurity = await database.orm.execute(sql`
+    const rowSecurity = await database.system.execute(sql`
       select relname as "table", relrowsecurity as enabled, relforcerowsecurity as forced
       from pg_class
       where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')
     `);
-    const policies = await database.orm.execute(sql`
+    const policies = await database.system.execute(sql`
       select tablename as "table", policyname as name, cmd as command,
         qual as "using", with_check as "withCheck"
       from pg_policies
@@ -55,7 +56,7 @@ class MigratedSchema {
   }
 
   private static async keys(database: PostgresDatabase) {
-    const primaryKeys = await database.orm.execute(sql`
+    const primaryKeys = await database.system.execute(sql`
       select relation.relname as "table",
         array_agg(attribute.attname::text) as "columns"
       from pg_constraint key
@@ -66,7 +67,7 @@ class MigratedSchema {
         and relation.relnamespace = 'public'::regnamespace
       group by key.oid, relation.relname
     `);
-    const foreignKeys = await database.orm.execute(sql`
+    const foreignKeys = await database.system.execute(sql`
       select child.relname as "table", parent.relname as "parent",
         array_agg(attribute.attname::text order by pair.position) as "columns",
         array_agg(referenced.attname::text order by pair.position) as "referencedColumns"
@@ -87,6 +88,16 @@ class MigratedSchema {
     return { primaryKeys: primaryKeys.rows, foreignKeys: foreignKeys.rows };
   }
 }
+
+describe('requestScopedTables', () => {
+  it('lists every workspace and inherits table', () => {
+    const owned = Object.entries(tableScopes)
+      .filter(([, { kind }]) => kind === 'workspace' || kind === 'inherits')
+      .map(([table]) => table);
+
+    expect([...requestScopedTables].sort()).toEqual(owned.sort());
+  });
+});
 
 describe.skipIf(databaseUrl === null)('tableScopes', () => {
   let database: PostgresDatabase;
@@ -112,7 +123,7 @@ describe.skipIf(databaseUrl === null)('tableScopes', () => {
   });
 
   it('leads an index of each workspace table with workspace_id', async () => {
-    const indexed = await database.orm.execute(sql`
+    const indexed = await database.system.execute(sql`
       select relation.relname as "table"
       from pg_index
       join pg_class relation on relation.oid = pg_index.indrelid

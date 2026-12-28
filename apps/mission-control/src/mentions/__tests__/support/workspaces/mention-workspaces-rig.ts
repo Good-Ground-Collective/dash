@@ -97,7 +97,7 @@ export class MentionWorkspacesRig {
 
   /** Every stored mention's person and workspace. */
   async kept(): Promise<unknown[]> {
-    const result = await this.store.database.orm.execute(
+    const result = await this.store.database.system.execute(
       'select user_id as "userId", workspace_id as "workspaceId" from mention order by user_id, workspace_id',
     );
     return result.rows;

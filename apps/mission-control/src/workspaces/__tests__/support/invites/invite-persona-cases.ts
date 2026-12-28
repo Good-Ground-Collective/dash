@@ -28,7 +28,7 @@ export class InvitePersonaCases {
       });
       const ceremony = await deployment().startSignUp({ token });
       const grants = await deployment()
-        .database.orm.select()
+        .database.system.select()
         .from(verificationTable);
       expect(JSON.stringify(grants)).not.toContain(token);
       await expect(ceremony.finish()).resolves.toMatchObject({
@@ -40,14 +40,14 @@ export class InvitePersonaCases {
         deployment().workspaces.membership({ userId: grace, workspaceId }),
       ).resolves.toMatchObject({ role: 'owner' });
       const sessions = await deployment()
-        .database.orm.select()
+        .database.system.select()
         .from(sessionTable)
         .where(eq(sessionTable.userId, grace));
       expect(sessions).toEqual([
         expect.objectContaining({ activeWorkspaceId: workspaceId }),
       ]);
       const [invite] = await deployment()
-        .database.orm.select()
+        .database.system.select()
         .from(workspaceInviteTable)
         .where(eq(workspaceInviteTable.id, id));
       expect(invite).toMatchObject({ usedBy: grace, usedAt: expect.any(Date) });
@@ -74,7 +74,7 @@ export class InvitePersonaCases {
         lastUsedAt: expect.any(Date),
       });
       const sessions = await deployment()
-        .database.orm.select()
+        .database.system.select()
         .from(sessionTable)
         .where(eq(sessionTable.userId, userId));
       expect(sessions).toEqual([

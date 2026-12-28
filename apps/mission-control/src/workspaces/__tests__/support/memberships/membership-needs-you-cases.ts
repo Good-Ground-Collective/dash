@@ -54,10 +54,10 @@ export class MembershipNeedsYouCases {
   ): Promise<string[]> {
     const { database } = deployment;
     const { workspaceId, graceId } = scene;
-    await database.orm
+    await database.system
       .insert(userTable)
       .values({ id: benchId, name: 'Bench', email: 'bench@example.com' });
-    await database.orm.insert(serviceProfileTable).values({
+    await database.system.insert(serviceProfileTable).values({
       principalId: benchId,
       ownerUserId: graceId,
       workspaceId,
@@ -75,7 +75,7 @@ export class MembershipNeedsYouCases {
       question: { text: 'Which database?' },
       kind: 'needs_input',
     });
-    const [mention] = await database.orm
+    const [mention] = await database.system
       .insert(needsYouItemTable)
       .values({
         workspaceId,

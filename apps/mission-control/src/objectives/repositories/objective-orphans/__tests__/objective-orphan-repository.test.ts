@@ -39,7 +39,7 @@ class Orphaned {
       id: props.nodeId,
       changes: { parked: true, priority: 'P2', manualProgress: 30 },
     });
-    await Orphaned.database.database.orm
+    await Orphaned.database.database.system
       .insert(objectiveOverlayOrphanTable)
       .values({
         workspaceId,
@@ -136,7 +136,7 @@ describe.skipIf(databaseUrl === null)(
       expect([elsewhere, here]).toEqual([false, true]);
       expect((await Orphaned.listed())[0]?.kept).toBe(true);
       expect(
-        await Orphaned.database.database.orm
+        await Orphaned.database.database.system
           .select({ updatedBy: objectiveOverlayOrphanTable.updatedBy })
           .from(objectiveOverlayOrphanTable),
       ).toEqual([{ updatedBy: graceId }]);

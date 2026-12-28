@@ -36,7 +36,7 @@ const postgres: MissionNoteRepositorySubject = {
   reset: () => MissionNotesDatabase.required(store).reset(),
   deleteKey: async (principalId) => {
     await MissionNotesDatabase.required(store)
-      .database.orm.delete(serviceProfileTable)
+      .database.system.delete(serviceProfileTable)
       .where(eq(serviceProfileTable.principalId, principalId));
   },
   removePerson: (userId) =>

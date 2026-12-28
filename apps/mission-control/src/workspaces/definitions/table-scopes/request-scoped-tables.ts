@@ -1,6 +1,9 @@
 import type { tableScopes } from '#src/workspaces/definitions/table-scopes/table-scopes.ts';
 
-/** The tables whose repositories run requests under row-level security. */
+/**
+ * Every table a workspace owns, itself or through a parent. Row-level security limits each to the
+ * workspace a transaction names.
+ */
 export const requestScopedTables = [
   'task',
   'connection',
@@ -77,4 +80,9 @@ export const requestScopedTables = [
   'mention',
   'mention_verdict',
   'mention_sync',
+  'workspace_invite',
+  'service_profile',
+  'review_pick_set',
+  'review_pick_trigger',
+  'apikey',
 ] as const satisfies readonly (keyof typeof tableScopes)[];

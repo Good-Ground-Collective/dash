@@ -51,9 +51,9 @@ beforeEach(async () => {
     return;
   }
   await store.reset();
-  const orm = store.database.orm;
-  await orm.delete(userTable).where(eq(userTable.id, graceId));
-  await orm
+  const system = store.database.system;
+  await system.delete(userTable).where(eq(userTable.id, graceId));
+  await system
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
 });

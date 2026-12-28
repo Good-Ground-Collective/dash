@@ -16,13 +16,13 @@ export class RetiredWorkspaceItems {
     counts: RetiredItemCounts;
   }): Promise<void> {
     const { database, workspaceId, ownerUserId, reportedBy, counts } = props;
-    const [majorBreak] = await database.orm
+    const [majorBreak] = await database.system
       .select({ connectionId: needsYouItemTable.connectionId })
       .from(needsYouItemTable)
       .where(eq(needsYouItemTable.id, props.majorBreakId));
     const resolvedAt = new Date();
 
-    await database.orm.insert(needsYouItemTable).values([
+    await database.system.insert(needsYouItemTable).values([
       ...Array.from({ length: counts.lostAgents }, (_, index) => ({
         workspaceId,
         kind: 'stopped_responding' as const,
