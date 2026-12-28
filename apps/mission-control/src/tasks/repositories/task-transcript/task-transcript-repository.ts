@@ -51,7 +51,7 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
       return [];
     }
     return this.database.orm.transaction(async (transaction) => {
-      const last = await TranscriptRows.lockAndReadLastSeq(
+      const { workspaceId, lastSeq } = await TranscriptRows.lockTranscript(
         transaction,
         props.taskId,
       );
@@ -82,9 +82,10 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
         .insert(taskTranscriptEntryTable)
         .values(
           fresh.map((entry, index) => ({
+            workspaceId,
             taskId: props.taskId,
             claimId: props.claimId,
-            seq: last + 1 + index,
+            seq: lastSeq + 1 + index,
             benchSeq: entry.seq,
             role: entry.role,
             text: entry.text,

@@ -1,3 +1,4 @@
+import { asc } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -14,6 +15,8 @@ import {
   benchIds,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
+import { BenchMetricSampleRows } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-rows.ts';
+import { benchMetricSampleTable } from '#src/benches/repositories/bench-metric-samples/bench-metric-samples-table.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -164,5 +167,52 @@ withDatabase('DrizzleBenchMetricSampleRepository across workspaces', () => {
 
     expect(founding).toMatchObject([{ cpuPercent: 10 }]);
     expect(neighbour).toMatchObject([{ cpuPercent: 90 }]);
+  });
+});
+
+withDatabase('DrizzleBenchMetricSampleRepository workspace column', () => {
+  it('gives each sample its bench’s workspace', async () => {
+    const records = BenchRecordsDatabase.required(store);
+    await records.pairNeighbourStudioMac();
+
+    for (const principalId of [
+      benchIds.studioMac,
+      benchIds.neighbourStudioMac,
+    ]) {
+      await records.samples.record({
+        principalId,
+        sample: BenchFixtures.sample('2026-11-30T12:00:00.000Z'),
+      });
+    }
+
+    await expect(
+      records.database.orm
+        .select({
+          bench: benchMetricSampleTable.serviceProfileId,
+          workspaceId: benchMetricSampleTable.workspaceId,
+        })
+        .from(benchMetricSampleTable)
+        .orderBy(asc(benchMetricSampleTable.serviceProfileId)),
+    ).resolves.toEqual([
+      { bench: benchIds.studioMac, workspaceId: foundingWorkspaceId },
+      { bench: benchIds.neighbourStudioMac, workspaceId: otherWorkspaceId },
+    ]);
+  });
+
+  it('refuses a sample in another workspace than its bench’s', async () => {
+    const records = BenchRecordsDatabase.required(store);
+    await records.pairNeighbourStudioMac();
+
+    await expect(
+      records.database.orm.insert(benchMetricSampleTable).values({
+        ...BenchMetricSampleRows.row({
+          principalId: benchIds.studioMac,
+          sample: BenchFixtures.sample('2026-11-30T12:00:00.000Z'),
+        }),
+        workspaceId: otherWorkspaceId,
+      }),
+    ).rejects.toMatchObject({
+      cause: { constraint: 'bench_metric_sample_service_profile_workspace_fk' },
+    });
   });
 });
