@@ -85,7 +85,7 @@ func run(ctx context.Context) error {
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	keys := newKeyStore(configDir, home)
 	engine := docker.New(docker.Sockets{Env: os.Getenv, Home: home, System: docker.SystemSocket})
-	containers := toolchain.SandboxCheck{Engine: engine, RunsTasks: tasks.SandboxRequired}
+	containers := toolchain.SandboxCheck{Engine: engine, RunsTasks: tasks.SandboxRequired, AsRoot: runsAsRoot(os.Geteuid(), os.Args[1:], account)}
 	stacks := &sandbox.Builder{
 		Engine:           engine,
 		Caps:             benchCaps(settings.NewFile(configDir)),
@@ -124,6 +124,7 @@ func run(ctx context.Context) error {
 		HeadlessKeys:    keys,
 
 		Toolchain:       &tasksReader,
+		BaseImage:       stacks,
 		Clock:           time.Now,
 		Host:            machine.Host{DaemonVersion: version, Tooling: &harness.PluginReader{Runner: harnessRunner, DataDir: heartbeatsData}, Tasks: tasksReader},
 		Meter:           &machine.Meter{},
@@ -221,6 +222,14 @@ func benchCaps(config settings.File) func() (sandbox.Caps, error) {
 		}
 		return sandbox.CapsFrom(set)
 	}
+}
+
+// runsAsRoot says whether the daemon is root, as far as this command can tell.
+// `status` run under sudo reports on the account the service is for, which is
+// not root.
+func runsAsRoot(euid int, args []string, account *user.User) bool {
+	asked := len(args) > 0 && args[0] == "status" && account != nil && account.Uid != "0"
+	return euid == 0 && !asked
 }
 
 // currentAccount is the account the service is for. Only macOS installs a

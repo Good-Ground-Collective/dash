@@ -110,8 +110,9 @@ func (s *Store) Open(taskID string) (State, error) { return s.open(taskID, false
 // OpenBoxed is Open, and marks the run as boxed for good. The mark is written in
 // the run's folder, outside what the run can write, before the ledger's entry,
 // so that it outlives a damaged ledger and one rewritten by an earlier version
-// of the daemon. Nothing in production calls it yet: whatever runs a task in a
-// container has to, before it creates the container.
+// of the daemon. The task's supervisor calls it for a run that goes in a
+// container, as it opens the run's state folders, before it creates the
+// container.
 func (s *Store) OpenBoxed(taskID string) (State, error) { return s.open(taskID, true) }
 
 func (s *Store) open(taskID string, boxed bool) (State, error) {

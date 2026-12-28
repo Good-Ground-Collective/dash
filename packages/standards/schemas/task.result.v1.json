@@ -72,7 +72,8 @@
                 "stack_file_invalid",
                 "host_not_supported",
                 "unknown_sandbox",
-                "sandbox_network_failed"
+                "sandbox_network_failed",
+                "host_chat_ended"
               ],
               "maxLength": 64,
               "minLength": 1,

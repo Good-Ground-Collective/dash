@@ -1,7 +1,9 @@
 package command_test
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,8 +15,11 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain/toolchaintest"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 func allTools() map[string]string {
@@ -195,5 +200,82 @@ func TestStatusPrintsTheTasksLine(t *testing.T) {
 func TestUsageListsNoTasks(t *testing.T) {
 	if !strings.Contains(command.ErrUsage.Error(), "install [--headless] [--dry-run] [--no-tasks]") {
 		t.Errorf("ErrUsage = %q, want it to list --no-tasks", command.ErrUsage)
+	}
+}
+
+type heldImage bool
+
+func (h heldImage) HoldsBase(context.Context) (bool, error) { return bool(h), nil }
+
+type uncheckedImage struct{ err error }
+
+func (u uncheckedImage) HoldsBase(context.Context) (bool, error) { return false, u.err }
+
+func TestStatusSaysWhyTheImageCannotBeAskedFor(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"none named", fmt.Errorf("base: %w", sandbox.ErrNoBaseNamed), "Tasks: not ready: " + tasks.MessageBaseNotBuilt + "\n"},
+		{"the engine failed", errors.New("planted-detail"), "Tasks: not ready: The image tasks run in could not be checked\n"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			b := pairedWithTools(t, toolchaintest.Installed(t, allTools()))
+			if err := b.daemon.Execute(t.Context(), []string{"install"}); err != nil {
+				t.Fatalf("Execute(install) failed: %v", err)
+			}
+			b.daemon.Toolchain.Sandbox = sandboxSays{RunsTasks: new(true), Ready: true}
+			b.daemon.BaseImage = uncheckedImage{test.err}
+			b.out.Reset()
+
+			if err := b.daemon.Execute(t.Context(), []string{"status"}); err != nil {
+				t.Fatalf("Execute(status) failed: %v", err)
+			}
+
+			if got := b.out.String(); !strings.Contains(got, test.want) || strings.Contains(got, "planted-detail") {
+				t.Errorf("status = %s, want %q and no detail of the failure", got, test.want)
+			}
+		})
+	}
+}
+
+type sandboxSays standards.BenchInfoV1PayloadTasksSandbox
+
+func (s sandboxSays) Probe(context.Context) *standards.BenchInfoV1PayloadTasksSandbox {
+	return new(standards.BenchInfoV1PayloadTasksSandbox(s))
+}
+
+func TestStatusSaysWhyABenchThatBoxesItsTasksTakesNone(t *testing.T) {
+	const reason = "No container runtime: start OrbStack or Docker"
+	cases := []struct {
+		name  string
+		probe sandboxSays
+		image heldImage
+		want  string
+	}{
+		{"no runtime", sandboxSays{RunsTasks: new(true), Reason: new(reason)}, true, "Tasks: not ready: " + reason},
+		{"no image yet", sandboxSays{RunsTasks: new(true), Ready: true}, false, "Tasks: not ready: The image tasks run in is not downloaded yet"},
+		{"ready", sandboxSays{RunsTasks: new(true), Ready: true}, true, "Tasks: ready"},
+		{"tasks on this machine", sandboxSays{Reason: new(reason)}, false, "Tasks: ready"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			b := pairedWithTools(t, toolchaintest.Installed(t, allTools()))
+			if err := b.daemon.Execute(t.Context(), []string{"install"}); err != nil {
+				t.Fatalf("Execute(install) failed: %v", err)
+			}
+			b.daemon.Toolchain.Sandbox, b.daemon.BaseImage = test.probe, test.image
+			b.out.Reset()
+
+			if err := b.daemon.Execute(t.Context(), []string{"status"}); err != nil {
+				t.Fatalf("Execute(status) failed: %v", err)
+			}
+
+			if got := b.out.String(); !strings.Contains(got, test.want) {
+				t.Errorf("status = %s, want %q", got, test.want)
+			}
+		})
 	}
 }

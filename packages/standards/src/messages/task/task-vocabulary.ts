@@ -40,6 +40,7 @@ export const knownTaskFailureCodes = [
   'host_not_supported',
   'unknown_sandbox',
   'sandbox_network_failed',
+  'host_chat_ended',
 ] as const;
 
 /** What Claude says about a token's rate limit today. The wire accepts any other status. */

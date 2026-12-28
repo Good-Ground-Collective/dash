@@ -60,7 +60,34 @@ type LedgerEntry struct {
 	Image      string   `json:"image,omitempty"`
 	// RanImage is the ID of the image a boxed task's stack last ran in.
 	RanImage string `json:"ranImage,omitempty"`
+	// SaveFirst says the folder's work is saved before it is removed, though the
+	// task is no chat: it was running when the daemon stopped.
+	SaveFirst bool `json:"saveFirst,omitempty"`
+	// Moved is where the files of a folder with no repository are moved to,
+	// recorded before they are moved.
+	Moved string `json:"moved,omitempty"`
+	// Earlier says an earlier version of the daemon, which ran nothing in
+	// containers, made the folder and no run has had it since: it may hold the
+	// only copy of what that run made, so it is saved or moved aside, never
+	// just deleted.
+	Earlier bool `json:"earlier,omitempty"`
+	// Made is where the commits the task made in the owner's clone were when its
+	// folder was last saved, and nil when it made none. Of an entry marked
+	// Earlier, nil says that was never looked at.
+	Made *MadeCommits `json:"made,omitempty"`
+	// Ended is what became of the work of a chat that was ended because it was
+	// started outside a container, kept so that it can be told again.
+	Ended *HostWork `json:"ended,omitempty"`
 }
+
+// savesWork says whether the folder's work is saved before it is removed.
+func (e LedgerEntry) savesWork() bool {
+	return (e.isChat() || e.SaveFirst || e.Earlier) && e.Clone != "" && !e.Disposable
+}
+
+// endedInDash says whether Dash has taken the result that ended the chat, whose
+// entry stays only until its folder can be saved and removed.
+func (e LedgerEntry) endedInDash() bool { return e.Ended != nil && e.Ended.Reported }
 
 // hasStack says whether the entry still names a network or containers.
 func (e LedgerEntry) hasStack() bool { return e.Network != "" || len(e.Containers) > 0 }
@@ -114,7 +141,9 @@ type Ledger struct {
 }
 
 type ledgerFile struct {
-	Entries []LedgerEntry `json:"entries"`
+	// Containers says a daemon that runs tasks in containers wrote the file.
+	Containers bool          `json:"containers,omitempty"`
+	Entries    []LedgerEntry `json:"entries"`
 }
 
 // Entries are the folders the ledger holds, oldest first. A missing file holds
@@ -227,11 +256,16 @@ func (l *Ledger) read() ([]LedgerEntry, error) {
 	if err := json.Unmarshal(content, &stored); err != nil {
 		return nil, fmt.Errorf("read the task ledger %s: %w", l.Path, err)
 	}
+	if !stored.Containers {
+		for i := range stored.Entries {
+			stored.Entries[i].Earlier = true
+		}
+	}
 	return stored.Entries, nil
 }
 
 func (l *Ledger) write(entries []LedgerEntry) error {
-	content, err := json.MarshalIndent(ledgerFile{Entries: entries}, "", "  ")
+	content, err := json.MarshalIndent(ledgerFile{Containers: true, Entries: entries}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode the task ledger: %w", err)
 	}

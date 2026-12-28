@@ -41,8 +41,6 @@ const (
 	messageChatStateLost = "this bench no longer holds the chat's session, so the chat cannot be resumed"
 )
 
-var errSharedRootsBoxed = errors.New("an earlier version of the daemon started this chat outside a container, and it cannot move into one")
-
 // taskRun is one claimed task's life: from its claim to its result.
 type taskRun struct {
 	supervisor *Supervisor
@@ -157,14 +155,19 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	if run.isChat() && run.assigned.ResumeSessionID != nil {
 		run.sessionID = *run.assigned.ResumeSessionID
 	}
-	if !run.loadTotals(ctx) {
+	claim := boxClaim{lostState: !run.loadTotals(ctx)}
+	if claim.lostState && !run.boxed {
 		run.fail(ctx, codeChatStateLost, messageChatStateLost)
 		return
 	}
 	run.rememberClaim(ctx)
-	if err := run.refuseSharedBox(); err != nil {
-		run.fail(ctx, codeRunnerError, err.Error())
-		return
+	if run.boxed && s.States != nil {
+		shared, err := run.keepsSharedRoots()
+		if err != nil {
+			run.fail(ctx, codeRunnerError, err.Error())
+			return
+		}
+		claim.sharedSession = shared
 	}
 
 	renewal := time.NewTicker(s.leaseEvery())
@@ -173,7 +176,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	limit := run.newLimitTimer()
 	defer limit.Stop()
 
-	prepared := run.prepare(ctx, assigned, run.boxed, renewal, limit)
+	prepared := run.prepare(ctx, assigned, claim, renewal, limit)
 	if prepared.holdsFolder {
 		defer func() {
 			switch {
@@ -197,25 +200,12 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	run.leaseLost = run.leaseLost || errors.Is(prepared.err, dash.ErrTaskLeaseLost)
 	run.credentialsRevoked = run.credentialsRevoked || errors.Is(prepared.err, dash.ErrCredentialsRevoked)
-	if run.leaseLost || run.shutDown {
-		s.say("task %s: stopped before the runner started, nothing reported", run.assigned.TaskID)
+	if run.stoppedBeforeStart() {
+		run.endBeforeStart(ctx)
 		return
 	}
-	if run.ownerCancelled {
-		run.report(ctx, run.resultPayload(standards.TaskResultV1PayloadOutcomeCancelled, nil))
-		return
-	}
-	if run.credentialsRevoked {
-		run.remember(ctx, sessionResumable)
-		run.fail(ctx, codeCredentialsRevoked, messageCredentialsRevoked)
-		return
-	}
-	if run.timedOut {
-		run.fail(ctx, codeTimeLimit, messageTimeLimit)
-		return
-	}
-	if run.silent {
-		run.fail(ctx, codeSilenceLimit, messageSilenceLimit)
+	if prepared.hostWork != nil {
+		run.endHostWork(ctx, *prepared.hostWork)
 		return
 	}
 	if prepared.err != nil {
@@ -248,7 +238,15 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	requests := run.serveServiceRequests(ctx, own.AgenticStateDir, prepared.stack)
 	defer requests.Close()
-	runner, line, err := run.startRunner(ctx, prepared, own, mission)
+	runner, line, err := run.startRunner(ctx, prepared, own, mission, renewal, limit)
+	if run.stoppedBeforeStart() {
+		if runner != nil {
+			run.discardRunner(runner)
+		}
+		run.folder.release()
+		run.endBeforeStart(ctx)
+		return
+	}
 	if err != nil {
 		run.folder.release()
 		code, message, cause := stackFailure(err)
@@ -304,27 +302,75 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	run.report(ctx, result)
 }
 
-// refuseSharedBox refuses a chat that would run in a container and keeps its
-// session in the bench-wide state folders, which no container is given.
-func (t *taskRun) refuseSharedBox() error {
-	if !t.boxed || t.supervisor.States == nil {
-		return nil
+// stoppedBeforeStart says whether something stopped the task before its runner
+// was started.
+func (t *taskRun) stoppedBeforeStart() bool {
+	return t.leaseLost || t.shutDown || t.ownerCancelled || t.credentialsRevoked || t.timedOut || t.silent
+}
+
+// discardRunner kills a runner that was started for a task already stopped. Its
+// output is read to the end, which its end waits for.
+func (t *taskRun) discardRunner(runner runnerProcess) {
+	t.killRunner(runner)
+	for range runner.pipes().lines {
 	}
-	shared, err := t.keepsSharedRoots()
-	if err == nil && shared {
-		err = errSharedRootsBoxed
+	if err := runner.wait(); err != nil {
+		t.supervisor.say("task %s: stop the runner: %v", t.assigned.TaskID, err)
 	}
-	return err
+}
+
+// endBeforeStart reports how a task stopped before its runner was started ended,
+// which after a lost lease or a stopping daemon is not at all.
+func (t *taskRun) endBeforeStart(ctx context.Context) {
+	switch {
+	case t.leaseLost || t.shutDown:
+		t.supervisor.say("task %s: stopped before the runner started, nothing reported", t.assigned.TaskID)
+	case t.ownerCancelled:
+		t.report(ctx, t.resultPayload(standards.TaskResultV1PayloadOutcomeCancelled, nil))
+	case t.credentialsRevoked:
+		t.remember(ctx, sessionResumable)
+		t.fail(ctx, codeCredentialsRevoked, messageCredentialsRevoked)
+	case t.timedOut:
+		t.fail(ctx, codeTimeLimit, messageTimeLimit)
+	default:
+		t.fail(ctx, codeSilenceLimit, messageSilenceLimit)
+	}
+}
+
+// endHostWork fails a task that cannot move into a container, saying where its
+// work is. The workspaces are told only once Dash has the result, so that a
+// later claim says the same until then.
+func (t *taskRun) endHostWork(ctx context.Context, work HostWork) {
+	t.remember(ctx, sessionResumable)
+	accepted := t.report(ctx, t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
+		Code:    codeHostChatEnded,
+		Message: t.redacted(work.endedMessage(t.assigned.TaskID, t.isChat())),
+	}))
+	if !accepted {
+		return
+	}
+	if err := t.supervisor.Boxing.Workspaces.HostWorkEnded(context.WithoutCancel(ctx), t.assigned.TaskID); err != nil {
+		t.supervisor.say("task %s: %v", t.assigned.TaskID, err)
+	}
 }
 
 // startRunner starts the task's runner, in its container or as a process of
-// this machine, and answers the start line it is to be sent.
-func (t *taskRun) startRunner(ctx context.Context, prepared preparation, own Environment, mission *missionRun) (runnerProcess, startLine, error) {
+// this machine, and answers the start line it is to be sent. A container is
+// created and started while the lease is renewed, as a slow engine takes long
+// over it.
+func (t *taskRun) startRunner(ctx context.Context, prepared preparation, own Environment, mission *missionRun, renewal *time.Ticker, limit *time.Timer) (runnerProcess, startLine, error) {
 	identity := prepared.identity
 	if t.boxed {
-		runner, err := t.startBoxedRunner(ctx, prepared, own, mission)
+		var runner runnerProcess
+		var err error
+		t.whileRenewing(ctx, renewal, limit, func(work context.Context) {
+			runner, err = t.startBoxedRunner(work, prepared, own, mission)
+		})
 		line := t.startLine(sandbox.TaskMount, boxClaude, identity.agent)
 		line.Boxed = boxedPlugins(identity, mission != nil)
+		if prepared.author != (GitAuthor{}) {
+			line.Boxed.GitAuthor = &prepared.author
+		}
 		return runner, line, err
 	}
 

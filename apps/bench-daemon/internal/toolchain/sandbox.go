@@ -24,6 +24,9 @@ const (
 	// foreignRuntimeReason is for an engine that only speaks Docker's API, such
 	// as Podman, on which a task is not kept off the local network.
 	foreignRuntimeReason = "The container runtime is not Docker's own engine: use OrbStack or Docker"
+	// rootReason is for a daemon run as root, as whose user no task can run in a
+	// container.
+	rootReason = "The bench daemon runs as root, so it cannot run tasks in containers: install it as your own user"
 
 	// dockerEngine is the part of an engine Docker's own names.
 	dockerEngine = "Engine"
@@ -46,6 +49,8 @@ type SandboxCheck struct {
 	// RunsTasks says the daemon runs tasks in containers, which every answer
 	// then says, and only Docker's own engine is ready.
 	RunsTasks bool
+	// AsRoot says the daemon runs as root, so it can run no task in a container.
+	AsRoot bool
 }
 
 // Probe answers bench.info's tasks.sandbox field.
@@ -58,6 +63,10 @@ func (c SandboxCheck) Probe(ctx context.Context) *standards.BenchInfoV1PayloadTa
 }
 
 func (c SandboxCheck) probe(ctx context.Context) *standards.BenchInfoV1PayloadTasksSandbox {
+	if c.RunsTasks && c.AsRoot {
+		return notReadySandbox(rootReason, nil)
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, c.limit())
 	defer cancel()
 

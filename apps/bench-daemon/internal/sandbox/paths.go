@@ -1,5 +1,7 @@
 package sandbox
 
+import "strings"
+
 // What a boxed task's runner sees of this machine, each at its place in the
 // container. Nothing else of this machine is mounted.
 const (
@@ -18,7 +20,7 @@ const (
 	MissionMount = "/run/dash/mission"
 	// RunnerMount holds the daemon's runner program.
 	RunnerMount = "/opt/dash/runner"
-	// StoreMount is the pnpm store all boxed tasks of the bench share.
+	// StoreMount is the pnpm store of a boxed task.
 	StoreMount = "/opt/dash/pnpm-store"
 )
 
@@ -26,5 +28,15 @@ const (
 // of the image and not mounted.
 const PluginsFolder = "/opt/dash/plugins"
 
-// StoreVolume is the volume mounted at StoreMount.
-const StoreVolume = "dash-pnpm-store"
+// storeVolumePrefix starts the name of every package store volume.
+const storeVolumePrefix = "dash-pnpm-store-"
+
+// storeVolume names the pnpm store the boxed tasks of a repository share, and
+// answers nothing for a task with no repository, whose store is in its own
+// container. It alone says which tasks share a store.
+func storeVolume(repository string) string {
+	if repository == "" {
+		return ""
+	}
+	return storeVolumePrefix + repositorySlug(strings.ToLower(repository))
+}

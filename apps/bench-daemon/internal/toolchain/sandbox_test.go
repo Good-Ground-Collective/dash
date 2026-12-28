@@ -181,3 +181,13 @@ func TestSandboxCheckOfABenchThatRunsTasksInContainers(t *testing.T) {
 		})
 	}
 }
+
+func TestSandboxCheckOfADaemonRunAsRootIsNotReady(t *testing.T) {
+	engine := fakeEngine{version: docker.Version{Engine: "29.0", APIVersion: "1.44", MinAPIVersion: "1.24", Components: []string{"Engine"}}}
+
+	got := toolchain.SandboxCheck{Engine: engine, RunsTasks: true, AsRoot: true}.Probe(t.Context())
+
+	if got.Ready || got.Reason == nil || !strings.Contains(*got.Reason, "root") {
+		t.Errorf("Probe() = %+v, want not ready, saying the daemon runs as root", got)
+	}
+}

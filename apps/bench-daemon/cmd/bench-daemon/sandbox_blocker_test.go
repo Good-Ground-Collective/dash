@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os/user"
 	"testing"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
@@ -20,8 +21,32 @@ func TestSandboxBlockerIsOnlyHeededWhenARuntimeIsRequired(t *testing.T) {
 	}
 }
 
-func TestABenchWithNoRuntimeStillTakesTasks(t *testing.T) {
-	if got := sandboxBlocker(tasks.SandboxRequired, noRuntime{}); got != nil {
-		t.Errorf("sandboxBlocker(SandboxRequired) = %v, so a bench with no runtime would take no tasks", got)
+func TestAsShippedABenchWithNoRuntimeTakesNoTasks(t *testing.T) {
+	if got := sandboxBlocker(tasks.SandboxRequired, noRuntime{}); got != (noRuntime{}) {
+		t.Errorf("sandboxBlocker(SandboxRequired) = %v, so a bench with no runtime would take tasks", got)
+	}
+}
+
+func TestRunsAsRootAsksWhoTheDaemonIsFor(t *testing.T) {
+	root, person := &user.User{Uid: "0"}, &user.User{Uid: "501"}
+	cases := []struct {
+		name    string
+		euid    int
+		args    []string
+		account *user.User
+		want    bool
+	}{
+		{"a daemon of a person", 501, []string{"run"}, person, false},
+		{"a daemon run as root", 0, []string{"run"}, root, true},
+		{"a daemon run under sudo", 0, []string{"run"}, person, true},
+		{"status of a root install", 0, []string{"status"}, root, true},
+		{"status under sudo of a person's", 0, []string{"status"}, person, false},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if got := runsAsRoot(test.euid, test.args, test.account); got != test.want {
+				t.Errorf("runsAsRoot(%d, %v, %v) = %t, want %t", test.euid, test.args, test.account.Uid, got, test.want)
+			}
+		})
 	}
 }

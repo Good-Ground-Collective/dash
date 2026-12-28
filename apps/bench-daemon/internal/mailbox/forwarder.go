@@ -125,6 +125,10 @@ type Forwarder struct {
 	// unmasked holds the outbox files kept back because they could not be
 	// masked, so each is logged once.
 	unmasked map[string]struct{}
+
+	// unrecorded holds the notes kept because their refusal could not be
+	// written, so each is logged once.
+	unrecorded map[string]struct{}
 }
 
 // Claim is what a Forwarder must hold to send. relaylock.Lock is one.
@@ -151,8 +155,11 @@ func (f *Forwarder) Waiting(ctx context.Context) ([]string, error) {
 // that cannot be read, or is not JSON, is left to the pass that sets it aside.
 func (f *Forwarder) refuses(scope runscope.Scope, path string) bool {
 	raw, err := f.files().ReadFile(path)
-	if err != nil || !json.Valid(raw) || scope.AdmitsEnvelope(raw) {
+	if err != nil || !json.Valid(raw) {
 		return false
+	}
+	if scope.AdmitsEnvelope(raw) {
+		return scope.MisfiledNote(raw)
 	}
 	f.Gate.Refuse(path)
 	return true

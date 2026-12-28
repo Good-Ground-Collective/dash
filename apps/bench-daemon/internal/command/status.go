@@ -7,7 +7,9 @@ import (
 	"os"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 )
 
 // ErrServiceNotRunning is returned by status when the service file exists but
@@ -65,11 +67,43 @@ func (d *Daemon) reportTasks(ctx context.Context) {
 		return
 	}
 	status := d.Toolchain.Status(ctx)
-	if status.Ready {
-		d.say("Tasks: ready")
+	if !status.Ready {
+		d.say("Tasks: not ready: %s", status.Reason)
 		return
 	}
-	d.say("Tasks: not ready: %s", status.Reason)
+	if reason := d.containerBlocker(ctx); reason != "" {
+		d.say("Tasks: not ready: %s", reason)
+		return
+	}
+	d.say("Tasks: ready")
+}
+
+// containerBlocker says why a daemon that runs tasks in containers can take
+// none, or nothing: its container runtime, or the image tasks run in, which the
+// running daemon downloads.
+func (d *Daemon) containerBlocker(ctx context.Context) string {
+	if d.Toolchain.Sandbox == nil {
+		return ""
+	}
+	probe := d.Toolchain.Sandbox.Probe(ctx)
+	switch {
+	case probe == nil || probe.RunsTasks == nil || !*probe.RunsTasks:
+		return ""
+	case !probe.Ready && probe.Reason != nil:
+		return *probe.Reason
+	case d.BaseImage == nil:
+		return ""
+	}
+	held, err := d.BaseImage.HoldsBase(ctx)
+	switch {
+	case errors.Is(err, sandbox.ErrNoBaseNamed):
+		return tasks.MessageBaseNotBuilt
+	case err != nil:
+		return "The image tasks run in could not be checked"
+	case !held:
+		return "The image tasks run in is not downloaded yet: the running daemon fetches it, which takes a few minutes"
+	}
+	return ""
 }
 
 func (d *Daemon) reportSampling() {

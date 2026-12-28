@@ -9,7 +9,10 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 )
 
-var errNoRunStates = errors.New("this bench has nowhere to keep the run's state")
+var (
+	errNoRunStates      = errors.New("this bench has nowhere to keep the run's state")
+	errSharedRootsBoxed = errors.New("the chat's session is in the bench-wide state folders, which no container is given")
+)
 
 // openStateRoots answers the environment with the run's own state roots, which
 // the runner gets in place of the bench-wide ones. A chat an earlier version of
@@ -24,6 +27,9 @@ func (t *taskRun) openStateRoots(ctx context.Context, environment Environment) (
 	shared, err := t.keepsSharedRoots()
 	if err != nil {
 		return environment, err
+	}
+	if shared && t.boxed {
+		return environment, errSharedRootsBoxed
 	}
 	if shared {
 		s.say("task %s: the chat was started by an earlier version of the daemon, so it keeps the bench-wide state folders", t.assigned.TaskID)
@@ -170,7 +176,7 @@ func (s *Supervisor) settleRunState(ctx context.Context, taskID string) {
 		s.say("could not read the chats the bench keeps: %v", err)
 		return
 	}
-	if slices.ContainsFunc(chats, func(chat LedgerEntry) bool { return chat.TaskID == taskID }) {
+	if slices.ContainsFunc(chats, func(chat LedgerEntry) bool { return chat.TaskID == taskID && !chat.endedInDash() }) {
 		return
 	}
 	state, held, err := s.States.State(taskID)

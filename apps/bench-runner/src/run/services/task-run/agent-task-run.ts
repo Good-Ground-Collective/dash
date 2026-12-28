@@ -230,18 +230,18 @@ export class AgentTaskRun implements TaskRun {
   ): Promise<SessionEnd> {
     try {
       await this.assertCanStart(start);
+      await this.props.gitAuthor.apply(start.boxed?.gitAuthor ?? {});
       if (abort.reason !== null) {
         return { kind: 'aborted', reason: abort.reason };
       }
 
       const run = { start, abort, facts };
-      const { chat } = this;
-      if (chat !== null) {
+      if (this.chat !== null) {
         const options = this.runOptions.chat(run);
         this.restriction.assertApplied(start, options);
-        const query = this.props.query({ prompt: chat.prompt(), options });
+        const query = this.props.query({ prompt: this.chat.prompt(), options });
         this.restriction.confirm(start, options);
-        return await chat.drive({
+        return await this.chat.drive({
           query,
           observe: (message) => this.sessionObserver.observe(message, run),
           abort,

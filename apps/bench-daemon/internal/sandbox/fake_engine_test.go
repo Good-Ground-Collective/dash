@@ -106,6 +106,7 @@ type fakeEngine struct {
 	warnings  []string
 	createErr error
 	removeErr error
+	volumeErr error
 	conflicts int
 	unlabel   bool
 
@@ -411,7 +412,7 @@ func (e *fakeEngine) NetworkSubnets(context.Context, string) ([]docker.Subnet, e
 
 func (e *fakeEngine) CreateVolume(_ context.Context, spec docker.VolumeSpec) error {
 	e.log.add("create volume %s", spec.Name)
-	return nil
+	return e.volumeErr
 }
 
 func (e *fakeEngine) AttachContainer(_ context.Context, id string) (docker.Stream, error) {

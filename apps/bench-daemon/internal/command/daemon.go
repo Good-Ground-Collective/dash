@@ -202,6 +202,12 @@ type Daemon struct {
 	// bench.info comes from Host.Tasks, which is set separately.
 	Toolchain *toolchain.Checker
 
+	// BaseImage says whether the engine holds the image boxed tasks run in, for
+	// status to explain a bench that still waits for it. Nil leaves it unsaid.
+	BaseImage interface {
+		HoldsBase(ctx context.Context) (bool, error)
+	}
+
 	restart  func()
 	taskBusy *tasks.Busy
 

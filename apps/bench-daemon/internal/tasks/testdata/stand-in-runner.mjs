@@ -42,6 +42,11 @@ async function work() {
   writeFileSync(`${env.AGENTIC_STATE_DIR}/token-read`, first);
   await until(() => (digest(tokenFile) === first ? undefined : true));
 
+  const probes = JSON.parse(
+    readFileSync(`${env.AGENTIC_STATE_DIR}/probes.json`, 'utf8'),
+  );
+  const reached = probes.filter((path) => existsSync(path));
+
   writeFileSync('/workspace/made.txt', 'made in the box');
   writeFileSync(`/opt/dash/pnpm-store/${env.DASH_TASK_ID}`, 'stored');
 
@@ -54,6 +59,8 @@ async function work() {
     uid: process.getuid(),
     answer,
     names: Object.keys(env).sort(),
+    probed: probes.length,
+    reached,
   };
   say({ type: 'result', outcome: 'done', answer: JSON.stringify(seen) });
   process.exit(0);

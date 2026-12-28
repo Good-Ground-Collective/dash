@@ -25,8 +25,8 @@ type RunnerSpec struct {
 }
 
 // mounts are all that the runner's container has of this machine, and the
-// shared package store.
-func (r RunnerSpec) mounts() []docker.Mount {
+// package store its repository's tasks share, when store names one.
+func (r RunnerSpec) mounts(store string) []docker.Mount {
 	bind := func(source, target string, readOnly bool) docker.Mount {
 		return docker.Mount{Type: docker.BindMount, Source: source, Target: target, ReadOnly: readOnly}
 	}
@@ -36,7 +36,9 @@ func (r RunnerSpec) mounts() []docker.Mount {
 		bind(r.Hooks, HooksMount, false),
 		bind(r.Token, TokenMount, true),
 		bind(filepath.Dir(r.Script), RunnerMount, true),
-		{Type: docker.VolumeMount, Source: StoreVolume, Target: StoreMount},
+	}
+	if store != "" {
+		mounts = append(mounts, docker.Mount{Type: docker.VolumeMount, Source: store, Target: StoreMount})
 	}
 	if r.Mission != "" {
 		mounts = append(mounts, bind(r.Mission, MissionMount, true))
@@ -70,7 +72,7 @@ func (s *Stack) CreateRunner(ctx context.Context, runner RunnerSpec) (*Runner, e
 		User:       fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		WorkingDir: TaskMount,
 		OpenStdin:  true,
-		Mounts:     runner.mounts(),
+		Mounts:     runner.mounts(s.store),
 		Unlogged:   true,
 		Namespace:  s.namespace,
 	}
@@ -85,11 +87,13 @@ func (s *Stack) CreateRunner(ctx context.Context, runner RunnerSpec) (*Runner, e
 }
 
 // prepareRunner makes what the runner's container needs before it can be
-// created: the shared store, and the namespace with the block unless the task
+// created: the package store, and the namespace with the block unless the task
 // may reach the local network.
 func (s *Stack) prepareRunner(ctx context.Context) error {
-	if err := s.ensureStore(ctx); err != nil {
-		return fmt.Errorf("make the shared package store: %w", err)
+	if s.store != "" {
+		if err := s.ensureStore(ctx); err != nil {
+			return fmt.Errorf("make the package store: %w", err)
+		}
 	}
 	if !s.isolated {
 		return nil
@@ -99,7 +103,7 @@ func (s *Stack) prepareRunner(ctx context.Context) error {
 	return err
 }
 
-// ensureStore makes the shared package store. A new volume takes the mode of
+// ensureStore makes the package store of the task's repository. A new volume takes the mode of
 // the image's folder where it is first mounted, so a container of the base
 // image, which any user can write to there, mounts it before the task's image
 // does.
@@ -108,7 +112,9 @@ func (s *Stack) ensureStore(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	volume := docker.VolumeSpec{Name: StoreVolume, Labels: map[string]string{LabelBenchDaemon: benchDaemonValue}}
+	volume := docker.VolumeSpec{Name: s.store, Labels: map[string]string{
+		LabelBenchDaemon: benchDaemonValue, LabelRepository: s.repository,
+	}}
 	if err := s.builder.Engine.CreateVolume(ctx, volume); err != nil {
 		return err
 	}
@@ -116,7 +122,7 @@ func (s *Stack) ensureStore(ctx context.Context) (err error) {
 		Name:    storeContainerName(s.taskID),
 		Image:   base.ID,
 		Network: noNetwork,
-		Mounts:  []docker.Mount{{Type: docker.VolumeMount, Source: StoreVolume, Target: StoreMount}},
+		Mounts:  []docker.Mount{{Type: docker.VolumeMount, Source: s.store, Target: StoreMount}},
 	})
 	if id != "" {
 		defer func() { err = errors.Join(err, s.discard(context.WithoutCancel(ctx), []string{id})) }()
