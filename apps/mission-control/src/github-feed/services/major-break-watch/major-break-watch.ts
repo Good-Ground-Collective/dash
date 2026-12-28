@@ -36,7 +36,7 @@ const ruleMajorBreakWatchPropsSchema = z.object({
     z.custom<Pick<WatchedChecksRepository, 'rulesFor' | 'overridesFor'>>(),
   attention: z.custom<MajorBreakAttention>(),
   decisions: z
-    .custom<Pick<MajorBreakDecisionRepository, 'record'>>()
+    .custom<Pick<MajorBreakDecisionRepository, 'record' | 'pruneExpired'>>()
     .describe(
       'Keeps what was decided about each failing default-branch workflow, for the page that explains Needs you.',
     ),
@@ -60,7 +60,10 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
     'rulesFor' | 'overridesFor'
   >;
   private readonly attention: MajorBreakAttention;
-  private readonly decisions: Pick<MajorBreakDecisionRepository, 'record'>;
+  private readonly decisions: Pick<
+    MajorBreakDecisionRepository,
+    'record' | 'pruneExpired'
+  >;
 
   constructor(props: z.input<typeof ruleMajorBreakWatchPropsSchema>) {
     const parsed = ruleMajorBreakWatchPropsSchema.parse(props);
@@ -124,6 +127,10 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         readable: isReadable,
         idleBefore,
       }),
+      decidedAt: now,
+    });
+    await this.decisions.pruneExpired({
+      userId: read.userId,
       decidedAt: now,
     });
   }

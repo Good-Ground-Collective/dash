@@ -46,7 +46,12 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
         decidedAt: props.decidedAt,
       });
     }
+  }
 
+  async pruneExpired(props: {
+    userId: string;
+    decidedAt: Date;
+  }): Promise<void> {
     const cutoff =
       props.decidedAt.getTime() - majorBreakDecisionRetentionMilliseconds;
     for (const [key, decision] of this.kept) {

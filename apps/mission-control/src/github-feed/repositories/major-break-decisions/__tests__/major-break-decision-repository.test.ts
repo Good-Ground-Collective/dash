@@ -31,6 +31,7 @@ describe('MajorBreakDecisionRepository as the in-memory fake keeps decisions', (
     const later = new Date(now.getTime() + 8 * day);
 
     await decisions.record({ ...user, decisions: [], decidedAt: later });
+    await decisions.pruneExpired({ userId: user.userId, decidedAt: later });
 
     expect(
       await decisions.since({
