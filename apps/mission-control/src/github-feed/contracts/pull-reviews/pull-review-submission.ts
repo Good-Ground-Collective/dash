@@ -20,6 +20,7 @@ export const pullReviewSubmissionStatuses = [
 
 export const beginPullReviewSubmissionPropsSchema = z
   .object({
+    workspaceId: z.uuid().describe('The workspace the review is posted from.'),
     userId: z.uuid(),
     idempotencyKey: z.uuid(),
     pullRequestId: z
@@ -46,6 +47,7 @@ export const beginPullReviewSubmissionPropsSchema = z
 
 export const finishPullReviewSubmissionPropsSchema = z
   .object({
+    workspaceId: z.uuid(),
     userId: z.uuid(),
     id: z.uuid(),
     finishedAt: z.date(),
@@ -64,7 +66,7 @@ export const finishPullReviewSubmissionPropsSchema = z
   .strict();
 
 export const findPullReviewSubmissionPropsSchema = z
-  .object({ userId: z.uuid(), id: z.uuid() })
+  .object({ workspaceId: z.uuid(), userId: z.uuid(), id: z.uuid() })
   .strict();
 
 export const findPullReviewSubmissionByKeyPropsSchema = z

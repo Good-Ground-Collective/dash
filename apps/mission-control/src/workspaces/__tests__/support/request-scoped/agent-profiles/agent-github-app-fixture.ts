@@ -3,7 +3,6 @@ import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/req
 
 export const agentGithubAppFixture: RequestScopedFixture = {
   ownedBy: 'agentProfile',
-  column: 'agent_profile_id',
   seed: (executor, rows) =>
     executor.insert(agentGithubAppTable).values({
       agentProfileId: rows.agentProfile,

@@ -145,6 +145,7 @@ describe.skipIf(databaseUrl === null)(
         new Date(now.getTime() - 8 * day),
       );
       await decisions.record({
+        workspaceId: foundingWorkspaceId,
         userId: graceId,
         connectionId: guestId,
         decisions: [raised],
@@ -260,7 +261,7 @@ describe.skipIf(databaseUrl === null)(
     it('goes with the connection', async () => {
       const decisions = MajorBreakDecisionFixtures.current(store);
       await decisions.record({
-        userId: adaId,
+        ...asAda,
         connectionId: guestId,
         decisions: [raised],
         decidedAt: now,
@@ -280,7 +281,7 @@ describe.skipIf(databaseUrl === null)(
 
       await expect(
         decisions.record({
-          userId: adaId,
+          ...asAda,
           connectionId: ownedId,
           decisions: [{ ...raised, outcome: 'not_raised' }],
           decidedAt: now,
@@ -298,20 +299,19 @@ describe.skipIf(databaseUrl === null)(
       const colleagues = await database.addGracesConnection();
       const elsewhere = await database.addGracesConnection({ elsewhere: true });
       const decisions = MajorBreakDecisionFixtures.current(store);
+      const other = { userId: adaId, workspaceId: graceWorkspaceId };
       await decisions.record({
-        userId: adaId,
+        ...other,
         connectionId: elsewhere,
         decisions: [raised],
         decidedAt: new Date(now.getTime() - 2 * day),
       });
       await decisions.record({
-        userId: adaId,
+        ...asAda,
         connectionId: colleagues,
         decisions: [turnedAway],
         decidedAt: new Date(now.getTime() - day),
       });
-      const other = { userId: adaId, workspaceId: graceWorkspaceId };
-
       expect(
         await decisions.since({ ...asAda, since: new Date(0) }),
       ).toMatchObject([{ connectionId: colleagues, workflow: 'lint' }]);

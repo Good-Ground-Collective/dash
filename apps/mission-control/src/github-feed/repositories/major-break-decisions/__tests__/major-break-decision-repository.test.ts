@@ -6,7 +6,11 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const now = new Date('2026-12-04T12:00:00.000Z');
 const day = 86_400_000;
-const user = { userId: 'user-a', connectionId: 'connection-1' };
+const user = {
+  workspaceId: foundingWorkspaceId,
+  userId: 'user-a',
+  connectionId: 'connection-1',
+};
 
 const raised: MajorBreakDecision = {
   repository: 'acme/widgets',
@@ -27,6 +31,7 @@ describe('MajorBreakDecisionRepository as the in-memory fake keeps decisions', (
     const later = new Date(now.getTime() + 8 * day);
 
     await decisions.record({ ...user, decisions: [], decidedAt: later });
+    await decisions.pruneExpired({ userId: user.userId, decidedAt: later });
 
     expect(
       await decisions.since({

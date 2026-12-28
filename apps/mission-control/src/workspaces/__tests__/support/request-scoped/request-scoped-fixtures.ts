@@ -9,6 +9,13 @@ import { projectsTokenFixture } from '#src/workspaces/__tests__/support/request-
 import { rateLimitPauseFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/rate-limit-pause-fixture.ts';
 import { connectionRepositoryFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/connection-repository-fixture.ts';
 import { jiraSiteWebhookFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-site-webhook-fixture.ts';
+import { artifactFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-fixture.ts';
+import { artifactVersionFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-version-fixture.ts';
+import { artifactCommentFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-comment-fixture.ts';
+import { artifactQuestionFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-question-fixture.ts';
+import { artifactRenderFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-render-fixture.ts';
+import { artifactObjectFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-object-fixture.ts';
+import { githubFeedFixtures } from '#src/workspaces/__tests__/support/request-scoped/github-feed/github-feed-fixtures.ts';
 import { agentProfileFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-profile-fixture.ts';
 import { agentProfileBenchFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-profile-bench-fixture.ts';
 import { agentGithubAppFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-github-app-fixture.ts';
@@ -37,6 +44,13 @@ export const requestScopedFixtures = {
   connection_rate_limit_pause: rateLimitPauseFixture,
   connection_repository: connectionRepositoryFixture,
   jira_site_webhook: jiraSiteWebhookFixture,
+  artifact: artifactFixture,
+  artifact_version: artifactVersionFixture,
+  artifact_comment: artifactCommentFixture,
+  artifact_question: artifactQuestionFixture,
+  artifact_render: artifactRenderFixture,
+  artifact_object: artifactObjectFixture,
+  ...githubFeedFixtures,
   agent_profile: agentProfileFixture,
   agent_profile_bench: agentProfileBenchFixture,
   agent_github_app: agentGithubAppFixture,

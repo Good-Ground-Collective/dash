@@ -3,7 +3,6 @@ import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/req
 
 export const benchMetricRollupFixture: RequestScopedFixture = {
   ownedBy: 'bench',
-  column: 'service_profile_id',
   seed: (executor, rows) =>
     executor.insert(benchMetricRollupTable).values({
       serviceProfileId: rows.bench,

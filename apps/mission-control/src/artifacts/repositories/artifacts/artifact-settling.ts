@@ -15,7 +15,7 @@ export class ArtifactSettling {
     versionId: string;
     set: Pick<typeof artifactVersionTable.$inferInsert, 'status' | 'problems'>;
   }): Promise<SettleVersionResult> {
-    return props.database.orm.transaction(async (transaction) => {
+    return props.database.system.transaction(async (transaction) => {
       const [updated] = await transaction
         .update(artifactVersionTable)
         .set(props.set)

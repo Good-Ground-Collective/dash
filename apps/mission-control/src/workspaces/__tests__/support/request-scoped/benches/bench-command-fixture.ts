@@ -3,7 +3,6 @@ import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/req
 
 export const benchCommandFixture: RequestScopedFixture = {
   ownedBy: 'bench',
-  column: 'service_profile_id',
   seed: (executor, rows) =>
     executor.insert(benchCommandTable).values({
       serviceProfileId: rows.bench,

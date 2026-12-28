@@ -3,7 +3,6 @@ import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/req
 
 export const mentionVerdictFixture: RequestScopedFixture = {
   ownedBy: 'mention',
-  column: 'mention_id',
   seed: (executor, rows) =>
     executor.insert(mentionVerdictTable).values({
       mentionId: rows.mention,

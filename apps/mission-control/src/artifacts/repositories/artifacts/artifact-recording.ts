@@ -31,16 +31,19 @@ export class ArtifactRecording {
     input: ArtifactVersionInput;
   }): Promise<RecordVersionResult> {
     try {
-      return await props.database.orm.transaction(async (transaction) => {
-        const { result, created } = await ArtifactRecording.within(
-          transaction,
-          props.input,
-        );
-        if (created && result.outcome !== 'recorded') {
-          throw new RolledBack(result);
-        }
-        return result;
-      });
+      return await props.database.inWorkspace(
+        props.input.workspaceId,
+        async (tx) => {
+          const { result, created } = await ArtifactRecording.within(
+            tx,
+            props.input,
+          );
+          if (created && result.outcome !== 'recorded') {
+            throw new RolledBack(result);
+          }
+          return result;
+        },
+      );
     } catch (error) {
       if (error instanceof RolledBack) {
         return error.result;

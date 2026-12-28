@@ -21,6 +21,7 @@ export type ArtifactRenderPlan =
 export interface ArtifactRenderPlanning {
   /** Queues what a renderer must check for a version and makes what needs no browser. The variants of every kind but images are queued at each width the version declares, and the image variants get their thumbnails now. Planning the same version again changes nothing. */
   plan(props: {
+    workspaceId: string;
     principalId: string;
     version: ArtifactVersionRecord;
   }): Promise<ArtifactRenderPlan>;
@@ -57,6 +58,7 @@ export class StoredArtifactRenderPlanning implements ArtifactRenderPlanning {
   }
 
   async plan(props: {
+    workspaceId: string;
     principalId: string;
     version: ArtifactVersionRecord;
   }): Promise<ArtifactRenderPlan> {
@@ -72,6 +74,7 @@ export class StoredArtifactRenderPlanning implements ArtifactRenderPlanning {
         if (version.kind === 'image') {
           problems.push(
             ...(await this.thumbnail({
+              workspaceId: props.workspaceId,
               principalId: props.principalId,
               storage,
               version,
@@ -81,6 +84,7 @@ export class StoredArtifactRenderPlanning implements ArtifactRenderPlanning {
           );
         } else {
           await this.renders.queue({
+            workspaceId: props.workspaceId,
             versionId: version.id,
             variantKey: variant.key,
             width,
@@ -102,6 +106,7 @@ export class StoredArtifactRenderPlanning implements ArtifactRenderPlanning {
   }
 
   private async thumbnail(props: {
+    workspaceId: string;
     principalId: string;
     storage: { store: ObjectStore; thumbnails: ThumbnailStore };
     version: ArtifactVersionRecord;
@@ -134,6 +139,7 @@ export class StoredArtifactRenderPlanning implements ArtifactRenderPlanning {
     }
 
     await this.renders.recordRendered({
+      workspaceId: props.workspaceId,
       versionId: props.version.id,
       variantKey: variant.key,
       width,

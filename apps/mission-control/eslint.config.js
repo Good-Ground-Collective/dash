@@ -44,6 +44,23 @@ const systemDatabaseSyntax = [
  * - `projects-token-repository.ts`: opening a token for a tracker read names only the connection.
  * - `jira-site-repository.ts`: opening a site's token names only its connection.
  * - `github-guest-repository.ts`: pull request reads and reviews name only the guest connection.
+ * - `artifacts.ts`: the render sweep reads and settles verdicts across workspaces by version,
+ *   artifact or question id, and a question may name another workspace's artifact.
+ * - `artifact-settling.ts`: a version is settled by the render sweep, which serves every workspace.
+ * - `artifact-renders.ts`: one renderer claims and ends the renders of every workspace.
+ * - `artifact-origin-versions.ts`: the artifact origin serves a version by its unguessable id,
+ *   whichever workspace published it.
+ * - `github-record-reader.ts`: the sweeps choose which connections to read across every
+ *   workspace.
+ * - `sync-request-repository.ts`: GitHub reports a change before any workspace is known, and the
+ *   sweeps and follow-up reads look for it by connection.
+ * - `major-break-decision-repository.ts`: retention prunes a person's decisions in every
+ *   workspace.
+ * - `pull-review-submission-repository.ts`: a person uses an idempotency key once across all
+ *   their workspaces.
+ * - `review-snooze-repository.ts`: a snooze belongs to a person, not to any one workspace.
+ * - `watched-checks-repository.ts`: what a person watches belongs to them, not to any one
+ *   workspace.
  * - `claude-token-repository.ts`: a Claude token belongs to a person, not to any one workspace.
  * - `bench-metric-sample-repository.ts`: retention prunes the samples of every bench.
  * - `bench-metric-rollup-repository.ts`: the rollup job and retention run across every bench.
@@ -72,6 +89,16 @@ export const systemDatabaseCallers = [
   'src/connections/repositories/projects-tokens/projects-token-repository.ts',
   'src/connections/repositories/jira-sites/jira-site-repository.ts',
   'src/connections/repositories/github-guests/github-guest-repository.ts',
+  'src/artifacts/repositories/artifacts/artifacts.ts',
+  'src/artifacts/repositories/artifacts/artifact-settling.ts',
+  'src/artifacts/repositories/artifact-renders/artifact-renders.ts',
+  'src/artifacts/repositories/artifact-origin-versions/artifact-origin-versions.ts',
+  'src/github-feed/repositories/github-records/github-record-reader.ts',
+  'src/github-feed/repositories/sync-requests/sync-request-repository.ts',
+  'src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts',
+  'src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts',
+  'src/github-feed/repositories/review-snoozes/review-snooze-repository.ts',
+  'src/github-feed/repositories/watched-checks/watched-checks-repository.ts',
   'src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts',
   'src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts',
   'src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts',

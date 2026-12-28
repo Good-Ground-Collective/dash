@@ -7,6 +7,7 @@ import {
   type ArtifactWorld,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const {
   ARTIFACT_ID: artifactId,
@@ -17,6 +18,8 @@ const {
 
 const first = artifactPrincipals.first;
 const second = artifactPrincipals.second;
+
+const asFirst = { workspaceId: foundingWorkspaceId, principalId: first };
 
 /** Which verdicts wait for an agent's inbox, and marking them delivered. */
 export class ArtifactStatusDeliveryCases {
@@ -49,11 +52,13 @@ export class ArtifactStatusDeliveryCases {
       );
       await artifacts.markAccepted({ versionId: envelope(501) });
       await artifacts.markStatusesDelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         versionIds: [versionIds[0] ?? ''],
       });
 
       const keys = await artifacts.undeliveredStatusKeys({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
       });
 
@@ -78,7 +83,7 @@ export class ArtifactStatusDeliveryCases {
       await artifacts.markRejected({ versionId: envelope(2), problems });
 
       const waiting = await artifacts.undeliveredStatuses({
-        principalId: first,
+        ...asFirst,
         limit: 10,
       });
 
@@ -116,10 +121,12 @@ export class ArtifactStatusDeliveryCases {
       }
 
       const limited = await artifacts.undeliveredStatuses({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         limit: 1,
       });
       const seconds = await artifacts.undeliveredStatuses({
+        workspaceId: foundingWorkspaceId,
         principalId: second,
         limit: 10,
       });
@@ -136,10 +143,12 @@ export class ArtifactStatusDeliveryCases {
       await artifacts.markAccepted({ versionId: envelope(1) });
 
       const marked = await artifacts.markStatusesDelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         versionIds: [envelope(1)],
       });
       const again = await artifacts.markStatusesDelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         versionIds: [envelope(1)],
       });
@@ -147,7 +156,11 @@ export class ArtifactStatusDeliveryCases {
       expect(marked).toEqual([envelope(1)]);
       expect(again).toEqual([]);
       expect(
-        await artifacts.undeliveredStatuses({ principalId: first, limit: 10 }),
+        await artifacts.undeliveredStatuses({
+          workspaceId: foundingWorkspaceId,
+          principalId: first,
+          limit: 10,
+        }),
       ).toEqual([]);
     });
 
@@ -163,13 +176,18 @@ export class ArtifactStatusDeliveryCases {
       await artifacts.markAccepted({ versionId: envelope(2) });
 
       const marked = await artifacts.markStatusesDelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         versionIds: [envelope(1), envelope(2), envelope(9)],
       });
 
       expect(marked).toEqual([]);
       expect(
-        await artifacts.undeliveredStatuses({ principalId: second, limit: 10 }),
+        await artifacts.undeliveredStatuses({
+          workspaceId: foundingWorkspaceId,
+          principalId: second,
+          limit: 10,
+        }),
       ).toHaveLength(1);
     });
   }

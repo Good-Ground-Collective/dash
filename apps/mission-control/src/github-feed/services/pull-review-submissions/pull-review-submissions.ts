@@ -128,6 +128,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     this.throttle.attempt({ userId: input.userId });
 
     const { row, replayed } = await this.submissions.begin({
+      workspaceId: input.workspaceId,
       userId: input.userId,
       idempotencyKey: input.idempotencyKey,
       pullRequestId: input.id,
@@ -161,12 +162,13 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
         error instanceof Error
           ? error
           : new Error('A review post failed', { cause: error });
-      throw await this.fail(target, row, failure);
+      throw await this.fail(input.workspaceId, target, row, failure);
     }
 
     const finishedAt = this.now();
     await this.afterAnswer.bestEffort('finish the review record', async () =>
       this.submissions.finish({
+        workspaceId: input.workspaceId,
         userId: input.userId,
         id: row.id,
         finishedAt,
@@ -223,6 +225,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
   }
 
   private async fail(
+    workspaceId: string,
     target: ReviewTarget,
     row: PullReviewSubmissionRow,
     error: Error,
@@ -232,6 +235,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       'finish the failed review record',
       async () =>
         this.submissions.finish({
+          workspaceId,
           userId: row.userId,
           id: row.id,
           finishedAt: this.now(),

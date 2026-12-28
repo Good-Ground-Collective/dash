@@ -4,7 +4,6 @@ import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/req
 
 export const claudeTokenLoanFixture: RequestScopedFixture = {
   ownedBy: 'agentProfile',
-  column: 'agent_profile_id',
   seed: async (executor, rows) => {
     const claudeTokenId = crypto.randomUUID();
     await executor.insert(claudeTokenTable).values({

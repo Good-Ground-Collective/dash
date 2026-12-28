@@ -57,7 +57,7 @@ export class StoredArtifactUploads implements ArtifactUploads {
     body: Buffer;
   }): Promise<ArtifactUploadResult> {
     AgentReporterGuard.check(props);
-    const { principalId } = props.caller;
+    const { principalId, workspaceId } = props.caller;
     const { sha256, body } = props;
 
     if (body.byteLength > artifactContentMaxBytes) {
@@ -83,10 +83,11 @@ export class StoredArtifactUploads implements ArtifactUploads {
       };
     }
 
-    if (await this.objects.has({ principalId, sha256 })) {
+    if (await this.objects.has({ workspaceId, principalId, sha256 })) {
       return { outcome: 'duplicate', sha256, bytes: body.byteLength };
     }
     await this.keep({
+      workspaceId,
       principalId,
       sha256,
       mediaType: mediaType.data,
@@ -102,12 +103,14 @@ export class StoredArtifactUploads implements ArtifactUploads {
   }): Promise<boolean> {
     AgentReporterGuard.check(props);
     return this.objects.has({
+      workspaceId: props.caller.workspaceId,
       principalId: props.caller.principalId,
       sha256: props.sha256,
     });
   }
 
   private async keep(props: {
+    workspaceId: string;
     principalId: string;
     sha256: string;
     mediaType: ArtifactMediaType;
@@ -119,6 +122,7 @@ export class StoredArtifactUploads implements ArtifactUploads {
       props.mediaType,
     );
     await this.objects.record({
+      workspaceId: props.workspaceId,
       principalId: props.principalId,
       sha256: props.sha256,
       bytes: props.body.byteLength,

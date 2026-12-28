@@ -18,6 +18,7 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { DrizzleTicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -30,6 +31,9 @@ const linear = {
   prefix: 'LIN-',
   urlTemplate: 'https://linear.example.com/issue/LIN-<num>',
 };
+
+const owned = { workspaceId: foundingWorkspaceId, connectionId: ownedId };
+const guest = { workspaceId: foundingWorkspaceId, connectionId: guestId };
 
 class Repositories {
   static current(): DrizzleTicketLinkRuleRepository {
@@ -67,11 +71,22 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('DrizzleTicketLinkRuleRepository', () => {
   it('lists a connection’s rules oldest first and no other connection’s', async () => {
     const rules = Repositories.current();
-    await rules.add({ connectionId: ownedId, ...linear });
-    await rules.add({ connectionId: ownedId, ...jira });
-    await rules.add({ connectionId: guestId, ...jira });
+    await rules.add({
+      ...owned,
+      ...linear,
+    });
+    await rules.add({
+      ...owned,
+      ...jira,
+    });
+    await rules.add({
+      ...guest,
+      ...jira,
+    });
 
-    const listed = await rules.listFor({ connectionId: ownedId });
+    const listed = await rules.listFor({
+      ...owned,
+    });
 
     expect(listed.map(({ prefix }) => prefix)).toEqual(['LIN-', 'ABC-']);
     expect(listed[0]).toEqual({ id: expect.any(String), ...linear });
@@ -79,47 +94,85 @@ describe.skipIf(databaseUrl === null)('DrizzleTicketLinkRuleRepository', () => {
 
   it('refuses a second rule for a prefix the connection has in any letter case, but not another connection’s', async () => {
     const rules = Repositories.current();
-    await rules.add({ connectionId: ownedId, ...jira });
+    await rules.add({
+      ...owned,
+      ...jira,
+    });
 
     const again = await rules.add({
-      connectionId: ownedId,
+      ...owned,
       prefix: 'ABC-',
       urlTemplate: 'https://other.example.com/<num>',
     });
     const lowercased = await rules.add({
-      connectionId: ownedId,
+      ...owned,
       prefix: 'abc-',
       urlTemplate: 'https://other.example.com/<num>',
     });
-    const elsewhere = await rules.add({ connectionId: guestId, ...jira });
+    const elsewhere = await rules.add({
+      ...guest,
+      ...jira,
+    });
 
     expect(again).toBeNull();
     expect(lowercased).toBeNull();
     expect(elsewhere).not.toBeNull();
-    expect(await rules.listFor({ connectionId: ownedId })).toHaveLength(1);
-  });
-
-  it('removes a rule only from the connection it belongs to', async () => {
-    const rules = Repositories.current();
-    const added = await rules.add({ connectionId: ownedId, ...jira });
-    const ruleId = added?.id ?? '';
-
-    const fromOther = await rules.remove({ connectionId: guestId, ruleId });
-    const fromOwner = await rules.remove({ connectionId: ownedId, ruleId });
-    const again = await rules.remove({ connectionId: ownedId, ruleId });
-
-    expect([fromOther, fromOwner, again]).toEqual([false, true, false]);
-    expect(await rules.listFor({ connectionId: ownedId })).toEqual([]);
-  });
-
-  it('drops the rules with their connection', async () => {
-    const rules = Repositories.current();
-    await rules.add({ connectionId: guestId, ...jira });
-
-    await GithubRecordsDatabase.required(store)
-      .database.orm.delete(connectionTable)
-      .where(eq(connectionTable.id, guestId));
-
-    expect(await rules.listFor({ connectionId: guestId })).toEqual([]);
+    expect(
+      await rules.listFor({
+        ...owned,
+      }),
+    ).toHaveLength(1);
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleTicketLinkRuleRepository removing',
+  () => {
+    it('removes a rule only from the connection it belongs to', async () => {
+      const rules = Repositories.current();
+      const added = await rules.add({
+        ...owned,
+        ...jira,
+      });
+      const ruleId = added?.id ?? '';
+
+      const fromOther = await rules.remove({
+        ...guest,
+        ruleId,
+      });
+      const fromOwner = await rules.remove({
+        ...owned,
+        ruleId,
+      });
+      const again = await rules.remove({
+        ...owned,
+        ruleId,
+      });
+
+      expect([fromOther, fromOwner, again]).toEqual([false, true, false]);
+      expect(
+        await rules.listFor({
+          ...owned,
+        }),
+      ).toEqual([]);
+    });
+
+    it('drops the rules with their connection', async () => {
+      const rules = Repositories.current();
+      await rules.add({
+        ...guest,
+        ...jira,
+      });
+
+      await GithubRecordsDatabase.required(store)
+        .database.orm.delete(connectionTable)
+        .where(eq(connectionTable.id, guestId));
+
+      expect(
+        await rules.listFor({
+          ...guest,
+        }),
+      ).toEqual([]);
+    });
+  },
+);
