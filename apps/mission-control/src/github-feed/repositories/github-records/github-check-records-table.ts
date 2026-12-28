@@ -40,7 +40,8 @@ export const githubCheckRollupTable = pgTable(
  * One check of a head commit, by name: every check on a repository's default branch head,
  * and the failing ones on the head of a pull request of the viewer's. `failing_since`
  * is when the check started failing, and survives reads that find it still failing.
- * `job_id` and `workflow_run_id` name the Actions job and run behind a check run, and are null for anything else.
+ * `job_id` and `workflow_run_id` name the Actions job and run behind a check run, and are null for
+ * anything else.
  */
 export const githubCheckTable = pgTable(
   'github_check',
