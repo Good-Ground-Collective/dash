@@ -41,6 +41,9 @@ type Workspaces interface {
 	// chats, which are kept and marked resumable; one that was running is dated
 	// now. A folder it could not clean up is an error, and stays remembered.
 	ReleaseAll(ctx context.Context, now time.Time) error
+	// SeeClones notes the clones the bench's open missions are in, so that
+	// Prepare can still find them once those missions have ended.
+	SeeClones(ctx context.Context) error
 }
 
 // TempWorkspaces gives each task an empty folder under Root and removes it on
@@ -99,6 +102,9 @@ func (w *TempWorkspaces) Shelve(ctx context.Context, taskID string) error {
 // Started does nothing: the folders are not remembered across runs of the
 // daemon, so there is nothing for a later run to stop.
 func (w *TempWorkspaces) Started(context.Context, string, RunnerProcess) error { return nil }
+
+// SeeClones does nothing: a TempWorkspaces clones nothing.
+func (w *TempWorkspaces) SeeClones(context.Context) error { return nil }
 
 // Remember records the chat's session while this TempWorkspaces lives.
 func (w *TempWorkspaces) Remember(_ context.Context, taskID string, session Session) error {

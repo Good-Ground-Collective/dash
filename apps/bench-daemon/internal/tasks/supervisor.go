@@ -215,6 +215,7 @@ func (s *Supervisor) slots() *Busy {
 func (s *Supervisor) Run(ctx context.Context) {
 	var tasks sync.WaitGroup
 	defer tasks.Wait()
+	tasks.Go(func() { s.keepSeeingClones(ctx) })
 
 	var state askState
 	for {

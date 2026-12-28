@@ -734,6 +734,21 @@ release.
 - **What `status` shows.** The version and the last check, kept in
   `update-check.json` beside the metrics backlog.
 
+## Where a task's clone comes from
+
+A task with a repository works in a worktree of a clone the machine already has,
+one whose `origin` is that repository on GitHub. The bench looks first at the
+folders of the missions open now. While it runs it also notes those clones, at
+start and then every minute, so it still finds one after its mission has ended.
+It keeps the 50 seen last in `tasks/clones.json` in the daemon's state folder,
+beside the task ledger, and uses the most recently seen one that still fits. A
+remembered clone that was moved or deleted, or whose `origin` now names another
+repository, is passed over, and with no other the task fails with `no_clone`.
+
+Only the mission records of your own sessions add a clone. A task's run keeps
+records of its own, which are not read, and nothing inside the task folders is
+remembered.
+
 ## Running an agent's task
 
 A run is given the credentials Dash hands out for it, in place of the Claude
