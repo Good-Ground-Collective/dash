@@ -38,7 +38,7 @@ export class DrizzleObjectiveSyncStateReader implements ObjectiveSyncStateReader
   async stateOf(props: {
     connectionId: string;
   }): Promise<ObjectiveSyncState | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         provider: connectionTable.provider,
         workspaceId: connectionTable.workspaceId,

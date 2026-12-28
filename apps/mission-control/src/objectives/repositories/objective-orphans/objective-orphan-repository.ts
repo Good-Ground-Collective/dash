@@ -63,11 +63,11 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
   async recordMissingNodes(): Promise<OrphanedOverlay[]> {
     const overlay = objectiveOverlayTable;
     const heldNowhereInWorkspace = OrphanConditions.heldNowhereInWorkspace({
-      database: this.database,
+      executor: this.database.system,
       row: overlay,
     });
 
-    const missing = await this.database.orm
+    const missing = await this.database.system
       .select({
         workspaceId: overlay.workspaceId,
         nodeId: overlay.nodeId,
@@ -91,7 +91,7 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
       return [];
     }
 
-    return this.database.orm
+    return this.database.system
       .insert(objectiveOverlayOrphanTable)
       .values(missing)
       .onConflictDoNothing()
@@ -105,7 +105,7 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
   async removeUnkept(props: {
     orphanedBefore: Date;
   }): Promise<{ workspaceId: string; nodeId: string }[]> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const removed = await transaction
         .delete(objectiveOverlayOrphanTable)
         .where(
@@ -113,11 +113,11 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
             isNull(objectiveOverlayOrphanTable.keptAt),
             lt(objectiveOverlayOrphanTable.orphanedAt, props.orphanedBefore),
             ...OrphanConditions.heldNowhereInWorkspace({
-              database: this.database,
+              executor: transaction,
               row: objectiveOverlayOrphanTable,
             }),
             OrphanConditions.everyConnectionRead({
-              database: this.database,
+              executor: transaction,
               workspaceId: objectiveOverlayOrphanTable.workspaceId,
             }),
           ),
@@ -138,29 +138,31 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
 
   async listFor(props: { workspaceId: string }): Promise<OrphanedObjective[]> {
     const orphan = objectiveOverlayOrphanTable;
-    const rows = await this.database.orm
-      .select({
-        nodeId: orphan.nodeId,
-        kind: orphan.kind,
-        title: orphan.title,
-        url: orphan.url,
-        orphanedAt: orphan.orphanedAt,
-        keptAt: orphan.keptAt,
-        parked: objectiveOverlayTable.parked,
-        manualProgress: objectiveOverlayTable.manualProgress,
-        priority: objectiveOverlayTable.priority,
-        dueDate: objectiveOverlayTable.dueDate,
-      })
-      .from(orphan)
-      .innerJoin(
-        objectiveOverlayTable,
-        and(
-          eq(objectiveOverlayTable.workspaceId, orphan.workspaceId),
-          eq(objectiveOverlayTable.nodeId, orphan.nodeId),
-        ),
-      )
-      .where(eq(orphan.workspaceId, props.workspaceId))
-      .orderBy(desc(orphan.orphanedAt), asc(orphan.nodeId));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          nodeId: orphan.nodeId,
+          kind: orphan.kind,
+          title: orphan.title,
+          url: orphan.url,
+          orphanedAt: orphan.orphanedAt,
+          keptAt: orphan.keptAt,
+          parked: objectiveOverlayTable.parked,
+          manualProgress: objectiveOverlayTable.manualProgress,
+          priority: objectiveOverlayTable.priority,
+          dueDate: objectiveOverlayTable.dueDate,
+        })
+        .from(orphan)
+        .innerJoin(
+          objectiveOverlayTable,
+          and(
+            eq(objectiveOverlayTable.workspaceId, orphan.workspaceId),
+            eq(objectiveOverlayTable.nodeId, orphan.nodeId),
+          ),
+        )
+        .where(eq(orphan.workspaceId, props.workspaceId))
+        .orderBy(desc(orphan.orphanedAt), asc(orphan.nodeId)),
+    );
     return rows.map((row) => ({
       id: row.nodeId,
       kind: row.kind,
@@ -182,11 +184,13 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
     userId: string;
     nodeId: string;
   }): Promise<boolean> {
-    const kept = await this.database.orm
-      .update(objectiveOverlayOrphanTable)
-      .set({ keptAt: new Date(), updatedBy: props.userId })
-      .where(DrizzleObjectiveOrphanRepository.orphanOf(props))
-      .returning({ nodeId: objectiveOverlayOrphanTable.nodeId });
+    const kept = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(objectiveOverlayOrphanTable)
+        .set({ keptAt: new Date(), updatedBy: props.userId })
+        .where(DrizzleObjectiveOrphanRepository.orphanOf(props))
+        .returning({ nodeId: objectiveOverlayOrphanTable.nodeId }),
+    );
     return kept.length > 0;
   }
 
@@ -194,7 +198,7 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
     workspaceId: string;
     nodeId: string;
   }): Promise<boolean> {
-    return this.database.orm.transaction(async (transaction) =>
+    return this.database.inWorkspace(props.workspaceId, (transaction) =>
       DrizzleObjectiveOrphanRepository.discardRows({ transaction, ...props }),
     );
   }
@@ -206,7 +210,7 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
     targetNodeId: string;
     fields: Omit<Overlay, 'id'>;
   }): Promise<Overlay | 'gone' | 'occupied'> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const [locked] = await transaction
         .select({ nodeId: objectiveOverlayOrphanTable.nodeId })
         .from(objectiveOverlayOrphanTable)

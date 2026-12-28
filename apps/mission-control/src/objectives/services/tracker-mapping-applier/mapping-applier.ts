@@ -159,9 +159,15 @@ export class TrackedMappingApplier implements MappingApplier {
       });
       const name = props.scopeNames?.[scopeKey];
       if (name !== undefined) {
-        await this.mappings.recordScopeName({ mappingId, name, transaction });
+        await this.mappings.recordScopeName({
+          workspaceId,
+          mappingId,
+          name,
+          transaction,
+        });
       }
       await this.mappings.recordSeen({
+        workspaceId,
         mappingId,
         values: SeenTrackerValues.of({
           provider: scope.provider,
@@ -189,7 +195,11 @@ export class TrackedMappingApplier implements MappingApplier {
       scopeKey: scope.key,
       transaction,
     });
-    const rows = await this.mappings.stageValues({ mappingId, transaction });
+    const rows = await this.mappings.stageValues({
+      workspaceId,
+      mappingId,
+      transaction,
+    });
     return {
       mappingId,
       resolver: new MappedStageResolver({ provider: scope.provider, rows }),

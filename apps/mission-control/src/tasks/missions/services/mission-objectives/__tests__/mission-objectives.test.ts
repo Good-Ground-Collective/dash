@@ -81,7 +81,9 @@ describe('StoredMissionObjectives over several connections', () => {
     });
 
     expect(found.connectionId).toBe(ownedId);
-    await expect(cycles.findIn(found)).resolves.toEqual([['1', '2']]);
+    await expect(
+      cycles.findIn({ workspaceId: foundingWorkspaceId, objective: found }),
+    ).resolves.toEqual([['1', '2']]);
     await expect(
       cycles.find({ workspaceId: foundingWorkspaceId, id: 'E1' }),
     ).resolves.toEqual([['1', '2']]);

@@ -31,6 +31,13 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `objective-record-reader.ts`: the scheduled and webhook reads find connections across
+ *   workspaces, or before a connection's workspace is known.
+ * - `objective-orphan-repository.ts`: the daily sweep records and removes orphans across
+ *   workspaces.
+ * - `objective-sync-state-reader.ts`: the end of a read looks up which workspace to tell.
+ * - `objectives-settings-repository.ts`: a person's objectives filter belongs to the person, not
+ *   to any one workspace.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -41,6 +48,10 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/objectives/repositories/objective-records/objective-record-reader.ts',
+  'src/objectives/repositories/objective-orphans/objective-orphan-repository.ts',
+  'src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts',
+  'src/objectives/repositories/objectives-settings/objectives-settings-repository.ts',
 ];
 
 /**
@@ -93,8 +104,22 @@ const sameWorkspaceLinkTests = [
   'src/workspaces/__tests__/same-workspace-links.integration.test.ts',
 ];
 
+/**
+ * Covers the row-level security of every request-scoped table, which spans several modules, so
+ * it is named for the list of those tables and not for a sibling source file.
+ */
+const requestScopedTableTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
+];
+
 export default [
   ...config,
+  {
+    files: requestScopedTableTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
   {
     files: ['src/**/*.ts'],
     rules: {

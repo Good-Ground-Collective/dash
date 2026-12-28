@@ -92,6 +92,7 @@ export class TrackedTrackerMappingSettings implements TrackerMappingSettings {
       }
 
       const row = {
+        workspaceId: mapping.workspaceId,
         mappingId: mapping.id,
         stage,
         source: isJira ? 'status' : (props.source ?? 'label'),
@@ -108,6 +109,7 @@ export class TrackedTrackerMappingSettings implements TrackerMappingSettings {
   ): Promise<void> {
     await this.change(props, async ({ mapping, transaction }) => {
       await this.props.mappings.setPriorityField({
+        workspaceId: mapping.workspaceId,
         mappingId: mapping.id,
         field: props.field,
         transaction,
@@ -123,7 +125,11 @@ export class TrackedTrackerMappingSettings implements TrackerMappingSettings {
     },
   ): Promise<void> {
     await this.change(props, async ({ mapping, transaction }) => {
-      const target = { mappingId: mapping.id, transaction };
+      const target = {
+        workspaceId: mapping.workspaceId,
+        mappingId: mapping.id,
+        transaction,
+      };
       if (mapping.priorityField === null) {
         if (mapping.provider !== 'jira') {
           throw new TrackerPriorityFieldNotChosenError();
@@ -153,6 +159,7 @@ export class TrackedTrackerMappingSettings implements TrackerMappingSettings {
       const turnedOff =
         mapping.provider === 'jira' ? FieldMappingScopes.NO_DUE_DATE : null;
       await this.props.mappings.setDueDateField({
+        workspaceId: mapping.workspaceId,
         mappingId: mapping.id,
         field: props.field ?? turnedOff,
         transaction,
@@ -171,6 +178,7 @@ export class TrackedTrackerMappingSettings implements TrackerMappingSettings {
   ): Promise<void> {
     const { workspaceId, mappingId } = target;
     const affected = await this.props.changes.atomically(
+      workspaceId,
       async (transaction) => {
         await this.props.rows.holdReads({ workspaceId, transaction });
         const held = await this.props.mappings.fieldMappings({

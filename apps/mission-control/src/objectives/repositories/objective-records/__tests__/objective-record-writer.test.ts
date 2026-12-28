@@ -151,6 +151,7 @@ describe.skipIf(databaseUrl === null)(
     it('keeps the last good rows when a later read fails, and says why', async () => {
       await stored.records.replace(records, fixedNow);
       await stored.database.writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: later,
@@ -193,6 +194,7 @@ describe.skipIf(databaseUrl === null)(
     it('drops a failure from a read older than the stored one', async () => {
       await stored.records.replace(records, later);
       await stored.database.writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: fixedNow,
@@ -206,6 +208,7 @@ describe.skipIf(databaseUrl === null)(
 
     it('keeps a newer read’s failure when an older read finishes after it', async () => {
       await stored.database.writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: later,

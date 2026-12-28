@@ -8,8 +8,11 @@ import type {
 
 /** What a change to a mapping needs beside the mapping's own rows. */
 export interface TrackerMappingChangeRepository {
-  /** Runs `work` in one transaction, so a change and its restaging land together or not at all. */
-  atomically<T>(work: (transaction: Transaction) => Promise<T>): Promise<T>;
+  /** Runs `work` in one transaction of the workspace, so a change and its restaging land together or not at all. */
+  atomically<T>(
+    workspaceId: string,
+    work: (transaction: Transaction) => Promise<T>,
+  ): Promise<T>;
   /**
    * Moves the mapping's stored tickets to the priority its rows now give them, answering the
    * connections that hold a ticket it re-staged.
@@ -35,9 +38,10 @@ export class DrizzleTrackerMappingChangeRepository implements TrackerMappingChan
   }
 
   async atomically<T>(
+    workspaceId: string,
     work: (transaction: Transaction) => Promise<T>,
   ): Promise<T> {
-    return this.database.orm.transaction(work);
+    return this.database.inWorkspace(workspaceId, work);
   }
 
   async restagePriorities(props: {

@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  eq,
-  isNull,
-  ne,
-  notExists,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 
 import {
   type SeenTrackerValue,
@@ -24,6 +14,7 @@ import {
   TrackerStageSourceConflictError,
   TrackerValueAlreadyMappedError,
 } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
+import { JoinedTransaction } from '#src/objectives/repositories/joined-transactions/joined-transaction.ts';
 import { stageValuePlacedSchema } from '#src/objectives/repositories/tracker-mappings/stage-value-placed-schema.ts';
 import {
   DrizzleTrackerFieldRepository,
@@ -34,6 +25,7 @@ import {
   trackerMappingStageValueTable,
   trackerMappingTable,
 } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
+import { TrackerMappingSummaries } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-summaries.ts';
 import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /**
@@ -49,6 +41,7 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
   }): Promise<TrackerMapping>;
   /** Keeps what the tracker calls the mapping's scope, replacing an earlier name. */
   recordScopeName(props: {
+    workspaceId: string;
     mappingId: string;
     name: string;
     transaction?: Transaction | undefined;
@@ -57,11 +50,13 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
   list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]>;
   /** Every value reads have met in the mapping’s scope, priority values included, by value. */
   seenValues(props: {
+    workspaceId: string;
     mappingId: string;
     transaction?: Transaction | undefined;
   }): Promise<SeenTrackerValue[]>;
   /** The mapping’s rows that hold a value, furthest-along stage last. */
   stageValues(props: {
+    workspaceId: string;
     mappingId: string;
     transaction?: Transaction | undefined;
   }): Promise<TrackerStageValues[]>;
@@ -71,6 +66,7 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
    * holds throws `TrackerValueAlreadyMappedError`. Either way the row is left as it was.
    */
   setStage(props: {
+    workspaceId: string;
     mappingId: string;
     stage: TrackerMappingStage;
     source: TrackerValueSource;
@@ -82,6 +78,7 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
    * priority value met for the first time is placed in its default P row, if it has one.
    */
   recordSeen(props: {
+    workspaceId: string;
     mappingId: string;
     values: readonly SeenTrackerValue[];
     transaction?: Transaction | undefined;
@@ -105,110 +102,79 @@ export class DrizzleTrackerMappingRepository
     scopeKey: string;
     transaction?: Transaction | undefined;
   }): Promise<TrackerMapping> {
-    const { workspaceId, provider, scopeKey } = props;
-    const executor = props.transaction ?? this.database.orm;
-    const stored = () =>
-      executor
-        .select(mappingColumns)
-        .from(trackerMappingTable)
-        .where(
-          and(
-            eq(trackerMappingTable.workspaceId, workspaceId),
-            eq(trackerMappingTable.scopeKey, scopeKey),
-          ),
-        );
-    const [found] = await stored();
-    if (found !== undefined) {
-      return found;
-    }
-
-    await executor
-      .insert(trackerMappingTable)
-      .values({ workspaceId, provider, scopeKey })
-      .onConflictDoNothing();
-    const [created] = await stored();
-    // SAFETY: the insert above leaves a row for this workspace and scope key.
-    return created!;
+    return JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: (executor) => this.storedOrCreated(executor, props),
+    });
   }
 
   async recordScopeName(props: {
+    workspaceId: string;
     mappingId: string;
     name: string;
     transaction?: Transaction | undefined;
   }): Promise<void> {
     const { scopeName } = trackerMappingTable;
-    await (props.transaction ?? this.database.orm)
-      .update(trackerMappingTable)
-      .set({ scopeName: props.name })
-      .where(
-        and(
-          eq(trackerMappingTable.id, props.mappingId),
-          or(isNull(scopeName), ne(scopeName, props.name)),
-        ),
-      );
+    await JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: (executor) =>
+        executor
+          .update(trackerMappingTable)
+          .set({ scopeName: props.name })
+          .where(
+            and(
+              eq(trackerMappingTable.id, props.mappingId),
+              or(isNull(scopeName), ne(scopeName, props.name)),
+            ),
+          ),
+    });
   }
 
   async list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]> {
-    const seen = trackerMappingSeenValueTable;
-    const placed = trackerMappingStageValueTable;
-    const isPlaced = this.database.orm
-      .select({ placed: sql`1` })
-      .from(placed)
-      .where(
-        and(
-          eq(placed.mappingId, seen.mappingId),
-          sql`${placed.source} = ${seen.kind}`,
-          eq(placed.value, seen.value),
-        ),
-      );
-
-    return this.database.orm
-      .select({
-        id: trackerMappingTable.id,
-        provider: trackerMappingTable.provider,
-        scopeKey: trackerMappingTable.scopeKey,
-        scopeName: trackerMappingTable.scopeName,
-        unmappedCount: count(seen.value),
-      })
-      .from(trackerMappingTable)
-      .leftJoin(
-        seen,
-        and(
-          eq(seen.mappingId, trackerMappingTable.id),
-          ne(seen.kind, 'priority'),
-          notExists(isPlaced),
-        ),
-      )
-      .where(eq(trackerMappingTable.workspaceId, props.workspaceId))
-      .groupBy(trackerMappingTable.id)
-      .orderBy(asc(trackerMappingTable.scopeKey));
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      TrackerMappingSummaries.of(tx, props.workspaceId),
+    );
   }
 
   async seenValues(props: {
+    workspaceId: string;
     mappingId: string;
     transaction?: Transaction | undefined;
   }): Promise<SeenTrackerValue[]> {
     const seen = trackerMappingSeenValueTable;
-    return (props.transaction ?? this.database.orm)
-      .select({
-        kind: seen.kind,
-        value: seen.value,
-        ticketCount: seen.ticketCount,
-      })
-      .from(seen)
-      .where(eq(seen.mappingId, props.mappingId))
-      .orderBy(asc(seen.value), asc(seen.kind));
+    return JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: (executor) =>
+        executor
+          .select({
+            kind: seen.kind,
+            value: seen.value,
+            ticketCount: seen.ticketCount,
+          })
+          .from(seen)
+          .where(eq(seen.mappingId, props.mappingId))
+          .orderBy(asc(seen.value), asc(seen.kind)),
+    });
   }
 
   async stageValues(props: {
+    workspaceId: string;
     mappingId: string;
     transaction?: Transaction | undefined;
   }): Promise<TrackerStageValues[]> {
-    const rows = await (props.transaction ?? this.database.orm)
-      .select()
-      .from(trackerMappingStageValueTable)
-      .where(eq(trackerMappingStageValueTable.mappingId, props.mappingId))
-      .orderBy(asc(trackerMappingStageValueTable.value));
+    const rows = await JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: (executor) =>
+        executor
+          .select()
+          .from(trackerMappingStageValueTable)
+          .where(eq(trackerMappingStageValueTable.mappingId, props.mappingId))
+          .orderBy(asc(trackerMappingStageValueTable.value)),
+    });
 
     return trackerMappingStages.flatMap((stage) => {
       const held = rows.filter((row) => row.stage === stage);
@@ -220,6 +186,7 @@ export class DrizzleTrackerMappingRepository
   }
 
   async setStage(props: {
+    workspaceId: string;
     mappingId: string;
     stage: TrackerMappingStage;
     source: TrackerValueSource;
@@ -234,8 +201,10 @@ export class DrizzleTrackerMappingRepository
     );
 
     try {
-      await (props.transaction ?? this.database.orm).transaction(
-        async (transaction) => {
+      await JoinedTransaction.isolated({
+        ...props,
+        database: this.database,
+        work: async (transaction) => {
           await transaction
             .update(trackerMappingTable)
             .set({ updatedAt: new Date() })
@@ -265,7 +234,7 @@ export class DrizzleTrackerMappingRepository
               );
           }
         },
-      );
+      });
     } catch (error) {
       if (stageValuePlacedSchema.safeParse(error).success) {
         throw new TrackerValueAlreadyMappedError({ cause: error });
@@ -275,6 +244,7 @@ export class DrizzleTrackerMappingRepository
   }
 
   async recordSeen(props: {
+    workspaceId: string;
     mappingId: string;
     values: readonly SeenTrackerValue[];
     transaction?: Transaction | undefined;
@@ -292,8 +262,10 @@ export class DrizzleTrackerMappingRepository
     const inKeyOrder = [...distinct]
       .toSorted(([left], [right]) => left.localeCompare(right))
       .map(([, row]) => row);
-    await (props.transaction ?? this.database.orm).transaction(
-      async (transaction) => {
+    await JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: async (transaction) => {
         await this.placeUnseen({ values: inKeyOrder, transaction });
         await transaction
           .insert(trackerMappingSeenValueTable)
@@ -310,6 +282,39 @@ export class DrizzleTrackerMappingRepository
             },
           });
       },
-    );
+    });
+  }
+
+  private async storedOrCreated(
+    executor: Transaction,
+    props: {
+      workspaceId: string;
+      provider: TrackerMappingProvider;
+      scopeKey: string;
+    },
+  ): Promise<TrackerMapping> {
+    const { workspaceId, provider, scopeKey } = props;
+    const stored = () =>
+      executor
+        .select(mappingColumns)
+        .from(trackerMappingTable)
+        .where(
+          and(
+            eq(trackerMappingTable.workspaceId, workspaceId),
+            eq(trackerMappingTable.scopeKey, scopeKey),
+          ),
+        );
+    const [found] = await stored();
+    if (found !== undefined) {
+      return found;
+    }
+
+    await executor
+      .insert(trackerMappingTable)
+      .values({ workspaceId, provider, scopeKey })
+      .onConflictDoNothing();
+    const [created] = await stored();
+    // SAFETY: the insert above leaves a row for this workspace and scope key.
+    return created!;
   }
 }

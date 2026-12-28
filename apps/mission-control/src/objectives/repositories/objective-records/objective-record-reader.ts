@@ -23,7 +23,10 @@ import {
 import { ObjectiveDetailRows } from '#src/objectives/repositories/objective-records/objective-detail-rows.ts';
 import { readableConnection } from '#src/objectives/repositories/objective-records/readable-connection.ts';
 import { ObjectiveRecordRows } from '#src/objectives/repositories/objective-records/objective-record-rows.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 /**
  * What `recordsFor` returns of an objective's records: everything but the descriptions and
@@ -126,16 +129,20 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       );
     }
 
-    const rows = await this.database.orm
-      .select({ connection: connectionTable, sync: objectiveSyncTable })
-      .from(connectionTable)
-      .leftJoin(
-        objectiveSyncTable,
-        eq(objectiveSyncTable.connectionId, connectionTable.id),
-      )
-      .where(and(...filters))
-      .orderBy(sql`${objectiveSyncTable.lastAttemptedAt} asc nulls first`)
-      .limit(props.limit);
+    const targets = (executor: DatabaseExecutor) =>
+      executor
+        .select({ connection: connectionTable, sync: objectiveSyncTable })
+        .from(connectionTable)
+        .leftJoin(
+          objectiveSyncTable,
+          eq(objectiveSyncTable.connectionId, connectionTable.id),
+        )
+        .where(and(...filters))
+        .orderBy(sql`${objectiveSyncTable.lastAttemptedAt} asc nulls first`)
+        .limit(props.limit);
+    const rows = await (props.workspaceId === undefined
+      ? targets(this.database.system)
+      : this.database.inWorkspace(props.workspaceId, targets));
     return rows.map(({ connection, sync }) => ({
       connectionId: connection.id,
       workspaceId: connection.workspaceId,
@@ -152,12 +159,9 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
   async recordsFor(props: {
     workspaceId: string;
   }): Promise<ConnectionObjectives[]> {
-    const connections = await this.readConnections(props.workspaceId);
-    if (connections.length === 0) {
-      return [];
-    }
-    const rows = await this.rowsWithin(
-      connections.map(({ connection }) => connection.id),
+    const { connections, rows } = await this.readWithin(
+      props.workspaceId,
+      (tx, ids) => this.rowsWithin(tx, ids),
     );
 
     const read = connections.map(({ connection, sync, site }) => {
@@ -192,27 +196,23 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
   async placementsFor(props: {
     workspaceId: string;
   }): Promise<ConnectionPlacements[]> {
-    const connections = await this.readConnections(props.workspaceId);
-    const within = connections.map(({ connection }) => connection.id);
-    if (within.length === 0) {
-      return [];
-    }
-    const { initiatives, epics, placements } =
-      await this.placementRowsWithin(within);
+    const { connections, rows } = await this.readWithin(
+      props.workspaceId,
+      (tx, ids) => this.placementRowsWithin(tx, ids),
+    );
 
     const read = connections.map(({ connection, sync, site }) => {
-      const connectionId = connection.id;
       const of = <T extends { connectionId: string }>(table: readonly T[]) =>
-        table.filter((row) => row.connectionId === connectionId);
+        table.filter((row) => row.connectionId === connection.id);
       return {
-        connectionId,
+        connectionId: connection.id,
         provider: connection.provider,
         site,
         lastError: sync.lastError,
         records: {
-          initiatives: of(initiatives).map(ObjectiveRecordRows.initiative),
-          epics: of(epics).map(ObjectiveRecordRows.epic),
-          placements: of(placements).map(ObjectiveRecordRows.placement),
+          initiatives: of(rows.initiatives).map(ObjectiveRecordRows.initiative),
+          epics: of(rows.epics).map(ObjectiveRecordRows.epic),
+          placements: of(rows.placements).map(ObjectiveRecordRows.placement),
         },
       };
     });
@@ -223,32 +223,49 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     workspaceId: string;
     nodeId: string;
   }): Promise<DetailRecord | null> {
-    const [row] = await this.database.orm
-      .select({ detail: objectiveDetailTable })
-      .from(objectiveDetailTable)
-      .innerJoin(
-        connectionTable,
-        eq(connectionTable.id, objectiveDetailTable.connectionId),
-      )
-      .leftJoin(
-        objectiveSyncTable,
-        eq(objectiveSyncTable.connectionId, connectionTable.id),
-      )
-      .where(
-        and(
-          eq(connectionTable.workspaceId, props.workspaceId),
-          readableConnection,
-          eq(objectiveDetailTable.nodeId, props.nodeId),
-        ),
-      )
-      .orderBy(...connectionPrecedence)
-      .limit(1);
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ detail: objectiveDetailTable })
+        .from(objectiveDetailTable)
+        .innerJoin(
+          connectionTable,
+          eq(connectionTable.id, objectiveDetailTable.connectionId),
+        )
+        .leftJoin(
+          objectiveSyncTable,
+          eq(objectiveSyncTable.connectionId, connectionTable.id),
+        )
+        .where(
+          and(
+            eq(connectionTable.workspaceId, props.workspaceId),
+            readableConnection,
+            eq(objectiveDetailTable.nodeId, props.nodeId),
+          ),
+        )
+        .orderBy(...connectionPrecedence)
+        .limit(1),
+    );
     return row === undefined ? null : ObjectiveDetailRows.record(row.detail);
   }
 
+  /** The workspace's readable connections that have been read, and what `read` finds for them, together. */
+  private async readWithin<T>(
+    workspaceId: string,
+    read: (executor: DatabaseExecutor, ids: string[]) => Promise<T>,
+  ) {
+    return this.database.inWorkspace(workspaceId, async (tx) => {
+      const connections = await this.readConnections(tx, workspaceId);
+      const ids = connections.map(({ connection }) => connection.id);
+      return { connections, rows: await read(tx, ids) };
+    });
+  }
+
   /** The workspace's readable connections that have been read, with how the last read went, in `connectionPrecedence` order. */
-  private async readConnections(workspaceId: string) {
-    return this.database.orm
+  private async readConnections(
+    executor: DatabaseExecutor,
+    workspaceId: string,
+  ) {
+    return executor
       .select({
         connection: connectionTable,
         sync: objectiveSyncTable,
@@ -269,59 +286,54 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       .orderBy(...connectionPrecedence);
   }
 
-  private async placementRowsWithin(ids: readonly string[]) {
-    const orm = this.database.orm;
-    const within = [...ids];
-    const [initiatives, epics, placements] = await Promise.all([
-      orm
-        .select()
-        .from(objectiveInitiativeTable)
-        .where(inArray(objectiveInitiativeTable.connectionId, within))
-        .orderBy(asc(objectiveInitiativeTable.nodeId)),
-      orm
-        .select()
-        .from(objectiveEpicTable)
-        .where(inArray(objectiveEpicTable.connectionId, within))
-        .orderBy(asc(objectiveEpicTable.nodeId)),
-      orm
-        .select()
-        .from(objectivePlacementTable)
-        .where(inArray(objectivePlacementTable.connectionId, within)),
-    ]);
+  private async placementRowsWithin(
+    executor: DatabaseExecutor,
+    within: string[],
+  ) {
+    const initiatives = await executor
+      .select()
+      .from(objectiveInitiativeTable)
+      .where(inArray(objectiveInitiativeTable.connectionId, within))
+      .orderBy(asc(objectiveInitiativeTable.nodeId));
+    const epics = await executor
+      .select()
+      .from(objectiveEpicTable)
+      .where(inArray(objectiveEpicTable.connectionId, within))
+      .orderBy(asc(objectiveEpicTable.nodeId));
+    const placements = await executor
+      .select()
+      .from(objectivePlacementTable)
+      .where(inArray(objectivePlacementTable.connectionId, within));
     return { initiatives, epics, placements };
   }
 
-  private async rowsWithin(ids: readonly string[]) {
-    const orm = this.database.orm;
-    const within = [...ids];
-    const [placementRows, tickets, activity, sandboxMarks] = await Promise.all([
-      this.placementRowsWithin(within),
-      orm
-        .select()
-        .from(objectiveTicketTable)
-        .where(inArray(objectiveTicketTable.connectionId, within))
-        .orderBy(
-          asc(objectiveTicketTable.epicNodeId),
-          asc(objectiveTicketTable.position),
+  private async rowsWithin(executor: DatabaseExecutor, within: string[]) {
+    const placementRows = await this.placementRowsWithin(executor, within);
+    const tickets = await executor
+      .select()
+      .from(objectiveTicketTable)
+      .where(inArray(objectiveTicketTable.connectionId, within))
+      .orderBy(
+        asc(objectiveTicketTable.epicNodeId),
+        asc(objectiveTicketTable.position),
+      );
+    const activity = await executor
+      .select()
+      .from(objectiveActivityTable)
+      .where(inArray(objectiveActivityTable.connectionId, within));
+    const sandboxMarks = await executor
+      .select({
+        connectionId: objectiveDetailTable.connectionId,
+        nodeId: objectiveDetailTable.nodeId,
+        sandbox: objectiveDetailTable.sandbox,
+      })
+      .from(objectiveDetailTable)
+      .where(
+        and(
+          inArray(objectiveDetailTable.connectionId, within),
+          isNotNull(objectiveDetailTable.sandbox),
         ),
-      orm
-        .select()
-        .from(objectiveActivityTable)
-        .where(inArray(objectiveActivityTable.connectionId, within)),
-      orm
-        .select({
-          connectionId: objectiveDetailTable.connectionId,
-          nodeId: objectiveDetailTable.nodeId,
-          sandbox: objectiveDetailTable.sandbox,
-        })
-        .from(objectiveDetailTable)
-        .where(
-          and(
-            inArray(objectiveDetailTable.connectionId, within),
-            isNotNull(objectiveDetailTable.sandbox),
-          ),
-        ),
-    ]);
+      );
     return { ...placementRows, tickets, activity, sandboxMarks };
   }
 }

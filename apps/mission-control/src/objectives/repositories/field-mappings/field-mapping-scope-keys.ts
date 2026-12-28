@@ -6,10 +6,7 @@ import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-sc
 import { TrackerScopes } from '#src/objectives/definitions/tracker-scopes/tracker-scopes.ts';
 import { objectiveTicketTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import type { TrackerFieldMapping } from '#src/objectives/repositories/tracker-mappings/tracker-field-repository.ts';
-import type {
-  Database,
-  Transaction,
-} from '#src/platform/services/database/database.ts';
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
 /** What of a connection decides which of its workspace's mappings cover it. */
 export interface FieldMappingConnection {
@@ -23,7 +20,7 @@ export interface FieldMappingConnection {
 export class FieldMappingScopeKeys {
   /** The connection's site is its credential's, or else the host of a stored ticket. */
   static async connectionOf(props: {
-    executor: Database['orm'] | Transaction;
+    executor: DatabaseExecutor;
     connectionId: string;
   }): Promise<FieldMappingConnection | null> {
     const [connection] = await props.executor

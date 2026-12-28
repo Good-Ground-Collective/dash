@@ -5,6 +5,7 @@ import type {
   PlacedPriorityValue,
   SeenPriorityValue,
 } from '#src/objectives/contracts/field-mapping.ts';
+import { JoinedTransaction } from '#src/objectives/repositories/joined-transactions/joined-transaction.ts';
 import { FieldMappingScopeKeys } from '#src/objectives/repositories/field-mappings/field-mapping-scope-keys.ts';
 import { FieldMappingSeenValues } from '#src/objectives/repositories/field-mappings/field-mapping-seen-values.ts';
 import {
@@ -27,17 +28,20 @@ export interface FieldMappingRepository {
    * stays where it is. Inside `transaction` when one is given.
    */
   recordSeen(props: {
+    workspaceId: string;
     connectionId: string;
     values: readonly SeenPriorityValue[];
     transaction?: Transaction | undefined;
   }): Promise<void>;
   /** The fields chosen for the connection's scopes. */
   choicesOf(props: {
+    workspaceId: string;
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<FieldChoice[]>;
   /** The values placed in the P rows of the connection's scopes that chose a priority field. */
   prioritiesOf(props: {
+    workspaceId: string;
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<PlacedPriorityValue[]>;
@@ -60,6 +64,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   }
 
   async recordSeen(props: {
+    workspaceId: string;
     connectionId: string;
     values: readonly SeenPriorityValue[];
     transaction?: Transaction | undefined;
@@ -67,14 +72,20 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
     if (props.values.length === 0) {
       return;
     }
-    await FieldMappingSeenValues.record({
+    await JoinedTransaction.run({
       ...props,
-      executor: props.transaction ?? this.database.orm,
-      mappings: this.mappings,
+      database: this.database,
+      work: (transaction) =>
+        FieldMappingSeenValues.record({
+          ...props,
+          transaction,
+          mappings: this.mappings,
+        }),
     });
   }
 
   async choicesOf(props: {
+    workspaceId: string;
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<FieldChoice[]> {
@@ -93,6 +104,7 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   }
 
   async prioritiesOf(props: {
+    workspaceId: string;
     connectionId: string;
     transaction?: Transaction | undefined;
   }): Promise<PlacedPriorityValue[]> {
@@ -110,20 +122,27 @@ export class DrizzleFieldMappingRepository implements FieldMappingRepository {
   }
 
   private async coveringOf(props: {
+    workspaceId: string;
     connectionId: string;
     transaction?: Transaction | undefined;
   }) {
-    const connection = await FieldMappingScopeKeys.connectionOf({
-      executor: props.transaction ?? this.database.orm,
-      connectionId: props.connectionId,
+    return JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: async (transaction) => {
+        const connection = await FieldMappingScopeKeys.connectionOf({
+          executor: transaction,
+          connectionId: props.connectionId,
+        });
+        if (connection === null) {
+          return [];
+        }
+        const mappings = await this.mappings.fieldMappings({
+          workspaceId: connection.workspaceId,
+          transaction,
+        });
+        return FieldMappingScopeKeys.covering({ connection, mappings });
+      },
     });
-    if (connection === null) {
-      return [];
-    }
-    const mappings = await this.mappings.fieldMappings({
-      workspaceId: connection.workspaceId,
-      transaction: props.transaction,
-    });
-    return FieldMappingScopeKeys.covering({ connection, mappings });
   }
 }
