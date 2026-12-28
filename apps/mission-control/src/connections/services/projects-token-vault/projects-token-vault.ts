@@ -12,16 +12,23 @@ export interface HeldProjectsToken {
 export interface ProjectsTokenVault {
   /** Seals and stores `token`, replacing the connection's earlier one. */
   hold(props: {
+    workspaceId: string;
     connectionId: string;
     token: string;
     scopes: readonly string[];
   }): Promise<void>;
   /** The last four characters and scopes, or null when the connection holds no token. */
-  describe(props: { connectionId: string }): Promise<HeldProjectsToken | null>;
+  describe(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<HeldProjectsToken | null>;
   /** The token, or null when there is none or it no longer opens, as after the Projects token secret changed: the person adds one again. */
   open(props: { connectionId: string }): Promise<string | null>;
   /** False when the connection held no token. */
-  discard(props: { connectionId: string }): Promise<boolean>;
+  discard(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<boolean>;
 }
 
 /** Projects tokens sealed with the Projects token secret, bound to their connection so a sealed value can't be moved to another. */
@@ -35,11 +42,13 @@ export class SealedProjectsTokenVault implements ProjectsTokenVault {
   }
 
   async hold(props: {
+    workspaceId: string;
     connectionId: string;
     token: string;
     scopes: readonly string[];
   }): Promise<void> {
     await this.tokens.save({
+      workspaceId: props.workspaceId,
       connectionId: props.connectionId,
       sealedToken: this.cipher.seal({
         plaintext: props.token,
@@ -51,6 +60,7 @@ export class SealedProjectsTokenVault implements ProjectsTokenVault {
   }
 
   async describe(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<HeldProjectsToken | null> {
     const stored = await this.tokens.find(props);
@@ -60,7 +70,7 @@ export class SealedProjectsTokenVault implements ProjectsTokenVault {
   }
 
   async open(props: { connectionId: string }): Promise<string | null> {
-    const stored = await this.tokens.find(props);
+    const stored = await this.tokens.findByConnection(props);
     if (stored === null) {
       return null;
     }
@@ -77,7 +87,10 @@ export class SealedProjectsTokenVault implements ProjectsTokenVault {
     }
   }
 
-  async discard(props: { connectionId: string }): Promise<boolean> {
+  async discard(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<boolean> {
     return this.tokens.remove(props);
   }
 

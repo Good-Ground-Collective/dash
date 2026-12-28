@@ -19,6 +19,11 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
 
+const owned = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: ownedId,
+};
+
 class Stored {
   static tokens() {
     return new DrizzleProjectsTokenRepository({
@@ -28,7 +33,7 @@ class Stored {
 
   static async hold(sealedToken: string) {
     await Stored.tokens().save({
-      connectionId: ownedId,
+      ...owned,
       sealedToken,
       lastFour: '6789',
       scopes: ['read:project'],
@@ -57,7 +62,7 @@ describe.skipIf(databaseUrl === null)('DrizzleProjectsTokenRepository', () => {
   it('stores a token and finds it again', async () => {
     await Stored.hold('v1.first');
 
-    expect(await Stored.tokens().find({ connectionId: ownedId })).toEqual({
+    expect(await Stored.tokens().find(owned)).toEqual({
       connectionId: ownedId,
       sealedToken: 'v1.first',
       lastFour: '6789',
@@ -70,17 +75,15 @@ describe.skipIf(databaseUrl === null)('DrizzleProjectsTokenRepository', () => {
     await Stored.hold('v1.first');
     await Stored.hold('v1.second');
 
-    expect(
-      (await Stored.tokens().find({ connectionId: ownedId }))?.sealedToken,
-    ).toBe('v1.second');
+    expect((await Stored.tokens().find(owned))?.sealedToken).toBe('v1.second');
   });
 
   it('removes a token once, and says when there was none', async () => {
     await Stored.hold('v1.first');
 
-    expect(await Stored.tokens().remove({ connectionId: ownedId })).toBe(true);
-    expect(await Stored.tokens().remove({ connectionId: ownedId })).toBe(false);
-    expect(await Stored.tokens().find({ connectionId: ownedId })).toBeNull();
+    expect(await Stored.tokens().remove(owned)).toBe(true);
+    expect(await Stored.tokens().remove(owned)).toBe(false);
+    expect(await Stored.tokens().find(owned)).toBeNull();
   });
 
   it('is deleted with its connection', async () => {
@@ -90,7 +93,7 @@ describe.skipIf(databaseUrl === null)('DrizzleProjectsTokenRepository', () => {
       .database.orm.delete(connectionTable)
       .where(eq(connectionTable.id, ownedId));
 
-    expect(await Stored.tokens().find({ connectionId: ownedId })).toBeNull();
+    expect(await Stored.tokens().find(owned)).toBeNull();
   });
 });
 
