@@ -81,5 +81,12 @@ export const connectionRepositoryTable = pgTable(
     defaultBranch: text('default_branch').notNull(),
     archived: boolean('archived').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.externalId] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.externalId] }),
+    RowPolicies.inheritedRowPolicy('connection_repository_workspace', {
+      through: table.connectionId,
+      parent: connectionTable,
+      parentKey: connectionTable.id,
+    }),
+  ],
+).enableRLS();

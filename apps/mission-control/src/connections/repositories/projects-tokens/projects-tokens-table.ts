@@ -1,6 +1,7 @@
 import { pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { ConnectionRowPolicies } from '#src/connections/repositories/connections/connection-row-policies.ts';
 
 /**
  * The personal token a connection's owner added to read the Projects their personal account
@@ -25,4 +26,10 @@ export const connectionProjectsTokenTable = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-);
+  (table) => [
+    ConnectionRowPolicies.connectionRowPolicy(
+      'connection_projects_token_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();

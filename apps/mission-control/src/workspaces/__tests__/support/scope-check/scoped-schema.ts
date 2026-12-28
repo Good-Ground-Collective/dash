@@ -61,6 +61,15 @@ export class ScopedSchema {
     ),
   };
 
+  /** A policy expression as Postgres prints the inherited policy back. */
+  static inheritedExpression(
+    table: string,
+    through: string,
+    parent: string,
+  ): string {
+    return `(EXISTS ( SELECT 1\n   FROM ${parent} p\n  WHERE ((p.id = ${table}.${through}) AND (p.workspace_id = (NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid))))`;
+  }
+
   static policy(
     table: string,
     change: Partial<DatabaseSchema['policies'][number]> = {},
@@ -69,7 +78,7 @@ export class ScopedSchema {
       table,
       name: `${table}_workspace`,
       command: 'ALL',
-      using: ScopedSchema.WORKSPACE_EXPRESSION,
+      using: ScopedSchema.expressionFor(table),
       withCheck: null,
       ...change,
     };
@@ -91,5 +100,24 @@ export class ScopedSchema {
     exemptions: string[] = [],
   ): string[] {
     return new RegistryTableScopeCheck({ scopes, exemptions }).problems(schema);
+  }
+
+  /** The expression each table of `SCOPES` is secured with: the workspace's, or its parent's. */
+  private static expressionFor(table: string): string {
+    if (table === 'repository') {
+      return ScopedSchema.inheritedExpression(
+        table,
+        'connection_id',
+        'connection',
+      );
+    }
+    if (table === 'release') {
+      return ScopedSchema.inheritedExpression(
+        table,
+        'repository_id',
+        'repository',
+      );
+    }
+    return ScopedSchema.WORKSPACE_EXPRESSION;
   }
 }

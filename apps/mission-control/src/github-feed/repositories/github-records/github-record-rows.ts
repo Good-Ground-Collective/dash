@@ -11,16 +11,18 @@ import type {
   GithubWorkflowRunRecord,
 } from '#src/github-feed/contracts/github-records.ts';
 import type {
-  githubAssignmentTable,
   githubCheckRollupTable,
   githubCheckTable,
+  githubWorkflowRunTable,
+} from '#src/github-feed/repositories/github-records/github-check-records-table.ts';
+import type {
+  githubAssignmentTable,
   githubIssueTable,
   githubPullRequestTable,
   githubReleaseTable,
   githubRepoTable,
   githubReviewBotReviewTable,
   githubReviewRequestTable,
-  githubWorkflowRunTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
 
 /** Stored rows read back as records, without the connection and read stamp the tables add. */

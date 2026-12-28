@@ -60,7 +60,16 @@ export class SharedKeySchema {
         enabled: true,
         forced: false,
       })),
-      policies: ['profile', 'key'].map((table) => ScopedSchema.policy(table)),
+      policies: [
+        ScopedSchema.policy('profile'),
+        ScopedSchema.policy('key', {
+          using: ScopedSchema.inheritedExpression(
+            'key',
+            'reference_id',
+            'profile',
+          ),
+        }),
+      ],
     };
   }
 

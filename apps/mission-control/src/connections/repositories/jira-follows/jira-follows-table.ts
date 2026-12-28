@@ -7,6 +7,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { ConnectionRowPolicies } from '#src/connections/repositories/connections/connection-row-policies.ts';
 
 /**
  * An idea or epic followed on one Jira site: Dash reads it, what it is implemented
@@ -26,5 +27,11 @@ export const connectionJiraFollowTable = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.issueKey] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.issueKey] }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'connection_jira_follow_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();

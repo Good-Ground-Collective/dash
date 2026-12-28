@@ -16,6 +16,7 @@ import {
   majorBreakOutcomes,
   majorBreakReasons,
 } from '#src/github-feed/contracts/major-break-decision/major-break-decision.ts';
+import { ConnectionRowPolicies } from '#src/connections/repositories/connections/connection-row-policies.ts';
 
 /**
  * What Dash decided about each workflow failing on a default branch, for the person the
@@ -72,5 +73,9 @@ export const majorBreakDecisionTable = pgTable(
       'major_break_decision_rule_check',
       sql`(${table.reason} = 'rule') = (${table.matchedRepository} is not null and ${table.matchedPattern} is not null) and (${table.matchedRepository} is null) = (${table.matchedPattern} is null)`,
     ),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'major_break_decision_workspace',
+      table.connectionId,
+    ),
   ],
-);
+).enableRLS();

@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { mentionTable } from '#src/mentions/repositories/mentions/mentions-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 
 /**
  * What the classifier made of a stored mention, one row per mention, and what the person
@@ -51,5 +52,10 @@ export const mentionVerdictTable = pgTable(
       'mention_verdict_override_check',
       sql`(${table.override} is null) = (${table.overriddenAt} is null)`,
     ),
+    RowPolicies.inheritedRowPolicy('mention_verdict_workspace', {
+      through: table.mentionId,
+      parent: mentionTable,
+      parentKey: mentionTable.id,
+    }),
   ],
-);
+).enableRLS();
