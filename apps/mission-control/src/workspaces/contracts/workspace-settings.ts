@@ -76,7 +76,9 @@ export type WorkspaceSettingValuesInUsd = z.output<
   typeof workspaceSettingValuesInUsdSchema
 >;
 
-/** The body of `GET` and `PUT /api/workspaces/settings`: a `WorkspaceSettingsView` in US dollars. */
+/**
+ * The body of `GET` and `PUT /api/workspaces/settings`: a `WorkspaceSettingsView` in US dollars.
+ */
 export const workspaceSettingsViewInUsdSchema = z.object({
   defaults: workspaceSettingValuesInUsdSchema,
   overrides: workspaceSettingValuesInUsdSchema.extend({

@@ -1,5 +1,6 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { harnessWebOrigin } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { FailingLiveEvents } from '#src/live/__tests__/support/failing-live-events.ts';
@@ -53,11 +54,13 @@ afterEach(async () => {
   await served.app.close();
 });
 
+const callerPropsSchema = z.object({ cookie: z.string() });
+
 class Caller {
   private readonly cookie: string;
 
-  constructor(cookie: string) {
-    this.cookie = cookie;
+  constructor(input: z.input<typeof callerPropsSchema>) {
+    this.cookie = callerPropsSchema.parse(input).cookie;
   }
 
   read() {
@@ -78,22 +81,22 @@ class Caller {
   }
 
   static owner(): Caller {
-    return new Caller(served.ada.cookie);
+    return new Caller({ cookie: served.ada.cookie });
   }
 
   static async member(): Promise<Caller> {
-    return new Caller(
-      await served.accounts.signIn({ email: 'alan@example.com' }),
-    );
+    return new Caller({
+      cookie: await served.accounts.signIn({ email: 'alan@example.com' }),
+    });
   }
 
   static async inNoWorkspace(): Promise<Caller> {
-    return new Caller(
-      await served.accounts.signIn({
+    return new Caller({
+      cookie: await served.accounts.signIn({
         email: 'hopper@example.com',
         inNoWorkspace: true,
       }),
-    );
+    });
   }
 
   static async otherWorkspaceOwner(): Promise<Caller> {
@@ -107,7 +110,7 @@ class Caller {
       headers: new Headers({ cookie }),
       workspaceId: workspace.id,
     });
-    return new Caller(cookie);
+    return new Caller({ cookie });
   }
 }
 

@@ -104,7 +104,10 @@ export class WorkspacesModule implements HttpModule {
     return this.workspaceSettings;
   }
 
-  /** The settings routes, served apart from `plugin` because they publish to live events, which are built after this module. */
+  /**
+   * The settings routes, served apart from `plugin` because they publish to live events, which are
+   * built after this module.
+   */
   settingsHttpModule(props: { liveEvents: LiveEvents }): HttpModule {
     const routes = new WorkspaceSettingsRoutes({
       ...this.guards(),
