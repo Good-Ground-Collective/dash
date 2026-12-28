@@ -61,15 +61,17 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
     workspaceId: string;
     nodeId: string;
   }): Promise<ReviewPickSet | null> {
-    const [row] = await this.database.system
-      .select()
-      .from(reviewPickSetTable)
-      .where(
-        and(
-          eq(reviewPickSetTable.workspaceId, props.workspaceId),
-          eq(reviewPickSetTable.pullRequestNodeId, props.nodeId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(reviewPickSetTable)
+        .where(
+          and(
+            eq(reviewPickSetTable.workspaceId, props.workspaceId),
+            eq(reviewPickSetTable.pullRequestNodeId, props.nodeId),
+          ),
         ),
-      );
+    );
     if (row === undefined) {
       return null;
     }

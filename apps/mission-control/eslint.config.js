@@ -103,8 +103,8 @@ const systemDatabaseSyntax = [
  * - `user-presence-repository.ts`: presence belongs to a person, not to any one workspace.
  * - `apns-registration-repository.ts`: an APNs registration belongs to a person's device.
  * - `push-subscription-repository.ts`: a push subscription belongs to a person's browser.
- * - `review-pick-sets-repository.ts`: a background run stores each set, and every query names its
- *   workspace itself.
+ * - `review-pick-sets-repository.ts`: a background run stores each set, naming its workspace
+ *   itself; the request read runs in the workspace.
  * - `review-pick-spend-repository.ts`: the picker's budget is the deployment's.
  * - `review-pick-triggers-repository.ts`: a background run records a trigger, naming its
  *   workspace itself.
