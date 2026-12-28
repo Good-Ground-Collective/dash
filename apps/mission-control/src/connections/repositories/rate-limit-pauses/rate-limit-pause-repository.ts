@@ -27,7 +27,7 @@ export class DrizzleRateLimitPauseRepository implements RateLimitPauseRepository
   }
 
   async pausedUntil(props: { connectionId: string }): Promise<Date | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ pausedUntil: connectionRateLimitPauseTable.pausedUntil })
       .from(connectionRateLimitPauseTable)
       .where(
@@ -37,7 +37,7 @@ export class DrizzleRateLimitPauseRepository implements RateLimitPauseRepository
   }
 
   async pause(props: { connectionId: string; until: Date }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(connectionRateLimitPauseTable)
       .values({ connectionId: props.connectionId, pausedUntil: props.until })
       .onConflictDoUpdate({

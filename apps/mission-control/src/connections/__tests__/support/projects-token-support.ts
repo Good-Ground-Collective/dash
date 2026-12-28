@@ -42,13 +42,18 @@ export class InMemoryProjectsTokenRepository implements ProjectsTokenRepository 
   readonly rows = new Map<string, StoredProjectsToken>();
 
   async save(props: {
+    workspaceId: string;
     connectionId: string;
     sealedToken: string;
     lastFour: string;
     scopes: readonly string[];
   }): Promise<void> {
-    this.rows.set(props.connectionId, {
-      ...props,
+    const { connectionId, sealedToken, lastFour, scopes } = props;
+    this.rows.set(connectionId, {
+      connectionId,
+      sealedToken,
+      lastFour,
+      scopes,
       updatedAt: new Date().toISOString(),
     });
   }
@@ -57,6 +62,12 @@ export class InMemoryProjectsTokenRepository implements ProjectsTokenRepository 
     connectionId: string;
   }): Promise<StoredProjectsToken | null> {
     return this.rows.get(props.connectionId) ?? null;
+  }
+
+  async findByConnection(props: {
+    connectionId: string;
+  }): Promise<StoredProjectsToken | null> {
+    return this.find(props);
   }
 
   async remove(props: { connectionId: string }): Promise<boolean> {

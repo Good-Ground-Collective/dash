@@ -1,20 +1,10 @@
-import type {
-  PgInsertValue,
-  PgTable,
-  PgUpdateSetSource,
-} from 'drizzle-orm/pg-core';
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import type { WorkspaceRows } from '#src/workspaces/__tests__/support/same-workspace/two-workspaces.ts';
 
-/** One workspace of the two, and the rows its fixtures hang from. */
-export interface RequestScopedWorkspace {
-  readonly workspaceId: string;
-  readonly userId: string;
-  readonly connectionId: string;
-  readonly threadId: string;
-}
-
-/** How one table gets a row in a workspace, and a change that would show on it. */
+/** How one request-scoped table is filled for the isolation test. */
 export interface RequestScopedFixture {
-  readonly table: PgTable;
-  row(workspace: RequestScopedWorkspace): PgInsertValue<PgTable>;
-  readonly change: PgUpdateSetSource<PgTable>;
+  /** Whether a row names its workspace itself, or through its connection. */
+  readonly ownedBy: 'workspace' | 'connection';
+  /** Stores one row belonging to `rows`. */
+  seed(executor: DatabaseExecutor, rows: WorkspaceRows): Promise<object>;
 }

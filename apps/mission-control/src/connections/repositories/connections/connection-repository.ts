@@ -81,7 +81,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     connectedBy: string;
     installation: Installation;
   }): Promise<OwnedConnection> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const row = await ConnectionRows.upsertOwned({ ...props, transaction });
       const repositories = await ConnectionRows.replaceRepositories({
         transaction,
@@ -97,7 +97,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     installation: Installation;
   }): Promise<boolean> {
     const { installation } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const [row] = await transaction
         .update(connectionTable)
         .set({
@@ -132,7 +132,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     installationId: string;
     suspended: boolean;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(connectionTable)
       .set({ suspended: props.suspended, updatedAt: new Date() })
       .where(this.installationIs(props));
@@ -142,7 +142,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     provider: string;
     installationId: string;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(connectionTable)
       .set({ updatedAt: new Date() })
       .where(
@@ -157,7 +157,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     if (props.providers.length === 0) {
       return [];
     }
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({
         provider: connectionTable.provider,
         installationId: connectionTable.installationId,
@@ -181,7 +181,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     provider: string;
     installationId: string;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(connectionTable)
       .where(this.installationIs(props));
   }
@@ -190,70 +190,76 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     provider: string;
     workspaceId: string;
   }): Promise<OwnedConnection[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.workspaceId, props.workspaceId),
-          eq(connectionTable.provider, props.provider),
-          eq(connectionTable.kind, 'owned'),
-        ),
-      )
-      .orderBy(asc(connectionTable.accountLogin), asc(connectionTable.id));
-    const repositories = await ConnectionRows.repositoriesOf({
-      orm: this.database.orm,
-      connectionIds: rows.map((row) => row.id),
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(connectionTable)
+        .where(
+          and(
+            eq(connectionTable.workspaceId, props.workspaceId),
+            eq(connectionTable.provider, props.provider),
+            eq(connectionTable.kind, 'owned'),
+          ),
+        )
+        .orderBy(asc(connectionTable.accountLogin), asc(connectionTable.id));
+      const repositories = await ConnectionRows.repositoriesOf({
+        executor: tx,
+        connectionIds: rows.map((row) => row.id),
+      });
+      return rows.map((row) =>
+        ConnectionRows.owned({
+          row,
+          repositories: repositories.filter(
+            (repository) => repository.connectionId === row.id,
+          ),
+        }),
+      );
     });
-    return rows.map((row) =>
-      ConnectionRows.owned({
-        row,
-        repositories: repositories.filter(
-          (repository) => repository.connectionId === row.id,
-        ),
-      }),
-    );
   }
 
   async findOwnedBy(props: {
     connectionId: string;
     workspaceId: string;
   }): Promise<OwnedConnection | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.id, props.connectionId),
-          eq(connectionTable.kind, 'owned'),
-          eq(connectionTable.workspaceId, props.workspaceId),
-        ),
-      );
-    if (row === undefined) {
-      return null;
-    }
-    const repositories = await ConnectionRows.repositoriesOf({
-      orm: this.database.orm,
-      connectionIds: [row.id],
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(connectionTable)
+        .where(
+          and(
+            eq(connectionTable.id, props.connectionId),
+            eq(connectionTable.kind, 'owned'),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
+        );
+      if (row === undefined) {
+        return null;
+      }
+      const repositories = await ConnectionRows.repositoriesOf({
+        executor: tx,
+        connectionIds: [row.id],
+      });
+      return ConnectionRows.owned({ row, repositories });
     });
-    return ConnectionRows.owned({ row, repositories });
   }
 
   async exists(props: {
     provider: string;
     workspaceId: string;
   }): Promise<boolean> {
-    const rows = await this.database.orm
-      .select({ id: connectionTable.id })
-      .from(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.workspaceId, props.workspaceId),
-          eq(connectionTable.provider, props.provider),
-          eq(connectionTable.suspended, false),
-        ),
-      )
-      .limit(1);
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ id: connectionTable.id })
+        .from(connectionTable)
+        .where(
+          and(
+            eq(connectionTable.workspaceId, props.workspaceId),
+            eq(connectionTable.provider, props.provider),
+            eq(connectionTable.suspended, false),
+          ),
+        )
+        .limit(1),
+    );
     return rows.length > 0;
   }
 
@@ -261,7 +267,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     provider: string;
     installationId: string;
   }): Promise<boolean> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ id: connectionTable.id })
       .from(connectionTable)
       .where(
@@ -281,7 +287,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     if (props.installationIds.length === 0) {
       return new Map();
     }
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({
         connectionId: connectionTable.id,
         workspaceId: connectionTable.workspaceId,

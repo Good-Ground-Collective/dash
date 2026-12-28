@@ -1,12 +1,18 @@
 import type { tableScopes } from '#src/workspaces/definitions/table-scopes/table-scopes.ts';
 
-/**
- * The tables whose requests run under row-level security, because the repositories that serve
- * them work inside `database.inWorkspace`. A module adds its tables here when it switches over.
- */
+/** The tables whose repositories run requests under row-level security. */
 export const requestScopedTables = [
   'task',
-
+  'connection',
+  'install_request',
+  'connection_github_guest_credential',
+  'connection_jira_credential',
+  'connection_github_project_follow',
+  'connection_jira_follow',
+  'connection_projects_token',
+  'connection_rate_limit_pause',
+  'connection_repository',
+  'jira_site_webhook',
   'github_assignment',
   'github_check',
   'github_check_rollup',
@@ -24,5 +30,3 @@ export const requestScopedTables = [
   'major_break_decision',
   'ticket_link_rule',
 ] as const satisfies readonly (keyof typeof tableScopes)[];
-
-export type RequestScopedTable = (typeof requestScopedTables)[number];
