@@ -14,7 +14,7 @@ const day = 24 * 60 * 60 * 1000;
 export class ArtifactRenderExpiryCases {
   static define(world: () => ArtifactWorld): void {
     it('fails a pending render nobody holds that was queued before the cutoff', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
 
       const failed = await world().renders.failUnclaimed({
         createdBefore: new Date(Date.now() + day),
@@ -30,7 +30,7 @@ export class ArtifactRenderExpiryCases {
       ]);
     });
     it('leaves a render queued after the cutoff alone', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
 
       const failed = await world().renders.failUnclaimed({
         createdBefore: new Date(Date.now() - day),
@@ -43,7 +43,7 @@ export class ArtifactRenderExpiryCases {
       ).toMatchObject([{ status: 'pending' }]);
     });
     it('leaves a claimed render to the claim rules, however old it is', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       await world().renders.claim({
         claimedAt: RenderFixtures.later(0),
         staleBefore: RenderFixtures.later(-2),
@@ -58,7 +58,7 @@ export class ArtifactRenderExpiryCases {
       expect(failed).toEqual([]);
     });
     it('leaves a render that has ended alone', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       await world().renders.fail({
         ...RenderFixtures.target('a'),
         failure: 'It threw.',

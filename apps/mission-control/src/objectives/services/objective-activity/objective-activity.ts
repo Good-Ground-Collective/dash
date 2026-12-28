@@ -100,6 +100,7 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
   }): Promise<ObjectiveActivityArtifact[]> {
     const histories = props.matches.map(({ history }) => history);
     const openComments = await this.comments.openCounts({
+      workspaceId: props.workspaceId,
       artifactIds: histories.map(({ artifact }) => artifact.id),
     });
     const openQuestions = await this.questions.openAmong({

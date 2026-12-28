@@ -5,6 +5,7 @@ import {
   type ArtifactWorld,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { RenderFixtures } from '#src/artifacts/__tests__/support/render-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { envelope, version } = ArtifactFixtures;
 
@@ -20,7 +21,7 @@ export class ArtifactRenderSettlementCases {
 
   private static cases(world: () => ArtifactWorld): void {
     beforeEach(async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
     });
     ArtifactRenderSettlementCases.states(world);
     ArtifactRenderSettlementCases.kinds(world);
@@ -43,7 +44,7 @@ export class ArtifactRenderSettlementCases {
       ).toEqual([envelope(1)]);
     });
     it('finds nothing while any one render is still pending', async () => {
-      await world().renders.queue(RenderFixtures.target('a', 'wide'));
+      await world().renders.queue(RenderFixtures.asked('a', 'wide'));
       await world().renders.complete({
         ...RenderFixtures.target('a'),
         ...measured,
@@ -75,6 +76,7 @@ export class ArtifactRenderSettlementCases {
         }),
       );
       await world().renders.recordRendered({
+        workspaceId: foundingWorkspaceId,
         versionId: envelope(2),
         variantKey: 'a',
         width: 'compact',
@@ -93,6 +95,7 @@ export class ArtifactRenderSettlementCases {
         }),
       );
       await world().renders.recordRendered({
+        workspaceId: foundingWorkspaceId,
         versionId: envelope(2),
         variantKey: 'a',
         width: 'compact',
@@ -110,9 +113,8 @@ export class ArtifactRenderSettlementCases {
         }),
       );
       await world().renders.queue({
+        ...RenderFixtures.asked('a'),
         versionId: envelope(2),
-        variantKey: 'a',
-        width: 'compact',
       });
       for (const versionId of [envelope(1), envelope(2)]) {
         await world().renders.complete({

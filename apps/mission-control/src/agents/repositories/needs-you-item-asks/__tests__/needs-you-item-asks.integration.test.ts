@@ -19,6 +19,7 @@ import { questionIds } from '#src/questions/__tests__/support/agent-question-fix
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
 import { GateThumbnails } from '#src/questions/services/question-artifact-gate/__tests__/support/gate-thumbnails.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
@@ -115,9 +116,12 @@ describe.skipIf(databaseUrl === null).each([
   });
 
   it('reads only the artifacts of that workspace for the questions, as a push does', async () => {
-    const artifacts = new DrizzleArtifacts({
-      database: AgentQuestionsDatabase.required(store).database,
-    });
+    const { database } = AgentQuestionsDatabase.required(store);
+    await database.orm
+      .update(agentQuestionTable)
+      .set({ reportedBy: otherBench, needsYouItemId: null })
+      .where(eq(agentQuestionTable.id, attached[other]?.questionId ?? ''));
+    const artifacts = new DrizzleArtifacts({ database });
 
     const histories = await artifacts.historiesForQuestions({
       questionIds: questionIdsAsked(),

@@ -13,4 +13,10 @@ export const requestScopedTables = [
   'connection_rate_limit_pause',
   'connection_repository',
   'jira_site_webhook',
+  'artifact',
+  'artifact_version',
+  'artifact_comment',
+  'artifact_question',
+  'artifact_render',
+  'artifact_object',
 ] as const satisfies readonly (keyof typeof tableScopes)[];

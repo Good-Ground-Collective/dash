@@ -8,6 +8,7 @@ import {
 import type { ArtifactsDatabase } from '#src/artifacts/__tests__/support/artifacts-database.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { envelope, version } = ArtifactFixtures;
 
@@ -32,6 +33,7 @@ export class ArtifactDatabaseCases {
       const questionId = await database().question();
       await database().artifacts.recordVersion(version(envelope(1)));
       await database().artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [ArtifactFixtures.ARTIFACT_ID],
         questionId,

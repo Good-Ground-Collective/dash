@@ -44,6 +44,12 @@ const systemDatabaseSyntax = [
  * - `projects-token-repository.ts`: opening a token for a tracker read names only the connection.
  * - `jira-site-repository.ts`: opening a site's token names only its connection.
  * - `github-guest-repository.ts`: pull request reads and reviews name only the guest connection.
+ * - `artifacts.ts`: the render sweep reads and settles verdicts across workspaces by version,
+ *   artifact or question id, and a question may name another workspace's artifact.
+ * - `artifact-settling.ts`: a version is settled by the render sweep, which serves every workspace.
+ * - `artifact-renders.ts`: one renderer claims and ends the renders of every workspace.
+ * - `artifact-origin-versions.ts`: the artifact origin serves a version by its unguessable id,
+ *   whichever workspace published it.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -63,6 +69,10 @@ export const systemDatabaseCallers = [
   'src/connections/repositories/projects-tokens/projects-token-repository.ts',
   'src/connections/repositories/jira-sites/jira-site-repository.ts',
   'src/connections/repositories/github-guests/github-guest-repository.ts',
+  'src/artifacts/repositories/artifacts/artifacts.ts',
+  'src/artifacts/repositories/artifacts/artifact-settling.ts',
+  'src/artifacts/repositories/artifact-renders/artifact-renders.ts',
+  'src/artifacts/repositories/artifact-origin-versions/artifact-origin-versions.ts',
 ];
 
 /**

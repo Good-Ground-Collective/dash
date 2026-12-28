@@ -16,7 +16,7 @@ export class ArtifactRenderDatabaseCases {
   private static group1(database: () => ArtifactsDatabase): void {
     it('deletes renders with their version', async () => {
       await database().artifacts.recordVersion(version(envelope(1)));
-      await database().renders.queue(RenderFixtures.target('a'));
+      await database().renders.queue(RenderFixtures.asked('a'));
 
       await database().deletePrincipal(
         (await database().artifacts.find({
