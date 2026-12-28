@@ -68,6 +68,11 @@ const systemDatabaseSyntax = [
  * - `review-snooze-repository.ts`: a snooze belongs to a person, not to any one workspace.
  * - `watched-checks-repository.ts`: what a person watches belongs to them, not to any one
  *   workspace.
+ * - `agent-heartbeat-repository.ts`: retention deletes old heartbeats of every workspace.
+ * - `agent-session-usage-repository.ts`: retention deletes quiet usage of every workspace.
+ * - `agent-session-repository.ts`: the watchdog marks silent sessions of every workspace.
+ * - `agent-question-intake-repository.ts`: releasing a held question knows only its principal,
+ *   whose workspace is looked up first.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -101,6 +106,10 @@ export const systemDatabaseCallers = [
   'src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts',
   'src/github-feed/repositories/review-snoozes/review-snooze-repository.ts',
   'src/github-feed/repositories/watched-checks/watched-checks-repository.ts',
+  'src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts',
+  'src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts',
+  'src/agents/repositories/agent-sessions/agent-session-repository.ts',
+  'src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts',
 ];
 
 /**
@@ -147,6 +156,14 @@ const childRowSecurityTests = [
 ];
 
 /**
+ * Covers the row-level security of every table that requests run restricted on, declared across
+ * several table files, so it is named for that behaviour and not after one of them.
+ */
+const requestScopedTableTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
+];
+
+/**
  * Covers the links that must stay inside one workspace, declared across several table files and one
  * migration, so it is named for that behaviour and not after one of them.
  */
@@ -186,6 +203,12 @@ export default [
   },
   {
     files: sameWorkspaceLinkTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: requestScopedTableTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

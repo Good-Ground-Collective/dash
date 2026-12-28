@@ -49,4 +49,9 @@ export const requestScopedTables = [
   'github_workflow_run',
   'major_break_decision',
   'ticket_link_rule',
+  'agent_session',
+  'agent_heartbeat',
+  'agent_session_usage',
+  'needs_you_item',
+  'agent_question',
 ] as const satisfies readonly (keyof typeof tableScopes)[];

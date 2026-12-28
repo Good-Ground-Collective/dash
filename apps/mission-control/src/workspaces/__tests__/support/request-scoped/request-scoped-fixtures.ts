@@ -18,6 +18,11 @@ import { artifactQuestionFixture } from '#src/workspaces/__tests__/support/reque
 import { artifactRenderFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-render-fixture.ts';
 import { artifactObjectFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-object-fixture.ts';
 import { githubFeedFixtures } from '#src/workspaces/__tests__/support/request-scoped/github-feed/github-feed-fixtures.ts';
+import { agentSessionFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-session-fixture.ts';
+import { agentHeartbeatFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-heartbeat-fixture.ts';
+import { agentSessionUsageFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-session-usage-fixture.ts';
+import { needsYouItemFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/needs-you-item-fixture.ts';
+import { agentQuestionFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-question-fixture.ts';
 import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
 import type { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
 
@@ -43,4 +48,9 @@ export const requestScopedFixtures = {
   artifact_render: artifactRenderFixture,
   artifact_object: artifactObjectFixture,
   ...githubFeedFixtures,
+  agent_session: agentSessionFixture,
+  agent_heartbeat: agentHeartbeatFixture,
+  agent_session_usage: agentSessionUsageFixture,
+  needs_you_item: needsYouItemFixture,
+  agent_question: agentQuestionFixture,
 } satisfies Record<(typeof requestScopedTables)[number], RequestScopedFixture>;

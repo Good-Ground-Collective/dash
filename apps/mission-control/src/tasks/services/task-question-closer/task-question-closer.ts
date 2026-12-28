@@ -36,6 +36,7 @@ export class TaskQuestionCloser implements TaskChangeListener {
       principalId: task.benchId,
       sessionId: task.sessionId,
       transaction: null,
+      workspaceId: task.workspaceId,
     });
 
     const bench = await this.principals.find({ id: task.benchId });

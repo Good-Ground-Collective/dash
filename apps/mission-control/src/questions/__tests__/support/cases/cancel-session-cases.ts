@@ -8,6 +8,7 @@ import {
   AgentQuestionCaseSuite,
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Cancelling the open questions of a session that ended. */
 export class CancelSessionCases {
@@ -46,6 +47,7 @@ export class CancelSessionCases {
           answered.id,
           AgentQuestionFixtures.answerMessage(answered.id),
           questionIds.ada,
+          foundingWorkspaceId,
         );
 
         const cancelled = await repository().cancelSession(

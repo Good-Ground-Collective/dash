@@ -53,7 +53,7 @@ export class DrizzleAgentQuestionIntakeRepository implements AgentQuestionIntake
     message: AgentQuestion;
     hold?: boolean | undefined;
   }): Promise<AgentQuestionIntakeResult> {
-    return this.database.orm.transaction((transaction) =>
+    return this.database.inWorkspace(props.workspaceId, (transaction) =>
       AgentQuestionLinking.link({
         questions: this.questions,
         items: this.items,
@@ -68,23 +68,23 @@ export class DrizzleAgentQuestionIntakeRepository implements AgentQuestionIntake
     principalId: string;
     questionId: string;
   }): Promise<AgentQuestionReleaseResult> {
-    return this.database.orm.transaction(async (transaction) => {
-      const [profile] = await transaction
-        .select({ workspaceId: serviceProfileTable.workspaceId })
-        .from(serviceProfileTable)
-        .where(eq(serviceProfileTable.principalId, props.principalId));
-      if (profile === undefined) {
-        return { kind: 'not_held' as const };
-      }
+    const [profile] = await this.database.system
+      .select({ workspaceId: serviceProfileTable.workspaceId })
+      .from(serviceProfileTable)
+      .where(eq(serviceProfileTable.principalId, props.principalId));
+    if (profile === undefined) {
+      return { kind: 'not_held' };
+    }
 
-      return AgentQuestionLinking.release({
+    return this.database.inWorkspace(profile.workspaceId, (transaction) =>
+      AgentQuestionLinking.release({
         questions: this.questions,
         items: this.items,
         questionItems: this.questionItems,
         transaction,
         ...props,
         workspaceId: profile.workspaceId,
-      });
-    });
+      }),
+    );
   }
 }

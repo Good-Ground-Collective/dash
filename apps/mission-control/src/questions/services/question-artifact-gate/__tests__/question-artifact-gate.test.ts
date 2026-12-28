@@ -27,7 +27,11 @@ describe('a question held for artifacts still being checked', () => {
   it('is left alone once the question has been closed some other way', async () => {
     const pending = await world.pending();
     const questionId = await world.hold([pending]);
-    await world.questions.close(questionId, 'cancelled', null);
+    await world.questions.closeUnanswered({
+      id: questionId,
+      outcome: 'cancelled',
+      workspaceId: foundingWorkspaceId,
+    });
 
     await world.accept(pending);
 

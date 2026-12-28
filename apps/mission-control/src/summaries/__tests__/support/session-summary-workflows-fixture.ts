@@ -1,6 +1,6 @@
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { DBOS, DBOSClient } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
 
@@ -50,6 +50,7 @@ export class SessionSummaryWorkflowsFixture {
     find: async (props: { id: string }) => (await this.owners).find(props),
   };
   private runtime: DbosWorkflowRuntime | undefined;
+  private systemDatabaseUrl: string | undefined;
   private unsubscribe: (() => void) | undefined;
 
   constructor(props: { monthlyBudgetUsd?: number; timeoutMs?: number } = {}) {
@@ -97,6 +98,7 @@ export class SessionSummaryWorkflowsFixture {
       await server.end();
     }
     url.pathname = `/${props.database}`;
+    this.systemDatabaseUrl = url.toString();
     this.workflows.registerWorkflows();
     this.runtime = new DbosWorkflowRuntime({
       databaseUrl: url.toString(),
@@ -185,6 +187,29 @@ export class SessionSummaryWorkflowsFixture {
 
   async stateOf(sessionId: string): Promise<AgentSessionState | null> {
     return this.sessions.findOwn({ reportedBy, sessionId });
+  }
+
+  /** Queues a summary with no workspace, as a run queued with only its session's key is. */
+  async queueWithoutWorkspace(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): Promise<void> {
+    if (this.systemDatabaseUrl === undefined) {
+      throw new TypeError('Launch the fixture before queueing a summary');
+    }
+    const client = await DBOSClient.create({
+      systemDatabaseUrl: this.systemDatabaseUrl,
+      systemDatabaseSchemaName: 'dbos',
+    });
+    try {
+      await client.enqueue(
+        { workflowName: 'sessionSummarise', queueName: 'session-summary' },
+        props.reportedBy,
+        props.sessionId,
+      );
+    } finally {
+      await client.destroy();
+    }
   }
 
   async untilSettled(): Promise<void> {

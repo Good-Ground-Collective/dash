@@ -12,6 +12,7 @@ export const requestScopedOwners = {
   version: { column: 'version_id', row: 'artifact' },
   bench: { column: 'service_profile_id', row: 'bench' },
   mapping: { column: 'mapping_id', row: 'mapping' },
+  reporter: { column: 'reported_by', row: 'bench' },
 } as const satisfies Record<
   string,
   { column: string; row: keyof WorkspaceRows }

@@ -58,6 +58,7 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
 
   async open(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<OpenMajorBreak[]> {
     const items = await this.items.openMajorBreaks(props);

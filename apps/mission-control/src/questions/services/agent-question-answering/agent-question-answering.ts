@@ -108,6 +108,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
       question.id,
       envelope,
       props.userId,
+      props.workspaceId,
     );
     if (result.kind === 'not_found') {
       throw new QuestionNotFoundError();
@@ -141,6 +142,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     const question = await this.links.findLinked({
       id: props.id,
       needsYouItemId: props.needsYouItemId,
+      workspaceId: props.workspaceId,
     });
     if (question === null) {
       throw new QuestionNotFoundError();
@@ -197,6 +199,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     try {
       const resolved = await this.settlement.resolveWhenNothingIsAsked(
         props.item,
+        props.workspaceId,
       );
       const principal = await this.principals.find({
         id: props.item.reportedBy,

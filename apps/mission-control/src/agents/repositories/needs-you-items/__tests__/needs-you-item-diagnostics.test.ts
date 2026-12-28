@@ -102,11 +102,16 @@ describe.skipIf(databaseUrl === null)(
       await Items.ask('ended');
       await Items.ask('waiting', 'session-2');
       await needsYou.resolveOne({
+        transaction: AgentRecordsDatabase.required(store).database.system,
         ...session,
         agentId: 'answered',
         reason: 'answered',
       });
-      await needsYou.resolveSession({ ...session, reason: 'session_ended' });
+      await needsYou.resolveSession({
+        transaction: AgentRecordsDatabase.required(store).database.system,
+        ...session,
+        reason: 'session_ended',
+      });
 
       expect(await Items.reasons()).toEqual({
         'session-1/answered': 'answered',
@@ -124,8 +129,12 @@ describe.skipIf(databaseUrl === null)(
       const { needsYou } = AgentRecordsDatabase.required(store);
       const dismissed = await Items.lose('lost-1');
       await Items.lose('lost-2');
-      await needsYou.dismissStopped({ id: dismissed.id });
+      await needsYou.dismissStopped({
+        workspaceId: foundingWorkspaceId,
+        id: dismissed.id,
+      });
       await needsYou.resolveStopped({
+        transaction: AgentRecordsDatabase.required(store).database.system,
         ...session,
         sessionId: 'lost-2',
         reason: 'resumed',
@@ -148,7 +157,12 @@ describe.skipIf(databaseUrl === null)(
       const olderClosed = await Items.ask('older-closed');
       const closed = await Items.ask('closed');
       for (const agentId of ['older-closed', 'closed']) {
-        await needsYou.resolveOne({ ...session, agentId, reason: 'answered' });
+        await needsYou.resolveOne({
+          transaction: AgentRecordsDatabase.required(store).database.system,
+          ...session,
+          agentId,
+          reason: 'answered',
+        });
       }
       const dayBeforeWindow = new Date(since.getTime() - 86_400_000);
       await Items.openedAt({

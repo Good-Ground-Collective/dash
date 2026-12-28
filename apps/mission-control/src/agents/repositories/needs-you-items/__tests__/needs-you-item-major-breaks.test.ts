@@ -315,6 +315,7 @@ describe.skipIf(databaseUrl === null)('Major break open listing', () => {
     });
 
     const opened = await needsYou.openMajorBreaks({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       connectionId: ownedId,
     });

@@ -46,8 +46,11 @@ export interface ServicePrincipalRepository {
   findKind(props: { id: string }): Promise<PrincipalKind | null>;
   /** Stores the `service` principal and its profile together, or neither. Rejects with `ServiceAccountTakenError` when the bench or agent already has one in that workspace. */
   create(record: ServicePrincipalRecord): Promise<ServicePrincipal>;
-  /** `null` for an unknown id and for a person's id alike. */
-  find(props: { id: string }): Promise<ServicePrincipal | null>;
+  /** `null` for an unknown id and for a person's id alike. Runs on `transaction` when given. */
+  find(props: {
+    id: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<ServicePrincipal | null>;
   /** The workspace's bench account for this bench id, whoever created it, or `null`. */
   findByBench(props: {
     workspaceId: string;
@@ -108,8 +111,11 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
     return row?.kind ?? null;
   }
 
-  async find(props: { id: string }): Promise<ServicePrincipal | null> {
-    const [row] = await this.select().where(
+  async find(props: {
+    id: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<ServicePrincipal | null> {
+    const [row] = await this.select(props.transaction).where(
       eq(serviceProfileTable.principalId, props.id),
     );
     return row === undefined ? null : this.toServicePrincipal(row);

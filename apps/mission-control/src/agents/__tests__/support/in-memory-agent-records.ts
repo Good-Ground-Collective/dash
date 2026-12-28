@@ -9,6 +9,7 @@ import type {
   RecordedAgentHeartbeat,
 } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { InMemorySessionPlugins } from '#src/agents/__tests__/support/session-plugins/in-memory-session-plugins.ts';
+import { inMemoryExecutor } from '#src/platform/__tests__/support/in-memory-executor.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type {
   AgentSessionRepository,
@@ -75,7 +76,7 @@ export class InMemoryAgentRecords
     record: AgentHeartbeatRecord,
     whenAdvanced?: (advanced: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>,
   ): Promise<RecordedAgentHeartbeat> {
     const restores = this.participants.map((entry) => entry.snapshot());
@@ -161,7 +162,7 @@ export class InMemoryAgentRecords
     waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>;
     whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]> {
@@ -196,7 +197,10 @@ export class InMemoryAgentRecords
         } as const;
         this.states.set(key, marked);
         try {
-          await props.whenMarked?.({ state: marked, transaction: null });
+          await props.whenMarked?.({
+            state: marked,
+            transaction: inMemoryExecutor,
+          });
         } catch (error) {
           this.states.set(key, state);
           if (props.whenFailed === undefined) {
@@ -218,7 +222,7 @@ export class InMemoryAgentRecords
     whenAdvanced:
       | ((advanced: {
           state: AgentSessionState;
-          transaction: DatabaseExecutor | null;
+          transaction: DatabaseExecutor;
         }) => Promise<void>)
       | undefined,
   ): Promise<RecordedAgentHeartbeat> {
@@ -262,7 +266,7 @@ export class InMemoryAgentRecords
       plugin: payload.plugin,
     });
     if (session !== null) {
-      await whenAdvanced?.({ state: session, transaction: null });
+      await whenAdvanced?.({ state: session, transaction: inMemoryExecutor });
     }
     return { outcome: 'created', heartbeat, session };
   }

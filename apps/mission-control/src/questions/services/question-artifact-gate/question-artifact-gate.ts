@@ -13,12 +13,15 @@ import type { AgentQuestionRecord } from '#src/questions/contracts/agent-questio
 import type { MailboxQuestion } from '#src/questions/contracts/mailbox-batch.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { PrincipalHeldQuestions } from '#src/questions/services/question-artifact-gate/principal-held-questions.ts';
 import type { QuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
 
 const publishingQuestionArtifactGatePropsSchema = z.object({
   artifacts: z.custom<Artifacts>(),
   questions:
-    z.custom<Pick<AgentQuestionRepository, 'findForPrincipal' | 'close'>>(),
+    z.custom<
+      Pick<AgentQuestionRepository, 'findForPrincipal' | 'closeUnanswered'>
+    >(),
   intake: z.custom<Pick<AgentQuestionIntakeRepository, 'release'>>(),
   items: z.custom<Pick<AgentItemFinder, 'findAgentItem'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
@@ -62,13 +65,13 @@ export class PublishingQuestionArtifactGate
   private readonly artifacts: Artifacts;
   private readonly questions: Pick<
     AgentQuestionRepository,
-    'findForPrincipal' | 'close'
+    'findForPrincipal' | 'closeUnanswered'
   >;
   private readonly intake: Pick<AgentQuestionIntakeRepository, 'release'>;
   private readonly items: Pick<AgentItemFinder, 'findAgentItem'>;
-  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly announcements: QuestionAnnouncements;
   private readonly cards: Pick<NeedsYouArtifactAttention, 'close'>;
+  private readonly held: PrincipalHeldQuestions;
 
   constructor(
     props: z.input<typeof publishingQuestionArtifactGatePropsSchema>,
@@ -78,9 +81,9 @@ export class PublishingQuestionArtifactGate
     this.questions = parsed.questions;
     this.intake = parsed.intake;
     this.items = parsed.items;
-    this.principals = parsed.principals;
     this.announcements = parsed.announcements;
     this.cards = parsed.cards;
+    this.held = new PrincipalHeldQuestions(parsed);
   }
 
   async check(props: {
@@ -141,12 +144,12 @@ export class PublishingQuestionArtifactGate
       questionId: props.questionId,
       artifactIds: named,
     });
-    await this.cards.close({ artifactIds: linked });
+    await this.cards.close({
+      artifactIds: linked,
+      workspaceId: props.workspaceId,
+    });
     if (named.some((artifactId) => !linked.includes(artifactId))) {
-      await this.withdraw({
-        principalId: props.principalId,
-        questionId: props.questionId,
-      });
+      await this.withdraw(props);
     }
   }
 
@@ -156,10 +159,7 @@ export class PublishingQuestionArtifactGate
     verdict: 'accepted' | 'rejected' | null;
   }): Promise<void> {
     const { principalId, questionId } = props;
-    const question = await this.questions.findForPrincipal(
-      questionId,
-      principalId,
-    );
+    const question = await this.held.find({ principalId, questionId });
     if (question === null || question.status !== 'open') {
       return;
     }
@@ -251,12 +251,18 @@ export class PublishingQuestionArtifactGate
   private async withdraw(props: {
     principalId: string;
     questionId: string;
+    workspaceId?: string;
   }): Promise<void> {
-    const closed = await this.questions.close(
-      props.questionId,
-      'withdrawn',
-      null,
-    );
+    const workspaceId =
+      props.workspaceId ?? (await this.held.workspaceOf(props.principalId));
+    if (workspaceId === null) {
+      return;
+    }
+    const closed = await this.questions.closeUnanswered({
+      id: props.questionId,
+      outcome: 'withdrawn',
+      workspaceId,
+    });
     if (closed.kind !== 'changed') {
       return;
     }
@@ -283,10 +289,7 @@ export class PublishingQuestionArtifactGate
       });
       return;
     }
-    const question = await this.questions.findForPrincipal(
-      props.questionId,
-      props.principalId,
-    );
+    const question = await this.held.find(props);
     if (question?.status === 'open' && question.needsYouItemId !== null) {
       await this.announceInPlace({ principalId: props.principalId, question });
     }
@@ -300,13 +303,13 @@ export class PublishingQuestionArtifactGate
     if (needsYouItemId === null) {
       return;
     }
-    const principal = await this.principals.find({ id: props.principalId });
-    if (principal === null) {
+    const workspaceId = await this.held.workspaceOf(props.principalId);
+    if (workspaceId === null) {
       return;
     }
     const item = await this.items.findAgentItem({
       id: needsYouItemId,
-      workspaceId: principal.workspaceId,
+      workspaceId,
     });
     if (item === null || item.resolvedAt !== null) {
       return;

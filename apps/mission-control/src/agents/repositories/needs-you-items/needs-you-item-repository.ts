@@ -59,56 +59,86 @@ export interface NeedsYouItemRepository extends AgentItemFinder {
     workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
-  /** Locks the session's own row `FOR SHARE` until `transaction` ends, so its ending heartbeat's upsert waits, and when `agentId` names a subagent then that subagent's own row too, after the session's. Call it before the first item write of a subagent's or question's state, so the row locks always come before any item row lock. Answers whether the session's row, or the named subagent's, has ended, `false` when there is no such row. Runs on `transaction` when given. */
+  /**
+   * Locks the session's own row `FOR SHARE` until `transaction` ends, so its ending heartbeat's
+   * upsert waits, and when `agentId` names a subagent then that subagent's own row too, after the
+   * session's. Call it before the first item write of a subagent's or question's state, so the row
+   * locks always come before any item row lock. Answers whether the session's row, or the named
+   * subagent's, has ended, `false` when there is no such row. Runs on `transaction`.
+   */
   lockParent(props: {
     reportedBy: string;
     sessionId: string;
     agentId?: string | null | undefined;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<boolean>;
-  /** Resolves the open item of one session or subagent for `reason`, and answers it, or nothing when it had none or it is among the ids in `sparing`. Runs on `transaction` when given. */
+  /**
+   * Resolves the open item of one session or subagent for `reason`, and answers it, or nothing when
+   * it had none or it is among the ids in `sparing`. Runs on `transaction`.
+   */
   resolveOne(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
     sparing?: readonly string[] | undefined;
     reason: NeedsYouResolvedReason;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Resolves the item with this id for `reason` when it is still open, and answers it, or nothing when it is already resolved or does not exist. Unlike `resolveOne` it never touches another item of the same session. Runs on `transaction` when given. */
+  /**
+   * Resolves the item with this id for `reason` when it is still open, and answers it, or nothing
+   * when it is already resolved or does not exist. Unlike `resolveOne` it never touches another
+   * item of the same session. Runs on `transaction`.
+   */
   resolveItem(props: {
     id: string;
     reason: NeedsYouResolvedReason;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Resolves every open item of a session and its subagents for `reason`, except the ids in `sparing`. Runs on `transaction` when given. */
+  /**
+   * Resolves every open item of a session and its subagents for `reason`, except the ids in
+   * `sparing`. Runs on `transaction`.
+   */
   resolveSession(props: {
     reportedBy: string;
     sessionId: string;
     sparing?: readonly string[] | undefined;
     reason: NeedsYouResolvedReason;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Resolves the open `stopped_responding` item of a session for `reason`, and answers it, or nothing when it had none. Runs on `transaction` when given. */
+  /**
+   * Resolves the open `stopped_responding` item of a session for `reason`, and answers it, or
+   * nothing when it had none. Runs on `transaction`.
+   */
   resolveStopped(props: {
     reportedBy: string;
     sessionId: string;
     reason: NeedsYouResolvedReason;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem[]>;
   /** Dismisses the open `stopped_responding` item with this id, which resolves it for good as `dismissed`, and answers it, or nothing when it is not open or is of another kind. A later loss of the session opens a new item, as `open` does for any resolved one. Runs on `transaction` when given. */
   dismissStopped(props: {
     id: string;
+    workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
   /** Clears the item from the Needs you of each of `userIds` for good, on every device, without resolving it or telling its agent anything: it stays open for everyone else and for the agent, and a heartbeat that repeats the same request neither reopens nor shows it, while a later request is a new item. Answers `recorded` when the item was newly cleared for any of them and `already` when they all had cleared it. Records nothing and answers `asked` when a mailbox question is open and linked to the item, checking that and inserting in one transaction that locks the item row, as the question linker does, so a question linked meanwhile is not missed. Runs on `transaction` when given, else in one of its own. */
   dismissFor(props: {
     id: string;
     userIds: readonly string[];
+    workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<DismissalOutcome>;
-  /** Resolves as `answered` the open request of one session or subagent that `userId` dismissed, when it asked something other than `question` and has no open mailbox question linked to it, and answers it, or nothing when there is no such item. A request the person dismissed holds the session's open slot, so the agent's next, different request could not open until this closes it; the same question repeated leaves it dismissed. The caller takes `lockParent` first. Runs on `transaction` when given. */
-  resolveDismissed(props: DismissedRequestScope): Promise<AgentNeedsYouItem[]>;
+  /**
+   * Resolves as `answered` the open request of one session or subagent that `userId` dismissed,
+   * when it asked something other than `question` and has no open mailbox question linked to it,
+   * and answers it, or nothing when there is no such item. A request the person dismissed holds the
+   * session's open slot, so the agent's next, different request could not open until this closes
+   * it; the same question repeated leaves it dismissed. The caller takes `lockParent` first. Runs
+   * on `transaction`.
+   */
+  resolveDismissed(
+    props: DismissedRequestScope & { transaction: DatabaseExecutor },
+  ): Promise<AgentNeedsYouItem[]>;
   /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over, or whose workflow has no failing run since `idleBefore` (an item's last failing run is kept, and a read that shows a newer one advances it). Runs on `transaction` when given, else in one of its own. */
   replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
@@ -127,6 +157,7 @@ export interface NeedsYouItemRepository extends AgentItemFinder {
   /** The person's open major break items for the connection, newest first. */
   openMajorBreaks(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<MajorBreakNeedsYouItem[]>;
   /** Every agent question of the workspace opened since `since` or still open, newest first, at most 200, each with why it closed. Needs you lists agent items for everyone in the workspace, and so does this. */
@@ -171,24 +202,22 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemOpening.open({
-      executor: props.transaction ?? this.database.orm,
-      ...props,
-    });
+    return this.within(props, (executor) =>
+      NeedsYouItemOpening.open({ ...props, executor }),
+    );
   }
 
   async replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement> {
-    const { transaction, ...replacing } = props;
-    return this.within(transaction, (executor) =>
-      NeedsYouItemMajorBreaks.replace({ executor, ...replacing }),
+    return this.within(props, (executor) =>
+      NeedsYouItemMajorBreaks.replace({ ...props, executor }),
     );
   }
 
   async lockParent(props: Props<'lockParent'>): Promise<boolean> {
     return NeedsYouItemSessions.lockedEnded({
-      executor: props.transaction ?? this.database.orm,
+      executor: props.transaction,
       reportedBy: props.reportedBy,
       sessionId: props.sessionId,
       agentId: props.agentId ?? null,
@@ -234,25 +263,26 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   async findAgentItem(
     props: Props<'findAgentItem'>,
   ): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemLookup.agentItem({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemLookup.agentItem({ ...props, executor: tx }),
+    );
   }
 
   async dismissStopped(
     props: Props<'dismissStopped'>,
   ): Promise<AgentNeedsYouItem[]> {
-    return this.resolveWhere(
-      NeedsYouItemResolving.stoppedItem(props),
-      'dismissed',
-      props.transaction,
+    return this.within(props, (executor) =>
+      this.resolveWhere(
+        NeedsYouItemResolving.stoppedItem(props),
+        'dismissed',
+        executor,
+      ),
     );
   }
 
   async dismissFor(props: Props<'dismissFor'>): Promise<DismissalOutcome> {
-    return this.within(props.transaction, (executor) =>
-      NeedsYouItemDismissals.record({ executor, ...props }),
+    return this.within(props, (executor) =>
+      NeedsYouItemDismissals.record({ ...props, executor }),
     );
   }
 
@@ -261,7 +291,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   ): Promise<AgentNeedsYouItem[]> {
     return NeedsYouItemDismissals.supersede({
       ...props,
-      executor: props.transaction ?? this.database.orm,
+      executor: props.transaction,
     });
   }
 
@@ -275,55 +305,58 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     userId: string;
     workspaceId: string;
   }): Promise<NeedsYouItem[]> {
-    return NeedsYouItemListing.openFor({
-      executor: this.database.orm,
-      ...props,
-      thumbnailOrigin: this.thumbnailOrigin,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemListing.openFor({
+        ...props,
+        executor: tx,
+        thumbnailOrigin: this.thumbnailOrigin,
+      }),
+    );
   }
 
   async openMajorBreaks(
     props: Parameters<NeedsYouItemRepository['openMajorBreaks']>[0],
   ): Promise<MajorBreakNeedsYouItem[]> {
-    return NeedsYouItemMajorBreaks.openFor({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemMajorBreaks.openFor({ ...props, executor: tx }),
+    );
   }
 
   async agentQuestionsSince(
     props: Parameters<NeedsYouItemRepository['agentQuestionsSince']>[0],
   ): Promise<AgentQuestionRecord[]> {
-    return NeedsYouItemDiagnostics.questionsSince({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemDiagnostics.questionsSince({ ...props, executor: tx }),
+    );
   }
 
   async retiredSince(
     props: Parameters<NeedsYouItemRepository['retiredSince']>[0],
   ): Promise<RetiredItemCounts> {
-    return NeedsYouItemDiagnostics.retiredSince({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemDiagnostics.retiredSince({ ...props, executor: tx }),
+    );
   }
 
+  /** Runs `work` on the caller's transaction, else in one of the workspace's own. */
   private async within<T>(
-    transaction: DatabaseExecutor | undefined,
+    scope: {
+      transaction?: DatabaseExecutor | undefined;
+      workspaceId: string;
+    },
     work: (executor: DatabaseExecutor) => Promise<T>,
   ): Promise<T> {
-    if (transaction !== undefined) return work(transaction);
-    return this.database.orm.transaction((own) => work(own));
+    if (scope.transaction !== undefined) return work(scope.transaction);
+    return this.database.inWorkspace(scope.workspaceId, work);
   }
 
   private async resolveWhere(
     scope: ReturnType<typeof and>,
     reason: NeedsYouResolvedReason,
-    transaction?: DatabaseExecutor,
+    executor: DatabaseExecutor,
   ): Promise<AgentNeedsYouItem[]> {
     return NeedsYouItemResolving.open({
-      executor: transaction ?? this.database.orm,
+      executor,
       scope,
       reason,
     });

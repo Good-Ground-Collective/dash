@@ -20,7 +20,10 @@ const drizzleAgentQuestionSettlementPropsSchema = z.object({
 
 export interface AgentQuestionSettlementRepository {
   /** Resolves the item as answered when it is still unresolved and no question linked to it is open, and answers the items it resolved, none otherwise. The check and the resolution run in one transaction under the item's row lock, so a question intake links meanwhile is never left open on a resolved item. */
-  resolveWhenNothingIsAsked(item: SettledItem): Promise<AgentNeedsYouItem[]>;
+  resolveWhenNothingIsAsked(
+    item: SettledItem,
+    workspaceId: string,
+  ): Promise<AgentNeedsYouItem[]>;
 }
 
 export class DrizzleAgentQuestionSettlementRepository implements AgentQuestionSettlementRepository {
@@ -47,8 +50,9 @@ export class DrizzleAgentQuestionSettlementRepository implements AgentQuestionSe
 
   async resolveWhenNothingIsAsked(
     item: SettledItem,
+    workspaceId: string,
   ): Promise<AgentNeedsYouItem[]> {
-    return this.database.orm.transaction((transaction) =>
+    return this.database.inWorkspace(workspaceId, (transaction) =>
       AgentQuestionSettling.resolveWhenNothingIsAsked({
         items: this.items,
         questionItems: this.questionItems,

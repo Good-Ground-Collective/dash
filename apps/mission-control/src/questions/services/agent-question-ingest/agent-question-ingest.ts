@@ -140,16 +140,18 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     }
     return item.kind === 'question'
       ? this.store({ principalId, workspaceId, message: item.message })
-      : this.close({ principalId, message: item.message });
+      : this.close({ principalId, workspaceId, message: item.message });
   }
 
   private async close(props: {
     principalId: string;
+    workspaceId: string;
     message: MailboxAnswer;
   }): Promise<MailboxResult> {
     const { questionId } = props.message.payload;
     const closed = await this.closing.closeFromTerminal({
       principalId: props.principalId,
+      workspaceId: props.workspaceId,
       answer: props.message,
     });
 

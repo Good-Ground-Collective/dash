@@ -105,11 +105,16 @@ describe('PublishingNeedsYouArtifactAttention keeping one card', () => {
   });
 });
 
+const closing = {
+  workspaceId: foundingWorkspaceId,
+  artifactIds: [artifactId],
+};
+
 describe('PublishingNeedsYouArtifactAttention closing a card', () => {
   it('closes the open card when a question picks the artifact up, and tells the owner', async () => {
     await world.settle();
 
-    await world.attention.close({ artifactIds: [artifactId] });
+    await world.attention.close(closing);
 
     expect(await world.listFor(ownerId)).toEqual([]);
     expect(world.published).toMatchObject([
@@ -126,7 +131,7 @@ describe('PublishingNeedsYouArtifactAttention closing a card', () => {
   });
 
   it('says nothing when the artifact has no open card', async () => {
-    await world.attention.close({ artifactIds: [artifactId] });
+    await world.attention.close(closing);
 
     expect(world.published).toEqual([]);
   });
