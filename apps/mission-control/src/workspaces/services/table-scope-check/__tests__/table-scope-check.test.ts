@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { InheritedPolicyCases } from '#src/workspaces/__tests__/support/scope-check/inherited-policy-cases.ts';
 import { PolicyExpressionCases } from '#src/workspaces/__tests__/support/scope-check/policy-expression-cases.ts';
 import { ScopedSchema } from '#src/workspaces/__tests__/support/scope-check/scoped-schema.ts';
 import { SharedKeyCases } from '#src/workspaces/__tests__/support/scope-check/shared-key-cases.ts';
@@ -111,7 +112,10 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
           ...scoped,
           repository: { kind: 'inherits', through, parent },
         }),
-      ).toEqual([`repository: needs an FK from ${through} to ${parent}`]);
+      ).toEqual([
+        `repository: needs an FK from ${through} to ${parent}`,
+        `repository: its policy repository_workspace must reference ${through} and ${parent}`,
+      ]);
     },
   );
 
@@ -165,6 +169,7 @@ describe('RegistryTableScopeCheck parent chains', () => {
       ),
     ).toEqual([
       'repository: its parents never reach a workspace table',
+      'repository: its policy repository_workspace must reference latest_release_id and release',
       'release: its parents never reach a workspace table',
     ]);
   });
@@ -242,6 +247,7 @@ describe('RegistryTableScopeCheck policy rules', () => {
   });
 
   PolicyExpressionCases.define();
+  InheritedPolicyCases.define();
 
   it.each(['personal', 'system'] as const)(
     'reports a %s table with row level security',

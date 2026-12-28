@@ -1,5 +1,5 @@
 {
-  "id": "15cefdd8-0c55-440f-a12b-1c1d12661432",
+  "id": "67a0e7a9-849b-4e73-a345-62dfa7cc9ecc",
   "prevId": "706cf7f0-614f-4e02-b806-f6d2e6d86c0a",
   "version": "7",
   "dialect": "postgresql",
@@ -4856,9 +4856,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "connection_repository_workspace": {
+          "name": "connection_repository_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"connection_repository\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.connection": {
       "name": "connection",
@@ -5306,9 +5316,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "connection_github_project_follow_workspace": {
+          "name": "connection_github_project_follow_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"connection_github_project_follow\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.install_request": {
       "name": "install_request",
@@ -5463,9 +5483,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "connection_jira_follow_workspace": {
+          "name": "connection_jira_follow_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"connection_jira_follow\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.jira_site_webhook": {
       "name": "jira_site_webhook",
@@ -5947,9 +5977,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "connection_projects_token_workspace": {
+          "name": "connection_projects_token_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"connection_projects_token\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.connection_rate_limit_pause": {
       "name": "connection_rate_limit_pause",
@@ -5986,9 +6026,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "connection_rate_limit_pause_workspace": {
+          "name": "connection_rate_limit_pause_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"connection_rate_limit_pause\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.webhook_delivery": {
       "name": "webhook_delivery",
@@ -6099,79 +6149,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.github_assignment": {
-      "name": "github_assignment",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject_node_id": {
-          "name": "subject_node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject_kind": {
-          "name": "subject_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "login": {
-          "name": "login",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "github_assignment_connection_id_connection_id_fk": {
-          "name": "github_assignment_connection_id_connection_id_fk",
-          "tableFrom": "github_assignment",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "github_assignment_connection_id_subject_node_id_login_role_pk": {
-          "name": "github_assignment_connection_id_subject_node_id_login_role_pk",
-          "columns": [
-            "connection_id",
-            "subject_node_id",
-            "login",
-            "role"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.github_check_rollup": {
       "name": "github_check_rollup",
       "schema": "",
@@ -6251,9 +6228,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_check_rollup_workspace": {
+          "name": "github_check_rollup_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_check_rollup\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_check": {
       "name": "github_check",
@@ -6387,9 +6374,225 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_check_workspace": {
+          "name": "github_check_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_check\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
+    },
+    "public.github_workflow_run": {
+      "name": "github_workflow_run",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repository_node_id": {
+          "name": "repository_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pull_request_node_id": {
+          "name": "pull_request_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "workflow_name": {
+          "name": "workflow_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_number": {
+          "name": "run_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "branch": {
+          "name": "branch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "head_sha": {
+          "name": "head_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event": {
+          "name": "event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conclusion": {
+          "name": "conclusion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "github_workflow_run_connection_id_connection_id_fk": {
+          "name": "github_workflow_run_connection_id_connection_id_fk",
+          "tableFrom": "github_workflow_run",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "github_workflow_run_connection_id_node_id_pk": {
+          "name": "github_workflow_run_connection_id_node_id_pk",
+          "columns": [
+            "connection_id",
+            "node_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "github_workflow_run_workspace": {
+          "name": "github_workflow_run_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_workflow_run\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.github_assignment": {
+      "name": "github_assignment",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_node_id": {
+          "name": "subject_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_kind": {
+          "name": "subject_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "login": {
+          "name": "login",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "github_assignment_connection_id_connection_id_fk": {
+          "name": "github_assignment_connection_id_connection_id_fk",
+          "tableFrom": "github_assignment",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "github_assignment_connection_id_subject_node_id_login_role_pk": {
+          "name": "github_assignment_connection_id_subject_node_id_login_role_pk",
+          "columns": [
+            "connection_id",
+            "subject_node_id",
+            "login",
+            "role"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "github_assignment_workspace": {
+          "name": "github_assignment_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_assignment\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
     },
     "public.github_issue": {
       "name": "github_issue",
@@ -6482,9 +6685,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_issue_workspace": {
+          "name": "github_issue_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_issue\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_pull_request": {
       "name": "github_pull_request",
@@ -6670,9 +6883,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_pull_request_workspace": {
+          "name": "github_pull_request_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_pull_request\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_release": {
       "name": "github_release",
@@ -6777,9 +7000,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_release_workspace": {
+          "name": "github_release_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_release\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_repo": {
       "name": "github_repo",
@@ -6879,9 +7112,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_repo_workspace": {
+          "name": "github_repo_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_repo\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_review_bot_review": {
       "name": "github_review_bot_review",
@@ -6957,9 +7200,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_review_bot_review_workspace": {
+          "name": "github_review_bot_review_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_review_bot_review\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_review_request": {
       "name": "github_review_request",
@@ -7024,9 +7277,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_review_request_workspace": {
+          "name": "github_review_request_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_review_request\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_sync": {
       "name": "github_sync",
@@ -7099,122 +7362,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.github_workflow_run": {
-      "name": "github_workflow_run",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "node_id": {
-          "name": "node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "repository_node_id": {
-          "name": "repository_node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pull_request_node_id": {
-          "name": "pull_request_node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "workflow_name": {
-          "name": "workflow_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_number": {
-          "name": "run_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "branch": {
-          "name": "branch",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "head_sha": {
-          "name": "head_sha",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event": {
-          "name": "event",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "conclusion": {
-          "name": "conclusion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "github_workflow_run_connection_id_connection_id_fk": {
-          "name": "github_workflow_run_connection_id_connection_id_fk",
-          "tableFrom": "github_workflow_run",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
+      "policies": {
+        "github_sync_workspace": {
+          "name": "github_sync_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
           ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_sync\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
         }
       },
-      "compositePrimaryKeys": {
-        "github_workflow_run_connection_id_node_id_pk": {
-          "name": "github_workflow_run_connection_id_node_id_pk",
-          "columns": [
-            "connection_id",
-            "node_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.major_break_decision": {
       "name": "major_break_decision",
@@ -7427,7 +7587,17 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "major_break_decision_workspace": {
+          "name": "major_break_decision_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"major_break_decision\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {
         "major_break_decision_outcome_check": {
           "name": "major_break_decision_outcome_check",
@@ -7438,7 +7608,7 @@
           "value": "(\"major_break_decision\".\"reason\" = 'rule') = (\"major_break_decision\".\"matched_repository\" is not null and \"major_break_decision\".\"matched_pattern\" is not null) and (\"major_break_decision\".\"matched_repository\" is null) = (\"major_break_decision\".\"matched_pattern\" is null)"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_pull_review_submission": {
       "name": "github_pull_review_submission",
@@ -7737,9 +7907,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_connection_review_bots_workspace": {
+          "name": "github_connection_review_bots_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_connection_review_bots\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_review_snooze": {
       "name": "github_review_snooze",
@@ -7842,9 +8022,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "github_sync_request_workspace": {
+          "name": "github_sync_request_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"github_sync_request\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.ticket_link_rule": {
       "name": "ticket_link_rule",
@@ -7923,9 +8113,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "ticket_link_rule_workspace": {
+          "name": "ticket_link_rule_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"ticket_link_rule\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.github_watch_override": {
       "name": "github_watch_override",
@@ -8816,9 +9016,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "mention_sync_workspace": {
+          "name": "mention_sync_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"mention_sync\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.mention_verdict": {
       "name": "mention_verdict",
@@ -8916,7 +9126,17 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "mention_verdict_workspace": {
+          "name": "mention_verdict_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"mention\" p WHERE p.\"id\" = \"mention_verdict\".\"mention_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {
         "mention_verdict_outcome_check": {
           "name": "mention_verdict_outcome_check",
@@ -8927,7 +9147,7 @@
           "value": "(\"mention_verdict\".\"override\" is null) = (\"mention_verdict\".\"overridden_at\" is null)"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.mention": {
       "name": "mention",
@@ -9553,9 +9773,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_ticket_dependency_workspace": {
+          "name": "objective_ticket_dependency_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_ticket_dependency\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.objective_overlay_orphan": {
       "name": "objective_overlay_orphan",
@@ -9860,9 +10090,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_activity_workspace": {
+          "name": "objective_activity_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_activity\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.objective_detail": {
       "name": "objective_detail",
@@ -9955,14 +10195,24 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_detail_workspace": {
+          "name": "objective_detail_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_detail\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {
         "objective_detail_sandbox_check": {
           "name": "objective_detail_sandbox_check",
           "value": "\"objective_detail\".\"sandbox\" in ('host', 'container')"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.objective_epic": {
       "name": "objective_epic",
@@ -10085,9 +10335,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_epic_workspace": {
+          "name": "objective_epic_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_epic\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.objective_initiative": {
       "name": "objective_initiative",
@@ -10210,9 +10470,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_initiative_workspace": {
+          "name": "objective_initiative_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_initiative\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.objective_placement": {
       "name": "objective_placement",
@@ -10277,9 +10547,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_placement_workspace": {
+          "name": "objective_placement_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_placement\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.objective_sync": {
       "name": "objective_sync",
@@ -10347,9 +10627,19 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_sync_workspace": {
+          "name": "objective_sync_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_sync\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.objective_ticket": {
       "name": "objective_ticket",
@@ -10509,14 +10799,24 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "objective_ticket_workspace": {
+          "name": "objective_ticket_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "EXISTS (SELECT 1 FROM \"connection\" p WHERE p.\"id\" = \"objective_ticket\".\"connection_id\" AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)"
+        }
+      },
       "checkConstraints": {
         "objective_ticket_sandbox_check": {
           "name": "objective_ticket_sandbox_check",
           "value": "\"objective_ticket\".\"sandbox\" in ('host', 'container')"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.user_objectives_setting": {
       "name": "user_objectives_setting",
@@ -13062,12 +13362,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
-        },
-        "network": {
-          "name": "network",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -13371,10 +13665,6 @@
         "task_slot_weight_check": {
           "name": "task_slot_weight_check",
           "value": "\"task\".\"slot_weight\" between 1 and 21"
-        },
-        "task_network_check": {
-          "name": "task_network_check",
-          "value": "\"task\".\"network\" is null or \"task\".\"network\" in ('internet', 'local')"
         }
       },
       "isRLSEnabled": true

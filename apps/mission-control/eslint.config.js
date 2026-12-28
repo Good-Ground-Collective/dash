@@ -69,6 +69,14 @@ const workspaceIsolationTests = [
   'src/workspaces/__tests__/workspace-scenario-isolation.integration.test.ts',
 ];
 
+/**
+ * Covers the row-level security of every connection child table, declared across several
+ * table files, so it is named for that behaviour and not after one of them.
+ */
+const connectionRowSecurityTests = [
+  'src/github-feed/__tests__/connection-row-security.integration.test.ts',
+];
+
 export default [
   ...config,
   {
@@ -85,6 +93,12 @@ export default [
     files: [...systemDatabaseCallers, 'src/**/__tests__/**'],
     rules: {
       'no-restricted-syntax': ['error', providerBoundarySyntax],
+    },
+  },
+  {
+    files: connectionRowSecurityTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },
   },
   {

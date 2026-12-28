@@ -8,6 +8,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { ConnectionRowPolicies } from '#src/connections/repositories/connections/connection-row-policies.ts';
 
 /** A ticket key prefix on one GitHub connection, unique there whatever its letter case, and the address template its tickets open at. */
 export const ticketLinkRuleTable = pgTable(
@@ -28,5 +29,9 @@ export const ticketLinkRuleTable = pgTable(
       table.connectionId,
       sql`lower(${table.prefix})`,
     ),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'ticket_link_rule_workspace',
+      table.connectionId,
+    ),
   ],
-);
+).enableRLS();
