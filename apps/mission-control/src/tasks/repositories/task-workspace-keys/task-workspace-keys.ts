@@ -3,7 +3,9 @@ import { type AnyPgColumn, foreignKey } from 'drizzle-orm/pg-core';
 import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 
-/** The columns of a task that name another row of its workspace, and the ones that row names it by. */
+/**
+ * The columns of a task that name another row of its workspace, and the ones that row names it by.
+ */
 export interface TaskWorkspaceColumns {
   readonly id: AnyPgColumn;
   readonly workspaceId: AnyPgColumn;

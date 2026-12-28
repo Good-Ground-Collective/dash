@@ -31,7 +31,10 @@ const writer = {
 
 /** Builds the note envelopes and stored drafts the note tests share. */
 export class MissionNoteFixtures {
-  /** A draft of `kind` Ada wrote in the founding workspace, filed under `example/widgets` epic 979, with `changes` laid over. A draft of another workspace is reported by that workspace’s bench. */
+  /**
+   * A draft of `kind` Ada wrote in the founding workspace, filed under `example/widgets` epic 979,
+   * with `changes` laid over. A draft of another workspace is reported by that workspace’s bench.
+   */
   static draft(
     kind: MissionNoteDraft['kind'],
     changes: Partial<MissionNoteDraft> = {},

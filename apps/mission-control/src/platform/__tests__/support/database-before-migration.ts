@@ -38,7 +38,10 @@ export class DatabaseBeforeMigration {
     return database;
   }
 
-  /** Runs every migration `database` has not run yet that comes before `migration`, named by its tag without the number. */
+  /**
+   * Runs every migration `database` has not run yet that comes before `migration`, named by its tag
+   * without the number.
+   */
   static async upgrade(
     database: PostgresDatabase,
     migration: string,
