@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"unicode"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -85,14 +86,27 @@ func objectOf(value json.RawMessage) (map[string]json.RawMessage, bool) {
 	if err := json.Unmarshal(value, &object); err != nil || object == nil {
 		return nil, false
 	}
-	names := make([]string, 0, len(object))
+	names := make(map[string]struct{}, len(object))
 	for name := range object {
-		if slices.ContainsFunc(names, func(other string) bool { return strings.EqualFold(name, other) }) {
-			return nil, false
-		}
-		names = append(names, name)
+		names[folded(name)] = struct{}{}
+	}
+	if len(names) < len(object) {
+		return nil, false
 	}
 	return object, true
+}
+
+// folded is one form of every name that differs from name only in case, as
+// strings.EqualFold and encoding/json match them: each rune becomes the least of
+// those it folds to.
+func folded(name string) string {
+	return strings.Map(func(r rune) rune {
+		next := unicode.SimpleFold(r)
+		for next > r {
+			r, next = next, unicode.SimpleFold(next)
+		}
+		return next
+	}, name)
 }
 
 func textOf(value json.RawMessage) (string, bool) {

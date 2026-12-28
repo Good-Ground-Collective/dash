@@ -134,11 +134,15 @@ type Claim interface {
 }
 
 // Waiting lists the envelope files still to be sent, and the outboxes of a
-// task run that could not be looked into.
-func (f *Forwarder) Waiting() ([]string, error) {
+// task run that could not be looked into. Once ctx is done no further file is
+// read, and it answers ctx's error, since what waits is then not known.
+func (f *Forwarder) Waiting(ctx context.Context) ([]string, error) {
 	paths, scope, err := f.outboxFiles(nil)
 	if scope.Boxed {
-		paths = slices.DeleteFunc(paths, func(path string) bool { return f.refuses(scope, path) })
+		paths = slices.DeleteFunc(paths, func(path string) bool { return ctx.Err() == nil && f.refuses(scope, path) })
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
 	}
 	return append(paths, slices.Sorted(maps.Keys(f.unlisted))...), err
 }

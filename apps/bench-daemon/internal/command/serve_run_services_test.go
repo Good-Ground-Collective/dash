@@ -57,7 +57,7 @@ func TestServeSendsNothingFromTheServicesFoldersOfARunThatGoesOn(t *testing.T) {
 	hooks := heartbeats.Dir{Root: hooksRoot}
 	waitFor(t, "what the run has in its outboxes to be delivered", func() bool {
 		beats, err := hooks.Waiting()
-		envelopes, listErr := (&mailbox.Forwarder{Root: mailboxRoot}).Waiting()
+		envelopes, listErr := (&mailbox.Forwarder{Root: mailboxRoot}).Waiting(t.Context())
 		return err == nil && listErr == nil && len(beats) == 0 && len(envelopes) == 0 &&
 			len(b.server.MailboxEnvelopes()) == 3 && len(b.server.Heartbeats()) == 1
 	})

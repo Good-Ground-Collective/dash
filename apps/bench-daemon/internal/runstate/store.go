@@ -4,6 +4,7 @@
 package runstate
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,12 @@ const (
 	forgetAfter  = 30 * 24 * time.Hour
 	maxForgotten = 1000
 
+	// maxBoxedSessions is how many sessions a boxed run may hold before the
+	// runner can name no more. A chat resumed many times stays well within it,
+	// and one run's sessions fill only a small part of the ended ones the ledger
+	// remembers.
+	maxBoxedSessions = 100
+
 	// markerUnit is the service file the run's marker names. It has to exist
 	// wherever the run's hooks look, inside a container too, or they would
 	// start a relay of their own.
@@ -41,7 +48,8 @@ var (
 	// ErrSharedRoot means the runs' folders would be inside a bench-wide root.
 	ErrSharedRoot = errors.New("the folders of task runs would be inside a bench-wide state folder")
 
-	// ErrSessionRefused means a boxed run named a session that is not its own.
+	// ErrSessionRefused means a boxed run named a session that is not its own,
+	// or one more than it may hold.
 	ErrSessionRefused = errors.New("the session is not the boxed run's to take")
 
 	// ErrRunGoesOn means the folders of a run that has not ended were to be removed.
@@ -224,7 +232,8 @@ func resolved(path string) string {
 //
 // A boxed run's session id is what the runner printed, which an agent in the
 // container can forge, so for one it answers ErrSessionRefused for a session
-// that any other run holds or held, or that has files in the bench-wide roots.
+// that any other run holds or held, or that has files in the bench-wide roots,
+// and for any new one once the run holds maxBoxedSessions.
 func (s *Store) Bind(taskID, sessionID string) error { return s.bind(taskID, sessionID, false) }
 
 // BindNamed is Bind of a session Dash named in the task's assignment, which is
@@ -232,14 +241,21 @@ func (s *Store) Bind(taskID, sessionID string) error { return s.bind(taskID, ses
 func (s *Store) BindNamed(taskID, sessionID string) error { return s.bind(taskID, sessionID, true) }
 
 func (s *Store) bind(taskID, sessionID string, named bool) error {
-	refused := false
+	var refusal error
 	err := s.change(func(held *ledger) bool {
 		index := indexOf(held.Runs, taskID)
 		if index < 0 || sessionID == "" {
 			return false
 		}
-		if run := held.Runs[index]; run.Boxed && !named && !run.Holds(sessionID) && s.belongsElsewhere(*held, taskID, sessionID) {
-			refused = true
+		if run := held.Runs[index]; run.Boxed && !named && !run.Holds(sessionID) {
+			switch {
+			case len(run.Sessions) >= maxBoxedSessions:
+				refusal = fmt.Errorf("%w: the run holds %d sessions already", ErrSessionRefused, len(run.Sessions))
+			case s.belongsElsewhere(*held, taskID, sessionID):
+				refusal = ErrSessionRefused
+			}
+		}
+		if refusal != nil {
 			return false
 		}
 		if slices.ContainsFunc(held.Runs, func(run State) bool { return !run.Ended() && run.Holds(sessionID) }) {
@@ -249,10 +265,7 @@ func (s *Store) bind(taskID, sessionID string, named bool) error {
 		held.EndedSessions = slices.DeleteFunc(held.EndedSessions, func(gone forgottenSession) bool { return gone.ID == sessionID })
 		return true
 	})
-	if err == nil && refused {
-		err = ErrSessionRefused
-	}
-	return err
+	return cmp.Or(err, refusal)
 }
 
 // Assign records the mission the task of the run was assigned, nil for none. A

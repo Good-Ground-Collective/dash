@@ -3,6 +3,7 @@ package runstate_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -102,5 +103,42 @@ func TestABoxedRunCannotTakeASessionThatIsNotItsOwn(t *testing.T) {
 	}
 	if diff := cmp.Diff([]string{"s-fresh", "in-outbox"}, state.Sessions); diff != "" {
 		t.Errorf("sessions (-want +got):\n%s", diff)
+	}
+}
+
+func TestABoxedRunCannotPushOtherRunsSessionsOutOfTheLedger(t *testing.T) {
+	store := newStore(t)
+	open(t, store, "host")
+	if err := errors.Join(store.Bind("host", "s-host"), store.End("host"), store.Remove("host")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.OpenBoxed("box"); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := range 1001 {
+		if err := store.Bind("box", fmt.Sprintf("made-up-%d", i)); err != nil && !errors.Is(err, runstate.ErrSessionRefused) {
+			t.Fatal(err)
+		}
+	}
+	state, _, err := store.State("box")
+	if err != nil || len(state.Sessions) != 100 {
+		t.Fatalf("the boxed run holds %d sessions, %v; want 100", len(state.Sessions), err)
+	}
+	if err := errors.Join(store.Bind("box", "made-up-0"), store.BindNamed("box", "s-named")); err != nil {
+		t.Errorf("binding a held and a named session at the limit = %v, want none", err)
+	}
+	if err := errors.Join(store.End("box"), store.Remove("box")); err != nil {
+		t.Fatal(err)
+	}
+
+	if ended, err := store.SessionEnded("s-host"); err != nil || !ended {
+		t.Errorf("SessionEnded(s-host) = %t, %v; want the removed host run's session remembered", ended, err)
+	}
+	if _, err := store.OpenBoxed("another"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Bind("another", "s-host"); !errors.Is(err, runstate.ErrSessionRefused) {
+		t.Errorf("Bind(another, s-host) = %v, want ErrSessionRefused", err)
 	}
 }

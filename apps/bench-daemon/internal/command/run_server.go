@@ -194,7 +194,14 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			return
 		}
 		last.follow(current)
-		if !current.Ended() || r.keeps(current, confined, waiting(current, confined, gate), gate, content, &last) {
+		var left []string
+		if current.Ended() {
+			left = waiting(ctx, current, confined, gate)
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		if !current.Ended() || r.keeps(current, confined, left, gate, content, &last) {
 			if !sending {
 				stop, sending = r.forward(ctx, current, confined, content, gate), true
 			}
@@ -204,7 +211,10 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 		if sending {
 			stop()
 			sending = false
-			left := waiting(current, confined, gate)
+			left = waiting(ctx, current, confined, gate)
+			if ctx.Err() != nil {
+				return
+			}
 			if r.keeps(current, confined, left, gate, content, &last) {
 				continue
 			}
@@ -487,12 +497,16 @@ func (r *runServer) copyAwayCache(hooks heartbeats.Dir) {
 // be looked into counts as waiting; what the gate refuses, and a link, does not.
 // A boxed run's tee is not looked for: the daemon gives such a run nothing that
 // leads to one, and a process id written in a container means nothing here.
-func waiting(state runstate.State, confined *files.Confined, gate *runscope.Gate) []string {
+// Once ctx is done the answer is not whole, and nothing may be decided by it.
+func waiting(ctx context.Context, state runstate.State, confined *files.Confined, gate *runscope.Gate) []string {
 	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined, Gate: gate}
 
-	left, err := (&mailbox.Forwarder{Root: state.MailboxRoot(), Files: confined, Gate: gate}).Waiting()
+	left, err := (&mailbox.Forwarder{Root: state.MailboxRoot(), Files: confined, Gate: gate}).Waiting(ctx)
 	if err != nil {
 		left = append(left, err.Error())
+	}
+	if ctx.Err() != nil {
+		return left
 	}
 	beats, err := hooks.Waiting()
 	if err != nil {

@@ -39,7 +39,8 @@ type envelopeFile struct {
 // that batch's files in place to be sent again. sent is whether Dash accepted a
 // request, which a pass with nothing to send never makes. ignored holds the
 // files that could not be set aside, which are skipped. An envelope the Gate
-// refuses stays where it is.
+// refuses stays where it is. Once ctx is done no further file is read, and the
+// error is ctx's.
 func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{}) (sent bool, err error) {
 	paths, scope, err := f.outboxFiles(ignored)
 	if err != nil {
@@ -56,6 +57,9 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 		return nil
 	}
 	for _, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return sent, err
+		}
 		raw, ready := f.readEnvelope(path, ignored)
 		if !ready {
 			continue

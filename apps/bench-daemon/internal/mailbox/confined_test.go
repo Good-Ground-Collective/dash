@@ -92,7 +92,7 @@ func TestForwarderSendsNothingThroughAPlantedLinkOrFromAFIFOOrAHugeFile(t *testi
 	if _, err := os.Stat(theirs); err != nil {
 		t.Errorf("another run's envelope: %v, want it left", err)
 	}
-	waiting, err := forwarder.Waiting()
+	waiting, err := forwarder.Waiting(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
