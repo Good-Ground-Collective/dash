@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { pgPolicy } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, pgPolicy, type PgTable } from 'drizzle-orm/pg-core';
 
 /** The row-level security policies that tables declare. */
 export class RowPolicies {
@@ -16,6 +16,28 @@ export class RowPolicies {
       using: sql.raw(
         "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid",
       ),
+    });
+  }
+
+  /**
+   * The policy of a table whose rows belong to the workspace of a parent row: a role that the
+   * policy limits reads and writes only rows whose `through` column names a parent row of the
+   * transaction's workspace. With no `WITH CHECK` of its own, `USING` also checks each inserted or
+   * updated row, which a foreign key cannot do because its lookup is not limited by row-level
+   * security.
+   */
+  static inheritedRowPolicy(
+    name: string,
+    {
+      through,
+      parent,
+      parentKey,
+    }: { through: AnyPgColumn; parent: PgTable; parentKey: AnyPgColumn },
+  ) {
+    return pgPolicy(name, {
+      as: 'permissive',
+      for: 'all',
+      using: sql`EXISTS (SELECT 1 FROM ${parent} p WHERE p.${sql.identifier(parentKey.name)} = ${through} AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)`,
     });
   }
 }

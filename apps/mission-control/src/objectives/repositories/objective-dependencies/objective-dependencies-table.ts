@@ -7,6 +7,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { ConnectionRowPolicies } from '#src/connections/repositories/connections/connection-row-policies.ts';
 
 /**
  * Which ticket blocks which, for tickets a connection stores. Each good read replaces them whole.
@@ -25,5 +26,9 @@ export const objectiveDependencyTable = pgTable(
     primaryKey({
       columns: [table.connectionId, table.ticketNodeId, table.blockedByNodeId],
     }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'objective_ticket_dependency_workspace',
+      table.connectionId,
+    ),
   ],
-);
+).enableRLS();
