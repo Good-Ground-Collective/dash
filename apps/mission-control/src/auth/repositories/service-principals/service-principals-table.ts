@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** What a `service` principal is for, which workspace it belongs to and who created it. One row per service principal: a bench (one per machine in a workspace), an agent, or an infrastructure `service` that is neither. It is never both a bench and an agent. */
@@ -54,5 +55,6 @@ export const serviceProfileTable = pgTable(
       'service_profile_not_bench_and_agent_check',
       sql`${table.benchId} is null or ${table.agentName} is null`,
     ),
+    RowPolicies.workspaceRowPolicy('service_profile_workspace'),
   ],
-);
+).enableRLS();

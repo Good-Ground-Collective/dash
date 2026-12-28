@@ -1,3 +1,4 @@
+import { ScopedSchema } from '#src/workspaces/__tests__/support/scope-check/scoped-schema.ts';
 import type { TableScope } from '#src/workspaces/definitions/table-scopes/table-scope.ts';
 import type { DatabaseSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
 import { RegistryTableScopeCheck } from '#src/workspaces/services/table-scope-check/table-scope-check.ts';
@@ -54,12 +55,19 @@ export class SharedKeySchema {
         { ...SharedKeySchema.REFERENCE, ...change.reference },
         { ...SharedKeySchema.PRINCIPAL, ...change.principal },
       ],
+      rowSecurity: ['profile', 'key'].map((table) => ({
+        table,
+        enabled: true,
+        forced: false,
+      })),
+      policies: ['profile', 'key'].map((table) => ScopedSchema.policy(table)),
     };
   }
 
   static problems(schema: DatabaseSchema): string[] {
     return new RegistryTableScopeCheck({
       scopes: { workspace: { kind: 'system' }, ...sharedKeyScopes },
+      exemptions: [],
     }).problems(schema);
   }
 }

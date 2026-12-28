@@ -9,6 +9,7 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -54,5 +55,6 @@ export const connectionJiraCredentialTable = pgTable(
     uniqueIndex(
       'connection_jira_credential_workspace_person_site_email_idx',
     ).on(table.workspaceId, table.connectedBy, table.site, table.email),
+    RowPolicies.workspaceRowPolicy('connection_jira_credential_workspace'),
   ],
-);
+).enableRLS();

@@ -18,6 +18,7 @@ import type {
   AgentHeartbeatWorkspace,
 } from '#src/agents/contracts/agent-heartbeat.ts';
 import { agentLivenesses } from '#src/agents/definitions/agent-liveness/agent-liveness.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** The `agent_id` of a session's own row. Subagents carry their own id; an empty string keeps the parent inside the primary key, where `null` could not be. */
@@ -72,5 +73,6 @@ export const agentSessionTable = pgTable(
       table.workspaceId,
       table.updatedAt,
     ),
+    RowPolicies.workspaceRowPolicy('agent_session_workspace'),
   ],
-);
+).enableRLS();

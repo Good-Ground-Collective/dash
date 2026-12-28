@@ -10,6 +10,7 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -63,5 +64,6 @@ export const mentionTable = pgTable(
       table.externalId,
     ),
     index('mention_user_mentioned_at_idx').on(table.userId, table.mentionedAt),
+    RowPolicies.workspaceRowPolicy('mention_workspace'),
   ],
-);
+).enableRLS();

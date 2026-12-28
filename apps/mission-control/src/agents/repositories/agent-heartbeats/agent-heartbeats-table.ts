@@ -17,6 +17,7 @@ import type {
   AgentHeartbeatWorkspace,
 } from '#src/agents/contracts/agent-heartbeat.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /** Each v1 heartbeat an agent reported with a service account key, kept for 30 days. Kept when the account is revoked. A `(sessionId, seq)` is unique per reporting principal, so one key can never collide with another's. */
@@ -61,5 +62,6 @@ export const agentHeartbeatTable = pgTable(
       table.sessionId,
       table.seq,
     ),
+    RowPolicies.workspaceRowPolicy('agent_heartbeat_workspace'),
   ],
-);
+).enableRLS();

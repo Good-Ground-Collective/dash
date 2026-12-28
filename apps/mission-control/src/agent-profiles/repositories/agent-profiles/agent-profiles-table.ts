@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -46,5 +47,6 @@ export const agentProfileTable = pgTable(
       'agent_profile_persona_length_check',
       sql`char_length(${table.persona}) <= 8000`,
     ),
+    RowPolicies.workspaceRowPolicy('agent_profile_workspace'),
   ],
-);
+).enableRLS();

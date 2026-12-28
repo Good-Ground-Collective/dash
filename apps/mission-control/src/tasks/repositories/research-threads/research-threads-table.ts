@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import {
   threadScopeKinds,
   threadStatuses,
@@ -65,5 +66,6 @@ export const researchThreadTable = pgTable(
       'research_thread_scope_kind_check',
       sql`${table.scopeKind} is null or ${table.scopeKind} in ('initiative', 'epic')`,
     ),
+    RowPolicies.workspaceRowPolicy('research_thread_workspace'),
   ],
-);
+).enableRLS();
