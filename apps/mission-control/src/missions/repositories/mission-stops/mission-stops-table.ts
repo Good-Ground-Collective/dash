@@ -16,6 +16,7 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { ServiceProfileRowPolicies } from '#src/auth/repositories/service-principals/service-profile-row-policies.ts';
 
 /**
  * The `agent.stop` requests people made from a mission, waiting for the forwarder of the key that
@@ -67,5 +68,9 @@ export const missionStopTable = pgTable(
         sql`, `,
       )})`,
     ),
+    ServiceProfileRowPolicies.serviceProfileRowPolicy(
+      'mission_stop_workspace',
+      table.reportedBy,
+    ),
   ],
-);
+).enableRLS();

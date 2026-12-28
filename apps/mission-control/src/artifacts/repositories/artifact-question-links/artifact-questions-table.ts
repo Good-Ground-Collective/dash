@@ -8,6 +8,7 @@ import {
 
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+import { ArtifactRowPolicies } from '#src/artifacts/repositories/artifacts/artifact-row-policies.ts';
 
 /**
  * The questions an artifact is attached to. An artifact may be attached to any number of the questions its agent asks in the session it was made in, and a question to any number of artifacts. A row is deleted with either its artifact or its question.
@@ -28,5 +29,9 @@ export const artifactQuestionTable = pgTable(
   (table) => [
     primaryKey({ columns: [table.artifactId, table.questionId] }),
     index('artifact_question_question_idx').on(table.questionId),
+    ArtifactRowPolicies.artifactRowPolicy(
+      'artifact_question_workspace',
+      table.artifactId,
+    ),
   ],
-);
+).enableRLS();

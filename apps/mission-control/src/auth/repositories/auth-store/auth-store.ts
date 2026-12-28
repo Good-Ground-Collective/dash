@@ -3,7 +3,6 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 
 import {
   accountTable,
-  apikeyTable,
   deviceCodeTable,
   passkeyTable,
   recoveryCodeTable,
@@ -19,6 +18,7 @@ import {
   workspaceMemberTable,
   workspaceTable,
 } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
+import { apikeyTable } from '#src/auth/repositories/auth-store/apikey-table.ts';
 
 /** The storage Better Auth reads and writes through: Drizzle in Postgres, or Better Auth's memory adapter in tests. */
 export type AuthStorage = NonNullable<BetterAuthOptions['database']>;

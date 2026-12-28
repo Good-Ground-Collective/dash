@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { taskImageMediaTypes } from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { TaskRowPolicies } from '#src/tasks/repositories/task-row-policies/task-row-policies.ts';
 
 /**
  * An image sent for a task, stored under the task's starter in `owner_user_id` whoever uploaded it, named by the sha256 of its bytes. The bytes live in the object store under `object_key`, which that starter's tasks share, so the same image sent for two tasks is one object with a row for each. A row is deleted with its task, and its starter's account can't be deleted while it exists; the object is deleted by the service that removes a task's images, which leaves it when another row still names it.
@@ -42,5 +43,6 @@ export const taskImageTable = pgTable(
       'task_image_media_type_check',
       sql`${table.mediaType} in ('image/png', 'image/jpeg', 'image/webp')`,
     ),
+    TaskRowPolicies.taskRowPolicy('task_image_workspace', table.taskId),
   ],
-);
+).enableRLS();

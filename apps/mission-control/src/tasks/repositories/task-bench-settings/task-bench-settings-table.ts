@@ -4,6 +4,7 @@ import { check, integer, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { taskBenchLimitRanges } from '#src/tasks/contracts/task.ts';
+import { ServiceProfileRowPolicies } from '#src/auth/repositories/service-principals/service-profile-row-policies.ts';
 
 /**
  * One row per bench a member chose task limits, in minutes, and slots for. The bench is shared by
@@ -47,5 +48,9 @@ export const taskBenchSettingsTable = pgTable(
       'task_bench_settings_max_slots_check',
       sql`${table.maxSlots} between ${sql.raw(String(taskBenchLimitRanges.maxSlots.min))} and ${sql.raw(String(taskBenchLimitRanges.maxSlots.max))}`,
     ),
+    ServiceProfileRowPolicies.serviceProfileRowPolicy(
+      'task_bench_settings_workspace',
+      table.benchId,
+    ),
   ],
-);
+).enableRLS();

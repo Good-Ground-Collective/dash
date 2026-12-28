@@ -76,7 +76,6 @@ export class SharedKeySchema {
   static problems(schema: DatabaseSchema): string[] {
     return new RegistryTableScopeCheck({
       scopes: { workspace: { kind: 'system' }, ...sharedKeyScopes },
-      exemptions: [],
     }).problems(schema);
   }
 }

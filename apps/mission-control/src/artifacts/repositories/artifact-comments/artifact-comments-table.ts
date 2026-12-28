@@ -18,6 +18,7 @@ import type {
 import { artifactCommentStatuses } from '#src/artifacts/definitions/artifact-comment-statuses/artifact-comment-statuses.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { ArtifactRowPolicies } from '#src/artifacts/repositories/artifacts/artifact-row-policies.ts';
 
 /**
  * Each comment a person made on an artifact, pinned to an element, to a passage of a document, or general. It is deleted with its artifact, and its author’s account can’t be deleted while it exists.
@@ -70,5 +71,9 @@ export const artifactCommentTable = pgTable(
       'artifact_comment_body_check',
       sql`char_length(${table.body}) between 1 and 4000`,
     ),
+    ArtifactRowPolicies.artifactRowPolicy(
+      'artifact_comment_workspace',
+      table.artifactId,
+    ),
   ],
-);
+).enableRLS();

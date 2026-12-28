@@ -97,9 +97,8 @@ export class ScopedSchema {
   static problems(
     scopes: Record<string, TableScope>,
     schema: DatabaseSchema = ScopedSchema.MIGRATED,
-    exemptions: string[] = [],
   ): string[] {
-    return new RegistryTableScopeCheck({ scopes, exemptions }).problems(schema);
+    return new RegistryTableScopeCheck({ scopes }).problems(schema);
   }
 
   /** The expression each table of `SCOPES` is secured with: the workspace's, or its parent's. */
