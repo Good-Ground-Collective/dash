@@ -47,7 +47,7 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null)('DrizzleNeedsYouItemRepository', () => {
   it('holds at most one open item per session or subagent, and opens another once it resolves', async () => {
-    const { needsYou } = AgentRecordsDatabase.required(store);
+    const { needsYou, database } = AgentRecordsDatabase.required(store);
 
     const first = await needsYou.open({
       ...session,
@@ -68,6 +68,7 @@ describe.skipIf(databaseUrl === null)('DrizzleNeedsYouItemRepository', () => {
       kind,
     });
     await needsYou.resolveOne({
+      transaction: database.system,
       ...session,
       agentId: null,
       reason: 'answered',
@@ -91,7 +92,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleNeedsYouItemRepository resolving',
   () => {
     it('resolves one row without touching its subagents, or the whole session', async () => {
-      const { needsYou } = AgentRecordsDatabase.required(store);
+      const { needsYou, database } = AgentRecordsDatabase.required(store);
       await needsYou.open({ ...session, agentId: null, question, kind });
       await needsYou.open({ ...session, agentId: 'plan-1', question, kind });
       await needsYou.open({
@@ -103,17 +104,18 @@ describe.skipIf(databaseUrl === null)(
         kind,
       });
 
+      const owned = { ...session, transaction: database.system };
       const one = await needsYou.resolveOne({
-        ...session,
+        ...owned,
         agentId: null,
         reason: 'answered',
       });
       const rest = await needsYou.resolveSession({
-        ...session,
+        ...owned,
         reason: 'session_ended',
       });
       const again = await needsYou.resolveSession({
-        ...session,
+        ...owned,
         reason: 'session_ended',
       });
 
@@ -132,7 +134,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleNeedsYouItemRepository resolving by id',
   () => {
     it('resolves only the item with that id, once, and never the item that holds its session slot', async () => {
-      const { needsYou } = AgentRecordsDatabase.required(store);
+      const { needsYou, database } = AgentRecordsDatabase.required(store);
       const first = await needsYou.open({
         ...session,
         agentId: null,
@@ -140,6 +142,7 @@ describe.skipIf(databaseUrl === null)(
         kind,
       });
       await needsYou.resolveOne({
+        transaction: database.system,
         ...session,
         agentId: null,
         reason: 'session_ended',
@@ -151,17 +154,21 @@ describe.skipIf(databaseUrl === null)(
         kind,
       });
 
-      const stale = await needsYou.resolveItem({
-        id: first?.id ?? '',
+      const answered = {
         reason: 'answered',
+        transaction: database.system,
+      } as const;
+      const stale = await needsYou.resolveItem({
+        ...answered,
+        id: first?.id ?? '',
       });
       const current = await needsYou.resolveItem({
+        ...answered,
         id: second?.id ?? '',
-        reason: 'answered',
       });
       const again = await needsYou.resolveItem({
+        ...answered,
         id: second?.id ?? '',
-        reason: 'answered',
       });
 
       expect(stale).toEqual([]);
@@ -176,7 +183,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleNeedsYouItemRepository kind',
   () => {
     it('carries an item’s kind, and resolves only a session’s stopped_responding item on request', async () => {
-      const { needsYou } = AgentRecordsDatabase.required(store);
+      const { needsYou, database } = AgentRecordsDatabase.required(store);
       const asked = await needsYou.open({
         ...session,
         agentId: 'plan-1',
@@ -186,6 +193,7 @@ describe.skipIf(databaseUrl === null)(
       const stopped = await needsYou.open(loss);
 
       const resolved = await needsYou.resolveStopped({
+        transaction: database.system,
         ...session,
         reason: 'resumed',
       });

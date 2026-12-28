@@ -53,9 +53,7 @@ class ClosingRace {
       items: new DrizzleNeedsYouItemRepository({
         database: database.database,
       }),
-      questionItems: new DrizzleNeedsYouItemQuestions({
-        database: database.database,
-      }),
+      questionItems: new DrizzleNeedsYouItemQuestions(),
     });
     this.intake = new AgentQuestionIntakeWorld(database).intake;
   }
@@ -70,7 +68,7 @@ class ClosingRace {
         questions: this.database.questions,
         links: this.database.links,
         items: new DrizzleNeedsYouItemRepository({ database }),
-        questionItems: new DrizzleNeedsYouItemQuestions({ database }),
+        questionItems: new DrizzleNeedsYouItemQuestions(),
         principalId,
         answer: ClosingRace.answerFor(questionId),
         transaction,
@@ -152,7 +150,10 @@ describe.skipIf(databaseUrl === null)('Postgres concurrent closes', () => {
       item: { id: needsYouItemId },
     });
     expect(
-      await race.database.links.hasOpenForNeedsYouItem({ needsYouItemId }),
+      await race.database.links.hasOpenForNeedsYouItem({
+        transaction: race.database.database.system,
+        needsYouItemId,
+      }),
     ).toBe(false);
     expect(await race.itemResolvedAt(needsYouItemId)).not.toBeNull();
   });

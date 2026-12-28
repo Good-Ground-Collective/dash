@@ -22,9 +22,7 @@ export class AgentQuestionIntakeWorld {
     this.links = new DrizzleAgentQuestionLinkRepository({
       database: store.database,
     });
-    this.questionItems = new DrizzleNeedsYouItemQuestions({
-      database: store.database,
-    });
+    this.questionItems = new DrizzleNeedsYouItemQuestions();
     this.intake = new DrizzleAgentQuestionIntakeRepository({
       database: store.database,
       questions: store.questions,

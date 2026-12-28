@@ -17,7 +17,10 @@ import type {
 } from '#src/questions/contracts/agent-question-results.ts';
 import { AgentQuestionDelivery } from '#src/questions/repositories/agent-questions/agent-question-delivery.ts';
 import { AgentQuestionLookup } from '#src/questions/repositories/agent-questions/agent-question-lookup.ts';
-import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type {
+  AgentQuestionRepository,
+  AgentQuestionScope,
+} from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import { AgentQuestionRows } from '#src/questions/repositories/agent-questions/agent-question-rows.ts';
 import { AgentQuestionSessionScope } from '#src/questions/repositories/agent-questions/agent-question-session-scope.ts';
 import { AgentQuestionTransitions } from '#src/questions/repositories/agent-questions/agent-question-transitions.ts';
@@ -58,10 +61,9 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     agentId: string | null;
     needsYouItemId: string | null;
     message: AgentQuestion;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<RecordQuestionResult> {
-    const executor = props.transaction ?? this.database.system;
-    const [created] = await executor
+    const [created] = await props.transaction
       .insert(agentQuestionTable)
       .values({
         id: props.id,
@@ -77,7 +79,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       return { kind: 'recorded', question: AgentQuestionRows.record(created) };
     }
 
-    const existing = await AgentQuestionLookup.byId(executor, props.id);
+    const existing = await AgentQuestionLookup.byId(
+      props.transaction,
+      props.id,
+    );
     if (existing === null || existing.principalId !== props.principalId) {
       return { kind: 'held_by_other_principal' };
     }
@@ -87,16 +92,12 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   async linkNeedsYouItem(props: {
     id: string;
     needsYouItemId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<void> {
-    await (props.transaction ?? this.database.system)
+    await props.transaction
       .update(agentQuestionTable)
       .set({ needsYouItemId: props.needsYouItemId })
       .where(eq(agentQuestionTable.id, props.id));
-  }
-
-  find(id: string): Promise<AgentQuestionRecord | null> {
-    return AgentQuestionLookup.byId(this.database.system, id);
   }
 
   async listOpenForNeedsYouItem(
@@ -148,10 +149,9 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   async findForPrincipal(
     id: string,
     principalId: string,
-    transaction?: DatabaseExecutor | undefined,
-    workspaceId?: string | undefined,
+    scope: AgentQuestionScope,
   ): Promise<AgentQuestionRecord | null> {
-    const found = await this.within({ transaction, workspaceId }, (executor) =>
+    const found = await this.within(scope, (executor) =>
       AgentQuestionLookup.byId(executor, id),
     );
     return found?.principalId === principalId ? found : null;
@@ -177,11 +177,11 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     id: string,
     outcome: 'answered' | 'withdrawn',
     answeredIn: 'terminal',
-    answer?: AgentAnswer,
-    transaction?: DatabaseExecutor | undefined,
+    answer: AgentAnswer | undefined,
+    transaction: DatabaseExecutor,
   ): Promise<QuestionTransitionResult> {
     return AgentQuestionTransitions.end({
-      executor: transaction ?? this.database.system,
+      executor: transaction,
       id,
       outcome,
       answeredIn,
@@ -207,10 +207,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   answerWithdrawn(
     id: string,
     answer: AgentAnswer,
-    transaction?: DatabaseExecutor | undefined,
+    transaction: DatabaseExecutor,
   ): Promise<QuestionTransitionResult> {
     return AgentQuestionTransitions.answerWithdrawn({
-      executor: transaction ?? this.database.system,
+      executor: transaction,
       id,
       answer,
     });
@@ -219,11 +219,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   async cancelSession(
     principalId: string,
     sessionId: string,
-    transaction?: DatabaseExecutor | undefined,
+    scope: AgentQuestionScope,
     sparing: readonly string[] = [],
-    workspaceId?: string | undefined,
   ): Promise<AgentQuestionRecord[]> {
-    const rows = await this.within({ transaction, workspaceId }, (executor) =>
+    const rows = await this.within(scope, (executor) =>
       executor
         .update(agentQuestionTable)
         .set({ status: 'cancelled', closedAt: new Date() })
@@ -262,18 +261,12 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     );
   }
 
-  /** Runs `work` on the caller's transaction, else in the workspace named, else as the owner. */
+  /** Runs `work` on the caller's transaction, else in the workspace named. */
   private within<T>(
-    scope: {
-      transaction: DatabaseExecutor | undefined;
-      workspaceId: string | undefined;
-    },
+    scope: AgentQuestionScope,
     work: (executor: DatabaseExecutor) => Promise<T>,
   ): Promise<T> {
     if (scope.transaction !== undefined) return work(scope.transaction);
-    if (scope.workspaceId !== undefined) {
-      return this.database.inWorkspace(scope.workspaceId, work);
-    }
-    return work(this.database.system);
+    return this.database.inWorkspace(scope.workspaceId, work);
   }
 }

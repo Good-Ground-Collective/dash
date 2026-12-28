@@ -34,10 +34,6 @@ const systemDatabaseSyntax = [
  * - `agent-heartbeat-repository.ts`: retention deletes old heartbeats of every workspace.
  * - `agent-session-usage-repository.ts`: retention deletes quiet usage of every workspace.
  * - `agent-session-repository.ts`: the watchdog marks silent sessions of every workspace.
- * - `needs-you-item-repository.ts`: the watchdog resolves and opens items of every workspace.
- * - `needs-you-item-questions.ts`: the watchdog locks a lost session's items in its own sweep.
- * - `drizzle-agent-question-repository.ts`: the watchdog cancels a lost session's questions.
- * - `agent-question-link-repository.ts`: the watchdog checks which items still ask something.
  * - `agent-question-intake-repository.ts`: releasing a held question knows only its principal,
  *   whose workspace is looked up first.
  */
@@ -53,10 +49,6 @@ export const systemDatabaseCallers = [
   'src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts',
   'src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts',
   'src/agents/repositories/agent-sessions/agent-session-repository.ts',
-  'src/agents/repositories/needs-you-items/needs-you-item-repository.ts',
-  'src/agents/repositories/needs-you-items/needs-you-item-questions.ts',
-  'src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts',
-  'src/questions/repositories/agent-question-links/agent-question-link-repository.ts',
   'src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts',
 ];
 

@@ -32,11 +32,8 @@ export class PrincipalHeldQuestions {
     const workspaceId = await this.workspaceOf(props.principalId);
     return workspaceId === null
       ? null
-      : this.questions.findForPrincipal(
-          props.questionId,
-          props.principalId,
-          undefined,
+      : this.questions.findForPrincipal(props.questionId, props.principalId, {
           workspaceId,
-        );
+        });
   }
 }

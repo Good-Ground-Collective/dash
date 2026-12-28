@@ -54,7 +54,7 @@ type Generation = z.output<typeof sessionSummaryGenerationPropsSchema>;
 type SummariseWorkflow = (
   reportedBy: string,
   sessionId: string,
-  workspaceId: string,
+  workspaceId: string | undefined,
 ) => Promise<void>;
 
 /**
@@ -84,7 +84,7 @@ export class DbosSessionSummaryWorkflows
   >['attempts'];
   private registered: {
     summarise: SummariseWorkflow;
-    debouncer: Debouncer<[string, string, string], void>;
+    debouncer: Debouncer<[string, string, string | undefined], void>;
   } | null = null;
 
   constructor(props: z.input<typeof sessionSummaryWorkflowsPropsSchema>) {
@@ -111,8 +111,11 @@ export class DbosSessionSummaryWorkflows
 
   registerWorkflows(): void {
     const summarise = DBOS.registerWorkflow(
-      async (reportedBy: string, sessionId: string, workspaceId: string) =>
-        this.summarise({ reportedBy, sessionId, workspaceId }),
+      async (
+        reportedBy: string,
+        sessionId: string,
+        workspaceId: string | undefined,
+      ) => this.summarise({ reportedBy, sessionId, workspaceId }),
       { name: summariseWorkflowName },
     );
     this.registered = {
@@ -145,7 +148,7 @@ export class DbosSessionSummaryWorkflows
   private async summarise(props: {
     reportedBy: string;
     sessionId: string;
-    workspaceId: string;
+    workspaceId: string | undefined;
   }): Promise<void> {
     const generation = this.generation;
     if (generation === null) {
@@ -155,7 +158,13 @@ export class DbosSessionSummaryWorkflows
       throw new SummaryRunOutsideWorkflowError();
     }
 
-    const due = await this.dueSummary({ ...props, generation });
+    const workspaceId = props.workspaceId ?? (await this.workspaceOf(props));
+    if (workspaceId === null) {
+      return;
+    }
+    const session = { ...props, workspaceId };
+
+    const due = await this.dueSummary({ ...session, generation });
     if (due === null) {
       return;
     }
@@ -170,7 +179,19 @@ export class DbosSessionSummaryWorkflows
         backoffRate: this.attempts.backoffRate,
       },
     });
-    await this.keep({ ...props, ...due, outcome });
+    await this.keep({ ...session, ...due, outcome });
+  }
+
+  /** The reporting account's workspace, for a run queued without one. `null` when it has none. */
+  private async workspaceOf(props: {
+    reportedBy: string;
+  }): Promise<string | null> {
+    return DBOS.runStep(
+      async () =>
+        (await this.principals.find({ id: props.reportedBy }))?.workspaceId ??
+        null,
+      { name: 'sessionSummaryWorkspace' },
+    );
   }
 
   /** What to summarise and for whom, or `null` when there is nothing to do: the session has no message, or already has a summary of it, or its owner has summaries off, or the month's budget has no room. */

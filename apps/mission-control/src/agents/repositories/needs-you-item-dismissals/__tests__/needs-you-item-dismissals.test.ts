@@ -229,6 +229,7 @@ describe.skipIf(databaseUrl === null)(
       const id = await dismissedItem();
 
       const resolved = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...target,
         question: { text: 'Allow git push?' },
         userId: adaId,
@@ -249,6 +250,7 @@ describe.skipIf(databaseUrl === null)(
       await dismissedItem();
 
       const resolved = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...target,
         question: { options: [{ label: 'Yes' }], text: asked.text },
         userId: adaId,
@@ -302,10 +304,12 @@ describe.skipIf(databaseUrl === null)(
       };
 
       const byAnother = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...different,
         userId: graceId,
       });
       const held = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...different,
         userId: adaId,
       });

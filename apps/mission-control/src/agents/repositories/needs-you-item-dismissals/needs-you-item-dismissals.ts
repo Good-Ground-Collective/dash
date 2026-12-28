@@ -14,14 +14,16 @@ import { agentQuestionTable } from '#src/questions/repositories/agent-questions/
 /** What clearing an item from a person's Needs you did: `recorded` it newly, found it `already` cleared, or left it because a mailbox question is `asked` on it. */
 export type DismissalOutcome = 'recorded' | 'already' | 'asked';
 
-/** Which request of a session or subagent a heartbeat asking `question` may supersede, as dismissed by `userId`, on `transaction` when given. */
+/**
+ * Which request of a session or subagent a heartbeat asking `question` may supersede, as dismissed
+ * by `userId`.
+ */
 export interface DismissedRequestScope {
   reportedBy: string;
   sessionId: string;
   agentId: string | null;
   question: AgentHeartbeatQuestion | null;
   userId: string;
-  transaction?: DatabaseExecutor | undefined;
 }
 
 /** Clearing an item from one person's Needs you. */

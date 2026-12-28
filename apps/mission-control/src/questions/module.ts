@@ -210,7 +210,7 @@ export class QuestionsModule implements HttpModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
     const items = new DrizzleNeedsYouItemRepository({ database });
-    const questionItems = new DrizzleNeedsYouItemQuestions({ database });
+    const questionItems = new DrizzleNeedsYouItemQuestions();
     const links = new DrizzleAgentQuestionLinkRepository({ database });
     const principals = new DrizzleServicePrincipalRepository({ database });
     return new QuestionsModule({

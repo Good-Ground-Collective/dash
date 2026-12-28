@@ -32,7 +32,7 @@ export interface AgentHeartbeatRepository {
     record: AgentHeartbeatRecord,
     whenAdvanced?: (advanced: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>,
   ): Promise<RecordedAgentHeartbeat>;
   /** Deletes heartbeats received before `cutoff`, and answers how many. Session state stays. */
@@ -53,7 +53,7 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
     record: AgentHeartbeatRecord,
     whenAdvanced?: (advanced: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>,
   ): Promise<RecordedAgentHeartbeat> {
     const run = async (

@@ -257,6 +257,7 @@ export class SharedQuestionSettlingCases {
           };
 
           const superseded = await subject.world().items.resolveDismissed({
+            transaction: subject.world().store.database.system,
             ...request,
             userId: sharedPeople.ada,
           });

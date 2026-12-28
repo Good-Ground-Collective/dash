@@ -46,7 +46,7 @@ export class SharedQuestionsApp {
         database,
         questions: store.links,
         items,
-        questionItems: new DrizzleNeedsYouItemQuestions({ database }),
+        questionItems: new DrizzleNeedsYouItemQuestions(),
       }),
       principals: new DrizzleServicePrincipalRepository({ database }),
       people: new DrizzlePersonNames({ database }),

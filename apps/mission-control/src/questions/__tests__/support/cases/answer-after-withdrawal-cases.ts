@@ -8,7 +8,7 @@ import {
   AgentQuestionCaseSuite,
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
-import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { TestAgentQuestions } from '#src/questions/__tests__/support/owner/owner-agent-questions.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A question its agent withdrew and the owner then answered in the terminal. */
@@ -136,7 +136,7 @@ export class AnswerAfterWithdrawalCases {
   }
 
   private static unanswered(
-    repository: AgentQuestionRepository,
+    repository: TestAgentQuestions,
     id: string,
     outcome: 'cancelled' | 'withdrawn',
   ) {

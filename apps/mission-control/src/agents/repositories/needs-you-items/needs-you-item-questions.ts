@@ -1,56 +1,49 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
-import type {
-  Database,
-  DatabaseExecutor,
-} from '#src/platform/services/database/database.ts';
-
-const drizzleNeedsYouItemQuestionsPropsSchema = z.object({
-  database: z.custom<Database>(),
-});
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
 export interface NeedsYouItemQuestions {
-  /** The open `needs_input` item of the session or subagent, or `null` when it has none, locking that row `FOR UPDATE` until `transaction` ends so a resolution of it waits, and a resolution that came first is seen. Call it after `lockParent`. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
+  /**
+   * The open `needs_input` item of the session or subagent, or `null` when it has none, locking
+   * that row `FOR UPDATE` until `transaction` ends so a resolution of it waits, and a resolution
+   * that came first is seen. Call it after `lockParent`. A session is its `(reportedBy,
+   * sessionId)`. Runs on `transaction`.
+   */
   findOpen(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem | null>;
-  /** Every open `needs_input` item of the session, subagents' included, locked `FOR UPDATE` until `transaction` ends, as `findOpen` locks one. Call it after `lockParent`. Runs on `transaction` when given. */
+  /**
+   * Every open `needs_input` item of the session, subagents' included, locked `FOR UPDATE` until
+   * `transaction` ends, as `findOpen` locks one. Call it after `lockParent`. Runs on `transaction`.
+   */
   lockOpenOfSession(props: {
     reportedBy: string;
     sessionId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem[]>;
   /** The agent item with this id as it is now, resolved or not, locked `FOR UPDATE` until `transaction` ends, or `null` when there is none. Call it after `lockParent`, so the session row lock always comes first. */
   lockItem(props: {
     id: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem | null>;
 }
 
 export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
-  private readonly database: Database;
-
-  constructor(props: z.input<typeof drizzleNeedsYouItemQuestionsPropsSchema>) {
-    this.database =
-      drizzleNeedsYouItemQuestionsPropsSchema.parse(props).database;
-  }
-
   async findOpen(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem | null> {
-    const executor = props.transaction ?? this.database.system;
+    const executor = props.transaction;
     const rows = await executor
       .select()
       .from(needsYouItemTable)
@@ -74,9 +67,9 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
   async lockOpenOfSession(props: {
     reportedBy: string;
     sessionId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem[]> {
-    const executor = props.transaction ?? this.database.system;
+    const executor = props.transaction;
     const rows = await executor
       .select()
       .from(needsYouItemTable)
@@ -95,9 +88,9 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
 
   async lockItem(props: {
     id: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentNeedsYouItem | null> {
-    const executor = props.transaction ?? this.database.system;
+    const executor = props.transaction;
     const rows = await executor
       .select()
       .from(needsYouItemTable)

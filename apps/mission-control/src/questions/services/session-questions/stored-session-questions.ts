@@ -6,6 +6,7 @@ import {
 } from '#src/agents/repositories/needs-you-items/needs-you-item-questions.ts';
 import type {
   CancelledSessionQuestion,
+  SessionCancellationScope,
   SessionQuestions,
 } from '#src/agents/services/session-questions/session-questions.ts';
 import type {
@@ -48,19 +49,20 @@ export class StoredSessionQuestions implements SessionQuestions {
     this.liveEvents = parsed.liveEvents;
   }
 
-  async cancel(props: {
-    principalId: string;
-    sessionId: string;
-    sparing?: readonly string[] | undefined;
-    transaction: DatabaseExecutor | null;
-    workspaceId?: string | undefined;
-  }): Promise<CancelledSessionQuestion[]> {
+  async cancel(
+    props: {
+      principalId: string;
+      sessionId: string;
+      sparing?: readonly string[] | undefined;
+    } & SessionCancellationScope,
+  ): Promise<CancelledSessionQuestion[]> {
     const cancelled = await this.questions.cancelSession(
       props.principalId,
       props.sessionId,
-      props.transaction ?? undefined,
+      props.transaction === null
+        ? { workspaceId: props.workspaceId }
+        : { transaction: props.transaction },
       props.sparing,
-      props.workspaceId,
     );
     return cancelled.map((question) => ({
       questionId: question.id,
@@ -72,9 +74,9 @@ export class StoredSessionQuestions implements SessionQuestions {
   async askedItemIds(props: {
     principalId: string;
     sessionId: string;
-    transaction: DatabaseExecutor | null;
+    transaction: DatabaseExecutor;
   }): Promise<string[]> {
-    const transaction = props.transaction ?? undefined;
+    const { transaction } = props;
     const items = await this.questionItems.lockOpenOfSession({
       reportedBy: props.principalId,
       sessionId: props.sessionId,
@@ -126,9 +128,7 @@ export class StoredSessionQuestions implements SessionQuestions {
       links: new DrizzleAgentQuestionLinkRepository({
         database: props.database,
       }),
-      questionItems: new DrizzleNeedsYouItemQuestions({
-        database: props.database,
-      }),
+      questionItems: new DrizzleNeedsYouItemQuestions(),
       liveEvents: props.liveEvents,
     });
   }

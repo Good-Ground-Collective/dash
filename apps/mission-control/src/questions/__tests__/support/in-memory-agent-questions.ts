@@ -3,7 +3,6 @@ import type {
   AgentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 
-import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { InMemoryQuestionDelivery } from '#src/questions/__tests__/support/delivery/in-memory-question-delivery.ts';
 import { InMemoryQuestionReporters } from '#src/questions/__tests__/support/reporters/in-memory-question-reporters.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
@@ -22,12 +21,16 @@ import type {
 import type { AgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import { InMemorySessionHistory } from '#src/questions/__tests__/support/history/in-memory-session-history.ts';
-import { type AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { TestAgentQuestions } from '#src/questions/__tests__/support/owner/owner-agent-questions.ts';
+import type {
+  AgentQuestionRepository,
+  AgentQuestionScope,
+} from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
 /** Agent questions held in memory, with the same rules as the Postgres repository. */
 export class InMemoryAgentQuestions
   implements
-    AgentQuestionRepository,
+    TestAgentQuestions,
     AgentQuestionLinkRepository,
     AgentQuestionTickets
 {
@@ -246,7 +249,7 @@ export class InMemoryAgentQuestions
   async cancelSession(
     principalId: string,
     sessionId: string,
-    _transaction?: DatabaseExecutor | undefined,
+    _scope?: AgentQuestionScope,
     sparing: readonly string[] = [],
   ): Promise<AgentQuestionRecord[]> {
     const cancelled: AgentQuestionRecord[] = [];

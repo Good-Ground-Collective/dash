@@ -19,6 +19,11 @@ export const agentQuestionClaimLimit = 100;
  */
 export const agentQuestionSessionListLimit = 200;
 
+/** Where a query on a principal's questions runs: the caller's transaction, or a workspace. */
+export type AgentQuestionScope =
+  | { transaction: DatabaseExecutor; workspaceId?: never }
+  | { transaction?: never; workspaceId: string };
+
 export interface AgentQuestionRepository {
   /** Stores a question the principal's agent asked. Recording an id that is already stored changes nothing and answers the stored question, unless another principal holds that id. */
   record(props: {
@@ -28,15 +33,14 @@ export interface AgentQuestionRepository {
     agentId: string | null;
     needsYouItemId: string | null;
     message: AgentQuestion;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<RecordQuestionResult>;
-  /** Points a stored question at the Needs you item that asks the person. Runs on `transaction` when given. */
+  /** Points a stored question at the Needs you item that asks the person. Runs on `transaction`. */
   linkNeedsYouItem(props: {
     id: string;
     needsYouItemId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<void>;
-  find(id: string): Promise<AgentQuestionRecord | null>;
   /** The question, or `null` when it does not exist or the account that asked it is not of `workspaceId`. */
   findInWorkspace(props: {
     id: string;
@@ -62,15 +66,11 @@ export interface AgentQuestionRepository {
     principalId: string;
     sessionId: string;
   }): Promise<AgentQuestionRecord[]>;
-  /**
-   * The question, or `null` when it does not exist or the principal did not ask it. Runs on
-   * `transaction` when given, else in `workspaceId` when given.
-   */
+  /** The question, or `null` when it does not exist or the principal did not ask it. */
   findForPrincipal(
     id: string,
     principalId: string,
-    transaction?: DatabaseExecutor | undefined,
-    workspaceId?: string | undefined,
+    scope: AgentQuestionScope,
   ): Promise<AgentQuestionRecord | null>;
   /** Records a person's answer given in Dash, only while the question is open. */
   answer(
@@ -84,14 +84,19 @@ export interface AgentQuestionRepository {
     id: string,
     outcome: 'answered' | 'withdrawn',
     answeredIn: 'terminal',
-    answer?: AgentAnswer,
-    transaction?: DatabaseExecutor | undefined,
+    answer: AgentAnswer | undefined,
+    transaction: DatabaseExecutor,
   ): Promise<QuestionTransitionResult>;
-  /** Turns a question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) into one answered in the terminal, once: the `answer` replaces the withdrawal. Any other question, whether open, cancelled, withdrawn by Dash, or already answered, is left as it is and reported as `not_open`. Runs on `transaction` when given. */
+  /**
+   * Turns a question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) into one
+   * answered in the terminal, once: the `answer` replaces the withdrawal. Any other question,
+   * whether open, cancelled, withdrawn by Dash, or already answered, is left as it is and reported
+   * as `not_open`. Runs on `transaction`.
+   */
   answerWithdrawn(
     id: string,
     answer: AgentAnswer,
-    transaction?: DatabaseExecutor | undefined,
+    transaction: DatabaseExecutor,
   ): Promise<QuestionTransitionResult>;
   /** Closes an open question Dash ended without the agent or a person: `cancelled` when its session ended, or `withdrawn` when its artifacts were refused. It was answered nowhere. */
   closeUnanswered(props: {
@@ -101,15 +106,13 @@ export interface AgentQuestionRepository {
   }): Promise<QuestionTransitionResult>;
   /**
    * Cancels every open question of the principal's session, except those linked to an item in
-   * `sparing`, and answers the ones it cancelled. Runs on `transaction` when given, else in
-   * `workspaceId` when given.
+   * `sparing`, and answers the ones it cancelled.
    */
   cancelSession(
     principalId: string,
     sessionId: string,
-    transaction?: DatabaseExecutor | undefined,
+    scope: AgentQuestionScope,
     sparing?: readonly string[] | undefined,
-    workspaceId?: string | undefined,
   ): Promise<AgentQuestionRecord[]>;
   /** The principal's questions answered in Dash and not yet delivered, oldest first and at most `agentQuestionClaimLimit`. It changes nothing, so a question not acknowledged comes back on the next claim. */
   claimAnswered(

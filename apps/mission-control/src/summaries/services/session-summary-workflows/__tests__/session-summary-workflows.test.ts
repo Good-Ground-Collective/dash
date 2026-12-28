@@ -1,3 +1,4 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
   afterAll,
   afterEach,
@@ -11,6 +12,7 @@ import {
 } from 'vitest';
 
 import {
+  reportedBy,
   reporterOwnerId,
   SessionSummaryWorkflowsFixture,
   settle,
@@ -130,6 +132,56 @@ describe.skipIf(databaseUrl === null)('DbosSessionSummaryWorkflows', () => {
     });
   }, 30_000);
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DbosSessionSummaryWorkflows queued without a workspace',
+  () => {
+    it('reads and saves the session in the workspace of the account that reported it', async () => {
+      await fixture.enableFor(reporterOwnerId);
+      openai.replyWithText({ text: 'Fixed the sync loop.' });
+      await fixture.finishTurn({
+        sessionId: 'session-unscoped',
+        summary: 'I fixed the sync loop.',
+      });
+      const found = vi.spyOn(fixture.sessions, 'findOwn');
+      const saved = vi.spyOn(fixture.sessions, 'saveShortSummary');
+      const scoped = expect.objectContaining({
+        workspaceId: foundingWorkspaceId,
+        sessionId: 'session-unscoped',
+      });
+
+      await fixture.queueWithoutWorkspace({
+        reportedBy,
+        sessionId: 'session-unscoped',
+      });
+
+      await vi.waitFor(() => {
+        expect(fixture.events).toMatchObject([published]);
+      }, settle);
+      expect(found).toHaveBeenCalledWith(scoped);
+      expect(saved).toHaveBeenCalledWith(scoped);
+      expect(await fixture.stateOf('session-unscoped')).toMatchObject({
+        shortSummary: 'Fixed the sync loop.',
+      });
+      found.mockRestore();
+      saved.mockRestore();
+    }, 30_000);
+
+    it('leaves the sessions alone when the reporting account has no workspace', async () => {
+      const found = vi.spyOn(fixture.sessions, 'findOwn');
+
+      await fixture.queueWithoutWorkspace({
+        reportedBy: 'no-such-account',
+        sessionId: 'session-orphaned',
+      });
+      await fixture.untilSettled();
+
+      expect(found).not.toHaveBeenCalled();
+      expect(await DBOS.listWorkflows({ status: ['ERROR'] })).toEqual([]);
+      found.mockRestore();
+    }, 30_000);
+  },
+);
 
 describe.skipIf(databaseUrl === null)(
   'DbosSessionSummaryWorkflows debouncing',

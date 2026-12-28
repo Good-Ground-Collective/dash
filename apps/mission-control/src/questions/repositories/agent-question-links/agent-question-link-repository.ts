@@ -21,10 +21,10 @@ export interface AgentQuestionLinkRepository {
     needsYouItemId: string;
     workspaceId: string;
   }): Promise<AgentQuestionRecord | null>;
-  /** Whether any question linked to the Needs you item is still open. Runs on `transaction` when given. */
+  /** Whether any question linked to the Needs you item is still open. Runs on `transaction`. */
   hasOpenForNeedsYouItem(props: {
     needsYouItemId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<boolean>;
 }
 
@@ -56,9 +56,9 @@ export class DrizzleAgentQuestionLinkRepository implements AgentQuestionLinkRepo
 
   async hasOpenForNeedsYouItem(props: {
     needsYouItemId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<boolean> {
-    const rows = await (props.transaction ?? this.database.system)
+    const rows = await props.transaction
       .select({ id: agentQuestionTable.id })
       .from(agentQuestionTable)
       .where(

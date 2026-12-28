@@ -1,12 +1,12 @@
 import { it, vi } from 'vitest';
 
-import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { TestAgentQuestions } from '#src/questions/__tests__/support/owner/owner-agent-questions.ts';
 
 /** One repository under test, and how to start each test from an empty store. */
 export interface AgentQuestionRepositorySubject {
   label: string;
   skip: boolean;
-  repository(): AgentQuestionRepository;
+  repository(): TestAgentQuestions;
   reset(): Promise<void>;
   needsYouItemId(): Promise<string>;
 }
@@ -16,7 +16,7 @@ export class AgentQuestionCaseSuite {
   static case(
     title: string,
     subject: AgentQuestionRepositorySubject,
-    body: (repository: () => AgentQuestionRepository) => Promise<void>,
+    body: (repository: () => TestAgentQuestions) => Promise<void>,
   ): void {
     it.skipIf(subject.skip)(`${subject.label}: ${title}`, async () => {
       await subject.reset();

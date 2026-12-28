@@ -69,9 +69,7 @@ class ClosingWorld {
         items: new DrizzleNeedsYouItemRepository({
           database: database.database,
         }),
-        questionItems: new DrizzleNeedsYouItemQuestions({
-          database: database.database,
-        }),
+        questionItems: new DrizzleNeedsYouItemQuestions(),
       }),
     });
   }
@@ -99,7 +97,10 @@ describe.skipIf(databaseUrl === null)('Postgres terminal close', () => {
       item: { id: needsYouItemId },
     });
     expect(
-      await world.database.links.hasOpenForNeedsYouItem({ needsYouItemId }),
+      await world.database.links.hasOpenForNeedsYouItem({
+        transaction: world.database.database.system,
+        needsYouItemId,
+      }),
     ).toBe(false);
   });
 
@@ -216,7 +217,7 @@ describe.skipIf(databaseUrl === null)('Postgres session cancel', () => {
         const cancelled = await world.database.questions.cancelSession(
           questionIds.studioMac,
           AgentQuestionFixtures.SESSION,
-          transaction,
+          { transaction },
         );
         expect(cancelled).toHaveLength(1);
         throw new Error('roll back');

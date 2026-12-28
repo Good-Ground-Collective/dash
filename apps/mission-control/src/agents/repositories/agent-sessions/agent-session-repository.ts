@@ -62,13 +62,22 @@ export interface AgentSessionRepository {
     benchId: string;
     since: Date;
   }): Promise<AgentSessionPlugin[]>;
-  /** Marks every `working` row by the `working` cutoffs and every `waiting` row by the `waiting` cutoffs: last updated at or before `staleBefore` is `stale`, and at or before `lostBefore` is `lost`. Rows in any other status, and rows already marked so, are left alone. A session's own row is also left alone while any of its subagents was updated after its own status's `staleBefore` or is waiting on a question. Each row is marked in a transaction of its own, in which `whenMarked` runs on `transaction` (`null` in memory): if it throws, that row's mark is rolled back and the error goes to `whenFailed`, or is thrown when there is none, and the sweep goes on with the next row. Answers the rows whose liveness changed and committed. */
+  /**
+   * Marks every `working` row by the `working` cutoffs and every `waiting` row by the `waiting`
+   * cutoffs: last updated at or before `staleBefore` is `stale`, and at or before `lostBefore` is
+   * `lost`. Rows in any other status, and rows already marked so, are left alone. A session's own
+   * row is also left alone while any of its subagents was updated after its own status's
+   * `staleBefore` or is waiting on a question. Each row is marked in a transaction of its own, in
+   * which `whenMarked` runs on `transaction`: if it throws, that row's mark is rolled back and the
+   * error goes to `whenFailed`, or is thrown when there is none, and the sweep goes on with the
+   * next row. Answers the rows whose liveness changed and committed.
+   */
   markSilent(props: {
     working: SilenceCutoffs;
     waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>;
     whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]>;
@@ -192,7 +201,7 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>;
     whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]> {
@@ -250,7 +259,7 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     eligible: SQL | undefined;
     whenMarked?: (marked: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>;
   }): Promise<AgentSessionState | null> {
     const { candidate } = props;

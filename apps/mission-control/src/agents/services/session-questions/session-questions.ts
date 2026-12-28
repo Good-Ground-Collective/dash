@@ -7,6 +7,11 @@ export interface CancelledSessionQuestion {
   needsYouItemId: string | null;
 }
 
+/** The transaction a session's questions are cancelled on, or else the session's workspace. */
+export type SessionCancellationScope =
+  | { transaction: DatabaseExecutor }
+  | { transaction: null; workspaceId: string };
+
 /** The questions an agent asked through its mailbox, as far as the end of a session or the end of its asking reaches them. */
 export interface SessionQuestions {
   /**
@@ -15,18 +20,18 @@ export interface SessionQuestions {
    * linked to an item in `sparing` stay open, as their item stays open. A caller with no
    * transaction names the session's `workspaceId`.
    */
-  cancel(props: {
-    principalId: string;
-    sessionId: string;
-    sparing?: readonly string[] | undefined;
-    transaction: DatabaseExecutor | null;
-    workspaceId?: string | undefined;
-  }): Promise<CancelledSessionQuestion[]>;
+  cancel(
+    props: {
+      principalId: string;
+      sessionId: string;
+      sparing?: readonly string[] | undefined;
+    } & SessionCancellationScope,
+  ): Promise<CancelledSessionQuestion[]>;
   /** The ids of the session's open `needs_input` items, subagents' included, that still have an open linked question, taking those item rows `FOR UPDATE` until `transaction` ends. The caller already holds the session's row lock, so a question closing meanwhile either closed first and is seen as closed, or waits and then settles its item itself. */
   askedItemIds(props: {
     principalId: string;
     sessionId: string;
-    transaction: DatabaseExecutor | null;
+    transaction: DatabaseExecutor;
   }): Promise<string[]>;
   /** Tells the owner each cancelled question closed, once the cancel has committed. */
   announce(props: {
