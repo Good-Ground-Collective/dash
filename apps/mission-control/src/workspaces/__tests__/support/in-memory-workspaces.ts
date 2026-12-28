@@ -57,6 +57,10 @@ export class InMemoryWorkspaces implements WorkspaceRepository {
     return this.tables.workspaceMember;
   }
 
+  async ids(): Promise<string[]> {
+    return this.workspaces.map(({ id }) => id).toSorted();
+  }
+
   async listForPerson(props: { userId: string }): Promise<PersonWorkspace[]> {
     return this.workspaces.flatMap((workspace) => {
       const found = this.find({

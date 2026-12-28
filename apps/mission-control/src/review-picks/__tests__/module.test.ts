@@ -9,6 +9,7 @@ import { SpendReviewPickBudget } from '#src/review-picks/services/review-pick-bu
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 const defaultSettings = {
@@ -39,6 +40,7 @@ class Budgets {
   static async standingAfter(props: { spentMicroUsd: number }) {
     const spend = new InMemoryReviewPickSpend();
     await spend.record({
+      workspaceId: '00000000-0000-4000-8000-00000000000b',
       userId: '00000000-0000-4000-8000-00000000000a',
       pullRequestNodeId: 'PR_1',
       headSha: 'abc123',
@@ -69,6 +71,7 @@ class Modules {
       liveEvents: new InProcessLiveEvents(),
       identity: { session: async () => null },
       workspaces: new InMemoryWorkspaces(),
+      workspaceTimeZones: new FixedWorkspaceTimeZones({}),
       feed: {
         pullDiffs: {
           read: () => Promise.reject(new Error('Not read in this test')),
@@ -133,7 +136,9 @@ describe('the budget at the picker’s worst case', () => {
 describe('InMemoryReviewPickSpend', () => {
   it('counts a duplicate record of the same pull request head and moment once', async () => {
     const spend = new InMemoryReviewPickSpend();
+    const workspaceId = '00000000-0000-4000-8000-00000000000b';
     const call = {
+      workspaceId,
       userId: '00000000-0000-4000-8000-00000000000a',
       pullRequestNodeId: 'PR_1',
       headSha: 'abc123',
@@ -147,7 +152,10 @@ describe('InMemoryReviewPickSpend', () => {
     await spend.record({ ...call, spentAt: new Date(call.spentAt) });
 
     await expect(
-      spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+      spend.spentSince({
+        workspaceId,
+        since: new Date('2026-11-01T00:00:00.000Z'),
+      }),
     ).resolves.toBe(500);
   });
 });

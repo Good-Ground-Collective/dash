@@ -9,7 +9,7 @@ import type { MentionSpendRepository } from '#src/mentions/repositories/mention-
 import type { MentionSettings } from '#src/platform/definitions/config/mention-environment.ts';
 
 const spendMentionBudgetPropsSchema = z.object({
-  spend: z.custom<Pick<MentionSpendRepository, 'spentSince'>>(),
+  spend: z.custom<Pick<MentionSpendRepository, 'spentAcrossWorkspaces'>>(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   settings: z.custom<Pick<MentionSettings, 'monthlyBudgetUsd'>>(),
   worstCaseMicroUsd: z

@@ -187,6 +187,7 @@ export class DecidingMentionClassification implements MentionClassification {
     const spent =
       judgment.status === 'classified' ? judgment.decision : judgment.failure;
     await this.spend.record({
+      workspaceId: props.mention.workspaceId,
       userId: props.mention.userId,
       mentionId: props.mention.id,
       status: judgment.status,

@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
@@ -13,6 +14,7 @@ class Budgets {
   }): Promise<InMemorySummarySpend> {
     const spend = new InMemorySummarySpend();
     await spend.record({
+      workspaceId: foundingWorkspaceId,
       userId: '00000000-0000-4000-8000-00000000000a',
       status: 'written',
       model: null,

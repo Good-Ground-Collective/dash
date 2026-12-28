@@ -1037,6 +1037,13 @@
       "when": 1798498730903,
       "tag": "0152_workspace_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798501097162,
+      "tag": "0153_workspace_spend",
+      "breakpoints": true
     }
   ]
 }

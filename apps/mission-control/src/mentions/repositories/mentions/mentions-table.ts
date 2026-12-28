@@ -4,6 +4,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -57,6 +58,7 @@ export const mentionTable = pgTable(
       columns: [table.connectionId, table.workspaceId],
       foreignColumns: [connectionTable.id, connectionTable.workspaceId],
     }).onDelete('cascade'),
+    unique('mention_id_workspace_id_unique').on(table.id, table.workspaceId),
     uniqueIndex('mention_workspace_user_provider_external_id_idx').on(
       table.workspaceId,
       table.userId,

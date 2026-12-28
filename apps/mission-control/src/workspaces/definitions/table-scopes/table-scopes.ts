@@ -3,7 +3,7 @@ import type { TableScope } from '#src/workspaces/definitions/table-scopes/table-
 /** What belongs to one person: sign-in, devices, briefings, and their own choices about workspace data. */
 const personal: TableScope = { kind: 'personal' };
 
-/** What the whole deployment shares: workspace bookkeeping, webhook deliveries, shared caches and deployment budgets. */
+/** What the whole deployment shares: workspace bookkeeping, webhook deliveries and shared caches. */
 const system: TableScope = { kind: 'system' };
 
 /** A connection's repositories, follows, tokens and everything read through it belong to the connection's workspace. */
@@ -75,12 +75,12 @@ export const tableScopes = {
   workspace_member: system,
   setup_token: system,
   webhook_delivery: system,
-  mention_spend: system,
-  review_pick_spend: system,
-  agent_summary_spend: system,
 
   workspace_invite: { kind: 'workspace' },
   workspace_setting: { kind: 'workspace' },
+  mention_spend: { kind: 'workspace' },
+  review_pick_spend: { kind: 'workspace' },
+  agent_summary_spend: { kind: 'workspace' },
 
   service_profile: { kind: 'workspace' },
 

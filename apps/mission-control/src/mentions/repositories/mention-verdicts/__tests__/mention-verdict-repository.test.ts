@@ -199,7 +199,10 @@ describe.skipIf(databaseUrl === null)(
         attempts: 1,
       });
       expect(
-        await spend.spentSince({ since: new Date('2026-12-01T00:00:00.000Z') }),
+        await spend.spentSince({
+          workspaceId: foundingWorkspaceId,
+          since: new Date('2026-12-01T00:00:00.000Z'),
+        }),
       ).toBe(25);
       const rows = await store.database.system.execute(
         'select count(*)::int as count from mention_spend',

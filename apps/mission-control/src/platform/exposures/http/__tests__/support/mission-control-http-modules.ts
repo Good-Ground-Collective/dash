@@ -1,3 +1,4 @@
+import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import { AgentSecretCiphers } from '#src/connections/services/agent-secret-ciphers/agent-secret-ciphers.ts';
 import { AgentsModule } from '#src/agents/module.ts';
@@ -139,6 +140,10 @@ export class MissionControlHttpModules {
       database: sources.database,
       config: sources.config,
       ownerTimeZone: sources.ownerTimeZone,
+      workspaces: sources.workspaces.workspaces,
+      workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
+        sources.workspaces,
+      ),
       identity: sources.auth.identity,
       sessions: sources.agentSessions,
       principals: sources.servicePrincipals,
@@ -239,6 +244,9 @@ export class MissionControlHttpModules {
       webhookEvents: sources.webhookEvents,
       githubFeed: githubFeed,
       workspaces: sources.workspaces.workspaces,
+      workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
+        sources.workspaces,
+      ),
     });
   }
 

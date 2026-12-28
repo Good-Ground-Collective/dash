@@ -87,6 +87,7 @@ describe.skipIf(databaseUrl === null)('DbosSessionSummaryWorkflows', () => {
     }, settle);
     expect(spend.recorded).toMatchObject([
       {
+        workspaceId: foundingWorkspaceId,
         userId: reporterOwnerId,
         status: 'written',
         model: 'gpt-test-2026-11-01',
@@ -270,6 +271,7 @@ describe.skipIf(databaseUrl === null)(
     it('calls no model once the month is used up', async () => {
       await fixture.enableFor(reporterOwnerId);
       await spend.record({
+        workspaceId: foundingWorkspaceId,
         userId: reporterOwnerId,
         status: 'written',
         model: 'gpt-test',

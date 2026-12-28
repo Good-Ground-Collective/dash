@@ -9,7 +9,7 @@ import {
 } from '#src/spend/services/monthly-spend-budget/monthly-spend-budget.ts';
 
 const spendReviewPickBudgetPropsSchema = z.object({
-  spend: z.custom<Pick<ReviewPickSpendRepository, 'spentSince'>>(),
+  spend: z.custom<Pick<ReviewPickSpendRepository, 'spentAcrossWorkspaces'>>(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   settings: z.custom<Pick<ReviewPickSettings, 'monthlyBudgetUsd'>>(),
   worstCaseMicroUsd: z

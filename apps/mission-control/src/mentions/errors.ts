@@ -73,3 +73,11 @@ export class MentionClassificationNotRegisteredError extends Error {
     super('Register the mention classification workflows before using them');
   }
 }
+
+export class MentionSpendRetentionNotRegisteredError extends Error {
+  override name = 'MentionSpendRetentionNotRegisteredError';
+
+  constructor() {
+    super('Register the mention spend retention workflow before using it');
+  }
+}

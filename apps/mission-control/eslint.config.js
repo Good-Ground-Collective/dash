@@ -28,7 +28,8 @@ const systemDatabaseSyntax = [
  *   workspace is known.
  * - `viewer-time-zone-reader.ts`: a person's time zone belongs to the person, not to any one
  *   workspace.
- * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
+ * - `workspace-repository.ts`: membership checks decide which workspace a caller may name, and
+ *   spend retention lists every workspace.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
  * - `objective-record-reader.ts`: the scheduled and webhook reads find connections across
@@ -93,7 +94,8 @@ const systemDatabaseSyntax = [
  *   workspace.
  * - `mention-sync-repository.ts`: the read schedule picks connections across workspaces, and a
  *   read finds its connection's workspace from its id.
- * - `mention-spend-repository.ts`: the classifier's budget is the deployment's.
+ * - `mention-spend-repository.ts`: the classifier's budget is still the deployment's, so it
+ *   totals every workspace's spend.
  * - `webhook-payload-repository.ts`: a delivery is stored before any workspace is known.
  * - `person-names.ts`: accounts belong to people, not to any one workspace.
  * - `workspace-administration-repository.ts`: deleting a workspace removes accounts and rows that
@@ -105,12 +107,14 @@ const systemDatabaseSyntax = [
  * - `push-subscription-repository.ts`: a push subscription belongs to a person's browser.
  * - `review-pick-sets-repository.ts`: a background run stores each set, naming its workspace
  *   itself; the request read runs in the workspace.
- * - `review-pick-spend-repository.ts`: the picker's budget is the deployment's.
+ * - `review-pick-spend-repository.ts`: the picker's budget is still the deployment's, so it
+ *   totals every workspace's spend.
  * - `review-pick-triggers-repository.ts`: a background run records a trigger, naming its
  *   workspace itself.
  * - `owner-time-zone-reader.ts`: a person's time zone belongs to the person.
  * - `summary-settings-repository.ts`: a summary setting belongs to a person.
- * - `summary-spend-repository.ts`: the summary budget is the deployment's.
+ * - `summary-spend-repository.ts`: the summary budget is still the deployment's, so it totals
+ *   every workspace's spend.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',

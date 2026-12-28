@@ -249,8 +249,20 @@ export class DbosSessionSummaryWorkflows
       () =>
         this.spend.record(
           outcome.status === 'written'
-            ? { userId, status: 'written', spentAt, ...outcome.written }
-            : { userId, status: 'failed', spentAt, ...outcome.failure },
+            ? {
+                workspaceId: props.workspaceId,
+                userId,
+                status: 'written',
+                spentAt,
+                ...outcome.written,
+              }
+            : {
+                workspaceId: props.workspaceId,
+                userId,
+                status: 'failed',
+                spentAt,
+                ...outcome.failure,
+              },
         ),
       { name: 'sessionSummarySpend' },
     );

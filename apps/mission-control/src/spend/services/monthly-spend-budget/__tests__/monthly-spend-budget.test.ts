@@ -7,7 +7,7 @@ class Budgets {
   static over(props: { spent: number; asked?: Date[] }) {
     return new MonthlySpendBudget({
       spend: {
-        async spentSince({ since }) {
+        async spentAcrossWorkspaces({ since }) {
           props.asked?.push(since);
           return props.spent;
         },

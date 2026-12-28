@@ -12,6 +12,7 @@ import {
   DrizzleOwnerTimeZoneReader,
   type OwnerTimeZoneReader,
 } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import {
   DrizzleRateLimitPauseRepository,
@@ -64,6 +65,7 @@ import {
 import { CheckingMentionVerdictReview } from '#src/mentions/services/mention-verdict-review/mention-verdict-review.ts';
 import { WebhookMentionDeliveries } from '#src/mentions/services/mention-deliveries/mention-deliveries.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
+import { DbosMentionSpendRetention } from '#src/mentions/services/mention-spend-retention/mention-spend-retention.ts';
 import { TrackedMentionSync } from '#src/mentions/services/mention-sync/mention-sync.ts';
 import { MentionWebhookHandler } from '#src/mentions/services/mention-webhook-handler/mention-webhook-handler.ts';
 import { MentionWorkflows } from '#src/mentions/services/mention-workflows/mention-workflows.ts';
@@ -103,8 +105,9 @@ const mentionsModulePropsSchema = z.object({
     .nullable()
     .describe('Null while there is no OpenAI key and so no budget.'),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership' | 'ids'>>(),
 });
 
 /**
@@ -115,13 +118,14 @@ const mentionsModulePropsSchema = z.object({
  * becomes a Needs you item; one it cannot judge is shown too. Each mention belongs to the
  * workspace of the connection that read it. `GET /mentions/filtered` lets
  * the person check what was left out and overrule it, and `GET /mentions/classification`
- * says where the month's budget for judging stands.
+ * says where the month's budget for judging stands. The spend behind it is pruned daily.
  */
 export class MentionsModule implements HttpModule, WorkflowModule {
   readonly collection: MentionCollection;
   readonly plugin: FastifyPluginAsyncZod;
   private readonly workflows: MentionWorkflows;
   private readonly classificationWorkflows: MentionClassificationWorkflows;
+  private readonly retention: DbosMentionSpendRetention;
 
   constructor(input: z.input<typeof mentionsModulePropsSchema>) {
     const props = mentionsModulePropsSchema.parse(input);
@@ -142,6 +146,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
     this.classificationWorkflows = new MentionClassificationWorkflows({
       classification,
     });
+    this.retention = new DbosMentionSpendRetention(props);
     const routes = new MentionRoutes({
       review: new CheckingMentionVerdictReview({
         verdicts: props.verdicts,
@@ -172,11 +177,13 @@ export class MentionsModule implements HttpModule, WorkflowModule {
   }
 
   async activate(): Promise<void> {
+    await this.retention.activate();
     await this.workflows.activate();
     await this.classificationWorkflows.activate();
   }
 
   registerWorkflows(): void {
+    this.retention.registerWorkflows();
     this.workflows.registerWorkflows();
     this.classificationWorkflows.registerWorkflows();
   }
@@ -215,7 +222,8 @@ export class MentionsModule implements HttpModule, WorkflowModule {
     webhookEvents: WebhookEventRegistry;
     attention: MentionAttention;
     identity: Pick<Identity, 'session'>;
-    workspaces: Pick<WorkspaceRepository, 'membership'>;
+    workspaces: Pick<WorkspaceRepository, 'membership' | 'ids'>;
+    workspaceTimeZones: WorkspaceTimeZoneReader;
     settings: MentionSettings | null;
   }): MentionsModule {
     const { database } = props;
@@ -250,6 +258,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
               worstCaseMicroUsd: classifier.worstCaseCostMicroUsd(),
             }),
       ownerTimeZone,
+      workspaceTimeZones: props.workspaceTimeZones,
       identity: props.identity,
       workspaces: props.workspaces,
     });

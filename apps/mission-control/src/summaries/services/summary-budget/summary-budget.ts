@@ -9,7 +9,7 @@ import type { SummarySettings } from '#src/platform/definitions/config/summary-e
 import type { SummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';
 
 const spendSummaryBudgetPropsSchema = z.object({
-  spend: z.custom<Pick<SummarySpendRepository, 'spentSince'>>(),
+  spend: z.custom<Pick<SummarySpendRepository, 'spentAcrossWorkspaces'>>(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   settings: z.custom<Pick<SummarySettings, 'monthlyBudgetUsd'>>(),
   worstCaseMicroUsd: z

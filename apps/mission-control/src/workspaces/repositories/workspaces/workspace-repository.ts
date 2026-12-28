@@ -39,6 +39,8 @@ const membershipColumns = {
 };
 
 export interface WorkspaceRepository {
+  /** The id of every workspace in the deployment, in id order. */
+  ids(): Promise<string[]>;
   /** The workspaces the person is in, oldest first. */
   listForPerson(props: { userId: string }): Promise<PersonWorkspace[]>;
   /** The ids of everyone in the workspace, in id order. */
@@ -68,6 +70,14 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
 
   constructor(props: z.input<typeof drizzleWorkspaceRepositoryPropsSchema>) {
     this.database = drizzleWorkspaceRepositoryPropsSchema.parse(props).database;
+  }
+
+  async ids(): Promise<string[]> {
+    const rows = await this.database.system
+      .select({ id: workspaceTable.id })
+      .from(workspaceTable)
+      .orderBy(asc(workspaceTable.id));
+    return rows.map(({ id }) => id);
   }
 
   async listForPerson(props: { userId: string }): Promise<PersonWorkspace[]> {
