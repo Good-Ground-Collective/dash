@@ -46,6 +46,7 @@ import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-
 import { TicketBreakdownCheck } from '#src/tasks/missions/services/mission-readiness-checks/breakdown-check.ts';
 import { LentClaudeCheck } from '#src/tasks/missions/services/mission-readiness-checks/claude-check.ts';
 import { AgentGithubCheck } from '#src/tasks/missions/services/mission-readiness-checks/github-check.ts';
+import { MacHostCheck } from '#src/tasks/missions/services/mission-readiness-checks/host-check.ts';
 import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
 import {
   type MissionStart,
@@ -99,9 +100,9 @@ const taskMissionsModulePropsSchema = z.object({
 /**
  * Missions a person runs as one of their agents. `GET /objectives/:id/mission/readiness` answers
  * whether one can start: the objective is broken down, the agent can push to its repositories, a
- * bench has room and a Claude token has headroom. `POST /objectives/:id/mission/start` starts one,
- * and `POST /api/tasks/:taskId/pause`, `/resume` and `/stop` control it. A mission whose objective
- * is closed or done in its tracker is stopped.
+ * bench has room, work marked for the host has a Mac and a Claude token has headroom.
+ * `POST /objectives/:id/mission/start` starts one, and `POST /api/tasks/:taskId/pause`, `/resume`
+ * and `/stop` control it. A mission whose objective is closed or done in its tracker is stopped.
  *
  * It sits under tasks because a mission a person starts is a chat task. `MissionsModule` in
  * `src/missions` is the other side of a mission's life: the reported status and the stop of a
@@ -117,6 +118,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
 
   constructor(input: z.input<typeof taskMissionsModulePropsSchema>) {
     const props = taskMissionsModulePropsSchema.parse(input);
+    const capabilities = new ReportedBenchCapabilities(props);
     const routes = new MissionReadinessRoutes({
       identity: props.identity,
       workspaces: props.workspaces,
@@ -127,6 +129,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
           new TicketBreakdownCheck(props),
           new AgentGithubCheck(props),
           new AgentBenchCheck(props),
+          new MacHostCheck({ ...props, capabilities }),
           new LentClaudeCheck(props),
         ],
       }),
@@ -263,6 +266,9 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
     return new StoredMissionStart({
       objectives: new StoredObjectiveLinks({
         objectives: new DrizzleObjectiveLinkReader({ database }),
+      }),
+      holdings: new StoredMissionObjectives({
+        reader: new DrizzleObjectiveRecordReader({ database }),
       }),
       routing: new AgentTaskRouting({
         benches: new PrincipalOwnedTaskBenches({ principals, settings }),

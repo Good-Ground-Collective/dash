@@ -14,6 +14,7 @@ const passed = {
   breakdown: 'Broken down into tickets with no cycles',
   github: 'The agent’s GitHub identity can push',
   bench: 'The bench is online with room for the mission',
+  host: 'No work here is marked for a Mac host',
   claude: 'The Claude token has room left',
 } satisfies Record<CheckId, string>;
 
@@ -29,6 +30,9 @@ export interface ReadinessFix {
 /** The Start mission sheet's words. */
 export class MissionStartWording {
   static readonly TRIGGER = 'Start mission';
+  static readonly HOST_PILL = 'Host';
+  static readonly HOST_SWITCH = 'Run on Mac';
+  static readonly HOST_SWITCH_NAME = 'Run on Mac, outside a container';
 
   static heading(title: string): string {
     return `Start a mission on “${title}”`;
@@ -72,6 +76,9 @@ export class MissionStartWording {
     benchUnassigned: boolean;
   }): ReadinessFix {
     const agent = `/settings/agents/${encodeURIComponent(props.agentId)}`;
+    const benchFix = props.benchUnassigned
+      ? { label: 'Agent settings', href: agent, external: false }
+      : { label: 'Task settings', href: '/settings/tasks', external: false };
     const fixes = {
       breakdown: {
         label: props.provider === 'jira' ? 'Open in Jira' : 'Open on GitHub',
@@ -79,9 +86,8 @@ export class MissionStartWording {
         external: true,
       },
       github: { label: 'Agent settings', href: agent, external: false },
-      bench: props.benchUnassigned
-        ? { label: 'Agent settings', href: agent, external: false }
-        : { label: 'Task settings', href: '/settings/tasks', external: false },
+      bench: benchFix,
+      host: benchFix,
       claude: { label: 'Claude tokens', href: agent, external: false },
     } satisfies Record<CheckId, ReadinessFix>;
     return fixes[props.check];

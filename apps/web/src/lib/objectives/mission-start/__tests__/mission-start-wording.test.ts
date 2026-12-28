@@ -6,17 +6,20 @@ describe('MissionStartWording.fix', () => {
     { benchUnassigned: true, href: '/settings/agents/goodie' },
     { benchUnassigned: false, href: '/settings/tasks' },
   ])(
-    'sends a failing bench check with unassigned $benchUnassigned to $href',
+    'sends a failing bench or host check with unassigned $benchUnassigned to $href',
     ({ benchUnassigned, href }) => {
-      const fix = MissionStartWording.fix({
-        check: 'bench',
-        agentId: 'goodie',
-        trackerUrl: 'https://github.com/orchard/sync/issues/41',
-        provider: 'github',
-        benchUnassigned,
-      });
+      const [bench, host] = (['bench', 'host'] as const).map((check) =>
+        MissionStartWording.fix({
+          check,
+          agentId: 'goodie',
+          trackerUrl: 'https://github.com/orchard/sync/issues/41',
+          provider: 'github',
+          benchUnassigned,
+        }),
+      );
 
-      expect(fix.href).toBe(href);
+      expect(bench?.href).toBe(href);
+      expect(host).toEqual(bench);
     },
   );
 });

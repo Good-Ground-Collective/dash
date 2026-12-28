@@ -11,7 +11,7 @@
   import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
   import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
   import { MissionStartWording } from '#lib/objectives/mission-start/mission-start-wording.ts';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   let {
     offer,
@@ -36,16 +36,36 @@
   let starting = $state(false);
   /** A refusal left over from an earlier opening of the sheet is not this form's to show. */
   let tried = $state(false);
+  let body = $state<HTMLDivElement>();
 
   $effect(() => {
     if (readinessKey !== null) untrack(() => void draft.check());
   });
 
+  const host = $derived({
+    confirmed: draft.hostConfirmed,
+    checking: draft.checking,
+    confirm: (confirmed: boolean) => draft.confirmHost(confirmed),
+  });
+
+  /**
+   * A refusal can mean readiness has changed since it was asked, so it is asked again. A host
+   * confirmation the new answer asks for may be out of sight, so it is brought into view.
+   */
+  const recheck = async (): Promise<void> => {
+    if (!(await draft.check()) || !draft.requiresHost) return;
+    await tick();
+    body
+      ?.querySelector('[data-check="host"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  };
+
   const submitted: SubmitFunction = () => {
     starting = true;
     tried = true;
-    return async ({ update }) => {
+    return async ({ result, update }) => {
       await update({ reset: false });
+      if (result.type === 'failure') void recheck();
       starting = false;
     };
   };
@@ -57,7 +77,11 @@
   novalidate
   use:enhance={submitted}
 >
-  <div class="body">
+  {#if draft.hostConfirmed}
+    <input type="hidden" name="hostConfirmed" value="true" />
+  {/if}
+
+  <div class="body" bind:this={body}>
     <MissionAgentPicker {draft} />
 
     {#if draft.agentId !== ''}
@@ -80,6 +104,7 @@
               <MissionReadinessRow
                 {check}
                 {timeZone}
+                {host}
                 fix={MissionStartWording.fix({
                   check: check.id,
                   agentId: draft.agentId,

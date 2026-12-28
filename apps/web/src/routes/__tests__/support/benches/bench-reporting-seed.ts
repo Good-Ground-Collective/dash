@@ -22,6 +22,22 @@ export class BenchReportingSeed {
     ];
   }
 
+  /** A bench just paired, which has not reported yet. */
+  static paired(benchId: string): StubReporting {
+    return { ...BenchReportingSeed.newBench(), benchId, name: benchId };
+  }
+
+  /** What a bench called `hostname` says it is. */
+  static pairedInfo(hostname: string): object {
+    return BenchReportingSeed.info({
+      hostname,
+      os: { name: 'darwin', version: '15.1' },
+      architecture: 'arm64',
+      model: 'Apple M3 Max',
+      cores: 16,
+    });
+  }
+
   private static studioMac(): StubReporting {
     return {
       benchId: 'studio-mac',
