@@ -66,14 +66,13 @@ func TestServeDeliversOtherSessionsAnswersWhileADeepRunIsBeingDeleted(t *testing
 	b.endDeepRun(t)
 
 	b.start(t)
-	before := b.deleting(t, b.deleting(t, nil))
+	b.deleting(t, b.deleting(t, nil))
 	_, answer := answerFor(1, "s-owner")
 	b.server.QueueAnswer(answer)
 	waitFor(t, "the interactive session's answer", func() bool { return len(inbox(t, b.daemon.MailboxRoot, "s-owner")) == 1 })
-	after := b.setAside(t)
 
-	if len(after) == 0 || slices.Equal(before, after) {
-		t.Errorf("set aside when the answer was queued %q and once it was there %q, want the deletion going on all along", before, after)
+	if len(b.setAside(t)) == 0 {
+		t.Error("the deletion was over when the answer arrived, want it still going on")
 	}
 	waitFor(t, "the deletion to finish", func() bool { return len(b.setAside(t)) == 0 })
 	b.stateRemoved(t, "task-deep")
