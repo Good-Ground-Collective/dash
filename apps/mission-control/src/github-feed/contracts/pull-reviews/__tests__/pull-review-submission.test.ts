@@ -5,6 +5,7 @@ import { finishPullReviewSubmissionPropsSchema } from '#src/github-feed/contract
 class SubmittedFinishes {
   static withUrl(githubReviewUrl: string) {
     return {
+      workspaceId: '30000000-0000-4000-8000-000000000001',
       userId: '10000000-0000-4000-8000-000000000001',
       id: '20000000-0000-4000-8000-000000000001',
       finishedAt: new Date('2026-12-03T12:00:05.000Z'),

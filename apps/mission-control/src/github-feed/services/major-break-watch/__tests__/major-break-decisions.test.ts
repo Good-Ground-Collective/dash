@@ -179,6 +179,18 @@ describe('Major break decisions kept across reads', () => {
     );
   });
 
+  it('prunes expired decisions on a read that decides nothing', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+    AdaReads.daysLater(8);
+
+    await AdaReads.read(harness, AdaReads.passing('ci'));
+
+    expect(Decisions.kept(harness)).toEqual([]);
+  });
+
   it('keeps a decision for each way a run was decided', async () => {
     const harness = await AdaReads.harness([]);
     await AdaReads.read(harness);

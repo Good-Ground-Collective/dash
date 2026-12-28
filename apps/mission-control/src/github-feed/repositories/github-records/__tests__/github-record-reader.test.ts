@@ -22,11 +22,23 @@ import { ActivityRecords } from '#src/github-feed/services/activity-records/acti
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
+const ownedSync = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: ownedId,
+};
 const databaseUrl = inject('databaseUrl');
 const records = ActivityRecords.from({
   activity: GithubFeedFixtures.activity(),
   viewerLogin: 'ada',
 });
+const read = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: ownedId,
+  viewerLogin: 'ada',
+  records,
+  releaseReads: [],
+  truncated: false,
+};
 let store: GithubRecordsDatabase | undefined;
 
 beforeAll(async () => {
@@ -50,6 +62,7 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubRecordReader', () => {
   it('reads owned and guest rows back as the same feed', async () => {
     for (const connectionId of [ownedId, guestId]) {
       await GithubRecordsDatabase.required(store).writer.replace({
+        workspaceId: foundingWorkspaceId,
         connectionId,
         viewerLogin: 'ada',
         records,
@@ -89,7 +102,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('lists sync targets, untried first', async () => {
       await GithubRecordsDatabase.required(store).writer.recordFailure({
-        connectionId: ownedId,
+        ...ownedSync,
         error: 'GitHub answered 502.',
         attemptedAt: fixedNow,
       });
@@ -156,6 +169,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('carries the unarchived repositories whose default branch was failing at the last read', async () => {
       await GithubRecordsDatabase.required(store).writer.replace({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         viewerLogin: 'ada',
         records: StoredRepositories.records([
@@ -221,11 +235,8 @@ describe.skipIf(databaseUrl === null)(
 
     async function readLongAgo(connectionId: string, syncedAt: Date) {
       await GithubRecordsDatabase.required(store).writer.replace({
+        ...read,
         connectionId,
-        viewerLogin: 'ada',
-        records,
-        releaseReads: [],
-        truncated: false,
         syncedAt,
       });
     }
@@ -259,13 +270,6 @@ describe.skipIf(databaseUrl === null)(
 );
 
 const resetAt = new Date(fixedNow.getTime() + 45 * 60_000);
-const read = {
-  connectionId: ownedId,
-  viewerLogin: 'ada',
-  records,
-  releaseReads: [],
-  truncated: false,
-};
 
 class Paused {
   /** When the connection's pause ends, as the next read of it finds out. */
@@ -278,7 +282,7 @@ class Paused {
 
   static async rateLimited(attemptedAt = fixedNow) {
     await GithubRecordsDatabase.required(store).writer.recordFailure({
-      connectionId: ownedId,
+      ...ownedSync,
       error: 'rate limited',
       attemptedAt,
       rateLimitedUntil: resetAt,
@@ -308,13 +312,16 @@ describe.skipIf(databaseUrl === null)(
     it('ends the pause when a later read is applied or a later failure is not a rate limit', async () => {
       const { writer } = GithubRecordsDatabase.required(store);
       await Paused.rateLimited();
-      await writer.replace({ ...read, syncedAt: resetAt });
+      await writer.replace({
+        ...read,
+        syncedAt: resetAt,
+      });
       expect(await Paused.until()).toBeNull();
 
       await Paused.rateLimited(new Date(resetAt.getTime() + 30_000));
       expect(await Paused.until()).toEqual(resetAt);
       await writer.recordFailure({
-        connectionId: ownedId,
+        ...ownedSync,
         error: 'GitHub answered 502.',
         attemptedAt: new Date(resetAt.getTime() + 60_000),
       });

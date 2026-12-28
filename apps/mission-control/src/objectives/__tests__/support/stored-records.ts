@@ -1,3 +1,6 @@
+import { eq } from 'drizzle-orm';
+
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
   adaId,
@@ -21,7 +24,12 @@ export class StoredRecords {
     syncedAt: Date,
     connectionId = ownedId,
   ) {
+    const [connection] = await this.database.database.orm
+      .select({ workspaceId: connectionTable.workspaceId })
+      .from(connectionTable)
+      .where(eq(connectionTable.id, connectionId));
     return this.database.writer.replace({
+      workspaceId: connection?.workspaceId ?? foundingWorkspaceId,
       connectionId,
       records: read,
       truncated: false,

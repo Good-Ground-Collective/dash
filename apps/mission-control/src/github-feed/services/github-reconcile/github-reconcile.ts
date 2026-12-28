@@ -69,6 +69,7 @@ export interface GithubReconcile {
   }): Promise<string[]>;
   /** The node ids of the open pull requests the connection's last stored read found its viewer asked to review, directly or through a team. */
   reviewRequestedPullRequestIds(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<string[]>;
   /** Reads the connection unless it is paused until GitHub's budget is back, in which case the outcome is `skipped` and GitHub is not called. */
@@ -126,6 +127,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
   }
 
   async reviewRequestedPullRequestIds(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<string[]> {
     return this.reader.reviewRequestedPullRequestIds(props);
@@ -156,6 +158,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
       }
       const snapshot = await source.read(target);
       const { applied } = await this.writer.replace({
+        workspaceId: target.workspaceId,
         connectionId: target.connectionId,
         viewerLogin: snapshot.viewerLogin,
         records: snapshot.records,
@@ -176,6 +179,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
       const error =
         thrown instanceof Error ? thrown : new Error('A non-error was thrown');
       const failure = {
+        workspaceId: target.workspaceId,
         connectionId: target.connectionId,
         error: SourcedGithubReconcile.describe(error),
         attemptedAt,
@@ -205,6 +209,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
       });
     }
     await this.pauseAfterSpentBudget({
+      workspaceId: target.workspaceId,
       connectionId: target.connectionId,
       snapshot,
       attemptedAt: props.attemptedAt,
@@ -245,6 +250,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
    * budget is back. The rows the read stored stay.
    */
   private async pauseAfterSpentBudget(props: {
+    workspaceId: string;
     connectionId: string;
     snapshot: GithubSnapshot;
     attemptedAt: Date;
@@ -261,6 +267,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
         resetAt: new Date(snapshot.readAgainAfter),
       });
       await this.writer.recordFailure({
+        workspaceId: props.workspaceId,
         connectionId: props.connectionId,
         error: SourcedGithubReconcile.describe(error),
         attemptedAt: props.attemptedAt,

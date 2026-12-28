@@ -13,9 +13,11 @@ import {
   githubRepoTable,
   githubSyncTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
-import { GithubRecordRows } from '#src/github-feed/repositories/github-records/github-record-rows.ts';
-import { StoredGithubRows } from '#src/github-feed/repositories/github-records/stored-github-rows.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import { GithubRecordsByConnection } from '#src/github-feed/repositories/github-records/github-records-by-connection.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 /** A workspace's GitHub connection, who made it, how its reads went, and what the last good one found. */
 export interface ConnectionRecords {
@@ -48,6 +50,7 @@ export interface GithubRecordReader {
   }): Promise<{ connectionId: string; lastSyncedAt: Date }[]>;
   /** The node ids of the open pull requests the connection's last read found its viewer asked to review, directly or through a team, in node id order. */
   reviewRequestedPullRequestIds(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<string[]>;
   /** Every GitHub connection of the workspace, owned or guest, with its stored records. */
@@ -67,7 +70,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     kinds: readonly ConnectionKind[];
     limit: number;
   }): Promise<GithubSyncTarget[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ connection: connectionTable, sync: githubSyncTable })
       .from(connectionTable)
       .leftJoin(
@@ -98,7 +101,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     kinds: readonly ConnectionKind[];
     limit: number;
   }): Promise<{ connectionId: string; lastSyncedAt: Date }[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({
         connectionId: githubSyncTable.connectionId,
         lastSyncedAt: githubSyncTable.lastSyncedAt,
@@ -123,40 +126,52 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
   }
 
   async reviewRequestedPullRequestIds(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<string[]> {
-    const rows = await this.database.orm
-      .select({ nodeId: githubPullRequestTable.nodeId })
-      .from(githubAssignmentTable)
-      .innerJoin(
-        githubPullRequestTable,
-        and(
-          eq(
-            githubPullRequestTable.connectionId,
-            githubAssignmentTable.connectionId,
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ nodeId: githubPullRequestTable.nodeId })
+        .from(githubAssignmentTable)
+        .innerJoin(
+          githubPullRequestTable,
+          and(
+            eq(
+              githubPullRequestTable.connectionId,
+              githubAssignmentTable.connectionId,
+            ),
+            eq(
+              githubPullRequestTable.nodeId,
+              githubAssignmentTable.subjectNodeId,
+            ),
           ),
-          eq(
-            githubPullRequestTable.nodeId,
-            githubAssignmentTable.subjectNodeId,
+        )
+        .where(
+          and(
+            eq(githubAssignmentTable.connectionId, props.connectionId),
+            eq(githubAssignmentTable.subjectKind, 'pull_request'),
+            eq(githubAssignmentTable.role, 'review_requested'),
+            eq(githubPullRequestTable.state, 'open'),
           ),
-        ),
-      )
-      .where(
-        and(
-          eq(githubAssignmentTable.connectionId, props.connectionId),
-          eq(githubAssignmentTable.subjectKind, 'pull_request'),
-          eq(githubAssignmentTable.role, 'review_requested'),
-          eq(githubPullRequestTable.state, 'open'),
-        ),
-      )
-      .orderBy(asc(githubPullRequestTable.nodeId));
+        )
+        .orderBy(asc(githubPullRequestTable.nodeId)),
+    );
     return rows.map(({ nodeId }) => nodeId);
   }
 
   async recordsFor(props: {
     workspaceId: string;
   }): Promise<ConnectionRecords[]> {
-    const connections = await this.database.orm
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.workspaceRecords(tx, props.workspaceId),
+    );
+  }
+
+  private async workspaceRecords(
+    executor: DatabaseExecutor,
+    workspaceId: string,
+  ): Promise<ConnectionRecords[]> {
+    const connections = await executor
       .select({ connection: connectionTable, sync: githubSyncTable })
       .from(connectionTable)
       .leftJoin(
@@ -166,13 +181,14 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       .where(
         and(
           eq(connectionTable.provider, 'github'),
-          eq(connectionTable.workspaceId, props.workspaceId),
+          eq(connectionTable.workspaceId, workspaceId),
         ),
       )
       .orderBy(asc(connectionTable.accountLogin), asc(connectionTable.id));
-    const records = await this.recordsByConnection(
-      connections.map(({ connection }) => connection.id),
-    );
+    const records = await GithubRecordsByConnection.within({
+      executor,
+      ids: connections.map(({ connection }) => connection.id),
+    });
 
     return connections.map(({ connection, sync }) => ({
       connectionId: connection.id,
@@ -185,8 +201,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       lastError: sync?.lastError ?? null,
       truncated: sync?.truncated ?? null,
       defaultBranchNotice: sync?.defaultBranchNotice ?? null,
-      records:
-        records.get(connection.id) ?? DrizzleGithubRecordReader.noRecords(),
+      records: records.get(connection.id) ?? GithubRecordsByConnection.none(),
     }));
   }
 
@@ -197,7 +212,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     if (ids.length === 0) {
       return failing;
     }
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({
         connectionId: githubRepoTable.connectionId,
         fullName: githubRepoTable.fullName,
@@ -220,54 +235,6 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     return failing;
   }
 
-  private async recordsByConnection(
-    ids: readonly string[],
-  ): Promise<Map<string, GithubRecords>> {
-    if (ids.length === 0) {
-      return new Map();
-    }
-    const rows = await StoredGithubRows.within({
-      database: this.database,
-      ids,
-    });
-    const of = <T extends { connectionId: string }>(
-      table: readonly T[],
-      id: string,
-    ) => table.filter((row) => row.connectionId === id);
-
-    return new Map(
-      ids.map((id) => [
-        id,
-        {
-          repositories: of(rows.repositories, id).map(
-            GithubRecordRows.repository,
-          ),
-          pullRequests: of(rows.pullRequests, id).map(
-            GithubRecordRows.pullRequest,
-          ),
-          releases: of(rows.releases, id).map(GithubRecordRows.release),
-          reviewRequests: of(rows.reviewRequests, id).map(
-            GithubRecordRows.reviewRequest,
-          ),
-          checkRollups: of(rows.checkRollups, id).map(
-            GithubRecordRows.checkRollup,
-          ),
-          reviewBotReviews: of(rows.reviewBotReviews, id).map(
-            GithubRecordRows.reviewBotReview,
-          ),
-          checks: of(rows.checks, id).map(GithubRecordRows.check),
-          workflowRuns: of(rows.workflowRuns, id).map(
-            GithubRecordRows.workflowRun,
-          ),
-          issues: of(rows.issues, id).map(GithubRecordRows.issue),
-          assignments: of(rows.assignments, id).map(
-            GithubRecordRows.assignment,
-          ),
-        },
-      ]),
-    );
-  }
-
   private static connectionFilter(props: {
     connectionId?: string;
     connectedBy?: string;
@@ -283,20 +250,5 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
         ? []
         : [eq(connectionTable.connectedBy, props.connectedBy)]),
     ];
-  }
-
-  private static noRecords(): GithubRecords {
-    return {
-      repositories: [],
-      pullRequests: [],
-      releases: [],
-      reviewRequests: [],
-      checkRollups: [],
-      reviewBotReviews: [],
-      checks: [],
-      workflowRuns: [],
-      issues: [],
-      assignments: [],
-    };
   }
 }

@@ -12,10 +12,15 @@ const repositoryPropsSchema = z.object({
 export interface ReviewBotRepository {
   /** The saved list of each of `connectionIds` that has one. A connection with none is left out. */
   listsFor(props: {
+    workspaceId: string;
     connectionIds: readonly string[];
   }): Promise<Map<string, string[]>>;
   /** Saves `logins` as the connection's whole list, an empty one included. */
-  replace(props: { connectionId: string; logins: string[] }): Promise<void>;
+  replace(props: {
+    workspaceId: string;
+    connectionId: string;
+    logins: string[];
+  }): Promise<void>;
 }
 
 export class DrizzleReviewBotRepository implements ReviewBotRepository {
@@ -26,22 +31,25 @@ export class DrizzleReviewBotRepository implements ReviewBotRepository {
   }
 
   async listsFor(props: {
+    workspaceId: string;
     connectionIds: readonly string[];
   }): Promise<Map<string, string[]>> {
     if (props.connectionIds.length === 0) {
       return new Map();
     }
-    const rows = await this.database.orm
-      .select({
-        connectionId: githubConnectionReviewBotsTable.connectionId,
-        logins: githubConnectionReviewBotsTable.logins,
-      })
-      .from(githubConnectionReviewBotsTable)
-      .where(
-        inArray(githubConnectionReviewBotsTable.connectionId, [
-          ...props.connectionIds,
-        ]),
-      );
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          connectionId: githubConnectionReviewBotsTable.connectionId,
+          logins: githubConnectionReviewBotsTable.logins,
+        })
+        .from(githubConnectionReviewBotsTable)
+        .where(
+          inArray(githubConnectionReviewBotsTable.connectionId, [
+            ...props.connectionIds,
+          ]),
+        ),
+    );
 
     return new Map(
       rows.map(({ connectionId, logins }) => [connectionId, logins]),
@@ -49,15 +57,18 @@ export class DrizzleReviewBotRepository implements ReviewBotRepository {
   }
 
   async replace(props: {
+    workspaceId: string;
     connectionId: string;
     logins: string[];
   }): Promise<void> {
-    await this.database.orm
-      .insert(githubConnectionReviewBotsTable)
-      .values({ connectionId: props.connectionId, logins: props.logins })
-      .onConflictDoUpdate({
-        target: githubConnectionReviewBotsTable.connectionId,
-        set: { logins: props.logins, updatedAt: new Date() },
-      });
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(githubConnectionReviewBotsTable)
+        .values({ connectionId: props.connectionId, logins: props.logins })
+        .onConflictDoUpdate({
+          target: githubConnectionReviewBotsTable.connectionId,
+          set: { logins: props.logins, updatedAt: new Date() },
+        }),
+    );
   }
 }

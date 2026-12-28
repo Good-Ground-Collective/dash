@@ -22,7 +22,7 @@ export class DrizzleObjectivesSettingsRepository implements ObjectivesSettingsRe
   }
 
   async filter(props: { userId: string }): Promise<ObjectivesFilter> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         show: userObjectivesSettingTable.show,
         priority: userObjectivesSettingTable.priority,
@@ -38,7 +38,7 @@ export class DrizzleObjectivesSettingsRepository implements ObjectivesSettingsRe
     userId: string;
     filter: ObjectivesFilter;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(userObjectivesSettingTable)
       .values({ userId: props.userId, ...props.filter })
       .onConflictDoUpdate({

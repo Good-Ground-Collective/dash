@@ -25,7 +25,12 @@ const records = ActivityRecords.from({
   activity: GithubFeedFixtures.activity(),
   viewerLogin: 'ada',
 });
+const ownedSync = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: ownedId,
+};
 const read = {
+  workspaceId: foundingWorkspaceId,
   connectionId: ownedId,
   viewerLogin: 'ada',
   records,
@@ -158,7 +163,7 @@ describe.skipIf(databaseUrl === null)(
         syncedAt: fixedNow,
       });
       await GithubRecordsDatabase.required(store).writer.recordFailure({
-        connectionId: ownedId,
+        ...ownedSync,
         error: 'GitHub answered 502.',
         attemptedAt: later,
       });
@@ -177,7 +182,7 @@ describe.skipIf(databaseUrl === null)(
         syncedAt: later,
       });
       await GithubRecordsDatabase.required(store).writer.recordFailure({
-        connectionId: ownedId,
+        ...ownedSync,
         error: 'GitHub answered 502.',
         attemptedAt: fixedNow,
       });
@@ -195,7 +200,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('keeps a newer read’s failure when an older read finishes after it', async () => {
       await GithubRecordsDatabase.required(store).writer.recordFailure({
-        connectionId: ownedId,
+        ...ownedSync,
         error: 'GitHub answered 502.',
         attemptedAt: later,
       });

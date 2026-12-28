@@ -34,16 +34,18 @@ export class DrizzleGithubConnectionWorkspaces implements GithubConnectionWorksp
     connectionId: string;
     workspaceId: string;
   }): Promise<boolean> {
-    const rows = await this.database.orm
-      .select({ id: connectionTable.id })
-      .from(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.id, props.connectionId),
-          eq(connectionTable.provider, 'github'),
-          eq(connectionTable.workspaceId, props.workspaceId),
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ id: connectionTable.id })
+        .from(connectionTable)
+        .where(
+          and(
+            eq(connectionTable.id, props.connectionId),
+            eq(connectionTable.provider, 'github'),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
         ),
-      );
+    );
     return rows.length > 0;
   }
 
@@ -51,21 +53,23 @@ export class DrizzleGithubConnectionWorkspaces implements GithubConnectionWorksp
     workspaceId: string;
     nodeId: string;
   }): Promise<boolean> {
-    const holders = await this.database.orm
-      .select({ connectionId: connectionTable.id })
-      .from(githubPullRequestTable)
-      .innerJoin(
-        connectionTable,
-        eq(githubPullRequestTable.connectionId, connectionTable.id),
-      )
-      .where(
-        and(
-          eq(githubPullRequestTable.nodeId, props.nodeId),
-          eq(connectionTable.provider, 'github'),
-          eq(connectionTable.workspaceId, props.workspaceId),
-        ),
-      )
-      .limit(1);
+    const holders = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ connectionId: connectionTable.id })
+        .from(githubPullRequestTable)
+        .innerJoin(
+          connectionTable,
+          eq(githubPullRequestTable.connectionId, connectionTable.id),
+        )
+        .where(
+          and(
+            eq(githubPullRequestTable.nodeId, props.nodeId),
+            eq(connectionTable.provider, 'github'),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
+        )
+        .limit(1),
+    );
     return holders.length > 0;
   }
 }

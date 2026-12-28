@@ -17,15 +17,17 @@ export class DrizzleStoredInitiatives implements StoredInitiatives {
   }
 
   async anyInitiative(props: { workspaceId: string }): Promise<boolean> {
-    const rows = await this.database.orm
-      .select({ nodeId: objectiveInitiativeTable.nodeId })
-      .from(objectiveInitiativeTable)
-      .innerJoin(
-        connectionTable,
-        eq(connectionTable.id, objectiveInitiativeTable.connectionId),
-      )
-      .where(eq(connectionTable.workspaceId, props.workspaceId))
-      .limit(1);
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ nodeId: objectiveInitiativeTable.nodeId })
+        .from(objectiveInitiativeTable)
+        .innerJoin(
+          connectionTable,
+          eq(connectionTable.id, objectiveInitiativeTable.connectionId),
+        )
+        .where(eq(connectionTable.workspaceId, props.workspaceId))
+        .limit(1),
+    );
     return rows.length > 0;
   }
 }

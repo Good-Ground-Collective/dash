@@ -51,6 +51,7 @@ export class JiraConnectionTracker implements ConnectionTracker {
         connectionId: target.connectionId,
       }),
       fieldMapping: await this.fieldMappings.jiraFieldsOf({
+        workspaceId: target.workspaceId,
         connectionId: target.connectionId,
       }),
     });

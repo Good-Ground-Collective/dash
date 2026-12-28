@@ -91,6 +91,7 @@ describe.skipIf(databaseUrl === null)(
     it('says a workspace holds a pull request of its suspended connection, and no other workspace does', async () => {
       const { database, writer } = GithubRecordsDatabase.required(store);
       await writer.replace({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         viewerLogin: 'ada',
         records: ActivityRecords.from({

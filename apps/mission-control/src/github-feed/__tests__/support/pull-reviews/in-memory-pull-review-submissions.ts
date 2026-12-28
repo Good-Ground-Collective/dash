@@ -10,6 +10,8 @@ import type { PullReviewSubmissionRepository } from '#src/github-feed/repositori
 /** Review submission records held in memory, in the order they began. */
 export class InMemoryPullReviewSubmissions implements PullReviewSubmissionRepository {
   readonly rows: PullReviewSubmissionRow[] = [];
+  /** The workspace each row was begun from, in the same order. */
+  readonly workspaces: string[] = [];
   finishFailure: Error | null = null;
 
   async begin(
@@ -25,8 +27,10 @@ export class InMemoryPullReviewSubmissions implements PullReviewSubmissionReposi
       return { row: existing, replayed: true };
     }
 
+    const { workspaceId, ...recorded } = props;
+    this.workspaces.push(workspaceId);
     const row: PullReviewSubmissionRow = {
-      ...props,
+      ...recorded,
       id: crypto.randomUUID(),
       status: 'pending',
       githubReviewId: null,

@@ -86,8 +86,14 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
   }): Promise<TrackerMappingView> {
     const { mappingId, workspaceId } = props;
     const { mapping, scope } = await this.held(props);
-    const rows = await this.props.mappings.stageValues({ mappingId });
-    const seen = await this.props.mappings.seenValues({ mappingId });
+    const rows = await this.props.mappings.stageValues({
+      workspaceId,
+      mappingId,
+    });
+    const seen = await this.props.mappings.seenValues({
+      workspaceId,
+      mappingId,
+    });
     const covered = (
       await this.props.catalog.describe({ workspaceId, scopes: [scope] })
     ).get(scope.key);

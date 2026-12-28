@@ -59,6 +59,7 @@ export interface ObjectiveRecordWriter {
    * the workspace's mappings wait for each other, so neither misses the other's rows.
    */
   replace(props: {
+    workspaceId: string;
     connectionId: string;
     records: ObjectiveRecords;
     restage?: ObjectiveRestage;
@@ -73,6 +74,7 @@ export interface ObjectiveRecordWriter {
    * pause ends.
    */
   recordFailure(props: {
+    workspaceId: string;
     connectionId: string;
     error: string;
     attemptedAt: Date;
@@ -88,6 +90,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
   }
 
   async replace(props: {
+    workspaceId: string;
     connectionId: string;
     records: ObjectiveRecords;
     restage?: ObjectiveRestage;
@@ -96,7 +99,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     syncedAt: Date;
   }): Promise<ObjectiveReplacement> {
     const { connectionId, syncedAt } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       if (props.restage !== undefined) {
         await TrackerMappingLock.share({ connectionId, transaction });
       }
@@ -147,32 +150,35 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
   }
 
   async recordFailure(props: {
+    workspaceId: string;
     connectionId: string;
     error: string;
     attemptedAt: Date;
     rateLimitedUntil?: Date;
   }): Promise<void> {
     const rateLimitedUntil = props.rateLimitedUntil ?? null;
-    await this.database.orm
-      .insert(objectiveSyncTable)
-      .values({
-        connectionId: props.connectionId,
-        lastAttemptedAt: props.attemptedAt,
-        lastError: props.error,
-        rateLimitedUntil,
-      })
-      .onConflictDoUpdate({
-        target: objectiveSyncTable.connectionId,
-        set: {
-          lastAttemptedAt: keptAttempt,
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(objectiveSyncTable)
+        .values({
+          connectionId: props.connectionId,
+          lastAttemptedAt: props.attemptedAt,
           lastError: props.error,
           rateLimitedUntil,
-        },
-        setWhere: sql`${isNull(objectiveSyncTable.lastSyncedAt)} or ${lte(
-          objectiveSyncTable.lastSyncedAt,
-          props.attemptedAt,
-        )}`,
-      });
+        })
+        .onConflictDoUpdate({
+          target: objectiveSyncTable.connectionId,
+          set: {
+            lastAttemptedAt: keptAttempt,
+            lastError: props.error,
+            rateLimitedUntil,
+          },
+          setWhere: sql`${isNull(objectiveSyncTable.lastSyncedAt)} or ${lte(
+            objectiveSyncTable.lastSyncedAt,
+            props.attemptedAt,
+          )}`,
+        }),
+    );
   }
 
   private static async recordSync(props: {

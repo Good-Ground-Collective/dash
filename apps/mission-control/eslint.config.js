@@ -31,6 +31,13 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `objective-record-reader.ts`: the scheduled and webhook reads find connections across
+ *   workspaces, or before a connection's workspace is known.
+ * - `objective-orphan-repository.ts`: the daily sweep records and removes orphans across
+ *   workspaces.
+ * - `objective-sync-state-reader.ts`: the end of a read looks up which workspace to tell.
+ * - `objectives-settings-repository.ts`: a person's objectives filter belongs to the person, not
+ *   to any one workspace.
  * - `connection-repository.ts`: webhooks and the suspension recheck find a connection by its
  *   installation, before its workspace is known.
  * - `linked-account-repository.ts`: a linked account belongs to a person, not to any one
@@ -50,6 +57,17 @@ const systemDatabaseSyntax = [
  * - `artifact-renders.ts`: one renderer claims and ends the renders of every workspace.
  * - `artifact-origin-versions.ts`: the artifact origin serves a version by its unguessable id,
  *   whichever workspace published it.
+ * - `github-record-reader.ts`: the sweeps choose which connections to read across every
+ *   workspace.
+ * - `sync-request-repository.ts`: GitHub reports a change before any workspace is known, and the
+ *   sweeps and follow-up reads look for it by connection.
+ * - `major-break-decision-repository.ts`: retention prunes a person's decisions in every
+ *   workspace.
+ * - `pull-review-submission-repository.ts`: a person uses an idempotency key once across all
+ *   their workspaces.
+ * - `review-snooze-repository.ts`: a snooze belongs to a person, not to any one workspace.
+ * - `watched-checks-repository.ts`: what a person watches belongs to them, not to any one
+ *   workspace.
  * - `agent-heartbeat-repository.ts`: retention deletes old heartbeats of every workspace.
  * - `agent-session-usage-repository.ts`: retention deletes quiet usage of every workspace.
  * - `agent-session-repository.ts`: the watchdog marks silent sessions of every workspace.
@@ -65,6 +83,10 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/objectives/repositories/objective-records/objective-record-reader.ts',
+  'src/objectives/repositories/objective-orphans/objective-orphan-repository.ts',
+  'src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts',
+  'src/objectives/repositories/objectives-settings/objectives-settings-repository.ts',
   'src/connections/repositories/connections/connection-repository.ts',
   'src/connections/repositories/linked-accounts/linked-account-repository.ts',
   'src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts',
@@ -78,6 +100,12 @@ export const systemDatabaseCallers = [
   'src/artifacts/repositories/artifacts/artifact-settling.ts',
   'src/artifacts/repositories/artifact-renders/artifact-renders.ts',
   'src/artifacts/repositories/artifact-origin-versions/artifact-origin-versions.ts',
+  'src/github-feed/repositories/github-records/github-record-reader.ts',
+  'src/github-feed/repositories/sync-requests/sync-request-repository.ts',
+  'src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts',
+  'src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts',
+  'src/github-feed/repositories/review-snoozes/review-snooze-repository.ts',
+  'src/github-feed/repositories/watched-checks/watched-checks-repository.ts',
   'src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts',
   'src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts',
   'src/agents/repositories/agent-sessions/agent-session-repository.ts',

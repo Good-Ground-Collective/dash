@@ -40,6 +40,7 @@ export class TrackerFieldCases {
     };
     const see = async (...values: string[]) =>
       mappings.recordSeen({
+        workspaceId: foundingWorkspaceId,
         mappingId: id,
         values: values.map((value) => ({
           kind: 'priority',
@@ -59,14 +60,26 @@ export class TrackerFieldCases {
           jiraSpace,
         );
 
-        await mappings.setPriorityField({ mappingId: id, field: severity });
-        await mappings.setDueDateField({ mappingId: id, field: severity });
+        await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: severity,
+        });
+        await mappings.setDueDateField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: severity,
+        });
         expect(await read()).toMatchObject({
           priorityField: severity,
           dueDateField: severity,
         });
 
-        await mappings.setDueDateField({ mappingId: id, field: null });
+        await mappings.setDueDateField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: null,
+        });
         expect((await read())?.dueDateField).toBeNull();
       });
 
@@ -79,6 +92,7 @@ export class TrackerFieldCases {
         await see('High');
 
         await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
           mappingId: id,
           field: { id: 'priority', name: 'Priority' },
         });
@@ -86,7 +100,11 @@ export class TrackerFieldCases {
           { value: 'High', priority: 'P1' },
         ]);
 
-        await mappings.setPriorityField({ mappingId: id, field: severity });
+        await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: severity,
+        });
         expect(await read()).toMatchObject({
           priorities: [],
           seenPriorities: [],
@@ -103,15 +121,24 @@ export class TrackerFieldCases {
           mappings,
           jiraSpace,
         );
-        await mappings.setPriorityField({ mappingId: id, field: severity });
+        await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: severity,
+        });
         await mappings.setPriority({
+          workspaceId: foundingWorkspaceId,
           mappingId: id,
           priority: 'P3',
           values: ['High', 'Sev 1'],
         });
         await see('High', 'Sev 1');
 
-        await mappings.setPriorityField({ mappingId: id, field: null });
+        await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: null,
+        });
 
         expect(await read()).toMatchObject({
           priorityField: null,
@@ -137,16 +164,19 @@ export class TrackerFieldCases {
         );
         const row = { mappingId: id };
         await mappings.setPriority({
+          workspaceId: foundingWorkspaceId,
           ...row,
           priority: 'P1',
           values: ['Sev 0'],
         });
         await mappings.setPriority({
+          workspaceId: foundingWorkspaceId,
           ...row,
           priority: 'P1',
           values: ['Sev 1', 'Sev 1'],
         });
         await mappings.setPriority({
+          workspaceId: foundingWorkspaceId,
           ...row,
           priority: 'P2',
           values: ['Sev 2'],
@@ -154,6 +184,7 @@ export class TrackerFieldCases {
 
         await expect(
           mappings.setPriority({
+            workspaceId: foundingWorkspaceId,
             ...row,
             priority: 'P2',
             values: ['Sev 3', 'Sev 1'],
@@ -179,6 +210,7 @@ export class TrackerFieldCases {
 
         await see('High', 'Someday', 'P2 soon');
         await mappings.setPriority({
+          workspaceId: foundingWorkspaceId,
           mappingId: id,
           priority: 'P1',
           values: [],
@@ -201,15 +233,24 @@ export class TrackerFieldCases {
           mappings,
           githubOrganization,
         );
-        await mappings.setPriorityField({ mappingId: id, field: severity });
+        await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: severity,
+        });
         await mappings.setPriority({
+          workspaceId: foundingWorkspaceId,
           mappingId: id,
           priority: 'P1',
           values: ['Sev 0'],
         });
         await see('High');
 
-        await mappings.setPriorityField({ mappingId: id, field: null });
+        await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: null,
+        });
 
         expect(await read()).toMatchObject({
           priorityField: null,
@@ -225,12 +266,17 @@ export class TrackerFieldCases {
           jiraSpace,
         );
         await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
           mappingId: id,
           field: { id: 'priority', name: 'Priority' },
         });
         await see('High');
 
-        await mappings.setPriorityField({ mappingId: id, field: null });
+        await mappings.setPriorityField({
+          workspaceId: foundingWorkspaceId,
+          mappingId: id,
+          field: null,
+        });
 
         expect(await read()).toMatchObject({
           priorityField: null,

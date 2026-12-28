@@ -31,7 +31,7 @@ export class DrizzleSyncRequestRepository implements SyncRequestRepository {
     connectionId: string;
     requestedAt: Date;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(githubSyncRequestTable)
       .values(props)
       .onConflictDoUpdate({
@@ -46,7 +46,7 @@ export class DrizzleSyncRequestRepository implements SyncRequestRepository {
     connectionId: string;
     since: Date;
   }): Promise<boolean> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ connectionId: githubSyncRequestTable.connectionId })
       .from(githubSyncRequestTable)
       .where(
@@ -60,7 +60,7 @@ export class DrizzleSyncRequestRepository implements SyncRequestRepository {
   }
 
   async connectionIdsAwaitingRead(): Promise<string[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ connectionId: githubSyncRequestTable.connectionId })
       .from(githubSyncRequestTable)
       .leftJoin(

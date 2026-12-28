@@ -12,6 +12,7 @@ import {
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const siteId = '10000000-0000-4000-8000-0000000000a1';
@@ -32,6 +33,7 @@ class JiraSiteChecks {
 
   static read(syncedAt: Date) {
     return ObjectiveRecordsDatabase.required(store).writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: siteId,
       records: InMemoryObjectiveRecords.empty(),
       truncated: false,

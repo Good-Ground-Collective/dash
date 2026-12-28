@@ -20,6 +20,7 @@ const seededReviewBotListsPropsSchema = z.object({
 export interface ReviewBotLists {
   /** The logins of each of `connectionIds`: its saved list, or the seed default when it has none. */
   forConnections(props: {
+    workspaceId: string;
     connectionIds: readonly string[];
   }): Promise<Map<string, string[]>>;
   /** The list of one of the workspace's connections. Any other connection is unknown. */
@@ -48,6 +49,7 @@ export class SeededReviewBotLists implements ReviewBotLists {
   }
 
   async forConnections(props: {
+    workspaceId: string;
     connectionIds: readonly string[];
   }): Promise<Map<string, string[]>> {
     const saved = await this.bots.listsFor(props);
@@ -64,6 +66,7 @@ export class SeededReviewBotLists implements ReviewBotLists {
     await this.requireInWorkspace(props);
     const saved = (
       await this.bots.listsFor({
+        workspaceId: props.workspaceId,
         connectionIds: [props.connectionId],
       })
     ).get(props.connectionId);
@@ -80,6 +83,7 @@ export class SeededReviewBotLists implements ReviewBotLists {
   }): Promise<ReviewBotListResult> {
     await this.requireInWorkspace(props);
     await this.bots.replace({
+      workspaceId: props.workspaceId,
       connectionId: props.connectionId,
       logins: props.logins,
     });
