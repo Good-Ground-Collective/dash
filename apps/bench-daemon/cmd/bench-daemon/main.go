@@ -29,6 +29,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runnerbundle"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/systemdcreds"
@@ -83,7 +84,14 @@ func run(ctx context.Context) error {
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	keys := newKeyStore(configDir, home)
-	containers := toolchain.SandboxCheck{Engine: docker.New(docker.Sockets{Env: os.Getenv, Home: home, System: docker.SystemSocket})}
+	engine := docker.New(docker.Sockets{Env: os.Getenv, Home: home, System: docker.SystemSocket})
+	containers := toolchain.SandboxCheck{Engine: engine}
+	stacks := &sandbox.Builder{
+		Engine:           engine,
+		Caps:             benchCaps(settings.NewFile(configDir)),
+		Version:          version,
+		DevelopmentImage: os.Getenv(sandbox.DevelopmentImageVariable),
+	}
 	tasksReader := toolchain.Checker{
 		Sandbox: containers,
 		Store:   toolchain.NewStore(configDir),
@@ -100,7 +108,7 @@ func run(ctx context.Context) error {
 	stateDir := filepath.Dir(backlogPath)
 	claudeSettings := harness.ClaudeSettings{ConfigDir: os.Getenv("CLAUDE_CONFIG_DIR"), Home: home}
 	heartbeatsData := harness.ResolvePluginDataDir(os.Getenv, home)
-	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings, containers, heartbeatsData)
+	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings, containers, heartbeatsData, stacks)
 	runStates := &runstate.Store{Dir: filepath.Join(stateDir, "runs"), Shared: []string{mailboxRoot, hooksState.Root}}
 	if supervisor != nil {
 		supervisor.States = runStates
@@ -149,7 +157,7 @@ func run(ctx context.Context) error {
 // embedded in a release build, else the file devRunner names. It answers no
 // supervisor, so the daemon runs no tasks, and the reason for the owner to
 // read, when there is no runner or it could not be unpacked.
-func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner, claudeSettings, containers tasks.ClaimBlocker, heartbeatsData string) (*tasks.Supervisor, string) {
+func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, runner harness.ExecRunner, claudeSettings, containers tasks.ClaimBlocker, heartbeatsData string, stacks *sandbox.Builder) (*tasks.Supervisor, string) {
 	source, err := runnerbundle.New(runnerbundle.Options{
 		StateDir:  stateDir,
 		Node:      runnerbundle.RecordedNode{Store: tools.Store, Locate: tools.Locate},
@@ -158,10 +166,13 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 	if err != nil {
 		return nil, err.Error()
 	}
+	workspaces := tasks.NewGitWorkspaces(tasksDir, records, runner)
+	stacks.Records = workspaces
 	return &tasks.Supervisor{
 		Runner:         source,
 		Env:            tools,
-		Workspaces:     tasks.NewGitWorkspaces(tasksDir, records, runner),
+		Workspaces:     workspaces,
+		Stacks:         taskStacks(tasks.SandboxRequired, stacks),
 		Plugins:        harness.PluginLister{Runner: runner, DataDir: heartbeatsData},
 		Masker:         &mailbox.Masker{},
 		ClaudeSettings: claudeSettings,
@@ -177,6 +188,27 @@ func sandboxBlocker(required bool, containers tasks.ClaimBlocker) tasks.ClaimBlo
 		return nil
 	}
 	return containers
+}
+
+// taskStacks is what builds the stack of each task: stacks when tasks run in
+// containers, and otherwise nothing.
+func taskStacks(required bool, stacks tasks.Stacks) tasks.Stacks {
+	if !required {
+		return nil
+	}
+	return stacks
+}
+
+// benchCaps reads the caps on task containers from config each time, so that a
+// change applies to the next task.
+func benchCaps(config settings.File) func() (sandbox.Caps, error) {
+	return func() (sandbox.Caps, error) {
+		set, err := config.SandboxCaps()
+		if err != nil {
+			return sandbox.Caps{}, err
+		}
+		return sandbox.CapsFrom(set)
+	}
 }
 
 // currentAccount is the account the service is for. Only macOS installs a

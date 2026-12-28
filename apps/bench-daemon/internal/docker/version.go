@@ -52,6 +52,21 @@ func compareAPIVersions(a, b string) int {
 	return cmp.Or(cmp.Compare(number(aMajor), number(bMajor)), cmp.Compare(number(aMinor), number(bMinor)))
 }
 
+// Info is what an engine says it has to run containers with.
+type Info struct {
+	// CPUs is how many processors the engine has.
+	CPUs int `json:"NCPU"`
+}
+
+// Info answers what the engine has to run containers with.
+func (c *Client) Info(ctx context.Context) (Info, error) {
+	var said Info
+	if err := c.call(ctx, request{op: "read the engine info", method: http.MethodGet, path: "/info"}, &said); err != nil {
+		return Info{}, err
+	}
+	return said, nil
+}
+
 // Ping answers nil when an engine answers. One that runs out of time makes the
 // Client forget the socket it used, so that the next call looks for an engine
 // in the usual order.

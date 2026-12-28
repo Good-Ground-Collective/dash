@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -27,6 +28,9 @@ type preparation struct {
 	// holdsFolder says the task may have a folder: one made now, or one a chat
 	// kept from an earlier claim. keepsFolder says whether runTask releases it.
 	holdsFolder bool
+
+	// stack is nil until the task's stack is built.
+	stack *sandbox.Stack
 
 	// identity is nil until the run's credentials have been fetched.
 	identity *runIdentity
@@ -121,6 +125,8 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		return prepared
 	}
 
+	reused := s.reusesFolder(ctx, assigned.Payload.TaskID)
+
 	prepared.dir, err = s.Workspaces.Prepare(ctx, assigned)
 	if err != nil {
 		prepared.code, prepared.err = codeRunnerError, err
@@ -131,6 +137,12 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		return prepared
 	}
 	prepared.holdsFolder = true
+
+	prepared.stack, err = s.buildStack(ctx, assigned.Payload, prepared.dir, reused)
+	if err != nil {
+		prepared.code, prepared.message, prepared.err = stackFailure(err)
+		return prepared
+	}
 
 	prepared.node, prepared.script, err = s.Runner.Command(ctx)
 	if err != nil {

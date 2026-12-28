@@ -22,6 +22,9 @@ var ErrNoAPIURL = errors.New("say where Dash is with --api-url")
 // approves a code whose key would have nowhere to go. The key store is the
 // system keychain, or on a headless Linux machine systemd-creds, or the key
 // file when a headless macOS service is installed.
+//
+// The person's own choices in the config file are kept. A file too damaged to
+// read has none to keep, and saving replaces it.
 func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	if d.HeadlessKeys != nil && d.HeadlessService != nil && d.HeadlessService.Installed() {
 		d.HeadlessKeys.PreferFile()
@@ -54,9 +57,9 @@ func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	if err := d.Keys.SaveKey(ctx, paired.APIKey); err != nil {
 		return fmt.Errorf("%w; run pair again to get a new key", err)
 	}
-	// A config file too damaged to read has no choice to keep; saving replaces it.
 	autoUpdate, _ := d.Settings.AutoUpdate()
-	if err := d.Settings.Save(settings.Settings{APIURL: apiURL, BenchID: paired.BenchID, AutoUpdate: autoUpdate}); err != nil {
+	caps, _ := d.Settings.SandboxCaps()
+	if err := d.Settings.Save(settings.Settings{APIURL: apiURL, BenchID: paired.BenchID, AutoUpdate: autoUpdate, SandboxCaps: caps}); err != nil {
 		return err
 	}
 
