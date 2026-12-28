@@ -54,7 +54,7 @@ export class DrizzleLinkedAccountRepository implements LinkedAccountRepository {
     userId: string;
     provider: string;
   }): Promise<StoredLinkedAccount | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(linkedAccountTable)
       .where(
@@ -86,7 +86,7 @@ export class DrizzleLinkedAccountRepository implements LinkedAccountRepository {
     provider: string;
     externalId: string;
   }): Promise<string | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ userId: linkedAccountTable.userId })
       .from(linkedAccountTable)
       .where(
@@ -110,7 +110,7 @@ export class DrizzleLinkedAccountRepository implements LinkedAccountRepository {
       updatedAt: new Date(),
     };
     const image = ProviderPhotos.of(linked.account);
-    await this.database.orm.transaction(async (transaction) => {
+    await this.database.system.transaction(async (transaction) => {
       await transaction
         .insert(linkedAccountTable)
         .values({
@@ -132,7 +132,7 @@ export class DrizzleLinkedAccountRepository implements LinkedAccountRepository {
   }
 
   async refresh(linked: StoredLinkedAccount, spent: string): Promise<boolean> {
-    const updated = await this.database.orm
+    const updated = await this.database.system
       .update(linkedAccountTable)
       .set({
         sealedAccessToken: linked.sealedAccessToken,
@@ -158,7 +158,7 @@ export class DrizzleLinkedAccountRepository implements LinkedAccountRepository {
     key: { userId: string; provider: string },
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const removed = await transaction
         .delete(linkedAccountTable)
         .where(this.matching(key))

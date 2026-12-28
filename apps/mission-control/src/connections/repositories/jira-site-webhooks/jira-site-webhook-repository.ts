@@ -2,7 +2,10 @@ import { and, eq, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { jiraSiteWebhookTable } from '#src/connections/repositories/jira-site-webhooks/jira-site-webhooks-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 /** A site's webhook as stored. `sealedSecret` opens only with the Jira token secret. */
 export interface StoredJiraSiteWebhook {
@@ -42,6 +45,7 @@ export interface JiraSiteWebhookRepository {
   }): Promise<void>;
   /** Records the webhook Jira holds for this one, and the connection that registered it. */
   setRegistration(props: {
+    workspaceId: string;
     hookId: string;
     jiraWebhookId: string;
     registeredBy: string;
@@ -69,17 +73,23 @@ export class DrizzleJiraSiteWebhookRepository implements JiraSiteWebhookReposito
     if (!z.guid().safeParse(props.hookId).success) {
       return null;
     }
-    return this.findWhere(eq(jiraSiteWebhookTable.id, props.hookId));
+    return this.findWhere(
+      this.database.system,
+      eq(jiraSiteWebhookTable.id, props.hookId),
+    );
   }
 
   async findBySite(props: {
     workspaceId: string;
     site: string;
   }): Promise<StoredJiraSiteWebhook | null> {
-    return this.findWhere(
-      and(
-        eq(jiraSiteWebhookTable.workspaceId, props.workspaceId),
-        eq(jiraSiteWebhookTable.site, props.site),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.findWhere(
+        tx,
+        and(
+          eq(jiraSiteWebhookTable.workspaceId, props.workspaceId),
+          eq(jiraSiteWebhookTable.site, props.site),
+        ),
       ),
     );
   }
@@ -90,20 +100,22 @@ export class DrizzleJiraSiteWebhookRepository implements JiraSiteWebhookReposito
     site: string;
     sealedSecret: string;
   }): Promise<StoredJiraSiteWebhook | null> {
-    const [row] = await this.database.orm
-      .insert(jiraSiteWebhookTable)
-      .values({
-        id: props.hookId,
-        workspaceId: props.workspaceId,
-        site: props.site,
-        sealedSecret: props.sealedSecret,
-      })
-      .onConflictDoUpdate({
-        target: [jiraSiteWebhookTable.workspaceId, jiraSiteWebhookTable.site],
-        set: { sealedSecret: props.sealedSecret, rotatedAt: new Date() },
-        setWhere: eq(jiraSiteWebhookTable.id, props.hookId),
-      })
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(jiraSiteWebhookTable)
+        .values({
+          id: props.hookId,
+          workspaceId: props.workspaceId,
+          site: props.site,
+          sealedSecret: props.sealedSecret,
+        })
+        .onConflictDoUpdate({
+          target: [jiraSiteWebhookTable.workspaceId, jiraSiteWebhookTable.site],
+          set: { sealedSecret: props.sealedSecret, rotatedAt: new Date() },
+          setWhere: eq(jiraSiteWebhookTable.id, props.hookId),
+        })
+        .returning(),
+    );
     return row === undefined ? null : JiraSiteWebhookRows.stored(row);
   }
 
@@ -112,32 +124,36 @@ export class DrizzleJiraSiteWebhookRepository implements JiraSiteWebhookReposito
     at: Date;
     event: string;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(jiraSiteWebhookTable)
       .set({ lastDeliveryAt: props.at, lastDeliveryEvent: props.event })
       .where(eq(jiraSiteWebhookTable.id, props.hookId));
   }
 
   async setRegistration(props: {
+    workspaceId: string;
     hookId: string;
     jiraWebhookId: string;
     registeredBy: string;
     at: Date;
   }): Promise<void> {
-    await this.database.orm
-      .update(jiraSiteWebhookTable)
-      .set({
-        jiraWebhookId: props.jiraWebhookId,
-        registeredBy: props.registeredBy,
-        registeredAt: props.at,
-      })
-      .where(eq(jiraSiteWebhookTable.id, props.hookId));
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(jiraSiteWebhookTable)
+        .set({
+          jiraWebhookId: props.jiraWebhookId,
+          registeredBy: props.registeredBy,
+          registeredAt: props.at,
+        })
+        .where(eq(jiraSiteWebhookTable.id, props.hookId)),
+    );
   }
 
   private async findWhere(
+    executor: DatabaseExecutor,
     condition: SQL | undefined,
   ): Promise<StoredJiraSiteWebhook | null> {
-    const [row] = await this.database.orm
+    const [row] = await executor
       .select()
       .from(jiraSiteWebhookTable)
       .where(condition);

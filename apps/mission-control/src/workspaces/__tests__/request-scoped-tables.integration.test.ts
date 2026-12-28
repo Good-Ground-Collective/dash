@@ -1,27 +1,48 @@
 import { sql } from 'drizzle-orm';
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  inject,
-  it,
-} from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
-import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import type {
+  DatabaseExecutor,
+  PostgresDatabase,
+} from '#src/platform/services/database/database.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
-import {
-  type RequestScopedFixture,
-  requestScopedFixtures,
-} from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixtures.ts';
-import { SeededRequestParents } from '#src/workspaces/__tests__/support/request-scoped/seeded-request-parents.ts';
+import { requestScopedFixtures } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixtures.ts';
+import { TwoWorkspaces } from '#src/workspaces/__tests__/support/same-workspace/two-workspaces.ts';
 import { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
 
 const databaseUrl = inject('databaseUrl');
-const { OWN: own, OTHER: other } = SeededRequestParents;
+const { OWN: own, OTHER: other } = TwoWorkspaces;
+const violation = {
+  cause: {
+    message: expect.stringContaining(
+      'new row violates row-level security policy',
+    ),
+  },
+};
 let database: PostgresDatabase;
+
+class ScopedRows {
+  /** The workspace or connection each visible row belongs to, read with no filter. */
+  static async owners(
+    executor: Pick<PostgresDatabase['system'], 'execute'>,
+    table: string,
+    column: string,
+  ): Promise<unknown[]> {
+    const result = await executor.execute(
+      sql`select ${sql.identifier(column)} as owner from ${sql.identifier(table)}`,
+    );
+    return result.rows.map((row) => row['owner']);
+  }
+
+  static async seed(executor: DatabaseExecutor): Promise<void> {
+    for (const table of requestScopedTables) {
+      for (const rows of [own, other]) {
+        await requestScopedFixtures[table].seed(executor, rows);
+      }
+    }
+  }
+}
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -29,61 +50,19 @@ beforeAll(async () => {
       serverUrl: databaseUrl,
       name: 'dash_test_request_scoped_tables',
     });
-  }
-});
-
-beforeEach(async () => {
-  if (databaseUrl !== null) {
-    await SeededRequestParents.seed(database);
+    await database.system.execute(sql`truncate "user", workspace cascade`);
+    await TwoWorkspaces.store(database);
+    await ScopedRows.seed(database.system);
   }
 });
 
 afterAll(async () => {
-  if (databaseUrl !== null) {
-    await database.close();
-  }
+  await database?.close();
 });
 
-describe.skipIf(databaseUrl === null).each(requestScopedTables)(
-  '%s row security',
-  (name) => {
-    const fixture: RequestScopedFixture = requestScopedFixtures[name];
-    const ownRow = () => expect.objectContaining(fixture.row(own));
-    const otherRow = () => expect.objectContaining(fixture.row(other));
-
-    beforeEach(async () => {
-      if (!fixture.storedWithParents) {
-        await database.system.delete(fixture.table);
-        await database.system
-          .insert(fixture.table)
-          .values([fixture.row(own), fixture.row(other)]);
-      }
-    });
-
-    it('shows only the workspace’s rows to a query with no filter', async () => {
-      const seen = await database.inWorkspace(own.workspaceId, (tx) =>
-        tx.select().from(fixture.table),
-      );
-
-      expect(seen).toEqual([ownRow()]);
-    });
-
-    it('changes no row of another workspace', async () => {
-      const changed = await database.inWorkspace(own.workspaceId, (tx) =>
-        tx.update(fixture.table).set(fixture.change).returning(),
-      );
-
-      expect(changed).toHaveLength(1);
-      await expect(
-        database.system.select().from(fixture.table),
-      ).resolves.toEqual(expect.arrayContaining([otherRow()]));
-    });
-  },
-);
-
-describe.skipIf(databaseUrl === null)('a workspace’s work', () => {
+describe.skipIf(databaseUrl === null)('request-scoped work', () => {
   it('runs as a role that row-level security applies to', async () => {
-    const role = await database.inWorkspace(own.workspaceId, (tx) =>
+    const role = await database.inWorkspace(own.workspace, (tx) =>
       tx.execute(
         sql`select current_user as name, rolsuper, rolbypassrls from pg_roles where rolname = current_user`,
       ),
@@ -94,30 +73,8 @@ describe.skipIf(databaseUrl === null)('a workspace’s work', () => {
     ]);
   });
 
-  it('refuses a task that carries another workspace’s id', async () => {
-    const insert = database.inWorkspace(own.workspaceId, (tx) =>
-      tx.insert(taskTable).values({
-        workspaceId: other.workspaceId,
-        threadId: other.thread,
-        origin: 'new',
-        ownerUserId: other.bench,
-        benchName: 'bench',
-        kind: 'research',
-        question: 'planted',
-      }),
-    );
-
-    await expect(insert).rejects.toMatchObject({
-      cause: {
-        message: expect.stringContaining(
-          'new row violates row-level security policy',
-        ),
-      },
-    });
-  });
-
   it('shows the restricted role no task when its transaction names no workspace', async () => {
-    await database.inWorkspace(own.workspaceId, (tx) =>
+    await database.inWorkspace(own.workspace, (tx) =>
       tx.select().from(taskTable),
     );
 
@@ -137,3 +94,44 @@ describe.skipIf(databaseUrl === null)('a workspace’s work', () => {
     expect(forced.rows).toEqual([]);
   });
 });
+
+describe.skipIf(databaseUrl === null).each(requestScopedTables)(
+  '%s under row-level security',
+  (table) => {
+    const fixture = requestScopedFixtures[table];
+    const column = fixture.ownerColumn ?? `${fixture.ownedBy}_id`;
+    const mine = own[fixture.ownedBy];
+    const theirs = other[fixture.ownedBy];
+
+    it('shows only the workspace’s rows to a query with no filter', async () => {
+      const stored = await ScopedRows.owners(database.system, table, column);
+      const seen = await database.inWorkspace(own.workspace, (tx) =>
+        ScopedRows.owners(tx, table, column),
+      );
+
+      expect(stored).toContain(theirs);
+      expect(seen).toContain(mine);
+      expect(seen).toEqual(stored.filter((owner) => owner === mine));
+    });
+
+    it('updates no row of another workspace', async () => {
+      const changed = await database.inWorkspace(own.workspace, (tx) =>
+        tx.execute(
+          sql`update ${sql.identifier(table)} set ${sql.identifier(column)} = ${sql.identifier(column)} returning ${sql.identifier(column)} as owner`,
+        ),
+      );
+
+      const owners = changed.rows.map((row) => row['owner']);
+      expect(owners).toContain(mine);
+      expect(owners).not.toContain(theirs);
+    });
+
+    it('refuses a row for another workspace', async () => {
+      const insert = database.inWorkspace(own.workspace, (tx) =>
+        fixture.seed(tx, other),
+      );
+
+      await expect(insert).rejects.toMatchObject(violation);
+    });
+  },
+);

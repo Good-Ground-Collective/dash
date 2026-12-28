@@ -3,7 +3,11 @@ import { z } from 'zod';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { connectionGithubGuestCredentialTable } from '#src/connections/repositories/github-guests/github-guests-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 
 const provider = 'github';
 
@@ -80,37 +84,42 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
   }
 
   async save(props: NewGithubGuest): Promise<StoredGithubGuest | null> {
-    const connectionId = await this.insertUnlessDuplicate(props);
-    return connectionId === null ? null : this.find({ connectionId });
+    try {
+      return await this.database.inWorkspace(props.workspaceId, async (tx) => {
+        const inserted = await this.insertUnlessHeld(tx, props);
+        return inserted ? this.findOn(tx, props.connectionId) : null;
+      });
+    } catch (cause) {
+      if (duplicateGuestViolationSchema.safeParse(cause).success) {
+        return null;
+      }
+      throw cause;
+    }
   }
 
   async list(props: { workspaceId: string }): Promise<StoredGithubGuest[]> {
-    const rows = await this.rows()
-      .where(
-        and(
-          eq(connectionTable.provider, provider),
-          eq(connectionTable.kind, 'guest'),
-          eq(connectionTable.workspaceId, props.workspaceId),
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.rows(tx)
+        .where(
+          and(
+            eq(connectionTable.provider, provider),
+            eq(connectionTable.kind, 'guest'),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
+        )
+        .orderBy(
+          asc(connectionGithubGuestCredentialTable.organization),
+          asc(connectionGithubGuestCredentialTable.createdAt),
+          asc(connectionGithubGuestCredentialTable.connectionId),
         ),
-      )
-      .orderBy(
-        asc(connectionGithubGuestCredentialTable.organization),
-        asc(connectionGithubGuestCredentialTable.createdAt),
-        asc(connectionGithubGuestCredentialTable.connectionId),
-      );
+    );
     return rows.map((row) => GithubGuestRows.stored(row));
   }
 
   async find(props: {
     connectionId: string;
   }): Promise<StoredGithubGuest | null> {
-    const [row] = await this.rows().where(
-      and(
-        eq(connectionTable.provider, provider),
-        eq(connectionTable.id, props.connectionId),
-      ),
-    );
-    return row === undefined ? null : GithubGuestRows.stored(row);
+    return this.findOn(this.database.system, props.connectionId);
   }
 
   async recordReviewAccess(props: {
@@ -118,7 +127,7 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
     access: RecordedReviewAccess;
     at: Date;
   }): Promise<boolean> {
-    const updated = await this.database.orm
+    const updated = await this.database.system
       .update(connectionGithubGuestCredentialTable)
       .set({ reviewAccess: props.access, reviewAccessCheckedAt: props.at })
       .where(
@@ -137,83 +146,91 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
     connectionId: string;
     workspaceId: string;
   }): Promise<boolean> {
-    const removed = await this.database.orm
-      .delete(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.id, props.connectionId),
-          eq(connectionTable.provider, provider),
-          eq(connectionTable.kind, 'guest'),
-          eq(connectionTable.workspaceId, props.workspaceId),
-        ),
-      )
-      .returning({ id: connectionTable.id });
+    const removed = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .delete(connectionTable)
+        .where(
+          and(
+            eq(connectionTable.id, props.connectionId),
+            eq(connectionTable.provider, provider),
+            eq(connectionTable.kind, 'guest'),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
+        )
+        .returning({ id: connectionTable.id }),
+    );
     return removed.length > 0;
   }
 
-  private async insertUnlessDuplicate(
+  /** False, writing nothing, when the person already holds that organization in the workspace. */
+  private async insertUnlessHeld(
+    transaction: Transaction,
     props: NewGithubGuest,
-  ): Promise<string | null> {
-    try {
-      return await this.database.orm.transaction(async (transaction) => {
-        const [existing] = await transaction
-          .select({
-            connectionId: connectionGithubGuestCredentialTable.connectionId,
-          })
-          .from(connectionGithubGuestCredentialTable)
-          .where(
-            and(
-              eq(
-                connectionGithubGuestCredentialTable.workspaceId,
-                props.workspaceId,
-              ),
-              eq(
-                connectionGithubGuestCredentialTable.connectedBy,
-                props.connectedBy,
-              ),
-              eq(
-                connectionGithubGuestCredentialTable.organization,
-                props.organization,
-              ),
-            ),
-          );
-        if (existing !== undefined) {
-          return null;
-        }
-
-        await transaction.insert(connectionTable).values({
-          id: props.connectionId,
-          workspaceId: props.workspaceId,
-          provider,
-          kind: 'guest',
-          accountExternalId: props.organizationId,
-          accountLogin: props.organization,
-          accountKind: 'organization',
-          accountUrl: props.organizationUrl,
-          connectedBy: props.connectedBy,
-        });
-        await transaction.insert(connectionGithubGuestCredentialTable).values({
-          connectionId: props.connectionId,
-          workspaceId: props.workspaceId,
-          connectedBy: props.connectedBy,
-          organization: props.organization,
-          viewerLogin: props.viewerLogin,
-          sealedToken: props.sealedToken,
-          lastFour: props.lastFour,
-          expiresAt: props.expiresAt,
-        });
-        return props.connectionId;
-      });
-    } catch (cause) {
-      if (duplicateGuestViolationSchema.safeParse(cause).success) {
-        return null;
-      }
-      throw cause;
+  ): Promise<boolean> {
+    const [existing] = await transaction
+      .select({
+        connectionId: connectionGithubGuestCredentialTable.connectionId,
+      })
+      .from(connectionGithubGuestCredentialTable)
+      .where(
+        and(
+          eq(
+            connectionGithubGuestCredentialTable.workspaceId,
+            props.workspaceId,
+          ),
+          eq(
+            connectionGithubGuestCredentialTable.connectedBy,
+            props.connectedBy,
+          ),
+          eq(
+            connectionGithubGuestCredentialTable.organization,
+            props.organization,
+          ),
+        ),
+      );
+    if (existing !== undefined) {
+      return false;
     }
+
+    await transaction.insert(connectionTable).values({
+      id: props.connectionId,
+      workspaceId: props.workspaceId,
+      provider,
+      kind: 'guest',
+      accountExternalId: props.organizationId,
+      accountLogin: props.organization,
+      accountKind: 'organization',
+      accountUrl: props.organizationUrl,
+      connectedBy: props.connectedBy,
+    });
+    await transaction.insert(connectionGithubGuestCredentialTable).values({
+      connectionId: props.connectionId,
+      workspaceId: props.workspaceId,
+      connectedBy: props.connectedBy,
+      organization: props.organization,
+      viewerLogin: props.viewerLogin,
+      sealedToken: props.sealedToken,
+      lastFour: props.lastFour,
+      expiresAt: props.expiresAt,
+    });
+    return true;
   }
 
-  private rows() {
-    return this.database.orm
+  private async findOn(
+    executor: DatabaseExecutor,
+    connectionId: string,
+  ): Promise<StoredGithubGuest | null> {
+    const [row] = await this.rows(executor).where(
+      and(
+        eq(connectionTable.provider, provider),
+        eq(connectionTable.id, connectionId),
+      ),
+    );
+    return row === undefined ? null : GithubGuestRows.stored(row);
+  }
+
+  private rows(executor: DatabaseExecutor) {
+    return executor
       .select({
         connectionId: connectionTable.id,
         connectedAt: connectionTable.createdAt,

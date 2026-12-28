@@ -21,9 +21,19 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
+
+const owned = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: ownedId,
+};
+const guest = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: guestId,
+};
 
 class Stored {
   static database() {
@@ -60,51 +70,41 @@ describe.skipIf(databaseUrl === null)(
     it('lists what was followed on a connection in the order it was followed, and its ids', async () => {
       const follows = Stored.follows();
 
-      await follows.follow({ connectionId: ownedId, project: launchProject });
-      await follows.follow({ connectionId: ownedId, project: archiveProject });
+      await follows.follow({ ...owned, project: launchProject });
+      await follows.follow({ ...owned, project: archiveProject });
 
-      expect(await follows.list({ connectionId: ownedId })).toEqual([
+      expect(await follows.list(owned)).toEqual([
         launchProject,
         archiveProject,
       ]);
-      expect(await follows.idsOf({ connectionId: ownedId })).toEqual([
-        'PVT_launch',
-        'PVT_archive',
-      ]);
+      expect(await follows.idsOf(owned)).toEqual(['PVT_launch', 'PVT_archive']);
     });
 
     it('has no ids for a connection that follows nothing', async () => {
-      expect(await Stored.follows().idsOf({ connectionId: ownedId })).toEqual(
-        [],
-      );
+      expect(await Stored.follows().idsOf(owned)).toEqual([]);
     });
 
     it('keeps each connection’s follows apart', async () => {
       const follows = Stored.follows();
 
-      await follows.follow({ connectionId: ownedId, project: launchProject });
-      await follows.follow({ connectionId: guestId, project: launchProject });
-      await follows.unfollow({
-        connectionId: guestId,
-        projectId: 'PVT_launch',
-      });
+      await follows.follow({ ...owned, project: launchProject });
+      await follows.follow({ ...guest, project: launchProject });
+      await follows.unfollow({ ...guest, projectId: 'PVT_launch' });
 
-      expect(await follows.idsOf({ connectionId: ownedId })).toEqual([
-        'PVT_launch',
-      ]);
-      expect(await follows.idsOf({ connectionId: guestId })).toEqual([]);
+      expect(await follows.idsOf(owned)).toEqual(['PVT_launch']);
+      expect(await follows.idsOf(guest)).toEqual([]);
     });
 
     it('follows a Project once and keeps its latest number, title and owner', async () => {
       const follows = Stored.follows();
 
-      await follows.follow({ connectionId: ownedId, project: launchProject });
+      await follows.follow({ ...owned, project: launchProject });
       await follows.follow({
-        connectionId: ownedId,
+        ...owned,
         project: { ...launchProject, number: 9, title: 'Launch 2027' },
       });
 
-      expect(await follows.list({ connectionId: ownedId })).toEqual([
+      expect(await follows.list(owned)).toEqual([
         { ...launchProject, number: 9, title: 'Launch 2027' },
       ]);
     });
@@ -116,25 +116,19 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('says whether unfollowing removed anything', async () => {
       const follows = Stored.follows();
-      await follows.follow({ connectionId: ownedId, project: launchProject });
+      await follows.follow({ ...owned, project: launchProject });
 
       expect(
-        await follows.unfollow({
-          connectionId: ownedId,
-          projectId: 'PVT_launch',
-        }),
+        await follows.unfollow({ ...owned, projectId: 'PVT_launch' }),
       ).toBe(true);
       expect(
-        await follows.unfollow({
-          connectionId: ownedId,
-          projectId: 'PVT_launch',
-        }),
+        await follows.unfollow({ ...owned, projectId: 'PVT_launch' }),
       ).toBe(false);
     });
 
     it('is deleted with the connection', async () => {
       const follows = Stored.follows();
-      await follows.follow({ connectionId: ownedId, project: launchProject });
+      await follows.follow({ ...owned, project: launchProject });
 
       await Stored.database()
         .orm.delete(connectionTable)

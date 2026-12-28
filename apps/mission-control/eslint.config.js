@@ -31,6 +31,19 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `connection-repository.ts`: webhooks and the suspension recheck find a connection by its
+ *   installation, before its workspace is known.
+ * - `linked-account-repository.ts`: a linked account belongs to a person, not to any one
+ *   workspace.
+ * - `webhook-delivery-repository.ts`: the deployment receives, dispatches and prunes deliveries
+ *   before any workspace is known.
+ * - `jira-site-webhook-repository.ts`: a Jira delivery names only its hook, which is how its
+ *   workspace is found.
+ * - `rate-limit-pause-repository.ts`: the sync runs that keep a pause name only the connection.
+ * - `jira-follow-repository.ts`: the objective read of a site names only its connection.
+ * - `projects-token-repository.ts`: opening a token for a tracker read names only the connection.
+ * - `jira-site-repository.ts`: opening a site's token names only its connection.
+ * - `github-guest-repository.ts`: pull request reads and reviews name only the guest connection.
  * - `task-repository.ts`: a person may stop their own task from any workspace.
  * - `task-sweep-repository.ts`: the sweep reads and ends tasks of every workspace.
  * - `chat-task-repository.ts`: the sweep releases and closes chats of every workspace, and a
@@ -54,6 +67,15 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/connections/repositories/connections/connection-repository.ts',
+  'src/connections/repositories/linked-accounts/linked-account-repository.ts',
+  'src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts',
+  'src/connections/repositories/jira-site-webhooks/jira-site-webhook-repository.ts',
+  'src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts',
+  'src/connections/repositories/jira-follows/jira-follow-repository.ts',
+  'src/connections/repositories/projects-tokens/projects-token-repository.ts',
+  'src/connections/repositories/jira-sites/jira-site-repository.ts',
+  'src/connections/repositories/github-guests/github-guest-repository.ts',
   'src/tasks/repositories/tasks/task-repository.ts',
   'src/tasks/repositories/task-sweeps/task-sweep-repository.ts',
   'src/tasks/repositories/tasks/chat-task-repository.ts',
@@ -85,6 +107,7 @@ const briefingWorkspaceTests = [
 
 /** Cover what one workspace can see, hear or change of another across every route and live event, so they are named for that behaviour and not after one source file. */
 const workspaceIsolationTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
   'src/workspaces/__tests__/workspace-isolation.integration.test.ts',
   'src/workspaces/__tests__/workspace-live-isolation.integration.test.ts',
   'src/workspaces/__tests__/workspace-scenario-isolation.integration.test.ts',
@@ -104,14 +127,6 @@ const connectionRowSecurityTests = [
  */
 const childRowSecurityTests = [
   'src/workspaces/__tests__/child-row-security.integration.test.ts',
-];
-
-/**
- * Covers the row-level security of every table on `requestScopedTables`, declared across several
- * table files, so it is named for that behaviour and not after one of them.
- */
-const requestScopedTableTests = [
-  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
 ];
 
 /**
@@ -142,12 +157,6 @@ export default [
   },
   {
     files: connectionRowSecurityTests,
-    rules: {
-      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
-    },
-  },
-  {
-    files: requestScopedTableTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },
