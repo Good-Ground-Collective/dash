@@ -31,7 +31,7 @@ export const baseStubProjects: {
   {
     name: 'objective-mission-start',
     port: 4374,
-    testMatch: '**/objective-mission-{start,host}.e2e.test.ts',
+    testMatch: '**/objective-mission-{start,host,local-network}.e2e.test.ts',
     workers: 1,
   },
   {
@@ -126,7 +126,12 @@ export const baseStubProjects: {
   { name: 'review-bots', port: 4389 },
   { name: 'ticket-links', port: 4391 },
   { name: 'devices', port: 4525 },
-  { name: 'tasks', port: 4522 },
+  {
+    name: 'tasks',
+    port: 4522,
+    testMatch: '**/tasks{,-local-network}.e2e.test.ts',
+    workers: 1,
+  },
   { name: 'task-settings', port: 4523 },
   { name: 'task-chat', port: 4527 },
   { name: 'task-chat-images', port: 4529 },

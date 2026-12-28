@@ -22,6 +22,7 @@ export class SampleTasks {
       cancelRequestedAt: null,
       resultArtifactId: null,
       costUsd: null,
+      network: 'internet',
       ...changes,
     };
   }

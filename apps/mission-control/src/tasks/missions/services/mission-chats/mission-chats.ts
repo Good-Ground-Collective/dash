@@ -58,6 +58,7 @@ export class StoredMissionChats implements MissionChats {
       threadId: task.threadId,
       taskId: task.id,
       state: task.state,
+      network: task.network,
       agentId,
       agentName,
       agentHue:

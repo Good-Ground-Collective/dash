@@ -4,6 +4,7 @@ import {
   missionRunControlFields,
   taskMissionSchema,
 } from '#src/tasks/contracts/task-mission.ts';
+import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
 import {
   taskOriginSchema,
   taskStateSchema,
@@ -190,6 +191,9 @@ export const taskSchema = z.object({
     .describe(
       'The Claude token the owner chose for the task, which wins at claim while it is usable, or `null` for none.',
     ),
+  network: taskNetworkSchema.describe(
+    'What the task may reach: `local` opens its bench and the local network, which only a person starting it can ask for.',
+  ),
 });
 
 export type Task = z.infer<typeof taskSchema>;
@@ -231,6 +235,9 @@ export const newTaskSchema = taskSchema
       .uuid()
       .optional()
       .describe('Left out, no token is pinned.'),
+    network: taskNetworkSchema
+      .optional()
+      .describe('Left out, the task reaches the internet alone.'),
   });
 
 export type NewTask = z.infer<typeof newTaskSchema>;

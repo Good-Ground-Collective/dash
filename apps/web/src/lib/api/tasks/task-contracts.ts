@@ -1,3 +1,4 @@
+import { knownTaskNetworkModes } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -22,6 +23,14 @@ export const threadSchema = z.object({
   updatedAt: timestampSchema,
   answeredAt: timestampSchema.nullable(),
 });
+
+export const taskNetworkSchema = z
+  .enum(knownTaskNetworkModes)
+  .default('internet')
+  .catch('internet')
+  .describe(
+    'What the task may reach. Absent from a Mission Control that predates it, which reads as `internet`, as a value this web does not know does.',
+  );
 
 export const taskSchema = z.object({
   id: z.uuid(),
@@ -61,6 +70,7 @@ export const taskSchema = z.object({
   cancelRequestedAt: timestampSchema.nullable(),
   resultArtifactId: z.string().nullable(),
   costUsd: z.number().nullable(),
+  network: taskNetworkSchema,
 });
 
 export const threadSummarySchema = threadSchema.extend({

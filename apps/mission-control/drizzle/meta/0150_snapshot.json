@@ -1,6 +1,6 @@
 {
-  "id": "6fb0e45a-4e5b-4586-bbc5-e52206d610c3",
-  "prevId": "67a0e7a9-849b-4e73-a345-62dfa7cc9ecc",
+  "id": "41d7db34-0e99-4489-9e35-695cee87588a",
+  "prevId": "6f5844f5-4197-4ab8-b007-e731105b0801",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13572,6 +13572,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "network": {
+          "name": "network",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13875,6 +13881,10 @@
         "task_slot_weight_check": {
           "name": "task_slot_weight_check",
           "value": "\"task\".\"slot_weight\" between 1 and 21"
+        },
+        "task_network_check": {
+          "name": "task_network_check",
+          "value": "\"task\".\"network\" is null or \"task\".\"network\" in ('internet', 'local')"
         }
       },
       "isRLSEnabled": true

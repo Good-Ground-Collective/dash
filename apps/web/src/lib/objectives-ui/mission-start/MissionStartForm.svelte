@@ -7,6 +7,7 @@
   import MissionAgentPicker from '#lib/objectives-ui/mission-start/MissionAgentPicker.svelte';
   import MissionReadinessRow from '#lib/objectives-ui/mission-start/MissionReadinessRow.svelte';
   import MissionRunSettings from '#lib/objectives-ui/mission-start/MissionRunSettings.svelte';
+  import LocalNetworkRow from '#lib/tasks-ui/LocalNetworkRow.svelte';
   import { HttpObjectiveMissionStarts } from '#lib/api/objective-missions/http-objective-mission-starts.ts';
   import { MissionStartDraftSvelte } from '#lib/objectives/mission-start/mission-start-draft.svelte.ts';
   import type { MissionStartOffer } from '#lib/objectives/mission-start/mission-start-offers.ts';
@@ -120,6 +121,14 @@
           {/if}
         {/if}
       </section>
+
+      {#if draft.offersLocalNetwork}
+        <LocalNetworkRow
+          id="mission-local-network"
+          on={draft.localNetwork}
+          onchange={(on) => draft.chooseLocalNetwork(on)}
+        />
+      {/if}
 
       <MissionRunSettings {draft} />
     {/if}

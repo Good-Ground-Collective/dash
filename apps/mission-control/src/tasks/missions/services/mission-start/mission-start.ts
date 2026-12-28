@@ -65,7 +65,8 @@ export interface MissionStart {
    *
    * Where the mission runs is decided here from the stored marks, as `MissionSandbox` reads them. A
    * mission for the host is refused with `MissionHostNeedsMacError` for a bench that is not a
-   * Mac, and then with `MissionHostNotConfirmedError` unless the person confirmed it.
+   * Mac, and then with `MissionHostNotConfirmedError` unless the person confirmed it. A mission
+   * for the host is not cut off from anything, so it is stored as `internet` whatever was asked.
    */
   start(request: MissionStartRequest): Promise<StartedMission>;
 }
@@ -216,6 +217,8 @@ export class StoredMissionStart implements MissionStart {
         slotWeight: StoredMissionStart.weightOf(request),
         mission,
         claudeTokenPinId: claudeTokenId,
+        network:
+          mission.settings.sandbox === 'host' ? 'internet' : request.network,
       },
       now,
     };

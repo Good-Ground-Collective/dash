@@ -53,6 +53,12 @@ type TaskAssignedV1Payload struct {
 	// The mission the task runs. Absent: the task is not a mission.
 	Mission *TaskAssignedV1PayloadMission `json:"mission,omitempty,omitzero"`
 
+	// What the task may reach. Open: `internet` (the internet, but neither the bench
+	// nor its local network), `local` (those as well), or a newer value. Absent:
+	// `internet`. A reader treats a value it does not know as `internet`, never as
+	// `local`.
+	Network *string `json:"network,omitempty,omitzero"`
+
 	// The bench owner who queued the task.
 	OwnerID string `json:"ownerId"`
 
@@ -403,6 +409,12 @@ func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if utf8.RuneCountInString(string(plain.Kind)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "kind", 64)
+	}
+	if plain.Network != nil && utf8.RuneCountInString(string(*plain.Network)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "network", 1)
+	}
+	if plain.Network != nil && utf8.RuneCountInString(string(*plain.Network)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "network", 64)
 	}
 	if utf8.RuneCountInString(string(plain.OwnerID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "ownerId", 1)

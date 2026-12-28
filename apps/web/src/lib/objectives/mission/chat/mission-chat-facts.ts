@@ -22,6 +22,7 @@ export class MissionChatFacts {
   /** `null` also for anyone but the person who started the mission, since tokens are personal. */
   readonly token: { id: string; label: string | null } | null;
   readonly spendUsd: number | null;
+  readonly localNetwork: boolean;
   /** The logins whose reviews the mission trusts. */
   readonly reviewers: string[];
   readonly pausedAt: Date | null;
@@ -42,6 +43,7 @@ export class MissionChatFacts {
         ? null
         : { id: tokenId, label: chat.claudeTokenLabel };
     this.spendUsd = chat?.spendUsd ?? null;
+    this.localNetwork = chat?.network === 'local';
     this.reviewers = chat?.trustedLogins ?? [];
     this.pausedAt = chat?.pausedAt ?? null;
   }

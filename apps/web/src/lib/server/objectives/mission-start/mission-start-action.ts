@@ -68,6 +68,12 @@ const hostConfirmationSchema = z.preprocess(
   z.boolean().optional(),
 );
 
+/** Only the exact word opens the local network; anything else is left out of the start. */
+const networkChoiceSchema = z.preprocess(
+  (value) => (value === 'local' ? value : undefined),
+  z.literal('local').optional(),
+);
+
 /** An id the form leaves empty, so that Mission Control picks. */
 const chosenIdSchema = z.preprocess(
   (value) => value || undefined,
@@ -80,6 +86,7 @@ const missionStartFormSchema = missionStartRequestSchema.extend({
   baseBranch: z.string().trim().pipe(baseBranchSchema),
   ticketsInFlight: z.coerce.number().pipe(ticketsInFlightSchema),
   hostConfirmed: hostConfirmationSchema,
+  network: networkChoiceSchema,
 });
 
 /** The Objective page's `?/startMission` form action: starts a mission and opens its chat. */
@@ -107,6 +114,7 @@ export class MissionControlMissionStartAction implements MissionStartAction {
       baseBranch: form.get('baseBranch') ?? '',
       ticketsInFlight: form.get('ticketsInFlight') ?? '',
       hostConfirmed: form.get('hostConfirmed'),
+      network: form.get('network'),
     });
     if (id === undefined || !parsed.success) {
       return fail(400, { missionStart: { message: unusable } });

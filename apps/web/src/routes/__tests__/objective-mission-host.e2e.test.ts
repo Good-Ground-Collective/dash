@@ -42,13 +42,13 @@ test.beforeEach(async () => {
 });
 
 test('a container mission shows no Host pill or switch, and starts without a confirmation', async () => {
-  const sheet = await start.open(epicPath);
+  await start.open(epicPath);
 
   await expect(start.hostRow()).toContainText('Ready');
   await expect(start.hostRow()).not.toContainText('Host', {
     useInnerText: true,
   });
-  await expect(sheet.getByRole('switch')).toHaveCount(0);
+  await expect(start.hostSwitch()).toHaveCount(0);
 
   expect(await start.postedHostConfirmation()).toBeNull();
   await expect(page).toHaveURL(`/tasks/${MissionStartDriver.THREAD_ID}`);

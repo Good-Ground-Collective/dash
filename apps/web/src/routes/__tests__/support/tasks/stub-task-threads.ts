@@ -21,6 +21,7 @@ export interface StubTask {
   cancelRequestedAt: string | null;
   resultArtifactId: string | null;
   costUsd: number | null;
+  network?: 'local';
 }
 
 export interface StubThread {
@@ -51,8 +52,9 @@ export class StubTaskThreads {
     benchId: string;
     benchName: string;
     queuedAt: string;
+    network?: 'local';
   }): StubTask {
-    return {
+    const task: StubTask = {
       id: randomUUID(),
       threadId: props.thread.id,
       benchId: props.benchId,
@@ -70,6 +72,9 @@ export class StubTaskThreads {
       resultArtifactId: null,
       costUsd: null,
     };
+    return props.network === undefined
+      ? task
+      : { ...task, network: props.network };
   }
 
   static seed(): StubTaskSeed {
