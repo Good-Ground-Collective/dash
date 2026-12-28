@@ -352,6 +352,10 @@ type BenchInfoV1PayloadTasksSandbox struct {
 	// A sentence for the owner on why the bench cannot run containers.
 	Reason *string `json:"reason,omitempty,omitzero"`
 
+	// Whether the daemon runs container tasks in containers. Absent: it runs them on
+	// the bench itself.
+	RunsTasks *bool `json:"runsTasks,omitempty,omitzero"`
+
 	// The container runtime the bench found.
 	Runtime *BenchInfoV1PayloadTasksSandboxRuntime `json:"runtime,omitempty,omitzero"`
 }

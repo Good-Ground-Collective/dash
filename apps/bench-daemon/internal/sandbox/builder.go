@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -40,6 +41,12 @@ type Builder struct {
 	HealthPoll time.Duration
 	// CleanupLimit bounds the removal of a stack. Zero means one minute.
 	CleanupLimit time.Duration
+	// HelperLimit bounds each step of putting a network block in. Zero means
+	// one minute.
+	HelperLimit time.Duration
+	// HostAddresses answers the addresses of this machine's interfaces, which
+	// no box may reach. Nil reads them.
+	HostAddresses func() ([]netip.Addr, error)
 
 	builds tagLocks
 }
@@ -55,7 +62,19 @@ type Request struct {
 	// ReusedFolder says an agent has worked in Dir before, so what is built
 	// from it is not shared with other tasks.
 	ReusedFolder bool
+	// EarlierImage is the ID of the image an earlier run of the task had, as
+	// the daemon's own records name it, or empty.
+	EarlierImage string
+	// Boxed says the task's runner runs in a container on the stack. Such a
+	// stack is cut off from this machine and the local network, the runner and
+	// every service, unless LocalNetwork says the task may reach them.
+	Boxed        bool
+	LocalNetwork bool
 }
+
+// offline says nothing from the folder may run with the ordinary network while
+// the stack is made: an agent in a box, which is cut off, has worked in it.
+func (r Request) offline() bool { return r.Boxed && !r.LocalNetwork && r.ReusedFolder }
 
 // Build makes the task's stack: its image, its network and its default
 // services, each healthy. What an earlier run of the task left is removed
@@ -86,11 +105,12 @@ func (b *Builder) build(ctx context.Context, request Request) (*Stack, error) {
 		return nil, err
 	}
 
-	image, err := b.stackImage(ctx, request, file)
+	image, kept, err := b.stackImage(ctx, request, file)
 	if err != nil {
 		return nil, err
 	}
 	stack := b.newStack(request, image.ID, limits)
+	stack.KeptImage = kept
 	if file.Services != nil {
 		stack.Default, stack.Optional = file.Services.Default, file.Services.Optional
 	}
@@ -98,7 +118,20 @@ func (b *Builder) build(ctx context.Context, request Request) (*Stack, error) {
 	if err := b.createNetwork(ctx, request, stack.Network); err != nil {
 		return nil, err
 	}
-	return stack, stack.startDefaults(ctx, file.Services)
+	if request.Boxed {
+		if err := stack.prepareRunner(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if err := stack.startDefaults(ctx, file.Services); err != nil {
+		return nil, err
+	}
+	if request.Boxed {
+		if err := b.Records.RecordRunImage(request.TaskID, image.ID); err != nil {
+			return nil, fmt.Errorf("record the image of the task: %w", err)
+		}
+	}
+	return stack, nil
 }
 
 func (b *Builder) createNetwork(ctx context.Context, request Request, network string) error {
@@ -148,6 +181,20 @@ func (b *Builder) healthPoll() time.Duration {
 		return b.HealthPoll
 	}
 	return defaultHealthPoll
+}
+
+func (b *Builder) helperLimit() time.Duration {
+	if b.HelperLimit > 0 {
+		return b.HelperLimit
+	}
+	return defaultHelperLimit
+}
+
+func (b *Builder) hostAddresses() ([]netip.Addr, error) {
+	if b.HostAddresses != nil {
+		return b.HostAddresses()
+	}
+	return interfaceAddresses()
 }
 
 func (b *Builder) cleanupLimit() time.Duration {

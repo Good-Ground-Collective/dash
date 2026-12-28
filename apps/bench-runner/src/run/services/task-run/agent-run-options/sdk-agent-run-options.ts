@@ -23,7 +23,8 @@ const heartbeatsPlugin = 'dash-heartbeats@dash';
  * repository. On the bench machine `permissionMode` stays `default`, so that the person who started
  * the task gets its prompts. A boxed run has its container as the boundary: it bypasses permissions,
  * with `canUseTool` still getting the few calls Claude Code asks about anyway, and loads the image's
- * plugins by path, to which the same plugin rules apply. A run for an agent overrides which
+ * plugins by path, to which an agent's plugin rules apply by name. A restriction turns off an
+ * image's plugin only when it names that copy. A run for an agent overrides which
  * plugins the settings enable. People other than the bench's pairer can queue tasks too, and their
  * runs are restricted: the pairer's plugins and MCP servers carry the pairer's own connector
  * credentials, so such a run turns every plugin but heartbeats off and loads only the MCP servers
@@ -114,9 +115,11 @@ export class SdkAgentRunOptions implements AgentRunOptions {
 
     const switches = restriction
       ? this.turnedOff(restriction.disablePlugins)
-      : this.agentSwitches(agent);
+      : this.withImageCopies(this.agentSwitches(agent), boxed);
     const enabledPlugins = Object.fromEntries(
-      boxed ? this.withImagePlugins(switches) : switches,
+      boxed
+        ? [...switches, [this.imagePlugins.heartbeats, true] as const]
+        : switches,
     );
     return restriction
       ? { enabledPlugins, disableClaudeAiConnectors: true }
@@ -154,14 +157,17 @@ export class SdkAgentRunOptions implements AgentRunOptions {
     ];
   }
 
-  /** The same switches for the image's plugins, with its heartbeats on whatever the rules say. */
-  private withImagePlugins(switches: [string, boolean][]): [string, boolean][] {
-    return [
-      ...switches.flatMap(([id, enabled]): [string, boolean][] => [
-        [id, enabled],
-        [this.imagePlugins.twinOf(id), enabled],
-      ]),
-      [this.imagePlugins.heartbeats, true],
-    ];
+  /** In a box, the same switches for the image's plugins, so an agent's rules match by name. */
+  private withImageCopies(
+    switches: [string, boolean][],
+    boxed: StartBoxed | undefined,
+  ): [string, boolean][] {
+    if (boxed === undefined) {
+      return switches;
+    }
+    return switches.flatMap(([id, enabled]): [string, boolean][] => [
+      [id, enabled],
+      [this.imagePlugins.twinOf(id), enabled],
+    ]);
   }
 }

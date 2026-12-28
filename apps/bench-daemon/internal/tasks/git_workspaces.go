@@ -305,6 +305,7 @@ func continuedEntry(task standards.TaskAssignedV1, earlier *LedgerEntry, dir, cl
 		entry.SessionID, entry.UpdatedAt = earlier.SessionID, earlier.UpdatedAt
 		entry.CostUSD, entry.Turns, entry.Seq = earlier.CostUSD, earlier.Turns, earlier.Seq
 		entry.Network, entry.Containers, entry.Image = earlier.Network, earlier.Containers, earlier.Image
+		entry.RanImage = earlier.RanImage
 	}
 	return entry
 }

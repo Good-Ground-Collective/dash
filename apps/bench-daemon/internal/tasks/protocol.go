@@ -40,6 +40,9 @@ type startLine struct {
 
 	// Restriction is for a personal run its starter did not pair the bench for.
 	Restriction *startRestriction `json:"restriction,omitempty"`
+
+	// Boxed is for a runner in a container.
+	Boxed *startBoxed `json:"boxed,omitempty"`
 }
 
 // startMission is the mission the runner keeps going, by the scope and id

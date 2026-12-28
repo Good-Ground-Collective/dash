@@ -29,6 +29,7 @@ const (
 // chat is reported resumable, and a turn its runner was working on is only
 // logged as interrupted, because Dash has no interrupted state.
 func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
+	s.removeLeftoverStacks(ctx)
 	chats, err := s.Workspaces.Sessions(context.WithoutCancel(ctx))
 	if err != nil {
 		s.say("could not read the chats the last run kept: %v", err)

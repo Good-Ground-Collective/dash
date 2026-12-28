@@ -22,6 +22,7 @@ import { OwnerTaskPermissions } from '#src/run/services/task-permissions/owner-t
 import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
 import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
 import { SdkTaskResultBuilder } from '#src/run/services/task-result-builder/sdk-task-result-builder.ts';
+import type { PluginFolders } from '#src/run/services/plugin-folders/plugin-folders.ts';
 import { AgentTaskRun } from '#src/run/services/task-run/agent-task-run.ts';
 import { ScriptedQuery } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
 import { DenyingTaskPermissions } from '#src/run/services/task-run/__tests__/support/denying-task-permissions.ts';
@@ -45,6 +46,7 @@ export class TaskHarness {
   constructor(props: {
     query: ScriptedQuery;
     versionCheck?: ClaudeVersionCheck;
+    pluginFolders?: PluginFolders;
     mailboxRoot?: string;
     answerPublisher?: AnswerPublisher;
     commands?: CommandRunner;
@@ -67,6 +69,9 @@ export class TaskHarness {
       },
       versionCheck: props.versionCheck ?? {
         assertSupported: () => Promise.resolve(),
+      },
+      pluginFolders: props.pluginFolders ?? {
+        assertSingle: () => Promise.resolve(),
       },
       translator: new AgentSdkMessageTranslator(),
       taskPrompt: new BenchTaskPrompt(),

@@ -39,9 +39,10 @@ type markedEngine struct {
 	*docker.Client
 	mark string
 
-	mu     sync.Mutex
-	builds int
-	tags   []string
+	mu      sync.Mutex
+	builds  int
+	tags    []string
+	volumes []string
 }
 
 func (e *markedEngine) rename(name string) string { return e.mark + "-" + name }
@@ -67,10 +68,30 @@ func (e *markedEngine) CreateNetwork(ctx context.Context, spec docker.NetworkSpe
 
 func (e *markedEngine) CreateContainer(ctx context.Context, spec docker.ContainerSpec) (docker.Created, error) {
 	spec.Name, spec.Labels = e.rename(spec.Name), e.labelled(spec.Labels)
-	if spec.Network != "" {
+	if spec.Network != "" && spec.Network != "none" {
 		spec.Network = e.rename(spec.Network)
 	}
+	spec.Mounts = slices.Clone(spec.Mounts)
+	for i, mount := range spec.Mounts {
+		if mount.Type == docker.VolumeMount {
+			spec.Mounts[i].Source = e.rename(mount.Source)
+		}
+	}
 	return e.Client.CreateContainer(ctx, spec)
+}
+
+func (e *markedEngine) NetworkSubnets(ctx context.Context, network string) ([]docker.Subnet, error) {
+	return e.Client.NetworkSubnets(ctx, e.rename(network))
+}
+
+func (e *markedEngine) CreateVolume(ctx context.Context, spec docker.VolumeSpec) error {
+	spec.Name, spec.Labels = e.rename(spec.Name), e.labelled(spec.Labels)
+	e.mu.Lock()
+	if !slices.Contains(e.volumes, spec.Name) {
+		e.volumes = append(e.volumes, spec.Name)
+	}
+	e.mu.Unlock()
+	return e.Client.CreateVolume(ctx, spec)
 }
 
 func (e *markedEngine) InspectImage(ctx context.Context, ref string) (docker.Image, error) {
@@ -115,6 +136,11 @@ func (e *markedEngine) sweep(t *testing.T) {
 	for _, network := range networks {
 		if err := e.RemoveNetwork(ctx, network.ID); err != nil && !errors.Is(err, docker.ErrNotFound) {
 			t.Errorf("remove %s: %v", network.Name, err)
+		}
+	}
+	for _, volume := range e.volumes {
+		if err := e.Client.RemoveVolume(ctx, volume); err != nil && !errors.Is(err, docker.ErrNotFound) {
+			t.Errorf("remove %s: %v", volume, err)
 		}
 	}
 	for _, tag := range e.tags {

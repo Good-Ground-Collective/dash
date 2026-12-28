@@ -101,10 +101,16 @@ func (r *runIdentity) secrets() []string {
 // the run's own helper when the run has GitHub. An empty GIT_ASKPASS keeps git
 // from asking any program for a login when no helper answers.
 func (r *runIdentity) environment() []string {
+	return r.environmentAt(r.folder.GHConfigDir(), r.folder.TokenPath())
+}
+
+// environmentAt is environment with gh's config folder and the token file at
+// the paths the runner sees them by.
+func (r *runIdentity) environmentAt(ghConfigDir, tokenPath string) []string {
 	env := []string{
 		"CLAUDE_CODE_OAUTH_TOKEN=" + r.credentials.Claude.Token,
 		"OTEL_RESOURCE_ATTRIBUTES=dash.claude_token_id=" + r.credentials.Claude.TokenID,
-		"GH_CONFIG_DIR=" + r.folder.GHConfigDir(),
+		"GH_CONFIG_DIR=" + ghConfigDir,
 		"GIT_CONFIG_KEY_0=credential.helper",
 		"GIT_CONFIG_VALUE_0=",
 		"GIT_ASKPASS=",
@@ -118,7 +124,7 @@ func (r *runIdentity) environment() []string {
 		"GIT_CONFIG_COUNT=2",
 		"GIT_CONFIG_KEY_1=credential.https://github.com.helper",
 		"GIT_CONFIG_VALUE_1="+gitHubCredentialHelper,
-		"FLIGHT_RULES_GITHUB_APP_TOKEN_FILE="+r.folder.TokenPath(),
+		"FLIGHT_RULES_GITHUB_APP_TOKEN_FILE="+tokenPath,
 		"GH_TOKEN="+github.Token,
 	)
 	if github.Slug != "" {

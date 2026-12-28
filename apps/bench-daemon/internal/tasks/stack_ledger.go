@@ -31,6 +31,12 @@ func (g *GitWorkspaces) RecordImage(taskID, image string) error {
 	return g.record(taskID, func(entry *LedgerEntry) { entry.Image = image })
 }
 
+// RecordRunImage writes the ID of the image the task's stack runs in in its
+// ledger entry.
+func (g *GitWorkspaces) RecordRunImage(taskID, imageID string) error {
+	return g.record(taskID, func(entry *LedgerEntry) { entry.RanImage = imageID })
+}
+
 // ForgetStack drops the network and containers from the task's ledger entry. A
 // task with no entry is not an error.
 func (g *GitWorkspaces) ForgetStack(taskID string) error {
@@ -57,4 +63,19 @@ func (g *GitWorkspaces) forget(taskID string) error {
 		return fmt.Errorf("the folder of task %s is gone, but its stack is not, so it stays in the ledger", taskID)
 	}
 	return g.ledger.Remove(taskID)
+}
+
+// Stacked answers the tasks whose ledger entry names a network or containers.
+func (g *GitWorkspaces) Stacked() ([]string, error) {
+	entries, err := g.ledger.Entries()
+	if err != nil {
+		return nil, err
+	}
+	var tasks []string
+	for _, entry := range entries {
+		if entry.hasStack() {
+			tasks = append(tasks, entry.TaskID)
+		}
+	}
+	return tasks, nil
 }

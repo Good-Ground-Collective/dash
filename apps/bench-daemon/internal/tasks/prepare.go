@@ -41,13 +41,17 @@ type preparation struct {
 // the work in flight.
 // Stopping cancels the work too, so the work can answer before the loop sees
 // the daemon stop; whichever came first, a stopped daemon means shutdown.
-func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, renewal *time.Ticker, limit *time.Timer) preparation {
+func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, boxed bool, renewal *time.Ticker, limit *time.Timer) preparation {
 	work, abort := context.WithCancel(ctx)
 	defer abort()
 	t.abort = abort
 
 	ready := make(chan preparation, 1)
 	go func() {
+		if boxed {
+			ready <- t.supervisor.prepareBoxed(work, assigned)
+			return
+		}
 		ready <- t.supervisor.prepareTask(work, assigned)
 	}()
 
@@ -139,7 +143,7 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 	prepared.holdsFolder = true
 	reused = reused || s.madeFromSavedWork(ctx, assigned.Payload.TaskID)
 
-	prepared.stack, err = s.buildStack(ctx, assigned.Payload, prepared.dir, reused)
+	prepared.stack, err = s.buildStack(ctx, assigned.Payload, prepared.dir, reused, false)
 	if err != nil {
 		prepared.code, prepared.message, prepared.err = stackFailure(err)
 		return prepared
@@ -256,6 +260,7 @@ func isDropped(name string) bool {
 	return strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_")
 }
 
+// startLine is the first line of a runner working in dir.
 func (t *taskRun) startLine(dir, claudePath string, agent *startAgent) startLine {
 	earlier := make([]earlierTurn, 0, len(t.assigned.Earlier))
 	for _, turn := range t.assigned.Earlier {

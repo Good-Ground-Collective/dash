@@ -3,6 +3,7 @@ package toolchain
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,12 @@ const (
 	oldRuntimeReason    = "The container runtime is too old: update OrbStack or Docker"
 	newRuntimeReason    = "The container runtime is too new for this bench daemon: update the daemon"
 	deniedRuntimeReason = "No access to the container runtime: add this user to the docker group"
+	// foreignRuntimeReason is for an engine that only speaks Docker's API, such
+	// as Podman, on which a task is not kept off the local network.
+	foreignRuntimeReason = "The container runtime is not Docker's own engine: use OrbStack or Docker"
+
+	// dockerEngine is the part of an engine Docker's own names.
+	dockerEngine = "Engine"
 )
 
 // ContainerEngine is what says whether the bench can run containers.
@@ -36,10 +43,21 @@ type SandboxCheck struct {
 	Engine ContainerEngine
 	// Limit bounds one check. Zero means 5 seconds.
 	Limit time.Duration
+	// RunsTasks says the daemon runs tasks in containers, which every answer
+	// then says, and only Docker's own engine is ready.
+	RunsTasks bool
 }
 
 // Probe answers bench.info's tasks.sandbox field.
 func (c SandboxCheck) Probe(ctx context.Context) *standards.BenchInfoV1PayloadTasksSandbox {
+	sandbox := c.probe(ctx)
+	if c.RunsTasks {
+		sandbox.RunsTasks = new(true)
+	}
+	return sandbox
+}
+
+func (c SandboxCheck) probe(ctx context.Context) *standards.BenchInfoV1PayloadTasksSandbox {
 	ctx, cancel := context.WithTimeout(ctx, c.limit())
 	defer cancel()
 
@@ -57,6 +75,8 @@ func (c SandboxCheck) Probe(ctx context.Context) *standards.BenchInfoV1PayloadTa
 		return notReadySandbox(oldRuntimeReason, found)
 	case errors.Is(err, docker.ErrEngineTooNew):
 		return notReadySandbox(newRuntimeReason, found)
+	case c.RunsTasks && !slices.Contains(version.Components, dockerEngine):
+		return notReadySandbox(foreignRuntimeReason, found)
 	default:
 		return &standards.BenchInfoV1PayloadTasksSandbox{Ready: true, Runtime: found}
 	}

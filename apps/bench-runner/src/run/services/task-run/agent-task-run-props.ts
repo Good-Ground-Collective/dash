@@ -9,6 +9,8 @@ import type { ChatMessageTranslator } from '#src/run/services/chat-message-trans
 import type { ClaudeVersionCheck } from '#src/run/services/claude-version-check/claude-version-check.ts';
 import type { CommandRunner } from '#src/run/services/command-runner/command-runner.ts';
 import { ExecFileCommandRunner } from '#src/run/services/command-runner/exec-file-command-runner.ts';
+import { FsPluginFolders } from '#src/run/services/plugin-folders/fs-plugin-folders.ts';
+import type { PluginFolders } from '#src/run/services/plugin-folders/plugin-folders.ts';
 import type { SdkMessageTranslator } from '#src/run/services/sdk-message-translator/sdk-message-translator.ts';
 import type { AnswerPublisher } from '#src/run/services/answer-publisher/answer-publisher.ts';
 import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
@@ -26,6 +28,10 @@ export const agentTaskRunPropsSchema = z.object({
   versionCheck: z
     .custom<ClaudeVersionCheck>()
     .describe('Refuses a claude older than the SDK supports.'),
+  pluginFolders: z
+    .custom<PluginFolders>()
+    .default(() => new FsPluginFolders())
+    .describe('Refuses a plugin path that is not one plugin.'),
   translator: z
     .custom<SdkMessageTranslator>()
     .describe('Turns SDK messages into protocol lines and summaries.'),

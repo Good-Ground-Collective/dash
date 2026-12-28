@@ -2,7 +2,9 @@
 # Proves a built bench sandbox image works the way a bench runs it: as an
 # arbitrary uid and gid with no passwd entry and no network, its tools run,
 # HOME is writable, and the baked dash-heartbeats plugin starts its MCP server
-# from the dash-hooks already installed. Also checks that it runs as a non-root
+# from the dash-hooks already installed, that each plugin folder holds one
+# plugin, and that nft, which puts a task's network block in, runs as root with
+# NET_ADMIN and is refused to an ordinary user. Also checks that it runs as a non-root
 # user by default, carries its labels, holds no runner bundle or credential file,
 # and that its plugins are root's and world-readable.
 # Run from anywhere in the repository.
@@ -56,6 +58,20 @@ found=$(find / \( -path /proc -o -path /sys -o -path /dev \) -prune -o \( -name 
 [[ -z $found ]] || { echo "holds a runner bundle or credential file: $found" >&2; exit 1; }
 open=$(find /opt/dash/plugins \( ! -user root -o ! -perm -o+r -o \( ! -type l -perm /go+w \) \) -print)
 [[ -z $open ]] || { echo "not root's and world-readable: $open" >&2; exit 1; }
+SCRIPT
+
+in_image --user 0:0 --cap-drop ALL --cap-add NET_ADMIN <<'SCRIPT' || fail "the network block check failed"
+printf 'table inet dash {\nchain out {\ntype filter hook output priority 0; policy accept;\nip daddr 10.0.0.0/8 reject with icmpx admin-prohibited\n}\n}\n' | nft -f -
+nft list table inet dash | grep -qF 'ip daddr 10.0.0.0/8 reject with icmpx admin-prohibited' || { echo "nft does not list the rule back" >&2; exit 1; }
+SCRIPT
+
+in_image --user 23456:23456 --cap-drop ALL <<'SCRIPT' || fail "the network block refusal check failed"
+if nft list ruleset; then echo "an ordinary user ran nft" >&2; exit 1; fi
+command -v nft >/dev/null || { echo "there is no nft" >&2; exit 1; }
+for plugin in /opt/dash/plugins/dash-heartbeats /opt/dash/plugins/flight-rules; do
+  [[ -f $plugin/.claude-plugin/plugin.json && ! -e $plugin/.claude-plugin/marketplace.json ]] || { echo "$plugin is not one plugin" >&2; exit 1; }
+done
+[[ -w /opt/dash/pnpm-store && $(stat -c %a /opt/dash/pnpm-store) == 1777 ]] || { echo "/opt/dash/pnpm-store is not writable by all" >&2; exit 1; }
 SCRIPT
 
 in_image --user 23456:23456 --env EXPECTED_PNPM="$pnpm_version" <<'SCRIPT' || fail "the arbitrary user check failed"

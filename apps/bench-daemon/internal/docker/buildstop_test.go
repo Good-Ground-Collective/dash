@@ -268,3 +268,19 @@ func TestARefusalNamingTheBuildIDDoesNotShowIt(t *testing.T) {
 		t.Errorf("BuildImage() = %v, want a refusal without the ID", err)
 	}
 }
+
+func TestOnlyABuildWithoutANetworkAsksForOne(t *testing.T) {
+	for want, none := range map[string]bool{"": false, "none": true} {
+		var asked string
+		client := fakeEngine(t, func(w http.ResponseWriter, r *http.Request) {
+			asked = r.URL.Query().Get("networkmode")
+			answer(http.StatusOK, builtLine)(w, r)
+		})
+
+		_, err := client.BuildImage(t.Context(), docker.BuildOptions{Context: strings.NewReader("tar"), NoNetwork: none})
+
+		if err != nil || asked != want {
+			t.Errorf("NoNetwork %t: networkmode = %q, %v, want %q", none, asked, err, want)
+		}
+	}
+}

@@ -144,6 +144,7 @@ type nopRecorder struct{}
 func (nopRecorder) RecordNetwork(string, string) error   { return nil }
 func (nopRecorder) RecordContainer(string, string) error { return nil }
 func (nopRecorder) RecordImage(string, string) error     { return nil }
+func (nopRecorder) RecordRunImage(string, string) error  { return nil }
 func (nopRecorder) ForgetStack(string) error             { return nil }
 
 // releasedStacks is a real builder over the fake engine that notes the release.

@@ -24,6 +24,9 @@ type BuildOptions struct {
 	Labels     map[string]string
 	// PullBase looks for a newer base image even when one is here.
 	PullBase bool
+	// NoNetwork gives the build's RUN steps no network. It does not stop what
+	// the engine fetches itself, such as an ADD of a URL.
+	NoNetwork bool
 	// Progress, when not nil, is told of each step.
 	Progress func(Progress)
 }
@@ -45,6 +48,9 @@ func (c *Client) BuildImage(ctx context.Context, options BuildOptions) (string, 
 	}
 	if options.PullBase {
 		query.Set("pull", "1")
+	}
+	if options.NoNetwork {
+		query.Set("networkmode", "none")
 	}
 	for name, values := range map[string]map[string]string{"buildargs": options.BuildArgs, "labels": options.Labels} {
 		if len(values) == 0 {

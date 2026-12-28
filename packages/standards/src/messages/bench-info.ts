@@ -10,7 +10,7 @@ const tool = z.object({
 /** What a bench is, sent by its daemon when it starts. */
 export const benchInfo = new MessageDefinition({
   kind: 'bench.info',
-  version: '1.6',
+  version: '1.7',
   payload: z.object({
     hostname: z.string().min(1).max(256).describe("The bench's hostname."),
     os: z
@@ -135,6 +135,12 @@ export const benchInfo = new MessageDefinition({
               })
               .optional()
               .describe('The container runtime the bench found.'),
+            runsTasks: z
+              .boolean()
+              .optional()
+              .describe(
+                'Whether the daemon runs container tasks in containers. Absent: it runs them on the bench itself.',
+              ),
           })
           .optional()
           .describe(

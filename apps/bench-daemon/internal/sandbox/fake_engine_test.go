@@ -64,6 +64,11 @@ func (r *fakeRecorder) RecordImage(_, image string) error {
 	return r.recordErr
 }
 
+func (r *fakeRecorder) RecordRunImage(_, id string) error {
+	r.log.add("record run image %s", id)
+	return r.recordErr
+}
+
 func (r *fakeRecorder) ForgetStack(taskID string) error {
 	r.log.add("forget %s", taskID)
 	return nil
@@ -107,6 +112,12 @@ type fakeEngine struct {
 	pulling  func(ctx context.Context, ref string) error
 	building func(ctx context.Context) error
 	creating func(ctx context.Context, name string)
+	// output answers what an attached container prints, or why it fails.
+	output    func(spec docker.ContainerSpec) (string, error)
+	exitCode  int
+	subnetErr error
+	startErr  func(name string) error
+
 	// started answers the state a container is in once started.
 	started func(spec docker.ContainerSpec) docker.Container
 }
@@ -156,11 +167,15 @@ func (e *fakeEngine) hold(ref string, labels map[string]string) docker.Image {
 func (e *fakeEngine) InspectImage(_ context.Context, ref string) (docker.Image, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	image, ok := e.images[ref]
-	if !ok {
-		return docker.Image{}, docker.ErrNotFound
+	if image, ok := e.images[ref]; ok {
+		return image, nil
 	}
-	return image, nil
+	for _, image := range e.images {
+		if image.ID == ref {
+			return image, nil
+		}
+	}
+	return docker.Image{}, docker.ErrNotFound
 }
 
 func (e *fakeEngine) PullImage(ctx context.Context, ref string, _ func(docker.Progress)) error {
@@ -298,6 +313,11 @@ func (e *fakeEngine) StartContainer(_ context.Context, id string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	held := e.containers[id]
+	if e.startErr != nil {
+		if err := e.startErr(held.spec.Name); err != nil {
+			return err
+		}
+	}
 	held.state = e.started(held.spec)
 	e.log.add("start %s", held.spec.Name)
 	return nil
@@ -371,6 +391,55 @@ func (e *fakeEngine) spec(t *testing.T, name string) docker.ContainerSpec {
 	t.Fatalf("no container %s was created", name)
 	return docker.ContainerSpec{}
 }
+
+// id is the ID of the container last created under name.
+func (e *fakeEngine) id(name string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var found string
+	for _, id := range slices.Sorted(maps.Keys(e.containers)) {
+		if e.containers[id].spec.Name == name {
+			found = id
+		}
+	}
+	return found
+}
+
+func (e *fakeEngine) NetworkSubnets(context.Context, string) ([]docker.Subnet, error) {
+	return []docker.Subnet{{Subnet: "192.168.97.0/24", Gateway: "192.168.97.1"}}, e.subnetErr
+}
+
+func (e *fakeEngine) CreateVolume(_ context.Context, spec docker.VolumeSpec) error {
+	e.log.add("create volume %s", spec.Name)
+	return nil
+}
+
+func (e *fakeEngine) AttachContainer(_ context.Context, id string) (docker.Stream, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return &printed{engine: e, spec: e.containers[id].spec}, nil
+}
+
+func (e *fakeEngine) WaitContainer(context.Context, string) (int, error) { return e.exitCode, nil }
+
+// printed is an attached container that prints what the engine's output says.
+type printed struct {
+	docker.Stream
+
+	engine *fakeEngine
+	spec   docker.ContainerSpec
+}
+
+func (p *printed) CopyOutput(stdout, _ io.Writer) error {
+	text, err := p.engine.output(p.spec)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(stdout, text)
+	return err
+}
+
+func (p *printed) Close() error { return nil }
 
 // wantNothingLeft fails the test when a container or network is still there.
 func wantNothingLeft(t *testing.T, engine *fakeEngine) {

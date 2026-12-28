@@ -24,6 +24,7 @@ type Engine interface {
 	CreateNetwork(ctx context.Context, spec NetworkSpec) (string, error)
 	RemoveNetwork(ctx context.Context, network string) error
 	ListNetworks(ctx context.Context, labels map[string]string) ([]Network, error)
+	NetworkSubnets(ctx context.Context, network string) ([]Subnet, error)
 
 	CreateVolume(ctx context.Context, spec VolumeSpec) error
 	RemoveVolume(ctx context.Context, name string) error

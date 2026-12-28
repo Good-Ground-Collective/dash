@@ -58,6 +58,8 @@ type LedgerEntry struct {
 	Network    string   `json:"network,omitempty"`
 	Containers []string `json:"containers,omitempty"`
 	Image      string   `json:"image,omitempty"`
+	// RanImage is the ID of the image a boxed task's stack last ran in.
+	RanImage string `json:"ranImage,omitempty"`
 }
 
 // hasStack says whether the entry still names a network or containers.

@@ -47,13 +47,32 @@ func (s *Supervisor) madeFromSavedWork(ctx context.Context, taskID string) bool 
 	return err != nil || slices.ContainsFunc(kept, func(entry LedgerEntry) bool { return entry.TaskID == taskID && entry.FromSaved })
 }
 
+// ranImage answers the image the ledger says the task's stack last ran in, or
+// nothing.
+func (s *Supervisor) ranImage(ctx context.Context, taskID string) string {
+	kept, err := s.Workspaces.Sessions(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, entry := range kept {
+		if entry.TaskID == taskID {
+			return entry.RanImage
+		}
+	}
+	return ""
+}
+
 // buildStack builds the task's stack, and answers none when the Supervisor
-// builds none.
-func (s *Supervisor) buildStack(ctx context.Context, task standards.TaskAssignedV1Payload, dir string, reused bool) (*sandbox.Stack, error) {
-	if s.Stacks == nil {
+// builds none, or boxes its runs and this one is not boxed.
+func (s *Supervisor) buildStack(ctx context.Context, task standards.TaskAssignedV1Payload, dir string, reused, boxed bool) (*sandbox.Stack, error) {
+	if s.Stacks == nil || (s.Boxing != nil && !boxed) {
 		return nil, nil
 	}
-	request := sandbox.Request{TaskID: task.TaskID, ClaimID: task.ClaimID, Dir: dir, ReusedFolder: reused}
+	request := sandbox.Request{TaskID: task.TaskID, ClaimID: task.ClaimID, Dir: dir, ReusedFolder: reused, Boxed: boxed}
+	if boxed {
+		request.LocalNetwork = standards.AllowsLocalNetwork(task.Network)
+		request.EarlierImage = s.ranImage(ctx, task.TaskID)
+	}
 	if task.Repository != nil {
 		request.Repository = *task.Repository
 	}

@@ -76,6 +76,10 @@ type fakeTask struct {
 	credentials *dash.RunCredentials
 
 	mission *standards.TaskAssignedV1PayloadMission
+
+	// sandbox and network are where the task asks to run, nil when it says
+	// nothing.
+	sandbox, network *string
 }
 
 // QueueTask records that a person asked the bench a question, and answers the
@@ -96,6 +100,34 @@ func (s *Server) QueueMission(question string, mission standards.TaskAssignedV1P
 
 	s.tasks.find(id).mission = &mission
 	return id
+}
+
+// PlaceTask sets where the task asks to run and what it may reach, either of
+// which "" leaves unsaid.
+func (s *Server) PlaceTask(taskID, sandbox, network string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	said := func(value string) *string {
+		if value == "" {
+			return nil
+		}
+		return &value
+	}
+	if task := s.tasks.find(taskID); task != nil {
+		task.sandbox, task.network = said(sandbox), said(network)
+	}
+}
+
+// HoldSession makes the queued chat one an earlier claim left with the session
+// to resume.
+func (s *Server) HoldSession(taskID, sessionID string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	if task := s.tasks.find(taskID); task != nil {
+		task.resumeSessionID = &sessionID
+	}
 }
 
 // QueueAgentTask records a task of the kind, research or chat, that runs as the
@@ -417,6 +449,8 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 			TaskID:          task.id,
 			AgentID:         task.agentID,
 			Mission:         task.mission,
+			Sandbox:         task.sandbox,
+			Network:         task.network,
 			Work:            task.work,
 			Slots:           new(task.slots()),
 			ClaimID:         task.claimID,

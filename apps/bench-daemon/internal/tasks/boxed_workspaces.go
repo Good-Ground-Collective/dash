@@ -78,9 +78,9 @@ type boxedRequest struct {
 // since the task can write all of it. The container that runs the task must
 // mount the folder at sandbox.TaskMount.
 //
-// Nothing calls this yet. A runner that does must set Boxes, run the task with
-// only the folder, and release the task's stack before Release or Shelve, which
-// save the work of a chat's folder through Boxes.
+// The caller must set Boxes, run the task with only the folder, and release the
+// task's stack before Release or Shelve, which save the work of a chat's folder
+// through Boxes.
 func (g *GitWorkspaces) PrepareBoxed(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
 	taskID := task.Payload.TaskID
 	if !taskFolderName.MatchString(taskID) {

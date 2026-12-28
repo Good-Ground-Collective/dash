@@ -56,6 +56,8 @@ type Source struct {
 	sum     [sha256.Size]byte
 	script  string
 	inPlace bool
+	// stateDir is where a development runner is copied to for a container.
+	stateDir string
 }
 
 // New picks the runner: the embedded bundle when the build has one, else the
@@ -88,6 +90,30 @@ func (s *Source) Command(ctx context.Context) (string, string, error) {
 	return node, s.script, nil
 }
 
+// Script answers the runner script of a task that runs in a container, which
+// needs no Node of this machine. Its folder holds nothing but the script, so
+// that the folder can be shown to a task: a development runner is copied into
+// one of its own.
+func (s *Source) Script(context.Context) (string, error) {
+	if !s.inPlace {
+		return s.script, s.ensureUnpacked()
+	}
+	content, err := os.ReadFile(s.script)
+	if err != nil {
+		return "", fmt.Errorf("read development runner: %w", err)
+	}
+	if s.stateDir == "" {
+		return "", errNoStateDir
+	}
+	sum := sha256.Sum256(content)
+	copied := &Source{
+		bundle: content,
+		sum:    sum,
+		script: filepath.Join(s.stateDir, "runner", hex.EncodeToString(sum[:])[:hashFolderLength], runnerFileName),
+	}
+	return copied.script, copied.ensureUnpacked()
+}
+
 func newSource(bundle []byte, options Options) (*Source, error) {
 	if options.Node.Store.Path == "" {
 		return nil, errNoToolchain
@@ -100,7 +126,7 @@ func newSource(bundle []byte, options Options) (*Source, error) {
 		if err != nil {
 			return nil, fmt.Errorf("resolve development runner %s: %w", options.DevRunner, err)
 		}
-		return &Source{node: options.Node, script: script, inPlace: true}, nil
+		return &Source{node: options.Node, script: script, stateDir: options.StateDir, inPlace: true}, nil
 	}
 	if options.StateDir == "" {
 		return nil, errNoStateDir

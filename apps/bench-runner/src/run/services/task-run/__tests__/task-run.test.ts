@@ -2,6 +2,7 @@ import { AskRedirectReason } from '@good-ground-collective/dash-hooks/task-runti
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StartLines } from '#src/protocol/__tests__/support/start-lines.ts';
+import { NotAPluginFolderError } from '#src/run/errors.ts';
 import { exitCodes } from '#src/run/definitions/exit-codes/exit-codes.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
 import { RecordingAnswerPublisher } from '#src/run/services/task-run/__tests__/support/recording-answer-publisher.ts';
@@ -214,8 +215,12 @@ describe('a restricted run in a box', () => {
 
       await harness.run();
 
-      expect(query.calls[0]?.options.settings).toMatchObject({
-        enabledPlugins: { 'noise@inline': false },
+      expect(query.calls[0]?.options.settings).toEqual({
+        enabledPlugins: {
+          'noise@acme': false,
+          'dash-heartbeats@inline': true,
+        },
+        disableClaudeAiConnectors: true,
       });
       expect(harness.stdoutLines[1]).toBe(
         JSON.stringify({
@@ -226,4 +231,28 @@ describe('a restricted run in a box', () => {
       );
     },
   );
+});
+
+describe('a boxed run given a path that is not one plugin', () => {
+  it.each(runs)('fails %s before any query', async (_name, overrides) => {
+    const query = new ScriptedQuery({
+      steps: [{ yield: fixtures.success({ result: 'ok' }) }],
+    });
+    const assertSingle = vi.fn((paths: string[]) =>
+      Promise.reject(new NotAPluginFolderError(paths[0] ?? '')),
+    );
+    const harness = new TaskHarness({
+      query,
+      pluginFolders: { assertSingle },
+    });
+    harness.send(starts.text({ boxed, ...overrides }));
+
+    await expect(harness.run()).resolves.toBe(exitCodes.failed);
+
+    expect(assertSingle).toHaveBeenCalledWith(boxed.pluginPaths);
+    expect(harness.result).toMatchObject({
+      errors: [expect.stringContaining('is not the folder of one plugin')],
+    });
+    expect(query.calls).toEqual([]);
+  });
 });

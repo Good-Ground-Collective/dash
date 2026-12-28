@@ -44,6 +44,7 @@ type markedEngine struct {
 
 	specs   []docker.ContainerSpec
 	started []reportedContainer
+	volumes []string
 }
 
 type reportedContainer struct {
@@ -68,8 +69,49 @@ func (e *markedEngine) CreateContainer(ctx context.Context, spec docker.Containe
 	labels := map[string]string{testLabel: e.mark}
 	maps.Copy(labels, spec.Labels)
 	spec.Labels = labels
+	if spec.Network != "" && spec.Network != "none" {
+		spec.Network = e.mark + "-" + spec.Network
+	}
+	spec.Mounts = slices.Clone(spec.Mounts)
+	for i, mount := range spec.Mounts {
+		if mount.Type == docker.VolumeMount {
+			spec.Mounts[i].Source = e.mark + "-" + mount.Source
+		}
+	}
 	e.specs = append(e.specs, spec)
 	return e.Client.CreateContainer(ctx, spec)
+}
+
+// CreateNetwork names and labels the network as the test's.
+func (e *markedEngine) CreateNetwork(ctx context.Context, spec docker.NetworkSpec) (string, error) {
+	labels := map[string]string{testLabel: e.mark}
+	maps.Copy(labels, spec.Labels)
+	spec.Name, spec.Labels = e.mark+"-"+spec.Name, labels
+	return e.Client.CreateNetwork(ctx, spec)
+}
+
+// NetworkSubnets reads the network under the name the test gave it.
+func (e *markedEngine) NetworkSubnets(ctx context.Context, network string) ([]docker.Subnet, error) {
+	return e.Client.NetworkSubnets(ctx, e.mark+"-"+network)
+}
+
+// CreateVolume names and labels the volume as the test's.
+func (e *markedEngine) CreateVolume(ctx context.Context, spec docker.VolumeSpec) error {
+	spec.Name, spec.Labels = e.mark+"-"+spec.Name, map[string]string{testLabel: e.mark}
+	if !slices.Contains(e.volumes, spec.Name) {
+		e.volumes = append(e.volumes, spec.Name)
+	}
+	return e.Client.CreateVolume(ctx, spec)
+}
+
+func (e *markedEngine) networksLeft(t *testing.T) []docker.Network {
+	t.Helper()
+
+	left, err := e.ListNetworks(context.Background(), map[string]string{testLabel: e.mark})
+	if err != nil {
+		t.Fatalf("list the test's networks: %v", err)
+	}
+	return left
 }
 
 // StartContainer asks the engine how it set the container up, and starts it.
@@ -125,6 +167,14 @@ func engineSocket() string {
 func gitImage(t *testing.T) (*markedEngine, string) {
 	t.Helper()
 
+	return testImage(t, "gitbox", gitImageDockerfile)
+}
+
+// testImage builds an image of the Dockerfile under a name of the test's own,
+// as gitImage does.
+func testImage(t *testing.T, name, dockerfile string) (*markedEngine, string) {
+	t.Helper()
+
 	mark := os.Getenv(engineVariable)
 	if mark == "" {
 		t.Skip(engineVariable + " is not set")
@@ -141,15 +191,25 @@ func gitImage(t *testing.T) (*markedEngine, string) {
 				t.Errorf("remove %v: %v", container.Names, err)
 			}
 		}
+		for _, network := range engine.networksLeft(t) {
+			if err := client.RemoveNetwork(context.Background(), network.ID); err != nil && !errors.Is(err, docker.ErrNotFound) {
+				t.Errorf("remove %s: %v", network.Name, err)
+			}
+		}
+		for _, volume := range engine.volumes {
+			if err := client.RemoveVolume(context.Background(), volume); err != nil && !errors.Is(err, docker.ErrNotFound) {
+				t.Errorf("remove %s: %v", volume, err)
+			}
+		}
 	})
 
-	tag := mark + "-gitbox:latest"
+	tag := mark + "-" + name + ":latest"
 	var archive bytes.Buffer
 	writer := tar.NewWriter(&archive)
-	if err := writer.WriteHeader(&tar.Header{Name: "Dockerfile", Mode: 0o600, Size: int64(len(gitImageDockerfile))}); err != nil {
+	if err := writer.WriteHeader(&tar.Header{Name: "Dockerfile", Mode: 0o600, Size: int64(len(dockerfile))}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.WriteString(writer, gitImageDockerfile); err != nil {
+	if _, err := io.WriteString(writer, dockerfile); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Close(); err != nil {

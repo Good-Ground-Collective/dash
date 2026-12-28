@@ -85,7 +85,7 @@ func run(ctx context.Context) error {
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	keys := newKeyStore(configDir, home)
 	engine := docker.New(docker.Sockets{Env: os.Getenv, Home: home, System: docker.SystemSocket})
-	containers := toolchain.SandboxCheck{Engine: engine}
+	containers := toolchain.SandboxCheck{Engine: engine, RunsTasks: tasks.SandboxRequired}
 	stacks := &sandbox.Builder{
 		Engine:           engine,
 		Caps:             benchCaps(settings.NewFile(configDir)),
@@ -168,11 +168,14 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 	}
 	workspaces := tasks.NewGitWorkspaces(tasksDir, records, runner)
 	stacks.Records = workspaces
+	workspaces.Boxes = stacks
+	boxing := &tasks.Boxing{OS: runtime.GOOS, Workspaces: workspaces, Runner: source, Images: stacks}
 	return &tasks.Supervisor{
 		Runner:         source,
 		Env:            tools,
 		Workspaces:     workspaces,
 		Stacks:         taskStacks(tasks.SandboxRequired, stacks),
+		Boxing:         taskBoxing(tasks.SandboxRequired, boxing),
 		Plugins:        harness.PluginLister{Runner: runner, DataDir: heartbeatsData},
 		Masker:         &mailbox.Masker{},
 		ClaudeSettings: claudeSettings,
@@ -197,6 +200,15 @@ func taskStacks(required bool, stacks tasks.Stacks) tasks.Stacks {
 		return nil
 	}
 	return stacks
+}
+
+// taskBoxing is what runs each task in a container: boxing when tasks run in
+// containers, and otherwise nothing.
+func taskBoxing(required bool, boxing *tasks.Boxing) *tasks.Boxing {
+	if !required {
+		return nil
+	}
+	return boxing
 }
 
 // benchCaps reads the caps on task containers from config each time, so that a

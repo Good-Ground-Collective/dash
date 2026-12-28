@@ -35,6 +35,13 @@ type ContainerSpec struct {
 	// drops all others, may not gain privileges and runs under an init
 	// process.
 	CapAdd []string
+	// Namespace is the full ID the engine gave a container whose network
+	// namespace this one joins, in place of a network of its own. It takes no
+	// Network and no Aliases.
+	Namespace string
+	// Unlogged keeps the engine from storing what the container prints, which
+	// an attached Stream still gets.
+	Unlogged bool
 }
 
 // MountType is what a Mount's source names.
@@ -122,7 +129,10 @@ type hostConfig struct {
 	CapAdd        []string `json:",omitempty"`
 	SecurityOpt   []string
 	Init          bool
+	LogConfig     *logConfig `json:",omitempty"`
 }
+
+type logConfig struct{ Type string }
 
 type endpoint struct {
 	Aliases []string `json:",omitempty"`
@@ -164,6 +174,12 @@ func (s ContainerSpec) body() createBody {
 		},
 	}
 	body.HostConfig.RestartPolicy.Name = "no"
+	if s.Unlogged {
+		body.HostConfig.LogConfig = &logConfig{Type: "none"}
+	}
+	if s.Namespace != "" {
+		body.HostConfig.NetworkMode = "container:" + s.Namespace
+	}
 	if s.Network != "" {
 		body.NetworkingConfig = &networkingConfig{EndpointsConfig: map[string]endpoint{s.Network: {Aliases: s.Aliases}}}
 	}
@@ -184,6 +200,9 @@ func (c *Client) CreateContainer(ctx context.Context, spec ContainerSpec) (Creat
 			return Created{}, err
 		}
 	}
+	if err := checkNamespace(op, spec); err != nil {
+		return Created{}, err
+	}
 	var created Created
 	entry := c.rememberEnv(spec.Name, environmentValues(spec.Env))
 	create := request{
@@ -199,6 +218,19 @@ func (c *Client) CreateContainer(ctx context.Context, spec ContainerSpec) (Creat
 	}
 	c.identifyEnv(entry, created.ID)
 	return created, nil
+}
+
+// checkNamespace refuses anything but the full ID of a container as the one
+// whose network namespace is joined, and a network or alias beside it, which
+// the engine would refuse too.
+func checkNamespace(op string, spec ContainerSpec) error {
+	if spec.Namespace == "" {
+		return nil
+	}
+	if !containerID.MatchString(spec.Namespace) || spec.Network != "" || len(spec.Aliases) > 0 {
+		return &Error{Op: op, Message: "the network namespace to join is not a container's ID alone", causes: []error{ErrInvalidName}}
+	}
+	return nil
 }
 
 // containerRequest is a call about one container.

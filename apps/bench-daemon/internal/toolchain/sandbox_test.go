@@ -157,3 +157,27 @@ func TestCheckerReadLeavesTheSandboxOutWithoutAProbe(t *testing.T) {
 		t.Errorf("Read() sandbox = %+v, want absent", got.Sandbox)
 	}
 }
+
+func TestSandboxCheckOfABenchThatRunsTasksInContainers(t *testing.T) {
+	cases := map[string]struct {
+		components []string
+		ready      bool
+	}{
+		"Docker's engine": {components: []string{"Engine", "containerd"}, ready: true},
+		"another engine":  {components: []string{"Podman Engine"}},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			engine := fakeEngine{version: docker.Version{Engine: "29.0", APIVersion: "1.44", MinAPIVersion: "1.24", Components: test.components}}
+
+			got := toolchain.SandboxCheck{Engine: engine, RunsTasks: true}.Probe(t.Context())
+
+			if got.Ready != test.ready || got.RunsTasks == nil || !*got.RunsTasks {
+				t.Errorf("Probe() = %+v, want ready %t and runsTasks", got, test.ready)
+			}
+			if off := (toolchain.SandboxCheck{Engine: engine}).Probe(t.Context()); !off.Ready || off.RunsTasks != nil {
+				t.Errorf("Probe() with tasks on the bench = %+v, want ready and no runsTasks", off)
+			}
+		})
+	}
+}

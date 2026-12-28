@@ -13,7 +13,7 @@ import (
 
 // supervise reads the runner's lines, renews the lease and enforces the limits
 // until the runner's output ends.
-func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ticker, limit *time.Timer) {
+func (t *taskRun) supervise(ctx context.Context, runner runnerProcess, renewal *time.Ticker, limit *time.Timer) {
 	defer func() {
 		if t.killTimer != nil {
 			t.killTimer.Stop()
@@ -21,7 +21,7 @@ func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ti
 	}()
 
 	done := ctx.Done()
-	lines := runner.lines
+	lines := runner.pipes().lines
 	revoked := t.folder.revocation()
 	for lines != nil {
 		var kill <-chan time.Time
@@ -66,7 +66,7 @@ func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ti
 }
 
 // renew sends the update Dash has not yet heard, or else renews the lease.
-func (t *taskRun) renew(ctx context.Context, runner *child) {
+func (t *taskRun) renew(ctx context.Context, runner runnerProcess) {
 	if unsent := t.unsent; unsent != nil && t.update(ctx, runner, unsent.state, unsent.questionID) {
 		return
 	}
@@ -76,7 +76,7 @@ func (t *taskRun) renew(ctx context.Context, runner *child) {
 	t.noteLease(runner, lease, err)
 }
 
-func (t *taskRun) killRunner(runner *child) {
+func (t *taskRun) killRunner(runner runnerProcess) {
 	if err := runner.kill(); err != nil {
 		t.supervisor.say("task %s: kill the runner: %v", t.assigned.TaskID, err)
 	}
@@ -85,7 +85,7 @@ func (t *taskRun) killRunner(runner *child) {
 // stop asks the runner to cancel for the reason and kills its process group
 // when it has not ended after the cancel grace. With no runner, it cancels the
 // preparation and kills nothing. A second stop changes nothing.
-func (t *taskRun) stop(runner *child, reason string) {
+func (t *taskRun) stop(runner runnerProcess, reason string) {
 	if t.stopping {
 		return
 	}
@@ -109,7 +109,7 @@ func (t *taskRun) callLease(ctx context.Context, call func(context.Context) (das
 }
 
 // noteLease acts on Dash's answer to a renewal or an update.
-func (t *taskRun) noteLease(runner *child, lease dash.TaskLease, err error) {
+func (t *taskRun) noteLease(runner runnerProcess, lease dash.TaskLease, err error) {
 	switch {
 	case errors.Is(err, dash.ErrTaskLeaseLost):
 		t.leaseLost = true
@@ -121,7 +121,7 @@ func (t *taskRun) noteLease(runner *child, lease dash.TaskLease, err error) {
 	}
 }
 
-func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
+func (t *taskRun) handle(ctx context.Context, runner runnerProcess, event lineEvent) {
 	if event.err != nil {
 		t.supervisor.say("task %s: %v", t.assigned.TaskID, event.err)
 		return
@@ -155,7 +155,7 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 
 // relayRateLimit sends the reading with an update that repeats where the task
 // stands.
-func (t *taskRun) relayRateLimit(ctx context.Context, runner *child, line rateLimitLine) {
+func (t *taskRun) relayRateLimit(ctx context.Context, runner runnerProcess, line rateLimitLine) {
 	reading, ok := line.reading()
 	if !ok {
 		return
@@ -167,7 +167,7 @@ func (t *taskRun) relayRateLimit(ctx context.Context, runner *child, line rateLi
 // update tells Dash the task's state, which also renews its lease. It answers
 // whether Dash answered, so a caller whose update failed can renew the lease
 // another way.
-func (t *taskRun) update(ctx context.Context, runner *child, state string, questionID *string) bool {
+func (t *taskRun) update(ctx context.Context, runner runnerProcess, state string, questionID *string) bool {
 	t.seq++
 	t.rememberSeq(ctx)
 	t.state, t.questionID = state, questionID

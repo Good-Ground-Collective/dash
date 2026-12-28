@@ -14,9 +14,15 @@ const (
 	CodeImageFailed      = "sandbox_image_failed"
 	CodeServiceUnhealthy = "sandbox_service_unhealthy"
 	CodeStackFileInvalid = "stack_file_invalid"
+	// CodeNetworkFailed is how a boxed task fails that could not be cut off
+	// from this machine and the local network.
+	CodeNetworkFailed = "sandbox_network_failed"
 )
 
 var (
+	// ErrNoBaseNamed means a development build was given no base image.
+	ErrNoBaseNamed = errors.New("this is a development build")
+
 	// ErrBaseUnavailable is matched when the Dash base image of this daemon
 	// cannot be had, which is not the fault of any repository.
 	ErrBaseUnavailable = errors.New("the sandbox base image is not available")
@@ -34,7 +40,23 @@ var (
 	ErrNotHealthy = errors.New("the service did not become healthy")
 
 	errReservedName = errors.New("names under " + cacheRepository + " are kept for the images the daemon builds, so they are not pulled")
+
+	errLimitDiscarded = errors.New("the container engine discarded a resource limit, so nothing was run")
+
+	errCreate = errors.New("the container could not be created")
 )
+
+// creationError is a container the engine would not create.
+type creationError struct{ cause error }
+
+// Error implements error.
+func (e *creationError) Error() string { return errCreate.Error() + ": " + e.cause.Error() }
+
+// Unwrap answers what the engine said.
+func (e *creationError) Unwrap() error { return e.cause }
+
+// Is matches errCreate.
+func (e *creationError) Is(target error) bool { return target == errCreate }
 
 // Error is why a stack could not be built. Its message can name a
 // service, holds no environment value of the stack file and is fit to report.

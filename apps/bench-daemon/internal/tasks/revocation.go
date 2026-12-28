@@ -17,7 +17,7 @@ const (
 // or an update. An owner's cancel and revoked credentials can come together or
 // one after the other. A chat already reported resumable has no credentials in
 // use, so a revocation then changes nothing.
-func (t *taskRun) noteStopRequests(runner *child, lease dash.TaskLease) {
+func (t *taskRun) noteStopRequests(runner runnerProcess, lease dash.TaskLease) {
 	revoked := lease.CredentialsRevoked && !t.suspended
 	if lease.CancelRequested {
 		t.ownerCancelled = true

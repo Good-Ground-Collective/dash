@@ -7,6 +7,9 @@ type Recorder interface {
 	RecordNetwork(taskID, network string) error
 	RecordContainer(taskID, container string) error
 	RecordImage(taskID, image string) error
+	// RecordRunImage keeps the ID of the image a boxed task's stack runs in,
+	// for a later run of the task.
+	RecordRunImage(taskID, imageID string) error
 	// ForgetStack drops the task's network and containers, once they are gone.
 	ForgetStack(taskID string) error
 }
