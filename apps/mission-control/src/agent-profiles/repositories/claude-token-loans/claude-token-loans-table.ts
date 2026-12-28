@@ -11,6 +11,7 @@ import {
 import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { AgentProfileRowPolicies } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-row-policies.ts';
 
 /**
  * The Claude tokens lent to each agent profile, one row each, with at most one pinned per profile and lender. `lender_user_id` repeats the token's owner so the database can enforce that. Removing the token, the lender or the profile removes the row.
@@ -37,5 +38,9 @@ export const claudeTokenLoanTable = pgTable(
     uniqueIndex('claude_token_loan_lender_pinned_unique')
       .on(table.agentProfileId, table.lenderUserId)
       .where(sql`${table.pinned}`),
+    AgentProfileRowPolicies.agentProfileRowPolicy(
+      'claude_token_loan_workspace',
+      table.agentProfileId,
+    ),
   ],
-);
+).enableRLS();

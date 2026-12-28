@@ -9,6 +9,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { ServiceProfileRowPolicies } from '#src/auth/repositories/service-principals/service-profile-row-policies.ts';
 
 /** The average and maximum of each metric over one finished 5-minute window of a bench's samples, kept 90 days. `disk_used` sums the volumes of each sample before it is averaged. A window is rewritten when a late sample lands in it. */
 export const benchMetricRollupTable = pgTable(
@@ -38,5 +39,9 @@ export const benchMetricRollupTable = pgTable(
       columns: [table.serviceProfileId, table.bucketStart],
     }),
     index('bench_metric_rollup_bucket_start_idx').on(table.bucketStart),
+    ServiceProfileRowPolicies.serviceProfileRowPolicy(
+      'bench_metric_rollup_workspace',
+      table.serviceProfileId,
+    ),
   ],
-);
+).enableRLS();

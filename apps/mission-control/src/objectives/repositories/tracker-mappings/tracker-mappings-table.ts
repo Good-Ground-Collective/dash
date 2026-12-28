@@ -74,8 +74,13 @@ export const trackerMappingStageValueTable = pgTable(
       table.source,
       table.value,
     ),
+    RowPolicies.inheritedRowPolicy('tracker_mapping_stage_value_workspace', {
+      through: table.mappingId,
+      parent: trackerMappingTable,
+      parentKey: trackerMappingTable.id,
+    }),
   ],
-);
+).enableRLS();
 
 /**
  * A value of the priority field placed in a P1, P2 or P3 row. A value is in one row at most, and
@@ -95,8 +100,13 @@ export const trackerMappingPriorityValueTable = pgTable(
       table.mappingId,
       table.value,
     ),
+    RowPolicies.inheritedRowPolicy('tracker_mapping_priority_value_workspace', {
+      through: table.mappingId,
+      parent: trackerMappingTable,
+      parentKey: trackerMappingTable.id,
+    }),
   ],
-);
+).enableRLS();
 
 /** A value reads have met in a mapping's scope, placed or not, so it can be offered for a row. */
 export const trackerMappingSeenValueTable = pgTable(
@@ -114,5 +124,10 @@ export const trackerMappingSeenValueTable = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.mappingId, table.kind, table.value] }),
+    RowPolicies.inheritedRowPolicy('tracker_mapping_seen_value_workspace', {
+      through: table.mappingId,
+      parent: trackerMappingTable,
+      parentKey: trackerMappingTable.id,
+    }),
   ],
-);
+).enableRLS();

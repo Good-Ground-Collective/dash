@@ -77,6 +77,14 @@ const connectionRowSecurityTests = [
   'src/github-feed/__tests__/connection-row-security.integration.test.ts',
 ];
 
+/**
+ * Covers the row-level security of one child table for each kind of parent, declared across
+ * several table files, so it is named for that behaviour and not after one of them.
+ */
+const childRowSecurityTests = [
+  'src/workspaces/__tests__/child-row-security.integration.test.ts',
+];
+
 export default [
   ...config,
   {
@@ -97,6 +105,12 @@ export default [
   },
   {
     files: connectionRowSecurityTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: childRowSecurityTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

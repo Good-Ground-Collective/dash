@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import type { DatabaseSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
 import { policyScopeRule } from '#src/workspaces/services/table-scope-check/policy-scope-rule.ts';
-import { rowSecurityExemptions } from '#src/workspaces/services/table-scope-check/row-security-exemptions.ts';
 import {
   type TableScope,
   tableScopeSchema,
@@ -10,11 +9,6 @@ import {
 
 const tableScopeCheckPropsSchema = z.object({
   scopes: z.record(z.string(), tableScopeSchema),
-  exemptions: z
-    .array(z.string())
-    .readonly()
-    .default(rowSecurityExemptions)
-    .describe('The `inherits` tables that may still lack a policy.'),
 });
 
 type InheritedScope = Extract<TableScope, { kind: 'inherits' }>;
@@ -27,12 +21,9 @@ export interface TableScopeCheck {
 export class RegistryTableScopeCheck implements TableScopeCheck {
   private readonly scopes: ReadonlyMap<string, TableScope>;
 
-  private readonly exemptions: ReadonlySet<string>;
-
   constructor(props: z.input<typeof tableScopeCheckPropsSchema>) {
-    const { scopes, exemptions } = tableScopeCheckPropsSchema.parse(props);
+    const { scopes } = tableScopeCheckPropsSchema.parse(props);
     this.scopes = new Map(Object.entries(scopes));
-    this.exemptions = new Set(exemptions);
   }
 
   problems(schema: DatabaseSchema): string[] {
@@ -50,11 +41,8 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
         ...this.unmetRowSecurityRules(table, scope, schema),
       ];
     });
-    const stale = [...this.exemptions].flatMap((table) =>
-      this.staleExemption(table, schema),
-    );
 
-    return [...unclassed, ...misclassed, ...stale];
+    return [...unclassed, ...misclassed];
   }
 
   private unmetRules(
@@ -130,9 +118,6 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
           ]
         : forced;
     }
-    if (kind === 'inherits' && this.exemptions.has(table)) {
-      return forced;
-    }
 
     const policies = schema.policies.filter((policy) => policy.table === table);
     const disabled = security?.enabled
@@ -145,18 +130,6 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
     const unscoped = policyScopeRule.problems(table, scope, policies);
 
     return [...forced, ...disabled, ...unprotected, ...unscoped];
-  }
-
-  private staleExemption(table: string, schema: DatabaseSchema): string[] {
-    const kind = this.scopes.get(table)?.kind;
-    if (kind !== 'inherits') {
-      return [
-        `${table}: is exempt from row level security but is ${kind ?? 'unclassed'}, not inherits`,
-      ];
-    }
-    return schema.policies.some((policy) => policy.table === table)
-      ? [`${table}: is exempt from row level security but already has a policy`]
-      : [];
   }
 
   private isRequired(

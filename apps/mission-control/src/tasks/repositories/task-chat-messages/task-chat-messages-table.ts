@@ -11,6 +11,7 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { TaskRowPolicies } from '#src/tasks/repositories/task-row-policies/task-row-policies.ts';
 
 /**
  * A message a member of the workspace sent a chat, kept until the bench acknowledges it so a bench that crashes
@@ -45,5 +46,6 @@ export const taskChatMessageTable = pgTable(
       table.ackedAt,
       table.createdAt,
     ),
+    TaskRowPolicies.taskRowPolicy('task_chat_message_workspace', table.taskId),
   ],
-);
+).enableRLS();

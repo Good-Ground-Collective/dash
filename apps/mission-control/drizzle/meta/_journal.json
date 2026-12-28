@@ -1009,6 +1009,13 @@
       "when": 1798423843386,
       "tag": "0148_connection_child_row_security",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1798425196835,
+      "tag": "0150_remaining_child_row_security",
+      "breakpoints": true
     }
   ]
 }
