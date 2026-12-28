@@ -5,6 +5,7 @@ import {
   type ArtifactWorld,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { RenderFixtures } from '#src/artifacts/__tests__/support/render-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { envelope } = ArtifactFixtures;
 
@@ -28,7 +29,7 @@ export class ArtifactRenderAttemptCases {
     const { claimAt } = ArtifactRenderAttemptCases;
 
     it('counts each claim as an attempt', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
 
       const first = await world().renders.claim(claimAt(0));
       const second = await world().renders.claim(claimAt(3));
@@ -36,7 +37,7 @@ export class ArtifactRenderAttemptCases {
       expect([first?.attempts, second?.attempts]).toEqual([1, 2]);
     });
     it('stops handing a render out once it was claimed as often as allowed', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       await world().renders.claim(claimAt(0));
       await world().renders.claim(claimAt(3));
       await world().renders.claim(claimAt(6));
@@ -44,7 +45,7 @@ export class ArtifactRenderAttemptCases {
       expect(await world().renders.claim(claimAt(9))).toBeNull();
     });
     it('hands a released render out at once, without waiting for its claim to go stale', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       const claimed = await world().renders.claim(claimAt(0));
       if (claimed === null) {
         throw new Error('There is a render to claim');
@@ -60,7 +61,7 @@ export class ArtifactRenderAttemptCases {
       expect(retaken).toMatchObject({ id: claimed.id, attempts: 2 });
     });
     it('releases nothing that has ended', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       const claimed = await world().renders.claim(claimAt(0));
       await world().renders.fail({
         ...RenderFixtures.target('a'),
@@ -77,7 +78,7 @@ export class ArtifactRenderAttemptCases {
     const { claimAt } = ArtifactRenderAttemptCases;
 
     it('gives each claim a new claim id and finds the render by the current one', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       const first = await world().renders.claim(claimAt(0));
       const second = await world().renders.claim(claimAt(3));
 
@@ -97,7 +98,7 @@ export class ArtifactRenderAttemptCases {
       ).toBeNull();
     });
     it('changes nothing when a claim that was replaced completes, fails or releases the render', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       const first = await world().renders.claim(claimAt(0));
       const second = await world().renders.claim(claimAt(3));
       const stale = first?.claimId ?? '';
@@ -138,8 +139,8 @@ export class ArtifactRenderAttemptCases {
     const { claimAt } = ArtifactRenderAttemptCases;
 
     it('fails the renders that went quiet on their last attempt and leaves the rest', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
-      await world().renders.queue(RenderFixtures.target('b'));
+      await world().renders.queue(RenderFixtures.asked('a'));
+      await world().renders.queue(RenderFixtures.asked('b'));
       await world().renders.claim(claimAt(0));
       await world().renders.claim(claimAt(0));
       await world().renders.claim(claimAt(3));
@@ -164,11 +165,13 @@ export class ArtifactRenderAttemptCases {
     });
     it('records a render finished without a renderer, and leaves it as it is when it exists', async () => {
       const recorded = await world().renders.recordRendered({
+        workspaceId: foundingWorkspaceId,
         ...RenderFixtures.target('a'),
         overflowPx: 0,
         thumbnailSha256: ArtifactFixtures.OTHER_SHA,
       });
       const again = await world().renders.recordRendered({
+        workspaceId: foundingWorkspaceId,
         ...RenderFixtures.target('a'),
         overflowPx: 40,
         thumbnailSha256: null,

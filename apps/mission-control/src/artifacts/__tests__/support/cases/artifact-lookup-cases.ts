@@ -5,6 +5,7 @@ import {
   type ArtifactWorld,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { envelope, version } = ArtifactFixtures;
 
@@ -64,12 +65,14 @@ export class ArtifactLookupCases {
       ).toBe(artifactPrincipals.first);
       expect(
         await artifacts.findForPrincipal({
+          workspaceId: foundingWorkspaceId,
           principalId: artifactPrincipals.first,
           artifactId: ArtifactFixtures.ARTIFACT_ID,
         }),
       ).not.toBeNull();
       expect(
         await artifacts.findForPrincipal({
+          workspaceId: foundingWorkspaceId,
           principalId: artifactPrincipals.second,
           artifactId: ArtifactFixtures.ARTIFACT_ID,
         }),
@@ -105,6 +108,7 @@ export class ArtifactLookupCases {
         [ArtifactFixtures.OTHER_ARTIFACT_ID, otherQuestionId],
       ] as const) {
         await artifacts.linkQuestion({
+          workspaceId: foundingWorkspaceId,
           principalId: artifactPrincipals.first,
           artifactIds: [artifactId],
           questionId: linked,

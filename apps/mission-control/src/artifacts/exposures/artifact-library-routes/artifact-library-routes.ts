@@ -81,6 +81,7 @@ export class ArtifactLibraryRoutes {
           before: cursor,
         });
         const counts = await this.comments.openCounts({
+          workspaceId,
           artifactIds: page.entries.map(({ history }) => history.artifact.id),
         });
 
@@ -121,6 +122,7 @@ export class ArtifactLibraryRoutes {
         }
 
         const counts = await this.comments.openCounts({
+          workspaceId,
           artifactIds: [artifactId],
         });
         const shown = ArtifactLibraryPresenter.detail({

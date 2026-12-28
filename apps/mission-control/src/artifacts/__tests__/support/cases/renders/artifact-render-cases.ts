@@ -5,6 +5,7 @@ import {
   type ArtifactWorld,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { RenderFixtures } from '#src/artifacts/__tests__/support/render-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { envelope, version } = ArtifactFixtures;
 
@@ -22,7 +23,7 @@ export class ArtifactRenderCases {
 
   private static group1(world: () => ArtifactWorld): void {
     it('queues a pending render', async () => {
-      const queued = await world().renders.queue(RenderFixtures.target('a'));
+      const queued = await world().renders.queue(RenderFixtures.asked('a'));
 
       expect(queued).toEqual({
         outcome: 'queued',
@@ -39,14 +40,14 @@ export class ArtifactRenderCases {
       });
     });
     it('leaves a render already queued as it is', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       await world().renders.complete({
         ...RenderFixtures.target('a'),
         overflowPx: 0,
         thumbnailSha256: null,
       });
 
-      const again = await world().renders.queue(RenderFixtures.target('a'));
+      const again = await world().renders.queue(RenderFixtures.asked('a'));
 
       expect(again).toMatchObject({
         outcome: 'exists',
@@ -56,6 +57,7 @@ export class ArtifactRenderCases {
     it('queues a render for a version that is not there as a typed result', async () => {
       expect(
         await world().renders.queue({
+          workspaceId: foundingWorkspaceId,
           ...RenderFixtures.target('a'),
           versionId: envelope(9),
         }),
@@ -65,8 +67,8 @@ export class ArtifactRenderCases {
 
   private static group2(world: () => ArtifactWorld): void {
     it('claims the oldest pending render and does not hand it out twice', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
-      await world().renders.queue(RenderFixtures.target('b'));
+      await world().renders.queue(RenderFixtures.asked('a'));
+      await world().renders.queue(RenderFixtures.asked('b'));
 
       const first = await world().renders.claim({
         claimedAt: RenderFixtures.NOON,
@@ -89,7 +91,7 @@ export class ArtifactRenderCases {
       expect(third).toBeNull();
     });
     it('hands a render out again once its claim is stale', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       await world().renders.claim({
         claimedAt: RenderFixtures.NOON,
         staleBefore: RenderFixtures.later(-10),
@@ -105,7 +107,7 @@ export class ArtifactRenderCases {
       expect(retaken?.variantKey).toBe('a');
     });
     it('does not claim a render that has ended', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       await world().renders.fail({
         ...RenderFixtures.target('a'),
         failure: 'No browser',
@@ -123,7 +125,7 @@ export class ArtifactRenderCases {
 
   private static group3(world: () => ArtifactWorld): void {
     it('completes a pending render with what was measured', async () => {
-      await world().renders.queue(RenderFixtures.target('a', 'wide'));
+      await world().renders.queue(RenderFixtures.asked('a', 'wide'));
 
       const ended = await world().renders.complete({
         ...RenderFixtures.target('a', 'wide'),
@@ -141,7 +143,7 @@ export class ArtifactRenderCases {
       });
     });
     it('fails a pending render with the reason', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
 
       const ended = await world().renders.fail({
         ...RenderFixtures.target('a'),
@@ -157,7 +159,7 @@ export class ArtifactRenderCases {
 
   private static group4(world: () => ArtifactWorld): void {
     it('leaves an ended render as it is', async () => {
-      await world().renders.queue(RenderFixtures.target('a'));
+      await world().renders.queue(RenderFixtures.asked('a'));
       await world().renders.fail({
         ...RenderFixtures.target('a'),
         failure: 'First',
@@ -198,9 +200,9 @@ export class ArtifactRenderCases {
       ).toEqual({ outcome: 'notFound' });
     });
     it("lists a version's renders by variant then width", async () => {
-      await world().renders.queue(RenderFixtures.target('b', 'wide'));
-      await world().renders.queue(RenderFixtures.target('a', 'wide'));
-      await world().renders.queue(RenderFixtures.target('a', 'compact'));
+      await world().renders.queue(RenderFixtures.asked('b', 'wide'));
+      await world().renders.queue(RenderFixtures.asked('a', 'wide'));
+      await world().renders.queue(RenderFixtures.asked('a', 'compact'));
 
       const listed = await world().renders.forVersion({
         versionId: envelope(1),

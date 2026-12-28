@@ -27,4 +27,10 @@ export const requestScopedTables = [
   'tracker_mapping_priority_value',
   'tracker_mapping_seen_value',
   'tracker_mapping_stage_value',
+  'artifact',
+  'artifact_version',
+  'artifact_comment',
+  'artifact_question',
+  'artifact_render',
+  'artifact_object',
 ] as const satisfies readonly (keyof typeof tableScopes)[];
