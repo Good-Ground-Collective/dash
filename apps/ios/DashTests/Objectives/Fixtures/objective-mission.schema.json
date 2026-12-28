@@ -1509,6 +1509,11 @@
               "required": ["kind", "id", "title"],
               "type": "object"
             },
+            "network": {
+              "description": "What the mission may reach: `local` for its bench and the local network as well as the internet.",
+              "enum": ["internet", "local"],
+              "type": "string"
+            },
             "pauseRequestedAt": {
               "anyOf": [
                 {
@@ -1595,6 +1600,7 @@
             "threadId",
             "taskId",
             "state",
+            "network",
             "agentId",
             "agentName",
             "agentHue",

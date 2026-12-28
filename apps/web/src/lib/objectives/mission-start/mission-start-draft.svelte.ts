@@ -97,10 +97,15 @@ export class MissionStartDraftSvelte {
     return this.confirmed && this.requiresHost;
   }
 
-  /** Whether the mission is cut off from the local network, which one the checks mark for the host is not. */
+  /**
+   * Whether the answered checks leave the mission cut off from the local network, which one they mark
+   * for the host is not. Unknown, and so `false`, until readiness is answered.
+   */
   get offersLocalNetwork(): boolean {
-    return !this.checks.some(
-      ({ id, status }) => id === 'host' && status !== 'pass',
+    const checks = this.answer?.checks;
+    return (
+      checks != null &&
+      !checks.some(({ id, status }) => id === 'host' && status !== 'pass')
     );
   }
 
