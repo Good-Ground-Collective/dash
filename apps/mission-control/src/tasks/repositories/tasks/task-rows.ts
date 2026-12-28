@@ -5,6 +5,7 @@ import {
   missionSettingsSchema,
   type TaskMission,
 } from '#src/tasks/contracts/task-mission.ts';
+import { storedTaskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
 import type { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 type TaskRow = typeof taskTable.$inferSelect;
@@ -66,6 +67,7 @@ export class TaskRows {
       slotWeight: row.slotWeight,
       mission: TaskRows.mission(row),
       claudeTokenPinId: row.claudeTokenPinId,
+      network: storedTaskNetworkSchema.parse(row.network),
     };
   }
 
@@ -91,6 +93,7 @@ export class TaskRows {
       missionScopeId: task.mission?.scopeId,
       missionSettings: task.mission?.settings,
       claudeTokenPinId: task.claudeTokenPinId,
+      network: task.network,
     };
   }
 

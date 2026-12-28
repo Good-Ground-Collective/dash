@@ -94,6 +94,7 @@ describe('objectiveMissionResponseSchema missionChat', () => {
       agentHue: 'neutral',
       claudeTokenLabel: null,
       spendUsd: 0,
+      network: 'internet',
       pausedAt: new Date('2026-12-05T10:00:00Z'),
     });
   });

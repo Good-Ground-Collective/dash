@@ -62,6 +62,7 @@ export class TaskAssignment {
         agentId: task.agentId ?? undefined,
         work: task.agentId === null ? 'personal' : 'agent',
         sandbox: task.mission?.settings.sandbox ?? 'container',
+        network: task.network,
         ...TaskAssignment.missionFields(task),
       },
     });

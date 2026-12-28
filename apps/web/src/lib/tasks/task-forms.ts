@@ -15,11 +15,23 @@ const kindChoiceSchema = z
   )
   .describe('Research, or a chat when the box offered one and it was picked.');
 
-/** The Research box and the Follow up box: a question, the bench to run it on, and whether it starts a chat. */
-export const taskQuestionFormSchema = z.object({
-  question: taskQuestionSchema,
-  benchId: benchChoiceSchema,
-  kind: kindChoiceSchema,
-});
+const networkChoiceSchema = z
+  .preprocess(
+    (value) => (value === 'local' ? value : undefined),
+    z.literal('local').optional(),
+  )
+  .describe('`local` when the Local network switch was on, else nothing.');
+
+/** The Research box and the Follow up box: a question, the bench to run it on, whether it starts a chat, and whether that chat may use the local network, which nothing but a chat carries. */
+export const taskQuestionFormSchema = z
+  .object({
+    question: taskQuestionSchema,
+    benchId: benchChoiceSchema,
+    kind: kindChoiceSchema,
+    network: networkChoiceSchema,
+  })
+  .transform(({ network, ...form }) =>
+    form.kind === 'chat' && network !== undefined ? { ...form, network } : form,
+  );
 
 export const taskIdFormSchema = z.object({ taskId: z.uuid() });

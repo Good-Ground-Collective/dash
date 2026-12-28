@@ -70,7 +70,8 @@ export class MissionControlTaskActions implements TaskActions {
     }
 
     try {
-      await this.client(event).followUp({ threadId, ...form.data });
+      const { question, benchId } = form.data;
+      await this.client(event).followUp({ threadId, question, benchId });
       return this.done({ form: 'followUp', taskId: null });
     } catch (error) {
       return this.refusal({

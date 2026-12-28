@@ -71,9 +71,12 @@ export class MissionStartDriver {
   async chat(
     state: 'none' | 'running' | 'ended',
     objectiveId?: string,
+    network?: 'local',
   ): Promise<void> {
-    const on = objectiveId === undefined ? '' : `&on=${objectiveId}`;
-    await this.post(`/objectives/__stub/mission-chat?state=${state}${on}`);
+    const query = new URLSearchParams({ state });
+    if (objectiveId !== undefined) query.set('on', objectiveId);
+    if (network !== undefined) query.set('network', network);
+    await this.post(`/objectives/__stub/mission-chat?${query.toString()}`);
   }
 
   /** Asks the stub's mission over `objectiveId` to stop and has the stop delivered. */
@@ -107,6 +110,10 @@ export class MissionStartDriver {
     return this.sheet().getByRole('switch', {
       name: 'Run on Mac, outside a container',
     });
+  }
+
+  localNetworkSwitch(): Locator {
+    return this.sheet().getByRole('switch', { name: 'Local network' });
   }
 
   /** Submits, and answers the `hostConfirmed` field the browser posted, `null` when it posted none. */

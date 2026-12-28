@@ -300,3 +300,75 @@ describe('MissionStartDraftSvelte.benchUnassigned', () => {
     expect(draft.benchUnassigned).toBe(false);
   });
 });
+
+describe('MissionStartDraftSvelte.localNetwork', () => {
+  it('starts off, and holds the choice', async () => {
+    const { draft } = await HostDrafts.answered('pass');
+
+    expect(draft.localNetwork).toBe(false);
+    draft.chooseLocalNetwork(true);
+
+    expect(draft.localNetwork).toBe(true);
+  });
+
+  it.each([
+    { status: 'pass', offered: true },
+    { status: 'warn', offered: false },
+    { status: 'fail', offered: false },
+  ] as const)(
+    'follows a $status host check, also while newer choices are checked',
+    async ({ status, offered }) => {
+      const { draft } = await HostDrafts.answered(status);
+      draft.chooseLocalNetwork(true);
+
+      expect(draft.offersLocalNetwork).toBe(offered);
+      expect(draft.localNetwork).toBe(offered);
+      draft.chooseTickets(2);
+      void draft.check();
+
+      expect(draft.checking).toBe(true);
+      expect(draft.offersLocalNetwork).toBe(offered);
+      expect(draft.localNetwork).toBe(offered);
+    },
+  );
+
+  it('is offered when the answer has no host check', async () => {
+    const starts = new HeldStarts();
+    const draft = Drafts.goodie(starts);
+    const asked = draft.check();
+
+    starts.answer(0, 'pass');
+    await asked;
+
+    expect(draft.offersLocalNetwork).toBe(true);
+  });
+});
+
+describe('MissionStartDraftSvelte.localNetwork without an answer', () => {
+  it('is off, and not offered, before readiness is first answered', () => {
+    const draft = Drafts.goodie(new HeldStarts());
+    draft.chooseLocalNetwork(true);
+
+    void draft.check();
+
+    expect(draft.offersLocalNetwork).toBe(false);
+    expect(draft.localNetwork).toBe(false);
+  });
+
+  it('is off, and not offered, after a failed check and while it is retried', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { draft, starts } = await HostDrafts.answered('pass');
+    draft.chooseLocalNetwork(true);
+    const asked = draft.check();
+
+    starts.questions[1]?.reject(new Error('down'));
+    await asked;
+
+    expect(draft.localNetwork).toBe(false);
+    void draft.check();
+
+    expect(draft.checking).toBe(true);
+    expect(draft.offersLocalNetwork).toBe(false);
+    expect(draft.localNetwork).toBe(false);
+  });
+});

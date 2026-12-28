@@ -9,6 +9,7 @@ import {
 import {
   knownTaskFailureCodes,
   knownTaskKinds,
+  knownTaskNetworkModes,
   knownTaskOutcomes,
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,
@@ -202,6 +203,11 @@ export const taskFields = {
     .optional()
     .describe(
       'Where the task runs. Open: `container` (its own container on the bench), `host` (the bench itself), or a newer value. Absent: `container`. A reader refuses a value it does not know and never treats it as `host`.',
+    ),
+  network: openStringSchema(knownTaskNetworkModes)
+    .optional()
+    .describe(
+      'What the task may reach. Open: `internet` (the internet, but neither the bench nor its local network), `local` (those as well), or a newer value. Absent: `internet`. A reader treats a value it does not know as `internet`, never as `local`.',
     ),
   mission: taskMissionSchema
     .optional()

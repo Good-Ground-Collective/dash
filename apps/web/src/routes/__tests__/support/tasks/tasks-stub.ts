@@ -244,6 +244,7 @@ export class TasksStub {
     question: string;
     benchId: string;
     benchName: string;
+    network?: 'local';
   }): StubTask {
     const now = this.tick();
     const task = StubTaskThreads.queued({ ...props, queuedAt: now });

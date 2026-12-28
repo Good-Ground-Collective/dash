@@ -83,6 +83,7 @@ export class TaskPresenter {
       costUsd: task.costUsd,
       numTurns: task.numTurns,
       missionObjectiveId: task.mission?.objectiveId ?? null,
+      network: task.network,
     };
   }
 

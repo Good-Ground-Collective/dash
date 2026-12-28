@@ -16,6 +16,7 @@ const startVisitPropsSchema = z.object({
   answer: z.custom<() => Response>((value) => value instanceof Function),
   tickets: z.string().default('3'),
   hostConfirmed: z.string().optional(),
+  network: z.string().optional(),
 });
 
 /** One submit of the Start mission form, recording what reached Mission Control. */
@@ -38,6 +39,9 @@ class StartVisit {
     form.set('ticketsInFlight', this.props.tickets);
     if (this.props.hostConfirmed !== undefined) {
       form.set('hostConfirmed', this.props.hostConfirmed);
+    }
+    if (this.props.network !== undefined) {
+      form.set('network', this.props.network);
     }
     return {
       params: { id: 'E_1' },
@@ -166,6 +170,28 @@ describe('MissionControlMissionStartAction on a run on the host', () => {
     expect(
       z.object({ hostConfirmed: z.boolean().optional() }).parse(visit.bodies[0])
         .hostConfirmed,
+    ).toBe(sent);
+  });
+
+  it.each([
+    ['local', 'local'],
+    ['internet', undefined],
+    ['Local', undefined],
+    ['on', undefined],
+    ['', undefined],
+  ])('sends the network field %j as %j', async (network, sent) => {
+    const visit = new StartVisit({
+      answer: () =>
+        Response.json({ threadId, taskId: threadId }, { status: 201 }),
+      network,
+    });
+
+    await expect(action.startMission(visit.event)).rejects.toMatchObject({
+      status: 303,
+    });
+    expect(
+      z.object({ network: z.string().optional() }).parse(visit.bodies[0])
+        .network,
     ).toBe(sent);
   });
 
