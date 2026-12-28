@@ -220,6 +220,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 	var tasks sync.WaitGroup
 	defer s.removals.Wait()
 	defer tasks.Wait()
+	tasks.Go(func() { s.keepSeeingClones(ctx) })
 
 	var state askState
 	for {

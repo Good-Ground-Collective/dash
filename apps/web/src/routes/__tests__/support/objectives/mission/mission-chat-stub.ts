@@ -30,7 +30,8 @@ export const objectivePaths =
  * The `missionChat` of one objective and the task controls over it.
  * `POST /objectives/__stub/mission-chat?state=` picks `none`, `queued`, `running`, `paused`,
  * `stopping`, `ended` or `failed`, on the passkeys epic unless `&on=` names another objective; with `&chat=stub` the block
- * points at `StubTaskChat`'s thread and task, so the chat can be read. `GET
+ * points at `StubTaskChat`'s thread and task, so the chat can be read, and with `&network=local` the
+ * chat may use the local network; without it the block says nothing of the network. `GET
  * /objectives/__stub/mission-controls` lists the controls received.
  */
 export class MissionChatStub {
@@ -38,12 +39,14 @@ export class MissionChatStub {
   private received: string[] = [];
   private objectiveId = epicId;
   private stubChat = false;
+  private localNetwork = false;
 
   reset(): void {
     this.scenario = 'none';
     this.received = [];
     this.objectiveId = epicId;
     this.stubChat = false;
+    this.localNetwork = false;
   }
 
   /** The stub's answer to a mission chat hook or a signed-in person's control, else `null`. */
@@ -57,6 +60,7 @@ export class MissionChatStub {
       this.received = [];
       this.objectiveId = searchParams.get('on') ?? epicId;
       this.stubChat = searchParams.get('chat') === 'stub';
+      this.localNetwork = searchParams.get('network') === 'local';
       return { status: 200, body: { scenario: this.scenario } };
     }
     if (pathname === '/objectives/__stub/mission-controls') {
@@ -77,7 +81,7 @@ export class MissionChatStub {
       return null;
     }
     const at = new Date().toISOString();
-    return {
+    const chat = {
       threadId: this.stubChat ? chatThreadId : missionChatThreadId,
       taskId: this.stubChat ? chatTaskId : missionChatTaskId,
       state: this.taskState(),
@@ -96,6 +100,7 @@ export class MissionChatStub {
       pauseRequestedAt: null,
       stopRequestedAt: this.scenario === 'stopping' ? at : null,
     };
+    return this.localNetwork ? { ...chat, network: 'local' } : chat;
   }
 
   private taskState(): 'queued' | 'running' | 'cancelled' | 'failed' {

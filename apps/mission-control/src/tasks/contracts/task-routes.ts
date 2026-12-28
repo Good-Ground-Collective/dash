@@ -6,6 +6,7 @@ import {
   taskBenchSettingsSchema,
 } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
+import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
 import {
   taskKindSchema,
   taskOriginSchema,
@@ -41,6 +42,11 @@ export const createTaskBodySchema = followUpTaskBodySchema.extend({
     .uuid()
     .optional()
     .describe('The agent profile to run the task as.'),
+  network: taskNetworkSchema
+    .optional()
+    .describe(
+      'What the task may reach: `local` opens its bench and the local network. When left out: `internet`, the internet alone.',
+    ),
   kind: taskKindSchema
     .default('research')
     .describe(
@@ -139,6 +145,9 @@ export const taskViewSchema = z.object({
     .string()
     .nullable()
     .describe('The objective the chat runs a mission on, or `null`.'),
+  network: taskNetworkSchema.describe(
+    'What the task may reach: `local` for its bench and the local network as well as the internet.',
+  ),
 });
 
 export type TaskView = z.infer<typeof taskViewSchema>;

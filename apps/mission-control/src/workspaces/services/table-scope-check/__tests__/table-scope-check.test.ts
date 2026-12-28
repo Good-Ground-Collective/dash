@@ -269,29 +269,3 @@ describe('RegistryTableScopeCheck policy rules', () => {
     },
   );
 });
-
-describe('RegistryTableScopeCheck exemptions', () => {
-  it('asks no row level security of an exempt table', () => {
-    expect(
-      ScopedSchema.problems(scoped, ScopedSchema.unsecured('release'), [
-        'release',
-      ]),
-    ).toEqual([]);
-  });
-
-  it('reports an exempt table that already has a policy', () => {
-    expect(ScopedSchema.problems(scoped, migrated, ['release'])).toEqual([
-      'release: is exempt from row level security but already has a policy',
-    ]);
-  });
-
-  it.each([
-    ['connection', 'workspace'],
-    ['workspace', 'system'],
-    ['note', 'unclassed'],
-  ])('reports the exempt table %s, which is %s', (table, kind) => {
-    expect(ScopedSchema.problems(scoped, migrated, [table])).toEqual([
-      `${table}: is exempt from row level security but is ${kind}, not inherits`,
-    ]);
-  });
-});

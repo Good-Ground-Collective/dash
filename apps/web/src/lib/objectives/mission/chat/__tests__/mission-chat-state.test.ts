@@ -10,6 +10,7 @@ class Chats {
       threadId: 'thread-1',
       taskId: 'task-1',
       state: 'running',
+      network: 'internet',
       agentId: 'agent-1',
       agentName: 'Atlas',
       agentHue: 'violet',

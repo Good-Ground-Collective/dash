@@ -11,6 +11,7 @@ import {
 import {
   knownTaskFailureCodes,
   knownTaskKinds,
+  knownTaskNetworkModes,
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,
   knownTaskSandboxModes,
@@ -301,5 +302,24 @@ describe('task.assigned sandbox', () => {
       taskAssigned.schema.parse(TaskMessages.assigned({ sandbox: 'vm' }))
         .payload.sandbox,
     ).toBe('vm');
+  });
+});
+
+describe('task.assigned network', () => {
+  it('parses a 1.5 message without the field, and leaves it absent', () => {
+    const message = { ...TaskMessages.assigned({}), schemaVersion: '1.5' };
+
+    expect(validateAssigned(message)).toBe(true);
+    expect(taskAssigned.schema.parse(message).payload).not.toHaveProperty(
+      'network',
+    );
+  });
+
+  it('knows the internet and local modes, and reads a newer one as it is', () => {
+    expect(knownTaskNetworkModes).toEqual(['internet', 'local']);
+    expect(
+      taskAssigned.schema.parse(TaskMessages.assigned({ network: 'lan' }))
+        .payload.network,
+    ).toBe('lan');
   });
 });

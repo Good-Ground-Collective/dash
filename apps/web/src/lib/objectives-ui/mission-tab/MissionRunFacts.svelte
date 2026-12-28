@@ -1,6 +1,7 @@
 <script lang="ts">
   import { AgentUsageWording } from '#lib/agents/agent-usage-wording.ts';
   import type { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
+  import { LocalNetworkWording } from '#lib/tasks/local-network-wording.ts';
   import CharacterAvatar from '#lib/theme-ui/CharacterAvatar.svelte';
 
   /** Who runs the mission, on which bench, what it has cost and whose reviews it trusts. */
@@ -27,6 +28,12 @@
     <dt>Bench</dt>
     <dd>{facts.bench?.name ?? '—'}</dd>
   </div>
+  {#if facts.localNetwork}
+    <div class="fact" data-part="mission-fact-network">
+      <dt>{LocalNetworkWording.FACT}</dt>
+      <dd>{LocalNetworkWording.LABEL}</dd>
+    </div>
+  {/if}
   <div class="fact" data-part="mission-fact-spend">
     <dt>Spend</dt>
     <dd>

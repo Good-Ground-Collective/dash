@@ -13,6 +13,7 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { benchCommandStatuses } from '#src/benches/definitions/bench-command-statuses/bench-command-statuses.ts';
+import { ServiceProfileRowPolicies } from '#src/auth/repositories/service-principals/service-profile-row-policies.ts';
 
 /**
  * Each harness update a person asked a bench for, kept after it ends so the bench's page shows how the last one went. It is deleted with the bench's account, and the account of the person who asked can't be deleted while it exists.
@@ -56,5 +57,9 @@ export const benchCommandTable = pgTable(
       'bench_command_status_check',
       sql`${table.status} in ('pending', 'running', 'succeeded', 'failed', 'deferred')`,
     ),
+    ServiceProfileRowPolicies.serviceProfileRowPolicy(
+      'bench_command_workspace',
+      table.serviceProfileId,
+    ),
   ],
-);
+).enableRLS();

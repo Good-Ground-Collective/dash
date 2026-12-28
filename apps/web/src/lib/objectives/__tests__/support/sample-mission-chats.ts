@@ -7,6 +7,7 @@ export class SampleMissionChats {
       threadId: 'd0000000-0000-4000-8000-000000000001',
       taskId: 'd0000000-0000-4000-8000-000000000002',
       state,
+      network: 'internet' as const,
       agentId: null,
       agentName: null,
       agentHue: 'neutral' as const,

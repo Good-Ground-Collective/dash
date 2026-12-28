@@ -222,3 +222,59 @@ describe('POST /objectives/:id/mission/start sent a sandbox', () => {
     },
   );
 });
+
+describe('POST /objectives/:id/mission/start sent a network', () => {
+  let missions: MissionStartHarness;
+
+  beforeEach(async () => {
+    missions = await MissionStartHarness.start();
+  });
+
+  afterEach(async () => {
+    await missions.harness.stop();
+  });
+
+  async function startedNetwork(sent: SentSettings) {
+    const answer = await missions.begin(sent);
+    const { taskId } = startedMissionSchema.parse(answer.body);
+    return (await missions.harness.storedTask(taskId))?.network;
+  }
+
+  it('stores internet when none is sent', async () => {
+    await expect(startedNetwork({})).resolves.toBe('internet');
+  });
+
+  it('stores local when asked, and shows it on the objective', async () => {
+    await expect(startedNetwork({ network: 'local' })).resolves.toBe('local');
+
+    const shown = await missions.harness.request({
+      method: 'GET',
+      url: `/objectives/${taskObjectives.githubEpic}/mission`,
+    });
+    expect(shown.body).toMatchObject({ missionChat: { network: 'local' } });
+  });
+
+  it('stores internet for a host mission, which is not cut off', async () => {
+    await missions.reportDesk('darwin');
+    missions.markHost();
+
+    await expect(
+      startedNetwork({ network: 'local', hostConfirmed: true }),
+    ).resolves.toBe('internet');
+  });
+
+  it('refuses a service principal asking for local, and queues nothing', async () => {
+    const cookie = await missions.harness.accounts.forgeSession({
+      userId: missions.deskId,
+    });
+
+    const answer = await missions.begin(
+      { network: 'local' },
+      taskObjectives.githubEpic,
+      cookie,
+    );
+
+    expect(answer.statusCode).toBe(401);
+    await expect(missions.threadCount()).resolves.toBe(0);
+  });
+});

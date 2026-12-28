@@ -59,6 +59,8 @@ export interface TaskClient {
     objectiveId?: string | undefined;
     /** `research` when left out. A chat needs a bench whose daemon reports chat. */
     kind?: 'research' | 'chat' | undefined;
+    /** `local` lets a chat onto the local network. */
+    network?: 'local' | undefined;
   }): Promise<CreatedTask>;
   followUp(props: {
     threadId: string;
@@ -152,6 +154,7 @@ export class HttpTasks implements TaskClient {
     benchId?: string | undefined;
     objectiveId?: string | undefined;
     kind?: 'research' | 'chat' | undefined;
+    network?: 'local' | undefined;
   }): Promise<CreatedTask> {
     return this.send({
       path: 'api/tasks',

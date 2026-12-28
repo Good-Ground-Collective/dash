@@ -6,7 +6,7 @@ import { taskFields as fields } from '#src/messages/task/task-fields.js';
 /** Dash hands a bench the task it claimed, with the thread's earlier turns and its limits. */
 export const taskAssigned = new MessageDefinition({
   kind: 'task.assigned',
-  version: '1.5',
+  version: '1.6',
   payload: z.object({
     taskId: fields.taskId,
     claimId: fields.claimId,
@@ -25,6 +25,7 @@ export const taskAssigned = new MessageDefinition({
     agentId: fields.agentId,
     work: fields.work,
     sandbox: fields.sandbox,
+    network: fields.network,
     mission: fields.mission,
     slots: fields.slots,
   }),

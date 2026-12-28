@@ -57,6 +57,7 @@ export class InMemoryTaskInsertions implements TaskInsertionRepository {
       slotWeight: task.slotWeight ?? 1,
       mission: task.mission ?? null,
       claudeTokenPinId: task.claudeTokenPinId ?? null,
+      network: task.network ?? 'internet',
       id: randomUUID(),
       ...TaskLeases.unclaimed(),
     };

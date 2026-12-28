@@ -20,6 +20,7 @@ import type {
 import { artifactAudiences } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import { artifactVersionStatuses } from '#src/artifacts/definitions/artifact-version-statuses/artifact-version-statuses.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
+import { ArtifactRowPolicies } from '#src/artifacts/repositories/artifacts/artifact-row-policies.ts';
 
 /**
  * Each version of an artifact, as the `agent.artifact` message that reported it described it, including its `title`, `kind` and `links`, which are null when it named none, and its `audience`, which is `record` unless the message said `owner`. It is deleted with its artifact.
@@ -77,5 +78,9 @@ export const artifactVersionTable = pgTable(
       'artifact_version_status_check',
       sql`${table.status} in ('pending', 'accepted', 'rejected')`,
     ),
+    ArtifactRowPolicies.artifactRowPolicy(
+      'artifact_version_workspace',
+      table.artifactId,
+    ),
   ],
-);
+).enableRLS();

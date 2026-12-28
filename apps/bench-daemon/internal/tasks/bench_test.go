@@ -328,6 +328,8 @@ func (failingWorkspaces) Shelve(context.Context, string) error { return nil }
 
 func (failingWorkspaces) ReleaseAll(context.Context, time.Time) error { return nil }
 
+func (failingWorkspaces) SeeClones(context.Context) error { return nil }
+
 type syncBuffer struct {
 	mu      sync.Mutex
 	content bytes.Buffer

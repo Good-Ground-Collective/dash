@@ -12,6 +12,7 @@ import {
 import type { ArtifactWidth } from '#src/artifacts/contracts/artifact-records.ts';
 import { artifactRenderStatuses } from '#src/artifacts/definitions/artifact-render-statuses/artifact-render-statuses.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 
 /**
  * Each rendering of one variant of a version at one width, queued so a renderer can check how it lays out and make its thumbnail. It is deleted with its version.
@@ -54,5 +55,10 @@ export const artifactRenderTable = pgTable(
       'artifact_render_status_check',
       sql`${table.status} in ('pending', 'ok', 'failed')`,
     ),
+    RowPolicies.nestedRowPolicy('artifact_render_workspace', {
+      through: table.versionId,
+      parent: artifactVersionTable,
+      parentKey: artifactVersionTable.id,
+    }),
   ],
-);
+).enableRLS();

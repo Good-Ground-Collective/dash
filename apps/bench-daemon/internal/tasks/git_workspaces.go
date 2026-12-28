@@ -79,11 +79,11 @@ func (c *cloneLocks) lock(clone string) func() {
 // removed, work in it that exists nowhere else is saved on a branch of the
 // clone, which a later folder for the chat gets it back from.
 type GitWorkspaces struct {
-	// Root holds one folder per task, and the ledger.
+	// Root holds one folder per task, the ledger and the clones remembered.
 	Root string
 
 	// Records is the folder of mission records the hooks write, which says where
-	// the bench has clones.
+	// the bench has clones. Those seen there are remembered in Root.
 	Records string
 
 	// Git runs git without a shell.
@@ -296,15 +296,12 @@ func (g *GitWorkspaces) abandon(ctx context.Context, taskID string, held bool, f
 	return errors.Join(failure, g.forget(taskID))
 }
 
-// findClone answers the clone of repository that owns the worktree list, from
-// the mission records: the first whose working directory belongs to a
-// repository with an origin remote for the one asked for. A record's own
+// findClone answers the clone of repository that owns the worktree list: the
+// first from the mission records whose working directory belongs to a
+// repository with an origin remote for the one asked for, and else the most
+// recently seen of the remembered clones that still does. A record's own
 // repository is not consulted, because a mission is filed under its tracker's
 // repository, which may differ from the clone it builds in.
-// A mission's working directory is often a linked worktree, which goes when the
-// mission does, so the clone is the repository that worktree was added to: the
-// parent of the shared git directory, or that directory itself for a bare
-// repository.
 func (g *GitWorkspaces) findClone(ctx context.Context, repository string) (string, error) {
 	tried := map[string]bool{}
 	for _, record := range missions.ReadRecords(g.Records) {
@@ -313,21 +310,12 @@ func (g *GitWorkspaces) findClone(ctx context.Context, repository string) (strin
 		}
 		tried[record.Cwd] = true
 
-		common, err := g.git(ctx, record.Cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
-		if err != nil {
-			continue
-		}
-		clone := filepath.Clean(common)
-		if filepath.Base(clone) == ".git" {
-			clone = filepath.Dir(clone)
-		}
-		remote, err := g.git(ctx, clone, "remote", "get-url", remoteName)
-		if err != nil {
-			continue
-		}
-		if slug, ok := GitHubRepository(remote); ok && strings.EqualFold(slug, repository) {
+		if clone, slug, ok := g.cloneAt(ctx, record.Cwd); ok && strings.EqualFold(slug, repository) {
 			return clone, nil
 		}
+	}
+	if clone, ok := g.rememberedClone(ctx, repository); ok {
+		return clone, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err

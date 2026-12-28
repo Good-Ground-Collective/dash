@@ -11,6 +11,7 @@ import {
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { samplingIntervalLimits } from '#src/benches/definitions/bench-config-defaults/bench-config-defaults.ts';
 import { benchOperatingSystems } from '#src/benches/definitions/bench-operating-system/bench-operating-system.ts';
+import { ServiceProfileRowPolicies } from '#src/auth/repositories/service-principals/service-profile-row-policies.ts';
 
 /**
  * What one bench changes from Dash's defaults, so a change to the defaults reaches every bench that hasn't overridden them. One row per bench account, made the first time its daemon asks for its config or a person edits it, and deleted with the account.
@@ -44,5 +45,9 @@ export const benchConfigTable = pgTable(
       'bench_config_sampling_interval_check',
       sql`${table.samplingIntervalSeconds} is null or ${table.samplingIntervalSeconds} between ${sql.raw(String(samplingIntervalLimits.min))} and ${sql.raw(String(samplingIntervalLimits.max))}`,
     ),
+    ServiceProfileRowPolicies.serviceProfileRowPolicy(
+      'bench_config_workspace',
+      table.principalId,
+    ),
   ],
-);
+).enableRLS();

@@ -100,6 +100,7 @@ describe('StoredMissionChats', () => {
     await expect(chats.forObjective(asked)).resolves.toEqual({
       ...started,
       state: 'queued',
+      network: 'internet',
       agentId,
       agentName: 'Robin',
       benchId: taskIds.deskBench,

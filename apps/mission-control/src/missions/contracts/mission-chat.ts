@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { characterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
+import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
 import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
 
 const chatSettingsSchema = missionSettingsSchema.omit({ sandbox: true });
@@ -13,6 +14,9 @@ export const missionChatSchema = chatSettingsSchema.extend({
     .uuid()
     .describe('The task, which the pause, resume and stop routes take.'),
   state: taskStateSchema,
+  network: taskNetworkSchema.describe(
+    'What the mission may reach: `local` for its bench and the local network as well as the internet.',
+  ),
   agentId: z
     .uuid()
     .nullable()

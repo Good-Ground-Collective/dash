@@ -169,3 +169,40 @@ describe('TaskAssignment sandbox', () => {
     expect(chatted.payload.sandbox).toBe('container');
   });
 });
+
+describe('TaskAssignment network', () => {
+  it('keeps local when a resumable chat is queued and claimed again', async () => {
+    services.capableBenches.allowChat(bench);
+    const chat = await TaskQueueing.queue(services.world, {
+      kind: 'chat',
+      network: 'local',
+    });
+    const claim = { benchId: bench, taskId: chat.id };
+    const first = await services.benchQueue.claim(claim);
+    await services.benchQueue.update({
+      ...claim,
+      claimId: first.payload.claimId,
+      state: 'resumable',
+      sessionId: 'session-1',
+    });
+    await services.said(chat.id, 'Carry on.');
+
+    const again = await services.benchQueue.claim(claim);
+
+    expect([first.payload.network, again.payload.network]).toEqual([
+      'local',
+      'local',
+    ]);
+  });
+
+  it('says internet for a task nobody asked anything of', async () => {
+    const task = await services.asked();
+
+    const message = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: task.id,
+    });
+
+    expect(message.payload.network).toBe('internet');
+  });
+});

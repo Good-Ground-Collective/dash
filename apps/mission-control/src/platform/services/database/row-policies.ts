@@ -40,4 +40,24 @@ export class RowPolicies {
       using: sql`EXISTS (SELECT 1 FROM ${parent} p WHERE p.${sql.identifier(parentKey.name)} = ${through} AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)`,
     });
   }
+
+  /**
+   * The policy of a table whose parent has no `workspace_id` of its own and inherits its workspace
+   * in turn: a row passes when its `through` column names a parent row that the parent's own
+   * policy lets the role see. It holds only while the parent keeps row-level security.
+   */
+  static nestedRowPolicy(
+    name: string,
+    {
+      through,
+      parent,
+      parentKey,
+    }: { through: AnyPgColumn; parent: PgTable; parentKey: AnyPgColumn },
+  ) {
+    return pgPolicy(name, {
+      as: 'permissive',
+      for: 'all',
+      using: sql`EXISTS (SELECT 1 FROM ${parent} p WHERE p.${sql.identifier(parentKey.name)} = ${through})`,
+    });
+  }
 }

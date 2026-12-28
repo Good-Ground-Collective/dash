@@ -2,6 +2,7 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
   import { untrack } from 'svelte';
+  import LocalNetworkRow from '#lib/tasks-ui/LocalNetworkRow.svelte';
   import TaskBenchSelect from '#lib/tasks-ui/TaskBenchSelect.svelte';
   import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
   import { TaskBenchOptions } from '#lib/tasks/task-bench-options.ts';
@@ -35,6 +36,7 @@
     untrack(() => TaskBenchOptions.preset({ choices: benches, preferred })),
   );
   let kind = $state<'research' | 'chat'>('research');
+  let localNetwork = $state(false);
   const chatOffered = $derived(
     offersChat && TaskBenchOptions.supportsChat({ choices: benches, picked }),
   );
@@ -62,6 +64,13 @@
         Chat
       </label>
     </fieldset>
+  {/if}
+  {#if chatting}
+    <LocalNetworkRow
+      id={`${id}-local-network`}
+      on={localNetwork}
+      onchange={(on) => (localNetwork = on)}
+    />
   {/if}
   {#if message !== null}
     <p class="auth-error" role="alert">{message}</p>

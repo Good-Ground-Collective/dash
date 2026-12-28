@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { missionChatSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { SampleMissionChats } from '#lib/objectives/__tests__/support/sample-mission-chats.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
+import { MissionChatFacts } from '#lib/objectives/mission/chat/mission-chat-facts.ts';
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 
 describe('MissionChatFacts on an ObjectiveMission', () => {
@@ -61,5 +62,22 @@ describe('MissionChatFacts on an ObjectiveMission', () => {
       reviewers: [],
       pausedAt: null,
     });
+  });
+});
+
+describe('MissionChatFacts.localNetwork', () => {
+  it.each([
+    { sent: { network: 'local' }, local: true },
+    { sent: { network: 'internet' }, local: false },
+    { sent: { network: 'lan' }, local: false },
+    { sent: {}, local: false },
+  ])('is $local for a chat sent $sent', ({ sent, local }) => {
+    const { network: _, ...chat } = SampleMissionChats.in('running');
+
+    const facts = new MissionChatFacts({
+      chat: missionChatSchema.parse({ ...chat, ...sent }),
+    });
+
+    expect(facts.localNetwork).toBe(local);
   });
 });

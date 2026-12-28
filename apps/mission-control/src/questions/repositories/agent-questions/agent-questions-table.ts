@@ -18,6 +18,7 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { agentQuestionAnsweredIns } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import { agentQuestionStatuses } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import { ServiceProfileRowPolicies } from '#src/auth/repositories/service-principals/service-profile-row-policies.ts';
 
 /**
  * Each question an agent asked a person, kept with its answer so Dash can show a card, accept an answer only for a question still open, and hand the answer back to the agent's forwarder once. It is deleted with the agent's account.
@@ -70,5 +71,9 @@ export const agentQuestionTable = pgTable(
       'agent_question_answered_in_check',
       sql`${table.answeredIn} in ('dash', 'terminal')`,
     ),
+    ServiceProfileRowPolicies.serviceProfileRowPolicy(
+      'agent_question_workspace',
+      table.reportedBy,
+    ),
   ],
-);
+).enableRLS();

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
+import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
 
 export const missionStartParamsSchema = z.object({
   id: z.string().min(1).max(200),
@@ -28,6 +29,11 @@ export const missionStartBodySchema = askedSettingsSchema.extend({
     .optional()
     .describe(
       'The person confirms the mission may run on the Mac itself. Needed when the objective or work under it is marked for the host; it never makes a mission run there.',
+    ),
+  network: taskNetworkSchema
+    .optional()
+    .describe(
+      'What the mission may reach: `local` opens its bench and the local network. When left out: `internet`, the internet alone. A mission on the host is not cut off and is stored as `internet`.',
     ),
 });
 

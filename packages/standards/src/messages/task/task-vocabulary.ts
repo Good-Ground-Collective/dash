@@ -7,6 +7,9 @@ export const knownTaskWorkTypes = ['agent', 'personal'] as const;
 /** Where a task runs: in its own container, or on the bench itself. The wire accepts any other value, and a reader refuses one it does not know, never reading it as `host`. */
 export const knownTaskSandboxModes = ['container', 'host'] as const;
 
+/** What a task may reach: the internet alone, or the bench and its local network as well. The wire accepts any other value, and a reader treats one it does not know as `internet`, never as `local`. */
+export const knownTaskNetworkModes = ['internet', 'local'] as const;
+
 /** The states a running task reports. The wire accepts any other state, so a newer bench never breaks an older reader. */
 export const knownTaskStates = [
   'starting',
@@ -71,7 +74,7 @@ export const taskSummaryMax = 500;
 /** The longest failure message, in characters. */
 export const taskFailureMessageMax = 2000;
 
-/** The longest open string for a kind, work type, sandbox mode, state, failure code, rate-limit status or rate-limit type, in characters. */
+/** The longest open string for a kind, work type, sandbox mode, network mode, state, failure code, rate-limit status or rate-limit type, in characters. */
 export const taskOpenStringMax = 64;
 
 /** The most tickets a mission has in flight at once. */
