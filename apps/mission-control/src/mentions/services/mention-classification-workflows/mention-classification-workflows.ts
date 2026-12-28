@@ -15,7 +15,7 @@ const mentionClassificationWorkflowsPropsSchema = z.object({
 
 type MentionWorkflow = (
   mentionId: string,
-  workspaceId: string,
+  workspaceId?: string,
 ) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
@@ -25,6 +25,8 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
  * check stays honest. A mention is judged in one step that only reads and calls the model, and
  * stored in the next, so a replay never calls the model twice. A call that fails leaves the
  * mention shown and is tried again by a later run, after a wait that doubles, a few times.
+ * A run whose input has no workspace id does nothing: deploy recovery can rewind one queued
+ * with only a mention id, and the schedule queues that mention again with its workspace.
  */
 export class MentionClassificationWorkflows implements WorkflowModule {
   private readonly classification: MentionClassification;
@@ -59,7 +61,10 @@ export class MentionClassificationWorkflows implements WorkflowModule {
 
   registerWorkflows(): void {
     const mention = DBOS.registerWorkflow(
-      async (mentionId: string, workspaceId: string) => {
+      async (mentionId: string, workspaceId?: string) => {
+        if (workspaceId === undefined) {
+          return;
+        }
         const now = new Date(await DBOS.now());
         const judged = await DBOS.runStep(
           () => this.classification.judge({ mentionId, workspaceId, now }),

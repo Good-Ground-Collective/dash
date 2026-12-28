@@ -14,7 +14,14 @@ export interface PendingMention {
 
 /** Which mentions are still to judge, and when each is due to be tried again. */
 export class DueMentionQuery {
-  /** The mentions still to judge, at most `limit`: those never judged or edited since being judged first, then the ones tried longest ago. A mention that failed waits twice as long after each failure, starting at 10 minutes, and is given up on after `maxFailedAttempts`. One shown unjudged for want of a key or budget waits 30 minutes. With `retryUnjudged` off, every mention that already has a verdict is left alone, except one edited since it was judged. A mention of someone who is not in its workspace waits until they are. */
+  /**
+   * The mentions still to judge, at most `limit`: those never judged or edited since being judged
+   * first, then the ones tried longest ago. A mention that failed waits twice as long after each
+   * failure, starting at 10 minutes, and is given up on after `maxFailedAttempts`. One shown
+   * unjudged for want of a key or budget waits 30 minutes. With `retryUnjudged` off, every mention
+   * that already has a verdict is left alone, except one edited since it was judged. A mention of
+   * someone who is not in its workspace waits until they are.
+   */
   static async due(props: {
     database: Database;
     limit: number;
