@@ -1,16 +1,18 @@
 import { inArray } from 'drizzle-orm';
 
 import {
-  githubAssignmentTable,
   githubCheckRollupTable,
   githubCheckTable,
+  githubWorkflowRunTable,
+} from '#src/github-feed/repositories/github-records/github-check-records-table.ts';
+import {
+  githubAssignmentTable,
   githubIssueTable,
   githubPullRequestTable,
   githubReleaseTable,
   githubRepoTable,
   githubReviewBotReviewTable,
   githubReviewRequestTable,
-  githubWorkflowRunTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 

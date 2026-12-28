@@ -2,8 +2,8 @@ import { and, eq } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type { CheckJobTarget } from '#src/github-feed/contracts/check-job-target.ts';
+import { githubCheckTable } from '#src/github-feed/repositories/github-records/github-check-records-table.ts';
 import {
-  githubCheckTable,
   githubPullRequestTable,
   githubRepoTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';

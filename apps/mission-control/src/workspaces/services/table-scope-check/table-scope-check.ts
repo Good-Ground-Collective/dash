@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { DatabaseSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
+import { policyScopeRule } from '#src/workspaces/services/table-scope-check/policy-scope-rule.ts';
 import { rowSecurityExemptions } from '#src/workspaces/services/table-scope-check/row-security-exemptions.ts';
 import {
   type TableScope,
@@ -112,9 +113,10 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
 
   private unmetRowSecurityRules(
     table: string,
-    { kind }: TableScope,
+    scope: TableScope,
     schema: DatabaseSchema,
   ): string[] {
+    const { kind } = scope;
     const security = schema.rowSecurity.find((fact) => fact.table === table);
     const forced = security?.forced
       ? [`${table}: row level security must not be forced`]
@@ -140,42 +142,9 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
       policies.length > 0
         ? []
         : [`${table}: needs a row level security policy`];
-    const unscoped =
-      kind === 'workspace' ? this.unscopedPolicies(table, policies) : [];
+    const unscoped = policyScopeRule.problems(table, scope, policies);
 
     return [...forced, ...disabled, ...unprotected, ...unscoped];
-  }
-
-  /**
-   * Permissive policies add up, so one that ignores the workspace opens the table however strict
-   * the others are: every policy of a workspace table has to name it.
-   */
-  private unscopedPolicies(
-    table: string,
-    policies: DatabaseSchema['policies'],
-  ): string[] {
-    return policies
-      .filter(({ using, withCheck }) => {
-        const expressions = [using, withCheck].filter(
-          (expression) => expression !== null,
-        );
-        return (
-          expressions.length === 0 ||
-          !expressions.every((expression) => this.namesWorkspace(expression))
-        );
-      })
-      .map(
-        ({ name }) =>
-          `${table}: its policy ${name} must reference workspace_id and app.workspace_id`,
-      );
-  }
-
-  /** Whether the expression compares `workspace_id` with the `app.workspace_id` setting. */
-  private namesWorkspace(expression: string): boolean {
-    return (
-      /(?<!app\.)\bworkspace_id\b/.test(expression) &&
-      expression.includes('app.workspace_id')
-    );
   }
 
   private staleExemption(table: string, schema: DatabaseSchema): string[] {

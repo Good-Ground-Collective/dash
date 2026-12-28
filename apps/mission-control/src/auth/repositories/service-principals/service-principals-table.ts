@@ -6,6 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -42,6 +43,10 @@ export const serviceProfileTable = pgTable(
       .references(() => workspaceTable.id, { onDelete: 'restrict' }),
   },
   (table) => [
+    unique('service_profile_principal_id_workspace_id_unique').on(
+      table.principalId,
+      table.workspaceId,
+    ),
     index('service_profile_owner_user_id_idx').on(table.ownerUserId),
     uniqueIndex('service_profile_workspace_bench_id_idx').on(
       table.workspaceId,

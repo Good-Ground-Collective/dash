@@ -9,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -155,6 +156,7 @@ export const taskTable = pgTable(
       columns: [table.threadId, table.workspaceId],
       foreignColumns: [researchThreadTable.id, researchThreadTable.workspaceId],
     }).onDelete('cascade'),
+    unique('task_id_workspace_id_unique').on(table.id, table.workspaceId),
     index('task_workspace_queued_idx').on(table.workspaceId, table.queuedAt),
     index('task_claim_idx').on(
       table.serviceProfileId,

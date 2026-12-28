@@ -8,6 +8,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { ConnectionRowPolicies } from '#src/connections/repositories/connections/connection-row-policies.ts';
 
 /**
  * A GitHub Project followed on one of a workspace's connections: Dash reads it as an
@@ -29,5 +30,11 @@ export const connectionGithubProjectFollowTable = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.projectId] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.projectId] }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'connection_github_project_follow_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();

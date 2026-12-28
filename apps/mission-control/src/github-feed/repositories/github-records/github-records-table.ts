@@ -1,7 +1,5 @@
 import {
-  bigint,
   boolean,
-  index,
   integer,
   jsonb,
   pgTable,
@@ -16,22 +14,32 @@ import {
   type ActivityIssueReference,
 } from '@dash/integrations-core';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { ConnectionRowPolicies } from '#src/connections/repositories/connections/connection-row-policies.ts';
 
 /** How the latest reads of a GitHub connection went, and whose work they read. */
-export const githubSyncTable = pgTable('github_sync', {
-  connectionId: uuid('connection_id')
-    .primaryKey()
-    .references(() => connectionTable.id, { onDelete: 'cascade' }),
-  viewerLogin: text('viewer_login'),
-  lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
-  lastAttemptedAt: timestamp('last_attempted_at', {
-    withTimezone: true,
-  }).notNull(),
-  lastError: text('last_error'),
-  truncated: boolean('truncated'),
-  defaultBranchNotice: text('default_branch_notice'),
-  rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
-});
+export const githubSyncTable = pgTable(
+  'github_sync',
+  {
+    connectionId: uuid('connection_id')
+      .primaryKey()
+      .references(() => connectionTable.id, { onDelete: 'cascade' }),
+    viewerLogin: text('viewer_login'),
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    lastAttemptedAt: timestamp('last_attempted_at', {
+      withTimezone: true,
+    }).notNull(),
+    lastError: text('last_error'),
+    truncated: boolean('truncated'),
+    defaultBranchNotice: text('default_branch_notice'),
+    rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
+  },
+  (table) => [
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_sync_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();
 
 export const githubRepoTable = pgTable(
   'github_repo',
@@ -54,8 +62,14 @@ export const githubRepoTable = pgTable(
     archived: boolean('archived').notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.nodeId] }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_repo_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();
 
 export const githubPullRequestTable = pgTable(
   'github_pull_request',
@@ -97,8 +111,14 @@ export const githubPullRequestTable = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.nodeId] }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_pull_request_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();
 
 export const githubReleaseTable = pgTable(
   'github_release',
@@ -118,8 +138,14 @@ export const githubReleaseTable = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.nodeId] }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_release_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();
 
 export const githubReviewRequestTable = pgTable(
   'github_review_request',
@@ -142,28 +168,12 @@ export const githubReviewRequestTable = pgTable(
         table.reviewer,
       ],
     }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_review_request_workspace',
+      table.connectionId,
+    ),
   ],
-);
-
-/** The checks and statuses on a pull request's head commit. */
-export const githubCheckRollupTable = pgTable(
-  'github_check_rollup',
-  {
-    connectionId: uuid('connection_id')
-      .notNull()
-      .references(() => connectionTable.id, { onDelete: 'cascade' }),
-    pullRequestNodeId: text('pull_request_node_id').notNull(),
-    headSha: text('head_sha').notNull(),
-    state: text('state', { enum: ['pending', 'success', 'failure'] }).notNull(),
-    successCount: integer('success_count').notNull(),
-    failureCount: integer('failure_count').notNull(),
-    pendingCount: integer('pending_count').notNull(),
-    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.connectionId, table.pullRequestNodeId] }),
-  ],
-);
+).enableRLS();
 
 /** The latest review of a pull request by each Bot account that reviewed it, with the commit it was left on. A connection's list of review bots picks which of them count. The feed shows one as current only while that commit is the head. */
 export const githubReviewBotReviewTable = pgTable(
@@ -189,70 +199,12 @@ export const githubReviewBotReviewTable = pgTable(
         table.reviewerLogin,
       ],
     }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_review_bot_review_workspace',
+      table.connectionId,
+    ),
   ],
-);
-
-/**
- * One check of a head commit, by name: every check on a repository's default branch head,
- * and the failing ones on the head of a pull request of the viewer's. `failing_since`
- * is when the check started failing, and survives reads that find it still failing.
- * `job_id` and `workflow_run_id` name the Actions job and run behind a check run, and are null for anything else.
- */
-export const githubCheckTable = pgTable(
-  'github_check',
-  {
-    connectionId: uuid('connection_id')
-      .notNull()
-      .references(() => connectionTable.id, { onDelete: 'cascade' }),
-    subjectNodeId: text('subject_node_id').notNull(),
-    subjectKind: text('subject_kind', {
-      enum: ['default_branch', 'pull_request'],
-    }).notNull(),
-    name: text('name').notNull(),
-    headSha: text('head_sha').notNull(),
-    kind: text('kind', { enum: ['check_run', 'status'] }).notNull(),
-    app: text('app'),
-    state: text('state', {
-      enum: ['success', 'failure', 'pending', 'neutral', 'skipped'],
-    }).notNull(),
-    url: text('url'),
-    workflowRunId: bigint('workflow_run_id', { mode: 'number' }),
-    jobId: bigint('job_id', { mode: 'number' }),
-    description: text('description'),
-    failingSince: timestamp('failing_since', { withTimezone: true }),
-    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
-  },
-  (table) => [
-    primaryKey({
-      columns: [table.connectionId, table.subjectNodeId, table.name],
-    }),
-    index('github_check_job_id_idx').on(table.jobId),
-  ],
-);
-
-export const githubWorkflowRunTable = pgTable(
-  'github_workflow_run',
-  {
-    connectionId: uuid('connection_id')
-      .notNull()
-      .references(() => connectionTable.id, { onDelete: 'cascade' }),
-    nodeId: text('node_id').notNull(),
-    repositoryNodeId: text('repository_node_id').notNull(),
-    pullRequestNodeId: text('pull_request_node_id'),
-    workflowName: text('workflow_name').notNull(),
-    runNumber: integer('run_number').notNull(),
-    branch: text('branch').notNull(),
-    headSha: text('head_sha').notNull(),
-    event: text('event').notNull(),
-    conclusion: text('conclusion', {
-      enum: ['failure', 'timed_out', 'startup_failure'],
-    }).notNull(),
-    url: text('url').notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
-    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
-);
+).enableRLS();
 
 export const githubIssueTable = pgTable(
   'github_issue',
@@ -270,8 +222,14 @@ export const githubIssueTable = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.nodeId] }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_issue_workspace',
+      table.connectionId,
+    ),
+  ],
+).enableRLS();
 
 /** Who a pull request or issue is waiting on. The feed finds a person's review requests and assigned issues here. */
 export const githubAssignmentTable = pgTable(
@@ -297,5 +255,9 @@ export const githubAssignmentTable = pgTable(
         table.role,
       ],
     }),
+    ConnectionRowPolicies.connectionRowPolicy(
+      'github_assignment_workspace',
+      table.connectionId,
+    ),
   ],
-);
+).enableRLS();
