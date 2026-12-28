@@ -16,23 +16,30 @@ const systemDatabaseSyntax = [
   },
 ];
 
-/** The only files outside tests that may use `database.system`. */
+/**
+ * The only files outside tests that may use `database.system`.
+ *
+ * - `migrate.ts`: migrations create and alter the tables, which only their owner may do.
+ * - `cli.ts`: the break-glass command restores a person's access from outside any workspace.
+ * - `auth-store.ts`: Better Auth reads users, sessions and API keys before a workspace is known.
+ * - `service-principal-repository.ts`: an API key names its service principal before its
+ *   workspace is known.
+ * - `device-token-repository.ts`: a device token is looked up to find who is calling, before a
+ *   workspace is known.
+ * - `viewer-time-zone-reader.ts`: a person's time zone belongs to the person, not to any one
+ *   workspace.
+ * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
+ * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
+ *   workspace.
+ */
 export const systemDatabaseCallers = [
-  /** Migrations create and alter the tables, which only their owner may do. */
   'src/migrate.ts',
-  /** The break-glass command restores a person's access from outside any workspace. */
   'src/cli.ts',
-  /** Better Auth reads users, sessions and API keys before a workspace is known. */
   'src/auth/repositories/auth-store/auth-store.ts',
-  /** An API key names its service principal before its workspace is known. */
   'src/auth/repositories/service-principals/service-principal-repository.ts',
-  /** A device token is looked up to find who is calling, before a workspace is known. */
   'src/auth/repositories/device-tokens/device-token-repository.ts',
-  /** A person's time zone belongs to the person, not to any one workspace. */
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
-  /** Membership checks decide which workspace a caller may name. */
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
-  /** An invite is opened by someone who is not yet in its workspace. */
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
 ];
 
