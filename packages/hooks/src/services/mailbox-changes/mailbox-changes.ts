@@ -32,6 +32,45 @@ export class MailboxChanges {
     this.watcher?.close();
   }
 
+  private static readonly POLL_INTERVAL_MS = 1_000;
+
+  /**
+   * Calls `look` at once, then on each change under `directory` and at least every
+   * `POLL_INTERVAL_MS`, since a watch can miss events, until it finds something. `undefined` once
+   * `timeoutMs` has passed or `signal` is aborted.
+   */
+  static async lookUntil<Found>(props: {
+    directory: string;
+    look: () => Promise<Found | undefined>;
+    timeoutMs: number;
+    signal: AbortSignal | undefined;
+  }): Promise<Found | undefined> {
+    const deadline = Date.now() + props.timeoutMs;
+    const changes = new MailboxChanges(props.directory);
+
+    try {
+      for (;;) {
+        const found = await props.look();
+
+        if (found !== undefined) {
+          return found;
+        }
+
+        const remaining = deadline - Date.now();
+
+        if (remaining <= 0 || props.signal?.aborted === true) {
+          return undefined;
+        }
+        await changes.next({
+          withinMs: Math.min(MailboxChanges.POLL_INTERVAL_MS, remaining),
+          signal: props.signal,
+        });
+      }
+    } finally {
+      changes.close();
+    }
+  }
+
   private static open(
     root: string,
     onChange: () => void,

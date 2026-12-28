@@ -35,6 +35,10 @@ const scratchStatePropsSchema = z.object({
     .string()
     .optional()
     .describe('The folder the plugin runs from, passed to HooksConfig.'),
+  taskId: z
+    .string()
+    .optional()
+    .describe('The task the session serves, passed to HooksConfig.'),
 });
 
 /** A throwaway state directory with helpers to run hooks against it and read back the outbox. */
@@ -43,13 +47,14 @@ export class ScratchState {
   readonly config: HooksConfig;
 
   constructor(props: z.input<typeof scratchStatePropsSchema> = {}) {
-    const { pluginRoot } = scratchStatePropsSchema.parse(props);
+    const { pluginRoot, taskId } = scratchStatePropsSchema.parse(props);
     this.directory = mkdtempSync(path.join(tmpdir(), 'dash-hooks-'));
     this.config = new HooksConfig({
       stateDirectory: this.directory,
       mailboxRoot: path.join(this.directory, 'mailbox'),
       machine: 'test-machine',
       pluginRoot,
+      taskId,
     });
   }
 

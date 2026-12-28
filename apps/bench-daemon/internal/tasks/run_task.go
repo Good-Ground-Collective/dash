@@ -226,6 +226,8 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
 	}
+	requests := run.serveServiceRequests(ctx, own.AgenticStateDir, prepared.stack)
+	defer requests.Close()
 	env := s.runnerEnvironment(own, run.assigned.TaskID, identity, mission)
 	runner, err := startChild(ctx, prepared.node, prepared.script, dir, env, run.secrets)
 	if err != nil {
@@ -251,6 +253,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	})
 	run.noteOutput(limit, nil)
 	run.supervise(ctx, runner, renewal, limit)
+	requests.Stop()
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}

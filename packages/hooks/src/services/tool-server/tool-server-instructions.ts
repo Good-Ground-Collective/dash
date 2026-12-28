@@ -19,6 +19,9 @@ Keep a note for the mission: a decision, a problem, an observation or a handoff,
 recall
 Read the notes kept for the mission, from the copy the bench daemon holds on this machine; it does not call Dash. kind limits the answer to one kind of note. It returns found with when the copy was fetched, or unavailable with no-bench, no-mission or not-fetched-yet. Not fetched yet is not the same as no notes.
 
+add_service
+Start a service your task needs, such as postgres or redis, and say why. It works only inside a task's container and refuses anywhere else. It returns started with the host and port, refused with a reason, or queued: call again later.
+
 Heartbeats
 Dash follows what you do through hooks. Heartbeats, progress and mission status need nothing from you, so never call a tool to report them.
 

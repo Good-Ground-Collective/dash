@@ -1203,6 +1203,63 @@ however the task ends, and keeps the images it built. If the daemon is killed,
 or the engine doesn't answer, any of these can be left behind, and a
 restart does not remove them yet.
 
+### Services added during a run
+
+A run's agent can ask for one more service with the `add_service` tool. The
+request is a file in the `services/` folder of its session's mailbox, which is
+never forwarded to Mission Control, and the daemon writes its reply beside it.
+No run is in a container yet, so for now every request is refused.
+
+A task can add the services of its stack file, `default` and `optional` as they
+were when the stack was built, and those of Dash's catalog. The stack file's
+service counts over a catalog one of the same name. The added service runs like
+a default one: on the task's network under its name, capped, labelled and
+recorded in the ledger. The reply comes once it is healthy, with the name as its
+host. It is removed with the task, and also when a chat pauses, so a resumed
+chat asks again.
+
+| Service    | Image                | Port | Login                            |
+| ---------- | -------------------- | ---- | -------------------------------- |
+| `postgres` | `postgres:18-alpine` | 5432 | user `postgres`, password `dash` |
+| `redis`    | `redis:8-alpine`     | 6379 | none                             |
+
+The password is not a secret, since only the task's own network reaches the
+service. Each catalog image is pinned in `internal/sandbox/catalog.go` by the
+digest of its multi-platform index. To update one, run
+`docker buildx imagetools inspect postgres:18-alpine` (or `redis:8-alpine`), put
+the `Digest` at the top of the output in that file, and run the tests against a
+real engine.
+
+A refusal says why:
+
+- `not-boxed`: the run has no container of its own. A chat that uses the
+  bench-wide mailbox, started by an earlier version of the daemon, is one.
+- `unknown-service`: neither the stack file nor the catalog names it.
+- `already-running`: it runs. The reply says at which host and port. A service
+  whose container has stopped is started again instead.
+- `start-failed`: its image could not be pulled, it did not become healthy, or
+  the bench could not start it. What it created is removed.
+- `invalid-request`: the daemon could not read the request.
+- `too-many`: a limit below was reached.
+
+Whatever writes the `services/` folders is not trusted, and the daemon can reach
+the engine, so what one run can make it do is bounded:
+
+| Limit                                      | Value  | Why                                        |
+| ------------------------------------------ | ------ | ------------------------------------------ |
+| Added services running or starting at once | 5      | each may use the whole cap of a container  |
+| Starts tried in a run                      | 20     | each pulls an image and creates containers |
+| Requests waiting on a start in progress    | 100    | they are held in the daemon's memory       |
+| Requests taken in one look, each second    | 20     | the rest wait for the next look            |
+| Session folders looked at in one look      | 64     | the next look goes on after them           |
+| Size of a request file                     | 16 KiB | a request is a few hundred bytes           |
+
+No link is followed to a `services/` folder, only a regular file is opened, and
+a reply holds nothing of the request, the engine or the bench beyond the name,
+host and port of a known service. The reason an agent gives is never logged.
+Requests and replies left by an earlier run of a task are discarded before its
+runner starts.
+
 ## Updating harnesses
 
 Dash can ask the daemon to update an agent harness, such as Claude Code, from
