@@ -38,6 +38,19 @@ const systemDatabaseSyntax = [
  * - `objective-sync-state-reader.ts`: the end of a read looks up which workspace to tell.
  * - `objectives-settings-repository.ts`: a person's objectives filter belongs to the person, not
  *   to any one workspace.
+ * - `connection-repository.ts`: webhooks and the suspension recheck find a connection by its
+ *   installation, before its workspace is known.
+ * - `linked-account-repository.ts`: a linked account belongs to a person, not to any one
+ *   workspace.
+ * - `webhook-delivery-repository.ts`: the deployment receives, dispatches and prunes deliveries
+ *   before any workspace is known.
+ * - `jira-site-webhook-repository.ts`: a Jira delivery names only its hook, which is how its
+ *   workspace is found.
+ * - `rate-limit-pause-repository.ts`: the sync runs that keep a pause name only the connection.
+ * - `jira-follow-repository.ts`: the objective read of a site names only its connection.
+ * - `projects-token-repository.ts`: opening a token for a tracker read names only the connection.
+ * - `jira-site-repository.ts`: opening a site's token names only its connection.
+ * - `github-guest-repository.ts`: pull request reads and reviews name only the guest connection.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -52,6 +65,15 @@ export const systemDatabaseCallers = [
   'src/objectives/repositories/objective-orphans/objective-orphan-repository.ts',
   'src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts',
   'src/objectives/repositories/objectives-settings/objectives-settings-repository.ts',
+  'src/connections/repositories/connections/connection-repository.ts',
+  'src/connections/repositories/linked-accounts/linked-account-repository.ts',
+  'src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts',
+  'src/connections/repositories/jira-site-webhooks/jira-site-webhook-repository.ts',
+  'src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts',
+  'src/connections/repositories/jira-follows/jira-follow-repository.ts',
+  'src/connections/repositories/projects-tokens/projects-token-repository.ts',
+  'src/connections/repositories/jira-sites/jira-site-repository.ts',
+  'src/connections/repositories/github-guests/github-guest-repository.ts',
 ];
 
 /**
@@ -75,6 +97,7 @@ const briefingWorkspaceTests = [
 
 /** Cover what one workspace can see, hear or change of another across every route and live event, so they are named for that behaviour and not after one source file. */
 const workspaceIsolationTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
   'src/workspaces/__tests__/workspace-isolation.integration.test.ts',
   'src/workspaces/__tests__/workspace-live-isolation.integration.test.ts',
   'src/workspaces/__tests__/workspace-scenario-isolation.integration.test.ts',
@@ -104,22 +127,8 @@ const sameWorkspaceLinkTests = [
   'src/workspaces/__tests__/same-workspace-links.integration.test.ts',
 ];
 
-/**
- * Covers the row-level security of every request-scoped table, which spans several modules, so
- * it is named for the list of those tables and not for a sibling source file.
- */
-const requestScopedTableTests = [
-  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
-];
-
 export default [
   ...config,
-  {
-    files: requestScopedTableTests,
-    rules: {
-      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
-    },
-  },
   {
     files: ['src/**/*.ts'],
     rules: {
@@ -198,7 +207,6 @@ export default [
       'src/tasks/__tests__/colleague-token-privacy.test.ts',
       'src/tasks/__tests__/task-network.test.ts',
       'src/tasks/__tests__/task-queue-personal-bench.integration.test.ts',
-      'src/tasks/__tests__/task-row-security.integration.test.ts',
     ],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],

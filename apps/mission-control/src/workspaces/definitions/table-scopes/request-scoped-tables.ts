@@ -1,10 +1,18 @@
 import type { tableScopes } from '#src/workspaces/definitions/table-scopes/table-scopes.ts';
 
-/**
- * The scoped tables whose request work runs in `database.inWorkspace`, so row-level security
- * holds them to the workspace. A module's tables join when its repositories switch over.
- */
+/** The tables whose repositories run requests under row-level security. */
 export const requestScopedTables = [
+  'task',
+  'connection',
+  'install_request',
+  'connection_github_guest_credential',
+  'connection_jira_credential',
+  'connection_github_project_follow',
+  'connection_jira_follow',
+  'connection_projects_token',
+  'connection_rate_limit_pause',
+  'connection_repository',
+  'jira_site_webhook',
   'objective_activity',
   'objective_detail',
   'objective_epic',
@@ -20,5 +28,3 @@ export const requestScopedTables = [
   'tracker_mapping_seen_value',
   'tracker_mapping_stage_value',
 ] as const satisfies readonly (keyof typeof tableScopes)[];
-
-export type RequestScopedTable = (typeof requestScopedTables)[number];

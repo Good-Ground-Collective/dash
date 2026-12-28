@@ -158,6 +158,7 @@ describe.skipIf(databaseUrl === null)('a registered Jira site webhook', () => {
       event: 'jira:issue_updated',
     });
     await Stored.webhooks().setRegistration({
+      workspaceId: foundingWorkspaceId,
       hookId,
       jiraWebhookId: 'synthetic-webhook',
       registeredBy: connectionId,

@@ -3,7 +3,11 @@ import { z } from 'zod';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 
 const provider = 'jira';
 
@@ -75,105 +79,10 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
     sealedToken: string;
     lastFour: string;
   }): Promise<StoredJiraSite | null> {
-    const connectionId = await this.insertUnlessDuplicate(props);
-    return connectionId === null ? null : this.find({ connectionId });
-  }
-
-  async list(props: { workspaceId: string }): Promise<StoredJiraSite[]> {
-    const rows = await this.rows()
-      .where(
-        and(
-          eq(connectionTable.provider, provider),
-          eq(connectionTable.workspaceId, props.workspaceId),
-        ),
-      )
-      .orderBy(
-        asc(connectionJiraCredentialTable.site),
-        asc(connectionJiraCredentialTable.email),
-        asc(connectionJiraCredentialTable.createdAt),
-        asc(connectionJiraCredentialTable.connectionId),
-      );
-    return rows.map((row) => JiraSiteRows.stored(row));
-  }
-
-  async find(props: { connectionId: string }): Promise<StoredJiraSite | null> {
-    const [row] = await this.rows().where(
-      and(
-        eq(connectionTable.provider, provider),
-        eq(connectionTable.id, props.connectionId),
-      ),
-    );
-    return row === undefined ? null : JiraSiteRows.stored(row);
-  }
-
-  async remove(props: {
-    connectionId: string;
-    workspaceId: string;
-  }): Promise<boolean> {
-    const removed = await this.database.orm
-      .delete(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.id, props.connectionId),
-          eq(connectionTable.provider, provider),
-          eq(connectionTable.workspaceId, props.workspaceId),
-        ),
-      )
-      .returning({ id: connectionTable.id });
-    return removed.length > 0;
-  }
-
-  private async insertUnlessDuplicate(props: {
-    connectionId: string;
-    connectedBy: string;
-    workspaceId: string;
-    site: string;
-    email: string;
-    accountId: string;
-    accountName: string;
-    sealedToken: string;
-    lastFour: string;
-  }): Promise<string | null> {
     try {
-      return await this.database.orm.transaction(async (transaction) => {
-        const [existing] = await transaction
-          .select({
-            connectionId: connectionJiraCredentialTable.connectionId,
-          })
-          .from(connectionJiraCredentialTable)
-          .where(
-            and(
-              eq(connectionJiraCredentialTable.workspaceId, props.workspaceId),
-              eq(connectionJiraCredentialTable.connectedBy, props.connectedBy),
-              eq(connectionJiraCredentialTable.site, props.site),
-              eq(connectionJiraCredentialTable.email, props.email),
-            ),
-          );
-        if (existing !== undefined) {
-          return null;
-        }
-
-        await transaction.insert(connectionTable).values({
-          id: props.connectionId,
-          workspaceId: props.workspaceId,
-          provider,
-          kind: 'guest',
-          accountExternalId: props.accountId,
-          accountLogin: props.accountName,
-          accountKind: 'user',
-          accountUrl: `https://${props.site}`,
-          connectedBy: props.connectedBy,
-        });
-        await transaction.insert(connectionJiraCredentialTable).values({
-          connectionId: props.connectionId,
-          workspaceId: props.workspaceId,
-          connectedBy: props.connectedBy,
-          site: props.site,
-          email: props.email,
-          sealedToken: props.sealedToken,
-          lastFour: props.lastFour,
-        });
-        return props.connectionId;
+      return await this.database.inWorkspace(props.workspaceId, async (tx) => {
+        const inserted = await this.insertUnlessHeld(tx, props);
+        return inserted ? this.findOn(tx, props.connectionId) : null;
       });
     } catch (cause) {
       if (duplicateSiteViolationSchema.safeParse(cause).success) {
@@ -183,8 +92,118 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
     }
   }
 
-  private rows() {
-    return this.database.orm
+  async list(props: { workspaceId: string }): Promise<StoredJiraSite[]> {
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.rows(tx)
+        .where(
+          and(
+            eq(connectionTable.provider, provider),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
+        )
+        .orderBy(
+          asc(connectionJiraCredentialTable.site),
+          asc(connectionJiraCredentialTable.email),
+          asc(connectionJiraCredentialTable.createdAt),
+          asc(connectionJiraCredentialTable.connectionId),
+        ),
+    );
+    return rows.map((row) => JiraSiteRows.stored(row));
+  }
+
+  async find(props: { connectionId: string }): Promise<StoredJiraSite | null> {
+    return this.findOn(this.database.system, props.connectionId);
+  }
+
+  async remove(props: {
+    connectionId: string;
+    workspaceId: string;
+  }): Promise<boolean> {
+    const removed = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .delete(connectionTable)
+        .where(
+          and(
+            eq(connectionTable.id, props.connectionId),
+            eq(connectionTable.provider, provider),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
+        )
+        .returning({ id: connectionTable.id }),
+    );
+    return removed.length > 0;
+  }
+
+  /** False, writing nothing, when the person already holds the site with that email. */
+  private async insertUnlessHeld(
+    transaction: Transaction,
+    props: {
+      connectionId: string;
+      connectedBy: string;
+      workspaceId: string;
+      site: string;
+      email: string;
+      accountId: string;
+      accountName: string;
+      sealedToken: string;
+      lastFour: string;
+    },
+  ): Promise<boolean> {
+    const [existing] = await transaction
+      .select({
+        connectionId: connectionJiraCredentialTable.connectionId,
+      })
+      .from(connectionJiraCredentialTable)
+      .where(
+        and(
+          eq(connectionJiraCredentialTable.workspaceId, props.workspaceId),
+          eq(connectionJiraCredentialTable.connectedBy, props.connectedBy),
+          eq(connectionJiraCredentialTable.site, props.site),
+          eq(connectionJiraCredentialTable.email, props.email),
+        ),
+      );
+    if (existing !== undefined) {
+      return false;
+    }
+
+    await transaction.insert(connectionTable).values({
+      id: props.connectionId,
+      workspaceId: props.workspaceId,
+      provider,
+      kind: 'guest',
+      accountExternalId: props.accountId,
+      accountLogin: props.accountName,
+      accountKind: 'user',
+      accountUrl: `https://${props.site}`,
+      connectedBy: props.connectedBy,
+    });
+    await transaction.insert(connectionJiraCredentialTable).values({
+      connectionId: props.connectionId,
+      workspaceId: props.workspaceId,
+      connectedBy: props.connectedBy,
+      site: props.site,
+      email: props.email,
+      sealedToken: props.sealedToken,
+      lastFour: props.lastFour,
+    });
+    return true;
+  }
+
+  private async findOn(
+    executor: DatabaseExecutor,
+    connectionId: string,
+  ): Promise<StoredJiraSite | null> {
+    const [row] = await this.rows(executor).where(
+      and(
+        eq(connectionTable.provider, provider),
+        eq(connectionTable.id, connectionId),
+      ),
+    );
+    return row === undefined ? null : JiraSiteRows.stored(row);
+  }
+
+  private rows(executor: DatabaseExecutor) {
+    return executor
       .select({
         connectionId: connectionTable.id,
         connectedBy: connectionJiraCredentialTable.connectedBy,

@@ -111,7 +111,7 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
     connectionId: string;
   }): Promise<GithubProjectFollowList> {
     await this.owned(props);
-    return this.followed(props.connectionId);
+    return this.followed(props);
   }
 
   async follow(props: {
@@ -120,9 +120,7 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
     project: FollowableProject;
   }): Promise<GithubProjectFollowList> {
     await this.owned(props);
-    const known = await this.follows.idsOf({
-      connectionId: props.connectionId,
-    });
+    const known = await this.follows.idsOf(props);
     if (
       known.length >= maxFollowedProjects &&
       !known.includes(props.project.id)
@@ -130,11 +128,8 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
       throw new GithubProjectFollowLimitError({ limit: maxFollowedProjects });
     }
 
-    await this.follows.follow({
-      connectionId: props.connectionId,
-      project: props.project,
-    });
-    return this.followed(props.connectionId);
+    await this.follows.follow(props);
+    return this.followed(props);
   }
 
   async unfollow(props: {
@@ -143,17 +138,15 @@ export class OwnedGithubProjectFollows implements GithubProjectFollows {
     projectId: string;
   }): Promise<GithubProjectFollowList> {
     await this.owned(props);
-    await this.follows.unfollow({
-      connectionId: props.connectionId,
-      projectId: props.projectId,
-    });
-    return this.followed(props.connectionId);
+    await this.follows.unfollow(props);
+    return this.followed(props);
   }
 
-  private async followed(
-    connectionId: string,
-  ): Promise<GithubProjectFollowList> {
-    return { follows: await this.follows.list({ connectionId }) };
+  private async followed(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<GithubProjectFollowList> {
+    return { follows: await this.follows.list(props) };
   }
 
   private async owned(props: {
