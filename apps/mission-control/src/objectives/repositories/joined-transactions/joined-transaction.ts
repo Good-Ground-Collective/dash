@@ -12,7 +12,9 @@ interface Joining<T> {
 
 /**
  * The transaction a repository method that a caller may already hold one for runs in: the
- * caller's, or else one of its own that sees only the workspace's rows.
+ * caller's, or else one of its own that sees only the workspace's rows. A transaction passed in
+ * must already come from `inWorkspace` for the same `workspaceId`, because it is not checked
+ * against it.
  */
 export class JoinedTransaction {
   static run<T>(props: Joining<T>): Promise<T> {

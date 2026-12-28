@@ -8,7 +8,10 @@ import type {
 
 /** What a change to a mapping needs beside the mapping's own rows. */
 export interface TrackerMappingChangeRepository {
-  /** Runs `work` in one transaction of the workspace, so a change and its restaging land together or not at all. */
+  /**
+   * Runs `work` in one transaction of the workspace, so a change and its restaging land together
+   * or not at all.
+   */
   atomically<T>(
     workspaceId: string,
     work: (transaction: Transaction) => Promise<T>,

@@ -8,7 +8,10 @@ import { ScopedOwners } from '#src/workspaces/__tests__/support/request-scoped-r
 import type { ScopedTableRows } from '#src/workspaces/__tests__/support/request-scoped-rows/scoped-table-rows.ts';
 import type { RequestScopedTable } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
 
-/** The rows of the tracker mappings and their values. The mappings themselves are seeded parents. */
+/**
+ * The rows of the tracker mappings and their values. The mappings themselves are seeded
+ * parents.
+ */
 export const trackerMappingScopedRows = {
   tracker_mapping: {
     table: trackerMappingTable,

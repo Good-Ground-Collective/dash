@@ -248,7 +248,10 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     return row === undefined ? null : ObjectiveDetailRows.record(row.detail);
   }
 
-  /** The workspace's readable connections that have been read, and what `read` finds for them, together. */
+  /**
+   * The workspace's readable connections that have been read, and what `read` finds for them,
+   * together.
+   */
   private async readWithin<T>(
     workspaceId: string,
     read: (executor: DatabaseExecutor, ids: string[]) => Promise<T>,
