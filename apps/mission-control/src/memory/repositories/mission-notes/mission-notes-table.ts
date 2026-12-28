@@ -20,6 +20,7 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { MissionNoteFields } from '#src/memory/contracts/mission-note.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -96,5 +97,6 @@ export const missionNoteTable = pgTable(
         sql`, `,
       )})`,
     ),
+    RowPolicies.workspaceRowPolicy('mission_note_workspace'),
   ],
-);
+).enableRLS();

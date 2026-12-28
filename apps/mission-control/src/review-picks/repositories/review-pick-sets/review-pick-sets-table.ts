@@ -11,6 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import type { ReviewPick } from '#src/review-picks/contracts/review-pick-set.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
@@ -49,5 +50,6 @@ export const reviewPickSetTable = pgTable(
       sql`${table.status} in ('picked', 'empty', 'failed')`,
     ),
     check('review_pick_set_dropped_check', sql`${table.dropped} >= 0`),
+    RowPolicies.workspaceRowPolicy('review_pick_set_workspace'),
   ],
-);
+).enableRLS();

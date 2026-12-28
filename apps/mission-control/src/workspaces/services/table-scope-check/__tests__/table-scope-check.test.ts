@@ -1,72 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { SharedKeySchema } from '#src/workspaces/__tests__/support/shared-key-schema.ts';
-import type { DatabaseSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
-import { RegistryTableScopeCheck } from '#src/workspaces/services/table-scope-check/table-scope-check.ts';
-import type { TableScope } from '#src/workspaces/definitions/table-scopes/table-scope.ts';
+import { ScopedSchema } from '#src/workspaces/__tests__/support/scope-check/scoped-schema.ts';
+import { SharedKeyCases } from '#src/workspaces/__tests__/support/scope-check/shared-key-cases.ts';
 
-const scoped = {
-  workspace: { kind: 'system' },
-  connection: { kind: 'workspace' },
-  repository: {
-    kind: 'inherits',
-    through: 'connection_id',
-    parent: 'connection',
-  },
-  release: {
-    kind: 'inherits',
-    through: 'repository_id',
-    parent: 'repository',
-  },
-} satisfies Record<string, TableScope>;
-
-const migrated: DatabaseSchema = {
-  tables: ['workspace', 'connection', 'repository', 'release'],
-  columns: [
-    { table: 'connection', column: 'workspace_id', notNull: true },
-    { table: 'repository', column: 'connection_id', notNull: true },
-    { table: 'release', column: 'repository_id', notNull: true },
-  ],
-  primaryKeys: [],
-  foreignKeys: [
-    {
-      table: 'connection',
-      columns: ['workspace_id'],
-      parent: 'workspace',
-      referencedColumns: ['id'],
-    },
-    {
-      table: 'repository',
-      columns: ['connection_id'],
-      parent: 'connection',
-      referencedColumns: ['id'],
-    },
-    {
-      table: 'release',
-      columns: ['repository_id'],
-      parent: 'repository',
-      referencedColumns: ['id'],
-    },
-  ],
-};
-
-class ScopeCheckRun {
-  static problems(
-    scopes: Record<string, TableScope>,
-    schema: DatabaseSchema = migrated,
-  ): string[] {
-    return new RegistryTableScopeCheck({ scopes }).problems(schema);
-  }
-}
+const { MIGRATED: migrated, SCOPES: scoped } = ScopedSchema;
 
 describe('RegistryTableScopeCheck', () => {
   it('accepts a workspace table and the tables that inherit from it', () => {
-    expect(ScopeCheckRun.problems(scoped)).toEqual([]);
+    expect(ScopedSchema.problems(scoped)).toEqual([]);
   });
 
   it('reports a table the registry is missing', () => {
     expect(
-      ScopeCheckRun.problems(scoped, {
+      ScopedSchema.problems(scoped, {
         ...migrated,
         tables: [...migrated.tables, 'note'],
       }),
@@ -75,13 +21,16 @@ describe('RegistryTableScopeCheck', () => {
 
   it('reports a registry entry that has no table', () => {
     expect(
-      ScopeCheckRun.problems({ ...scoped, note: { kind: 'personal' } }),
+      ScopedSchema.problems({
+        ...scoped,
+        note: { kind: 'personal' },
+      }),
     ).toEqual(['note: the registry entry has no table in the database']);
   });
 
   it('asks no columns of personal and system tables', () => {
     expect(
-      ScopeCheckRun.problems(
+      ScopedSchema.problems(
         {
           passkey: { kind: 'personal' },
           briefing: { kind: 'system' },
@@ -91,6 +40,8 @@ describe('RegistryTableScopeCheck', () => {
           columns: [],
           primaryKeys: [],
           foreignKeys: [],
+          rowSecurity: [],
+          policies: [],
         },
       ),
     ).toEqual([]);
@@ -114,7 +65,12 @@ describe('RegistryTableScopeCheck scoping rules', () => {
       { foreignKeys: migrated.foreignKeys.slice(1) },
     ],
   ])('reports a workspace table that %s', (_, change) => {
-    expect(ScopeCheckRun.problems(scoped, { ...migrated, ...change })).toEqual([
+    expect(
+      ScopedSchema.problems(scoped, {
+        ...migrated,
+        ...change,
+      }),
+    ).toEqual([
       'connection: needs a NOT NULL workspace_id with an FK to workspace',
     ]);
   });
@@ -133,7 +89,7 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
     );
 
     expect(
-      ScopeCheckRun.problems(scoped, {
+      ScopedSchema.problems(scoped, {
         ...migrated,
         columns: [...others, ...column],
       }),
@@ -143,7 +99,7 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
   it('reports a parent the registry is missing', () => {
     const { connection: _, ...withoutConnection } = scoped;
 
-    expect(ScopeCheckRun.problems(withoutConnection)).toEqual([
+    expect(ScopedSchema.problems(withoutConnection)).toEqual([
       'connection: the table has no entry in the registry',
       'repository: its parent connection is unclassed, not workspace or inherits',
     ]);
@@ -156,7 +112,7 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
     'reports an inherited scope whose FK is on %s',
     (_, { through, parent }) => {
       expect(
-        ScopeCheckRun.problems({
+        ScopedSchema.problems({
           ...scoped,
           repository: { kind: 'inherits', through, parent },
         }),
@@ -167,7 +123,12 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
   it.each([{ kind: 'personal' }, { kind: 'system' }] as const)(
     'reports a $kind parent',
     (connection) => {
-      expect(ScopeCheckRun.problems({ ...scoped, connection })).toEqual([
+      expect(
+        ScopedSchema.problems(
+          { ...scoped, connection },
+          ScopedSchema.unsecured('connection'),
+        ),
+      ).toEqual([
         `repository: its parent connection is ${connection.kind}, not workspace or inherits`,
       ]);
     },
@@ -177,7 +138,7 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
 describe('RegistryTableScopeCheck parent chains', () => {
   it('reports parents that only lead back to each other', () => {
     expect(
-      ScopeCheckRun.problems(
+      ScopedSchema.problems(
         {
           ...scoped,
           repository: {
@@ -215,51 +176,125 @@ describe('RegistryTableScopeCheck parent chains', () => {
 });
 
 describe('RegistryTableScopeCheck shared-key parents', () => {
-  it('accepts a column that points at the key the parent’s primary key points at', () => {
-    expect(SharedKeySchema.problems(SharedKeySchema.with())).toEqual([]);
-  });
+  SharedKeyCases.define();
+});
 
+describe('RegistryTableScopeCheck row-level security', () => {
+  it.each(['connection', 'repository'])(
+    'reports %s without row level security enabled',
+    (table) => {
+      const rowSecurity = migrated.rowSecurity.map((fact) =>
+        fact.table === table ? { ...fact, enabled: false } : fact,
+      );
+
+      expect(
+        ScopedSchema.problems(scoped, {
+          ...migrated,
+          rowSecurity,
+        }),
+      ).toEqual([`${table}: needs row level security enabled`]);
+    },
+  );
+
+  it.each(['connection', 'repository'])(
+    'reports %s without a policy',
+    (table) => {
+      const policies = migrated.policies.filter(
+        (policy) => policy.table !== table,
+      );
+
+      expect(ScopedSchema.problems(scoped, { ...migrated, policies })).toEqual([
+        `${table}: needs a row level security policy`,
+      ]);
+    },
+  );
+
+  it.each(['connection', 'release', 'workspace'])(
+    'reports %s when it is FORCEd',
+    (table) => {
+      const rowSecurity = [
+        ...migrated.rowSecurity.filter((fact) => fact.table !== table),
+        { table, enabled: table !== 'workspace', forced: true },
+      ];
+
+      expect(
+        ScopedSchema.problems(scoped, {
+          ...migrated,
+          rowSecurity,
+        }),
+      ).toEqual([`${table}: row level security must not be forced`]);
+    },
+  );
+});
+
+describe('RegistryTableScopeCheck policy rules', () => {
   it.each([
+    ['ignores the workspace', { using: 'true' }],
     [
-      'the parent’s primary key has another column too',
-      { primaryKey: ['principal_id', 'workspace_id'] },
+      'compares another column with the setting',
+      { using: "(id = current_setting('app.workspace_id'::text))" },
     ],
     [
-      'the shared column is not the parent’s primary key',
-      { primaryKey: ['id'] },
+      'compares workspace_id with something else',
+      { using: '(workspace_id = id)' },
     ],
-    ['the two point at different tables', { reference: { parent: 'team' } }],
-    [
-      'the two point at different columns',
-      { reference: { referencedColumns: ['email'] } },
-    ],
-    [
-      'the child’s foreign key has two columns',
-      {
-        reference: {
-          columns: ['reference_id', 'kind'],
-          referencedColumns: ['id', 'kind'],
-        },
-      },
-    ],
-    [
-      'the parent’s foreign key has two columns',
-      {
-        principal: {
-          columns: ['principal_id', 'kind'],
-          referencedColumns: ['id', 'kind'],
-        },
-      },
-    ],
-  ])('refuses it when %s', (_, change) => {
-    expect(SharedKeySchema.problems(SharedKeySchema.with(change))).toEqual([
-      'key: needs an FK from reference_id to profile',
+    ['lets any new row in', { withCheck: 'true' }],
+  ])('reports a workspace table whose second policy %s', (_, change) => {
+    const open = ScopedSchema.policy('connection', { name: 'open', ...change });
+
+    expect(
+      ScopedSchema.problems(scoped, {
+        ...migrated,
+        policies: [...migrated.policies, open],
+      }),
+    ).toEqual([
+      'connection: its policy open must reference workspace_id and app.workspace_id',
     ]);
   });
 
-  it('refuses it when the column allows null', () => {
+  it.each(['personal', 'system'] as const)(
+    'reports a %s table with row level security',
+    (kind) => {
+      expect(
+        ScopedSchema.problems(
+          { ...scoped, workspace: { kind } },
+          {
+            ...migrated,
+            rowSecurity: [
+              ...migrated.rowSecurity,
+              { table: 'workspace', enabled: true, forced: false },
+            ],
+          },
+        ),
+      ).toEqual([
+        `workspace: a ${kind} table must not have row level security`,
+      ]);
+    },
+  );
+});
+
+describe('RegistryTableScopeCheck exemptions', () => {
+  it('asks no row level security of an exempt table', () => {
     expect(
-      SharedKeySchema.problems(SharedKeySchema.with({ notNull: false })),
-    ).toEqual(['key: needs a NOT NULL reference_id']);
+      ScopedSchema.problems(scoped, ScopedSchema.unsecured('release'), [
+        'release',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('reports an exempt table that already has a policy', () => {
+    expect(ScopedSchema.problems(scoped, migrated, ['release'])).toEqual([
+      'release: is exempt from row level security but already has a policy',
+    ]);
+  });
+
+  it.each([
+    ['connection', 'workspace'],
+    ['workspace', 'system'],
+    ['note', 'unclassed'],
+  ])('reports the exempt table %s, which is %s', (table, kind) => {
+    expect(ScopedSchema.problems(scoped, migrated, [table])).toEqual([
+      `${table}: is exempt from row level security but is ${kind}, not inherits`,
+    ]);
   });
 });

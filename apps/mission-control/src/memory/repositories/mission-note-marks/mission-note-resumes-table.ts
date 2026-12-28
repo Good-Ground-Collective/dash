@@ -9,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -42,5 +43,6 @@ export const missionNoteResumeTable = pgTable(
         sql`, `,
       )})`,
     ),
+    RowPolicies.workspaceRowPolicy('mission_note_resume_workspace'),
   ],
-);
+).enableRLS();

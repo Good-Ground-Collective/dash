@@ -1,7 +1,14 @@
-import { pgTable, primaryKey, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  index,
+  pgTable,
+  primaryKey,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -24,5 +31,9 @@ export const taskSettingsTable = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.ownerUserId, table.workspaceId] })],
-);
+  (table) => [
+    primaryKey({ columns: [table.ownerUserId, table.workspaceId] }),
+    index('task_settings_workspace_id_idx').on(table.workspaceId),
+    RowPolicies.workspaceRowPolicy('task_settings_workspace'),
+  ],
+).enableRLS();

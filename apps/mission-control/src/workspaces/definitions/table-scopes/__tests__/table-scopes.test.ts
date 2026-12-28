@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { ScopedSchema } from '#src/workspaces/__tests__/support/scope-check/scoped-schema.ts';
 import {
   type DatabaseSchema,
   databaseSchemaSchema,
@@ -11,6 +12,10 @@ import { RegistryTableScopeCheck } from '#src/workspaces/services/table-scope-ch
 import { tableScopes } from '#src/workspaces/definitions/table-scopes/table-scopes.ts';
 
 const databaseUrl = inject('databaseUrl');
+
+const workspaceTables = Object.entries(tableScopes)
+  .filter(([, scope]) => scope.kind === 'workspace')
+  .map(([table]) => table);
 
 /** The public schema of a migrated database, as Postgres's catalogs tell it. */
 class MigratedSchema {
@@ -30,7 +35,23 @@ class MigratedSchema {
       tables: tables.rows.map((row) => row['table']),
       columns: columns.rows,
       ...(await MigratedSchema.keys(database)),
+      ...(await MigratedSchema.rowSecurity(database)),
     });
+  }
+
+  private static async rowSecurity(database: PostgresDatabase) {
+    const rowSecurity = await database.orm.execute(sql`
+      select relname as "table", relrowsecurity as enabled, relforcerowsecurity as forced
+      from pg_class
+      where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')
+    `);
+    const policies = await database.orm.execute(sql`
+      select tablename as "table", policyname as name, cmd as command,
+        qual as "using", with_check as "withCheck"
+      from pg_policies
+      where schemaname = 'public'
+    `);
+    return { rowSecurity: rowSecurity.rows, policies: policies.rows };
   }
 
   private static async keys(database: PostgresDatabase) {
@@ -77,6 +98,34 @@ describe.skipIf(databaseUrl === null)('tableScopes', () => {
   });
   afterAll(async () => {
     await database.close();
+  });
+
+  it('keeps each workspace table to one policy for every command', async () => {
+    const { policies } = await MigratedSchema.of(database);
+
+    for (const table of workspaceTables) {
+      expect(
+        policies.filter((policy) => policy.table === table),
+        table,
+      ).toEqual([ScopedSchema.policy(table)]);
+    }
+  });
+
+  it('leads an index of each workspace table with workspace_id', async () => {
+    const indexed = await database.orm.execute(sql`
+      select relation.relname as "table"
+      from pg_index
+      join pg_class relation on relation.oid = pg_index.indrelid
+      join pg_attribute attribute
+        on attribute.attrelid = pg_index.indrelid and attribute.attnum = pg_index.indkey[0]
+      where relation.relnamespace = 'public'::regnamespace
+        and attribute.attname = 'workspace_id'
+        and pg_index.indpred is null
+    `);
+
+    expect(indexed.rows.map((row) => row['table'])).toEqual(
+      expect.arrayContaining(workspaceTables),
+    );
   });
 
   it('classes every table of the migrated database, and no other', async () => {

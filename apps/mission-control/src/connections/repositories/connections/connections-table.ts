@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -63,8 +64,9 @@ export const connectionTable = pgTable(
       'connection_owned_installation_check',
       sql`${table.kind} <> 'owned' or (${table.installationId} is not null and ${table.settingsUrl} is not null and ${table.repositorySelection} is not null)`,
     ),
+    RowPolicies.workspaceRowPolicy('connection_workspace'),
   ],
-);
+).enableRLS();
 
 /** The repositories a connection covers, replaced whenever the installation is read again. */
 export const connectionRepositoryTable = pgTable(

@@ -988,6 +988,13 @@
       "when": 1798414033308,
       "tag": "0145_tracker_mapping_scope_name",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1798415548185,
+      "tag": "0146_workspace_row_security",
+      "breakpoints": true
     }
   ]
 }
