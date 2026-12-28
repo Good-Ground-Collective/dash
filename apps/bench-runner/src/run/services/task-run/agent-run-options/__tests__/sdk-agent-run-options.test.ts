@@ -252,7 +252,6 @@ describe('SdkAgentRunOptions plugin rules in a box', () => {
       expect(options.settings).toEqual({
         enabledPlugins: {
           'noise@acme': false,
-          'noise@inline': false,
           'dash-heartbeats@inline': true,
         },
         disableClaudeAiConnectors: true,

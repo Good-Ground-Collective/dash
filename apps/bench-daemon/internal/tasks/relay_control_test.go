@@ -20,7 +20,7 @@ func TestNoteControlWritesAControlTheFullQueueRefusedOnce(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			runner := &child{outbox: newOutbox()}
+			runner := &child{runnerPipes: runnerPipes{outbox: newOutbox()}}
 			pump := &messagePump{relay: &chatRelay{supervisor: &Supervisor{}}, runner: runner}
 			if err := runner.outbox.push(make([]byte, maxQueuedBytes)); err != nil {
 				t.Fatalf("push(full) = %v, want it queued", err)

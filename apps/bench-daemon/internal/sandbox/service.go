@@ -29,8 +29,11 @@ func serviceCapabilities() []string { return []string{"CHOWN", "SETUID", "SETGID
 // looking at its container, takes.
 type serviceState struct {
 	turn chan struct{}
-	// container is the ID of the started service's container, or empty.
+	// container is the ID of the started service's container, or empty, and
+	// holder that of the container keeping its network namespace, when it is
+	// behind the block.
 	container string
+	holder    string
 }
 
 func (s *Stack) service(name string) *serviceState {
@@ -72,10 +75,10 @@ func (s *Stack) AddService(ctx context.Context, service standards.StackService) 
 			if running {
 				return ErrAlreadyRunning
 			}
-			if err := s.discard(context.WithoutCancel(ctx), []string{state.container}); err != nil {
+			if err := s.discard(context.WithoutCancel(ctx), []string{state.container, state.holder}); err != nil {
 				return fmt.Errorf("remove the stopped container of service %s: %w", service.Name, err)
 			}
-			state.container = ""
+			state.container, state.holder = "", ""
 		}
 		return s.bringUp(ctx, state, service)
 	})
@@ -121,11 +124,11 @@ func (s *Stack) inTurn(ctx context.Context, name string, do func(*serviceState) 
 // bringUp starts the service and waits until it is healthy, removing what it
 // created when it does not get there.
 func (s *Stack) bringUp(ctx context.Context, state *serviceState, service standards.StackService) error {
-	containers, err := s.startService(ctx, service)
+	started, err := s.startService(ctx, service)
 	if err != nil {
-		return errors.Join(err, s.discard(context.WithoutCancel(ctx), containers))
+		return errors.Join(err, s.discard(context.WithoutCancel(ctx), []string{started.service, started.holder, started.probe}))
 	}
-	state.container = containers[0]
+	state.container, state.holder = started.service, started.holder
 	return nil
 }
 
@@ -140,36 +143,50 @@ func (s *Stack) stillRunning(ctx context.Context, service, id string) (bool, err
 	return container.Running, nil
 }
 
-// startService answers the containers it created, the service's first.
-func (s *Stack) startService(ctx context.Context, service standards.StackService) ([]string, error) {
+// serviceContainers are the IDs of the containers made for one service, each
+// empty when none was.
+type serviceContainers struct {
+	service, holder, probe string
+}
+
+// startService answers the containers it created. Behind the block, the
+// service's namespace is made and blocked before its image runs, and the
+// service's name is the holder's.
+func (s *Stack) startService(ctx context.Context, service standards.StackService) (serviceContainers, error) {
+	var made serviceContainers
 	image, err := s.serviceImage(ctx, service)
 	if err != nil {
-		return nil, err
+		return made, err
 	}
 
-	id, err := s.run(ctx, service.Name, s.serviceSpec(service, image))
-	containers := []string{id}
+	spec := s.serviceSpec(service, image)
+	if s.isolated {
+		made.holder, err = s.isolate(ctx, serviceHolderName(s.taskID, service.Name), spec.Aliases)
+		if err != nil {
+			return made, err
+		}
+		spec.Namespace, spec.Aliases = made.holder, nil
+	}
+	made.service, err = s.run(ctx, service.Name, spec)
 	if err != nil {
-		return containers, err
+		return made, err
 	}
 
 	waiting, cancel := context.WithTimeout(ctx, s.builder.healthLimit())
 	defer cancel()
 	if service.HealthCheck != nil {
-		err = s.awaitHealthCheck(waiting, service.Name, id)
+		err = s.awaitHealthCheck(waiting, service.Name, made.service)
 	} else {
-		var probe string
-		probe, err = s.awaitPort(waiting, service, id)
-		containers = append(containers, probe)
+		made.probe, err = s.awaitPort(waiting, service, made.service)
 	}
 
 	switch {
 	case ctx.Err() != nil:
-		return containers, ctx.Err()
+		return made, ctx.Err()
 	case errors.Is(waiting.Err(), context.DeadlineExceeded):
-		return containers, notHealthy(service.Name, "was not healthy in time")
+		return made, notHealthy(service.Name, "was not healthy in time")
 	default:
-		return containers, err
+		return made, err
 	}
 }
 
@@ -221,33 +238,50 @@ func healthCheck(check *standards.StackHealthCheck) *docker.HealthCheck {
 }
 
 // run records, creates and starts one container of the stack on its network,
-// capped and labelled, and answers its ID whenever it was created.
+// or in the namespace the spec names, capped and labelled, and answers its ID
+// whenever it was created.
 func (s *Stack) run(ctx context.Context, service string, spec docker.ContainerSpec) (string, error) {
+	if spec.Namespace == "" {
+		spec.Network = s.Network
+	}
+	id, err := s.create(ctx, spec)
+	switch {
+	case errors.Is(err, errLimitDiscarded):
+		return id, &Error{Message: "the container engine discarded a resource limit, so service " + service + " was not started"}
+	case errors.Is(err, errCreate):
+		return id, serviceFailure(service, "could not be created", errors.Unwrap(err))
+	case err != nil:
+		return id, err
+	}
+	if err := s.builder.Engine.StartContainer(ctx, id); err != nil {
+		return id, serviceFailure(service, "could not be started", err)
+	}
+	return id, nil
+}
+
+// create records and creates one container of the stack, capped and labelled,
+// and answers its ID whenever it was created. A creation is not cut off by ctx,
+// so that no container is made that goes unnoticed.
+func (s *Stack) create(ctx context.Context, spec docker.ContainerSpec) (string, error) {
 	if s.isRemoving() {
 		return "", ErrRemoving
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	spec.Network, spec.Limits, spec.Labels = s.Network, s.limits, createdLabels(s.taskID, s.claimID)
+	spec.Limits, spec.Labels = s.limits, createdLabels(s.taskID, s.claimID)
 	if err := s.builder.Records.RecordContainer(s.taskID, spec.Name); err != nil {
-		return "", fmt.Errorf("record the container of service %s: %w", service, err)
+		return "", fmt.Errorf("record the container %s: %w", spec.Name, err)
 	}
 
 	created, err := s.builder.Engine.CreateContainer(context.WithoutCancel(ctx), spec)
 	if err != nil {
-		return "", serviceFailure(service, "could not be created", err)
+		return "", &creationError{cause: err}
 	}
 	if limitDiscarded(created.Warnings) {
-		return created.ID, &Error{Message: "the container engine discarded a resource limit, so service " + service + " was not started"}
+		return created.ID, errLimitDiscarded
 	}
-	if err := ctx.Err(); err != nil {
-		return created.ID, err
-	}
-	if err := s.builder.Engine.StartContainer(ctx, created.ID); err != nil {
-		return created.ID, serviceFailure(service, "could not be started", err)
-	}
-	return created.ID, nil
+	return created.ID, ctx.Err()
 }
 
 // discard removes the containers of a service that did not start.

@@ -24,7 +24,7 @@ const (
 // idle gets when Dash queues it again.
 type messagePump struct {
 	relay  *chatRelay
-	runner *child
+	runner runnerProcess
 
 	mu sync.Mutex
 

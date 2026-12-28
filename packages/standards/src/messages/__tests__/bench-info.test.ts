@@ -68,4 +68,18 @@ describe('benchInfo tasks.sandbox', () => {
     expect(benchInfo.schema.safeParse(message).success).toBe(true);
     expect(validateJsonSchema(message)).toBe(true);
   });
+
+  it('parses a 1.6 message, whose sandbox says nothing of running tasks', () => {
+    const message = {
+      ...envelope,
+      schemaVersion: '1.6',
+      payload: {
+        ...payload,
+        tasks: { ready: true, sandbox: { ready: true } },
+      },
+    };
+
+    expect(benchInfo.schema.safeParse(message).success).toBe(true);
+    expect(validateJsonSchema(message)).toBe(true);
+  });
 });

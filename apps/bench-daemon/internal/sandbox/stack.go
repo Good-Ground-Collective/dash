@@ -14,6 +14,9 @@ type Stack struct {
 	Network string
 	// Image is the ID of the image the task runs in.
 	Image string
+	// KeptImage says Image is that of an earlier run of the task, taken in
+	// place of building the Dockerfile.
+	KeptImage bool
 	// Default are the services the stack file started with the stack, and
 	// Optional those it lets the task add, both as read when the stack was
 	// built.
@@ -24,6 +27,10 @@ type Stack struct {
 	taskID  string
 	claimID string
 	limits  docker.Limits
+	// isolated says each namespace of the stack has the network block, and
+	// namespace is the ID of the holder of the runner's, empty without one.
+	isolated  bool
+	namespace string
 
 	mu       sync.Mutex
 	removing bool
@@ -39,6 +46,7 @@ func (b *Builder) newStack(request Request, image string, limits docker.Limits) 
 	return &Stack{
 		Network: networkName(request.TaskID), Image: image,
 		builder: b, taskID: request.TaskID, claimID: request.ClaimID, limits: limits,
+		isolated: request.Boxed && !request.LocalNetwork,
 	}
 }
 

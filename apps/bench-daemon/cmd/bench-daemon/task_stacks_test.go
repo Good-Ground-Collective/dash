@@ -25,6 +25,15 @@ func TestAsShippedNoTaskGetsAStack(t *testing.T) {
 	}
 }
 
+func TestAsShippedNoTaskIsBoxed(t *testing.T) {
+	if got := taskBoxing(tasks.SandboxRequired, &tasks.Boxing{}); got != nil {
+		t.Errorf("taskBoxing(SandboxRequired) = %v, so tasks would run in containers", got)
+	}
+	if boxing := (&tasks.Boxing{}); taskBoxing(true, boxing) != boxing {
+		t.Error("taskBoxing(true) does not answer what it was given")
+	}
+}
+
 func TestBenchCapsReadsTheConfigEachTime(t *testing.T) {
 	config := settings.NewFile(t.TempDir())
 	caps := benchCaps(config)

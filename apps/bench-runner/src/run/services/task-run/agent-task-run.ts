@@ -291,6 +291,7 @@ export class AgentTaskRun implements TaskRun {
     if (start.boxed !== undefined && process.getuid?.() === 0) {
       throw new BoxedRunAsRootError();
     }
+    await this.props.pluginFolders.assertSingle(start.boxed?.pluginPaths ?? []);
     await this.props.versionCheck.assertSupported(start.claudePath);
   }
 

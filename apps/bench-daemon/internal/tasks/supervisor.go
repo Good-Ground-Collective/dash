@@ -59,6 +59,10 @@ type Supervisor struct {
 	// Stacks builds the stack each task runs in. Nil builds none.
 	Stacks Stacks
 
+	// Boxing runs each task in a container, on a stack Stacks builds. Nil runs
+	// every task on this machine.
+	Boxing *Boxing
+
 	// Plugins says which plugins an agent's run, and a restricted one, has to
 	// turn off.
 	Plugins PluginLister
@@ -168,6 +172,8 @@ type Supervisor struct {
 	// not yet seen to be gone, and removals the attempts under way.
 	boxedRemovals map[string]*boxedRemoval
 	removals      sync.WaitGroup
+
+	base baseImage
 }
 
 // Clone answers a new Supervisor with the same connections and settings and
@@ -181,6 +187,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		Env:              s.Env,
 		States:           s.States,
 		Stacks:           s.Stacks,
+		Boxing:           s.Boxing,
 		Plugins:          s.Plugins,
 		ClaudeSettings:   s.ClaudeSettings,
 		GitVersion:       s.GitVersion,
@@ -221,6 +228,9 @@ func (s *Supervisor) Run(ctx context.Context) {
 	defer s.removals.Wait()
 	defer tasks.Wait()
 	tasks.Go(func() { s.keepSeeingClones(ctx) })
+	if s.Boxing != nil {
+		tasks.Go(func() { s.keepBaseImage(ctx) })
+	}
 
 	var state askState
 	for {
@@ -403,7 +413,8 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 }
 
 // claimBlocker answers the first thing about the bench that keeps it from
-// taking tasks.
+// taking tasks. Offers do not say whether a task asks to run outside a
+// container, so the lack of the base image holds every claim back.
 func (s *Supervisor) claimBlocker(ctx context.Context) (reason string, blocked bool) {
 	for _, blocker := range []ClaimBlocker{s.ClaudeSettings, s.GitVersion, s.Sandbox} {
 		if blocker == nil {
@@ -412,6 +423,9 @@ func (s *Supervisor) claimBlocker(ctx context.Context) (reason string, blocked b
 		if reason, blocked := blocker.Blocker(ctx); blocked {
 			return reason, true
 		}
+	}
+	if s.Boxing != nil {
+		return s.base.blocker()
 	}
 	return "", false
 }

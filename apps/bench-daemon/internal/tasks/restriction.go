@@ -156,7 +156,7 @@ func (t *taskRun) awaitRestriction(restriction *startRestriction, confirmed func
 // checkRestriction reads a line of a runner that has not confirmed yet. The
 // confirmation may only follow ready. Anything else fails the run, unless the
 // daemon is already stopping it, when the line is dropped.
-func (t *taskRun) checkRestriction(runner *child, event lineEvent) {
+func (t *taskRun) checkRestriction(runner runnerProcess, event lineEvent) {
 	if t.restriction.refused || t.stopping {
 		return
 	}
@@ -187,7 +187,7 @@ func (t *taskRun) checkRestriction(runner *child, event lineEvent) {
 // refuseRestriction fails the run and kills its runner at once, with no time to
 // wind down, since it may be running with what the run must not have. A run the
 // daemon is already stopping keeps the outcome it has.
-func (t *taskRun) refuseRestriction(runner *child) {
+func (t *taskRun) refuseRestriction(runner runnerProcess) {
 	if t.restriction.refused || t.stopping {
 		return
 	}
@@ -199,10 +199,10 @@ func (t *taskRun) refuseRestriction(runner *child) {
 
 // unconfirmedFailure is the failure of a run whose runner did not confirm the
 // restriction, with what the runner said about why.
-func (t *taskRun) unconfirmedFailure(runner *child) *standards.TaskResultV1PayloadFailure {
+func (t *taskRun) unconfirmedFailure(runner runnerProcess) *standards.TaskResultV1PayloadFailure {
 	said := strings.Join(t.restriction.errors, "; ")
 	if said == "" {
-		said = runner.stderr.String()
+		said = runner.pipes().stderr.String()
 	}
 	message := messageUnconfirmed
 	if said != "" {

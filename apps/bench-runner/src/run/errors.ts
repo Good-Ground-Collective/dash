@@ -16,6 +16,14 @@ export class BoxedRunAsRootError extends Error {
   }
 }
 
+export class NotAPluginFolderError extends Error {
+  override name = 'NotAPluginFolderError';
+
+  constructor(path: string) {
+    super(`A boxed run cannot start: ${path} is not the folder of one plugin`);
+  }
+}
+
 export class ClaudeVersionTooOldError extends Error {
   override name = 'ClaudeVersionTooOldError';
 

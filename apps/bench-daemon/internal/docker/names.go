@@ -14,7 +14,8 @@ var (
 	imageReference = regexp.MustCompile(`^(?:[a-zA-Z0-9]+(?:[.-]+[a-zA-Z0-9]+)*(?::[0-9]+)?/)?` +
 		`[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*` +
 		`(?::\w[\w.-]{0,127})?(?:@[a-z0-9]+:[a-fA-F0-9]{32,})?$`)
-	imageID = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+	imageID     = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+	containerID = regexp.MustCompile(`^[a-f0-9]{64}$`)
 )
 
 // objectPath is the path of the container, network or volume name under

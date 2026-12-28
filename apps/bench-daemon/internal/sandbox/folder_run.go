@@ -12,12 +12,6 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
 )
 
-// TaskMount is where a container that runs a boxed task must mount the task's
-// folder. The clone there is made and saved at that path, and git records it in
-// what it keeps of the clone's worktrees, so a task that runs elsewhere would
-// have its worktrees taken for none of its own.
-const TaskMount = "/workspace"
-
 const (
 	noNetwork       = "none"
 	maxFolderStderr = 512

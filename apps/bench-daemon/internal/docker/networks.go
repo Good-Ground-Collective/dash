@@ -38,6 +38,29 @@ func (c *Client) CreateNetwork(ctx context.Context, spec NetworkSpec) (string, e
 	return said.ID, nil
 }
 
+// Subnet is one range of addresses of a network, and the address the engine's
+// host has in it, either of which the engine may leave empty.
+type Subnet struct {
+	Subnet  string
+	Gateway string
+}
+
+// NetworkSubnets answers the ranges of the network's addresses.
+func (c *Client) NetworkSubnets(ctx context.Context, network string) ([]Subnet, error) {
+	const op = "inspect network"
+	path, err := objectPath(op, "networks", network, "")
+	if err != nil {
+		return nil, err
+	}
+	var said struct {
+		IPAM struct{ Config []Subnet }
+	}
+	if err := c.call(ctx, request{op: op, method: http.MethodGet, path: path}, &said); err != nil {
+		return nil, err
+	}
+	return said.IPAM.Config, nil
+}
+
 // RemoveNetwork removes a network by name or ID.
 func (c *Client) RemoveNetwork(ctx context.Context, network string) error {
 	const op = "remove network"

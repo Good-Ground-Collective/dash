@@ -8,8 +8,9 @@ import (
 
 // prepareDockerfile substitutes the base and puts every image the Dockerfile
 // names into the engine. Each but the base is pulled even when it is here, so
-// that an image which only this machine holds is not read by naming it.
-func (b *Builder) prepareDockerfile(ctx context.Context, source []byte) ([]byte, error) {
+// that an image which only this machine holds is not read by naming it. For a
+// build without a network, what the engine would fetch itself is refused.
+func (b *Builder) prepareDockerfile(ctx context.Context, source []byte, offline bool) ([]byte, error) {
 	base, err := b.baseReference()
 	if err != nil {
 		return nil, imageFailure("the image cannot be built", err)
@@ -22,6 +23,11 @@ func (b *Builder) prepareDockerfile(ctx context.Context, source []byte) ([]byte,
 	if err != nil {
 		return nil, imageFailure("the Dockerfile cannot be built", err)
 	}
+	if offline {
+		if err := checkFetchesNothing(plan.content); err != nil {
+			return nil, imageFailure("the Dockerfile cannot be built", err)
+		}
+	}
 
 	if plan.usesBase {
 		if _, err := b.base(ctx); err != nil {
@@ -29,20 +35,25 @@ func (b *Builder) prepareDockerfile(ctx context.Context, source []byte) ([]byte,
 		}
 	}
 	for _, image := range plan.images {
-		if err := b.pullNamed(ctx, image); err != nil {
+		if err := b.pullNamed(ctx, image, offline); err != nil {
 			return nil, imageFailure("the image "+image+" the Dockerfile names could not be had", err)
 		}
 	}
 	return plan.content, nil
 }
 
-func (b *Builder) pullNamed(ctx context.Context, ref string) error {
+func (b *Builder) pullNamed(ctx context.Context, ref string, offline bool) error {
 	if err := b.Engine.PullImage(ctx, ref, nil); err != nil {
 		return err
 	}
 	held, err := b.Engine.InspectImage(ctx, ref)
 	if err != nil {
 		return err
+	}
+	if offline {
+		if err := checkTriggersFetchNothing(held.OnBuild); err != nil {
+			return err
+		}
 	}
 	return checkTriggers(held.OnBuild)
 }

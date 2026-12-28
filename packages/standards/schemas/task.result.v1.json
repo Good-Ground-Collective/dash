@@ -69,7 +69,10 @@
                 "credentials_revoked",
                 "sandbox_image_failed",
                 "sandbox_service_unhealthy",
-                "stack_file_invalid"
+                "stack_file_invalid",
+                "host_not_supported",
+                "unknown_sandbox",
+                "sandbox_network_failed"
               ],
               "maxLength": 64,
               "minLength": 1,

@@ -30,7 +30,11 @@ func (t *taskRun) openStateRoots(ctx context.Context, environment Environment) (
 		return environment, nil
 	}
 
-	state, err := s.States.Open(t.assigned.TaskID)
+	open := s.States.Open
+	if t.boxed {
+		open = s.States.OpenBoxed
+	}
+	state, err := open(t.assigned.TaskID)
 	if err != nil {
 		return environment, err
 	}

@@ -1218,8 +1218,9 @@ folder. It is logged, and does not count as waiting to be sent.
 
 ### Boxed runs
 
-A run that works in a container is marked as boxed, and stays so. No run is
-boxed yet. The mark is kept in `ledger.json` and in `runs/<task id>/boxed`,
+A run that works in a container is marked as boxed, and stays so. No release
+boxes a run yet (see [Running tasks in containers](#running-tasks-in-containers)).
+The mark is kept in `ledger.json` and in `runs/<task id>/boxed`,
 beside the folders the run can write, and the daemon takes nothing about who
 such a run is, or where it works, from the run itself:
 
@@ -1263,11 +1264,116 @@ has none.
 A mission that is paused, or waiting on background work, writes nothing for as
 long as that lasts, so its runner has no silence limit.
 
+## Running tasks in containers
+
+The daemon can run each task's runner in a container on the task's stack. A
+constant in the daemon (`tasks.SandboxRequired`) turns this on, and it is off:
+every task runs as a process of the bench, nothing below happens, and a task's
+`sandbox` is ignored.
+
+With it on, `bench.info` says so (`tasks.sandbox.runsTasks`), and a task's
+`sandbox` decides where it runs. Absent or `container` is a container. `host` is
+the bench itself, on macOS only, and fails with `host_not_supported` elsewhere.
+Any other value fails with `unknown_sandbox`. Nothing falls back to the bench: a
+container that can't be built, blocked, started or attached to fails the task.
+
+The runtime has to be Docker's own engine (OrbStack, Docker Desktop or Docker
+Engine). Another that speaks its API, such as Podman, counts as not ready. A
+daemon run as root can't run a task in a container, since Claude Code refuses to
+skip permissions as root.
+
+The daemon downloads its sandbox image in the background and goes on polling.
+Until it has it, it claims no task and says why in `tasks.reason`. That holds
+back `host` tasks too, since an offer doesn't say where its task runs. The image
+is published a few minutes after a daemon release, so a new daemon may wait for
+it.
+
+### What a boxed run is given
+
+The runner runs as the bench's user in the stack's image, in `/workspace`. An
+image of a repository's own has to hold `node` 24, `claude` at
+`/usr/local/bin/claude` and the plugins under `/opt/dash/plugins`, so it is best
+built `FROM` the Dash sandbox image. These are all that is mounted:
+
+| In the container       | What it is                                  | Access     |
+| ---------------------- | ------------------------------------------- | ---------- |
+| `/workspace`           | the task's own clone, or an empty folder    | read-write |
+| `/run/dash/agentic`    | the run's own mailbox                       | read-write |
+| `/run/dash/state`      | the run's own hooks state and Claude config | read-write |
+| `/run/dash/token`      | the folder of the run's GitHub token        | read-only  |
+| `/run/dash/mission`    | a mission's flight-rules settings           | read-only  |
+| `/opt/dash/runner`     | the daemon's runner                         | read-only  |
+| `/opt/dash/pnpm-store` | the `dash-pnpm-store` volume                | read-write |
+
+The Docker socket, your home folder, SSH keys, `gh` login, Claude config and
+keychain are not. The pnpm store is one volume for every task on the bench, so a
+task can change files that another task then runs.
+
+The runner's environment is the image's own and a fixed list: `HOME`,
+`CLAUDE_CONFIG_DIR`, `AGENTIC_STATE_DIR`, `DASH_STATE_DIR`, `DASH_TASK_ID`,
+`DASH_CLAUDE_PATH`, the two pnpm store settings, `FLIGHT_RULES_CONFIG` for a
+mission, and the run's credentials and the `GH_*`, `GIT_*`, `FLIGHT_RULES_GITHUB_APP_*`
+and `OTEL_RESOURCE_ATTRIBUTES` variables that go with them. Nothing of the
+daemon's environment is in it, so no git author is configured unless the
+repository or the agent sets one. Anyone who can use the engine on the machine
+can read the environment, tokens included, with `docker inspect`. The engine
+keeps no log of what the runner prints.
+
+The plugins loaded are the image's: `dash-heartbeats` always, and `flight-rules`
+for a personal run, a mission and an agent that has it. An agent's other plugins
+are not there. A restricted run loads only the image's `dash-heartbeats` MCP
+server.
+
+### The network block
+
+Unless a task's `network` is `local`, the runner and every service are cut off
+before anything of theirs runs. A container of the sandbox image holds each
+one's network namespace, a short-lived one with `NET_ADMIN` puts an nftables
+filter in it, and another checks it is there. The runner and services never have
+`NET_ADMIN` or `NET_RAW`. If any step fails, the task fails with
+`sandbox_network_failed`, or an added service is not started. The filter refuses:
+
+- all IPv6 except loopback,
+- the task network's gateway, its network and broadcast addresses, and the
+  addresses of this machine's interfaces when the block is made,
+- outside the task's own network, `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`,
+  `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/24`, `192.168.0.0/16`,
+  `198.18.0.0/15` and `224.0.0.0/3`,
+- everything but port 53 on a DNS server the engine asks from inside the box.
+
+So a box reaches the internet and its own services by name, but not servers on
+this machine, other tasks or your local network. It was tested on OrbStack, and
+CI tests it on Docker Engine; Docker Desktop is not tested. What it does not
+cover:
+
+- The build steps of a Dockerfile in a folder no agent has worked in, which is
+  the repository's default branch, run on the engine's ordinary network.
+- The engine pulls the images a stack file or Dockerfile names from their
+  registries itself, so an image name an agent wrote can make it send a registry
+  request to an address the box can't reach.
+- A public address of your router that loops back into your network is an
+  internet address to the filter.
+- An address the machine gains after the block is made is not refused, unless a
+  range above holds it.
+
+### Ending and restarting
+
+Cancel, the time limit, a lost lease, revoked credentials and a stopping daemon
+stop the container as they stop a process. Every ending removes the runner's
+container, the services and the network, and a paused chat keeps its folder
+alone. A daemon that starts removes what an earlier one left for each task in
+its ledger before it saves or removes that task's folder. A container, network
+or volume that no ledger names, built images and the build cache are not removed
+yet.
+
+A chat that an earlier version of the daemon started, with the bench-wide state
+folders, can't move into a container and fails.
+
 ## Task stacks
 
 A task that runs in a container gets a stack: an image, a network of its own
-and the services its repository declares in `.dash/stack.yaml`. No task uses one
-yet, so a bench needs no container runtime to take tasks.
+and the services its repository declares in `.dash/stack.yaml`. No release runs
+a task in a container yet, so a bench needs no container runtime to take tasks.
 
 The image is the one the stack file names, or is built from its Dockerfile, or
 with neither is the Dash sandbox image of the daemon's release,
@@ -1280,7 +1386,22 @@ exist only on this machine. A release build ignores the variable.
 A built image is kept, and reused until the Dockerfile or the daemon's version
 changes. The files a Dockerfile copies are not part of that. So a folder an
 agent has already worked in, as a resumed chat's, may use a kept image but never
-makes one that another task would use. When the build of an image has run for 20
+makes one that another task would use.
+
+In such a folder, a task in a container that is cut off from this machine builds
+nothing with the network. A resumed chat there, whose agent may have edited the
+Dockerfile, gets the first of these:
+
+1. An image already built from this Dockerfile.
+2. The image its earlier run had, as the task's ledger entry names it, if the
+   engine still holds it. The log says the Dockerfile was not built. This is
+   also what it gets after an update of the daemon, so it can run in an image
+   on the previous release's base.
+3. A build with no network. `RUN` steps have none, and an `ADD` of anything but
+   a plain path of the repository is refused. If the build fails, the task fails
+   with `sandbox_image_failed`, and the message says why.
+
+A task with `network: local` builds as any other. When the build of an image has run for 20
 minutes, or its task is cancelled, the daemon has the engine cancel the build,
 which ends the step it is running. A task whose build ran out of time fails.
 
@@ -1352,15 +1473,15 @@ and written in the task's ledger entry before it is made. A volume that a
 service's image declares, as a database's does, is neither, and goes with its
 container. The daemon removes the containers, their volumes and the network
 however the task ends, and keeps the images it built. If the daemon is killed,
-or the engine doesn't answer, any of these can be left behind, and a
-restart does not remove them yet.
+or the engine doesn't answer, containers and networks can be left behind, which
+the next start removes for every task the ledger names.
 
 ### Services added during a run
 
 A run's agent can ask for one more service with the `add_service` tool. The
 request is a file in the `services/` folder of its session's mailbox, which is
 never forwarded to Mission Control, and the daemon writes its reply beside it.
-No run is in a container yet, so for now every request is refused.
+A run on the bench itself has every request refused.
 
 A task can add the services of its stack file, `default` and `optional` as they
 were when the stack was built, and those of Dash's catalog. The stack file's

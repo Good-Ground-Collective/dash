@@ -194,6 +194,10 @@
                   "maxLength": 500,
                   "type": "string"
                 },
+                "runsTasks": {
+                  "description": "Whether the daemon runs container tasks in containers. Absent: it runs them on the bench itself.",
+                  "type": "boolean"
+                },
                 "runtime": {
                   "description": "The container runtime the bench found.",
                   "properties": {
@@ -234,7 +238,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.6"],
+      "examples": ["1.7"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

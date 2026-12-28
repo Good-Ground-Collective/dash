@@ -35,7 +35,7 @@ ENV COREPACK_HOME=/opt/dash/corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ADD --checksum=sha256:6084d5d7bd8e288441e0e94fc6275570895da18e6751f70f057485dc2d1a811b --chmod=644 \
     https://cli.github.com/packages/githubcli-archive-keyring.gpg /etc/apt/keyrings/githubcli-archive-keyring.gpg
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends ca-certificates curl git \
+    && apt-get install --yes --no-install-recommends ca-certificates curl git nftables \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
     && apt-get update \
     && apt-get install --yes --no-install-recommends gh \
@@ -61,7 +61,7 @@ COPY --from=plugins /opt/dash/plugins /opt/dash/plugins
 RUN ln -s /opt/dash/plugins/flight-rules/bin/flight-rules.mjs /usr/local/bin/flight-rules \
     && groupadd --system sandbox \
     && useradd --system --gid sandbox --home-dir /opt/dash/home --no-create-home sandbox \
-    && mkdir -m 1777 /opt/dash/home
+    && mkdir -m 1777 /opt/dash/home /opt/dash/pnpm-store
 
 ENV HOME=/opt/dash/home DISABLE_UPDATES=1
 ARG IMAGE_VERSION=dev

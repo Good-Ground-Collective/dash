@@ -33,7 +33,7 @@ type chatRelay struct {
 }
 
 // newChatRelay makes the relay of a claimed chat for its runner.
-func newChatRelay(s *Supervisor, taskID, claimID string, runner *child) *chatRelay {
+func newChatRelay(s *Supervisor, taskID, claimID string, runner runnerProcess) *chatRelay {
 	r := &chatRelay{supervisor: s, taskID: taskID, claimID: claimID, closed: make(chan struct{})}
 	r.messages = &messagePump{relay: r, runner: runner, known: map[string]struct{}{}, wake: make(chan struct{}, 1)}
 	r.deltas = &deltaSender{relay: r, wake: make(chan struct{}, 1)}

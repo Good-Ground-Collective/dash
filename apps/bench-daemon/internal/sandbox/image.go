@@ -25,11 +25,18 @@ const (
 
 var outsideSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
-// stackImage answers the image the task runs in.
-func (b *Builder) stackImage(ctx context.Context, request Request, file standards.StackFile) (docker.Image, error) {
-	switch {
-	case file.Dockerfile != "":
+// stackImage answers the image the task runs in, and whether it is the one of
+// an earlier run, taken in place of building the Dockerfile.
+func (b *Builder) stackImage(ctx context.Context, request Request, file standards.StackFile) (docker.Image, bool, error) {
+	if file.Dockerfile != "" {
 		return b.builtImage(ctx, request, file.Dockerfile)
+	}
+	image, err := b.unbuiltImage(ctx, file)
+	return image, false, err
+}
+
+func (b *Builder) unbuiltImage(ctx context.Context, file standards.StackFile) (docker.Image, error) {
+	switch {
 	case file.Image != "":
 		image, err := b.namedImage(ctx, file.Image)
 		if err != nil {
@@ -130,27 +137,29 @@ func (b *Builder) cached(ctx context.Context, key cacheKey, tag string) (docker.
 
 // builtImage answers the image of the repository's Dockerfile, built unless an
 // earlier task built it. A folder an agent has worked in may use the shared
-// image, and what it builds is kept under a tag of its own.
-func (b *Builder) builtImage(ctx context.Context, request Request, dockerfile string) (docker.Image, error) {
+// image, and what it builds is kept under a tag of its own. When the folder's
+// steps may not have the network, the image of the task's earlier run is taken
+// in place of a build, and without one the build has no network.
+func (b *Builder) builtImage(ctx context.Context, request Request, dockerfile string) (docker.Image, bool, error) {
 	folder, err := openClone(request.Dir)
 	if err != nil {
-		return docker.Image{}, err
+		return docker.Image{}, false, err
 	}
 	defer folder.close()
 	source, err := folder.read(dockerfile, dockerfileMaxBytes)
 	if err != nil {
-		return docker.Image{}, quietImageFailure("the Dockerfile of the stack file is missing, too large or not a plain file of the repository", err)
+		return docker.Image{}, false, quietImageFailure("the Dockerfile of the stack file is missing, too large or not a plain file of the repository", err)
 	}
 	base, err := b.baseReference()
 	if err != nil {
-		return docker.Image{}, imageFailure("the image cannot be built", err)
+		return docker.Image{}, false, imageFailure("the image cannot be built", err)
 	}
 
 	key := newCacheKey(request.Repository, source, base)
 	tag := key.sharedTag()
 	image, found, err := b.cached(ctx, key, tag)
 	if err != nil || found {
-		return image, err
+		return image, false, err
 	}
 	if request.ReusedFolder {
 		tag = key.taskTag(request.TaskID)
@@ -158,17 +167,43 @@ func (b *Builder) builtImage(ctx context.Context, request Request, dockerfile st
 
 	unlock, err := b.builds.lock(ctx, tag)
 	if err != nil {
-		return docker.Image{}, err
+		return docker.Image{}, false, err
 	}
 	defer unlock()
 	if image, found, err := b.cached(ctx, key, tag); err != nil || found {
-		return image, err
+		return image, false, err
 	}
-	return b.buildImage(ctx, request, key, tag, folder, dockerfile, source)
+	if request.offline() {
+		if image, found, err := b.earlierImage(ctx, request.EarlierImage); err != nil || found {
+			return image, found, err
+		}
+	}
+	image, err = b.buildImage(ctx, request, key, tag, folder, dockerfile, source)
+	var failure *Error
+	if request.offline() && errors.As(err, &failure) {
+		failure.Message += offlineNote
+	}
+	return image, false, err
+}
+
+// earlierImage answers the image of an earlier run of the task, if the engine
+// still holds it.
+func (b *Builder) earlierImage(ctx context.Context, id string) (docker.Image, bool, error) {
+	if id == "" {
+		return docker.Image{}, false, nil
+	}
+	image, err := b.Engine.InspectImage(ctx, id)
+	if errors.Is(err, docker.ErrNotFound) {
+		return docker.Image{}, false, nil
+	}
+	if err != nil {
+		return docker.Image{}, false, fmt.Errorf("look for the image of the earlier run: %w", err)
+	}
+	return image, true, nil
 }
 
 func (b *Builder) buildImage(ctx context.Context, request Request, key cacheKey, tag string, folder *clone, dockerfile string, source []byte) (docker.Image, error) {
-	rewritten, err := b.prepareDockerfile(ctx, source)
+	rewritten, err := b.prepareDockerfile(ctx, source, request.offline())
 	if err != nil {
 		return docker.Image{}, err
 	}
@@ -183,6 +218,7 @@ func (b *Builder) buildImage(ctx context.Context, request Request, key cacheKey,
 		Tags:       []string{tag},
 		Labels:     labels,
 		BuildArgs:  map[string]string{cacheMountArgument: key.cacheMounts(request)},
+		NoNetwork:  request.offline(),
 	}
 	if err := b.buildWithinLimit(ctx, folder, dockerfile, rewritten, options); err != nil {
 		return docker.Image{}, err

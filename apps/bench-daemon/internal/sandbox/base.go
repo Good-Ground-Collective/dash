@@ -34,7 +34,7 @@ func (b *Builder) baseReference() (string, error) {
 		return baseRepository + ":" + baseTagPrefix + strings.TrimPrefix(b.Version, "v"), nil
 	}
 	if b.DevelopmentImage == "" {
-		return "", fmt.Errorf("%w: this is a development build, so set %s to an image", ErrBaseUnavailable, DevelopmentImageVariable)
+		return "", fmt.Errorf("%w: %w, so set %s to an image", ErrBaseUnavailable, ErrNoBaseNamed, DevelopmentImageVariable)
 	}
 	return withTag(b.DevelopmentImage), nil
 }

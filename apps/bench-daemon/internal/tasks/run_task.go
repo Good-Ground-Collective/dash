@@ -10,6 +10,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -39,6 +40,8 @@ const (
 	messageSilenceLimit  = "the chat's runner wrote nothing for longer than its silence limit"
 	messageChatStateLost = "this bench no longer holds the chat's session, so the chat cannot be resumed"
 )
+
+var errSharedRootsBoxed = errors.New("an earlier version of the daemon started this chat outside a container, and it cannot move into one")
 
 // taskRun is one claimed task's life: from its claim to its result.
 type taskRun struct {
@@ -98,6 +101,9 @@ type taskRun struct {
 	idle      *idleLine
 	suspended bool
 
+	// boxed says the runner goes in a container.
+	boxed bool
+
 	// started says this claim's runner was started, and ended that Dash accepted
 	// a result that ends the task for good.
 	started bool
@@ -141,6 +147,13 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 
+	boxed, code, message := s.runsBoxed(run.assigned.Sandbox)
+	if code != "" {
+		run.fail(ctx, code, message)
+		return
+	}
+	run.boxed = boxed
+
 	if run.isChat() && run.assigned.ResumeSessionID != nil {
 		run.sessionID = *run.assigned.ResumeSessionID
 	}
@@ -149,6 +162,10 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 	run.rememberClaim(ctx)
+	if err := run.refuseSharedBox(); err != nil {
+		run.fail(ctx, codeRunnerError, err.Error())
+		return
+	}
 
 	renewal := time.NewTicker(s.leaseEvery())
 	defer renewal.Stop()
@@ -156,7 +173,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	limit := run.newLimitTimer()
 	defer limit.Stop()
 
-	prepared := run.prepare(ctx, assigned, renewal, limit)
+	prepared := run.prepare(ctx, assigned, run.boxed, renewal, limit)
 	if prepared.holdsFolder {
 		defer func() {
 			switch {
@@ -206,7 +223,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 
-	environment, dir, identity := prepared.environment, prepared.dir, prepared.identity
+	environment, identity := prepared.environment, prepared.identity
 	folder, err := s.openRunFolder(run.assigned, environment.AgenticStateDir, identity)
 	if err != nil {
 		run.fail(ctx, codeRunnerError, err.Error())
@@ -231,11 +248,11 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	requests := run.serveServiceRequests(ctx, own.AgenticStateDir, prepared.stack)
 	defer requests.Close()
-	env := s.runnerEnvironment(own, run.assigned.TaskID, identity, mission)
-	runner, err := startChild(ctx, prepared.node, prepared.script, dir, env, run.secrets)
+	runner, line, err := run.startRunner(ctx, prepared, own, mission)
 	if err != nil {
 		run.folder.release()
-		run.fail(ctx, codeRunnerError, err.Error())
+		code, message, cause := stackFailure(err)
+		run.fail(ctx, code, cmp.Or(message, cause.Error()))
 		return
 	}
 	run.started = true
@@ -243,9 +260,11 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 
 	if prepared.holdsFolder {
 		run.remember(ctx, sessionRunning)
-		s.recordRunner(ctx, run.assigned.TaskID, runner)
+		if host, ok := runner.(*child); ok {
+			s.recordRunner(ctx, run.assigned.TaskID, host)
+		}
 	}
-	if err := runner.sendStart(run.startLine(dir, environment.ClaudePath, identity.agent).restricted(identity.restriction)); err != nil {
+	if err := runner.sendStart(line.restricted(identity.restriction)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
 	run.awaitRestriction(identity.restriction, func() {
@@ -262,7 +281,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	run.closeRunFolder()
 	run.adoptRefreshedMasking()
-	runner.stderr.secrets = run.secrets
+	runner.pipes().stderr.secrets = run.secrets
 	run.relay.finish(ctx)
 	if err := run.maskWaiting(own.AgenticStateDir); err != nil {
 		s.say("task %s: mask what the run left in the mailbox: %v", run.assigned.TaskID, err)
@@ -285,8 +304,42 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	run.report(ctx, result)
 }
 
+// refuseSharedBox refuses a chat that would run in a container and keeps its
+// session in the bench-wide state folders, which no container is given.
+func (t *taskRun) refuseSharedBox() error {
+	if !t.boxed || t.supervisor.States == nil {
+		return nil
+	}
+	shared, err := t.keepsSharedRoots()
+	if err == nil && shared {
+		err = errSharedRootsBoxed
+	}
+	return err
+}
+
+// startRunner starts the task's runner, in its container or as a process of
+// this machine, and answers the start line it is to be sent.
+func (t *taskRun) startRunner(ctx context.Context, prepared preparation, own Environment, mission *missionRun) (runnerProcess, startLine, error) {
+	identity := prepared.identity
+	if t.boxed {
+		runner, err := t.startBoxedRunner(ctx, prepared, own, mission)
+		line := t.startLine(sandbox.TaskMount, boxClaude, identity.agent)
+		line.Boxed = boxedPlugins(identity, mission != nil)
+		return runner, line, err
+	}
+
+	env := t.supervisor.runnerEnvironment(own, t.assigned.TaskID, identity, mission)
+	runner, err := startChild(ctx, prepared.node, prepared.script, prepared.dir, env, t.secrets)
+	if err != nil {
+		return nil, startLine{}, err
+	}
+	return runner, t.startLine(prepared.dir, prepared.environment.ClaudePath, identity.agent), nil
+}
+
 // recordRunner tells the workspaces which process is the task's runner, so a
-// daemon that starts after this one died can stop it. A runner that cannot be
+// daemon that starts after this one died can stop it. A boxed runner is no
+// process of this machine: the ledger names its container, which is what a
+// later start removes. A runner that cannot be
 // recorded still runs, and is not stopped by that daemon.
 func (s *Supervisor) recordRunner(ctx context.Context, taskID string, runner *child) {
 	process, err := NewRunnerProcess(runner.pid())

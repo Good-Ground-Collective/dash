@@ -11,7 +11,7 @@ import (
 
 // outcome decides what the task's result says, from what the runner reported,
 // how the daemon stopped it and how it exited.
-func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
+func (t *taskRun) outcome(runner runnerProcess) standards.TaskResultV1Payload {
 	if result, decided := t.revokedResult(); decided {
 		return result
 	}
@@ -41,7 +41,7 @@ func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
 		})
 	}
 
-	message := cmp.Or(t.redacted(runner.stderr.String()), fmt.Sprintf("the runner exited without a result: %v", runner.waitErr))
+	message := cmp.Or(t.redacted(runner.pipes().stderr.String()), fmt.Sprintf("the runner exited without a result: %v", runner.exitError()))
 	return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 		Code:    codeRunnerError,
 		Message: message,
