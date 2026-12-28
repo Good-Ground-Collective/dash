@@ -1,5 +1,6 @@
 import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
 import type { PendingArtifact } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The origin the gate tests serve thumbnails from, and the hash each variant's thumbnail is recorded under. */
 export class GateThumbnails {
@@ -21,6 +22,7 @@ export class GateThumbnails {
     for (const variantKey of ['a', 'b']) {
       for (const width of ['compact', 'wide'] as const) {
         await props.renders.recordRendered({
+          workspaceId: foundingWorkspaceId,
           versionId: props.pending.versionId,
           variantKey,
           width,

@@ -31,6 +31,12 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `artifacts.ts`: the render sweep reads and settles verdicts across workspaces by version,
+ *   artifact or question id, and a question may name another workspace's artifact.
+ * - `artifact-settling.ts`: a version is settled by the render sweep, which serves every workspace.
+ * - `artifact-renders.ts`: one renderer claims and ends the renders of every workspace.
+ * - `artifact-origin-versions.ts`: the artifact origin serves a version by its unguessable id,
+ *   whichever workspace published it.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -41,6 +47,10 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/artifacts/repositories/artifacts/artifacts.ts',
+  'src/artifacts/repositories/artifacts/artifact-settling.ts',
+  'src/artifacts/repositories/artifact-renders/artifact-renders.ts',
+  'src/artifacts/repositories/artifact-origin-versions/artifact-origin-versions.ts',
 ];
 
 /**
@@ -93,6 +103,14 @@ const sameWorkspaceLinkTests = [
   'src/workspaces/__tests__/same-workspace-links.integration.test.ts',
 ];
 
+/**
+ * Covers the row-level security of every table a request reads and writes, declared across several
+ * table files, so it is named for that behaviour and not after one of them.
+ */
+const requestScopedRowSecurityTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
+];
+
 export default [
   ...config,
   {
@@ -125,6 +143,12 @@ export default [
   },
   {
     files: sameWorkspaceLinkTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: requestScopedRowSecurityTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

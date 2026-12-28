@@ -34,6 +34,7 @@ export class ArtifactCommentDeliveryCases {
         version(envelope(1), { sessionId: 'session-9' }),
       );
       await artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         artifactIds: [artifactId],
         questionId,
@@ -42,6 +43,7 @@ export class ArtifactCommentDeliveryCases {
       const id = posted.outcome === 'posted' ? posted.comment.id : '';
 
       const waiting = await comments.undelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         limit: 10,
       });
@@ -69,10 +71,12 @@ export class ArtifactCommentDeliveryCases {
       await comments.post(commentOn(otherArtifactId));
 
       const firstsTwo = await comments.undelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         limit: 1,
       });
       const seconds = await comments.undelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: second,
         limit: 10,
       });
@@ -98,6 +102,7 @@ export class ArtifactCommentDeliveryCases {
       await artifacts.recordVersion(version(envelope(1)));
       for (const which of props.link) {
         await artifacts.linkQuestion({
+          workspaceId: foundingWorkspaceId,
           principalId: first,
           artifactIds: [artifactId],
           questionId: questions[which],
@@ -109,6 +114,7 @@ export class ArtifactCommentDeliveryCases {
       await comments.post(commentOn(artifactId));
 
       const waiting = await comments.undelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         limit: 10,
       });
@@ -160,10 +166,12 @@ export class ArtifactCommentDeliveryCases {
       const id = posted.outcome === 'posted' ? posted.comment.id : '';
 
       const marked = await comments.markDelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         commentIds: [id],
       });
       const again = await comments.markDelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         commentIds: [id],
       });
@@ -171,7 +179,11 @@ export class ArtifactCommentDeliveryCases {
       expect(marked).toEqual([id]);
       expect(again).toEqual([]);
       expect(
-        await comments.undelivered({ principalId: first, limit: 10 }),
+        await comments.undelivered({
+          workspaceId: foundingWorkspaceId,
+          principalId: first,
+          limit: 10,
+        }),
       ).toEqual([]);
       expect(
         (
@@ -195,13 +207,18 @@ export class ArtifactCommentDeliveryCases {
       const id = posted.outcome === 'posted' ? posted.comment.id : '';
 
       const marked = await comments.markDelivered({
+        workspaceId: foundingWorkspaceId,
         principalId: first,
         commentIds: [id, envelope(9)],
       });
 
       expect(marked).toEqual([]);
       expect(
-        await comments.undelivered({ principalId: second, limit: 10 }),
+        await comments.undelivered({
+          workspaceId: foundingWorkspaceId,
+          principalId: second,
+          limit: 10,
+        }),
       ).toHaveLength(1);
     });
   }

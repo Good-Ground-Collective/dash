@@ -76,9 +76,10 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     items: MailboxItem[];
   }): Promise<MailboxResult[]> {
     AgentReporterGuard.check(props);
-    const { principalId } = props.caller;
+    const { principalId, workspaceId } = props.caller;
 
     const missing = await this.artifactIntake.missingContent({
+      workspaceId,
       principalId,
       messages: props.items.flatMap((item) =>
         item.valid && item.kind === 'artifact' ? [item.message] : [],
@@ -212,12 +213,16 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       return { outcome: 'invalid', reason: 'id-in-use', issues: [] };
     }
     if (taken.kind === 'existing') {
-      await this.recoverHeld({ principalId, question: taken.question });
+      await this.recoverHeld({
+        principalId,
+        workspaceId: props.workspaceId,
+        question: taken.question,
+      });
       return { outcome: 'duplicate', questionId: taken.question.id };
     }
 
     if (hold) {
-      await this.settleHeld({ principalId, message });
+      await this.settleHeld(props);
     } else {
       await this.announcements.opened({
         principalId,
@@ -231,9 +236,10 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   /** Finishes a held question a first try left without its Needs you item, from the message stored when it was first taken in. A retry under the same id may list other artifacts, and only the stored ones belong to the question, so they are checked again and the retry's are never linked. */
   private async recoverHeld(props: {
     principalId: string;
+    workspaceId: string;
     question: AgentQuestionRecord;
   }): Promise<void> {
-    const { principalId, question } = props;
+    const { principalId, workspaceId, question } = props;
     if (question.status !== 'open' || question.needsYouItemId !== null) {
       return;
     }
@@ -242,21 +248,28 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       return;
     }
     const checked = await this.artifactGate.check({
+      workspaceId,
       principalId,
       message: stored.data,
     });
     if (checked.kind === 'checked') {
-      await this.settleHeld({ principalId, message: stored.data });
+      await this.settleHeld({
+        principalId,
+        workspaceId,
+        message: stored.data,
+      });
     }
   }
 
   /** Ties a held question to its artifacts and puts it in front of the person or withdraws it, as far as the artifacts allow. Safe to repeat: it finishes what a first try left half done. */
   private async settleHeld(props: {
     principalId: string;
+    workspaceId: string;
     message: MailboxQuestion;
   }): Promise<void> {
     const { principalId, message } = props;
     await this.artifactGate.attach({
+      workspaceId: props.workspaceId,
       principalId,
       questionId: message.id,
       message,

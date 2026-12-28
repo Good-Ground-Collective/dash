@@ -246,6 +246,7 @@ describe.skipIf(databaseUrl === null)(
           link: () =>
             world.artifacts
               .linkQuestion({
+                workspaceId: foundingWorkspaceId,
                 principalId: world.principalId,
                 artifactIds: [pending.artifactId],
                 questionId: message.id,
