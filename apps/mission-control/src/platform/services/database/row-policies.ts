@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy, type PgTable } from 'drizzle-orm/pg-core';
 
 /** The row-level security policies that tables declare. */
@@ -24,7 +24,8 @@ export class RowPolicies {
    * policy limits reads and writes only rows whose `through` column names a parent row of the
    * transaction's workspace. With no `WITH CHECK` of its own, `USING` also checks each inserted or
    * updated row, which a foreign key cannot do because its lookup is not limited by row-level
-   * security.
+   * security. `alsoRequire` is a further condition a row has to meet, for a row that names a
+   * second parent.
    */
   static inheritedRowPolicy(
     name: string,
@@ -32,12 +33,26 @@ export class RowPolicies {
       through,
       parent,
       parentKey,
-    }: { through: AnyPgColumn; parent: PgTable; parentKey: AnyPgColumn },
+      alsoRequire,
+    }: {
+      through: AnyPgColumn;
+      parent: PgTable;
+      parentKey: AnyPgColumn;
+      alsoRequire?: SQL | undefined;
+    },
   ) {
+    const ownsParent = RowPolicies.parentInWorkspace({
+      through,
+      parent,
+      parentKey,
+    });
     return pgPolicy(name, {
       as: 'permissive',
       for: 'all',
-      using: sql`EXISTS (SELECT 1 FROM ${parent} p WHERE p.${sql.identifier(parentKey.name)} = ${through} AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)`,
+      using:
+        alsoRequire === undefined
+          ? ownsParent
+          : sql`${ownsParent} AND ${alsoRequire}`,
     });
   }
 
@@ -57,7 +72,36 @@ export class RowPolicies {
     return pgPolicy(name, {
       as: 'permissive',
       for: 'all',
-      using: sql`EXISTS (SELECT 1 FROM ${parent} p WHERE p.${sql.identifier(parentKey.name)} = ${through})`,
+      using: RowPolicies.visibleParent({ through, parent, parentKey }),
     });
+  }
+
+  /** Whether `through` names a row of `parent` that belongs to the transaction's workspace. */
+  static parentInWorkspace({
+    through,
+    parent,
+    parentKey,
+  }: {
+    through: AnyPgColumn;
+    parent: PgTable;
+    parentKey: AnyPgColumn;
+  }): SQL {
+    return sql`EXISTS (SELECT 1 FROM ${parent} p WHERE p.${sql.identifier(parentKey.name)} = ${through} AND p.workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)`;
+  }
+
+  /**
+   * Whether `through` names a row of `parent` that the parent's own policy lets the role see,
+   * for a parent with no `workspace_id` of its own.
+   */
+  static visibleParent({
+    through,
+    parent,
+    parentKey,
+  }: {
+    through: AnyPgColumn;
+    parent: PgTable;
+    parentKey: AnyPgColumn;
+  }): SQL {
+    return sql`EXISTS (SELECT 1 FROM ${parent} p WHERE p.${sql.identifier(parentKey.name)} = ${through})`;
   }
 }

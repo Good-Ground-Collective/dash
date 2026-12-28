@@ -8,6 +8,7 @@ import {
 
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { ArtifactRowPolicies } from '#src/artifacts/repositories/artifacts/artifact-row-policies.ts';
 
 /**
@@ -32,6 +33,11 @@ export const artifactQuestionTable = pgTable(
     ArtifactRowPolicies.artifactRowPolicy(
       'artifact_question_workspace',
       table.artifactId,
+      RowPolicies.visibleParent({
+        through: table.questionId,
+        parent: agentQuestionTable,
+        parentKey: agentQuestionTable.id,
+      }),
     ),
   ],
 ).enableRLS();

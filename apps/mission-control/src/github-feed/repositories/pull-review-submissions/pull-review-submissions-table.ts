@@ -8,6 +8,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -40,9 +41,7 @@ export const githubPullReviewSubmissionTable = pgTable(
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     idempotencyKey: uuid('idempotency_key').notNull(),
     pullRequestNodeId: text('pull_request_node_id').notNull(),
-    connectionId: uuid('connection_id').references(() => connectionTable.id, {
-      onDelete: 'set null',
-    }),
+    connectionId: uuid('connection_id'),
     connectionKind: text('connection_kind', {
       // SAFETY: The Zod enum is declared with a nonempty literal list.
       enum: connectionKindSchema.options as [
@@ -68,6 +67,11 @@ export const githubPullReviewSubmissionTable = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (table) => [
+    foreignKey({
+      name: 'github_pull_review_submission_connection_id_workspace_fk',
+      columns: [table.connectionId, table.workspaceId],
+      foreignColumns: [connectionTable.id, connectionTable.workspaceId],
+    }).onDelete('set null'),
     index('github_pull_review_submission_workspace_id_idx').on(
       table.workspaceId,
     ),

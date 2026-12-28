@@ -1023,6 +1023,13 @@
       "when": 1798428286334,
       "tag": "0150_remaining_child_row_security",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1798429894057,
+      "tag": "0151_same_workspace_foreign_keys",
+      "breakpoints": true
     }
   ]
 }

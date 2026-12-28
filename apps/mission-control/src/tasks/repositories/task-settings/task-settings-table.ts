@@ -4,6 +4,7 @@ import {
   primaryKey,
   timestamp,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -23,15 +24,20 @@ export const taskSettingsTable = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
-    defaultBenchId: uuid('default_bench_id').references(
-      () => serviceProfileTable.principalId,
-      { onDelete: 'set null' },
-    ),
+    defaultBenchId: uuid('default_bench_id'),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'task_settings_default_bench_id_workspace_fk',
+      columns: [table.defaultBenchId, table.workspaceId],
+      foreignColumns: [
+        serviceProfileTable.principalId,
+        serviceProfileTable.workspaceId,
+      ],
+    }).onDelete('set null'),
     primaryKey({ columns: [table.ownerUserId, table.workspaceId] }),
     index('task_settings_workspace_id_idx').on(table.workspaceId),
     RowPolicies.workspaceRowPolicy('task_settings_workspace'),

@@ -7,6 +7,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  unique,
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -39,6 +40,10 @@ export const agentProfileTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique('agent_profile_id_workspace_id_unique').on(
+      table.id,
+      table.workspaceId,
+    ),
     uniqueIndex('agent_profile_workspace_name_unique').on(
       table.workspaceId,
       sql`lower(${table.name})`,

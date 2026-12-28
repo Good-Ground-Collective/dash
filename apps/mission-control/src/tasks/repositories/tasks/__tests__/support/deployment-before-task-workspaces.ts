@@ -2,7 +2,6 @@ import { inject } from 'vitest';
 import { z } from 'zod';
 
 import { DatabaseBeforeMigration } from '#src/platform/__tests__/support/database-before-migration.ts';
-import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -57,8 +56,16 @@ export class DeploymentBeforeTaskWorkspaces {
     }
   }
 
+  /**
+   * Upgrades to just before links had to stay inside a workspace. The threads these tests store ran
+   * on benches of two workspaces, so some of their tasks end up naming a bench of another one,
+   * which that upgrade refuses.
+   */
   async upgrade(): Promise<void> {
-    await this.database.migrate({ migrationsFolder: MigrationsFolder.path() });
+    await DatabaseBeforeMigration.upgrade(
+      this.database,
+      'same_workspace_foreign_keys',
+    );
   }
 
   async workspace(id: string, createdAt: string): Promise<void> {

@@ -179,6 +179,7 @@ export class ArtifactTicketCases {
       });
       await ArtifactTicketCases.accepted(world(), 2, {
         artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
+        principalId: artifactPrincipals.elsewhere,
         workspaceId: otherArtifactWorkspaceId,
         links: { ticket: ticketUrl },
       });

@@ -9,6 +9,7 @@ import {
 
 import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { AgentProfileRowPolicies } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-row-policies.ts';
 
 /**
@@ -35,6 +36,11 @@ export const agentProfileBenchTable = pgTable(
     AgentProfileRowPolicies.agentProfileRowPolicy(
       'agent_profile_bench_workspace',
       table.agentProfileId,
+      RowPolicies.parentInWorkspace({
+        through: table.benchId,
+        parent: serviceProfileTable,
+        parentKey: serviceProfileTable.principalId,
+      }),
     ),
   ],
 ).enableRLS();

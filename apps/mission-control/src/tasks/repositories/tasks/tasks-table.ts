@@ -13,13 +13,11 @@ import {
   unique,
   uniqueIndex,
   uuid,
-  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
-import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { TaskWorkspaceKeys } from '#src/tasks/repositories/task-workspace-keys/task-workspace-keys.ts';
 import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import {
   type TaskLinks,
@@ -55,6 +53,9 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * wait for the bench, which hears each once; `paused_at` is set while the mission is paused.
  * `stop_requested_at` stays once set, and `stop_served_at` is when the current claim heard of it.
  *
+ * The bench, agent profile and parent task it names belong to its workspace too, and removing
+ * one of them nulls only the column that names it.
+ *
  * `agent_profile_id` is the agent the task runs as, and null when it runs as its owner.
  * `claude_token_id` is the Claude token the latest claim chose for the run, and null before a
  * claim or once that token is removed.
@@ -82,26 +83,17 @@ export const taskTable = pgTable(
       .notNull()
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     threadId: uuid('thread_id').notNull(),
-    parentTaskId: uuid('parent_task_id').references(
-      (): AnyPgColumn => taskTable.id,
-      { onDelete: 'set null' },
-    ),
+    parentTaskId: uuid('parent_task_id'),
     origin: text('origin', { enum: taskOrigins }).notNull(),
     ownerUserId: uuid('owner_user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'restrict' }),
-    serviceProfileId: uuid('service_profile_id').references(
-      () => serviceProfileTable.principalId,
-      { onDelete: 'set null' },
-    ),
+    serviceProfileId: uuid('service_profile_id'),
     benchName: text('bench_name').notNull(),
     authorUserId: uuid('author_user_id').references(() => userTable.id, {
       onDelete: 'set null',
     }),
-    agentProfileId: uuid('agent_profile_id').references(
-      () => agentProfileTable.id,
-      { onDelete: 'set null' },
-    ),
+    agentProfileId: uuid('agent_profile_id'),
     claudeTokenId: uuid('claude_token_id').references(
       () => claudeTokenTable.id,
       { onDelete: 'set null' },
@@ -160,6 +152,7 @@ export const taskTable = pgTable(
       columns: [table.threadId, table.workspaceId],
       foreignColumns: [researchThreadTable.id, researchThreadTable.workspaceId],
     }).onDelete('cascade'),
+    ...TaskWorkspaceKeys.of(table),
     unique('task_id_workspace_id_unique').on(table.id, table.workspaceId),
     index('task_workspace_queued_idx').on(table.workspaceId, table.queuedAt),
     index('task_claim_idx').on(

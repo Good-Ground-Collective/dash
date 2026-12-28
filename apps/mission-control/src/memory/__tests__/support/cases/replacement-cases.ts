@@ -43,7 +43,6 @@ export class ReplacementCases {
         const problem = MissionNoteFixtures.draft('problem');
         const owned = MissionNoteFixtures.draft('decision', {
           workspaceId: noteIds.otherWorkspace,
-          reportedBy: noteIds.graceBench,
         });
         for (const stored of [earlier, elsewhere, problem, owned]) {
           await subject.repository().store(stored);

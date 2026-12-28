@@ -57,6 +57,7 @@ export class ArtifactLibraryWorkspaceCases {
       });
       await ArtifactLibraryWorkspaceCases.accept(world(), 2, {
         artifactId: second,
+        principalId: artifactPrincipals.elsewhere,
         workspaceId: otherArtifactWorkspaceId,
       });
 

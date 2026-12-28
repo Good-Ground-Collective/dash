@@ -24,6 +24,7 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
     [artifactPrincipals.first, 'Agent one'],
     [artifactPrincipals.second, 'Agent two'],
     [artifactPrincipals.unnamed, ''],
+    [artifactPrincipals.elsewhere, 'Agent elsewhere'],
   ]);
 
   constructor(props: z.input<typeof inMemoryArtifactTicketsPropsSchema>) {

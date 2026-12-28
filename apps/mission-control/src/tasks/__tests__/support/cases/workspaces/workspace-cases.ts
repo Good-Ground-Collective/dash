@@ -8,12 +8,11 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const elsewhere = taskIds.otherWorkspace;
 
-/** A task is reached through its own workspace only, and runs on a bench of that workspace only. */
+/** A task is reached through its own workspace only. */
 export class WorkspaceCases {
   static define(world: () => TaskWorld): void {
     WorkspaceCases.refusesChatControls(world);
     WorkspaceCases.refusesMissionControls(world);
-    WorkspaceCases.keepsTasksOffABenchElsewhere(world);
   }
 
   private static refusesChatControls(world: () => TaskWorld): void {
@@ -62,33 +61,6 @@ export class WorkspaceCases {
             taskId: mission.id,
           }),
         ).toEqual(mission);
-      });
-    });
-  }
-
-  private static keepsTasksOffABenchElsewhere(world: () => TaskWorld): void {
-    describe('a queued task whose bench is in another workspace', () => {
-      it('is neither offered to the bench nor claimed by it, and keeps its own workspace', async () => {
-        const task = await TaskQueueing.queue(world());
-        await world().moveBench({
-          benchId: taskIds.deskBench,
-          workspaceId: elsewhere,
-        });
-
-        expect(await world().tasks.offers(taskIds.deskBench, 10)).toEqual([]);
-        expect(
-          await world().tasks.claim({
-            benchId: taskIds.deskBench,
-            taskId: task.id,
-            now: MissionRunFixtures.at(1),
-          }),
-        ).toEqual({ kind: 'unavailable' });
-        expect(
-          await world().tasks.find({
-            workspaceId: foundingWorkspaceId,
-            taskId: task.id,
-          }),
-        ).toEqual(task);
       });
     });
   }

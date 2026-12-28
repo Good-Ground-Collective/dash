@@ -33,6 +33,16 @@ export class DatabaseBeforeMigration {
       queryTimeoutMilliseconds: 0,
     });
 
+    await DatabaseBeforeMigration.upgrade(database, props.migration);
+
+    return database;
+  }
+
+  /** Runs every migration `database` has not run yet that comes before `migration`, named by its tag without the number. */
+  static async upgrade(
+    database: PostgresDatabase,
+    migration: string,
+  ): Promise<void> {
     const folder = await mkdtemp(join(tmpdir(), 'dash-migrations-'));
     await cp(MigrationsFolder.path(), folder, { recursive: true });
     const journalPath = join(folder, 'meta', '_journal.json');
@@ -41,9 +51,7 @@ export class DatabaseBeforeMigration {
     );
     const { idx: first } = z
       .object({ idx: z.number() })
-      .parse(
-        journal.entries.find(({ tag }) => tag.endsWith(`_${props.migration}`)),
-      );
+      .parse(journal.entries.find(({ tag }) => tag.endsWith(`_${migration}`)));
     await writeFile(
       journalPath,
       JSON.stringify({
@@ -53,7 +61,5 @@ export class DatabaseBeforeMigration {
     );
     await database.migrate({ migrationsFolder: folder });
     await rm(folder, { recursive: true });
-
-    return database;
   }
 }

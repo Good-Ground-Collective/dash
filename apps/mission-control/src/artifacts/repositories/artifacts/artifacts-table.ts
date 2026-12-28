@@ -9,6 +9,7 @@ import {
   timestamp,
   unique,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 
 import type {
@@ -28,11 +29,7 @@ export const artifactTable = pgTable(
   'artifact',
   {
     id: uuid('id').primaryKey(),
-    serviceProfileId: uuid('service_profile_id')
-      .notNull()
-      .references(() => serviceProfileTable.principalId, {
-        onDelete: 'cascade',
-      }),
+    serviceProfileId: uuid('service_profile_id').notNull(),
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
@@ -50,6 +47,14 @@ export const artifactTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'artifact_service_profile_id_workspace_fk',
+      columns: [table.serviceProfileId, table.workspaceId],
+      foreignColumns: [
+        serviceProfileTable.principalId,
+        serviceProfileTable.workspaceId,
+      ],
+    }).onDelete('cascade'),
     index('artifact_service_profile_idx').on(
       table.serviceProfileId,
       table.updatedAt,

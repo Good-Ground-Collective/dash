@@ -16,6 +16,7 @@ import {
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { agentQuestionAnsweredIns } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import { agentQuestionStatuses } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import { ServiceProfileRowPolicies } from '#src/auth/repositories/service-principals/service-profile-row-policies.ts';
@@ -74,6 +75,11 @@ export const agentQuestionTable = pgTable(
     ServiceProfileRowPolicies.serviceProfileRowPolicy(
       'agent_question_workspace',
       table.reportedBy,
+      sql`(${table.needsYouItemId} IS NULL OR ${RowPolicies.parentInWorkspace({
+        through: table.needsYouItemId,
+        parent: needsYouItemTable,
+        parentKey: needsYouItemTable.id,
+      })})`,
     ),
   ],
 ).enableRLS();

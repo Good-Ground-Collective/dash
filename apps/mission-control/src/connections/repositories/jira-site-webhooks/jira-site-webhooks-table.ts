@@ -4,6 +4,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
@@ -26,15 +27,18 @@ export const jiraSiteWebhookTable = pgTable(
     site: text('site').notNull(),
     sealedSecret: text('sealed_secret').notNull(),
     jiraWebhookId: text('jira_webhook_id'),
-    registeredBy: uuid('registered_by').references(() => connectionTable.id, {
-      onDelete: 'set null',
-    }),
+    registeredBy: uuid('registered_by'),
     registeredAt: timestamp('registered_at', { withTimezone: true }),
     rotatedAt: timestamp('rotated_at', { withTimezone: true }),
     lastDeliveryAt: timestamp('last_delivery_at', { withTimezone: true }),
     lastDeliveryEvent: text('last_delivery_event'),
   },
   (table) => [
+    foreignKey({
+      name: 'jira_site_webhook_registered_by_workspace_fk',
+      columns: [table.registeredBy, table.workspaceId],
+      foreignColumns: [connectionTable.id, connectionTable.workspaceId],
+    }).onDelete('set null'),
     uniqueIndex('jira_site_webhook_workspace_site_idx').on(
       table.workspaceId,
       table.site,
