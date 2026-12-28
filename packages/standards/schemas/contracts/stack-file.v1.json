@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    { "properties": { "image": {} }, "required": ["image"] },
+    { "properties": { "dockerfile": {} }, "required": ["dockerfile"] }
+  ],
+  "not": {
+    "properties": { "dockerfile": {}, "image": {} },
+    "required": ["image", "dockerfile"]
+  },
+  "properties": {
+    "dockerfile": {
+      "description": "The Dockerfile the sandbox image is built from, relative to the repository root. This check is on the text only: the consumer must also refuse a symlink that leaves the repository when it opens the file, and the same for `.dash/stack.yaml` itself.",
+      "maxLength": 255,
+      "pattern": "^(?:[^/\\\\.\\p{Cc}][^/\\\\\\p{Cc}]*|\\.[^/\\\\.\\p{Cc}][^/\\\\\\p{Cc}]*|\\.\\.[^/\\\\\\p{Cc}]+)(?:\\/(?:[^/\\\\.\\p{Cc}][^/\\\\\\p{Cc}]*|\\.[^/\\\\.\\p{Cc}][^/\\\\\\p{Cc}]*|\\.\\.[^/\\\\\\p{Cc}]+))*$",
+      "type": "string"
+    },
+    "image": {
+      "description": "The image the task runs in. A file holds exactly one of `image` and `dockerfile`.",
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+      "type": "string"
+    },
+    "services": {
+      "description": "The services the repository declares.",
+      "properties": {
+        "default": {
+          "description": "Started before the agent.",
+          "items": {
+            "properties": {
+              "command": {
+                "description": "Replaces the command of the image, exec form.",
+                "items": {
+                  "maxLength": 2000,
+                  "pattern": "^[^\\0]*$",
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "type": "array"
+              },
+              "env": {
+                "additionalProperties": {
+                  "maxLength": 4096,
+                  "pattern": "^[^\\0]*$",
+                  "type": "string"
+                },
+                "description": "The environment of the service. A reader never logs a value.",
+                "maxProperties": 50,
+                "propertyNames": {
+                  "maxLength": 128,
+                  "not": { "const": "__proto__" },
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "healthCheck": {
+                "description": "How to tell the service is ready.",
+                "properties": {
+                  "command": {
+                    "description": "Run inside the service container, exec form. Exit status 0 means healthy.",
+                    "items": {
+                      "maxLength": 2000,
+                      "pattern": "^[^\\0]*$",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "intervalSeconds": {
+                    "description": "The time between checks.",
+                    "maximum": 3600,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "retries": {
+                    "description": "How many failed checks in a row make the service unhealthy.",
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "startPeriodSeconds": {
+                    "description": "How long failures are not counted after the service starts.",
+                    "maximum": 3600,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "timeoutSeconds": {
+                    "description": "The longest one check may run.",
+                    "maximum": 3600,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": ["command"],
+                "type": "object"
+              },
+              "image": {
+                "description": "The image reference the service runs.",
+                "maxLength": 255,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+                "type": "string"
+              },
+              "name": {
+                "description": "The host name the service has on the task network. Unique across `default` and `optional`; a reader checks this.",
+                "maxLength": 63,
+                "pattern": "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$",
+                "type": "string"
+              },
+              "port": {
+                "description": "The port the service listens on.",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": ["name", "image", "port"],
+            "type": "object"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "optional": {
+          "description": "Started only when the agent asks for one by name.",
+          "items": {
+            "properties": {
+              "command": {
+                "description": "Replaces the command of the image, exec form.",
+                "items": {
+                  "maxLength": 2000,
+                  "pattern": "^[^\\0]*$",
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "type": "array"
+              },
+              "env": {
+                "additionalProperties": {
+                  "maxLength": 4096,
+                  "pattern": "^[^\\0]*$",
+                  "type": "string"
+                },
+                "description": "The environment of the service. A reader never logs a value.",
+                "maxProperties": 50,
+                "propertyNames": {
+                  "maxLength": 128,
+                  "not": { "const": "__proto__" },
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "healthCheck": {
+                "description": "How to tell the service is ready.",
+                "properties": {
+                  "command": {
+                    "description": "Run inside the service container, exec form. Exit status 0 means healthy.",
+                    "items": {
+                      "maxLength": 2000,
+                      "pattern": "^[^\\0]*$",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "intervalSeconds": {
+                    "description": "The time between checks.",
+                    "maximum": 3600,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "retries": {
+                    "description": "How many failed checks in a row make the service unhealthy.",
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "startPeriodSeconds": {
+                    "description": "How long failures are not counted after the service starts.",
+                    "maximum": 3600,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "timeoutSeconds": {
+                    "description": "The longest one check may run.",
+                    "maximum": 3600,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": ["command"],
+                "type": "object"
+              },
+              "image": {
+                "description": "The image reference the service runs.",
+                "maxLength": 255,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+                "type": "string"
+              },
+              "name": {
+                "description": "The host name the service has on the task network. Unique across `default` and `optional`; a reader checks this.",
+                "maxLength": 63,
+                "pattern": "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$",
+                "type": "string"
+              },
+              "port": {
+                "description": "The port the service listens on.",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": ["name", "image", "port"],
+            "type": "object"
+          },
+          "maxItems": 10,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "type": "object"
+}

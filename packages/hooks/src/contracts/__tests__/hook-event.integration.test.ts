@@ -1,5 +1,11 @@
 /* eslint-disable max-lines -- one file per source file, and the launcher scenarios share its sandbox */
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readFile,
+  realpath,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -646,5 +652,100 @@ describe('dash-heartbeats launcher survives an install.log it cannot write', () 
     expect(
       await sandbox.exists(path.join(sandbox.pluginData, 'install.lock')),
     ).toBe(false);
+  });
+});
+
+describe('dash-heartbeats launcher uses an install shipped inside the plugin folder', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it.each(['session-start', 'session-end'])(
+    'runs %s from it, with no install and no refresh',
+    async (event) => {
+      const root = await sandbox.installInPluginRoot(
+        await sandbox.pinnedVersion(),
+      );
+
+      await sandbox.run([event]);
+      await sandbox.settle();
+
+      expect(await sandbox.invokedPaths()).toEqual([
+        path.join(root, 'node_modules', '.bin', 'dash-hooks'),
+      ]);
+      expect(await sandbox.npmCalls()).toEqual([]);
+      expect(await sandbox.installEntries()).toEqual([]);
+    },
+  );
+
+  it('starts no install even when it is below the pin', async () => {
+    await sandbox.installInPluginRoot('1.1.0');
+
+    await sandbox.run(['session-start']);
+    await sandbox.run(['session-end']);
+    await sandbox.settle();
+
+    expect(await sandbox.npmCalls()).toEqual([]);
+    expect(await sandbox.hookCalls()).toEqual(['session-start', 'session-end']);
+  });
+
+  it('prefers an install in the data directory', async () => {
+    await sandbox.installInPluginRoot(await sandbox.pinnedVersion());
+    await sandbox.installDashHooks(await sandbox.pinnedVersion());
+
+    await sandbox.run(['session-end']);
+
+    expect(await sandbox.invokedPaths()).toEqual([
+      path.join(await sandbox.currentInstall(), 'node_modules/.bin/dash-hooks'),
+    ]);
+  });
+});
+
+describe('dash-heartbeats bin/dash-hooks finds an install shipped inside the plugin folder', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('is what bin/dash-hooks runs, whatever the Claude config directory', async () => {
+    const root = await sandbox.installInPluginRoot(
+      await sandbox.pinnedVersion(),
+    );
+
+    await sandbox.runBinShim(['away'], path.join(sandbox.directory, 'a-run'));
+    await sandbox.runBinShim(['away'], path.join(sandbox.directory, 'another'));
+
+    const shipped = path.join(root, 'node_modules', '.bin', 'dash-hooks');
+    expect(await sandbox.invokedPaths()).toEqual([shipped, shipped]);
+  });
+
+  it('gives way in bin/dash-hooks to an install in the config directory', async () => {
+    await sandbox.installInPluginRoot(await sandbox.pinnedVersion());
+    const config = path.join(sandbox.directory, 'config');
+    const data = path.join(config, 'plugins/data/dash-heartbeats-other');
+    await mkdir(path.join(data, 'node_modules', '.bin'), { recursive: true });
+    await symlink(
+      sandbox.hooksTemplate,
+      path.join(data, 'node_modules', '.bin', 'dash-hooks'),
+    );
+
+    await sandbox.runBinShim(['away'], config);
+
+    expect(await sandbox.invokedPaths()).toEqual([
+      path.join(data, 'node_modules', '.bin', 'dash-hooks'),
+    ]);
   });
 });

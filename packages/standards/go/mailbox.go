@@ -162,6 +162,32 @@ func InboxFile(sessionDirectory, fileName string) (string, error) {
 	return filepath.Join(sessionDirectory, "inbox", fileName), nil
 }
 
+// ServicesDirectory is the folder where a boxed agent and the daemon exchange
+// service requests and replies. No forwarder reads it.
+func ServicesDirectory(sessionDirectory string) string {
+	return filepath.Join(sessionDirectory, "services")
+}
+
+// ServiceRequestFile is the file holding the sandbox.service-request with this
+// envelope ID, which the agent writes for the daemon to read.
+func ServiceRequestFile(sessionDirectory, requestID string) (string, error) {
+	if !fileIDPattern.MatchString(requestID) {
+		return "", fmt.Errorf("%w: request id %q", ErrInvalidMailboxID, requestID)
+	}
+
+	return filepath.Join(ServicesDirectory(sessionDirectory), requestID+".request.json"), nil
+}
+
+// ServiceReplyFile is the file holding the sandbox.service-reply to the request
+// with this envelope ID, which the daemon writes for the agent to read.
+func ServiceReplyFile(sessionDirectory, requestID string) (string, error) {
+	if !fileIDPattern.MatchString(requestID) {
+		return "", fmt.Errorf("%w: request id %q", ErrInvalidMailboxID, requestID)
+	}
+
+	return filepath.Join(ServicesDirectory(sessionDirectory), requestID+".reply.json"), nil
+}
+
 // SessionDescriptorFile is the optional session.json naming the session's role.
 func SessionDescriptorFile(sessionDirectory string) string {
 	return filepath.Join(sessionDirectory, "session.json")

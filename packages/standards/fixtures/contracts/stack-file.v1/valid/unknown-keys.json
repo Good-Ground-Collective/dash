@@ -1,0 +1,19 @@
+{
+  "image": "node:24",
+  "later": null,
+  "services": {
+    "extra": 1,
+    "default": [
+      {
+        "name": "redis",
+        "image": "redis:8",
+        "port": 6379,
+        "volumes": ["/data"],
+        "healthCheck": {
+          "command": ["true"],
+          "later": true
+        }
+      }
+    ]
+  }
+}

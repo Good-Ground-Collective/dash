@@ -1,0 +1,8 @@
+**
+!package.json
+!plugins/dash-heartbeats
+plugins/dash-heartbeats/.npmrc
+plugins/dash-heartbeats/README.md
+**/node_modules
+**/.env
+**/.env.*

@@ -15,6 +15,7 @@ import {
   otherWorkspaceId,
   reporterIds,
 } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { everyFoundingSessionFilter } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { SweepCutoffs } from '#src/agents/__tests__/fixtures/sweep-cutoffs.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -193,6 +194,32 @@ describe.skipIf(databaseUrl === null)(
 
       expect(await listedIn(foundingWorkspaceId)).toEqual(['in-a']);
       expect(await listedIn(otherWorkspaceId)).toEqual(['in-b']);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionRepository list order',
+  () => {
+    it('lists sessions that started at the same time by session id', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      for (const sessionId of ['second', 'first']) {
+        await database.heartbeats.record(
+          AgentRecordsDatabase.record({ sessionId, seq: 1 }),
+        );
+      }
+      await database.database.orm.execute(
+        sql`update agent_session set started_at = '2026-11-26T08:00:00Z'`,
+      );
+
+      const listed = await database.sessions.listUpdatedSince(
+        everyFoundingSessionFilter,
+      );
+
+      expect(
+        listed.map(({ sessionId }) => sessionId),
+        'got the listed session ids, wanted them by id',
+      ).toEqual(['first', 'second']);
     });
   },
 );

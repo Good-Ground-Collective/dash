@@ -14,29 +14,31 @@ import (
 // that reads it. A schema without an entry here fails TestEverySchemaHasFixtures.
 func decoders() map[string]func([]byte) (any, error) {
 	return map[string]func([]byte) (any, error){
-		"agent.answer.v1":         decode[AgentAnswerV1],
-		"agent.artifact.v1":       decode[AgentArtifactV1],
-		"agent.heartbeat.v1":      decode[AgentHeartbeatV1],
-		"agent.question.v1":       decode[AgentQuestionV1],
-		"agent.stop.v1":           decode[AgentStopV1],
-		"artifact.comment.v1":     decode[ArtifactCommentV1],
-		"artifact.status.v1":      decode[ArtifactStatusV1],
-		"bench.command-result.v2": decode[BenchCommandResultV2],
-		"bench.command.v1":        decode[BenchCommandV1],
-		"bench.config.v1":         decode[BenchConfigV1],
-		"bench.harnesses.v1":      decode[BenchHarnessesV1],
-		"bench.info.v1":           decode[BenchInfoV1],
-		"bench.metrics.v1":        decode[BenchMetricsV1],
-		"bench.processes.v1":      decode[BenchProcessesV1],
-		"example.ping.v1":         decode[ExamplePingV1],
-		"mission.decision.v1":     decode[MissionDecisionV1],
-		"mission.handoff.v1":      decode[MissionHandoffV1],
-		"mission.observation.v1":  decode[MissionObservationV1],
-		"mission.problem.v1":      decode[MissionProblemV1],
-		"mission.status.v1":       decode[MissionStatusV1],
-		"task.assigned.v1":        decode[TaskAssignedV1],
-		"task.result.v1":          decode[TaskResultV1],
-		"task.update.v1":          decode[TaskUpdateV1],
+		"agent.answer.v1":            decode[AgentAnswerV1],
+		"agent.artifact.v1":          decode[AgentArtifactV1],
+		"agent.heartbeat.v1":         decode[AgentHeartbeatV1],
+		"agent.question.v1":          decode[AgentQuestionV1],
+		"agent.stop.v1":              decode[AgentStopV1],
+		"artifact.comment.v1":        decode[ArtifactCommentV1],
+		"artifact.status.v1":         decode[ArtifactStatusV1],
+		"bench.command-result.v2":    decode[BenchCommandResultV2],
+		"bench.command.v1":           decode[BenchCommandV1],
+		"bench.config.v1":            decode[BenchConfigV1],
+		"bench.harnesses.v1":         decode[BenchHarnessesV1],
+		"bench.info.v1":              decode[BenchInfoV1],
+		"bench.metrics.v1":           decode[BenchMetricsV1],
+		"bench.processes.v1":         decode[BenchProcessesV1],
+		"example.ping.v1":            decode[ExamplePingV1],
+		"mission.decision.v1":        decode[MissionDecisionV1],
+		"mission.handoff.v1":         decode[MissionHandoffV1],
+		"mission.observation.v1":     decode[MissionObservationV1],
+		"mission.problem.v1":         decode[MissionProblemV1],
+		"mission.status.v1":          decode[MissionStatusV1],
+		"sandbox.service-reply.v1":   decode[SandboxServiceReplyV1],
+		"sandbox.service-request.v1": decode[SandboxServiceRequestV1],
+		"task.assigned.v1":           decode[TaskAssignedV1],
+		"task.result.v1":             decode[TaskResultV1],
+		"task.update.v1":             decode[TaskUpdateV1],
 	}
 }
 
@@ -46,7 +48,8 @@ const mailboxFixturesDirectory = "mailbox"
 // bodiesFixturesDirectory holds fixtures for body formats, which are documents and have no Go types.
 const bodiesFixturesDirectory = "bodies"
 
-// contractsFixturesDirectory holds fixtures for contracts, which are documents and have no Go types.
+// contractsFixturesDirectory holds fixtures for contracts, which are documents and have no generated Go types.
+// stack_file_test.go reads the stack file's.
 const contractsFixturesDirectory = "contracts"
 
 // toolsFixturesDirectory holds fixtures for tools, which are inputs and outputs and have no Go types.

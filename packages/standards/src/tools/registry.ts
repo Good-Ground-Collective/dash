@@ -1,3 +1,4 @@
+import { addService } from '#src/tools/add-service.js';
 import { askHuman } from '#src/tools/ask-human.js';
 import { getAnswer } from '#src/tools/get-answer.js';
 import { recall } from '#src/tools/recall.js';
@@ -11,6 +12,7 @@ export const toolRegistry = [
   publishArtifact,
   remember,
   recall,
+  addService,
 ] as const;
 
 export type RegisteredTool = (typeof toolRegistry)[number];

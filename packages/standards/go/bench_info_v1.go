@@ -222,6 +222,9 @@ type BenchInfoV1PayloadTasks struct {
 	// A sentence for the owner on why the bench cannot run tasks, such as `Node is
 	// missing`.
 	Reason *string `json:"reason,omitempty,omitzero"`
+
+	// Whether the bench can run a task in a container. Absent: it cannot.
+	Sandbox *BenchInfoV1PayloadTasksSandbox `json:"sandbox,omitempty,omitzero"`
 }
 
 // The Claude Code the runner uses.
@@ -338,6 +341,87 @@ func (j *BenchInfoV1PayloadTasksNode) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
 	}
 	*j = BenchInfoV1PayloadTasksNode(plain)
+	return nil
+}
+
+// Whether the bench can run a task in a container. Absent: it cannot.
+type BenchInfoV1PayloadTasksSandbox struct {
+	// Whether the bench can run containers.
+	Ready bool `json:"ready"`
+
+	// A sentence for the owner on why the bench cannot run containers.
+	Reason *string `json:"reason,omitempty,omitzero"`
+
+	// The container runtime the bench found.
+	Runtime *BenchInfoV1PayloadTasksSandboxRuntime `json:"runtime,omitempty,omitzero"`
+}
+
+// The container runtime the bench found.
+type BenchInfoV1PayloadTasksSandboxRuntime struct {
+	// The container runtime, such as `OrbStack`.
+	Name string `json:"name"`
+
+	// The version of the container runtime.
+	Version string `json:"version"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchInfoV1PayloadTasksSandboxRuntime) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadTasksSandboxRuntime, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["name"]; raw != nil && !ok {
+		return fmt.Errorf("field name in BenchInfoV1PayloadTasksSandboxRuntime: required")
+	}
+	if _, ok := raw["version"]; raw != nil && !ok {
+		return fmt.Errorf("field version in BenchInfoV1PayloadTasksSandboxRuntime: required")
+	}
+	type Plain BenchInfoV1PayloadTasksSandboxRuntime
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Name)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "name", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Name)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "name", 100)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "version", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
+	}
+	*j = BenchInfoV1PayloadTasksSandboxRuntime(plain)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchInfoV1PayloadTasksSandbox) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadTasksSandbox, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["ready"]; raw != nil && !ok {
+		return fmt.Errorf("field ready in BenchInfoV1PayloadTasksSandbox: required")
+	}
+	type Plain BenchInfoV1PayloadTasksSandbox
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if plain.Reason != nil && utf8.RuneCountInString(string(*plain.Reason)) > 500 {
+		return fmt.Errorf("field %s length: must be <= %d", "reason", 500)
+	}
+	*j = BenchInfoV1PayloadTasksSandbox(plain)
 	return nil
 }
 

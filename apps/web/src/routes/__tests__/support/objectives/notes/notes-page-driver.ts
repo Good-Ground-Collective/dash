@@ -46,6 +46,14 @@ export class NotesPageDriver {
     await this.page.goto(props.path);
   }
 
+  /**
+   * Waits until `page` has hydrated the area filter. A choice made before then changes the select
+   * but submits nothing.
+   */
+  async filterReady(page: Page): Promise<void> {
+    await page.locator('[data-part="notes-area-filter"][data-ready]').waitFor();
+  }
+
   async reset(): Promise<void> {
     await this.post('/objectives/__stub/notes-reset');
   }

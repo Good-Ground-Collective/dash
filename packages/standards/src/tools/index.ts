@@ -1,4 +1,11 @@
 export {
+  type AddServiceInput,
+  type AddServiceOutput,
+  addService,
+  addServiceStatuses,
+  knownAddServiceRefusals,
+} from '#src/tools/add-service.js';
+export {
   type AskHumanInput,
   type AskHumanOutput,
   askHuman,
