@@ -1,3 +1,4 @@
+import { knownTaskNetworkModes } from '@good-ground-collective/agentic-communication-standards';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -62,6 +63,8 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
  * because a mission's status and handoff are kept per workspace and scope. The objective is named by its
  * tracker node id and is not a foreign key, because objective rows are replaced on every sync.
  * `claude_token_pin_id` is the Claude token the owner chose for the task.
+ *
+ * `network` is what the person who started the task let it reach, null meaning `internet`.
  *
  * `credentials_revoked_at` is set on a held task when a credential its run draws on is taken away.
  * Its lease is no longer extended, and the run ends as `RevokedRunEndings` says. It is cleared
@@ -148,6 +151,7 @@ export const taskTable = pgTable(
       { onDelete: 'set null' },
     ),
     missionSettings: jsonb('mission_settings').$type<MissionSettings>(),
+    network: text('network', { enum: knownTaskNetworkModes }),
   },
   (table) => [
     foreignKey({
@@ -189,6 +193,10 @@ export const taskTable = pgTable(
     check(
       'task_slot_weight_check',
       sql`${table.slotWeight} between ${sql.raw(String(taskSlotWeightRange.min))} and ${sql.raw(String(taskSlotWeightRange.max))}`,
+    ),
+    check(
+      'task_network_check',
+      sql`${table.network} is null or ${table.network} in ('internet', 'local')`,
     ),
     RowPolicies.workspaceRowPolicy('task_workspace'),
   ],

@@ -1,6 +1,9 @@
 import { missionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
-import { taskStateSchema } from '#lib/api/tasks/task-contracts.ts';
+import {
+  taskNetworkSchema,
+  taskStateSchema,
+} from '#lib/api/tasks/task-contracts.ts';
 import { reportedCharacterHueSchema } from '#lib/theme/character-hue.ts';
 
 /** The latest stop asked for over a mission's session: `deliveredAt` is null until a forwarder has written it to the session's inbox, and `expiredAt` is set once Mission Control stopped offering it. */
@@ -41,6 +44,7 @@ export const missionChatSchema = z.object({
   threadId: z.string(),
   taskId: z.string(),
   state: taskStateSchema,
+  network: taskNetworkSchema,
   agentId: z.string().nullable(),
   agentName: z.string().nullable(),
   agentHue: reportedCharacterHueSchema.default('neutral'),
@@ -88,6 +92,7 @@ export const missionStartRequestSchema = z.object({
   baseBranch: baseBranchSchema,
   ticketsInFlight: ticketsInFlightSchema,
   hostConfirmed: z.boolean().optional(),
+  network: z.literal('local').optional(),
 });
 
 export const startedMissionSchema = z.object({

@@ -34,6 +34,7 @@ export class StubMissionChats implements MissionChats {
     threadId: '00000000-0000-4000-8000-0000000000a1',
     taskId: '00000000-0000-4000-8000-0000000000a2',
     state: 'running',
+    network: 'internet',
     agentId: '00000000-0000-4000-8000-0000000000a3',
     agentName: 'Robin',
     agentHue: characterHues.forIdentifier('Robin'),

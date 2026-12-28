@@ -249,3 +249,40 @@ describe('MissionControlTaskActions on a task', () => {
     });
   });
 });
+
+describe('MissionControlTaskActions and the local network', () => {
+  const question = 'Which queue?';
+
+  it.each([
+    {
+      fields: { kind: 'chat', network: 'local' },
+      body: { question, kind: 'chat', network: 'local' },
+    },
+    {
+      fields: { kind: 'chat', network: 'internet' },
+      body: { question, kind: 'chat' },
+    },
+    {
+      fields: { kind: 'research', network: 'local' },
+      body: { question, kind: 'research' },
+    },
+  ])('posts $body for $fields', async ({ fields, body }) => {
+    const post = new Post({ fields: { question, ...fields } });
+
+    await expect(actions.ask(post.event)).rejects.toMatchObject({
+      status: 303,
+    });
+
+    expect(post.sent[0]?.body).toEqual(body);
+  });
+
+  it('never asks for it on a follow-up', async () => {
+    const post = new Post({
+      fields: { question, kind: 'chat', network: 'local' },
+    });
+
+    await actions.followUp(post.event);
+
+    expect(post.sent[0]?.body).toEqual({ question });
+  });
+});

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
+import type { TaskNetwork } from '#src/tasks/definitions/task-network/task-network.ts';
 import { type TaskKind } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
   TaskBenchCannotChatError,
@@ -55,7 +56,7 @@ const ownedTaskQueuePropsSchema = z.object({
 const threadTitleMax = 200;
 
 export interface TaskQueue {
-  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, with `TaskBenchPersonalError` for a Personal bench that the thread's starter did not pair, on `followUp` and `retry` too, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. A task that is refused leaves no thread behind, and leaves an answered thread answered. */
+  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench that is not of the workspace, with `TaskNoBenchError` when there is no bench to use, with `TaskBenchPersonalError` for a Personal bench that the thread's starter did not pair, on `followUp` and `retry` too, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. `network` is what the task may reach; `followUp` and `retry` take none and always queue for `internet`. A task that is refused leaves no thread behind, and leaves an answered thread answered. */
   create(props: {
     userId: string;
     workspaceId: string;
@@ -64,6 +65,7 @@ export interface TaskQueue {
     benchId?: string | undefined;
     objectiveId?: string | undefined;
     agentId?: string | undefined;
+    network?: TaskNetwork | undefined;
   }): Promise<{ thread: ResearchThread; task: Task }>;
   /**
    * Queues another question in a thread of the workspace, following the thread's latest `done`
@@ -143,6 +145,7 @@ export class OwnedTaskQueue implements TaskQueue {
     benchId?: string | undefined;
     objectiveId?: string | undefined;
     agentId?: string | undefined;
+    network?: TaskNetwork | undefined;
   }): Promise<{ thread: ResearchThread; task: Task }> {
     const question = taskQuestionSchema.parse(props.question);
     const objective =
@@ -188,6 +191,7 @@ export class OwnedTaskQueue implements TaskQueue {
         repository: objective?.repository ?? null,
         links: objective?.links ?? {},
         queuedAt: now,
+        network: props.network,
       },
     });
     await this.announcements.announce({ task, now });

@@ -300,3 +300,32 @@ describe('MissionStartDraftSvelte.benchUnassigned', () => {
     expect(draft.benchUnassigned).toBe(false);
   });
 });
+
+describe('MissionStartDraftSvelte.localNetwork', () => {
+  it('starts off, and holds the choice', () => {
+    const draft = Drafts.goodie();
+
+    expect(draft.localNetwork).toBe(false);
+    draft.chooseLocalNetwork(true);
+
+    expect(draft.localNetwork).toBe(true);
+  });
+
+  it.each(['warn', 'fail'] as const)(
+    'is off, and not offered, while the host check answers %s',
+    async (status) => {
+      const { draft } = await HostDrafts.answered(status);
+
+      draft.chooseLocalNetwork(true);
+
+      expect(draft.offersLocalNetwork).toBe(false);
+      expect(draft.localNetwork).toBe(false);
+    },
+  );
+
+  it('is offered while the host check passes', async () => {
+    const { draft } = await HostDrafts.answered('pass');
+
+    expect(draft.offersLocalNetwork).toBe(true);
+  });
+});

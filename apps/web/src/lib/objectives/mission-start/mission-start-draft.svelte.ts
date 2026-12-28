@@ -41,6 +41,7 @@ export class MissionStartDraftSvelte {
   private ticketsChosen = false;
   private asked = $state(0);
   private confirmed = $state(false);
+  private localNetworkChosen = $state(false);
   private answer = $state<ReadinessAnswer | null>(null);
 
   constructor(props: MissionStartDraftProps) {
@@ -96,6 +97,17 @@ export class MissionStartDraftSvelte {
     return this.confirmed && this.requiresHost;
   }
 
+  /** Whether the mission is cut off from the local network, which one the checks mark for the host is not. */
+  get offersLocalNetwork(): boolean {
+    return !this.checks.some(
+      ({ id, status }) => id === 'host' && status !== 'pass',
+    );
+  }
+
+  get localNetwork(): boolean {
+    return this.localNetworkChosen && this.offersLocalNetwork;
+  }
+
   get canStart(): boolean {
     return (
       this.readinessKey !== null &&
@@ -136,6 +148,10 @@ export class MissionStartDraftSvelte {
   /** Ignored unless the answer on screen asks for it. */
   confirmHost(confirmed: boolean): void {
     this.confirmed = confirmed && this.requiresHost;
+  }
+
+  chooseLocalNetwork(localNetwork: boolean): void {
+    this.localNetworkChosen = localNetwork;
   }
 
   /** Fills bench, token and tickets in flight from the agent. */

@@ -5,6 +5,7 @@ const questionBodySchema = z.object({
   question: z.string(),
   benchId: z.string().optional(),
   objectiveId: z.string().optional(),
+  network: z.literal('local').optional(),
 });
 
 export interface StubQuestionRefusal {
@@ -17,6 +18,8 @@ export interface StubQuestion {
   benchId: string;
   benchName: string;
   objectiveId: string | undefined;
+  /** Absent for the internet alone, as a Mission Control that predates the setting answers. */
+  network?: 'local';
 }
 
 /** What Mission Control makes of a posted question: the refusal it answers with, or the question, the bench to run it on and the objective it is linked to. */
@@ -44,11 +47,8 @@ export class StubTaskQuestion {
     if (!bench.allowed) {
       return { status: 422, body: { code: 'TASK_BENCH_NOT_PAIRED' } };
     }
-    return {
-      question,
-      benchId,
-      benchName: bench.name,
-      objectiveId: parsed.data.objectiveId,
-    };
+    const { network, objectiveId } = parsed.data;
+    const read = { question, benchId, benchName: bench.name, objectiveId };
+    return network === undefined ? read : { ...read, network };
   }
 }

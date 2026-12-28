@@ -203,6 +203,7 @@ export {
 export {
   knownTaskFailureCodes,
   knownTaskKinds,
+  knownTaskNetworkModes,
   knownTaskOutcomes,
   knownTaskRateLimitStatuses,
   knownTaskRateLimitTypes,

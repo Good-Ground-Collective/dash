@@ -1,0 +1,2 @@
+ALTER TABLE "task" ADD COLUMN "network" text;--> statement-breakpoint
+ALTER TABLE "task" ADD CONSTRAINT "task_network_check" CHECK ("task"."network" is null or "task"."network" in ('internet', 'local'));

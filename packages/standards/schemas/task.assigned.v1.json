@@ -148,6 +148,13 @@
           "required": ["scope", "id", "ticketsInFlight"],
           "type": "object"
         },
+        "network": {
+          "description": "What the task may reach. Open: `internet` (the internet, but neither the bench nor its local network), `local` (those as well), or a newer value. Absent: `internet`. A reader treats a value it does not know as `internet`, never as `local`.",
+          "examples": ["internet", "local"],
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
         "ownerId": {
           "description": "The bench owner who queued the task.",
           "maxLength": 256,
@@ -235,7 +242,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.5"],
+      "examples": ["1.6"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

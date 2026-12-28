@@ -1,6 +1,7 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
+  import { LocalNetworkWording } from '#lib/tasks/local-network-wording.ts';
   import { UsdFormat } from '#lib/currency/usd-format.ts';
   import type { ResearchTask } from '#lib/api/tasks/task-contracts.ts';
   import type { TaskFormOutcome } from '#lib/tasks/task-action-result.ts';
@@ -44,6 +45,12 @@
       <dt>Bench</dt>
       <dd>{task.benchName}</dd>
     </div>
+    {#if task.network === 'local'}
+      <div data-part="task-network">
+        <dt>{LocalNetworkWording.FACT}</dt>
+        <dd>{LocalNetworkWording.LABEL}</dd>
+      </div>
+    {/if}
     <div>
       <dt>Queued</dt>
       <dd>
