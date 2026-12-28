@@ -153,8 +153,8 @@ the heartbeats.
   `DOCKER_HOST` when it is a unix socket, `/var/run/docker.sock`, OrbStack's,
   Docker Desktop's and a rootless engine's. The socket in use is kept while it
   works. It names the runtime and its version, or gives the reason there is
-  none. A bench that is not ready for containers still takes tasks, since runs
-  do not use containers yet.
+  none. A bench that is not ready for containers takes no tasks, and
+  `tasks.reason` says why.
 - **`bench.metrics`** is one sample every sampling interval, 30 seconds unless
   the bench's config says otherwise: processor use, memory, disk use for each
   mounted volume and network traffic since the previous sample. The first
@@ -787,9 +787,11 @@ that a daemon stops as it stops itself. One whose daemon died without doing that
 still has its worktree at the next start, which saves the unsaved work first, as
 a chat's is, and its `daemon_restarted` result says where. The exception is a
 worktree this version made whose clone is not there then, as it was deleted or
-its disk is not mounted: it is removed. A chat's or mission's
-folder holds work that may not be pushed, so it is removed only once Dash has
-accepted a result that ends the chat. Otherwise the folder stays, recorded with
+its disk is not mounted: it is removed, unless an earlier start already tried to
+save it and failed.
+
+A chat's or mission's folder holds work that may not be pushed, so it is removed
+only once Dash has accepted a result that ends the chat. Otherwise the folder stays, recorded with
 its session and totals, and the chat carries on in it when Mission Control
 offers it again. That covers a chat that went idle, a lost lease, a result that
 could not be delivered and a stopping daemon. It also covers results that
@@ -913,8 +915,9 @@ everything. That happens when:
 - a path in the folder is too long for the system to open, also in an ignored
   folder;
 - the save takes more than 5 minutes. git and everything it started are stopped.
-  It is tried again every hour, and each try can leave a part of a large file in
-  the clone, as `tmp_pack_*` or `tmp_obj_*`, which `git gc` clears after two weeks.
+  A chat's is tried again every hour, and a research task's when the daemon next
+  starts. Each try can leave a part of a large file in the clone, as
+  `tmp_pack_*` or `tmp_obj_*`, which `git gc` clears after two weeks.
 
 A save during clean-up runs on the loop that polls Dash, so the bench claims
 nothing new and cannot stop until the save ends. That takes at most those 5
