@@ -44,7 +44,7 @@ describe('SealedAgentAppKeyVault', () => {
     await keys.save({ ...stored, agentProfileId: 'profile-2' });
 
     await expect(
-      vault.open({ agentProfileId: 'profile-2' }),
+      vault.open({ ...heldAgentApp, agentProfileId: 'profile-2' }),
     ).resolves.toBeNull();
   });
 

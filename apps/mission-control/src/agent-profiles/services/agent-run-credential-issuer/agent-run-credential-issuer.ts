@@ -96,6 +96,7 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
 
     const claude = await this.claudeTokens.open(props);
     const lent = await this.loans.isLent({
+      workspaceId: props.workspaceId,
       agentProfileId: props.agentProfileId,
       starterUserId: props.starterUserId,
       claudeTokenId: claude.tokenId,
@@ -115,10 +116,11 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
   }
 
   private async githubToken(props: {
+    workspaceId: string;
     agentProfileId: string;
   }): Promise<AgentInstallationToken | null> {
-    const { agentProfileId } = props;
-    const app = await this.githubApps.find({ agentProfileId });
+    const { workspaceId, agentProfileId } = props;
+    const app = await this.githubApps.find({ workspaceId, agentProfileId });
     if (app === null) {
       return null;
     }
@@ -127,7 +129,10 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
     }
 
     try {
-      return await this.installationTokens.mint({ agentProfileId });
+      return await this.installationTokens.mint({
+        workspaceId,
+        agentProfileId,
+      });
     } catch (error) {
       if (
         error instanceof AgentGithubAppRefusedError ||

@@ -126,6 +126,7 @@ export class TrackedMentionSync implements MentionSync {
     });
     if (pausedUntil !== null && pausedUntil > attemptedAt) {
       await this.targets.recordSkip({
+        workspaceId: target.workspaceId,
         connectionId: target.connectionId,
         attemptedAt,
       });
@@ -146,6 +147,7 @@ export class TrackedMentionSync implements MentionSync {
         now: attemptedAt,
       });
       await this.targets.recordSuccess({
+        workspaceId: target.workspaceId,
         connectionId: target.connectionId,
         attemptedAt,
         syncedThrough: TrackedMentionSync.syncedThrough({
@@ -245,6 +247,7 @@ export class TrackedMentionSync implements MentionSync {
       });
     }
     await this.targets.recordFailure({
+      workspaceId: target.workspaceId,
       connectionId: target.connectionId,
       attemptedAt: props.attemptedAt,
       error: MentionSyncFailures.describe({ error, provider: target.provider }),

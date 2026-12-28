@@ -13,7 +13,10 @@ const mentionClassificationWorkflowsPropsSchema = z.object({
   classification: z.custom<MentionClassification>(),
 });
 
-type MentionWorkflow = (mentionId: string) => Promise<void>;
+type MentionWorkflow = (
+  mentionId: string,
+  workspaceId: string,
+) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
@@ -56,17 +59,23 @@ export class MentionClassificationWorkflows implements WorkflowModule {
 
   registerWorkflows(): void {
     const mention = DBOS.registerWorkflow(
-      async (mentionId: string) => {
+      async (mentionId: string, workspaceId: string) => {
         const now = new Date(await DBOS.now());
         const judged = await DBOS.runStep(
-          () => this.classification.judge({ mentionId, now }),
+          () => this.classification.judge({ mentionId, workspaceId, now }),
           { name: 'mentionJudge', retriesAllowed: false },
         );
         if (judged === null) {
           return;
         }
         await DBOS.runStep(
-          () => this.classification.settle({ mentionId, judged, now }),
+          () =>
+            this.classification.settle({
+              mentionId,
+              workspaceId,
+              judged,
+              now,
+            }),
           { name: 'mentionSettle' },
         );
       },
@@ -77,18 +86,18 @@ export class MentionClassificationWorkflows implements WorkflowModule {
       mention,
       scheduled: DBOS.registerWorkflow(
         async (firedAt: Date) => {
-          const mentionIds = await DBOS.runStep(
+          const pending = await DBOS.runStep(
             () => this.classification.pending({ now: firedAt }),
             { name: 'mentionPending' },
           );
-          for (const mentionId of mentionIds) {
+          for (const { mentionId, workspaceId } of pending) {
             await DBOS.startWorkflow(mention, {
               queueName,
               enqueueOptions: {
                 deduplicationID: `mention-classify-${mentionId}`,
               },
               duplicationPolicy: 'return-existing',
-            })(mentionId);
+            })(mentionId, workspaceId);
           }
         },
         { name: 'mentionClassifyScheduled' },

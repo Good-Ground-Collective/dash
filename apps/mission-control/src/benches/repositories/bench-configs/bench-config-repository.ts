@@ -20,15 +20,18 @@ export interface BenchConfigRecord {
 export interface BenchConfigRepository {
   /** The stored configs of the listed bench accounts. A bench with no row is absent, and has the defaults. */
   findAll(props: {
+    workspaceId: string;
     principalIds: readonly string[];
   }): Promise<BenchConfigRecord[]>;
   /** Keeps `os` as the bench's last reported system, and writes only when it differs from what is kept. */
   recordOs(props: {
+    workspaceId: string;
     principalId: string;
     os: BenchOperatingSystem;
   }): Promise<void>;
   /** Replaces the bench's overrides, leaving its last reported OS alone. */
   saveOverrides(props: {
+    workspaceId: string;
     principalId: string;
     overrides: BenchConfigOverrides;
   }): Promise<void>;
@@ -43,16 +46,19 @@ export class DrizzleBenchConfigRepository implements BenchConfigRepository {
   }
 
   async findAll(props: {
+    workspaceId: string;
     principalIds: readonly string[];
   }): Promise<BenchConfigRecord[]> {
     if (props.principalIds.length === 0) {
       return [];
     }
 
-    const rows = await this.database.orm
-      .select()
-      .from(benchConfigTable)
-      .where(inArray(benchConfigTable.principalId, [...props.principalIds]));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(benchConfigTable)
+        .where(inArray(benchConfigTable.principalId, [...props.principalIds])),
+    );
     return rows.map((row) => ({
       principalId: row.principalId,
       os: row.os,
@@ -65,20 +71,24 @@ export class DrizzleBenchConfigRepository implements BenchConfigRepository {
   }
 
   async recordOs(props: {
+    workspaceId: string;
     principalId: string;
     os: BenchOperatingSystem;
   }): Promise<void> {
-    await this.database.orm
-      .insert(benchConfigTable)
-      .values({ principalId: props.principalId, os: props.os })
-      .onConflictDoUpdate({
-        target: benchConfigTable.principalId,
-        set: { os: props.os, updatedAt: sql`now()` },
-        setWhere: sql`${benchConfigTable.os} is distinct from ${props.os}`,
-      });
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(benchConfigTable)
+        .values({ principalId: props.principalId, os: props.os })
+        .onConflictDoUpdate({
+          target: benchConfigTable.principalId,
+          set: { os: props.os, updatedAt: sql`now()` },
+          setWhere: sql`${benchConfigTable.os} is distinct from ${props.os}`,
+        }),
+    );
   }
 
   async saveOverrides(props: {
+    workspaceId: string;
     principalId: string;
     overrides: BenchConfigOverrides;
   }): Promise<void> {
@@ -87,12 +97,14 @@ export class DrizzleBenchConfigRepository implements BenchConfigRepository {
       watchRemoved: props.overrides.removed,
       samplingIntervalSeconds: props.overrides.samplingIntervalSeconds,
     };
-    await this.database.orm
-      .insert(benchConfigTable)
-      .values({ principalId: props.principalId, ...values })
-      .onConflictDoUpdate({
-        target: benchConfigTable.principalId,
-        set: { ...values, updatedAt: sql`now()` },
-      });
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(benchConfigTable)
+        .values({ principalId: props.principalId, ...values })
+        .onConflictDoUpdate({
+          target: benchConfigTable.principalId,
+          set: { ...values, updatedAt: sql`now()` },
+        }),
+    );
   }
 }

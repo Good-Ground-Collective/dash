@@ -15,6 +15,7 @@ import {
   BenchConfigsDatabase,
 } from '#src/benches/__tests__/support/bench-configs-database.ts';
 import { benchConfigTable } from '#src/benches/repositories/bench-configs/bench-configs-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: BenchConfigsDatabase | undefined;
@@ -41,16 +42,23 @@ describe.skipIf(databaseUrl === null)('DrizzleBenchConfigRepository', () => {
     const { configs } = BenchConfigsDatabase.required(store);
 
     const found = await configs.findAll({
+      workspaceId: foundingWorkspaceId,
       principalIds: [benchAccountIds.studioMac, benchAccountIds.otherMac],
     });
 
     expect(found).toEqual([]);
-    expect(await configs.findAll({ principalIds: [] })).toEqual([]);
+    expect(
+      await configs.findAll({
+        workspaceId: foundingWorkspaceId,
+        principalIds: [],
+      }),
+    ).toEqual([]);
   });
 
   it('keeps a bench’s overrides apart from every other bench’s', async () => {
     const { configs } = BenchConfigsDatabase.required(store);
     await configs.saveOverrides({
+      workspaceId: foundingWorkspaceId,
       principalId: benchAccountIds.studioMac,
       overrides: {
         added: ['htop'],
@@ -60,6 +68,7 @@ describe.skipIf(databaseUrl === null)('DrizzleBenchConfigRepository', () => {
     });
 
     const found = await configs.findAll({
+      workspaceId: foundingWorkspaceId,
       principalIds: [benchAccountIds.studioMac, benchAccountIds.otherMac],
     });
 
@@ -75,31 +84,55 @@ describe.skipIf(databaseUrl === null)('DrizzleBenchConfigRepository', () => {
       },
     ]);
   });
-
-  it('keeps the OS when overrides change and the overrides when the OS changes', async () => {
-    const { configs } = BenchConfigsDatabase.required(store);
-    const principalId = benchAccountIds.studioMac;
-    const overrides = {
-      added: ['htop'],
-      removed: [],
-      samplingIntervalSeconds: null,
-    };
-
-    await configs.recordOs({ principalId, os: 'darwin' });
-    await configs.saveOverrides({ principalId, overrides });
-    await configs.recordOs({ principalId, os: 'linux' });
-
-    expect(await configs.findAll({ principalIds: [principalId] })).toEqual([
-      { principalId, os: 'linux', overrides },
-    ]);
-  });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleBenchConfigRepository parts',
+  () => {
+    it('keeps the OS when overrides change and the overrides when the OS changes', async () => {
+      const { configs } = BenchConfigsDatabase.required(store);
+      const principalId = benchAccountIds.studioMac;
+      const overrides = {
+        added: ['htop'],
+        removed: [],
+        samplingIntervalSeconds: null,
+      };
+
+      await configs.recordOs({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        os: 'darwin',
+      });
+      await configs.saveOverrides({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        overrides,
+      });
+      await configs.recordOs({
+        workspaceId: foundingWorkspaceId,
+        principalId,
+        os: 'linux',
+      });
+
+      expect(
+        await configs.findAll({
+          workspaceId: foundingWorkspaceId,
+          principalIds: [principalId],
+        }),
+      ).toEqual([{ principalId, os: 'linux', overrides }]);
+    });
+  },
+);
 
 describe('DrizzleBenchConfigRepository OS', () => {
   it('writes the OS only when it differs from the one kept', async () => {
     const { configs, database } = BenchConfigsDatabase.required(store);
     const principalId = benchAccountIds.studioMac;
-    await configs.recordOs({ principalId, os: 'darwin' });
+    await configs.recordOs({
+      workspaceId: foundingWorkspaceId,
+      principalId,
+      os: 'darwin',
+    });
     const updatedAt = async (): Promise<number | undefined> => {
       const [row] = await database.orm
         .select({ at: benchConfigTable.updatedAt })
@@ -109,9 +142,17 @@ describe('DrizzleBenchConfigRepository OS', () => {
     };
     const first = await updatedAt();
 
-    await configs.recordOs({ principalId, os: 'darwin' });
+    await configs.recordOs({
+      workspaceId: foundingWorkspaceId,
+      principalId,
+      os: 'darwin',
+    });
     const unchanged = await updatedAt();
-    await configs.recordOs({ principalId, os: 'linux' });
+    await configs.recordOs({
+      workspaceId: foundingWorkspaceId,
+      principalId,
+      os: 'linux',
+    });
     const changed = await updatedAt();
 
     expect(unchanged).toBe(first);
@@ -121,10 +162,12 @@ describe('DrizzleBenchConfigRepository OS', () => {
   it('deletes a bench’s config with its account', async () => {
     const { configs, database } = BenchConfigsDatabase.required(store);
     await configs.recordOs({
+      workspaceId: foundingWorkspaceId,
       principalId: benchAccountIds.studioMac,
       os: 'darwin',
     });
     await configs.recordOs({
+      workspaceId: foundingWorkspaceId,
       principalId: benchAccountIds.otherMac,
       os: 'linux',
     });

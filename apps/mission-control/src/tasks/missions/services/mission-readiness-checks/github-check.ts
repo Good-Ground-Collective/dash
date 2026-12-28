@@ -22,7 +22,10 @@ export class AgentGithubCheck implements MissionReadinessCheck {
   }
 
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
-    const grant = await this.grants.of({ agentProfileId: mission.agent.id });
+    const grant = await this.grants.of({
+      workspaceId: mission.workspaceId,
+      agentProfileId: mission.agent.id,
+    });
     if (grant.state === 'not_connected') {
       return { status: 'fail', detail: 'The agent has no GitHub identity.' };
     }

@@ -23,6 +23,7 @@ export interface MentionSyncRepository {
   }): Promise<MentionTarget[]>;
   /** Notes a read that worked. `syncedThrough` is the moment the next read starts from, or null to keep the one held. `truncated` is whether more matched than the read looked at. `windowStartedAt` is where the window of a read still being continued began, or null when the read completed. */
   recordSuccess(props: {
+    workspaceId: string;
     connectionId: string;
     attemptedAt: Date;
     syncedThrough: Date | null;
@@ -30,9 +31,14 @@ export interface MentionSyncRepository {
     windowStartedAt: Date | null;
   }): Promise<void>;
   /** Notes that a connection was passed over without a read, so others take its place at the front of the order. */
-  recordSkip(props: { connectionId: string; attemptedAt: Date }): Promise<void>;
+  recordSkip(props: {
+    workspaceId: string;
+    connectionId: string;
+    attemptedAt: Date;
+  }): Promise<void>;
   /** Notes why a read failed. The next read starts where the last successful one did. */
   recordFailure(props: {
+    workspaceId: string;
     connectionId: string;
     attemptedAt: Date;
     error: string;
@@ -74,6 +80,7 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
   }
 
   async recordSuccess(props: {
+    workspaceId: string;
     connectionId: string;
     attemptedAt: Date;
     syncedThrough: Date | null;
@@ -86,39 +93,45 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
       truncated: props.truncated,
       windowStartedAt: props.windowStartedAt,
     };
-    await this.database.orm
-      .insert(mentionSyncTable)
-      .values({
-        connectionId: props.connectionId,
-        lastSyncedAt: props.syncedThrough,
-        ...synced,
-      })
-      .onConflictDoUpdate({
-        target: mentionSyncTable.connectionId,
-        set:
-          props.syncedThrough === null
-            ? synced
-            : { ...synced, lastSyncedAt: props.syncedThrough },
-      });
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(mentionSyncTable)
+        .values({
+          connectionId: props.connectionId,
+          lastSyncedAt: props.syncedThrough,
+          ...synced,
+        })
+        .onConflictDoUpdate({
+          target: mentionSyncTable.connectionId,
+          set:
+            props.syncedThrough === null
+              ? synced
+              : { ...synced, lastSyncedAt: props.syncedThrough },
+        }),
+    );
   }
 
   async recordSkip(props: {
+    workspaceId: string;
     connectionId: string;
     attemptedAt: Date;
   }): Promise<void> {
-    await this.database.orm
-      .insert(mentionSyncTable)
-      .values({
-        connectionId: props.connectionId,
-        lastAttemptedAt: props.attemptedAt,
-      })
-      .onConflictDoUpdate({
-        target: mentionSyncTable.connectionId,
-        set: { lastAttemptedAt: props.attemptedAt },
-      });
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(mentionSyncTable)
+        .values({
+          connectionId: props.connectionId,
+          lastAttemptedAt: props.attemptedAt,
+        })
+        .onConflictDoUpdate({
+          target: mentionSyncTable.connectionId,
+          set: { lastAttemptedAt: props.attemptedAt },
+        }),
+    );
   }
 
   async recordFailure(props: {
+    workspaceId: string;
     connectionId: string;
     attemptedAt: Date;
     error: string;
@@ -127,17 +140,19 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
       lastAttemptedAt: props.attemptedAt,
       lastError: props.error,
     };
-    await this.database.orm
-      .insert(mentionSyncTable)
-      .values({ connectionId: props.connectionId, ...failed })
-      .onConflictDoUpdate({
-        target: mentionSyncTable.connectionId,
-        set: failed,
-      });
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(mentionSyncTable)
+        .values({ connectionId: props.connectionId, ...failed })
+        .onConflictDoUpdate({
+          target: mentionSyncTable.connectionId,
+          set: failed,
+        }),
+    );
   }
 
   private rows() {
-    return this.database.orm
+    return this.database.system
       .select({
         connectionId: connectionTable.id,
         workspaceId: connectionTable.workspaceId,

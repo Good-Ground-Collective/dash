@@ -44,6 +44,15 @@ const systemDatabaseSyntax = [
  * - `projects-token-repository.ts`: opening a token for a tracker read names only the connection.
  * - `jira-site-repository.ts`: opening a site's token names only its connection.
  * - `github-guest-repository.ts`: pull request reads and reviews name only the guest connection.
+ * - `claude-token-repository.ts`: a Claude token belongs to a person, not to any one workspace.
+ * - `bench-metric-sample-repository.ts`: retention prunes the samples of every bench.
+ * - `bench-metric-rollup-repository.ts`: the rollup job and retention run across every bench.
+ * - `due-mention-query.ts`: the classification schedule finds mentions to judge in every
+ *   workspace.
+ * - `mention-sync-repository.ts`: the read schedule picks connections across workspaces, and a
+ *   read finds its connection's workspace from its id.
+ * - `mention-spend-repository.ts`: the classifier's budget is the deployment's.
+ * - `webhook-payload-repository.ts`: a delivery is stored before any workspace is known.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -63,6 +72,13 @@ export const systemDatabaseCallers = [
   'src/connections/repositories/projects-tokens/projects-token-repository.ts',
   'src/connections/repositories/jira-sites/jira-site-repository.ts',
   'src/connections/repositories/github-guests/github-guest-repository.ts',
+  'src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts',
+  'src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts',
+  'src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts',
+  'src/mentions/repositories/mention-verdicts/due-mention-query.ts',
+  'src/mentions/repositories/mention-sync/mention-sync-repository.ts',
+  'src/mentions/repositories/mention-spend/mention-spend-repository.ts',
+  'src/mentions/repositories/webhook-payloads/webhook-payload-repository.ts',
 ];
 
 /**

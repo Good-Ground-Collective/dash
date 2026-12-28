@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { MentionJudgment } from '#src/mentions/contracts/mention-judgment.ts';
 import { MentionClassificationFailedError } from '#src/mentions/errors.ts';
+import type { PendingMention } from '#src/mentions/repositories/mention-verdicts/due-mention-query.ts';
 import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
 import type { MentionBudget } from '#src/mentions/services/mention-budget/mention-budget.ts';
 import type { MentionClassifier } from '#src/mentions/services/mention-classifier/mention-classifier.ts';
@@ -30,7 +31,7 @@ export interface MentionJudge {
   /** Whether mentions are judged at all, which takes an OpenAI key. */
   readonly isConfigured: boolean;
   /** The text as judged and how it went, or `null` when the mention is gone. */
-  judge(props: { mentionId: string; now: Date }): Promise<JudgedText | null>;
+  judge(props: PendingMention & { now: Date }): Promise<JudgedText | null>;
 }
 
 /** Judges a mention by asking the classifier, with the person's latest earlier mention on the same subject for context. Without a key, with the month's budget used up, or when the call fails, it says so instead of judging, and the mention is shown unjudged. */
@@ -53,11 +54,13 @@ export class ClassifierMentionJudge implements MentionJudge {
   }
 
   /** Judges the mention as it reads now: with the Decisions API while there is a key and budget left, else without a call. `null` when the mention is gone. Nothing is stored, so a durable step can keep the answer. A model call that fails is an answer, not an error. */
-  async judge(props: {
-    mentionId: string;
-    now: Date;
-  }): Promise<JudgedText | null> {
-    const mention = await this.mentions.find({ id: props.mentionId });
+  async judge(
+    props: PendingMention & { now: Date },
+  ): Promise<JudgedText | null> {
+    const mention = await this.mentions.find({
+      workspaceId: props.workspaceId,
+      id: props.mentionId,
+    });
     if (mention === null) {
       return null;
     }

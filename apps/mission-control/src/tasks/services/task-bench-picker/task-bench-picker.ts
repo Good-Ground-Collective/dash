@@ -60,6 +60,7 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
       (principal) => principal.benchId !== null,
     );
     const configs = await this.configs.findAll({
+      workspaceId: props.workspaceId,
       principalIds: benches.map((bench) => bench.id),
     });
     const now = new Date();

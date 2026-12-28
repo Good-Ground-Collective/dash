@@ -100,6 +100,7 @@ export class VerdictsDatabase {
   }): Promise<StoredMention> => {
     const held = await this.mention({ externalId: props.externalId });
     await this.verdicts.settle({
+      workspaceId: foundingWorkspaceId,
       mentionId: held.id,
       verdict: { ...classified, decidedAt: props.decidedAt },
     });
@@ -114,6 +115,31 @@ export class VerdictsDatabase {
     }
     return held;
   };
+
+  readonly settle = async (
+    held: StoredMention,
+    verdict: NewMentionVerdict = classified,
+  ) =>
+    this.verdicts.settle({
+      workspaceId: held.workspaceId,
+      mentionId: held.id,
+      verdict,
+    });
+
+  readonly verdictOf = async (held: StoredMention) =>
+    this.verdicts.find({
+      workspaceId: held.workspaceId,
+      mentionId: held.id,
+    });
+
+  /** Marks the mention classified at `decidedAt`, with the text it held then. */
+  readonly markClassified = async (held: StoredMention) =>
+    this.store.mentions.markClassified({
+      workspaceId: held.workspaceId,
+      id: held.id,
+      text: held.text,
+      at: decidedAt,
+    });
 
   async close(): Promise<void> {
     await this.store.close();

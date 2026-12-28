@@ -23,6 +23,7 @@ import { RunStoppingAccountUnlink } from '#src/connections/services/account-unli
 import { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import type { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const revocationTriggersPropsSchema = z.object({
   store: z.custom<TasksDatabase>(),
@@ -116,6 +117,7 @@ export class RevocationTriggers {
 
   async connectApp(agentProfileId: string): Promise<void> {
     await this.appKeys.hold({
+      workspaceId: foundingWorkspaceId,
       agentProfileId,
       appId: '1234',
       slug: 'acme-agent',

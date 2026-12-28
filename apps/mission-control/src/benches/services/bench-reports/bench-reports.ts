@@ -89,9 +89,11 @@ export class CallerCheckedBenchReports implements BenchReports {
     }
 
     const newest = await this.samples.latestSampledAt({
+      workspaceId: props.caller.workspaceId,
       principalId: props.caller.principalId,
     });
     const outcome = await this.samples.record({
+      workspaceId: props.caller.workspaceId,
       principalId: props.caller.principalId,
       sample: payload,
     });
@@ -130,6 +132,7 @@ export class CallerCheckedBenchReports implements BenchReports {
     change: BenchStateChange;
   }): Promise<BenchState> {
     const state = await this.states.update({
+      workspaceId: props.caller.workspaceId,
       principalId: props.caller.principalId,
       reportedAt: new Date(),
       change: props.change,

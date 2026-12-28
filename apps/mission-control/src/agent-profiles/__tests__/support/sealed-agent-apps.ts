@@ -3,6 +3,7 @@ import { SealedAgentAppKeyVault } from '#src/agent-profiles/services/agent-app-k
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 
 export const heldAgentApp = {
+  workspaceId: 'workspace-1',
   agentProfileId: 'profile-1',
   appId: '1234',
   slug: 'acme-agent',

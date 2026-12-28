@@ -138,6 +138,7 @@ export class StoredMissionStart implements MissionStart {
     if (
       claudeTokenId !== undefined &&
       !(await this.props.tokenLoans.isLent({
+        workspaceId: request.workspaceId,
         agentProfileId: agentId,
         starterUserId: request.userId,
         claudeTokenId,

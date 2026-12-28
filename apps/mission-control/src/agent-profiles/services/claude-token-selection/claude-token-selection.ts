@@ -44,11 +44,13 @@ export interface ClaudeTokenSelection {
   }): Promise<ReadonlySet<string>>;
   /** Whether the token is the starter's and on loan to the agent, usable or not. */
   isLent(props: {
+    workspaceId: string;
     agentProfileId: string;
     starterUserId: string;
     claudeTokenId: string;
   }): Promise<boolean>;
   agentsWithUsableToken(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
     starterUserId: string;
     now: Date;
@@ -60,6 +62,7 @@ export interface ClaudeTokenSelection {
    * the starter's, is not lent to the agent, is broken or no longer opens.
    */
   standingFor(props: {
+    workspaceId: string;
     agentProfileId: string;
     starterUserId: string;
     claudeTokenId?: string | undefined;
@@ -151,11 +154,13 @@ export class RankedClaudeTokenSelection implements ClaudeTokenSelection {
   }
 
   async isLent(props: {
+    workspaceId: string;
     agentProfileId: string;
     starterUserId: string;
     claudeTokenId: string;
   }): Promise<boolean> {
     const lent = await this.lent.listLentTo({
+      workspaceId: props.workspaceId,
       agentProfileIds: [props.agentProfileId],
       lenderUserId: props.starterUserId,
     });
@@ -163,11 +168,13 @@ export class RankedClaudeTokenSelection implements ClaudeTokenSelection {
   }
 
   async agentsWithUsableToken(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
     starterUserId: string;
     now: Date;
   }): Promise<ReadonlySet<string>> {
     const lent = await this.lent.listLentTo({
+      workspaceId: props.workspaceId,
       agentProfileIds: props.agentProfileIds,
       lenderUserId: props.starterUserId,
     });
@@ -183,12 +190,14 @@ export class RankedClaudeTokenSelection implements ClaudeTokenSelection {
   }
 
   async standingFor(props: {
+    workspaceId: string;
     agentProfileId: string;
     starterUserId: string;
     claudeTokenId?: string | undefined;
     now: Date;
   }): Promise<ClaudeTokenStanding | null> {
     const lent = await this.lent.listLentTo({
+      workspaceId: props.workspaceId,
       agentProfileIds: [props.agentProfileId],
       lenderUserId: props.starterUserId,
     });

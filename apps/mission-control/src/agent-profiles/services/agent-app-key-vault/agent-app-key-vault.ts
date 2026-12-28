@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type {
   AgentGithubApp,
+  AgentGithubAppKey,
   AgentGithubAppRepository,
 } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
 import type { HeldAgentGithubApp } from '#src/agent-profiles/services/agent-app-key-vault/held-agent-github-app.ts';
@@ -18,6 +19,7 @@ const sealedAgentAppKeyVaultPropsSchema = z.object({
 export interface AgentAppKeyVault {
   /** Seals the key and stores it with the App's details, replacing the profile's earlier App. */
   hold(props: {
+    workspaceId: string;
     agentProfileId: string;
     appId: string;
     slug: string;
@@ -25,18 +27,17 @@ export interface AgentAppKeyVault {
     botLogin: string;
     privateKey: string;
   }): Promise<void>;
-  describe(props: {
-    agentProfileId: string;
-  }): Promise<HeldAgentGithubApp | null>;
+  describe(props: AgentGithubAppKey): Promise<HeldAgentGithubApp | null>;
   /** The Apps of those profiles that have one, by profile id. */
   describeEach(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<Map<string, HeldAgentGithubApp>>;
   /** The key, or null when there is none or it no longer opens, as after the app key secret changed: someone who manages connections adds it again. */
-  open(props: { agentProfileId: string }): Promise<string | null>;
+  open(props: AgentGithubAppKey): Promise<string | null>;
   /** False when the profile had no App. `withdraw` is as for `AgentGithubAppRepository.remove`. */
   discard(
-    props: { agentProfileId: string },
+    props: AgentGithubAppKey,
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean>;
 }
@@ -53,6 +54,7 @@ export class SealedAgentAppKeyVault implements AgentAppKeyVault {
   }
 
   async hold(props: {
+    workspaceId: string;
     agentProfileId: string;
     appId: string;
     slug: string;
@@ -71,14 +73,13 @@ export class SealedAgentAppKeyVault implements AgentAppKeyVault {
     });
   }
 
-  async describe(props: {
-    agentProfileId: string;
-  }): Promise<HeldAgentGithubApp | null> {
+  async describe(props: AgentGithubAppKey): Promise<HeldAgentGithubApp | null> {
     const stored = await this.keys.find(props);
     return stored === null ? null : SealedAgentAppKeyVault.held(stored);
   }
 
   async describeEach(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<Map<string, HeldAgentGithubApp>> {
     const stored = await this.keys.listFor(props);
@@ -90,7 +91,7 @@ export class SealedAgentAppKeyVault implements AgentAppKeyVault {
     );
   }
 
-  async open(props: { agentProfileId: string }): Promise<string | null> {
+  async open(props: AgentGithubAppKey): Promise<string | null> {
     const stored = await this.keys.find(props);
     if (stored === null) {
       return null;
@@ -109,7 +110,7 @@ export class SealedAgentAppKeyVault implements AgentAppKeyVault {
   }
 
   async discard(
-    props: { agentProfileId: string },
+    props: AgentGithubAppKey,
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean> {
     return this.keys.remove(props, withdraw);

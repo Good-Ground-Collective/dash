@@ -13,6 +13,7 @@ import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts'
 import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import {
   benchIds,
+  BenchKeys,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
 import { BenchMetricSampleRows } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-rows.ts';
@@ -52,11 +53,11 @@ withDatabase('DrizzleBenchMetricSampleRepository', () => {
     const sampledAt = '2026-11-30T12:00:00.000Z';
 
     const first = await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample(sampledAt, { cpuPercent: 10 }),
     });
     const repeat = await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample(sampledAt, { cpuPercent: 99 }),
     });
 
@@ -75,11 +76,11 @@ withDatabase('DrizzleBenchMetricSampleRepository', () => {
     const sampledAt = '2026-11-30T12:00:00.000Z';
 
     await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample(sampledAt),
     });
     const other = await samples.record({
-      principalId: benchIds.otherMac,
+      ...BenchKeys.of(benchIds.otherMac),
       sample: BenchFixtures.sample(sampledAt),
     });
 
@@ -96,16 +97,16 @@ withDatabase('DrizzleBenchMetricSampleRepository reading', () => {
       '2026-11-30T12:00:00.000Z',
     ]) {
       await samples.record({
-        principalId: benchIds.studioMac,
+        ...BenchKeys.of(benchIds.studioMac),
         sample: BenchFixtures.sample(sampledAt),
       });
     }
 
     expect(
-      await samples.latestSampledAt({ principalId: benchIds.studioMac }),
+      await samples.latestSampledAt(BenchKeys.of(benchIds.studioMac)),
     ).toEqual(new Date('2026-11-30T12:04:00.000Z'));
     expect(
-      await samples.latestSampledAt({ principalId: benchIds.otherMac }),
+      await samples.latestSampledAt(BenchKeys.of(benchIds.otherMac)),
     ).toBeNull();
   });
 
@@ -117,12 +118,12 @@ withDatabase('DrizzleBenchMetricSampleRepository reading', () => {
       '2026-11-30T12:04:00.000Z',
     ]) {
       await samples.record({
-        principalId: benchIds.studioMac,
+        ...BenchKeys.of(benchIds.studioMac),
         sample: BenchFixtures.sample(sampledAt),
       });
     }
     await samples.record({
-      principalId: benchIds.otherMac,
+      ...BenchKeys.of(benchIds.otherMac),
       sample: BenchFixtures.sample('2026-11-30T12:01:00.000Z'),
     });
 
@@ -150,7 +151,7 @@ withDatabase('DrizzleBenchMetricSampleRepository across workspaces', () => {
       [benchIds.neighbourStudioMac, 90],
     ] as const) {
       await records.samples.record({
-        principalId,
+        ...BenchKeys.of(principalId),
         sample: BenchFixtures.sample(sampledAt, { cpuPercent }),
       });
     }
@@ -180,7 +181,7 @@ withDatabase('DrizzleBenchMetricSampleRepository workspace column', () => {
       benchIds.neighbourStudioMac,
     ]) {
       await records.samples.record({
-        principalId,
+        ...BenchKeys.of(principalId),
         sample: BenchFixtures.sample('2026-11-30T12:00:00.000Z'),
       });
     }

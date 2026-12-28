@@ -99,7 +99,7 @@ describe.skipIf(databaseUrl === null).each(requestScopedTables)(
   '%s under row-level security',
   (table) => {
     const fixture = requestScopedFixtures[table];
-    const column = `${fixture.ownedBy}_id`;
+    const column = fixture.column ?? `${fixture.ownedBy}_id`;
     const mine = own[fixture.ownedBy];
     const theirs = other[fixture.ownedBy];
 

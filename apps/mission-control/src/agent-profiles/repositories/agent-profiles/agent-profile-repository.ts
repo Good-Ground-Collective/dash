@@ -70,25 +70,26 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
     workspaceId: string;
     includeArchived: boolean;
   }): Promise<AgentProfile[]> {
-    return this.database.orm
-      .select()
-      .from(agentProfileTable)
-      .where(
-        and(
-          eq(agentProfileTable.workspaceId, props.workspaceId),
-          props.includeArchived
-            ? undefined
-            : isNull(agentProfileTable.archivedAt),
-        ),
-      )
-      .orderBy(asc(agentProfileTable.createdAt), asc(agentProfileTable.id));
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentProfileTable)
+        .where(
+          and(
+            eq(agentProfileTable.workspaceId, props.workspaceId),
+            props.includeArchived
+              ? undefined
+              : isNull(agentProfileTable.archivedAt),
+          ),
+        )
+        .orderBy(asc(agentProfileTable.createdAt), asc(agentProfileTable.id)),
+    );
   }
 
   async get(key: AgentProfileKey): Promise<AgentProfile | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(agentProfileTable)
-      .where(this.matching(key));
+    const [row] = await this.database.inWorkspace(key.workspaceId, (tx) =>
+      tx.select().from(agentProfileTable).where(this.matching(key)),
+    );
     return row ?? null;
   }
 
@@ -96,25 +97,26 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
     workspaceId: string;
     ids: readonly string[];
   }): Promise<Pick<AgentProfile, 'id' | 'name'>[]> {
-    return this.database.orm
-      .select({ id: agentProfileTable.id, name: agentProfileTable.name })
-      .from(agentProfileTable)
-      .where(
-        and(
-          eq(agentProfileTable.workspaceId, props.workspaceId),
-          inArray(agentProfileTable.id, [...props.ids]),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ id: agentProfileTable.id, name: agentProfileTable.name })
+        .from(agentProfileTable)
+        .where(
+          and(
+            eq(agentProfileTable.workspaceId, props.workspaceId),
+            inArray(agentProfileTable.id, [...props.ids]),
+          ),
         ),
-      );
+    );
   }
 
   async create(
     props: NewAgentProfile & { workspaceId: string; ownerUserId: string },
   ): Promise<AgentProfile> {
     try {
-      const [row] = await this.database.orm
-        .insert(agentProfileTable)
-        .values(props)
-        .returning();
+      const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+        tx.insert(agentProfileTable).values(props).returning(),
+      );
       if (row === undefined) {
         throw new AgentProfileStoreWriteError();
       }
@@ -132,11 +134,13 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
   ): Promise<AgentProfile | null> {
     const { changes } = props;
     try {
-      const [row] = await this.database.orm
-        .update(agentProfileTable)
-        .set({ ...changes, updatedAt: sql`now()` })
-        .where(this.matching(props))
-        .returning();
+      const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+        tx
+          .update(agentProfileTable)
+          .set({ ...changes, updatedAt: sql`now()` })
+          .where(this.matching(props))
+          .returning(),
+      );
       return row ?? null;
     } catch (cause) {
       if (nameTakenSchema.safeParse(cause).success) {
@@ -151,16 +155,18 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
   async setArchived(
     props: AgentProfileKey & { archived: boolean },
   ): Promise<AgentProfile | null> {
-    const [row] = await this.database.orm
-      .update(agentProfileTable)
-      .set({
-        archivedAt: props.archived
-          ? sql`coalesce(${agentProfileTable.archivedAt}, now())`
-          : null,
-        updatedAt: sql`now()`,
-      })
-      .where(this.matching(props))
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(agentProfileTable)
+        .set({
+          archivedAt: props.archived
+            ? sql`coalesce(${agentProfileTable.archivedAt}, now())`
+            : null,
+          updatedAt: sql`now()`,
+        })
+        .where(this.matching(props))
+        .returning(),
+    );
     return row ?? null;
   }
 

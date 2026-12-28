@@ -77,7 +77,7 @@ describe.skipIf(databaseUrl === null)(
           at: decidedAt,
         }),
       ).toBeNull();
-      expect(await verdicts.find({ mentionId: held.id })).toMatchObject({
+      expect(await database.verdictOf(held)).toMatchObject({
         override: null,
       });
     });

@@ -128,7 +128,10 @@ export class RevocationRollbackCases {
 
           await expectUnmarked(run);
           await expect(
-            world.triggers.apps.find({ agentProfileId: agentId }),
+            world.triggers.apps.find({
+              workspaceId: foundingWorkspaceId,
+              agentProfileId: agentId,
+            }),
           ).resolves.not.toBeNull();
         });
       },

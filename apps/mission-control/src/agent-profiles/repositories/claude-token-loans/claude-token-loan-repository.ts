@@ -62,13 +62,13 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
     withdraw?: WithdrawLoans,
   ): Promise<string[]> {
     const { agentProfileId, lenderUserId, loans } = replacement;
-    return this.database.orm.transaction(async (transaction) => {
-      await this.lockLender(transaction, replacement);
-      await this.lockProfile(transaction, replacement);
-      await this.withdrawDropped(transaction, replacement, withdraw);
-      await this.lockOwnedTokens(transaction, replacement);
+    return this.database.inWorkspace(replacement.workspaceId, async (tx) => {
+      await this.lockLender(tx, replacement);
+      await this.lockProfile(tx, replacement);
+      await this.withdrawDropped(tx, replacement, withdraw);
+      await this.lockOwnedTokens(tx, replacement);
 
-      const before = await transaction
+      const before = await tx
         .delete(claudeTokenLoanTable)
         .where(
           and(
@@ -78,7 +78,7 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
         )
         .returning({ claudeTokenId: claudeTokenLoanTable.claudeTokenId });
       if (loans.length > 0) {
-        await transaction
+        await tx
           .insert(claudeTokenLoanTable)
           .values(
             loans.map((loan) => ({ ...loan, agentProfileId, lenderUserId })),
@@ -96,33 +96,35 @@ export class DrizzleClaudeTokenLoanRepository implements ClaudeTokenLoanReposito
     claudeTokenIds: readonly string[];
     workspaceId: string;
   }): Promise<Map<string, LentProfile[]>> {
-    const rows = await this.database.orm
-      .select({
-        claudeTokenId: claudeTokenLoanTable.claudeTokenId,
-        agentProfileId: claudeTokenLoanTable.agentProfileId,
-        pinned: claudeTokenLoanTable.pinned,
-      })
-      .from(claudeTokenLoanTable)
-      .innerJoin(
-        agentProfileTable,
-        eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
-      )
-      .innerJoin(
-        workspaceMemberTable,
-        and(
-          eq(workspaceMemberTable.workspaceId, agentProfileTable.workspaceId),
-          eq(workspaceMemberTable.userId, claudeTokenLoanTable.lenderUserId),
-        ),
-      )
-      .where(
-        and(
-          inArray(claudeTokenLoanTable.claudeTokenId, [
-            ...props.claudeTokenIds,
-          ]),
-          eq(agentProfileTable.workspaceId, props.workspaceId),
-        ),
-      )
-      .orderBy(asc(claudeTokenLoanTable.agentProfileId));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          claudeTokenId: claudeTokenLoanTable.claudeTokenId,
+          agentProfileId: claudeTokenLoanTable.agentProfileId,
+          pinned: claudeTokenLoanTable.pinned,
+        })
+        .from(claudeTokenLoanTable)
+        .innerJoin(
+          agentProfileTable,
+          eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
+        )
+        .innerJoin(
+          workspaceMemberTable,
+          and(
+            eq(workspaceMemberTable.workspaceId, agentProfileTable.workspaceId),
+            eq(workspaceMemberTable.userId, claudeTokenLoanTable.lenderUserId),
+          ),
+        )
+        .where(
+          and(
+            inArray(claudeTokenLoanTable.claudeTokenId, [
+              ...props.claudeTokenIds,
+            ]),
+            eq(agentProfileTable.workspaceId, props.workspaceId),
+          ),
+        )
+        .orderBy(asc(claudeTokenLoanTable.agentProfileId)),
+    );
 
     const loans = new Map<string, LentProfile[]>();
     for (const { claudeTokenId, ...loan } of rows) {

@@ -41,10 +41,12 @@ export class StoredBenchConfigPulls implements BenchConfigPulls {
     }
 
     const [stored] = await this.repository.findAll({
+      workspaceId: props.caller.workspaceId,
       principalIds: [props.caller.principalId],
     });
     if (stored?.os !== props.os) {
       await this.repository.recordOs({
+        workspaceId: props.caller.workspaceId,
         principalId: props.caller.principalId,
         os: props.os,
       });

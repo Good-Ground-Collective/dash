@@ -12,6 +12,8 @@ export interface WorkspaceRows {
   readonly item: string;
   readonly connection: string;
   readonly note: string;
+  /** Reserved for the mention a test stores itself. */
+  readonly mention: string;
 }
 
 /**
@@ -42,6 +44,7 @@ export class TwoWorkspaces {
       workspace,
       bench: id(1),
       agentProfile: id(2),
+      mention: id(3),
       task: id(4),
       artifact: id(5),
       question: id(6),

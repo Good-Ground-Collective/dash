@@ -53,19 +53,26 @@ export class SelectionClaudeTokenWaits implements ClaudeTokenWaits {
               taskId: task.id,
               agentId: task.agentId,
               starterUserId: task.ownerUserId,
+              workspaceId: task.workspaceId,
             },
           ],
     );
-    const starters = new Set(
-      agentTasks.map(({ starterUserId }) => starterUserId),
+    const askers = new Map(
+      agentTasks.map(({ workspaceId, starterUserId }) => [
+        `${workspaceId}:${starterUserId}`,
+        { workspaceId, starterUserId },
+      ]),
     );
 
     const waiting = await Promise.all(
-      [...starters].map(async (starterUserId) => {
+      [...askers.values()].map(async ({ workspaceId, starterUserId }) => {
         const started = agentTasks.filter(
-          (task) => task.starterUserId === starterUserId,
+          (task) =>
+            task.workspaceId === workspaceId &&
+            task.starterUserId === starterUserId,
         );
         const supplied = await this.selection.agentsWithUsableToken({
+          workspaceId,
           agentProfileIds: [...new Set(started.map(({ agentId }) => agentId))],
           starterUserId,
           now,

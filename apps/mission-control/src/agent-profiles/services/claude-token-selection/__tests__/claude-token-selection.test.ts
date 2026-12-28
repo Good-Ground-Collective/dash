@@ -24,6 +24,7 @@ describe('RankedClaudeTokenSelection', () => {
       }),
     });
     const asked = {
+      workspaceId: foundingWorkspaceId,
       agentProfileIds: [agentId],
       starterUserId,
       now: new Date(),
@@ -44,7 +45,12 @@ describe('RankedClaudeTokenSelection.standingFor', () => {
     const claudeTokens = new LentClaudeTokenWorld({ store });
     const agentId = await claudeTokens.addAgent();
     const id = await claudeTokens.lend({ agentId });
-    const asked = { agentProfileId: agentId, starterUserId, now: new Date() };
+    const asked = {
+      workspaceId: foundingWorkspaceId,
+      agentProfileId: agentId,
+      starterUserId,
+      now: new Date(),
+    };
 
     await expect(claudeTokens.selection.standingFor(asked)).resolves.toEqual({
       label: 'Laptop',
@@ -64,7 +70,12 @@ describe('RankedClaudeTokenSelection.standingFor', () => {
     const id = await claudeTokens.lend({ agentId, pinned: true });
     const now = new Date('2026-12-24T12:00:00Z');
     const resetsAt = new Date('2026-12-24T15:00:00Z');
-    const asked = { agentProfileId: agentId, starterUserId, now };
+    const asked = {
+      workspaceId: foundingWorkspaceId,
+      agentProfileId: agentId,
+      starterUserId,
+      now,
+    };
     await store.tokens.recordReading({
       id,
       reading: {
@@ -82,7 +93,9 @@ describe('RankedClaudeTokenSelection.standingFor', () => {
       resetsAt,
     });
   });
+});
 
+describe('RankedClaudeTokenSelection.standingFor without a loan', () => {
   it('answers nothing for a token not lent to the agent', async () => {
     const claudeTokens = new LentClaudeTokenWorld({
       store: new InMemoryLentClaudeTokenStore(),
@@ -92,6 +105,7 @@ describe('RankedClaudeTokenSelection.standingFor', () => {
 
     await expect(
       claudeTokens.selection.standingFor({
+        workspaceId: foundingWorkspaceId,
         agentProfileId: agentId,
         starterUserId,
         claudeTokenId: crypto.randomUUID(),
@@ -108,7 +122,11 @@ describe('RankedClaudeTokenSelection for another person’s run', () => {
     });
     const agentId = await claudeTokens.addAgent();
     const claudeTokenId = await claudeTokens.lend({ agentId });
-    const asked = { agentProfileId: agentId, now: new Date() };
+    const asked = {
+      workspaceId: foundingWorkspaceId,
+      agentProfileId: agentId,
+      now: new Date(),
+    };
     const colleague = { ...asked, starterUserId: colleagueUserId };
     const lender = { ...asked, starterUserId };
     const { selection } = claudeTokens;
@@ -122,6 +140,7 @@ describe('RankedClaudeTokenSelection for another person’s run', () => {
     ).resolves.toBeNull();
     await expect(
       selection.agentsWithUsableToken({
+        workspaceId: foundingWorkspaceId,
         agentProfileIds: [agentId],
         starterUserId: colleagueUserId,
         now: asked.now,
@@ -143,6 +162,7 @@ describe('RankedClaudeTokenSelection for a starter who left the workspace', () =
     const agentId = await claudeTokens.addAgent();
     const claudeTokenId = await claudeTokens.lend({ agentId });
     const asked = {
+      workspaceId: foundingWorkspaceId,
       agentProfileId: agentId,
       starterUserId,
       now: new Date(),
@@ -160,6 +180,7 @@ describe('RankedClaudeTokenSelection for a starter who left the workspace', () =
     await expect(selection.standingFor(asked)).resolves.toBeNull();
     await expect(
       selection.agentsWithUsableToken({
+        workspaceId: foundingWorkspaceId,
         agentProfileIds: [agentId],
         starterUserId,
         now: asked.now,

@@ -31,7 +31,7 @@ export class DrizzleWebhookPayloadRepository implements WebhookPayloadRepository
     provider: string;
     deliveryId: string;
   }): Promise<WebhookPayload | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ payload: webhookDeliveryTable.payload })
       .from(webhookDeliveryTable)
       .where(

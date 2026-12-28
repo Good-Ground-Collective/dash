@@ -27,6 +27,7 @@ export class LentClaudeCheck implements MissionReadinessCheck {
 
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
     const token = await this.tokens.standingFor({
+      workspaceId: mission.workspaceId,
       agentProfileId: mission.agent.id,
       starterUserId: mission.ownerUserId,
       claudeTokenId: mission.claudeTokenId,

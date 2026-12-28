@@ -37,8 +37,11 @@ export interface MentionRepository {
     userId: string;
     workspaceId: string;
   }): Promise<StoredMention[]>;
-  /** The mention with this id, or `null` when there is none. */
-  find(props: { id: string }): Promise<StoredMention | null>;
+  /** The workspace's mention with this id, or `null` when it has none. */
+  find(props: {
+    workspaceId: string;
+    id: string;
+  }): Promise<StoredMention | null>;
   /** The mention the person holds in the workspace under the provider's id, or `null` when they hold none. */
   heldBy(props: {
     userId: string;
@@ -55,7 +58,12 @@ export interface MentionRepository {
     excluding: string;
   }): Promise<string | null>;
   /** Marks the mention judged, but only while it still holds `text`, so an edit that landed while it was being judged is judged again. */
-  markClassified(props: { id: string; text: string; at: Date }): Promise<void>;
+  markClassified(props: {
+    workspaceId: string;
+    id: string;
+    text: string;
+    at: Date;
+  }): Promise<void>;
 }
 
 export class DrizzleMentionRepository implements MentionRepository {
@@ -80,44 +88,46 @@ export class DrizzleMentionRepository implements MentionRepository {
         mention,
       ]),
     );
-    const written = await this.database.orm
-      .insert(mentionTable)
-      .values(
-        [...latest.values()].map((mention) => ({
-          userId: props.userId,
-          workspaceId: props.workspaceId,
-          connectionId: props.connectionId,
-          provider: mention.provider,
-          externalId: mention.externalId,
-          url: mention.url,
-          kind: mention.kind,
-          authorHandle: mention.author.handle,
-          authorName: mention.author.name,
-          authorAccountType: mention.author.accountType,
-          text: mention.text,
-          subject: mention.subject,
-          mentionedAt: new Date(mention.createdAt),
-        })),
-      )
-      .onConflictDoUpdate({
-        target: [
-          mentionTable.workspaceId,
-          mentionTable.userId,
-          mentionTable.provider,
-          mentionTable.externalId,
-        ],
-        set: {
-          text: sql`excluded.text`,
-          subject: sql`excluded.subject`,
-          authorHandle: sql`excluded.author_handle`,
-          authorName: sql`excluded.author_name`,
-          authorAccountType: sql`excluded.author_account_type`,
-          mentionedAt: sql`excluded.mentioned_at`,
-          classifiedAt: null,
-        },
-        setWhere: sql`${mentionTable.text} is distinct from excluded.text`,
-      })
-      .returning({ inserted: sql<boolean>`(xmax = 0)` });
+    const written = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(mentionTable)
+        .values(
+          [...latest.values()].map((mention) => ({
+            userId: props.userId,
+            workspaceId: props.workspaceId,
+            connectionId: props.connectionId,
+            provider: mention.provider,
+            externalId: mention.externalId,
+            url: mention.url,
+            kind: mention.kind,
+            authorHandle: mention.author.handle,
+            authorName: mention.author.name,
+            authorAccountType: mention.author.accountType,
+            text: mention.text,
+            subject: mention.subject,
+            mentionedAt: new Date(mention.createdAt),
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [
+            mentionTable.workspaceId,
+            mentionTable.userId,
+            mentionTable.provider,
+            mentionTable.externalId,
+          ],
+          set: {
+            text: sql`excluded.text`,
+            subject: sql`excluded.subject`,
+            authorHandle: sql`excluded.author_handle`,
+            authorName: sql`excluded.author_name`,
+            authorAccountType: sql`excluded.author_account_type`,
+            mentionedAt: sql`excluded.mentioned_at`,
+            classifiedAt: null,
+          },
+          setWhere: sql`${mentionTable.text} is distinct from excluded.text`,
+        })
+        .returning({ inserted: sql<boolean>`(xmax = 0)` }),
+    );
     return written.filter(({ inserted }) => inserted).length;
   }
 
@@ -130,17 +140,19 @@ export class DrizzleMentionRepository implements MentionRepository {
     if (props.externalIds.length === 0) {
       return [];
     }
-    const removed = await this.database.orm
-      .delete(mentionTable)
-      .where(
-        and(
-          eq(mentionTable.workspaceId, props.workspaceId),
-          eq(mentionTable.userId, props.userId),
-          eq(mentionTable.provider, props.provider),
-          inArray(mentionTable.externalId, [...props.externalIds]),
-        ),
-      )
-      .returning({ externalId: mentionTable.externalId });
+    const removed = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .delete(mentionTable)
+        .where(
+          and(
+            eq(mentionTable.workspaceId, props.workspaceId),
+            eq(mentionTable.userId, props.userId),
+            eq(mentionTable.provider, props.provider),
+            inArray(mentionTable.externalId, [...props.externalIds]),
+          ),
+        )
+        .returning({ externalId: mentionTable.externalId }),
+    );
     return removed.map(({ externalId }) => externalId);
   }
 
@@ -152,26 +164,30 @@ export class DrizzleMentionRepository implements MentionRepository {
     if (props.externalIds.length === 0) {
       return [];
     }
-    return this.database.orm
-      .select({
-        userId: mentionTable.userId,
-        externalId: mentionTable.externalId,
-      })
-      .from(mentionTable)
-      .where(
-        and(
-          eq(mentionTable.workspaceId, props.workspaceId),
-          eq(mentionTable.provider, props.provider),
-          inArray(mentionTable.externalId, [...props.externalIds]),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          userId: mentionTable.userId,
+          externalId: mentionTable.externalId,
+        })
+        .from(mentionTable)
+        .where(
+          and(
+            eq(mentionTable.workspaceId, props.workspaceId),
+            eq(mentionTable.provider, props.provider),
+            inArray(mentionTable.externalId, [...props.externalIds]),
+          ),
         ),
-      );
+    );
   }
 
-  async find(props: { id: string }): Promise<StoredMention | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(mentionTable)
-      .where(eq(mentionTable.id, props.id));
+  async find(props: {
+    workspaceId: string;
+    id: string;
+  }): Promise<StoredMention | null> {
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx.select().from(mentionTable).where(eq(mentionTable.id, props.id)),
+    );
     return row === undefined ? null : MentionRows.stored(row);
   }
 
@@ -181,17 +197,19 @@ export class DrizzleMentionRepository implements MentionRepository {
     provider: Mention['provider'];
     externalId: string;
   }): Promise<StoredMention | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(mentionTable)
-      .where(
-        and(
-          eq(mentionTable.workspaceId, props.workspaceId),
-          eq(mentionTable.userId, props.userId),
-          eq(mentionTable.provider, props.provider),
-          eq(mentionTable.externalId, props.externalId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(mentionTable)
+        .where(
+          and(
+            eq(mentionTable.workspaceId, props.workspaceId),
+            eq(mentionTable.userId, props.userId),
+            eq(mentionTable.provider, props.provider),
+            eq(mentionTable.externalId, props.externalId),
+          ),
         ),
-      );
+    );
     return row === undefined ? null : MentionRows.stored(row);
   }
 
@@ -202,50 +220,57 @@ export class DrizzleMentionRepository implements MentionRepository {
     before: Date;
     excluding: string;
   }): Promise<string | null> {
-    const [row] = await this.database.orm
-      .select({ text: mentionTable.text })
-      .from(mentionTable)
-      .where(
-        and(
-          eq(mentionTable.workspaceId, props.workspaceId),
-          eq(mentionTable.userId, props.userId),
-          eq(mentionTable.subject, props.subject),
-          lt(mentionTable.mentionedAt, props.before),
-          ne(mentionTable.id, props.excluding),
-        ),
-      )
-      .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id))
-      .limit(1);
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ text: mentionTable.text })
+        .from(mentionTable)
+        .where(
+          and(
+            eq(mentionTable.workspaceId, props.workspaceId),
+            eq(mentionTable.userId, props.userId),
+            eq(mentionTable.subject, props.subject),
+            lt(mentionTable.mentionedAt, props.before),
+            ne(mentionTable.id, props.excluding),
+          ),
+        )
+        .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id))
+        .limit(1),
+    );
     return row?.text ?? null;
   }
 
   async markClassified(props: {
+    workspaceId: string;
     id: string;
     text: string;
     at: Date;
   }): Promise<void> {
-    await this.database.orm
-      .update(mentionTable)
-      .set({ classifiedAt: props.at })
-      .where(
-        and(eq(mentionTable.id, props.id), eq(mentionTable.text, props.text)),
-      );
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(mentionTable)
+        .set({ classifiedAt: props.at })
+        .where(
+          and(eq(mentionTable.id, props.id), eq(mentionTable.text, props.text)),
+        ),
+    );
   }
 
   async forUser(props: {
     userId: string;
     workspaceId: string;
   }): Promise<StoredMention[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(mentionTable)
-      .where(
-        and(
-          eq(mentionTable.workspaceId, props.workspaceId),
-          eq(mentionTable.userId, props.userId),
-        ),
-      )
-      .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(mentionTable)
+        .where(
+          and(
+            eq(mentionTable.workspaceId, props.workspaceId),
+            eq(mentionTable.userId, props.userId),
+          ),
+        )
+        .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id)),
+    );
     return rows.map((row) => MentionRows.stored(row));
   }
 }

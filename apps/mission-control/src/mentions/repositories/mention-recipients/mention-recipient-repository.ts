@@ -2,7 +2,10 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { linkedAccountTable } from '#src/connections/repositories/linked-accounts/linked-accounts-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const drizzleMentionRecipientRepositoryPropsSchema = z.object({
@@ -45,12 +48,14 @@ export class DrizzleMentionRecipientRepository implements MentionRecipientReposi
     if (props.logins.length === 0) {
       return [];
     }
-    return this.membersIn(props.workspaceId).where(
-      and(
-        eq(linkedAccountTable.provider, 'github'),
-        inArray(
-          sql`lower(${linkedAccountTable.login})`,
-          props.logins.map((login) => login.toLowerCase()),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.membersIn(tx, props.workspaceId).where(
+        and(
+          eq(linkedAccountTable.provider, 'github'),
+          inArray(
+            sql`lower(${linkedAccountTable.login})`,
+            props.logins.map((login) => login.toLowerCase()),
+          ),
         ),
       ),
     );
@@ -63,16 +68,18 @@ export class DrizzleMentionRecipientRepository implements MentionRecipientReposi
     if (props.userIds.length === 0) {
       return [];
     }
-    return this.membersIn(props.workspaceId).where(
-      and(
-        eq(linkedAccountTable.provider, 'github'),
-        inArray(linkedAccountTable.userId, [...props.userIds]),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.membersIn(tx, props.workspaceId).where(
+        and(
+          eq(linkedAccountTable.provider, 'github'),
+          inArray(linkedAccountTable.userId, [...props.userIds]),
+        ),
       ),
     );
   }
 
-  private membersIn(workspaceId: string) {
-    return this.database.orm
+  private membersIn(executor: DatabaseExecutor, workspaceId: string) {
+    return executor
       .select({
         userId: linkedAccountTable.userId,
         login: linkedAccountTable.login,

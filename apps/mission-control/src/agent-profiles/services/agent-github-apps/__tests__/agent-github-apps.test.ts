@@ -20,6 +20,7 @@ describe('VerifiedAgentGithubApps while identities are turned off', () => {
   it('refuses every change without asking GitHub', async () => {
     await expect(
       apps.connect({
+        workspaceId: 'workspace-1',
         agentProfileId: 'profile-1',
         app: {
           appId: '1',
@@ -30,20 +31,27 @@ describe('VerifiedAgentGithubApps while identities are turned off', () => {
       }),
     ).rejects.toBeInstanceOf(AgentIdentityUnavailableError);
     await expect(
-      apps.disconnect({ agentProfileId: 'profile-1' }),
+      apps.disconnect({
+        workspaceId: 'workspace-1',
+        agentProfileId: 'profile-1',
+      }),
     ).rejects.toBeInstanceOf(AgentIdentityUnavailableError);
     expect(github.verified).toEqual([]);
   });
 
   it('lists no Apps', async () => {
     await expect(
-      apps.listFor({ agentProfileIds: ['profile-1'] }),
+      apps.listFor({
+        workspaceId: 'workspace-1',
+        agentProfileIds: ['profile-1'],
+      }),
     ).resolves.toEqual(new Map());
   });
 });
 
 describe('VerifiedAgentGithubApps when GitHub answers against the App', () => {
-  const { agentProfileId, botLogin: _, ...app } = heldAgentApp;
+  const { workspaceId, agentProfileId, botLogin: _, ...app } = heldAgentApp;
+  const key = { workspaceId, agentProfileId };
 
   it('rejects a suspended installation and stores nothing', async () => {
     const github = new StubGithubAppMinting();
@@ -51,10 +59,10 @@ describe('VerifiedAgentGithubApps when GitHub answers against the App', () => {
     const vault = SealedAgentApps.vault(new InMemoryAgentGithubApps());
     const apps = new VerifiedAgentGithubApps({ vault, minting: github });
 
-    await expect(apps.connect({ agentProfileId, app })).rejects.toBeInstanceOf(
+    await expect(apps.connect({ ...key, app })).rejects.toBeInstanceOf(
       GithubAppRejectedError,
     );
-    expect(await vault.describe({ agentProfileId })).toBeNull();
+    expect(await vault.describe(key)).toBeNull();
   });
 
   it('asks the person to try again on a rate-limit 403', async () => {
@@ -63,9 +71,9 @@ describe('VerifiedAgentGithubApps when GitHub answers against the App', () => {
     const vault = SealedAgentApps.vault(new InMemoryAgentGithubApps());
     const apps = new VerifiedAgentGithubApps({ vault, minting: github });
 
-    await expect(apps.connect({ agentProfileId, app })).rejects.toBeInstanceOf(
+    await expect(apps.connect({ ...key, app })).rejects.toBeInstanceOf(
       GithubUnreachableError,
     );
-    expect(await vault.describe({ agentProfileId })).toBeNull();
+    expect(await vault.describe(key)).toBeNull();
   });
 });

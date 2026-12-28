@@ -9,7 +9,10 @@ import {
   AgentGithubAppRefusedError,
   AgentIdentityUnavailableError,
 } from '#src/agent-profiles/errors.ts';
-import type { AgentGithubAppRepository } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
+import type {
+  AgentGithubAppKey,
+  AgentGithubAppRepository,
+} from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
 import type { AgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
 import type { HeldAgentGithubApp } from '#src/agent-profiles/services/agent-app-key-vault/held-agent-github-app.ts';
 
@@ -63,7 +66,7 @@ export interface AgentInstallationTokens {
    * Throws `AgentIdentityUnavailableError` while agent identities are turned off, `AgentGithubAppNotConnectedError` without a usable App,
    * and `AgentGithubAppRefusedError` when GitHub refuses it. A refusal, or a key that no longer opens, also marks the identity broken.
    */
-  mint(props: { agentProfileId: string }): Promise<AgentInstallationToken>;
+  mint(props: AgentGithubAppKey): Promise<AgentInstallationToken>;
 }
 
 /**
@@ -86,9 +89,7 @@ export class CachedAgentInstallationTokens implements AgentInstallationTokens {
     this.minting = parsed.minting;
   }
 
-  async mint(props: {
-    agentProfileId: string;
-  }): Promise<AgentInstallationToken> {
+  async mint(props: AgentGithubAppKey): Promise<AgentInstallationToken> {
     if (this.vault === null) {
       throw new AgentIdentityUnavailableError();
     }
@@ -115,6 +116,7 @@ export class CachedAgentInstallationTokens implements AgentInstallationTokens {
       }
       this.minters.delete(props.agentProfileId);
       await this.apps.markBroken({
+        workspaceId: props.workspaceId,
         agentProfileId: props.agentProfileId,
         updatedAt: app.updatedAt,
         reason: refusal.data,
@@ -127,21 +129,23 @@ export class CachedAgentInstallationTokens implements AgentInstallationTokens {
   }
 
   private async minterFor(props: {
+    workspaceId: string;
     agentProfileId: string;
     app: HeldAgentGithubApp;
     vault: AgentAppKeyVault;
   }): Promise<GithubAppMinter> {
-    const { agentProfileId, app } = props;
+    const { workspaceId, agentProfileId, app } = props;
     const fingerprint = `${app.appId}:${app.installationId}:${app.updatedAt.toISOString()}`;
     const kept = this.minters.get(agentProfileId);
     if (kept?.fingerprint === fingerprint) {
       return kept.minter;
     }
 
-    const privateKey = await props.vault.open({ agentProfileId });
+    const privateKey = await props.vault.open({ workspaceId, agentProfileId });
     if (privateKey === null) {
       this.minters.delete(agentProfileId);
       await this.apps.markBroken({
+        workspaceId,
         agentProfileId,
         updatedAt: app.updatedAt,
         reason: unopenableKeyReason,

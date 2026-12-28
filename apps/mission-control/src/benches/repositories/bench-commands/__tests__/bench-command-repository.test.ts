@@ -12,6 +12,7 @@ import {
   benchIds,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: BenchRecordsDatabase | undefined;
@@ -45,6 +46,7 @@ class Commands {
     times: { requestedAt?: Date; abandonedBefore?: Date } = {},
   ) {
     return {
+      workspaceId: foundingWorkspaceId,
       principalId,
       harnessId,
       requestedByUserId: benchIds.owner,
@@ -60,6 +62,7 @@ class Commands {
 
   static ending(commandId: string, harnessId: string) {
     return {
+      workspaceId: foundingWorkspaceId,
       principalId: benchIds.studioMac,
       commandId,
       harnessId,
@@ -108,6 +111,7 @@ withDatabase('DrizzleBenchCommandRepository requests', () => {
     const codex = await commands.request(Commands.ask('codex'));
 
     const found = await commands.latestPerHarness({
+      workspaceId: foundingWorkspaceId,
       principalId: benchIds.studioMac,
     });
 
@@ -124,7 +128,10 @@ withDatabase('DrizzleBenchCommandRepository abandoned requests', () => {
       const { commands } = BenchRecordsDatabase.required(store);
       const stale = await commands.request(Commands.ask('claude-code'));
       if (status === 'running') {
-        await commands.claimUnfinished({ principalId: benchIds.studioMac });
+        await commands.claimUnfinished({
+          workspaceId: foundingWorkspaceId,
+          principalId: benchIds.studioMac,
+        });
       }
 
       const fresh = await commands.request(
@@ -134,6 +141,7 @@ withDatabase('DrizzleBenchCommandRepository abandoned requests', () => {
         }),
       );
       const latest = await commands.latestPerHarness({
+        workspaceId: foundingWorkspaceId,
         principalId: benchIds.studioMac,
       });
 
@@ -187,10 +195,12 @@ withDatabase('DrizzleBenchCommandRepository claiming', () => {
     await commands.request(Commands.ask('claude-code', benchIds.otherMac));
 
     const claimed = await commands.claimUnfinished({
+      workspaceId: foundingWorkspaceId,
       principalId: benchIds.studioMac,
     });
     await commands.complete(Commands.ending(first.commandId, 'claude-code'));
     const afterOne = await commands.claimUnfinished({
+      workspaceId: foundingWorkspaceId,
       principalId: benchIds.studioMac,
     });
 
@@ -237,6 +247,7 @@ withDatabase('DrizzleBenchCommandRepository endings', () => {
     );
     const wrongBench = await commands.complete({
       ...Commands.ending(asked.commandId, 'claude-code'),
+      workspaceId: foundingWorkspaceId,
       principalId: benchIds.otherMac,
     });
     await commands.complete(Commands.ending(asked.commandId, 'claude-code'));

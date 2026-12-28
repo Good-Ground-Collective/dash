@@ -6,6 +6,7 @@ import {
   agentGithubAppKeyLine,
 } from '#src/agent-profiles/__tests__/support/agent-github-app-client.ts';
 import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub-github-app-minting.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('connecting an agent GitHub App', () => {
   let client: AgentGithubAppClient;
@@ -156,7 +157,10 @@ describe('a connected agent GitHub App', () => {
     client.harness.github.failure = StubGithubAppMinting.answering(401);
 
     await expect(
-      client.harness.installationTokens.mint({ agentProfileId: client.id }),
+      client.harness.installationTokens.mint({
+        workspaceId: foundingWorkspaceId,
+        agentProfileId: client.id,
+      }),
     ).rejects.toThrow('GitHub answered 401');
 
     const connected = await client.githubApp();

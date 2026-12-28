@@ -82,14 +82,16 @@ export class DrizzleOwnedClaudeTokenRepository implements OwnedClaudeTokenReposi
     ownerUserIds: readonly string[];
     workspaceId: string;
   }): Promise<OwnedClaudeToken[]> {
-    return this.database.orm
-      .select(ownedColumns)
-      .from(claudeTokenTable)
-      .innerJoin(
-        workspaceMemberTable,
-        DrizzleOwnedClaudeTokenRepository.ownerBelongs(props.workspaceId),
-      )
-      .where(inArray(claudeTokenTable.ownerUserId, [...props.ownerUserIds]));
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select(ownedColumns)
+        .from(claudeTokenTable)
+        .innerJoin(
+          workspaceMemberTable,
+          DrizzleOwnedClaudeTokenRepository.ownerBelongs(props.workspaceId),
+        )
+        .where(inArray(claudeTokenTable.ownerUserId, [...props.ownerUserIds])),
+    );
   }
 
   async markUsed(props: {

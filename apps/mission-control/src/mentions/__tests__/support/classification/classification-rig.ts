@@ -83,13 +83,18 @@ export class ClassificationRig {
 
   /** Runs what the workflow runs for the mention: judge, then settle. */
   async classify(mentionId: string, now = classifiedAt): Promise<void> {
-    const judged = await this.classification.judge({ mentionId, now });
+    const workspaceId =
+      this.mentions.kept.find(({ id }) => id === mentionId)?.workspaceId ??
+      foundingWorkspaceId;
+    const pending = { mentionId, workspaceId };
+    const judged = await this.classification.judge({ ...pending, now });
     if (judged !== null) {
-      await this.classification.settle({ mentionId, judged, now });
+      await this.classification.settle({ ...pending, judged, now });
     }
   }
 
   async pending(now = classifiedAt): Promise<string[]> {
-    return this.classification.pending({ now });
+    const pending = await this.classification.pending({ now });
+    return pending.map(({ mentionId }) => mentionId);
   }
 }

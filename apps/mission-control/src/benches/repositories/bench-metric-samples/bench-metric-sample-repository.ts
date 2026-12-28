@@ -14,11 +14,15 @@ const drizzleBenchMetricSampleRepositoryPropsSchema = z.object({
 export interface BenchMetricSampleRepository {
   /** Stores a sample unless the bench already stored one with the same `sampledAt`, which a daemon resending after an outage does. */
   record(props: {
+    workspaceId: string;
     principalId: string;
     sample: BenchMetricSample;
   }): Promise<'created' | 'duplicate'>;
   /** When the newest sample stored for the bench account was taken, or `null` when it has none. */
-  latestSampledAt(props: { principalId: string }): Promise<Date | null>;
+  latestSampledAt(props: {
+    workspaceId: string;
+    principalId: string;
+  }): Promise<Date | null>;
   /** The samples of the workspace's bench with this id taken from `from` to `until`, both included, oldest first. */
   listBetween(props: {
     workspaceId: string;
@@ -41,32 +45,40 @@ export class DrizzleBenchMetricSampleRepository implements BenchMetricSampleRepo
   }
 
   async record(props: {
+    workspaceId: string;
     principalId: string;
     sample: BenchMetricSample;
   }): Promise<'created' | 'duplicate'> {
-    const inserted = await this.database.orm
-      .insert(benchMetricSampleTable)
-      .values({
-        ...BenchMetricSampleRows.row(props),
-        workspaceId: sql`(select ${serviceProfileTable.workspaceId} from ${serviceProfileTable} where ${serviceProfileTable.principalId} = ${props.principalId})`,
-      })
-      .onConflictDoNothing({
-        target: [
-          benchMetricSampleTable.serviceProfileId,
-          benchMetricSampleTable.sampledAt,
-        ],
-      })
-      .returning({ sampledAt: benchMetricSampleTable.sampledAt });
+    const inserted = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(benchMetricSampleTable)
+        .values({
+          ...BenchMetricSampleRows.row(props),
+          workspaceId: sql`(select ${serviceProfileTable.workspaceId} from ${serviceProfileTable} where ${serviceProfileTable.principalId} = ${props.principalId})`,
+        })
+        .onConflictDoNothing({
+          target: [
+            benchMetricSampleTable.serviceProfileId,
+            benchMetricSampleTable.sampledAt,
+          ],
+        })
+        .returning({ sampledAt: benchMetricSampleTable.sampledAt }),
+    );
     return inserted.length === 0 ? 'duplicate' : 'created';
   }
 
-  async latestSampledAt(props: { principalId: string }): Promise<Date | null> {
-    const [row] = await this.database.orm
-      .select({ sampledAt: benchMetricSampleTable.sampledAt })
-      .from(benchMetricSampleTable)
-      .where(eq(benchMetricSampleTable.serviceProfileId, props.principalId))
-      .orderBy(desc(benchMetricSampleTable.sampledAt))
-      .limit(1);
+  async latestSampledAt(props: {
+    workspaceId: string;
+    principalId: string;
+  }): Promise<Date | null> {
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ sampledAt: benchMetricSampleTable.sampledAt })
+        .from(benchMetricSampleTable)
+        .where(eq(benchMetricSampleTable.serviceProfileId, props.principalId))
+        .orderBy(desc(benchMetricSampleTable.sampledAt))
+        .limit(1),
+    );
     return row?.sampledAt ?? null;
   }
 
@@ -76,30 +88,32 @@ export class DrizzleBenchMetricSampleRepository implements BenchMetricSampleRepo
     from: Date;
     until: Date;
   }): Promise<BenchMetricSample[]> {
-    const rows = await this.database.orm
-      .select({ sample: benchMetricSampleTable })
-      .from(benchMetricSampleTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(
-          serviceProfileTable.principalId,
-          benchMetricSampleTable.serviceProfileId,
-        ),
-      )
-      .where(
-        and(
-          eq(serviceProfileTable.workspaceId, props.workspaceId),
-          eq(serviceProfileTable.benchId, props.benchId),
-          gte(benchMetricSampleTable.sampledAt, props.from),
-          lte(benchMetricSampleTable.sampledAt, props.until),
-        ),
-      )
-      .orderBy(asc(benchMetricSampleTable.sampledAt));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ sample: benchMetricSampleTable })
+        .from(benchMetricSampleTable)
+        .innerJoin(
+          serviceProfileTable,
+          eq(
+            serviceProfileTable.principalId,
+            benchMetricSampleTable.serviceProfileId,
+          ),
+        )
+        .where(
+          and(
+            eq(serviceProfileTable.workspaceId, props.workspaceId),
+            eq(serviceProfileTable.benchId, props.benchId),
+            gte(benchMetricSampleTable.sampledAt, props.from),
+            lte(benchMetricSampleTable.sampledAt, props.until),
+          ),
+        )
+        .orderBy(asc(benchMetricSampleTable.sampledAt)),
+    );
     return rows.map((row) => BenchMetricSampleRows.sample(row.sample));
   }
 
   async deleteSampledBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(benchMetricSampleTable)
       .where(lt(benchMetricSampleTable.sampledAt, props.cutoff))
       .returning({ sampledAt: benchMetricSampleTable.sampledAt });
