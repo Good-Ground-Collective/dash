@@ -43,6 +43,8 @@ var (
 type GitRunner interface {
 	Capture(ctx context.Context, env []string, program string, args ...string) (stdout, stderr []byte, err error)
 	Stream(ctx context.Context, env []string, stdout io.Writer, program string, args ...string) (stderr []byte, err error)
+	// Feed is Stream with stdin as git's input.
+	Feed(ctx context.Context, env []string, stdin io.Reader, stdout io.Writer, program string, args ...string) (stderr []byte, err error)
 }
 
 // cloneLocks hands out one lock for each clone, so the git commands that
@@ -105,6 +107,16 @@ type GitWorkspaces struct {
 	// minutes.
 	ResumeLimit time.Duration
 
+	// Boxes runs git for boxed tasks. Nil means PrepareBoxed makes no clone and
+	// the work in a boxed chat's clone cannot be saved.
+	Boxes ContainerRunner
+
+	// ImportLimit bounds the pack a boxed save may hand over, and
+	// ImportMemoryLimit what git may take at once while checking it. Zero means
+	// 2 GiB and 1 GiB.
+	ImportLimit       int64
+	ImportMemoryLimit int64
+
 	ledger *Ledger
 	clones cloneLocks
 }
@@ -133,6 +145,11 @@ func (g *GitWorkspaces) Prepare(ctx context.Context, task standards.TaskAssigned
 	dir := filepath.Join(g.Root, taskID)
 	if err := os.MkdirAll(g.Root, 0o700); err != nil {
 		return "", fmt.Errorf("make the folder for task %s: %w", taskID, err)
+	}
+	if held, found, err := g.entry(taskID); err != nil {
+		return "", err
+	} else if found && held.Boxed {
+		return "", fmt.Errorf("task %s: %w", taskID, ErrBoxedFolder)
 	}
 	earlier, err := g.earlierChat(task)
 	if err != nil {
@@ -255,6 +272,13 @@ func (g *GitWorkspaces) startPoint(ctx context.Context, clone string, task stand
 			return "", err
 		}
 		if listed == saved {
+			isBoxed, err := g.isEnvelope(ctx, clone, saved)
+			if err != nil {
+				return "", err
+			}
+			if isBoxed {
+				return "", fmt.Errorf("the branch %s: %w", savedBranch(task.Payload.TaskID), ErrBoxedFolder)
+			}
 			return saved, nil
 		}
 	}
@@ -472,6 +496,9 @@ func (g *GitWorkspaces) inRoot(dir string) bool {
 // deleted and the record pruned whether or not it worked. It is not asked
 // about a link put where the folder was, which would name another worktree.
 func (g *GitWorkspaces) clearFolder(ctx context.Context, entry LedgerEntry) error {
+	if entry.Boxed {
+		return g.clearBoxed(ctx, entry)
+	}
 	cloneKept := entry.Clone != "" && exists(entry.Clone)
 	if cloneKept {
 		defer g.clones.lock(entry.Clone)()

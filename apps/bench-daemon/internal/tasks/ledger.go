@@ -47,6 +47,12 @@ type LedgerEntry struct {
 	Disposable bool `json:"disposable,omitempty"`
 	// FromSaved says the folder was made from saved work of the task.
 	FromSaved bool `json:"fromSaved,omitempty"`
+	// Boxed says the folder is a clone of its own for a task in a container,
+	// which this machine runs no git in. Repository is the task's owner/name,
+	// and Start the commit the clone was made at.
+	Boxed      bool   `json:"boxed,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Start      string `json:"start,omitempty"`
 	// Network, Containers and Image are what the task's stack created, written
 	// before each is made. Image is one the stack built, which outlives it.
 	Network    string   `json:"network,omitempty"`

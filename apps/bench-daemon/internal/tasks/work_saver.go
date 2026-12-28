@@ -49,7 +49,9 @@ func leftBehindRef(branch string) string { return "refs/" + branch + "/reflog" }
 // git identity. It only ever adds commits and moves or deletes its own refs,
 // and leaves the worktree's index as it was. What it cannot put in
 // the clone, a commit of a repository inside the folder that is not pushed,
-// makes the save fail.
+// makes the save fail. boxed_git.js holds the same rules for the clone of a
+// boxed task, except that it takes no remote-tracking ref's word for what is
+// pushed and does not save while a git am is stopped: change both.
 type workSaver struct {
 	git     GitRunner
 	program string

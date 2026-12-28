@@ -916,6 +916,105 @@ A repository started in a folder that holds tracked files has its files saved
 with the rest, and keeps the folder only for such a commit. A version that is
 only staged in that repository is not saved.
 
+A boxed task, one that runs in a container, gets a clone of its own in place of
+a worktree. Nothing uses this yet. The new folder has its own `.git`, with the
+history of the default branch and the task's own saved work, and nothing else of
+your clone: no other branch, stash, setting or hook. Its `origin` is the GitHub
+address. A task with no repository gets an empty folder. Your machine never runs
+git in that folder or reads a file of it, so making and saving the clone need the
+container engine.
+
+The work of a boxed chat is saved on the same branch, `dash-task/<task id>`, of
+your clone. That branch checks out as one note, `SAVED-BY-DASH.txt`, so that
+nothing the task wrote runs when you check it out. The work is below it. To see
+what changed in the files:
+
+```sh
+git show --format= -m --first-parent dash-task/<task id>^1
+```
+
+To see what was staged, and the commits, stashes and annotated tags that are on
+no remote:
+
+```sh
+git log -p --diff-merges=first-parent dash-task/<task id>^1 --not --remotes
+```
+
+A resume brings back branches, tags, stashes, the branch that was checked out,
+what was staged and the files. The limits:
+
+- A merge, rebase, cherry-pick, revert or bisect under way is dropped on resume,
+  while its files and commits are kept. A file in conflict comes back as it was,
+  conflict markers and all, but not staged. Each of its staged versions is kept in
+  a commit.
+- A `git am` that has stopped keeps the folder until it is finished or aborted,
+  as its patches are in no commit. So does one in a linked worktree or in a
+  repository inside the folder, unless that repository is ignored.
+- Submodules are not checked out again. One at a commit that was not staged comes
+  back with that commit staged. If another commit of it was staged, that is kept
+  in a commit. One added but not staged comes back only when `.gitmodules` names
+  it.
+- Files only marked to be added (`git add -N`) come back untracked, unless they
+  are ignored.
+- Symbolic local refs come back as plain branches.
+- Linked worktrees are not made again. What was committed or staged in them is
+  kept as commits, and so are the files of those inside the folder. Other files
+  of a linked worktree outside the folder, for example in `/tmp`, cannot be read
+  and are lost.
+- A repository inside the folder is not kept. The save fails, and the folder
+  stays, when that repository has uncommitted work or a commit that is not pushed
+  to a network address. The text of an annotated tag made in it, and a ref on
+  something other than a commit, are lost without failing the save.
+- Ignored files are not saved, a repository in an ignored folder included. The
+  clone's settings and reflogs are not kept.
+- Git LFS objects are not saved. A file that was checked out keeps its content,
+  and other commits have only the pointers.
+- A file with CRLF line endings under `core.autocrlf` or `text=auto` comes back
+  with LF, its content otherwise the same. Binary files come back as they were.
+  Attributes convert files as in any commit: `eol=crlf` brings an LF file back
+  with CRLF, and `ident` rewrites the text inside `$Id: ... $`. The note does not
+  say so.
+- A single file over 1 GiB, or more than 2 GiB of work to save, keeps the
+  folder. So does history the task fetched only in part, as with
+  `git fetch --depth`, a file its owner may not read, and a linked worktree with
+  changes that was moved without git.
+
+Only commits that the bench itself fetched from GitHub count as pushed: the
+default branch, as your clone last saw it. Nothing the task's clone says of its
+remotes counts, since the task can change that. So a chat that pushed its branch
+still gets a saved branch, and resumes on its own branch. So does one that only
+fetched another branch.
+
+For a repository inside the folder the bench has only that repository's word. A
+commit there counts as pushed when a remote-tracking ref has it and the remote
+fetches from and pushes to network addresses: `https`, `http`, `ssh`, `git` or
+`host:path`. A path, `file:`, a remote helper, `localhost` and loopback addresses
+do not count. An address changed after a push cannot be seen, so the note tells
+of every such repository. The exception is a submodule at the commit that the
+checked-out commit records, from which nothing was pushed by its reflogs.
+
+The note in the saved commit says when a merge, rebase, cherry-pick, revert or
+bisect was under way, or there were conflicts, files only marked to be added,
+symbolic refs, linked worktrees, a linked worktree outside the folder, a
+repository inside the folder, a submodule at a commit that was not staged, Git
+LFS objects or lost CRLF line endings. It says nothing else: not of ignored
+files, settings, reflogs or the size limits. There is a note only when something
+is saved. Each of these causes a save by itself, except lost line
+endings and a linked worktree inside the folder with nothing unsaved. The note
+goes with the saved branch when a later save finds nothing unsaved, as after a
+resume that brought back no other work.
+
+Some things are lost with no note:
+
+- Branches, lightweight tags and the checked-out branch, when they are at commits
+  the default branch has and nothing else is unsaved. The chat then resumes on
+  the default branch, with none checked out.
+- The name of a new branch with no commit, when there are no files.
+- A submodule checkout with nothing unsaved. It is not made again, and an
+  annotated tag made in it is not kept.
+- What is in a folder named `.git` that is no repository, when no other file is
+  beside it.
+
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger
 or the start line, and the daemon masks them in everything it relays from the

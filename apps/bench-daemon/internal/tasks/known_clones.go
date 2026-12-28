@@ -94,8 +94,12 @@ func (g *GitWorkspaces) ownersCloneAt(ctx context.Context, cwd string) (knownClo
 // cloneAt answers the clone that dir belongs to and the GitHub repository its
 // origin names. A linked worktree belongs to the repository it was added to:
 // the parent of the shared git directory, or that directory itself for a bare
-// repository.
+// repository. A boxed task's folder, and anything in one, is no clone: no git
+// runs there.
 func (g *GitWorkspaces) cloneAt(ctx context.Context, dir string) (clone, repository string, ok bool) {
+	if g.inBoxedFolder(dir) {
+		return "", "", false
+	}
 	common, err := g.git(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return "", "", false
@@ -103,6 +107,9 @@ func (g *GitWorkspaces) cloneAt(ctx context.Context, dir string) (clone, reposit
 	clone = filepath.Clean(common)
 	if filepath.Base(clone) == ".git" {
 		clone = filepath.Dir(clone)
+	}
+	if g.inBoxedFolder(clone) {
+		return "", "", false
 	}
 	remote, err := g.git(ctx, clone, "remote", "get-url", remoteName)
 	if err != nil {

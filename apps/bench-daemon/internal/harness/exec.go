@@ -142,7 +142,22 @@ func (r ExecRunner) Capture(ctx context.Context, env []string, program string, a
 // that must not be cut short. When ctx ends, so does everything the program
 // started. The program has no terminal, so it cannot ask for a password on one.
 func (r ExecRunner) Stream(ctx context.Context, env []string, stdout io.Writer, program string, args ...string) (stderr []byte, err error) {
-	runGroup := func(command *exec.Cmd) error {
+	return r.stream(ctx, env, stdout, runInGroup(ctx), program, args...)
+}
+
+// Feed is Stream with stdin as the program's input.
+func (r ExecRunner) Feed(ctx context.Context, env []string, stdin io.Reader, stdout io.Writer, program string, args ...string) (stderr []byte, err error) {
+	run := runInGroup(ctx)
+	return r.stream(ctx, env, stdout, func(command *exec.Cmd) error {
+		command.Stdin = stdin
+		return run(command)
+	}, program, args...)
+}
+
+// runInGroup runs a command as the leader of a process group, which is killed
+// when ctx has ended.
+func runInGroup(ctx context.Context) func(*exec.Cmd) error {
+	return func(command *exec.Cmd) error {
 		leadGroup(command)
 		err := command.Run()
 		if ctx.Err() != nil {
@@ -150,7 +165,6 @@ func (r ExecRunner) Stream(ctx context.Context, env []string, stdout io.Writer, 
 		}
 		return err
 	}
-	return r.stream(ctx, env, stdout, runGroup, program, args...)
 }
 
 func (r ExecRunner) stream(ctx context.Context, env []string, stdout io.Writer, run func(*exec.Cmd) error, program string, args ...string) (stderr []byte, err error) {
