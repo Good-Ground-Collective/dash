@@ -1111,6 +1111,9 @@ such a run is, or where it works, from the run itself:
   files wait. The first file refused is logged. A session the runner names that
   another run holds or held, or that the bench-wide roots have files of, is not
   taken as the run's, unless Dash named it in the assignment.
+- **Services.** Requests for services are answered only in the folders of the
+  sessions bound to the run. Before a session is bound they wait. Those in any
+  other folder are never answered, which is logged once.
 - **Missions.** The run is kept the notes of the mission its task was assigned,
   and any other copy in its folder is deleted unread. Its status is taken in the
   owner's own clone, for the assigned mission, while one of its sessions is at

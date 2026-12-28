@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -46,6 +47,11 @@ type Options struct {
 	// Session is the one session folder looked at. Empty means every folder,
 	// which only a mailbox of the run's own allows.
 	Session string
+	// Scope answers whose folders the run's are as it is now, since sessions are
+	// bound while the run works. Only the folders it lets be looked into are
+	// served, and none while the run waits for a session or after an error. Nil
+	// means every folder is served.
+	Scope func() (runscope.Scope, error)
 	// Services is nil for a run with no stack, whose requests are all refused.
 	Services Services
 	// Allowed are the services that can be added, the first of a name counting.
@@ -75,6 +81,9 @@ type Handler struct {
 	// lastSession is where the latest look stopped, so that the next goes on
 	// from there.
 	lastSession string
+	// lastForeign is the same for the folders that are not served, which take
+	// no turn from those that are.
+	lastForeign string
 	logged      map[string]bool
 
 	// outcomes holds as many as the starts a run may try, so that no start
@@ -149,11 +158,14 @@ func (h *Handler) serve(ctx context.Context) {
 	}
 }
 
-// look takes the requests waiting in the sessions' folders, up to the limit of
-// one look.
+// look takes the requests waiting in the folders of the sessions it serves, up
+// to the limit of one look.
 func (h *Handler) look(ctx context.Context) {
+	served, foreign := h.scopedSessions()
+	h.noteForeign(foreign)
+
 	left := maxRequestsPerLook
-	for _, session := range h.nextSessions() {
+	for _, session := range inTurn(served, h.lastSession) {
 		if left == 0 || ctx.Err() != nil {
 			return
 		}

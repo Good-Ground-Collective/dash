@@ -25,7 +25,7 @@ func (d *Daemon) seedRunActivity(tracker *activity.Tracker, out io.Writer) {
 		if err != nil {
 			continue
 		}
-		gate := &runscope.Gate{Read: runScope(store, state.TaskID)}
+		gate := &runscope.Gate{Read: func() (runscope.Scope, error) { return store.Scope(state.TaskID) }}
 		history, err := heartbeats.Dir{Root: state.HooksRoot(), Files: confined, Gate: gate}.History()
 		if err != nil {
 			_, _ = fmt.Fprintf(out, "task %s: could not read all of its outbox: %v\n", state.TaskID, err)

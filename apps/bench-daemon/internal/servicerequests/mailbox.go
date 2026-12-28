@@ -24,6 +24,9 @@ const (
 
 	maxSweptSessions = 1000
 	maxSweptFiles    = 1000
+
+	// foreignKind is the kind of log line about a folder that is not served.
+	foreignKind = "foreign"
 )
 
 var canonicalID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -57,16 +60,58 @@ func (h *Handler) sessions() []string {
 	return sessions
 }
 
-// nextSessions are the sessions of one look, starting after the last one
-// looked at, so that every folder has its turn.
-func (h *Handler) nextSessions() []string {
-	sessions := h.sessions()
-	next, found := slices.BinarySearch(sessions, h.lastSession)
+// scopedSessions are the session folders the run's scope lets be served, and
+// those it does not. While the run has no session, or its scope cannot be read,
+// both are empty, so that requests wait and none is refused.
+func (h *Handler) scopedSessions() (served, foreign []string) {
+	if h.options.Scope == nil {
+		return h.sessions(), nil
+	}
+	scope, err := h.options.Scope()
+	if err != nil {
+		h.logOnce("scope", "requests for services wait, since the run's sessions cannot be read: %v", err)
+		return nil, nil
+	}
+	if scope.Waiting() {
+		return nil, nil
+	}
+	for _, session := range h.sessions() {
+		if scope.HasStem(session) {
+			served = append(served, session)
+		} else {
+			foreign = append(foreign, session)
+		}
+	}
+	return served, foreign
+}
+
+// inTurn are the sessions of one look, starting after the last one looked at,
+// so that every folder has its turn.
+func inTurn(sessions []string, last string) []string {
+	next, found := slices.BinarySearch(sessions, last)
 	if found {
 		next++
 	}
 	rotated := slices.Concat(sessions[next:], sessions[:next])
 	return rotated[:min(len(rotated), maxSessionsPerLook)]
+}
+
+// noteForeign says, the first time one is found, that a folder which is not of
+// the run's sessions holds a services folder. Nothing in it is listed.
+func (h *Handler) noteForeign(foreign []string) {
+	if h.logged[foreignKind] {
+		return
+	}
+	for _, session := range inTurn(foreign, h.lastForeign) {
+		h.lastForeign = session
+		folder, err := h.options.Mailbox.OpenSubfolder(h.servicesDirectory(session))
+		if err != nil {
+			continue
+		}
+		_ = folder.Close()
+		h.logOnce(foreignKind, "leaving the requests for services in a folder that is not of one of the run's sessions")
+		return
+	}
 }
 
 // openServices opens the session's services folder, following no link on the
@@ -186,7 +231,8 @@ func (h *Handler) write(asked request, payload standards.SandboxServiceReplyV1Pa
 }
 
 // discardLeftovers removes the requests and replies found before the run's
-// runner starts, up to a bound.
+// runner starts, up to a bound. It clears every folder of the run's own mailbox,
+// whichever session it names.
 func (h *Handler) discardLeftovers() {
 	sessions := h.sessions()
 	left := maxSweptFiles
