@@ -22,7 +22,7 @@ export class DrizzleViewerTimeZoneReader implements ViewerTimeZoneReader {
   }
 
   async zoneOf(props: { personId: string }): Promise<string> {
-    const [person] = await this.database.orm
+    const [person] = await this.database.system
       .select({ timeZone: userTable.timeZone })
       .from(userTable)
       .where(eq(userTable.id, props.personId));

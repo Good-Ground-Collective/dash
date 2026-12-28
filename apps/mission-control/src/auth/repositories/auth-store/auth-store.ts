@@ -33,7 +33,7 @@ export class DrizzleAuthStore implements AuthStore {
   readonly storage: AuthStorage;
 
   constructor(props: { database: Database }) {
-    const drizzle = drizzleAdapter(props.database.orm, {
+    const drizzle = drizzleAdapter(props.database.system, {
       provider: 'pg',
       transaction: true,
       schema: {

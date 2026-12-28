@@ -71,7 +71,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
   }
 
   async listForPerson(props: { userId: string }): Promise<PersonWorkspace[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         id: workspaceTable.id,
         name: workspaceTable.name,
@@ -91,7 +91,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
     userId: string;
     workspaceId: string;
   }): Promise<WorkspaceMembership | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select(membershipColumns)
       .from(workspaceMemberTable)
       .where(
@@ -104,7 +104,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
   }
 
   async memberIds(props: { workspaceId: string }): Promise<string[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ userId: workspaceMemberTable.userId })
       .from(workspaceMemberTable)
       .where(eq(workspaceMemberTable.workspaceId, props.workspaceId))
@@ -116,7 +116,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
     name: string;
     ownerUserId: string;
   }): Promise<PersonWorkspace> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const [workspace] = await transaction
         .insert(workspaceTable)
         .values({ name: props.name })
@@ -144,7 +144,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
     role: WorkspaceRole;
   }): Promise<WorkspaceMembership> {
     try {
-      const [row] = await this.database.orm
+      const [row] = await this.database.system
         .insert(workspaceMemberTable)
         .values(props)
         .returning(membershipColumns);
@@ -164,7 +164,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
     userId: string;
     workspaceId: string;
   }): Promise<boolean> {
-    const marked = await this.database.orm
+    const marked = await this.database.system
       .update(workspaceMemberTable)
       .set({ lastUsedAt: new Date() })
       .where(

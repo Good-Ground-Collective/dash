@@ -14,7 +14,10 @@ import {
 } from '#src/auth/errors.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 export interface ServicePrincipalRecord {
   id: string;
@@ -98,7 +101,7 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
   }
 
   async findKind(props: { id: string }): Promise<PrincipalKind | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ kind: userTable.kind })
       .from(userTable)
       .where(eq(userTable.id, props.id));
@@ -130,27 +133,29 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
     change: ServicePrincipalChange;
   }): Promise<ServicePrincipal | null> {
     const { change } = props;
-    const updated = await this.database.orm.transaction(async (transaction) => {
-      const profiles = await transaction
-        .update(serviceProfileTable)
-        .set({
-          description: change.description,
-          hue: change.hue,
-          scopes: change.scopes,
-          benchId: change.benchId,
-        })
-        .where(eq(serviceProfileTable.principalId, props.id))
-        .returning({ id: serviceProfileTable.principalId });
-      if (profiles.length === 0) {
-        return false;
-      }
+    const updated = await this.database.system.transaction(
+      async (transaction) => {
+        const profiles = await transaction
+          .update(serviceProfileTable)
+          .set({
+            description: change.description,
+            hue: change.hue,
+            scopes: change.scopes,
+            benchId: change.benchId,
+          })
+          .where(eq(serviceProfileTable.principalId, props.id))
+          .returning({ id: serviceProfileTable.principalId });
+        if (profiles.length === 0) {
+          return false;
+        }
 
-      await transaction
-        .update(userTable)
-        .set({ name: change.name })
-        .where(eq(userTable.id, props.id));
-      return true;
-    });
+        await transaction
+          .update(userTable)
+          .set({ name: change.name })
+          .where(eq(userTable.id, props.id));
+        return true;
+      },
+    );
     return updated ? this.find({ id: props.id }) : null;
   }
 
@@ -158,7 +163,7 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
     id: string;
     scopes: readonly ApiKeyScope[];
   }): Promise<boolean> {
-    const updated = await this.database.orm
+    const updated = await this.database.system
       .update(serviceProfileTable)
       .set({ scopes: [...props.scopes] })
       .where(eq(serviceProfileTable.principalId, props.id))
@@ -169,25 +174,27 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
   async listInWorkspace(props: {
     workspaceId: string;
   }): Promise<ServicePrincipal[]> {
-    const rows = await this.select()
-      .where(eq(serviceProfileTable.workspaceId, props.workspaceId))
-      .orderBy(
-        asc(serviceProfileTable.createdAt),
-        asc(serviceProfileTable.principalId),
-      );
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.select(tx)
+        .where(eq(serviceProfileTable.workspaceId, props.workspaceId))
+        .orderBy(
+          asc(serviceProfileTable.createdAt),
+          asc(serviceProfileTable.principalId),
+        ),
+    );
     return rows.map((row) => this.toServicePrincipal(row));
   }
 
   async remove(props: { id: string }): Promise<boolean> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(userTable)
       .where(and(eq(userTable.id, props.id), eq(userTable.kind, 'service')))
       .returning({ id: userTable.id });
     return deleted.length > 0;
   }
 
-  private select() {
-    return this.database.orm
+  private select(executor: DatabaseExecutor = this.database.system) {
+    return executor
       .select({
         principal: {
           id: userTable.id,
@@ -223,7 +230,7 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
   private async insert(
     record: ServicePrincipalRecord,
   ): Promise<ServicePrincipal> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const [principal] = await transaction
         .insert(userTable)
         .values({
