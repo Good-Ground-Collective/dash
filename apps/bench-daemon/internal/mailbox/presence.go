@@ -56,5 +56,17 @@ func (p *Poller) refreshPresence(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("encode the away cache: %w", err)
 	}
+	p.cacheForRuns(content)
 	return atomicfile.Write(p.AwayCache, content, awayCacheMode)
+}
+
+// cacheForRuns gives each live task run the reading too. A run whose cache
+// cannot be written is logged and does not fail the poll.
+func (p *Poller) cacheForRuns(content []byte) {
+	if p.Runs == nil {
+		return
+	}
+	if err := p.Runs.CacheAway(content); err != nil {
+		p.logRelay("could not tell a task run whether the owner is away: %v", err)
+	}
 }

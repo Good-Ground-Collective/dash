@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,7 +24,7 @@ func (f *Forwarder) forgetRejected(session, artifactID string) {
 // artifactWaiting is true when an agent.artifact for the artifact is waiting in
 // the session's outbox, since it may be a corrected version that will arrive.
 func (f *Forwarder) artifactWaiting(session, artifactID string) bool {
-	entries, err := os.ReadDir(filepath.Join(session, "outbox"))
+	entries, err := f.files().ReadDir(filepath.Join(session, "outbox"))
 	if err != nil {
 		return false
 	}
@@ -34,7 +33,7 @@ func (f *Forwarder) artifactWaiting(session, artifactID string) bool {
 		if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(session, "outbox", name))
+		raw, err := f.files().ReadFile(filepath.Join(session, "outbox", name))
 		if err != nil {
 			continue
 		}

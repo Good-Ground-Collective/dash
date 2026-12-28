@@ -1,0 +1,408 @@
+package command
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
+)
+
+const (
+	defaultRunPoll = time.Second
+
+	// undeliveredFor is how long the folders of an ended run are kept while
+	// something in them cannot be sent.
+	undeliveredFor = 7 * 24 * time.Hour
+
+	defaultRunLastTry = 10 * time.Minute
+
+	maxReported = 20
+
+	// deleteAgainPolls is how many polls go by before what could not be
+	// deleted of removed runs is tried again.
+	deleteAgainPolls = 60
+)
+
+func (d *Daemon) runStates() *runstate.Store {
+	if d.RunStates != nil || d.Tasks == nil {
+		return d.RunStates
+	}
+	return d.Tasks.States
+}
+
+func (d *Daemon) runPoll() time.Duration { return cmp.Or(d.RunPoll, defaultRunPoll) }
+
+func (d *Daemon) runLastTry() time.Duration { return cmp.Or(d.RunLastTry, defaultRunLastTry) }
+
+// runServer sends what task runs leave in their own state folders, one worker
+// to a run, so one run's trouble never delays another's. The workers send only
+// while the daemon holds the single-sender claim.
+type runServer struct {
+	daemon *Daemon
+	states *runstate.Store
+	poll   time.Duration
+
+	holding *mailbox.Holding
+	lease   *mailbox.ReaderLeaseKeeper
+	out     io.Writer
+
+	// forwarder, heartbeats, reporter and keeper are what a run's own are
+	// copied from. reporter and keeper are nil when the daemon has neither.
+	forwarder  func() *mailbox.Forwarder
+	heartbeats func() *heartbeats.Forwarder
+	reporter   func(holding *mailbox.Holding) *missions.Reporter
+	keeper     func(holding *mailbox.Holding) *missions.MemoryKeeper
+
+	// removed receives a value after a run's folders were set aside.
+	removed chan struct{}
+}
+
+// Run serves the runs, those an earlier daemon left too, until ctx ends.
+func (r *runServer) Run(ctx context.Context) {
+	var working sync.WaitGroup
+	defer working.Wait()
+
+	r.removed = make(chan struct{}, 1)
+	working.Go(func() { r.deleteRemoved(ctx) })
+
+	workers := map[string]chan struct{}{}
+	tick := time.NewTicker(r.poll)
+	defer tick.Stop()
+
+	unreadable := false
+	for {
+		states, err := r.states.States()
+		if err != nil && !unreadable {
+			r.log("could not read the state folders of task runs: %v", err)
+		}
+		unreadable = err != nil
+
+		for _, state := range states {
+			if done, running := workers[state.TaskID]; running && !closed(done) {
+				continue
+			}
+			done := make(chan struct{})
+			workers[state.TaskID] = done
+			working.Go(func() {
+				defer close(done)
+				r.serve(ctx, state)
+			})
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.states.Changed():
+		case <-tick.C:
+		}
+	}
+}
+
+// deleteRemoved deletes the folders of removed runs, those an earlier daemon
+// left too, until ctx ends. No worker waits for it.
+func (r *runServer) deleteRemoved(ctx context.Context) {
+	failed := false
+	for {
+		err := r.states.DeleteRemoved(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil && !failed {
+			r.log("could not delete all that removed task runs left in %s, will keep trying: %v", r.states.Dir, err)
+		}
+		failed = err != nil
+
+		var retry <-chan time.Time
+		if failed {
+			retry = time.After(deleteAgainPolls * r.poll)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.removed:
+		case <-retry:
+		}
+	}
+}
+
+func closed(done <-chan struct{}) bool {
+	select {
+	case <-done:
+		return true
+	default:
+		return false
+	}
+}
+
+// serve forwards one run's folders until ctx ends, or until the run has ended,
+// nothing is left waiting and the folders are removed. What is still waiting
+// undeliveredFor after the run ended is tried once more while the daemon holds
+// the claim, and then removed with the folders. When removing them fails they
+// are opened again, since what was open may be set aside for deletion.
+func (r *runServer) serve(ctx context.Context, state runstate.State) {
+	tick := time.NewTicker(r.poll)
+	defer tick.Stop()
+
+	var said saidOfRemoval
+	confined := r.open(ctx, state, tick.C, &said)
+	if confined == nil {
+		return
+	}
+	defer func() { _ = confined.Close() }()
+
+	stop, tryOnce := r.forward(ctx, state, confined)
+	defer func() { stop() }()
+
+	kept := false
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+
+		current, held, err := r.states.State(state.TaskID)
+		if err != nil {
+			continue
+		}
+		if !held {
+			return
+		}
+		if !current.Ended() {
+			continue
+		}
+		expired := time.Since(current.EndedAt) > undeliveredFor
+		if !(expired && r.holding.Held()) && len(waiting(current, confined)) > 0 {
+			if !kept {
+				r.log("keeping the state folders of task %s until what it left waiting is sent", current.TaskID)
+				kept = true
+			}
+			continue
+		}
+
+		stop()
+		left := waiting(current, confined)
+		if len(left) > 0 && expired && !said.lost {
+			r.log("task %s: ended over %s ago, trying one last time to send what it left", current.TaskID, undeliveredFor)
+			tryOnce(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			left = waiting(current, confined)
+		}
+		if len(left) == 0 || expired {
+			if !said.lost {
+				r.report(current, left)
+				said.lost = len(left) > 0
+			}
+			if r.remove(current.TaskID, &said) {
+				return
+			}
+			reopened := r.open(ctx, current, tick.C, &said)
+			if reopened == nil {
+				return
+			}
+			_ = confined.Close()
+			confined = reopened
+		}
+		stop, tryOnce = r.forward(ctx, current, confined)
+	}
+}
+
+// saidOfRemoval is what one worker has said about removing a run's folders,
+// so that it says each only once.
+type saidOfRemoval struct{ lost, failed bool }
+
+// open answers the run's folder, trying again for as long as it cannot be
+// opened. It answers nil once there is nothing left to serve: ctx ended, or the
+// run's folders are gone, those of a run that ended long enough ago removed.
+func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan time.Time, said *saidOfRemoval) *files.Confined {
+	unopened := false
+	for {
+		confined, err := files.OpenConfined(state.Dir)
+		if err == nil {
+			return confined
+		}
+		gone := errors.Is(err, fs.ErrNotExist)
+		if !gone && !unopened {
+			r.log("task %s: could not open its state folders, so nothing in them is sent: %v", state.TaskID, err)
+			unopened = true
+		}
+
+		current, held, stateErr := r.states.State(state.TaskID)
+		if stateErr == nil && (!held || (gone && !current.Ended())) {
+			return nil
+		}
+		expired := current.Ended() && time.Since(current.EndedAt) > undeliveredFor
+		if stateErr == nil && (gone && current.Ended() || expired) {
+			if !gone && !said.lost {
+				r.log("task %s: removing its state folders %s after it ended, though they could not be opened, so anything unsent in them is lost",
+					current.TaskID, undeliveredFor)
+				said.lost = true
+			}
+			if r.remove(current.TaskID, said) {
+				return nil
+			}
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick:
+		}
+	}
+}
+
+// remove has the folders of an ended run deleted, and says why it could not the
+// first time it cannot.
+func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
+	err := r.states.Remove(taskID)
+	if err != nil && !said.failed && !errors.Is(err, runstate.ErrRunGoesOn) {
+		r.log("%v", err)
+		said.failed = true
+	}
+	if err != nil {
+		return false
+	}
+
+	select {
+	case r.removed <- struct{}{}:
+	default:
+	}
+	return true
+}
+
+// forward starts the run's senders. stop ends them and waits for them, and does
+// nothing when called again. tryOnce, for after stop, sends what is waiting once,
+// the heartbeats whatever became of the mailbox.
+func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined) (stop func(), tryOnce func(context.Context)) {
+	running, cancel := context.WithCancel(ctx)
+	var working sync.WaitGroup
+
+	holding := &mailbox.Holding{}
+	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
+	r.copyAwayCache(hooks)
+
+	lease := &mailbox.ReaderLeaseKeeper{
+		Root: state.MailboxRoot(), Files: confined, Holding: holding, Bench: r.lease, Renew: r.poll, Out: r.out,
+	}
+	forwarder := r.forwarder()
+	forwarder.Root, forwarder.Files = state.MailboxRoot(), confined
+	forwarder.Claim, forwarder.Holding, forwarder.Lease = heldClaim{r.holding}, holding, lease
+	forwarder.SharesQuestions, forwarder.PollInterval = true, r.poll
+	beats := r.heartbeats()
+	beats.Dir, beats.Claim, beats.PollInterval = hooks, heldClaim{r.holding}, r.poll
+
+	working.Go(func() { _ = forwarder.Run(running) })
+	working.Go(func() { _ = beats.Run(running) })
+	working.Go(func() { lease.Run(running) })
+	if reporter := r.reporter(holding); reporter != nil {
+		reporter.Records, reporter.Files = hooks.Missions(), confined
+		working.Go(func() { reporter.Run(running) })
+	}
+	if keeper := r.keeper(holding); keeper != nil {
+		keeper.Records, keeper.Dir, keeper.Files = hooks.Missions(), hooks.MissionMemory(), confined
+		working.Go(func() { keeper.Run(running) })
+	}
+
+	stop = func() {
+		cancel()
+		working.Wait()
+	}
+	tryOnce = func(ctx context.Context) {
+		for _, deliver := range []func(context.Context) error{forwarder.DeliverOnce, beats.DeliverOnce} {
+			trying, cancel := context.WithTimeout(ctx, r.daemon.runLastTry())
+			if err := deliver(trying); err != nil && ctx.Err() == nil {
+				r.log("task %s: %v", state.TaskID, err)
+			}
+			cancel()
+		}
+	}
+	return stop, tryOnce
+}
+
+// copyAwayCache gives a run the owner's "I'm away" flag as last read, ahead of
+// the next presence poll.
+func (r *runServer) copyAwayCache(hooks heartbeats.Dir) {
+	content, err := files.Host{}.ReadFile(r.daemon.HooksState.AwayCache())
+	if err != nil {
+		return
+	}
+	if err := hooks.Files.Write(hooks.AwayCache(), content, 0o600); err != nil {
+		r.log("could not tell a task run whether the owner is away: %v", err)
+	}
+}
+
+// waiting is what in the run's folders has yet to be sent: mailbox envelopes,
+// heartbeat lines and the metrics a tee still holds or collects. What cannot
+// be looked into counts as waiting.
+func waiting(state runstate.State, confined *files.Confined) []string {
+	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
+
+	left, err := (&mailbox.Forwarder{Root: state.MailboxRoot(), Files: confined}).Waiting()
+	if err != nil {
+		left = append(left, err.Error())
+	}
+	beats, err := hooks.Waiting()
+	if err != nil {
+		left = append(left, err.Error())
+	}
+	left = append(left, beats...)
+
+	buffer := filepath.Join(hooks.Root, "tee")
+	exports, err := confined.ReadDir(buffer)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		left = append(left, err.Error())
+	}
+	for _, export := range exports {
+		if strings.HasSuffix(export.Name(), ".export") {
+			left = append(left, filepath.Join(buffer, export.Name()))
+		}
+	}
+	if (relaylock.Lock{PIDPath: filepath.Join(hooks.Root, "tee.pid"), Files: confined}).Held() {
+		left = append(left, "a metrics tee that is still running")
+	}
+	return left
+}
+
+// report says what is deleted unsent with an ended run's folders.
+func (r *runServer) report(state runstate.State, left []string) {
+	if len(left) == 0 {
+		return
+	}
+	more := ""
+	if len(left) > maxReported {
+		more = fmt.Sprintf(" and %d more", len(left)-maxReported)
+		left = left[:maxReported]
+	}
+	r.log("task %s: removing its state folders %s after it ended, though these were never sent: %q%s",
+		state.TaskID, undeliveredFor, left, more)
+}
+
+func (r *runServer) log(format string, args ...any) {
+	_, _ = fmt.Fprintf(r.out, format+"\n", args...)
+	r.daemon.HooksState.WriteRelayLog(time.Now(), format, args...)
+}
+
+// heldClaim lets a run's sender send while the daemon holds the single-sender
+// claim. No relay runs for a run's folders, so it takes no claim of its own.
+type heldClaim struct{ holding *mailbox.Holding }
+
+// Acquire reports whether the daemon holds the claim.
+func (c heldClaim) Acquire(context.Context) (bool, error) { return c.holding.Held(), nil }
+
+// Release does nothing: the claim is the daemon's to give up.
+func (c heldClaim) Release(context.Context) error { return nil }

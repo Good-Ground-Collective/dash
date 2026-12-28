@@ -10,11 +10,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 )
 
 const (
@@ -46,8 +48,13 @@ type Forwarder struct {
 	// Root is the folder holding one folder per session, each with an outbox/.
 	Root string
 
-	// Claim is the single-sender claim shared with heartbeat forwarding and the hooks.
-	Claim relaylock.Lock
+	// Files reads and writes what is under Root. Nil means files.Host.
+	Files files.FS
+
+	// Claim says when this Forwarder may send: the single-sender claim shared
+	// with heartbeat forwarding and the hooks, or for a task run's own root,
+	// whether that claim is held.
+	Claim Claim
 
 	Send SendFunc
 
@@ -74,6 +81,10 @@ type Forwarder struct {
 	// It is read from its file each time Run takes the claim, and saved before
 	// the files of the envelopes it was told about are deleted.
 	Questions *OpenQuestions
+
+	// SharesQuestions says another Forwarder loads Questions, so this one only
+	// adds to it.
+	SharesQuestions bool
 
 	// Holding, when set, tells whether Run holds Claim, so the Poller asks
 	// Dash only while this process is the sender. Nil signals nothing.
@@ -103,10 +114,29 @@ type Forwarder struct {
 	// question naming one is refused instead of being sent and answered 409.
 	rejected map[string]struct{}
 
+	// unlisted holds the outboxes of a task run that could not be listed, so
+	// each is logged once.
+	unlisted map[string]struct{}
+
 	// unmasked holds the outbox files kept back because they could not be
 	// masked, so each is logged once.
 	unmasked map[string]struct{}
 }
+
+// Claim is what a Forwarder must hold to send. relaylock.Lock is one.
+type Claim interface {
+	Acquire(ctx context.Context) (bool, error)
+	Release(ctx context.Context) error
+}
+
+// Waiting lists the envelope files still to be sent, and the outboxes of a
+// task run that could not be looked into.
+func (f *Forwarder) Waiting() ([]string, error) {
+	paths, err := f.outboxFiles(nil)
+	return append(paths, slices.Sorted(maps.Keys(f.unlisted))...), err
+}
+
+func (f *Forwarder) files() files.FS { return files.Or(f.Files) }
 
 // Run forwards the outboxes until ctx is done, which is not an error. Like the
 // heartbeat forwarder it takes the claim before every pass, and sends nothing
@@ -126,7 +156,7 @@ func (f *Forwarder) Run(ctx context.Context) error {
 			f.Holding.Set(false)
 			return nil
 		}
-		if holding && !sending {
+		if holding && !sending && !f.SharesQuestions {
 			f.Questions.Load()
 		}
 		sending = holding
@@ -182,9 +212,18 @@ func (f *Forwarder) Run(ctx context.Context) error {
 	}
 }
 
+// DeliverOnce makes one pass over the outboxes, taking no claim. Run must have
+// ended.
+func (f *Forwarder) DeliverOnce(ctx context.Context) error {
+	if _, err := f.deliverAll(ctx, map[string]struct{}{}); err != nil {
+		return fmt.Errorf("could not send the mailbox: %w", err)
+	}
+	return nil
+}
+
 // waitForClaim says why Run is not sending, once per wait.
 func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
-	if *waiting {
+	if *waiting || f.SharesQuestions {
 		return
 	}
 	*waiting = true

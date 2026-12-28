@@ -28,6 +28,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runnerbundle"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
@@ -108,6 +109,10 @@ func run(ctx context.Context) error {
 	claudeSettings := harness.ClaudeSettings{ConfigDir: os.Getenv("CLAUDE_CONFIG_DIR"), Home: home}
 	heartbeatsData := harness.ResolvePluginDataDir(os.Getenv, home)
 	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings, containers, heartbeatsData, stacks)
+	runStates := &runstate.Store{Dir: filepath.Join(stateDir, "runs"), Shared: []string{mailboxRoot, hooksState.Root}}
+	if supervisor != nil {
+		supervisor.States = runStates
+	}
 	daemon := &command.Daemon{
 		Keys:     keys,
 		Settings: settings.NewFile(configDir),
@@ -128,6 +133,7 @@ func run(ctx context.Context) error {
 		Missions:        &missions.Reporter{Runner: harnessRunner, EnvFilePath: missions.ResolveEnvFilePath(os.Getenv, home), EnvFileOwner: os.Geteuid()},
 		MissionMemory:   &missions.MemoryKeeper{},
 		Tasks:           supervisor,
+		RunStates:       runStates,
 		TasksOff:        tasksOff,
 		BacklogPath:     backlogPath,
 		ConfigCachePath: filepath.Join(filepath.Dir(backlogPath), "last-config.json"),

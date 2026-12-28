@@ -7,7 +7,6 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/messageid"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
@@ -51,7 +50,7 @@ func (f *Forwarder) refuseQuestion(file envelopeFile, reason string, issues []da
 	if err != nil {
 		return fmt.Errorf("name the refusal file: %w", err)
 	}
-	present, err := exists(target)
+	present, err := exists(f.files(), target)
 	if err != nil {
 		return fmt.Errorf("check the refusal file: %w", err)
 	}
@@ -63,7 +62,7 @@ func (f *Forwarder) refuseQuestion(file envelopeFile, reason string, issues []da
 	if err != nil {
 		return fmt.Errorf("encode the refusal: %w", err)
 	}
-	if err := atomicfile.Write(target, content, answerMode); err != nil {
+	if err := f.files().Write(target, content, answerMode); err != nil {
 		return fmt.Errorf("write the refusal: %w", err)
 	}
 	return nil

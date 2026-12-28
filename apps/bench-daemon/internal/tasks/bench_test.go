@@ -16,6 +16,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -454,6 +455,7 @@ func newBench(t *testing.T, behaviour string) *bench {
 		Link:       b.link,
 		Runner:     b.runner,
 		Workspaces: b.workspaces,
+		States:     &runstate.Store{Dir: filepath.Join(t.TempDir(), "runs")},
 		Out:        b.output,
 		Plugins: staticPlugins{enabled: []string{
 			"dash-heartbeats@dash", "flight-rules@flight-rules", "superpowers@claude-plugins-official",

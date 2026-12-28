@@ -10,6 +10,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/activity"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
@@ -38,6 +39,9 @@ type Reporter struct {
 
 	// Records is the folder the hooks write scope records into.
 	Records string
+
+	// Files reads Records. Nil means files.Host.
+	Files files.FS
 
 	// Sessions says which sessions are still at work.
 	Sessions *activity.Tracker
@@ -133,7 +137,7 @@ func (r *Reporter) pass(ctx context.Context) {
 // has not been run for an interval, the one whose mission started last.
 func (r *Reporter) dueRecords() []Record {
 	var current []Record
-	for _, record := range ReadRecords(r.Records) {
+	for _, record := range ReadRecordsIn(files.Or(r.Files), r.Records) {
 		if r.Sessions.Seen(record.Harness, record.SessionID) {
 			current = append(current, record)
 		}

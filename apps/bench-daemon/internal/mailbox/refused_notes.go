@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -72,7 +71,7 @@ func (f *Forwarder) refuseNote(file envelopeFile, reason string, issues []dash.H
 	if err != nil {
 		return fmt.Errorf("encode the refusal record: %w", err)
 	}
-	if err := atomicfile.Write(target, content, answerMode); err != nil {
+	if err := f.files().Write(target, content, answerMode); err != nil {
 		return fmt.Errorf("write the refusal record: %w", err)
 	}
 	return nil

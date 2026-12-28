@@ -346,7 +346,9 @@ uninstall` removes the file, and the hooks' relay sends again. This replaces
 
 ### Forwarding the mailbox
 
-The same forwarding carries the agents' session mailboxes. The daemon lists
+The same forwarding carries the agents' session mailboxes. A task run has
+roots of its own (see A run's own state folders); what follows is said of the
+bench-wide ones, and holds for a run's too. The daemon lists
 `<mailbox root>/<session>/outbox/*.json` for every session folder, where the
 mailbox root is `$AGENTIC_STATE_DIR`, else `$XDG_STATE_HOME/agentic`, else
 `~/.local/state/agentic`, the standards package's lookup, and posts the
@@ -781,7 +783,7 @@ runner: the chat's text, deltas and tool lines, the answer and the errors. It
 masks every token it has fetched since it started, so a resumed chat does not
 repeat one that an earlier runner held.
 
-A run also writes to the mailbox and the heartbeat outbox: its answer document,
+A run also writes to its mailbox and heartbeat outbox: its answer document,
 permission prompts, questions, artifacts and notes. The daemon masks the same
 values there. It rewrites each mailbox file and the artifact content it names,
 before sending it and again when the run ends, and masks each heartbeat as it
@@ -906,6 +908,63 @@ The restriction does not block everything of the pairer's:
 A chat resumed restricted after an earlier life that was not may still list a
 tool whose server is gone. The server is not started, and a call never reaches
 it.
+
+## A run's own state folders
+
+Every task run, a chat's and a mission's too, gets a mailbox root and a hooks
+state root of its own, so it shares neither with any other run or session on the
+bench. They sit in the daemon's state folder, all readable by the bench's account
+alone:
+
+```text
+bench-daemon/runs/ledger.json
+bench-daemon/runs/<task id>/state/agentic   the run's AGENTIC_STATE_DIR
+bench-daemon/runs/<task id>/state/dash      the run's DASH_STATE_DIR
+```
+
+Interactive sessions keep using the bench-wide roots. So do the run's token
+folder and mission config, which the daemon writes, and the daemon's own files.
+
+The daemon sends what each run leaves in its roots as it sends the bench-wide
+mailbox and outbox, while it holds the single-sender claim, and writes the run's
+answers, artifact statuses, comments and stops back into the run's inbox. It
+keeps the reader lease, the "I'm away" flag and the mission memory in the run's
+roots too. The `bench-daemon.json` it writes there names `/`, which exists on
+the bench and inside a container, so the hooks of a run never start a relay of
+their own.
+
+A run can write anything in its roots, so the daemon treats them as untrusted.
+It never follows a link out of a run's folder, nor one put in place of the
+folder itself, reads only regular files of a bounded size, and keeps one run's
+broken files from holding up another's. It holds at most 4 MiB of a run's
+envelopes for one request, a larger one going alone. An answer, status, comment
+or stop for a session whose run's folders cannot be checked is left
+unacknowledged, so Dash hands it over again. A run that has a link or a file in
+place of its mailbox holds up only the sessions it announced, and counts as not
+having any other.
+
+- **Lifetime.** The roots are recorded in `ledger.json` before they are made. A
+  resumable chat keeps them, with its folder, for as long as the workspaces'
+  ledger keeps the chat. When a task ends, however it ends, the daemon sends what
+  is waiting and then removes the roots. That includes the metrics a tee started
+  by the run still holds.
+- **What cannot be sent.** While Dash is unreachable the roots stay, across
+  restarts. Seven days after the task ended the daemon tries once more, for at
+  most ten minutes each for the mailbox and the heartbeats. It then logs what was
+  never sent to its output and `relay.log`, and removes the roots. While another
+  process holds the claim to send, they stay. A run folder that cannot be
+  opened, or that a link has replaced, is logged and removed after the seven
+  days too, without another try.
+- **Deletion.** Removing a run's folder renames it to `runs/.removed-<random>`
+  and drops the run from the ledger; one that cannot be renamed stays in the
+  ledger. The renamed folders are deleted in the background, so a run that left
+  a great many files holds up no other. What cannot be deleted is logged and
+  tried again, and a restart carries on with what is left.
+- **Left behind.** Roots a killed daemon left are forwarded at the next start,
+  and removed once the sweep has found their task ended.
+- **Chats started before.** A chat that already had a session when the daemon
+  learned to do this keeps the bench-wide roots until it ends, since its files
+  and heartbeat numbering are there.
 
 ## Running a mission
 
@@ -1084,7 +1143,9 @@ line, arguments, a path or an environment.
   keeps the samples Dash has not taken.
 - `internal/heartbeats` forwards the hooks' outbox to Dash,
   `internal/mailbox` forwards the agents' mailbox outboxes,
-  `internal/missions` reports mission status, and
+  `internal/missions` reports mission status,
+  `internal/runstate` keeps each task run's own state folders, `internal/files`
+  reads and writes folders that are not trusted, and
   `internal/relaylock` and `internal/filelease` are the claims it shares with
   the hooks.
 - `internal/keychain`, `internal/systemdcreds` and `internal/settings` hold

@@ -4,6 +4,8 @@ package tasks_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -85,10 +87,21 @@ func waitForProcessGone(t *testing.T, b *bench, taskID string) {
 func TestSupervisorKillsARunnerThatNeverReadsItsStartLineAtTheTimeLimit(t *testing.T) {
 	b := newBench(t, "deaf")
 	b.link.earlier = longEarlier()
-	b.supervisor.TimeLimit = 20 * time.Millisecond
-	b.supervisor.LimitGrace = 10 * time.Millisecond
+	timers := make(chan *time.Timer, 1)
+	b.supervisor.LimitTimer = func(d time.Duration) *time.Timer {
+		timer := time.NewTimer(d)
+		timers <- timer
+		return timer
+	}
 	taskID := b.server.QueueTask("forever")
 	b.start()
+
+	limit := <-timers
+	waitFor(t, "the runner to write its process id", func() bool {
+		written, err := os.ReadFile(filepath.Join(b.out, "pid-"+taskID+".txt"))
+		return err == nil && len(written) > 0
+	})
+	limit.Reset(0)
 
 	got := b.waitForResult().Payload
 	if got.Outcome != standards.TaskResultV1PayloadOutcomeFailed || got.Failure == nil || got.Failure.Code != "time_limit" {

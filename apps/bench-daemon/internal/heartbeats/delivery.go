@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -36,7 +35,7 @@ func (f *Forwarder) deliverSession(ctx context.Context, stem string) error {
 	cursor := f.Dir.loadCursor(stem)
 
 	for {
-		next, err := readBatch(f.Dir.outboxFile(stem), cursor)
+		next, err := readBatch(f.Dir.files(), f.Dir.outboxFile(stem), cursor)
 		if err != nil {
 			return err
 		}
@@ -85,12 +84,42 @@ func (f *Forwarder) send(ctx context.Context, stem string, sent *batch) error {
 		if result.Outcome != dash.OutcomeInvalid {
 			continue
 		}
-		f.Dir.WriteRelayLog(now, "Dash refused a heartbeat from %s%s: %s", outbox, seqLabel(sent.entries[i].seq), describeIssues(result.Issues))
+		f.logRelay(now, "Dash refused a heartbeat from %s%s: %s", outbox, seqLabel(sent.entries[i].seq), describeIssues(result.Issues))
 	}
 	for _, offset := range sent.unreadableOffsets {
-		f.Dir.WriteRelayLog(now, "outbox line at byte %d of %s is not JSON and was passed over", offset, outbox)
+		f.logRelay(now, "outbox line at byte %d of %s is not JSON and was passed over", offset, outbox)
 	}
 	return nil
+}
+
+func (f *Forwarder) logRelay(now time.Time, format string, args ...any) {
+	if f.RelayLog != nil {
+		f.RelayLog(now, format, args...)
+		return
+	}
+	f.Dir.WriteRelayLog(now, format, args...)
+}
+
+// Waiting lists the outbox files holding a complete line Mission Control has
+// not acknowledged.
+func (d Dir) Waiting() ([]string, error) {
+	stems, err := (&Forwarder{Dir: d}).outboxStems()
+	if err != nil {
+		return nil, err
+	}
+	var waiting []string
+	var problems []error
+	for _, stem := range stems {
+		next, err := readBatch(d.files(), d.outboxFile(stem), d.loadCursor(stem))
+		if err != nil {
+			problems = append(problems, fmt.Errorf("session %s: %w", stem, err))
+			continue
+		}
+		if next != nil && next.endOffset > next.startOffset {
+			waiting = append(waiting, d.outboxFile(stem))
+		}
+	}
+	return waiting, errors.Join(problems...)
 }
 
 func seqLabel(seq *int64) string {
@@ -116,13 +145,13 @@ func describeIssues(issues []dash.HeartbeatIssue) string {
 // cursor that has since been removed is dropped to be read again. It reports
 // false, saving nothing, when any of those no longer holds.
 func (f *Forwarder) saveCursorIfOutboxUnchanged(ctx context.Context, stem string, readWith, cursor Cursor, sent *batch) (bool, error) {
-	if err := os.MkdirAll(f.Dir.Sessions(), 0o755); err != nil {
+	if err := f.Dir.files().MkdirAll(f.Dir.Sessions(), 0o755); err != nil {
 		return false, fmt.Errorf("create sessions directory: %w", err)
 	}
 
 	saved := false
-	err := filelease.Lock{Path: f.Dir.sessionLock(stem)}.Hold(ctx, func() error {
-		info, err := os.Stat(f.Dir.outboxFile(stem))
+	err := filelease.Lock{Path: f.Dir.sessionLock(stem), Files: f.Dir.Files}.Hold(ctx, func() error {
+		info, err := f.Dir.files().Stat(f.Dir.outboxFile(stem))
 		if err != nil || inodeOf(info) != sent.inode || info.Size() < sent.endOffset {
 			return nil
 		}
@@ -147,25 +176,25 @@ func (f *Forwarder) removeIfFinished(ctx context.Context, stem string, cursor Cu
 		return
 	}
 
-	err := filelease.Lock{Path: f.Dir.sessionLock(stem)}.Hold(ctx, func() error {
-		info, err := os.Stat(f.Dir.outboxFile(stem))
+	err := filelease.Lock{Path: f.Dir.sessionLock(stem), Files: f.Dir.Files}.Hold(ctx, func() error {
+		info, err := f.Dir.files().Stat(f.Dir.outboxFile(stem))
 		delivered := err == nil && inodeOf(info) == cursor.Inode && info.Size() == cursor.Offset
 		if !delivered || !f.Dir.sessionHasEnded(stem) {
 			return nil
 		}
 
-		if err := os.Remove(f.Dir.outboxFile(stem)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := f.Dir.files().Remove(f.Dir.outboxFile(stem)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("remove outbox: %w", err)
 		}
 		return f.Dir.removeCursor(stem)
 	})
 	if err != nil && ctx.Err() == nil {
-		f.Dir.WriteRelayLog(time.Now(), "could not clean up the finished session %s: %v", stem, err)
+		f.logRelay(time.Now(), "could not clean up the finished session %s: %v", stem, err)
 	}
 }
 
 func (d Dir) sessionHasEnded(stem string) bool {
-	raw, err := os.ReadFile(d.sessionState(stem))
+	raw, err := d.files().ReadFile(d.sessionState(stem))
 	if err != nil {
 		return false
 	}
@@ -182,7 +211,7 @@ func (f *Forwarder) forgetCursorsWithoutOutbox() error {
 	if err != nil {
 		return err
 	}
-	entries, err := os.ReadDir(f.Dir.Cursors())
+	entries, err := f.Dir.files().ReadDir(f.Dir.Cursors())
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -202,7 +231,7 @@ func (f *Forwarder) forgetCursorsWithoutOutbox() error {
 }
 
 func (f *Forwarder) outboxStems() ([]string, error) {
-	entries, err := os.ReadDir(f.Dir.Outbox())
+	entries, err := f.Dir.files().ReadDir(f.Dir.Outbox())
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

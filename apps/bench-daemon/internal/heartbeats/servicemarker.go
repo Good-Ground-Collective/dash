@@ -34,7 +34,7 @@ func (d Dir) MarkServiceInstalled(unitPath string) error {
 	if err != nil {
 		return fmt.Errorf("encode service marker: %w", err)
 	}
-	return atomicfile.Write(d.ServiceMarker(), raw, 0o644)
+	return d.files().Write(d.ServiceMarker(), raw, 0o644)
 }
 
 // ClearServiceMarker removes the marker, so the hooks' relay sends again. It
