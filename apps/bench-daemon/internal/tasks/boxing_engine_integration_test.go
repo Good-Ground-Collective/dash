@@ -77,6 +77,14 @@ func TestABoxedChatAgainstARealEngine(t *testing.T) {
 		t.Errorf("heartbeat = %q, want %q", got, id)
 	}
 	held("the question", inMailbox("question-seen"))
+	probes := forbiddenPaths(t, b, workspaces.Root)
+	listed, err := json.Marshal(probes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(inMailbox("probes.json")(), listed, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(inMailbox("answer-given")(), []byte("the second"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -96,12 +104,18 @@ func TestABoxedChatAgainstARealEngine(t *testing.T) {
 		UID    int      `json:"uid"`
 		Answer string   `json:"answer"`
 		Names  []string `json:"names"`
+
+		Probed  int      `json:"probed"`
+		Reached []string `json:"reached"`
 	}
 	if err := json.Unmarshal([]byte(*got.Answer), &seen); err != nil {
 		t.Fatal(err)
 	}
 	if seen.CWD != sandbox.TaskMount || seen.UID != os.Getuid() || seen.Answer != "the second" {
 		t.Errorf("the runner saw %+v", seen)
+	}
+	if seen.Probed != len(probes) || len(seen.Reached) != 0 {
+		t.Errorf("the box probed %d of %d paths and reached %v, want none", seen.Probed, len(probes), seen.Reached)
 	}
 	for _, name := range seen.Names {
 		if name == "INHERITED" || strings.HasPrefix(name, "BENCH_TASKS") {
@@ -120,6 +134,37 @@ func TestABoxedChatAgainstARealEngine(t *testing.T) {
 		t.Errorf("transcript = %s (%v), want the reply", raw, err)
 	}
 	waitLong(t, "no container or network left", func() bool { return len(engine.left(t)) == 0 && len(engine.networksLeft(t)) == 0 })
+}
+
+// forbiddenPaths answers the paths a box must not reach: files made up to stand for
+// the bench user's home, keys and logins and for another run's folders and
+// token, and the sockets of a container engine.
+func forbiddenPaths(t *testing.T, b *bench, workspaces string) []string {
+	t.Helper()
+
+	home := t.TempDir()
+	other, err := b.supervisor.States.OpenBoxed("task-other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{
+		filepath.Join(home, ".ssh", "id_ed25519"),
+		filepath.Join(home, ".config", "gh", "hosts.yml"),
+		filepath.Join(home, ".claude.json"),
+		filepath.Join(other.MailboxRoot(), "planted"),
+		filepath.Join(other.HooksRoot(), "planted"),
+		filepath.Join(b.agentic, ".tasks", "task-other", "github-token"),
+		filepath.Join(workspaces, "task-other", "planted"),
+	}
+	for _, path := range paths {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("planted"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return append(paths, "/var/run/docker.sock", "/run/docker.sock")
 }
 
 // waitLong is waitFor for what a real engine does.

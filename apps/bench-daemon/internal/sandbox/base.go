@@ -27,6 +27,20 @@ func (b *Builder) EnsureBase(ctx context.Context) error {
 	return err
 }
 
+// HoldsBase says whether the engine has the base image already, without
+// pulling it.
+func (b *Builder) HoldsBase(ctx context.Context) (bool, error) {
+	ref, err := b.baseReference()
+	if err != nil {
+		return false, err
+	}
+	_, err = b.Engine.InspectImage(ctx, ref)
+	if errors.Is(err, docker.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // baseReference is the image of this daemon's release, or for a development
 // build the one its environment names.
 func (b *Builder) baseReference() (string, error) {

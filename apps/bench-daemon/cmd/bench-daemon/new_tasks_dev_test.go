@@ -45,11 +45,11 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	if supervisor.GitVersion == nil {
 		t.Error("newTasks() has no GitVersion check, so a bench with an old git would take tasks")
 	}
-	if supervisor.Sandbox != nil {
-		t.Error("newTasks() heeds the sandbox check, so a bench with no runtime would take no tasks")
+	if supervisor.Sandbox != (noRuntime{}) {
+		t.Error("newTasks() does not heed the sandbox check, so a bench with no runtime would take tasks")
 	}
-	if supervisor.Stacks != nil {
-		t.Error("newTasks() builds task stacks, so a bench with no runtime would fail its tasks")
+	if supervisor.Stacks == nil || supervisor.Boxing == nil {
+		t.Errorf("newTasks() has stacks %v and boxing %v, so a task would run on this machine", supervisor.Stacks, supervisor.Boxing)
 	}
 	if supervisor.Masker == nil {
 		t.Error("newTasks() has no Masker, so a run's credentials would be forwarded unmasked")

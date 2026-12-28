@@ -15,6 +15,9 @@ import (
 const (
 	codeHostNotSupported = "host_not_supported"
 	codeUnknownSandbox   = "unknown_sandbox"
+	// codeHostChatEnded ends a chat that was started outside a container and
+	// cannot move into one.
+	codeHostChatEnded = "host_chat_ended"
 
 	sandboxContainer = "container"
 	sandboxHost      = "host"
@@ -26,7 +29,6 @@ const (
 
 	messageBaseDownloading = "Downloading the image tasks run in, which takes a few minutes"
 	messageBaseFailed      = "The image tasks run in cannot be had yet, trying again"
-	messageBaseNotBuilt    = "This development build has no image to run tasks in: set " + sandbox.DevelopmentImageVariable
 )
 
 // Boxing is what a Supervisor needs to run each task in a container. A
@@ -47,6 +49,19 @@ type Boxing struct {
 // BoxedWorkspaces makes the folders of boxed tasks. GitWorkspaces is one.
 type BoxedWorkspaces interface {
 	PrepareBoxed(ctx context.Context, task standards.TaskAssignedV1) (string, error)
+	// EndHostWork saves and answers the work of a task that cannot carry on in a
+	// container, as a run outside one left it, and answers nil for one that can.
+	EndHostWork(ctx context.Context, task standards.TaskAssignedV1, sharedSession bool) (*HostWork, error)
+	// HostWorkEnded notes that Dash has taken the result of such a task.
+	HostWorkEnded(ctx context.Context, taskID string) error
+	// Interrupted answers what became of the work of a task, no chat, that was
+	// running when the daemon stopped.
+	Interrupted(taskID string) (HostWork, bool)
+	// ForgetInterrupted drops what is kept to tell of tasks that Dash no longer
+	// says the bench holds.
+	ForgetInterrupted(ctx context.Context, held []string) error
+	// Author answers who the run's commits are by.
+	Author(ctx context.Context, taskID string) GitAuthor
 	// Stacked answers the tasks that may have containers or a network.
 	Stacked() ([]string, error)
 }
@@ -78,6 +93,10 @@ func (s *Supervisor) runsBoxed(asked *string) (boxed bool, code, message string)
 	return false, codeUnknownSandbox, fmt.Sprintf("this bench does not know the sandbox %q", *asked)
 }
 
+// MessageBaseNotBuilt says why a development build that was given no base
+// image takes no tasks.
+const MessageBaseNotBuilt = "This development build has no image to run tasks in: set " + sandbox.DevelopmentImageVariable
+
 // baseImage is what is known of the base image: nothing until keepBaseImage has
 // it, and why not.
 type baseImage struct {
@@ -93,7 +112,7 @@ func (b *baseImage) note(err error) {
 	case err == nil:
 		b.held, b.reason = true, ""
 	case errors.Is(err, sandbox.ErrNoBaseNamed):
-		b.reason = messageBaseNotBuilt
+		b.reason = MessageBaseNotBuilt
 	default:
 		b.reason = messageBaseFailed
 	}

@@ -65,6 +65,7 @@ func (s fixedScript) Script(context.Context) (string, error) { return string(s),
 // behave says.
 func newContainerBench(t *testing.T, behave func(in *bufio.Scanner, out io.Writer) int) *containerBench {
 	t.Helper()
+	gitSetup(t)
 
 	b := &containerBench{bench: newBench(t, "done"), script: filepath.Join(t.TempDir(), "runner.mjs")}
 	b.engine = newBoxEngine(t, func(in *bufio.Scanner, out io.Writer) int {
@@ -174,10 +175,9 @@ func TestSupervisorRunsABoxedTaskInAContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"/run/dash/agentic":    state.MailboxRoot(),
-		"/run/dash/state":      state.HooksRoot(),
-		"/opt/dash/runner":     filepath.Dir(b.script),
-		"/opt/dash/pnpm-store": "dash-pnpm-store",
+		"/run/dash/agentic": state.MailboxRoot(),
+		"/run/dash/state":   state.HooksRoot(),
+		"/opt/dash/runner":  filepath.Dir(b.script),
 	}
 	for target, source := range want {
 		if targets[target] != source {
@@ -190,13 +190,14 @@ func TestSupervisorRunsABoxedTaskInAContainer(t *testing.T) {
 	if !strings.HasPrefix(targets["/run/dash/token"], filepath.Join(b.agentic, ".tasks", id+"-")) {
 		t.Errorf("mount at /run/dash/token = %q, want the run's own folder", targets["/run/dash/token"])
 	}
-	if len(runner.Mounts) != 6 {
-		t.Errorf("mounts = %+v, want six", runner.Mounts)
+	if len(runner.Mounts) != 5 {
+		t.Errorf("mounts = %+v, want five and no shared store for a task with no repository", runner.Mounts)
 	}
 
-	wantStart := []any{"/workspace", "/usr/local/bin/claude", map[string]any{"pluginPaths": []any{
-		"/opt/dash/plugins/dash-heartbeats", "/opt/dash/plugins/flight-rules",
-	}}}
+	wantStart := []any{"/workspace", "/usr/local/bin/claude", map[string]any{
+		"pluginPaths": []any{"/opt/dash/plugins/dash-heartbeats", "/opt/dash/plugins/flight-rules"},
+		"gitAuthor":   map[string]any{"name": "Test", "email": "test@example.com"},
+	}}
 	line := b.startLine()
 	if diff := cmp.Diff(wantStart, []any{line["cwd"], line["claudePath"], line["boxed"]}); diff != "" {
 		t.Errorf("start line (-want +got):\n%s", diff)
@@ -285,7 +286,6 @@ func TestBoxedTaskThatCannotStartFailsAndNothingRunsOnThisMachine(t *testing.T) 
 		name, step, suffix, code string
 	}{
 		{"the network", "create network", "", "runner_error"},
-		{"the store", "create volume", "", "runner_error"},
 		{"the holder", "create", holder, sandbox.CodeNetworkFailed},
 		{"the holder's start", "start", holder, sandbox.CodeNetworkFailed},
 		{"a helper", "create", ".nft", sandbox.CodeNetworkFailed},
@@ -481,27 +481,6 @@ func TestSupervisorPollsAndClaimsNothingUntilTheBaseImageIsThere(t *testing.T) {
 	}
 	if reason := b.supervisor.Reason(t.Context()); reason != "" {
 		t.Errorf("Reason() = %q, want none", reason)
-	}
-}
-
-func TestSupervisorRefusesToBoxAChatThatKeepsTheBenchWideFolders(t *testing.T) {
-	b := newContainerBench(t, done)
-	id := b.server.QueueChat("older")
-	b.server.HoldSession(id, "session-old")
-	held := standards.TaskAssignedV1{Payload: standards.TaskAssignedV1Payload{TaskID: id, ClaimID: "claim-old", Kind: "chat"}}
-	if _, err := b.workspaces.Prepare(t.Context(), held); err != nil {
-		t.Fatal(err)
-	}
-
-	b.start()
-	got := b.waitForResult().Payload
-
-	if got.Failure == nil || got.Failure.Code != "runner_error" {
-		t.Errorf("result = %s %+v, want failed with runner_error", got.Outcome, got.Failure)
-	}
-	b.wantNoHostRunner()
-	if created := b.engine.created(); len(created) != 0 {
-		t.Errorf("containers = %v, want none", created)
 	}
 }
 

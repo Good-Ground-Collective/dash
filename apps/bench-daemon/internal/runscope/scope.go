@@ -24,6 +24,10 @@ type Scope struct {
 
 	// Sessions are the sessions bound to the run.
 	Sessions []string
+
+	// Mission is the key of the mission the run's task was assigned, nil when it
+	// was assigned none.
+	Mission *standards.MissionScopeKey
 }
 
 // Waiting says the run has no session yet, so nothing of its is taken and
@@ -37,13 +41,67 @@ func (s Scope) HasStem(stem string) bool {
 }
 
 // AdmitsEnvelope says whether the mailbox envelope names one of the run's
-// sessions.
+// sessions. An answer from a boxed run may only withdraw a question: nobody
+// sits at its terminal, and an answer given there is kept as the owner's own
+// decision for whatever mission the question names.
 func (s Scope) AdmitsEnvelope(envelope []byte) bool {
 	if !s.Boxed {
 		return true
 	}
-	payload, ok := payloadOf(envelope)
-	return ok && s.holds(payload["sessionId"])
+	message, ok := objectOf(envelope)
+	if !ok {
+		return false
+	}
+	payload, ok := objectOf(message["payload"])
+	if !ok || !s.holds(payload["sessionId"]) {
+		return false
+	}
+	if kind, _ := textOf(message["kind"]); kind != "agent.answer" {
+		return true
+	}
+	outcome, ok := textOf(payload["outcome"])
+	return ok && outcome == "withdrawn"
+}
+
+// MisfiledNote says whether the envelope is a mission note that a boxed run may
+// not file, since it is for another mission than the one its task was assigned,
+// read as Mission Control files it.
+func (s Scope) MisfiledNote(envelope []byte) bool {
+	if !s.Boxed {
+		return false
+	}
+	message, ok := objectOf(envelope)
+	if !ok {
+		return false
+	}
+	switch kind, _ := textOf(message["kind"]); kind {
+	case "mission.decision", "mission.problem", "mission.observation", "mission.handoff":
+	default:
+		return false
+	}
+	key, ok := noteKey(message["payload"])
+	return !ok || s.Mission == nil || key != *s.Mission
+}
+
+func noteKey(value json.RawMessage) (standards.MissionScopeKey, bool) {
+	payload, ok := objectOf(value)
+	if !ok {
+		return standards.MissionScopeKey{}, false
+	}
+	scope, ok := objectOf(payload["scope"])
+	if !ok {
+		return standards.MissionScopeKey{}, false
+	}
+	kind, hasKind := textOf(scope["kind"])
+	id, hasID := textOf(scope["id"])
+	repository, hasRepository := "", true
+	if named, present := payload["repository"]; present {
+		repository, hasRepository = textOf(named)
+	}
+	if !hasKind || !hasID || !hasRepository {
+		return standards.MissionScopeKey{}, false
+	}
+	return standards.MissionScopeKeyOf(kind, id, repository)
 }
 
 // AdmitsHeartbeat says whether the heartbeat names one of the run's sessions,

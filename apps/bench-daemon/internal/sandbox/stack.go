@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"context"
+	"strings"
 	"sync"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
@@ -22,6 +23,11 @@ type Stack struct {
 	// built.
 	Default  []standards.StackService
 	Optional []standards.StackService
+
+	// repository is the task's owner/name in lower case, and store the package
+	// store volume its tasks share. Both are empty for a task with none.
+	repository string
+	store      string
 
 	builder *Builder
 	taskID  string
@@ -46,7 +52,9 @@ func (b *Builder) newStack(request Request, image string, limits docker.Limits) 
 	return &Stack{
 		Network: networkName(request.TaskID), Image: image,
 		builder: b, taskID: request.TaskID, claimID: request.ClaimID, limits: limits,
-		isolated: request.Boxed && !request.LocalNetwork,
+		isolated:   request.Boxed && !request.LocalNetwork,
+		repository: strings.ToLower(request.Repository),
+		store:      storeVolume(request.Repository),
 	}
 }
 

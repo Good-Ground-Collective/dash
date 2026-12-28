@@ -86,16 +86,19 @@ func newCacheKey(repository string, dockerfile []byte, base string) cacheKey {
 	_, _ = hash.Write(dockerfile)
 	_, _ = hash.Write([]byte(base))
 
+	return cacheKey{repository: repository, slug: repositorySlug(repository), hash: hex.EncodeToString(hash.Sum(nil))}
+}
+
+// repositorySlug names the repository in the name of something the engine
+// holds, readably and with no two repositories the same. repository is in lower
+// case, as GitHub matches names whatever their case.
+func repositorySlug(repository string) string {
 	readable := strings.Trim(outsideSlug.ReplaceAllString(repository, "-"), "-")
 	readable = strings.Trim(readable[:min(len(readable), maxSlugText)], "-")
 	if readable == "" {
 		readable = "repository"
 	}
-	return cacheKey{
-		repository: repository,
-		slug:       readable + "-" + shortHash(repository, slugHashText),
-		hash:       hex.EncodeToString(hash.Sum(nil)),
-	}
+	return readable + "-" + shortHash(repository, slugHashText)
 }
 
 func shortHash(text string, length int) string {

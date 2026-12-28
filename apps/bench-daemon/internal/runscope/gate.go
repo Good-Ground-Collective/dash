@@ -34,12 +34,12 @@ func (g *Gate) Scope() (Scope, error) {
 	return g.Read()
 }
 
-// Refuse says that what is at path does not name one of the run's sessions.
+// Refuse says that what is at path is not the boxed run's to send.
 func (g *Gate) Refuse(path string) {
 	if g == nil || g.Log == nil || !g.refused.CompareAndSwap(false, true) {
 		return
 	}
-	g.Log("not sending %q, which does not name a session of the boxed run; other such files are refused without saying so", path)
+	g.Log("not sending %q, which does not name a session of the boxed run or is not its to send; other such files are refused without saying so", path)
 }
 
 // PassOverLink says that a link in place of what is described is not followed,

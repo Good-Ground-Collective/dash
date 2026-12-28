@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 var boxed = runscope.Scope{Boxed: true, TaskID: "task-1", Sessions: []string{"own"}}
@@ -75,6 +76,59 @@ func TestAdmitsReadsAMessageOfManyNamesPromptly(t *testing.T) {
 			}
 			if took := time.Since(began); took > 10*time.Second {
 				t.Errorf("reading %d bytes twice took %s, want a few seconds at most", len(message), took)
+			}
+		})
+	}
+}
+
+func TestABoxedRunsAnswersMayOnlyWithdraw(t *testing.T) {
+	cases := map[string]struct {
+		envelope string
+		want     bool
+	}{
+		"a withdrawal":             {`{"kind":"agent.answer","payload":{"sessionId":"own","outcome":"withdrawn"}}`, true},
+		"an answer":                {`{"kind":"agent.answer","payload":{"sessionId":"own","outcome":"answered"}}`, false},
+		"no outcome":               {`{"kind":"agent.answer","payload":{"sessionId":"own"}}`, false},
+		"a kind named in capitals": {`{"Kind":"agent.question","kind":"agent.answer","payload":{"sessionId":"own","outcome":"answered"}}`, false},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := boxed.AdmitsEnvelope([]byte(test.envelope)); got != test.want {
+				t.Errorf("AdmitsEnvelope(%s) = %t, want %t", test.envelope, got, test.want)
+			}
+		})
+	}
+}
+
+func TestABoxedRunFilesNotesOnlyForItsMission(t *testing.T) {
+	note := func(payload string) []byte {
+		return []byte(`{"kind":"mission.decision","payload":{"sessionId":"own",` + payload + `}}`)
+	}
+	key, ok := standards.MissionScopeKeyOf("epic", "owner/repo#1", "owner/repo")
+	if !ok {
+		t.Fatal("no mission key")
+	}
+	assigned := boxed
+	assigned.Mission = &key
+	cases := map[string]struct {
+		scope    runscope.Scope
+		envelope []byte
+		misfiled bool
+	}{
+		"its own":               {assigned, note(`"repository":"owner/repo","scope":{"kind":"epic","id":"owner/repo#1"}`), false},
+		"another epic":          {assigned, note(`"repository":"owner/repo","scope":{"kind":"epic","id":"owner/repo#2"}`), true},
+		"another repository":    {assigned, note(`"repository":"owner/other","scope":{"kind":"epic","id":"1"}`), true},
+		"another kind":          {assigned, note(`"repository":"owner/repo","scope":{"kind":"initiative","id":"owner/repo#1"}`), true},
+		"no scope":              {assigned, note(`"repository":"owner/repo"`), true},
+		"a doubled scope":       {assigned, note(`"scope":{"kind":"epic","id":"1"},"Scope":{"kind":"epic","id":"2"}`), true},
+		"no assigned mission":   {boxed, note(`"repository":"owner/repo","scope":{"kind":"epic","id":"owner/repo#1"}`), true},
+		"a question":            {boxed, []byte(`{"kind":"agent.question","payload":{"sessionId":"own"}}`), false},
+		"a run on this machine": {runscope.Scope{}, note(`"scope":{"kind":"epic","id":"owner/repo#2"}`), false},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := test.scope.MisfiledNote(test.envelope); got != test.misfiled {
+				t.Errorf("MisfiledNote(%s) = %t, want %t", test.envelope, got, test.misfiled)
 			}
 		})
 	}

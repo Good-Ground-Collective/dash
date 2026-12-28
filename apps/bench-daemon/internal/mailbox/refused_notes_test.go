@@ -3,7 +3,10 @@ package mailbox_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
 )
 
 const refusedNoteID = "0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c05"
@@ -64,4 +67,52 @@ func TestForwarderLeavesNoNoteRecordForAnotherKindDashRefused(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(r.root, "s1", "notes")); err == nil {
 		t.Error("a notes folder was written for an envelope that is not a note")
 	}
+}
+
+func TestForwarderRefusesABoxedNoteForAnotherMissionAtOnce(t *testing.T) {
+	r := newRig(t)
+	forwarder := r.forwarder()
+	forwarder.Gate = &runscope.Gate{Read: func() (runscope.Scope, error) {
+		return runscope.Scope{Boxed: true, Sessions: []string{"s1"}}, nil
+	}}
+	path := r.write(t, "s1", refusedNoteID+".json",
+		`{"kind":"mission.decision","id":"`+refusedNoteID+`","payload":{"sessionId":"s1","scope":{"kind":"epic","id":"owner/repo#2"}}}`)
+	r.start(t, forwarder)
+
+	waitFor(t, "the file to be deleted", func() bool { return !fileExists(path) })
+
+	raw, err := os.ReadFile(filepath.Join(r.root, "s1", "notes", "."+refusedNoteID+".refused.json"))
+	if err != nil || !strings.Contains(string(raw), "only for the mission it was assigned") {
+		t.Errorf("refusal record = %s, %v, want the plain reason", raw, err)
+	}
+	if sent := r.server.MailboxEnvelopes(); len(sent) != 0 {
+		t.Errorf("sent %q, want nothing", sent)
+	}
+}
+
+func TestForwarderLogsANoteItCannotRecordARefusalForOnce(t *testing.T) {
+	r := newRig(t)
+	forwarder := r.forwarder()
+	forwarder.Gate = &runscope.Gate{Read: func() (runscope.Scope, error) {
+		return runscope.Scope{Boxed: true, Sessions: []string{"s1"}}, nil
+	}}
+	path := r.write(t, "s1", refusedNoteID+".json",
+		`{"kind":"mission.decision","id":"`+refusedNoteID+`","payload":{"sessionId":"s1","scope":{"kind":"epic","id":"owner/repo#2"}}}`)
+	blocked := filepath.Join(r.root, "s1", "notes")
+	if err := os.WriteFile(blocked, []byte("in the way"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.start(t, forwarder)
+	for _, id := range []string{"0198f3c2-7d5e-7a41-9b0c-000000000001", "0198f3c2-7d5e-7a41-9b0c-000000000002"} {
+		later := r.write(t, "s1", id+".json", `{"kind":"agent.heartbeat","id":"`+id+`","payload":{"sessionId":"s1"}}`)
+		waitFor(t, "a later pass to send what follows", func() bool { return !fileExists(later) })
+	}
+
+	if got := strings.Count(r.log.text(), "keeping the note in "+path); got != 1 {
+		t.Errorf("the note was logged %d times, want once:\n%s", got, r.log.text())
+	}
+	if err := os.Remove(blocked); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the note to be refused", func() bool { return !fileExists(path) })
 }

@@ -150,12 +150,13 @@ func TestBoxedStackBlocksTheNamespaceBeforeTheRunnerIsInIt(t *testing.T) {
 
 func TestBoxedRunnerSeesOnlyItsOwnFoldersAndTheStore(t *testing.T) {
 	h := newBoxedHarness()
-	stack, err := h.build(t, sandbox.Request{})
+	stack, err := h.build(t, sandbox.Request{Repository: "Owner/Repo", Dir: repository(t, map[string]string{"README.md": "hello"})})
 	if err != nil {
 		t.Fatal(err)
 	}
 	createRunner(t, stack)
 
+	const store = "dash-pnpm-store-owner-repo-65e817eec8cd71ed"
 	runner := h.engine.spec(t, runnerName)
 	want := []docker.Mount{
 		{Type: docker.BindMount, Source: "/h/clone", Target: "/workspace"},
@@ -163,7 +164,7 @@ func TestBoxedRunnerSeesOnlyItsOwnFoldersAndTheStore(t *testing.T) {
 		{Type: docker.BindMount, Source: "/h/hooks", Target: "/run/dash/state"},
 		{Type: docker.BindMount, Source: "/h/token", Target: "/run/dash/token", ReadOnly: true},
 		{Type: docker.BindMount, Source: "/h/runner/abc", Target: "/opt/dash/runner", ReadOnly: true},
-		{Type: docker.VolumeMount, Source: "dash-pnpm-store", Target: "/opt/dash/pnpm-store"},
+		{Type: docker.VolumeMount, Source: store, Target: "/opt/dash/pnpm-store"},
 		{Type: docker.BindMount, Source: "/h/mission", Target: "/run/dash/mission", ReadOnly: true},
 	}
 	if diff := cmp.Diff(want, runner.Mounts); diff != "" {
@@ -174,13 +175,62 @@ func TestBoxedRunnerSeesOnlyItsOwnFoldersAndTheStore(t *testing.T) {
 		t.Errorf("runner (-want +got):\n%s", diff)
 	}
 
-	store := h.engine.spec(t, storeName)
-	if store.Image != h.engine.images[releaseBase].ID || store.Network != "none" {
-		t.Errorf("store container = %+v, want one of the base image with no network", store)
+	first := h.engine.spec(t, storeName)
+	if first.Image != h.engine.images[releaseBase].ID || first.Network != "none" {
+		t.Errorf("store container = %+v, want one of the base image with no network", first)
 	}
 	if events := h.events("create volume", "create container "+storeName, "create container "+runnerName); len(events) != 3 ||
-		events[0] != "create volume dash-pnpm-store" {
+		events[0] != "create volume "+store {
 		t.Errorf("events = %v, want the volume made and first mounted before the runner", events)
+	}
+}
+
+func TestBoxedTasksShareAStoreOnlyWithinTheirRepository(t *testing.T) {
+	stores := map[string]string{}
+	for _, name := range []string{"", "owner/repo", "Owner/REPO", "owner/other", "owner-repo/x", "owner/repo-x"} {
+		h := newBoxedHarness()
+		stack, err := h.build(t, sandbox.Request{Repository: name, Dir: repository(t, map[string]string{"README.md": "hello"})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		createRunner(t, stack)
+
+		for _, mount := range h.engine.spec(t, runnerName).Mounts {
+			if mount.Target == sandbox.StoreMount {
+				stores[name] = mount.Source
+			}
+		}
+		if name == "" && len(h.events("create volume", "create container "+storeName)) != 0 {
+			t.Error("a task with no repository was given a volume")
+		}
+	}
+
+	if _, shared := stores[""]; shared {
+		t.Errorf("a task with no repository mounts %s, want no shared store", stores[""])
+	}
+	if stores["owner/repo"] != stores["Owner/REPO"] || !strings.HasPrefix(stores["owner/repo"], "dash-pnpm-store-owner-repo-") {
+		t.Errorf("stores = %v, want one store for a repository whatever its case", stores)
+	}
+	distinct := map[string]bool{}
+	for _, store := range stores {
+		distinct[store] = true
+	}
+	if len(distinct) != 4 {
+		t.Errorf("stores = %v, want one for each of the four repositories", stores)
+	}
+}
+
+func TestBoxedRunnerIsNotCreatedWithoutItsStore(t *testing.T) {
+	h := newBoxedHarness()
+	h.engine.volumeErr = errors.New("no room")
+
+	stack, err := h.build(t, sandbox.Request{Repository: "owner/repo", Dir: repository(t, map[string]string{"README.md": "hello"})})
+	if err == nil {
+		_, err = stack.CreateRunner(t.Context(), runnerSpec("/h/runner/abc/runner.mjs"))
+	}
+
+	if err == nil || len(h.events("create container "+runnerName)) != 0 {
+		t.Errorf("CreateRunner() = %v, events %v, want a failure and no runner", err, h.events("create"))
 	}
 }
 

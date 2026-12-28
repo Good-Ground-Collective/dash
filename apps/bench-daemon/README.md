@@ -153,8 +153,8 @@ the heartbeats.
   `DOCKER_HOST` when it is a unix socket, `/var/run/docker.sock`, OrbStack's,
   Docker Desktop's and a rootless engine's. The socket in use is kept while it
   works. It names the runtime and its version, or gives the reason there is
-  none. A bench that is not ready for containers still takes tasks, since runs
-  do not use containers yet.
+  none. A bench that is not ready for containers takes no tasks, and
+  `tasks.reason` says why.
 - **`bench.metrics`** is one sample every sampling interval, 30 seconds unless
   the bench's config says otherwise: processor use, memory, disk use for each
   mounted volume and network traffic since the previous sample. The first
@@ -751,6 +751,10 @@ remembered.
 
 ## Running an agent's task
 
+Each task runs in [a container of its own](#running-tasks-in-containers), unless
+it is a mission marked to run on the host, which a Mac allows. What this section
+says of the bench's own account, files and settings is about a run on the host.
+
 A run is given the credentials Dash hands out for it, in place of the Claude
 Code, `gh` and git logins of the bench. The limits of that are set out below. A
 task Dash assigns to an agent runs as that agent, with the agent's Claude token
@@ -778,19 +782,26 @@ it the same way, and no runner starts. An owner's cancel wins over a
 revocation, and a runner that had already finished keeps its result.
 
 A research task's folder, a worktree or an empty scratch folder, is removed when
-the task ends. A chat's or mission's folder holds work that may not be pushed,
-so it is removed only once Dash has accepted a result that ends the chat.
-Otherwise the folder stays, recorded with its session and totals, and the chat
-carries on in it when Mission Control offers it again. That covers a chat that
-went idle, a lost lease, a result that could not be delivered and a stopping
-daemon. It also covers results that Mission Control answers with a resume when
-it has revoked the chat's credentials, whether or not the bench heard of it:
-`credentials_revoked`, `credentials_unavailable`, `claude_auth_failed` and a
-cancellation the owner did not ask for. A kept folder is removed once Dash no
-longer lists its chat as open, or seven days after the chat last ran. A chat
-that was running when the daemon stopped counts from the restart. The bench
-leaves a task it is offered alone while an earlier life of that task is still
-running on it.
+the task ends, without saving what is in it. That includes a task on the host
+that a daemon stops as it stops itself. One whose daemon died without doing that
+still has its worktree at the next start, which saves the unsaved work first, as
+a chat's is, and its `daemon_restarted` result says where. The exception is a
+worktree this version made whose clone is not there then, as it was deleted or
+its disk is not mounted: it is removed, unless an earlier start already tried to
+save it and failed.
+
+A chat's or mission's folder holds work that may not be pushed, so it is removed
+only once Dash has accepted a result that ends the chat. Otherwise the folder stays, recorded with
+its session and totals, and the chat carries on in it when Mission Control
+offers it again. That covers a chat that went idle, a lost lease, a result that
+could not be delivered and a stopping daemon. It also covers results that
+Mission Control answers with a resume when it has revoked the chat's
+credentials, whether or not the bench heard of it: `credentials_revoked`,
+`credentials_unavailable`, `claude_auth_failed` and a cancellation the owner did
+not ask for. A kept folder is removed once Dash no longer lists its chat as
+open, or seven days after the chat last ran. A chat that was running when the
+daemon stopped counts from the restart. The bench leaves a task it is offered
+alone while an earlier life of that task is still running on it.
 
 Before the bench removes a chat's or mission's worktree, it saves the work that
 exists nowhere else: uncommitted and untracked files, and commits no branch, tag
@@ -904,8 +915,9 @@ everything. That happens when:
 - a path in the folder is too long for the system to open, also in an ignored
   folder;
 - the save takes more than 5 minutes. git and everything it started are stopped.
-  It is tried again every hour, and each try can leave a part of a large file in
-  the clone, as `tmp_pack_*` or `tmp_obj_*`, which `git gc` clears after two weeks.
+  A chat's is tried again every hour, and a research task's when the daemon next
+  starts. Each try can leave a part of a large file in the clone, as
+  `tmp_pack_*` or `tmp_obj_*`, which `git gc` clears after two weeks.
 
 A save during clean-up runs on the loop that polls Dash, so the bench claims
 nothing new and cannot stop until the save ends. That takes at most those 5
@@ -917,7 +929,7 @@ with the rest, and keeps the folder only for such a commit. A version that is
 only staged in that repository is not saved.
 
 A boxed task, one that runs in a container, gets a clone of its own in place of
-a worktree. Nothing uses this yet. The new folder has its own `.git`, with the
+a worktree. The new folder has its own `.git`, with the
 history of the default branch and the task's own saved work, and nothing else of
 your clone: no other branch, stash, setting or hook. Its `origin` is the GitHub
 address. A task with no repository gets an empty folder. Your machine never runs
@@ -1051,8 +1063,9 @@ and at its next start removes any it was not running to remove.
 - **git.** The run's environment empties git's list of credential helpers. With
   a GitHub token the list then holds one helper, for `https://github.com`, which
   reads the run's token file. An empty `GIT_ASKPASS` keeps git from asking an
-  askpass program for a login. Your other git settings, such as your name and
-  email, still apply.
+  askpass program for a login. On the host, your other git settings, such as
+  your name and email, still apply. A run in a container is given only your name
+  and email.
 
 A GitHub token expires, and a chat or a mission can outlast it. The daemon writes
 it, and nothing else, to `github-token` in the run's folder, and gives the path
@@ -1091,7 +1104,8 @@ another folder does not, since the folder of the recorded git comes first on a
 run's `PATH`: run `bench-daemon install` again. A git that passed is asked again
 after an hour, or as soon as its file changes.
 
-This is not full isolation: every run on a bench runs under the same OS account.
+A run on the host is not fully isolated: it runs under the same OS account as
+you and every other such run.
 git over SSH still uses that account's keys, git may read its `~/.netrc`, a run
 that sets out to can read a token `gh` saved in the system keychain, and a
 flight-rules GitHub App key configured on the bench stays readable. Emptying the
@@ -1144,8 +1158,8 @@ The restriction does not block everything of the pairer's:
   agents, skills, `CLAUDE.md`, permission rules and output styles. So do the
   repository's own settings, hooks and `env`. The user settings' own `env` does
   not reach a run, since a bench that has one takes no tasks.
-- The run has the bench's OS account. It can read `~/.claude.json`, and it can
-  start another `claude` from Bash, which loads the pairer's plugins and servers.
+- A run on the host has the bench's OS account. It can read `~/.claude.json`,
+  and it can start another `claude` from Bash, which loads the pairer's plugins and servers.
 
 A chat resumed restricted after an earlier life that was not may still list a
 tool whose server is gone. The server is not started, and a call never reaches
@@ -1208,8 +1222,8 @@ having any other.
   and tried again, and a restart carries on with what is left.
 - **Left behind.** Roots a killed daemon left are forwarded at the next start,
   and removed once the sweep has found their task ended.
-- **Chats started before.** A chat that already had a session when the daemon
-  learned to do this keeps the bench-wide roots until it ends, since its files
+- **Chats started before.** A chat on the host that already had a session when
+  the daemon learned to do this keeps the bench-wide roots until it ends, since its files
   and heartbeat numbering are there.
 
 In every run's roots, a link in place of an outbox, of an outbox file or of the
@@ -1218,9 +1232,8 @@ folder. It is logged, and does not count as waiting to be sent.
 
 ### Boxed runs
 
-A run that works in a container is marked as boxed, and stays so. No release
-boxes a run yet (see [Running tasks in containers](#running-tasks-in-containers)).
-The mark is kept in `ledger.json` and in `runs/<task id>/boxed`,
+A run that works in a [container](#running-tasks-in-containers) is marked as
+boxed, and stays so. The mark is kept in `ledger.json` and in `runs/<task id>/boxed`,
 beside the folders the run can write, and the daemon takes nothing about who
 such a run is, or where it works, from the run itself:
 
@@ -1229,10 +1242,14 @@ such a run is, or where it works, from the run itself:
   files wait. The first file refused is logged. A session the runner names that
   another run holds or held, or that the bench-wide roots have files of, is not
   taken as the run's, nor is any new one once the run holds 100 sessions, unless
-  Dash named it in the assignment.
+  Dash named it in the assignment. An answer the run writes itself is sent only
+  when it withdraws a question, since nobody sits at its terminal.
 - **Services.** Requests for services are answered only in the folders of the
   sessions bound to the run. Before a session is bound they wait. Those in any
   other folder are never answered, which is logged once.
+- **Mission notes.** A note is sent only when it is for the mission the task
+  was assigned, and none when it was assigned none. `remember` answers `refused`
+  for any other.
 - **Missions.** The run is kept the notes of the mission its task was assigned,
   and any other copy in its folder is deleted unread. Its status is taken in the
   owner's own clone, for the assigned mission, while one of its sessions is at
@@ -1266,27 +1283,91 @@ long as that lasts, so its runner has no silence limit.
 
 ## Running tasks in containers
 
-The daemon can run each task's runner in a container on the task's stack. A
-constant in the daemon (`tasks.SandboxRequired`) turns this on, and it is off:
-every task runs as a process of the bench, nothing below happens, and a task's
-`sandbox` is ignored.
-
-With it on, `bench.info` says so (`tasks.sandbox.runsTasks`), and a task's
+The daemon runs each task's runner in a container on the task's stack. A task's
 `sandbox` decides where it runs. Absent or `container` is a container. `host` is
 the bench itself, on macOS only, and fails with `host_not_supported` elsewhere.
 Any other value fails with `unknown_sandbox`. Nothing falls back to the bench: a
 container that can't be built, blocked, started or attached to fails the task.
 
+So a bench needs a container runtime. With none, it claims no task, `host` tasks
+included, since an offer doesn't say where its task runs. The owner sees why in
+Dash, which the bench tells in `tasks.reason`, and in `bench-daemon status`.
+
+Only a mission can run on the host. Chats and research tasks always run in a
+container. A mission is marked for the host in the tracker, with `sandbox: host`
+in the YAML of the "LLM Context" block of its objective (an initiative, epic or
+ticket), of an epic it still works, or of an open ticket. One mark puts the whole
+mission on the host. Dash then has you turn on "Run on Mac" as you start it, and
+refuses a bench that is not a Mac. Such a mission runs as your own account and
+can reach what you can.
+
 The runtime has to be Docker's own engine (OrbStack, Docker Desktop or Docker
 Engine). Another that speaks its API, such as Podman, counts as not ready. A
 daemon run as root can't run a task in a container, since Claude Code refuses to
-skip permissions as root.
+skip permissions as root, so it claims no task and says why in the same two
+places.
 
 The daemon downloads its sandbox image in the background and goes on polling.
-Until it has it, it claims no task and says why in `tasks.reason`. That holds
-back `host` tasks too, since an offer doesn't say where its task runs. The image
-is published a few minutes after a daemon release, so a new daemon may wait for
-it.
+Until it has it, it claims no task and says why in `tasks.reason`, and
+`bench-daemon status` says the image is not downloaded yet. That holds back
+`host` tasks too. The image is published a few minutes after a daemon release,
+so a new daemon may wait for it, and takes tasks once it has it.
+
+### Upgrading from a daemon that ran tasks on the host
+
+- A bench with no container runtime takes no more tasks until it has one.
+- The first task waits while the sandbox image downloads.
+- A chat or mission that was open can't move into a container. One that was
+  running at the restart is reported resumable, and its work stays in its
+  folder. When it is next taken up, the bench saves its unsaved work on the
+  branch `dash-task/<task id>` of your clone and removes the folder, and the chat
+  fails with `host_chat_ended`. The message names that branch, and any branch the
+  chat made commits on, or says there was nothing unsaved. The saving contacts
+  neither GitHub nor Dash. When the work can't be saved, the folder is kept, the
+  message says where it is, and the bench removes it only once the work is
+  saved. To go on, start a new chat or mission.
+- Dash offers a mission again by itself, unless you paused or stopped it. A chat
+  is taken up when you next write to it, so an idle chat is told only then. If
+  nobody writes to it, its work is saved when it is closed or expires, and there
+  is no message.
+- Of a chat whose folder an earlier version already removed, the bench doesn't
+  know which branches it made. When it has no saved branch either, the message
+  says that any commits it made are in your clone.
+- A `git stash` made in a chat's or task's worktree on the host stays in your
+  clone's stash list, and no message names it.
+- A chat or research task with no repository has no branch. When a chat's folder
+  holds anything, the folder is moved to `kept/` beside the task folders, and no
+  clean-up removes it. The message says where, unless the chat is closed or
+  expires first. A research task's files are moved there the same way only when
+  the earlier daemon did not stop in the ordinary way, since stopping removed
+  them.
+- A mission marked to run on the host carries on there, on a Mac.
+- A research task that was running at the restart fails with `daemon_restarted`.
+  What becomes of its work depends on how the earlier daemon stopped:
+  - Stopped in the ordinary way, it stopped the task and removed its worktree
+    itself, without saving what was in it. Only commits on a branch or pushed are
+    left, and the message names none.
+  - Killed, or gone with a crash, it left the worktree. The new daemon saves the
+    unsaved work on `dash-task/<task id>`, and the message names that branch and
+    any other the task made commits on. When the work can't be saved, as when
+    your clone has moved or its disk is not mounted, the folder is kept, the
+    message says where, and the daemon tries again when it next starts.
+  - Killed with the task's runner still going, the new daemon stops that runner
+    first. If it can't, it leaves the folder and says so and where. It tries
+    again when it next starts, and saves the work once the runner has ended.
+
+### Why a task in a container fails
+
+| Failure code                | What happened                                             |
+| --------------------------- | --------------------------------------------------------- |
+| `host_not_supported`        | It asked for the host, and the bench is not a Mac.        |
+| `unknown_sandbox`           | Its `sandbox` is neither `container` nor `host`.          |
+| `stack_file_invalid`        | The repository's `.dash/stack.yaml` can't be used.        |
+| `sandbox_image_failed`      | Its image couldn't be pulled or built.                    |
+| `sandbox_service_unhealthy` | A service of its stack didn't become healthy.             |
+| `sandbox_network_failed`    | The network block couldn't be put up.                     |
+| `host_chat_ended`           | A chat from before containers, which can't move into one. |
+| `runner_error`              | Its container couldn't be made or started, or it failed.  |
 
 ### What a boxed run is given
 
@@ -1303,21 +1384,36 @@ built `FROM` the Dash sandbox image. These are all that is mounted:
 | `/run/dash/token`      | the folder of the run's GitHub token        | read-only  |
 | `/run/dash/mission`    | a mission's flight-rules settings           | read-only  |
 | `/opt/dash/runner`     | the daemon's runner                         | read-only  |
-| `/opt/dash/pnpm-store` | the `dash-pnpm-store` volume                | read-write |
+| `/opt/dash/pnpm-store` | the repository's pnpm store volume          | read-write |
 
 The Docker socket, your home folder, SSH keys, `gh` login, Claude config and
-keychain are not. The pnpm store is one volume for every task on the bench, so a
-task can change files that another task then runs.
+keychain are not, and neither is any other run's folder or token.
+
+The tasks of one repository share a pnpm store, a volume named
+`dash-pnpm-store-<repository>-<hash>`, so tasks of the same repository can
+change files that each other run. Tasks of other repositories never see it.
+A task with no repository shares none: what it installs stays in its container.
 
 The runner's environment is the image's own and a fixed list: `HOME`,
 `CLAUDE_CONFIG_DIR`, `AGENTIC_STATE_DIR`, `DASH_STATE_DIR`, `DASH_TASK_ID`,
 `DASH_CLAUDE_PATH`, the two pnpm store settings, `FLIGHT_RULES_CONFIG` for a
 mission, and the run's credentials and the `GH_*`, `GIT_*`, `FLIGHT_RULES_GITHUB_APP_*`
 and `OTEL_RESOURCE_ATTRIBUTES` variables that go with them. Nothing of the
-daemon's environment is in it, so no git author is configured unless the
-repository or the agent sets one. Anyone who can use the engine on the machine
+daemon's environment is in it. Anyone who can use the engine on the machine
 can read the environment, tokens included, with `docker inspect`. The engine
 keeps no log of what the runner prints.
+
+Commits are by the `user.name` and `user.email` that git on the bench has in
+your clone, or in the daemon's task folder for a task with no repository, and
+for one that isn't set, by what git there makes of your settings, account and
+machine. So where `author.name` or `author.email` also names someone, a commit on
+the host is by them and one in a container is still by `user.name` and
+`user.email`. When git there refuses to make up one that isn't set, as with
+`user.useConfigOnly`, only the other is given, and a commit in the container is
+refused for want of it. The runner sets
+them in the container's global git config only where the image has none, so a
+repository's or an agent's own author still wins. No git config file of yours is
+mounted.
 
 The plugins loaded are the image's: `dash-heartbeats` always, and `flight-rules`
 for a personal run, a mission and an agent that has it. An agent's other plugins
@@ -1366,14 +1462,25 @@ its ledger before it saves or removes that task's folder. A container, network
 or volume that no ledger names, built images and the build cache are not removed
 yet.
 
-A chat that an earlier version of the daemon started, with the bench-wide state
-folders, can't move into a container and fails.
+A chat that an earlier version of the daemon started can't move into a
+container, and ends as [Upgrading](#upgrading-from-a-daemon-that-ran-tasks-on-the-host)
+says.
+
+### Known limits
+
+- With `network` set to `local`, a task reaches this machine's own servers,
+  other containers and your local network, including a metrics collector
+  listening on this machine.
+- A task in a container can ask you a question whose links name another
+  mission. If you answer it in Dash and keep the answer as a decision, it is
+  filed under that mission.
+- A task in a container can read `/proc/self/mountinfo`, which shows where on
+  this machine its mounted folders are, your user name included.
 
 ## Task stacks
 
 A task that runs in a container gets a stack: an image, a network of its own
-and the services its repository declares in `.dash/stack.yaml`. No release runs
-a task in a container yet, so a bench needs no container runtime to take tasks.
+and the services its repository declares in `.dash/stack.yaml`.
 
 The image is the one the stack file names, or is built from its Dockerfile, or
 with neither is the Dash sandbox image of the daemon's release,
@@ -1505,8 +1612,7 @@ real engine.
 
 A refusal says why:
 
-- `not-boxed`: the run has no container of its own. A chat that uses the
-  bench-wide mailbox, started by an earlier version of the daemon, is one.
+- `not-boxed`: the run has no container of its own, as it runs on the host.
 - `unknown-service`: neither the stack file nor the catalog names it.
 - `already-running`: it runs. The reply says at which host and port. A service
   whose container has stopped is started again instead.

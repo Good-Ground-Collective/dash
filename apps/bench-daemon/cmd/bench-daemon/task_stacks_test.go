@@ -19,18 +19,22 @@ func TestTaskStacksAreOnlyBuiltWhenTasksRunInContainers(t *testing.T) {
 	}
 }
 
-func TestAsShippedNoTaskGetsAStack(t *testing.T) {
-	if got := taskStacks(tasks.SandboxRequired, &sandbox.Builder{}); got != nil {
-		t.Errorf("taskStacks(SandboxRequired) = %v, so tasks would need a container engine", got)
+func TestAsShippedEveryTaskGetsAStack(t *testing.T) {
+	builder := &sandbox.Builder{}
+
+	if got := taskStacks(tasks.SandboxRequired, builder); got != builder {
+		t.Errorf("taskStacks(SandboxRequired) = %v, so a task would run with no stack", got)
 	}
 }
 
-func TestAsShippedNoTaskIsBoxed(t *testing.T) {
-	if got := taskBoxing(tasks.SandboxRequired, &tasks.Boxing{}); got != nil {
-		t.Errorf("taskBoxing(SandboxRequired) = %v, so tasks would run in containers", got)
+func TestAsShippedEveryTaskIsBoxed(t *testing.T) {
+	boxing := &tasks.Boxing{}
+
+	if got := taskBoxing(tasks.SandboxRequired, boxing); got != boxing {
+		t.Errorf("taskBoxing(SandboxRequired) = %v, so tasks would run on this machine", got)
 	}
-	if boxing := (&tasks.Boxing{}); taskBoxing(true, boxing) != boxing {
-		t.Error("taskBoxing(true) does not answer what it was given")
+	if got := taskBoxing(false, boxing); got != nil {
+		t.Errorf("taskBoxing(false) = %v, want nil", got)
 	}
 }
 

@@ -34,33 +34,49 @@ type preparation struct {
 
 	// identity is nil until the run's credentials have been fetched.
 	identity *runIdentity
+
+	// hostWork is set for a task that ends because it was run outside a
+	// container, and author is who a boxed run commits as.
+	hostWork *HostWork
+	author   GitAuthor
 }
 
-// prepare gets the task ready while renewing its lease on each tick. Losing
+// prepare gets the task ready while renewing its lease. A boxed task is one
+// with a claim for a container.
+func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, claim boxClaim, renewal *time.Ticker, limit *time.Timer) preparation {
+	var prepared preparation
+	t.whileRenewing(ctx, renewal, limit, func(work context.Context) {
+		if t.boxed {
+			prepared = t.supervisor.prepareBoxed(work, assigned, claim)
+			return
+		}
+		prepared = t.supervisor.prepareTask(work, assigned)
+	})
+	return prepared
+}
+
+// whileRenewing runs work while renewing the task's lease on each tick. Losing
 // the lease, an owner's cancel, the time limit or the daemon stopping stops
 // the work in flight.
 // Stopping cancels the work too, so the work can answer before the loop sees
 // the daemon stop; whichever came first, a stopped daemon means shutdown.
-func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, boxed bool, renewal *time.Ticker, limit *time.Timer) preparation {
-	work, abort := context.WithCancel(ctx)
+func (t *taskRun) whileRenewing(ctx context.Context, renewal *time.Ticker, limit *time.Timer, work func(context.Context)) {
+	working, abort := context.WithCancel(ctx)
 	defer abort()
 	t.abort = abort
 
-	ready := make(chan preparation, 1)
+	finished := make(chan struct{})
 	go func() {
-		if boxed {
-			ready <- t.supervisor.prepareBoxed(work, assigned)
-			return
-		}
-		ready <- t.supervisor.prepareTask(work, assigned)
+		defer close(finished)
+		work(working)
 	}()
 
 	done := ctx.Done()
 	for {
 		select {
-		case prepared := <-ready:
+		case <-finished:
 			t.noteStopsDuringPreparation(ctx, limit)
-			return prepared
+			return
 		case <-renewal.C:
 			t.renew(ctx, nil)
 		case <-limit.C:

@@ -21,6 +21,8 @@ const (
 // plugin folders to load.
 type startBoxed struct {
 	PluginPaths []string `json:"pluginPaths"`
+	// GitAuthor is who the run commits as where nothing in the container says.
+	GitAuthor *GitAuthor `json:"gitAuthor,omitempty"`
 }
 
 // boxedPlugins answers the plugin folders of the run: always the one Dash

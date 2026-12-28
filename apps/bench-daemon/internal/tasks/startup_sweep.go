@@ -39,6 +39,7 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 	}
 	s.removeLeftoverRunFiles(context.WithoutCancel(ctx))
 	kept := s.dropExpiredChats(ctx, chats)
+	s.forgetInterrupted(ctx, held)
 
 	for _, task := range held {
 		if entry, ok := kept[task.TaskID]; ok && entry.ClaimID == task.ClaimID {
@@ -49,6 +50,21 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 		if ctx.Err() != nil {
 			return
 		}
+	}
+}
+
+// forgetInterrupted drops what the clean-up kept to tell of tasks Dash does not
+// hold the bench to any more.
+func (s *Supervisor) forgetInterrupted(ctx context.Context, held []dash.HeldTask) {
+	if s.Boxing == nil {
+		return
+	}
+	ids := make([]string, len(held))
+	for i, task := range held {
+		ids[i] = task.TaskID
+	}
+	if err := s.Boxing.Workspaces.ForgetInterrupted(context.WithoutCancel(ctx), ids); err != nil {
+		s.say("could not clean up after the last run: %v", err)
 	}
 }
 
@@ -146,12 +162,18 @@ func (s *Supervisor) releaseChatFolder(ctx context.Context, taskID string) {
 func (s *Supervisor) reportHeld(ctx context.Context, task dash.HeldTask) bool {
 	now := s.now().UTC()
 	run := &taskRun{supervisor: s}
+	message := messageDaemonRestarted
+	if s.Boxing != nil {
+		if work, found := s.Boxing.Workspaces.Interrupted(task.TaskID); found {
+			message += ". " + work.described(task.TaskID, false)
+		}
+	}
 	s.say("task %s: held by this bench before it started, reporting it failed", task.TaskID)
 	return run.report(ctx, standards.TaskResultV1Payload{
 		TaskID:    task.TaskID,
 		ClaimID:   task.ClaimID,
 		Outcome:   standards.TaskResultV1PayloadOutcomeFailed,
-		Failure:   &standards.TaskResultV1PayloadFailure{Code: codeDaemonRestarted, Message: messageDaemonRestarted},
+		Failure:   &standards.TaskResultV1PayloadFailure{Code: codeDaemonRestarted, Message: run.redacted(message)},
 		StartedAt: now,
 		EndedAt:   now,
 	})

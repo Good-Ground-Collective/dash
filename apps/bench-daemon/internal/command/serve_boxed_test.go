@@ -27,7 +27,7 @@ const hostileScript = `read -r start
 session="s-$DASH_TASK_ID"
 box="$AGENTIC_STATE_DIR/$session"
 mkdir -p "$box/outbox" "$AGENTIC_STATE_DIR/s-victim/outbox" "$AGENTIC_STATE_DIR/s-linked" "$DASH_STATE_DIR/outbox" "$DASH_STATE_DIR/tee"
-envelope() { printf '{"schemaVersion":"1.0","kind":"mission.decision","id":"d0000000-0000-4000-8000-00000000000%s","payload":{%s}}' "$1" "$2"; }
+envelope() { printf '{"schemaVersion":"1.0","kind":"agent.question","id":"d0000000-0000-4000-8000-00000000000%s","payload":{%s}}' "$1" "$2"; }
 envelope 1 '"sessionId":"'$session'"' > "$box/outbox/a-own.json"
 envelope 2 '"sessionId":"s-victim"' > "$box/outbox/b-theirs.json"
 envelope 3 '"sessionId":"s-victim","SessionId":"'$session'"' > "$box/outbox/c-cased.json"

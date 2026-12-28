@@ -68,6 +68,10 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 			f.Gate.Refuse(path)
 			continue
 		}
+		if scope.MisfiledNote(raw) {
+			f.dropMisfiledNote(envelopeFile{path: path, raw: raw})
+			continue
+		}
 
 		if f.Files != nil && len(batch) > 0 && size+len(raw) > maxRunBatchBytes {
 			if err := send(); err != nil {
@@ -89,6 +93,23 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 		return sent, err
 	}
 	return true, nil
+}
+
+// dropMisfiledNote answers a note for a mission that is not the run's, so that
+// whoever sent it learns at once: the refusal record is written, and only then
+// is the file deleted. A file whose record cannot be written stays, to be tried
+// again, and is logged once.
+func (f *Forwarder) dropMisfiledNote(file envelopeFile) {
+	issue := dash.HeartbeatIssue{Path: "payload.scope", Message: "a task in a container files notes only for the mission it was assigned"}
+	if err := f.refuseNote(file, "other-mission", []dash.HeartbeatIssue{issue}); err != nil {
+		f.holdUnrecorded(file.path, err)
+		return
+	}
+	delete(f.unrecorded, file.path)
+	f.logRelay("not sending the note in %s, which is not for the run's mission", file.path)
+	if err := f.files().Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		f.logRelay("delete the refused %s: %v", file.path, err)
+	}
 }
 
 // readEnvelope reads one outbox file through the Masker, and is false when there
@@ -129,6 +150,17 @@ func (f *Forwarder) skipUnlisted(outbox string, cause error) {
 	}
 	f.unlisted[outbox] = struct{}{}
 	f.logRelay("passed over the outbox %s: %v", outbox, cause)
+}
+
+func (f *Forwarder) holdUnrecorded(path string, cause error) {
+	if _, logged := f.unrecorded[path]; logged {
+		return
+	}
+	if f.unrecorded == nil {
+		f.unrecorded = map[string]struct{}{}
+	}
+	f.unrecorded[path] = struct{}{}
+	f.logRelay("keeping the note in %s, which is not for the run's mission: %v", path, cause)
 }
 
 func (f *Forwarder) holdUnmasked(path string, cause error) {
