@@ -68,7 +68,8 @@ type Handler struct {
 	// answers, and joined counts those past the first of each.
 	waiting map[string][]request
 	joined  int
-	// added are the services this handler started.
+	// added are the services this handler started, less those found stopped
+	// when the limit on them was reached.
 	added  map[string]bool
 	starts int
 	// lastSession is where the latest look stopped, so that the next goes on
@@ -193,10 +194,13 @@ func (h *Handler) answer(ctx context.Context, asked request, name string) {
 		h.refuse(ctx, asked, alreadyRunning(service))
 		return
 	}
+	if h.addsPastLimit(name) {
+		h.forgetStopped(ctx)
+	}
 
 	switch {
 	case ctx.Err() != nil:
-	case !h.added[name] && h.addedOrStarting() >= maxAdded:
+	case h.addsPastLimit(name):
 		h.refuse(ctx, asked, tooManyServices(name))
 	case h.starts >= maxStarts:
 		h.refuse(ctx, asked, tooManyStarts(name))
@@ -213,6 +217,29 @@ func (h *Handler) runs(ctx context.Context, name string) bool {
 
 	running, err := h.options.Services.ServiceRunning(ctx, name)
 	return err == nil && running
+}
+
+// addsPastLimit says whether starting the service would make one more added
+// service than a run may have.
+func (h *Handler) addsPastLimit(name string) bool {
+	return !h.added[name] && h.addedOrStarting() >= maxAdded
+}
+
+// forgetStopped drops the added services that no longer run, looking at all of
+// them within one lookLimit. One that cannot be looked at stays. One being
+// started is not looked at, since the look would wait for the start.
+func (h *Handler) forgetStopped(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, lookLimit)
+	defer cancel()
+
+	for name := range h.added {
+		if _, starting := h.waiting[name]; starting {
+			continue
+		}
+		if running, err := h.options.Services.ServiceRunning(ctx, name); err == nil && !running {
+			delete(h.added, name)
+		}
+	}
 }
 
 func (h *Handler) addedOrStarting() int {

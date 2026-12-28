@@ -17,8 +17,8 @@ import (
 const serviceRequestID = "a1000000-0000-4000-8000-000000000001"
 
 // plantServiceFiles leaves a request for a service, its reply and a request
-// still being written in the session's services folder, and answers their paths.
-func plantServiceFiles(t *testing.T, state runstate.State, session string) []string {
+// still being written in the session's services folder.
+func plantServiceFiles(t *testing.T, state runstate.State, session string) {
 	t.Helper()
 	directory := filepath.Join(state.MailboxRoot(), session)
 	request, requestErr := standards.ServiceRequestFile(directory, serviceRequestID)
@@ -30,12 +30,11 @@ func plantServiceFiles(t *testing.T, state runstate.State, session string) []str
 
 	paths := []string{request, reply, filepath.Join(services, "."+serviceRequestID+".request.tmp")}
 	for _, path := range paths {
-		content := `{"schemaVersion":"1.0","kind":"sandbox.service-request","id":"` + serviceRequestID + `","emittedAt":"2026-12-04T10:00:00Z","payload":{"sessionId":"` + session + `","service":"redis","reason":"cache"}}`
+		content := `{"schemaVersion":"1.0","kind":"sandbox.service-request","id":"` + serviceRequestID + `","emittedAt":"2026-12-04T10:00:00Z","payload":{"service":"redis","reason":"cache"}}`
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return paths
 }
 
 // wantNothingKept checks that a run's folders went with nothing held back,

@@ -34,12 +34,51 @@ type fakeServices struct {
 	mu      sync.Mutex
 	running map[string]bool
 	added   []standards.StackService
+	// look, when set, answers each ServiceRunning in place of running.
+	look   func(ctx context.Context, name string, running bool) (bool, error)
+	looked []looked
 }
 
-func (f *fakeServices) ServiceRunning(_ context.Context, name string) (bool, error) {
+// looked is one call of ServiceRunning and the deadline it was given.
+type looked struct {
+	name     string
+	deadline time.Time
+}
+
+func (f *fakeServices) ServiceRunning(ctx context.Context, name string) (bool, error) {
+	f.mu.Lock()
+	deadline, _ := ctx.Deadline()
+	f.looked = append(f.looked, looked{name: name, deadline: deadline})
+	look, running := f.look, f.running[name]
+	f.mu.Unlock()
+	if look != nil {
+		return look(ctx, name, running)
+	}
+	return running, nil
+}
+
+func (f *fakeServices) stop(name string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.running[name], nil
+	f.running[name] = false
+}
+
+func (f *fakeServices) answerAdds(add func(context.Context, standards.StackService) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.add = add
+}
+
+func (f *fakeServices) answerLooks(look func(context.Context, string, bool) (bool, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.look = look
+}
+
+func (f *fakeServices) looks() []looked {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.looked)
 }
 
 func (f *fakeServices) AddService(ctx context.Context, service standards.StackService) error {
@@ -369,7 +408,7 @@ func TestStartFailuresAreToldApart(t *testing.T) {
 		{fmt.Errorf("wrapped: %w", sandbox.ErrNotHealthy), "it did not become healthy"},
 		{errors.New("/secret/host/path"), "the bench could not start it"},
 		{&sandbox.Error{Message: "secret engine words"}, "the bench could not start it"},
-		{&sandbox.Error{Code: sandbox.CodeImageFailed, Message: "secret"}, "its image could not be pulled"},
+		{fmt.Errorf("%w: %w", &sandbox.Error{Code: sandbox.CodeImageFailed, Message: "secret"}, sandbox.ErrBaseUnavailable), "the bench could not start it"},
 	}
 	for _, tc := range cases {
 		r := newRun(t)
@@ -463,6 +502,105 @@ func TestAtMostFiveServicesAreAdded(t *testing.T) {
 		r.wantStarted(id, fmt.Sprintf("extra-%d", i), 7000+i)
 	}
 	r.wantRefused(r.ask("extra-5"), "too-many", full)
+}
+
+// addFive asks for the services extra-0 to extra-4 and waits until each is
+// started.
+func (r *run) addFive() {
+	r.t.Helper()
+
+	for i := range 5 {
+		r.wantStarted(r.ask(fmt.Sprintf("extra-%d", i)), fmt.Sprintf("extra-%d", i), 7000+i)
+	}
+}
+
+const fiveAdded = "extra-5 was not started: this task already has 5 added services running or starting."
+
+func TestAnAddedServiceThatStoppedLeavesItsPlace(t *testing.T) {
+	r := newRun(t)
+	r.start()
+	r.addFive()
+	if got := len(r.services.looks()); got != 5 {
+		t.Errorf("looked %d times below the limit, want once a request", got)
+	}
+	r.services.stop("extra-2")
+
+	r.wantStarted(r.ask("extra-5"), "extra-5", 7005)
+
+	recount := r.services.looks()[6:]
+	if len(recount) != 5 {
+		t.Fatalf("recounted with %d looks, want 5", len(recount))
+	}
+	for _, look := range recount {
+		if look.deadline.IsZero() || !look.deadline.Equal(recount[0].deadline) {
+			t.Errorf("look at %s has deadline %v, want the one bound %v", look.name, look.deadline, recount[0].deadline)
+		}
+	}
+	r.wantRefused(r.ask("extra-2"), "too-many",
+		"extra-2 was not started: this task already has 5 added services running or starting.")
+}
+
+func TestAnAddedServiceThatCannotBeLookedAtKeepsItsPlace(t *testing.T) {
+	r := newRun(t)
+	r.start()
+	r.addFive()
+	r.services.answerLooks(func(context.Context, string, bool) (bool, error) { return false, errors.New("no engine") })
+
+	r.wantRefused(r.ask("extra-5"), "too-many", fiveAdded)
+}
+
+func TestAnAddedServiceBeingStartedAgainIsNotLookedAt(t *testing.T) {
+	r := newRun(t)
+	r.start()
+	r.addFive()
+	release := make(chan struct{})
+	r.services.answerAdds(held(release))
+	r.services.stop("extra-0")
+	again := r.ask("extra-0")
+	r.taken(again)
+	waitFor(t, "the second start of extra-0", func() bool { return len(r.services.calls()) == 6 })
+	before := len(r.services.looks())
+
+	r.wantRefused(r.ask("extra-5"), "too-many", fiveAdded)
+
+	for _, look := range r.services.looks()[before:] {
+		if look.name == "extra-0" {
+			t.Error("looked at extra-0 while it was being started")
+		}
+	}
+	close(release)
+	r.wantStarted(again, "extra-0", 7000)
+}
+
+func TestStopDuringTheRecountStartsNothing(t *testing.T) {
+	r := newRun(t)
+	r.start()
+	r.addFive()
+	recounting := make(chan struct{})
+	var once sync.Once
+	r.services.answerLooks(func(ctx context.Context, name string, running bool) (bool, error) {
+		if name == "extra-5" {
+			return running, nil
+		}
+		once.Do(func() { close(recounting) })
+		<-ctx.Done()
+		return false, nil
+	})
+	id := r.ask("extra-5")
+	waitFor(t, "the recount", func() bool {
+		select {
+		case <-recounting:
+			return true
+		default:
+			return false
+		}
+	})
+
+	r.handler.Close()
+
+	if got := len(r.services.calls()); got != 5 {
+		t.Errorf("started %d services, want none after Stop for %s", got, id)
+	}
 }
 
 func TestAServiceThatFailedDoesNotCountAsAdded(t *testing.T) {
