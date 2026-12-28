@@ -23,6 +23,7 @@ export class SeededAgentData {
       }),
       rows.insert('bench_metric_sample', {
         ...bench,
+        workspaceId: rows.workspaceId,
         sampledAt: at,
         cpuPercent: 1,
         memoryUsedBytes: 1,
@@ -113,6 +114,7 @@ export class SeededAgentData {
         workspaceId: workspaceId,
       }),
       rows.insert('task_transcript_entry', {
+        workspaceId: workspaceId,
         taskId: taskId,
         seq: 1,
         role: 'agent',

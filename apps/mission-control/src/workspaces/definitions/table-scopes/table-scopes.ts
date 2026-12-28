@@ -34,7 +34,7 @@ const throughAgentProfile: TableScope = {
   parent: 'agent_profile',
 };
 
-/** A task's transcript, chat messages and images belong to the task's workspace. */
+/** A task's chat messages and images belong to the task's workspace. */
 const throughTask: TableScope = {
   kind: 'inherits',
   through: 'task_id',
@@ -149,7 +149,7 @@ export const tableScopes = {
   },
   bench_state: benchRecords,
   bench_command: benchRecords,
-  bench_metric_sample: benchRecords,
+  bench_metric_sample: { kind: 'workspace' },
   bench_metric_rollup: benchRecords,
 
   agent_profile: { kind: 'workspace' },
@@ -160,7 +160,7 @@ export const tableScopes = {
 
   task: { kind: 'workspace' },
   research_thread: { kind: 'workspace' },
-  task_transcript_entry: throughTask,
+  task_transcript_entry: { kind: 'workspace' },
   task_chat_message: throughTask,
   task_image: throughTask,
 

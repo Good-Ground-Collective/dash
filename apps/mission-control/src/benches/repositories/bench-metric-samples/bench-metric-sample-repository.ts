@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -46,7 +46,10 @@ export class DrizzleBenchMetricSampleRepository implements BenchMetricSampleRepo
   }): Promise<'created' | 'duplicate'> {
     const inserted = await this.database.orm
       .insert(benchMetricSampleTable)
-      .values(BenchMetricSampleRows.row(props))
+      .values({
+        ...BenchMetricSampleRows.row(props),
+        workspaceId: sql`(select ${serviceProfileTable.workspaceId} from ${serviceProfileTable} where ${serviceProfileTable.principalId} = ${props.principalId})`,
+      })
       .onConflictDoNothing({
         target: [
           benchMetricSampleTable.serviceProfileId,

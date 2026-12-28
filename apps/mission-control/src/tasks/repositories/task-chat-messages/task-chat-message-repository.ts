@@ -86,13 +86,16 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     now: Date;
   }): Promise<{ entry: TranscriptEntry; message: ChatMessage }> {
     return this.database.orm.transaction(async (transaction) => {
-      const seq =
-        (await TranscriptRows.lockAndReadLastSeq(transaction, props.taskId)) +
-        1;
+      const { workspaceId, lastSeq } = await TranscriptRows.lockTranscript(
+        transaction,
+        props.taskId,
+      );
+      const seq = lastSeq + 1;
 
       const [entryRow] = await transaction
         .insert(taskTranscriptEntryTable)
         .values({
+          workspaceId,
           taskId: props.taskId,
           seq,
           role: 'owner',

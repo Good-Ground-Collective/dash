@@ -258,3 +258,12 @@ export class TaskNotChatError extends Error {
     super(`Task “${props.taskId}” is not a chat.`);
   }
 }
+
+/** A line was written for a task that does not exist, so no workspace can hold it. */
+export class TranscriptTaskMissingError extends Error {
+  override name = 'TranscriptTaskMissingError';
+
+  constructor(props: { taskId: string }) {
+    super(`Cannot write a transcript line: there is no task ${props.taskId}.`);
+  }
+}

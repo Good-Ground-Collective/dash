@@ -1,5 +1,5 @@
 {
-  "id": "3ebb4410-ab9b-4a54-b061-2aba02a73409",
+  "id": "706cf7f0-614f-4e02-b806-f6d2e6d86c0a",
   "prevId": "e580ef4d-2b9a-4932-a849-696723674493",
   "version": "7",
   "dialect": "postgresql",
@@ -3908,7 +3908,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "service_profile_principal_id_workspace_id_unique": {
+          "name": "service_profile_principal_id_workspace_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "principal_id",
+            "workspace_id"
+          ]
+        }
+      },
       "policies": {
         "service_profile_workspace": {
           "name": "service_profile_workspace",
@@ -4290,6 +4299,12 @@
       "name": "bench_metric_sample",
       "schema": "",
       "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "service_profile_id": {
           "name": "service_profile_id",
           "type": "uuid",
@@ -4359,6 +4374,33 @@
         }
       },
       "indexes": {
+        "bench_metric_sample_workspace_bench_sampled_idx": {
+          "name": "bench_metric_sample_workspace_bench_sampled_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "service_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sampled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "bench_metric_sample_sampled_at_idx": {
           "name": "bench_metric_sample_sampled_at_idx",
           "columns": [
@@ -4392,15 +4434,30 @@
         }
       },
       "foreignKeys": {
-        "bench_metric_sample_service_profile_id_service_profile_principal_id_fk": {
-          "name": "bench_metric_sample_service_profile_id_service_profile_principal_id_fk",
+        "bench_metric_sample_workspace_id_workspace_id_fk": {
+          "name": "bench_metric_sample_workspace_id_workspace_id_fk",
+          "tableFrom": "bench_metric_sample",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bench_metric_sample_service_profile_workspace_fk": {
+          "name": "bench_metric_sample_service_profile_workspace_fk",
           "tableFrom": "bench_metric_sample",
           "tableTo": "service_profile",
           "columnsFrom": [
-            "service_profile_id"
+            "service_profile_id",
+            "workspace_id"
           ],
           "columnsTo": [
-            "principal_id"
+            "principal_id",
+            "workspace_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -4416,9 +4473,19 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
+      "policies": {
+        "bench_metric_sample_workspace": {
+          "name": "bench_metric_sample_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.bench_state": {
       "name": "bench_state",
@@ -12538,6 +12605,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "task_id": {
           "name": "task_id",
           "type": "uuid",
@@ -12595,17 +12668,60 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "task_transcript_entry_workspace_task_seq_idx": {
+          "name": "task_transcript_entry_workspace_task_seq_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "task_transcript_entry_task_id_task_id_fk": {
-          "name": "task_transcript_entry_task_id_task_id_fk",
+        "task_transcript_entry_workspace_id_workspace_id_fk": {
+          "name": "task_transcript_entry_workspace_id_workspace_id_fk",
           "tableFrom": "task_transcript_entry",
-          "tableTo": "task",
+          "tableTo": "workspace",
           "columnsFrom": [
-            "task_id"
+            "workspace_id"
           ],
           "columnsTo": [
             "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_transcript_entry_task_workspace_fk": {
+          "name": "task_transcript_entry_task_workspace_fk",
+          "tableFrom": "task_transcript_entry",
+          "tableTo": "task",
+          "columnsFrom": [
+            "task_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -12631,14 +12747,24 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "task_transcript_entry_workspace": {
+          "name": "task_transcript_entry_workspace",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
       "checkConstraints": {
         "task_transcript_entry_role_check": {
           "name": "task_transcript_entry_role_check",
           "value": "\"task_transcript_entry\".\"role\" in ('owner', 'agent', 'tool')"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.task": {
       "name": "task",
@@ -12936,12 +13062,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
-        },
-        "network": {
-          "name": "network",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -13204,7 +13324,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "task_id_workspace_id_unique": {
+          "name": "task_id_workspace_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "workspace_id"
+          ]
+        }
+      },
       "policies": {
         "task_workspace": {
           "name": "task_workspace",
@@ -13236,10 +13365,6 @@
         "task_slot_weight_check": {
           "name": "task_slot_weight_check",
           "value": "\"task\".\"slot_weight\" between 1 and 21"
-        },
-        "task_network_check": {
-          "name": "task_network_check",
-          "value": "\"task\".\"network\" is null or \"task\".\"network\" in ('internet', 'local')"
         }
       },
       "isRLSEnabled": true

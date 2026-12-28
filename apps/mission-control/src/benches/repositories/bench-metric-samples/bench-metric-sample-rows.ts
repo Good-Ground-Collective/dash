@@ -8,10 +8,11 @@ type NewBenchMetricSampleRow = InferInsertModel<typeof benchMetricSampleTable>;
 
 /** Samples as `bench_metric_sample` rows, and back. */
 export class BenchMetricSampleRows {
+  /** The sample's row without its `workspace_id`, which the bench account gives, not the sample. */
   static row(props: {
     principalId: string;
     sample: BenchMetricSample;
-  }): NewBenchMetricSampleRow {
+  }): Omit<NewBenchMetricSampleRow, 'workspaceId'> {
     const { sample } = props;
     return {
       serviceProfileId: props.principalId,
