@@ -155,21 +155,24 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
     policies: DatabaseSchema['policies'],
   ): string[] {
     return policies
-      .filter(({ using, withCheck }) =>
-        [using, withCheck ?? using].some(
-          (expression) => !this.namesWorkspace(expression),
-        ),
-      )
+      .filter(({ using, withCheck }) => {
+        const expressions = [using, withCheck].filter(
+          (expression) => expression !== null,
+        );
+        return (
+          expressions.length === 0 ||
+          !expressions.every((expression) => this.namesWorkspace(expression))
+        );
+      })
       .map(
         ({ name }) =>
           `${table}: its policy ${name} must reference workspace_id and app.workspace_id`,
       );
   }
 
-  /** Whether the expression compares the `workspace_id` column with the `app.workspace_id` setting. */
-  private namesWorkspace(expression: string | null): boolean {
+  /** Whether the expression compares `workspace_id` with the `app.workspace_id` setting. */
+  private namesWorkspace(expression: string): boolean {
     return (
-      expression !== null &&
       /(?<!app\.)\bworkspace_id\b/.test(expression) &&
       expression.includes('app.workspace_id')
     );

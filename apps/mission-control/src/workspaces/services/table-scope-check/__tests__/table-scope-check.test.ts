@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { PolicyExpressionCases } from '#src/workspaces/__tests__/support/scope-check/policy-expression-cases.ts';
 import { ScopedSchema } from '#src/workspaces/__tests__/support/scope-check/scoped-schema.ts';
 import { SharedKeyCases } from '#src/workspaces/__tests__/support/scope-check/shared-key-cases.ts';
 
@@ -11,12 +12,11 @@ describe('RegistryTableScopeCheck', () => {
   });
 
   it('reports a table the registry is missing', () => {
-    expect(
-      ScopedSchema.problems(scoped, {
-        ...migrated,
-        tables: [...migrated.tables, 'note'],
-      }),
-    ).toEqual(['note: the table has no entry in the registry']);
+    const tables = [...migrated.tables, 'note'];
+
+    expect(ScopedSchema.problems(scoped, { ...migrated, tables })).toEqual([
+      'note: the table has no entry in the registry',
+    ]);
   });
 
   it('reports a registry entry that has no table', () => {
@@ -65,12 +65,7 @@ describe('RegistryTableScopeCheck scoping rules', () => {
       { foreignKeys: migrated.foreignKeys.slice(1) },
     ],
   ])('reports a workspace table that %s', (_, change) => {
-    expect(
-      ScopedSchema.problems(scoped, {
-        ...migrated,
-        ...change,
-      }),
-    ).toEqual([
+    expect(ScopedSchema.problems(scoped, { ...migrated, ...change })).toEqual([
       'connection: needs a NOT NULL workspace_id with an FK to workspace',
     ]);
   });
@@ -188,10 +183,7 @@ describe('RegistryTableScopeCheck row-level security', () => {
       );
 
       expect(
-        ScopedSchema.problems(scoped, {
-          ...migrated,
-          rowSecurity,
-        }),
+        ScopedSchema.problems(scoped, { ...migrated, rowSecurity }),
       ).toEqual([`${table}: needs row level security enabled`]);
     },
   );
@@ -218,10 +210,7 @@ describe('RegistryTableScopeCheck row-level security', () => {
       ];
 
       expect(
-        ScopedSchema.problems(scoped, {
-          ...migrated,
-          rowSecurity,
-        }),
+        ScopedSchema.problems(scoped, { ...migrated, rowSecurity }),
       ).toEqual([`${table}: row level security must not be forced`]);
     },
   );
@@ -251,6 +240,8 @@ describe('RegistryTableScopeCheck policy rules', () => {
       'connection: its policy open must reference workspace_id and app.workspace_id',
     ]);
   });
+
+  PolicyExpressionCases.define();
 
   it.each(['personal', 'system'] as const)(
     'reports a %s table with row level security',

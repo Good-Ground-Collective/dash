@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { SharedKeySchema } from '#src/workspaces/__tests__/support/scope-check/shared-key-schema.ts';
 
-/** When a column may stand for a foreign key to a parent by sharing the key the parent is keyed on. */
+/** When sharing the key a parent is keyed on may stand for a foreign key to that parent. */
 export class SharedKeyCases {
   static define(): void {
     it('accepts a column that points at the key the parent’s primary key points at', () => {
