@@ -75,7 +75,7 @@ export class VaultedProjectsTokens implements ProjectsTokens {
     connectionId: string;
   }): Promise<ProjectsTokenStatus> {
     await this.owned(props);
-    return this.describe(props.connectionId);
+    return this.describe(props);
   }
 
   async save(props: {
@@ -101,12 +101,13 @@ export class VaultedProjectsTokens implements ProjectsTokens {
     VaultedProjectsTokens.requireUsable({ inspected, connection });
 
     await this.vault.hold({
+      workspaceId: props.workspaceId,
       connectionId: props.connectionId,
       token: props.token,
       scopes: inspected.scopes,
     });
     return {
-      ...(await this.describe(props.connectionId)),
+      ...(await this.describe(props)),
       warning: VaultedProjectsTokens.warn(inspected),
     };
   }
@@ -118,7 +119,7 @@ export class VaultedProjectsTokens implements ProjectsTokens {
   }): Promise<ProjectsTokenStatus> {
     await this.owned(props);
     this.throttle.attempt({ userId: props.userId });
-    await this.vault.discard({ connectionId: props.connectionId });
+    await this.vault.discard(props);
     return noToken;
   }
 
@@ -142,8 +143,11 @@ export class VaultedProjectsTokens implements ProjectsTokens {
     return { connection, inspector };
   }
 
-  private async describe(connectionId: string): Promise<ProjectsTokenStatus> {
-    const held = await this.vault.describe({ connectionId });
+  private async describe(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<ProjectsTokenStatus> {
+    const held = await this.vault.describe(props);
     return held === null
       ? noToken
       : { set: true, lastFour: held.lastFour, scopes: [...held.scopes] };

@@ -71,7 +71,7 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
     connectionId: string;
   }): Promise<JiraFollowList> {
     await this.owned(props);
-    return this.followed(props.connectionId);
+    return this.followed(props);
   }
 
   async search(props: {
@@ -112,11 +112,8 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
     work: FollowableWork;
   }): Promise<JiraFollowList> {
     await this.owned(props);
-    await this.follows.follow({
-      connectionId: props.connectionId,
-      work: props.work,
-    });
-    return this.followed(props.connectionId);
+    await this.follows.follow(props);
+    return this.followed(props);
   }
 
   async unfollow(props: {
@@ -125,15 +122,15 @@ export class VaultedJiraSiteFollows implements JiraSiteFollows {
     key: string;
   }): Promise<JiraFollowList> {
     await this.owned(props);
-    await this.follows.unfollow({
-      connectionId: props.connectionId,
-      key: props.key,
-    });
-    return this.followed(props.connectionId);
+    await this.follows.unfollow(props);
+    return this.followed(props);
   }
 
-  private async followed(connectionId: string): Promise<JiraFollowList> {
-    return { follows: await this.follows.list({ connectionId }) };
+  private async followed(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<JiraFollowList> {
+    return { follows: await this.follows.list(props) };
   }
 
   private async owned(props: { workspaceId: string; connectionId: string }) {

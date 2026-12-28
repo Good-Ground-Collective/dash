@@ -54,18 +54,20 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
     accountExternalId: string;
   }): Promise<void> {
     const requestedAt = new Date();
-    await this.database.orm
-      .insert(installRequestTable)
-      .values({ ...props, requestedAt })
-      .onConflictDoUpdate({
-        target: [
-          installRequestTable.workspaceId,
-          installRequestTable.userId,
-          installRequestTable.provider,
-          installRequestTable.accountExternalId,
-        ],
-        set: { requestedAt },
-      });
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(installRequestTable)
+        .values({ ...props, requestedAt })
+        .onConflictDoUpdate({
+          target: [
+            installRequestTable.workspaceId,
+            installRequestTable.userId,
+            installRequestTable.provider,
+            installRequestTable.accountExternalId,
+          ],
+          set: { requestedAt },
+        }),
+    );
   }
 
   async list(props: {
@@ -73,20 +75,22 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
     userId: string;
     provider: string;
   }): Promise<InstallRequest[]> {
-    const rows = await this.database.orm
-      .select({
-        accountExternalId: installRequestTable.accountExternalId,
-        requestedAt: installRequestTable.requestedAt,
-      })
-      .from(installRequestTable)
-      .where(
-        and(
-          eq(installRequestTable.workspaceId, props.workspaceId),
-          eq(installRequestTable.userId, props.userId),
-          eq(installRequestTable.provider, props.provider),
-        ),
-      )
-      .orderBy(asc(installRequestTable.requestedAt));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          accountExternalId: installRequestTable.accountExternalId,
+          requestedAt: installRequestTable.requestedAt,
+        })
+        .from(installRequestTable)
+        .where(
+          and(
+            eq(installRequestTable.workspaceId, props.workspaceId),
+            eq(installRequestTable.userId, props.userId),
+            eq(installRequestTable.provider, props.provider),
+          ),
+        )
+        .orderBy(asc(installRequestTable.requestedAt)),
+    );
     return rows.map((row) => ({
       accountExternalId: row.accountExternalId,
       requestedAt: row.requestedAt.toISOString(),
@@ -102,17 +106,19 @@ export class DrizzleInstallRequestRepository implements InstallRequestRepository
     if (props.accountExternalIds.length === 0) {
       return;
     }
-    await this.database.orm
-      .delete(installRequestTable)
-      .where(
-        and(
-          eq(installRequestTable.workspaceId, props.workspaceId),
-          eq(installRequestTable.userId, props.userId),
-          eq(installRequestTable.provider, props.provider),
-          inArray(installRequestTable.accountExternalId, [
-            ...props.accountExternalIds,
-          ]),
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .delete(installRequestTable)
+        .where(
+          and(
+            eq(installRequestTable.workspaceId, props.workspaceId),
+            eq(installRequestTable.userId, props.userId),
+            eq(installRequestTable.provider, props.provider),
+            inArray(installRequestTable.accountExternalId, [
+              ...props.accountExternalIds,
+            ]),
+          ),
         ),
-      );
+    );
   }
 }

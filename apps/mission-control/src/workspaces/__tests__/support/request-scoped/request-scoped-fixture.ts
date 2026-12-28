@@ -1,17 +1,25 @@
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
-import type { RequestScopedOwner } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-owners.ts';
+import type { WorkspaceRows } from '#src/workspaces/__tests__/support/same-workspace/two-workspaces.ts';
 
 /**
- * One request-scoped table, seeded with one row for each owner. A row is known by its key, a
- * column that tells the two owners' rows apart.
+ * The column each kind of owner is named by, and the row of `WorkspaceRows` it holds. An artifact
+ * version is seeded under its artifact's id, so a render names it with that id.
  */
+export const requestScopedOwners = {
+  workspace: { column: 'workspace_id', row: 'workspace' },
+  connection: { column: 'connection_id', row: 'connection' },
+  artifact: { column: 'artifact_id', row: 'artifact' },
+  version: { column: 'version_id', row: 'artifact' },
+  bench: { column: 'service_profile_id', row: 'bench' },
+} as const satisfies Record<
+  string,
+  { column: string; row: keyof WorkspaceRows }
+>;
+
+/** How one request-scoped table is filled for the isolation test. */
 export interface RequestScopedFixture {
-  /** The key of the owner's row. */
-  key(owner: RequestScopedOwner): string;
-  /** Writes the owner's row and whatever it hangs from, as the tables' owner. */
-  seed(executor: DatabaseExecutor, owner: RequestScopedOwner): Promise<void>;
-  /** The key of every row the executor sees, sorted. */
-  seen(executor: DatabaseExecutor): Promise<string[]>;
-  /** Changes the rows with this key and returns those it changed. */
-  rewrite(executor: DatabaseExecutor, key: string): Promise<object[]>;
+  /** What a row names to belong to its workspace: the workspace itself, or a parent row. */
+  readonly ownedBy: keyof typeof requestScopedOwners;
+  /** Stores one row belonging to `rows`. */
+  seed(executor: DatabaseExecutor, rows: WorkspaceRows): Promise<object>;
 }
