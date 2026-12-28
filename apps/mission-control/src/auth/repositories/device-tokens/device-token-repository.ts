@@ -66,7 +66,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
     platform: DevicePlatform;
     activeWorkspaceId: string | null;
   }): Promise<DeviceTokenRecord> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .insert(deviceTokenTable)
       .values(props)
       .returning();
@@ -80,7 +80,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
     id: string;
     workspaceId: string;
   }): Promise<boolean> {
-    const updated = await this.database.orm
+    const updated = await this.database.system
       .update(deviceTokenTable)
       .set({ activeWorkspaceId: props.workspaceId })
       .where(eq(deviceTokenTable.id, props.id))
@@ -91,7 +91,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
   async findByHash(props: {
     tokenHash: string;
   }): Promise<DeviceTokenRecord | null> {
-    const [found] = await this.database.orm
+    const [found] = await this.database.system
       .select({ token: deviceTokenTable })
       .from(deviceTokenTable)
       .innerJoin(userTable, eq(userTable.id, deviceTokenTable.userId))
@@ -110,7 +110,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
     at: Date;
     olderThan: Date;
   }): Promise<boolean> {
-    const updated = await this.database.orm
+    const updated = await this.database.system
       .update(deviceTokenTable)
       .set({ lastUsedAt: props.at })
       .where(
@@ -127,7 +127,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
   }
 
   async listFor(props: { userId: string }): Promise<DeviceTokenRecord[]> {
-    return this.database.orm
+    return this.database.system
       .select()
       .from(deviceTokenTable)
       .where(eq(deviceTokenTable.userId, props.userId))
@@ -135,7 +135,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
   }
 
   async deleteOwn(props: { userId: string; id: string }): Promise<boolean> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(deviceTokenTable)
       .where(
         and(
@@ -148,7 +148,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
   }
 
   async deleteByHash(props: { tokenHash: string }): Promise<boolean> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(deviceTokenTable)
       .where(eq(deviceTokenTable.tokenHash, props.tokenHash))
       .returning({ id: deviceTokenTable.id });

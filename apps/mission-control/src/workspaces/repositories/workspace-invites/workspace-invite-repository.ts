@@ -77,7 +77,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
   }
 
   async create(invite: NewWorkspaceInvite): Promise<OpenWorkspaceInvite> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       await this.holdWorkspace(transaction, invite.workspaceId);
       const [creator] = await transaction
         .select({ role: workspaceMemberTable.role })
@@ -116,7 +116,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
   async findByTokenHash(props: {
     tokenHash: string;
   }): Promise<(InviteState & { workspaceName: string }) | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ ...stateColumns, workspaceName: workspaceTable.name })
       .from(workspaceInviteTable)
       .innerJoin(
@@ -131,7 +131,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
     id: string;
     workspaceId: string;
   }): Promise<InviteState | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select(stateColumns)
       .from(workspaceInviteTable)
       .where(this.inWorkspace(props));
@@ -141,7 +141,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
   async listOpen(props: {
     workspaceId: string;
   }): Promise<OpenWorkspaceInvite[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         id: workspaceInviteTable.id,
         role: workspaceInviteTable.role,
@@ -161,7 +161,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
   }
 
   async revoke(props: { id: string; workspaceId: string }): Promise<boolean> {
-    const revoked = await this.database.orm
+    const revoked = await this.database.system
       .update(workspaceInviteTable)
       .set({ revokedAt: new Date() })
       .where(
@@ -179,7 +179,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
     tokenHash: string;
     userId: string;
   }): Promise<{ workspaceId: string } | null> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const [invited] = await transaction
         .select({ workspaceId: workspaceInviteTable.workspaceId })
         .from(workspaceInviteTable)

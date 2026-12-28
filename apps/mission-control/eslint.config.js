@@ -1,4 +1,40 @@
-import config from '@dash/config/eslint';
+import config, { providerBoundarySyntax } from '@dash/config/eslint';
+
+const systemDatabaseMessage =
+  "`database.system` reads as the tables' owner, which row-level security does not limit. Run a workspace's queries in `database.inWorkspace(workspaceId, ...)`. A caller that needs the owner joins `systemDatabaseCallers` in eslint.config.js.";
+
+const systemDatabaseSyntax = [
+  {
+    selector:
+      "MemberExpression[property.name='system'][object.property.name='database']",
+    message: systemDatabaseMessage,
+  },
+  {
+    selector:
+      "MemberExpression[property.name='system'][object.name='database']",
+    message: systemDatabaseMessage,
+  },
+];
+
+/** The only files outside tests that may use `database.system`. */
+export const systemDatabaseCallers = [
+  /** Migrations create and alter the tables, which only their owner may do. */
+  'src/migrate.ts',
+  /** The break-glass command restores a person's access from outside any workspace. */
+  'src/cli.ts',
+  /** Better Auth reads users, sessions and API keys before a workspace is known. */
+  'src/auth/repositories/auth-store/auth-store.ts',
+  /** An API key names its service principal before its workspace is known. */
+  'src/auth/repositories/service-principals/service-principal-repository.ts',
+  /** A device token is looked up to find who is calling, before a workspace is known. */
+  'src/auth/repositories/device-tokens/device-token-repository.ts',
+  /** A person's time zone belongs to the person, not to any one workspace. */
+  'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
+  /** Membership checks decide which workspace a caller may name. */
+  'src/workspaces/repositories/workspaces/workspace-repository.ts',
+  /** An invite is opened by someone who is not yet in its workspace. */
+  'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+];
 
 /**
  * The golden-fixture generators for the iOS app. Each records what the API routes send, across several source
@@ -29,6 +65,22 @@ const workspaceIsolationTests = [
 export default [
   ...config,
   {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        providerBoundarySyntax,
+        ...systemDatabaseSyntax,
+      ],
+    },
+  },
+  {
+    files: [...systemDatabaseCallers, 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': ['error', providerBoundarySyntax],
+    },
+  },
+  {
     files: workspaceIsolationTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
@@ -38,7 +90,15 @@ export default [
     files: ['src/integrations/module.ts'],
     rules: {
       'no-restricted-imports': 'off',
-      'no-restricted-syntax': 'off',
+      'no-restricted-syntax': ['error', ...systemDatabaseSyntax],
+    },
+  },
+  {
+    files: [
+      'src/platform/services/database/__tests__/system-database-boundary.test.ts',
+    ],
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },
   },
   {
