@@ -67,6 +67,7 @@ export class IsolationAgentRows {
       }),
       rows.insert('bench_metric_sample', {
         ...bench,
+        workspaceId: side.workspaceId,
         sampledAt: at,
         cpuPercent: 1,
         memoryUsedBytes: 1,
@@ -141,6 +142,7 @@ export class IsolationAgentRows {
           ...IsolationAgentRows.mission(threadNumber, marker),
         }),
         rows.insert('task_transcript_entry', {
+          workspaceId,
           taskId,
           seq: 1,
           role: 'owner',
