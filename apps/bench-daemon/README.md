@@ -922,7 +922,8 @@ history of the default branch and the task's own saved work, and nothing else of
 your clone: no other branch, stash, setting or hook. Its `origin` is the GitHub
 address. A task with no repository gets an empty folder. Your machine never runs
 git in that folder or reads a file of it, so making and saving the clone need the
-container engine.
+container engine. Deleting the folder of a boxed task stops after 2 minutes, and
+what is left goes at a later clean-up.
 
 The work of a boxed chat is saved on the same branch, `dash-task/<task id>`, of
 your clone. That branch checks out as one note, `SAVED-BY-DASH.txt`, so that
@@ -976,8 +977,10 @@ what was staged and the files. The limits:
   say so.
 - A single file over 1 GiB, or more than 2 GiB of work to save, keeps the
   folder. So does history the task fetched only in part, as with
-  `git fetch --depth`, a file its owner may not read, and a linked worktree with
-  changes that was moved without git.
+  `git fetch --depth`, a file that is not ignored and that its owner may not
+  read, and a linked worktree with changes that was moved without git.
+- A task that damages its own `.git` on purpose (changed permissions, edited or
+  truncated files, forged refs) can lose its own work without an error.
 
 Only commits that the bench itself fetched from GitHub count as pushed: the
 default branch, as your clone last saw it. Nothing the task's clone says of its

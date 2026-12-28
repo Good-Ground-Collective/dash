@@ -280,38 +280,38 @@ func (g *GitWorkspaces) runBoxed(ctx context.Context, request boxedRequest, run 
 
 // clearBoxed is clearFolder for a boxed task's folder: a chat's work is saved
 // first. On this machine the folder is only looked at to be a real folder,
-// given back to the bench's account and removed. Every container of the task is
-// gone before any of that.
+// given back to the bench's account and removed, and what is inside it is
+// opened up for the save by the container. Every container of the task is gone
+// before any of that. The entry is disposable before anything is removed, so no
+// run is resumed in a folder that is only half there.
 func (g *GitWorkspaces) clearBoxed(ctx context.Context, entry LedgerEntry) error {
 	if entry.hasStack() && g.Boxes != nil {
 		if err := g.Boxes.Remove(ctx, entry.TaskID); err != nil {
 			return err
 		}
 	}
-	info, err := os.Lstat(entry.Dir)
-	isRealDir := err == nil && info.IsDir()
 
 	if entry.isChat() && entry.Clone != "" && !entry.Disposable && present(entry.Dir) {
-		if !isRealDir {
+		if !isFolder(entry.Dir) {
 			return fmt.Errorf("save the work of task %s, so its folder is kept: %s is no longer a folder", entry.TaskID, entry.Dir)
 		}
-		restoreOwnerAccess(entry.Dir)
+		openTopFolder(entry.Dir)
 		err := within(ctx, cmp.Or(g.SaveLimit, defaultSaveLimit), func(ctx context.Context) error {
 			return g.saveBoxed(ctx, entry)
 		})
 		if err != nil {
 			return fmt.Errorf("save the work of task %s, so its folder is kept: %w", entry.TaskID, err)
 		}
-		if err := g.ledger.SetDisposable(entry.TaskID, true); err != nil {
-			return err
-		}
 	}
 
-	if isRealDir {
-		restoreOwnerAccess(entry.Dir)
+	if err := g.ledger.SetDisposable(entry.TaskID, true); err != nil {
+		return err
 	}
-	if err := os.RemoveAll(entry.Dir); err != nil {
-		return fmt.Errorf("remove the folder for task %s: %w", entry.TaskID, err)
+	err := within(ctx, cmp.Or(g.RemoveLimit, defaultRemoveLimit), func(ctx context.Context) error {
+		return removeTree(ctx, entry.Dir)
+	})
+	if err != nil {
+		return fmt.Errorf("remove the folder %s for task %s: %w", entry.Dir, entry.TaskID, err)
 	}
 	return nil
 }

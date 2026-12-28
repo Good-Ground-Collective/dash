@@ -26,7 +26,11 @@ const (
 
 	maxGitStderr = 512
 
-	defaultSaveLimit   = 5 * time.Minute
+	defaultSaveLimit = 5 * time.Minute
+	// defaultRemoveLimit is room for a folder that holds installed
+	// dependencies, and short enough that one built to be slow to delete does
+	// not keep the bench from claiming work for long.
+	defaultRemoveLimit = 2 * time.Minute
 	defaultResumeLimit = 15 * time.Minute
 )
 
@@ -101,6 +105,10 @@ type GitWorkspaces struct {
 	// SaveLimit is how long saving a chat's work may take. A save that takes
 	// longer fails, so the folder is kept. Zero means 5 minutes.
 	SaveLimit time.Duration
+
+	// RemoveLimit is how long deleting a boxed task's folder may take. What is
+	// left then is deleted by a later clean-up. Zero means 2 minutes.
+	RemoveLimit time.Duration
 
 	// ResumeLimit is how long making a chat's folder from its saved work may
 	// take, which includes what the repository's filters download. Zero means 15

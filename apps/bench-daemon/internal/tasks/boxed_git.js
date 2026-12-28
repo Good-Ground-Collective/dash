@@ -82,6 +82,91 @@ const below = (dir, relative) =>
 
 const lstat = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 
+/**
+ * Lets this account list and change every folder from the workspace down, and
+ * read every file in a .git folder, following no link, so that what a task
+ * closed is saved and not left out. The files of the work keep their modes.
+ * What cannot be opened up is left for the save itself to report.
+ */
+function openFolders() {
+  const caseless = tellsNoCaseApart(workspace);
+  const isGitFolder = (name) => {
+    const spelled = name.toString('latin1');
+    return (caseless ? spelled.toLowerCase() : spelled) === '.git';
+  };
+  const waiting = [{ dir: Buffer.from(workspace), inGit: false }];
+  while (waiting.length > 0) {
+    const { dir, inGit } = waiting.pop();
+    attempt(() => fs.chmodSync(dir, 0o700));
+    attempt(() => {
+      for (const entry of fs.readdirSync(dir, {
+        encoding: 'buffer',
+        withFileTypes: true,
+      })) {
+        const at = Buffer.concat([dir, Buffer.from('/'), entry.name]);
+        if (entry.isDirectory())
+          waiting.push({ dir: at, inGit: inGit || isGitFolder(entry.name) });
+        else if (inGit && entry.isFile()) attempt(() => letOwnerRead(at));
+      }
+    });
+  }
+}
+
+/** Does what can be done, and leaves the rest. */
+function attempt(change) {
+  try {
+    change();
+  } catch {
+    return;
+  }
+}
+
+function letOwnerRead(file) {
+  const { mode } = fs.lstatSync(file);
+  if (!(mode & 0o400)) fs.chmodSync(file, (mode & 0o7777) | 0o400);
+}
+
+/**
+ * Fails, naming it, when a reflog of the repository or of a linked worktree of
+ * it cannot be read. git takes such a reflog for an empty one, and the save
+ * would leave out what only it names.
+ */
+function requireReadableReflogs(repo) {
+  const folder = (option) =>
+    Buffer.from(
+      line(repo, ['rev-parse', '--path-format=absolute', option]),
+      'latin1',
+    );
+  const inside = (dir, name) =>
+    Buffer.concat([dir, Buffer.from('/'), Buffer.from(name)]);
+
+  const common = folder('--git-common-dir');
+  const linked = inside(common, 'worktrees');
+  const gitDirs = [folder('--git-dir'), common];
+  if (lstat(linked))
+    for (const name of fs.readdirSync(linked, { encoding: 'buffer' }))
+      gitDirs.push(inside(linked, name));
+
+  const waiting = gitDirs.map((gitDir) => inside(gitDir, 'logs'));
+  const seen = new Set();
+  while (waiting.length > 0) {
+    const at = waiting.pop();
+    try {
+      const info = fs.statSync(at, { throwIfNoEntry: false });
+      if (!info || seen.has(`${info.dev}:${info.ino}`)) continue;
+      seen.add(`${info.dev}:${info.ino}`);
+      if (info.isFile()) fs.closeSync(fs.openSync(at, 'r'));
+      if (!info.isDirectory()) continue;
+      for (const name of fs.readdirSync(at, { encoding: 'buffer' }))
+        waiting.push(inside(at, name));
+    } catch (error) {
+      throw new Error(
+        `the reflog ${path.relative(workspace, at.toString())} cannot be read: ${error.code}`,
+      );
+    }
+  }
+}
+
 function environment(settings, extra) {
   const env = {
     PATH: process.env.PATH,
@@ -140,7 +225,10 @@ const list = (repo, args, options) =>
   output(repo, args, options).split('\0').filter(Boolean);
 const lines = (text) => text.split('\n').filter(Boolean);
 
-/** The repository at gitDir, with the filters and hooks it configures turned off. */
+/**
+ * The repository at gitDir, with the filters and hooks it configures turned off.
+ * One to be saved must have reflogs that can be read.
+ */
 function openRepository(gitDir, workTree) {
   const located = { GIT_DIR: gitDir, GIT_WORK_TREE: workTree };
   const plain = { env: environment(fixedSettings, located) };
@@ -172,7 +260,9 @@ function openRepository(gitDir, workTree) {
         settings.push([native(prefix) + name, value]);
     }
   }
-  return { env: environment(settings, located), gitDir, workTree };
+  const opened = { env: environment(settings, located), gitDir, workTree };
+  if (request.op === 'save') requireReadableReflogs(opened);
+  return opened;
 }
 
 const withIndex = (repo, index) => ({
@@ -1164,6 +1254,7 @@ function withBoundaryOfTheBench(repo) {
  * clone says of its remotes counts, as the task could have changed that.
  */
 function save() {
+  openFolders();
   const gitDir = path.join(workspace, '.git');
   if (!lstat(gitDir)?.isDirectory()) {
     if (fs.readdirSync(workspace).length > 0)

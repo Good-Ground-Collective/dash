@@ -196,8 +196,17 @@ func TestBoxedWorkComesBackAgainstARealEngine(t *testing.T) {
 	_, packed, _ := strings.Cut(read(t, filepath.Join(f.dir, ".git", "packed-refs")), "\n")
 	writeFile(t, filepath.Join(f.dir, ".git", "packed-refs"),
 		"# pack-refs with: \n"+packed+head+" refs/heads/Case/x\n"+head+" refs/heads/case\n")
+	writeFile(t, filepath.Join(f.dir, "closed", "kept.txt"), "in a folder the task closed")
 	want := described(t, f.dir)
 	delete(want, "file /ignored.txt")
+	top, err := os.OpenRoot(f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = top.Close() }()
+	if err := errors.Join(top.Chmod(".git/logs/refs/stash", 0), top.Chmod("closed", 0), top.Chmod(".", 0)); err != nil {
+		t.Fatal(err)
+	}
 
 	f.resumeBoxed()
 
@@ -392,6 +401,9 @@ func TestBoxedHostileCloneAgainstARealEngine(t *testing.T) {
 				t.Fatalf("the attack failed: %v", err)
 			}
 			f.workspaces.SaveLimit = 20 * time.Second
+			if strings.HasPrefix(name, "a pipe") {
+				f.workspaces.SaveLimit = 8 * time.Second
+			}
 
 			started := time.Now()
 			err = f.workspaces.Release(t.Context(), "task-1")

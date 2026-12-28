@@ -1,6 +1,7 @@
 package tasks_test
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -260,6 +261,90 @@ func TestBoxedSaveFailsOnARefItCannotRead(t *testing.T) {
 	if err := f.workspaces.Release(t.Context(), "task-1"); err == nil {
 		t.Fatal("Release() succeeded, want it to fail")
 	}
+}
+
+// closeFiles takes every permission off the files of dir called names.
+func closeFiles(t *testing.T, dir string, names ...string) {
+	t.Helper()
+
+	for _, name := range names {
+		if err := os.Chmod(filepath.Join(dir, name), 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestBoxedSaveReadsReflogsTheTaskClosed(t *testing.T) {
+	t.Run("of the stashes", func(t *testing.T) {
+		f := newBoxedIn(t, newRepos(t))
+		for _, stashed := range []string{"older", "newer"} {
+			writeFile(t, filepath.Join(f.dir, "first.txt"), stashed)
+			git(t, f.dir, "stash", "push", "--quiet", "-m", stashed)
+		}
+		want := git(t, f.dir, "stash", "list", "--format=%H %gs")
+		closeFiles(t, f.dir, ".git/logs/refs/stash")
+
+		f.resumeBoxed()
+
+		if diff := cmp.Diff(want, git(t, f.dir, "stash", "list", "--format=%H %gs")); diff != "" {
+			t.Errorf("stashes (-want +got):\n%s", diff)
+		}
+	})
+	t.Run("of HEAD and its branch", func(t *testing.T) {
+		f := newBoxedIn(t, newRepos(t))
+		git(t, f.dir, "checkout", "--quiet", "-b", "feature")
+		git(t, f.dir, "commit", "--quiet", "--allow-empty", "-m", "amended away")
+		amended := git(t, f.dir, "rev-parse", "HEAD")
+		git(t, f.dir, "commit", "--quiet", "--amend", "--allow-empty", "-m", "kept")
+		closeFiles(t, f.dir, ".git/logs/HEAD", ".git/logs/refs/heads/feature")
+
+		f.shelve()
+
+		git(t, f.repos.clone, "merge-base", "--is-ancestor", amended, "refs/heads/"+boxedBranch)
+	})
+}
+
+func TestBoxedSaveFailsOnAReflogItCannotReadAndLeavesTheWorksModes(t *testing.T) {
+	f := newBoxedIn(t, newRepos(t))
+	writeFile(t, filepath.Join(f.dir, "first.txt"), "stashed")
+	git(t, f.dir, "stash", "push", "--quiet")
+	writeFile(t, filepath.Join(f.dir, ".git", "info", "exclude"), "hidden\n")
+	log, hidden := filepath.Join(f.dir, ".git", "logs", "refs", "stash"), filepath.Join(f.dir, "hidden")
+	if err := os.Rename(log, hidden); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../../hidden", log); err != nil {
+		t.Fatal(err)
+	}
+	closeFiles(t, f.dir, "hidden")
+	wantClosed := func(path string) {
+		t.Helper()
+		info, err := os.Lstat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0 {
+			t.Errorf("%s has mode %v, want it left with none", path, info.Mode().Perm())
+		}
+	}
+
+	err := f.workspaces.Release(t.Context(), "task-1")
+
+	if err == nil || !strings.Contains(err.Error(), "the reflog .git/logs/refs/stash cannot be read") {
+		t.Fatalf("Release() = %v, want it to name the reflog", err)
+	}
+	wantClosed(hidden)
+
+	if err := errors.Join(os.Remove(log), os.Chmod(hidden, 0o600), os.Rename(hidden, log)); err != nil {
+		t.Fatal(err)
+	}
+	shut := filepath.Join(f.dir, "shut.txt")
+	writeFile(t, shut, "work")
+	closeFiles(t, f.dir, "shut.txt")
+	if err := f.workspaces.Release(t.Context(), "task-1"); err == nil {
+		t.Fatal("Release() succeeded with a file of the work that cannot be read")
+	}
+	wantClosed(shut)
 }
 
 // gitFails runs a git command that is meant to stop part way, as on a conflict.
