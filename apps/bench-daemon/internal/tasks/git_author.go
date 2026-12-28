@@ -19,12 +19,13 @@ type GitAuthor struct {
 	Email string `json:"email,omitempty"`
 }
 
-// Author answers who a run of the task outside a container would commit as: the
+// Author answers who the commits of the task's run in a container are by: the
 // user.name and user.email git has in the owner's clone, or under Root for a
 // task with no repository, and for one that is not set what git makes of the
-// bench's account and machine. git is never run in the task's own folder. A
-// value git has none for, as when user.useConfigOnly forbids making one up, is
-// left empty.
+// bench's settings, account and machine. git is never run in the task's own
+// folder. A value git has none for, as when user.useConfigOnly forbids making
+// one up, is left empty. The other is still answered, though git here would
+// refuse a commit without both.
 func (g *GitWorkspaces) Author(ctx context.Context, taskID string) GitAuthor {
 	dir := g.Root
 	if entry, held, err := g.entry(taskID); err == nil && held && entry.Clone != "" {

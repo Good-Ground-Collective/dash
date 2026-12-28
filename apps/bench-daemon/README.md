@@ -1408,8 +1408,9 @@ your clone, or in the daemon's task folder for a task with no repository, and
 for one that isn't set, by what git there makes of your settings, account and
 machine. So where `author.name` or `author.email` also names someone, a commit on
 the host is by them and one in a container is still by `user.name` and
-`user.email`. When git there would refuse to make one up, as with
-`user.useConfigOnly`, a commit in the container is refused too. The runner sets
+`user.email`. When git there refuses to make up one that isn't set, as with
+`user.useConfigOnly`, only the other is given, and a commit in the container is
+refused for want of it. The runner sets
 them in the container's global git config only where the image has none, so a
 repository's or an agent's own author still wins. No git config file of yours is
 mounted.
