@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, grace, deskBench } = taskIds;
 
@@ -33,9 +34,15 @@ export class DepartedLenderCases {
       const { agentId, adas } = await DepartedLenderCases.adaLeft(world());
       const { selection } = world().claudeTokens;
       const now = TaskFixtures.after(5);
-      const asked = { agentProfileId: agentId, starterUserId: ada, now };
+      const asked = {
+        workspaceId: foundingWorkspaceId,
+        agentProfileId: agentId,
+        starterUserId: ada,
+        now,
+      };
       const counted = (starterUserId: string) =>
         selection.agentsWithUsableToken({
+          workspaceId: foundingWorkspaceId,
           agentProfileIds: [agentId],
           starterUserId,
           now,

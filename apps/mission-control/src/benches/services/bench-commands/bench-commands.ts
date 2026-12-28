@@ -61,6 +61,7 @@ export class CallerCheckedBenchCommands implements BenchCommands {
   }): Promise<BenchCommandMessage[]> {
     BenchCallers.checkIsBench(props);
     const unfinished = await this.commands.claimUnfinished({
+      workspaceId: props.caller.workspaceId,
       principalId: props.caller.principalId,
     });
     return unfinished.map((command) => ({
@@ -84,6 +85,7 @@ export class CallerCheckedBenchCommands implements BenchCommands {
     const { payload } = props.message;
 
     const record = await this.commands.complete({
+      workspaceId: props.caller.workspaceId,
       principalId: props.caller.principalId,
       commandId: payload.commandId,
       harnessId: payload.harnessId,
@@ -131,6 +133,7 @@ export class CallerCheckedBenchCommands implements BenchCommands {
     ];
 
     const state = await this.states.update({
+      workspaceId: props.caller.workspaceId,
       principalId: props.caller.principalId,
       reportedAt: new Date(),
       change: { harnesses: { harnesses } },

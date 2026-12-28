@@ -86,6 +86,15 @@ const systemDatabaseSyntax = [
  *   its owner is in.
  * - `task-image-repository.ts`: an image object is shared by every workspace's rows that name it,
  *   so removing a task's images has to see them all.
+ * - `claude-token-repository.ts`: a Claude token belongs to a person, not to any one workspace.
+ * - `bench-metric-sample-repository.ts`: retention prunes the samples of every bench.
+ * - `bench-metric-rollup-repository.ts`: the rollup job and retention run across every bench.
+ * - `due-mention-query.ts`: the classification schedule finds mentions to judge in every
+ *   workspace.
+ * - `mention-sync-repository.ts`: the read schedule picks connections across workspaces, and a
+ *   read finds its connection's workspace from its id.
+ * - `mention-spend-repository.ts`: the classifier's budget is the deployment's.
+ * - `webhook-payload-repository.ts`: a delivery is stored before any workspace is known.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -131,6 +140,13 @@ export const systemDatabaseCallers = [
   'src/tasks/repositories/departed-starter-tasks/departed-starter-task-repository.ts',
   'src/tasks/repositories/revoked-runs/revoked-run-repository.ts',
   'src/tasks/repositories/task-images/task-image-repository.ts',
+  'src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts',
+  'src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts',
+  'src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts',
+  'src/mentions/repositories/mention-verdicts/due-mention-query.ts',
+  'src/mentions/repositories/mention-sync/mention-sync-repository.ts',
+  'src/mentions/repositories/mention-spend/mention-spend-repository.ts',
+  'src/mentions/repositories/webhook-payloads/webhook-payload-repository.ts',
 ];
 
 /**

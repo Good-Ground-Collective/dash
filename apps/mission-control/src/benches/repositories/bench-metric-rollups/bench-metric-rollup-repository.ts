@@ -42,7 +42,7 @@ export class DrizzleBenchMetricRollupRepository implements BenchMetricRollupRepo
     before: Date;
     rolledUpAt: Date;
   }): Promise<number> {
-    const result = await this.database.orm.execute(sql`
+    const result = await this.database.system.execute(sql`
       with marked as (
         update ${benchMetricSampleTable}
         set rolled_up_at = ${props.rolledUpAt}
@@ -101,30 +101,32 @@ export class DrizzleBenchMetricRollupRepository implements BenchMetricRollupRepo
     from: Date;
     before: Date;
   }): Promise<BenchMetricRollup[]> {
-    const rows = await this.database.orm
-      .select({ rollup: benchMetricRollupTable })
-      .from(benchMetricRollupTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(
-          serviceProfileTable.principalId,
-          benchMetricRollupTable.serviceProfileId,
-        ),
-      )
-      .where(
-        and(
-          eq(serviceProfileTable.workspaceId, props.workspaceId),
-          eq(serviceProfileTable.benchId, props.benchId),
-          gte(benchMetricRollupTable.bucketStart, props.from),
-          lt(benchMetricRollupTable.bucketStart, props.before),
-        ),
-      )
-      .orderBy(asc(benchMetricRollupTable.bucketStart));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ rollup: benchMetricRollupTable })
+        .from(benchMetricRollupTable)
+        .innerJoin(
+          serviceProfileTable,
+          eq(
+            serviceProfileTable.principalId,
+            benchMetricRollupTable.serviceProfileId,
+          ),
+        )
+        .where(
+          and(
+            eq(serviceProfileTable.workspaceId, props.workspaceId),
+            eq(serviceProfileTable.benchId, props.benchId),
+            gte(benchMetricRollupTable.bucketStart, props.from),
+            lt(benchMetricRollupTable.bucketStart, props.before),
+          ),
+        )
+        .orderBy(asc(benchMetricRollupTable.bucketStart)),
+    );
     return rows.map((row) => BenchMetricRollupRows.rollup(row.rollup));
   }
 
   async deleteStartingBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(benchMetricRollupTable)
       .where(lt(benchMetricRollupTable.bucketStart, props.cutoff))
       .returning({ bucketStart: benchMetricRollupTable.bucketStart });

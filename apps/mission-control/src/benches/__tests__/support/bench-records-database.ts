@@ -29,6 +29,19 @@ export const benchIds = {
   neighbourStudioMac: '00000000-0000-4000-8000-0000000000b3',
 } as const;
 
+/** The bench account with the workspace it belongs to, as the repositories take it. */
+export class BenchKeys {
+  static of(principalId: string) {
+    return {
+      workspaceId:
+        principalId === benchIds.neighbourStudioMac
+          ? otherWorkspaceId
+          : foundingWorkspaceId,
+      principalId,
+    };
+  }
+}
+
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side never
  * reset each other's rows. After each reset it holds the owner and two benches, `studio-mac` and

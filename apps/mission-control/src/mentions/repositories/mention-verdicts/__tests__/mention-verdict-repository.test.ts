@@ -52,13 +52,10 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMentionVerdictRepository keeping verdicts',
   () => {
     it('stores a verdict with its probabilities, urgency, model and time, and gives it back', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const { mention, settle, verdictOf } = VerdictsDatabase.required(opened);
       const held = await mention();
 
-      const verdict = await verdicts.settle({
-        mentionId: held.id,
-        verdict: classified,
-      });
+      const verdict = await settle(held);
 
       expect(verdict).toEqual({
         mentionId: held.id,
@@ -74,22 +71,20 @@ describe.skipIf(databaseUrl === null)(
         override: null,
         overriddenAt: null,
       });
-      expect(await verdicts.find({ mentionId: held.id })).toEqual(verdict);
+      expect(await verdictOf(held)).toEqual(verdict);
     });
 
     it('stores a verdict without urgency probabilities as none', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const { mention, settle, verdictOf } = VerdictsDatabase.required(opened);
       const held = await mention();
 
-      const verdict = await verdicts.settle({
-        mentionId: held.id,
-        verdict: { ...classified, urgencyProbabilities: null },
+      const verdict = await settle(held, {
+        ...classified,
+        urgencyProbabilities: null,
       });
 
       expect(verdict.urgencyProbabilities).toBeNull();
-      expect(
-        (await verdicts.find({ mentionId: held.id }))?.urgencyProbabilities,
-      ).toBeNull();
+      expect((await verdictOf(held))?.urgencyProbabilities).toBeNull();
     });
   },
 );
@@ -98,9 +93,9 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMentionVerdictRepository keeping the override',
   () => {
     it('keeps the person’s override when the mention is judged again', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const { verdicts, mention, settle } = VerdictsDatabase.required(opened);
       const held = await mention();
-      await verdicts.settle({ mentionId: held.id, verdict: classified });
+      await settle(held);
       await verdicts.override({
         ...ada,
         mentionId: held.id,
@@ -108,9 +103,9 @@ describe.skipIf(databaseUrl === null)(
         at: decidedAt,
       });
 
-      const again = await verdicts.settle({
-        mentionId: held.id,
-        verdict: { ...classified, actionableProbability: 0.1 },
+      const again = await settle(held, {
+        ...classified,
+        actionableProbability: 0.1,
       });
 
       expect(again).toMatchObject({
@@ -121,9 +116,10 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('goes with its mention', async () => {
-      const { verdicts, store, mention } = VerdictsDatabase.required(opened);
+      const { store, mention, settle, verdictOf } =
+        VerdictsDatabase.required(opened);
       const held = await mention();
-      await verdicts.settle({ mentionId: held.id, verdict: classified });
+      await settle(held);
 
       await store.mentions.forget({
         ...ada,
@@ -131,7 +127,7 @@ describe.skipIf(databaseUrl === null)(
         externalIds: [held.externalId],
       });
 
-      expect(await verdicts.find({ mentionId: held.id })).toBeNull();
+      expect(await verdictOf(held)).toBeNull();
     });
   },
 );
@@ -140,27 +136,18 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMentionVerdictRepository counting attempts',
   () => {
     it('counts failed calls as attempts, and a judgment clears them', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const { mention, settle } = VerdictsDatabase.required(opened);
       const later = new Date(decidedAt.getTime() + 10 * 60_000);
       const held = await mention();
 
-      await verdicts.settle({ mentionId: held.id, verdict: failed });
-      const second = await verdicts.settle({
-        mentionId: held.id,
-        verdict: { ...failed, decidedAt: later },
+      await settle(held, failed);
+      const second = await settle(held, { ...failed, decidedAt: later });
+      const budgetReached = await settle(held, {
+        outcome: 'unclassified',
+        fallbackReason: 'budget_reached',
+        decidedAt: later,
       });
-      const budgetReached = await verdicts.settle({
-        mentionId: held.id,
-        verdict: {
-          outcome: 'unclassified',
-          fallbackReason: 'budget_reached',
-          decidedAt: later,
-        },
-      });
-      const judged = await verdicts.settle({
-        mentionId: held.id,
-        verdict: classified,
-      });
+      const judged = await settle(held);
 
       expect(second).toMatchObject({ attempts: 2, fallbackReason: 'failed' });
       expect(budgetReached.attempts).toBe(2);
@@ -173,7 +160,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMentionVerdictRepository settling the same judgment twice',
   () => {
     it('counts one attempt and meters one call, as a replayed durable step settles it twice', async () => {
-      const { verdicts, spend, store, mention } =
+      const { verdicts, spend, store, mention, verdictOf } =
         VerdictsDatabase.required(opened);
       const held = await mention();
       const classification = new DecidingMentionClassification({
@@ -187,6 +174,7 @@ describe.skipIf(databaseUrl === null)(
       });
       const settle = async () =>
         classification.settle({
+          workspaceId: foundingWorkspaceId,
           mentionId: held.id,
           now: decidedAt,
           judged: {
@@ -206,7 +194,7 @@ describe.skipIf(databaseUrl === null)(
       await settle();
       await settle();
 
-      expect(await verdicts.find({ mentionId: held.id })).toMatchObject({
+      expect(await verdictOf(held)).toMatchObject({
         fallbackReason: 'failed',
         attempts: 1,
       });
@@ -225,9 +213,9 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMentionVerdictRepository overriding',
   () => {
     it('records the override on the person’s own judged mention and clears it with null', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const { verdicts, mention, settle } = VerdictsDatabase.required(opened);
       const held = await mention();
-      await verdicts.settle({ mentionId: held.id, verdict: classified });
+      await settle(held);
 
       const hidden = await verdicts.override({
         ...ada,
@@ -254,7 +242,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('answers null for another person’s mention and for one with no verdict', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const { verdicts, mention, settle } = VerdictsDatabase.required(opened);
       const held = await mention();
       const decide = async (userId: string) =>
         verdicts.override({
@@ -267,7 +255,7 @@ describe.skipIf(databaseUrl === null)(
 
       expect(await decide(mentionPeople.ada)).toBeNull();
 
-      await verdicts.settle({ mentionId: held.id, verdict: classified });
+      await settle(held);
       expect(await decide(mentionPeople.grace)).toBeNull();
     });
   },
@@ -277,14 +265,14 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleMentionVerdictRepository listing',
   () => {
     it('lists the person’s judged mentions newest first, and no one else’s', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const { verdicts, mention, settle } = VerdictsDatabase.required(opened);
       const older = await mention();
       const newer = await mention({
         externalId: 'example.atlassian.net/comment/2',
         createdAt: '2026-12-01T12:00:00.000Z',
       });
-      await verdicts.settle({ mentionId: older.id, verdict: classified });
-      await verdicts.settle({ mentionId: newer.id, verdict: failed });
+      await settle(older);
+      await settle(newer, failed);
 
       const listed = await verdicts.recent({
         ...ada,

@@ -140,6 +140,7 @@ export class AgentRunCredentialIssuerWorld {
     });
     if (props.identity ?? true) {
       await this.appKeys.hold({
+        workspaceId: foundingWorkspaceId,
         agentProfileId: id,
         appId: '1234',
         slug: 'acme-agent',

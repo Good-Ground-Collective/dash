@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { AgentGithubAppConnection } from '#src/agent-profiles/contracts/agent-github-app.ts';
+import type { AgentGithubAppKey } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
 import type {
   GithubAppCheck,
   GithubAppMinting,
@@ -23,15 +24,17 @@ const verifiedAgentGithubAppsPropsSchema = z.object({
 export interface AgentGithubApps {
   /** Stores the App once GitHub vouches for it. Throws `GithubAppRejectedError` for an unfit App and `GithubUnreachableError` when GitHub could not be asked. Nothing is stored when it throws. */
   connect(props: {
+    workspaceId: string;
     agentProfileId: string;
     app: AgentGithubAppConnection;
   }): Promise<void>;
   /** False when the profile had no App. `withdraw` is as for `AgentGithubAppRepository.remove`. */
   disconnect(
-    props: { agentProfileId: string },
+    props: AgentGithubAppKey,
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean>;
   listFor(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<Map<string, HeldAgentGithubApp>>;
 }
@@ -47,6 +50,7 @@ export class VerifiedAgentGithubApps implements AgentGithubApps {
   }
 
   async connect(props: {
+    workspaceId: string;
     agentProfileId: string;
     app: AgentGithubAppConnection;
   }): Promise<void> {
@@ -56,6 +60,7 @@ export class VerifiedAgentGithubApps implements AgentGithubApps {
       throw new GithubAppRejectedError(check);
     }
     await vault.hold({
+      workspaceId: props.workspaceId,
       agentProfileId: props.agentProfileId,
       ...props.app,
       botLogin: check.botLogin,
@@ -63,13 +68,14 @@ export class VerifiedAgentGithubApps implements AgentGithubApps {
   }
 
   async disconnect(
-    props: { agentProfileId: string },
+    props: AgentGithubAppKey,
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean> {
     return this.requireVault().discard(props, withdraw);
   }
 
   async listFor(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<Map<string, HeldAgentGithubApp>> {
     return this.vault === null ? new Map() : this.vault.describeEach(props);

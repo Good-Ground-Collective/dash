@@ -24,25 +24,30 @@ export type NewAgentGithubApp = Pick<
   | 'checkedAt'
 >;
 
+/** Names the App of one of a workspace's agent profiles. */
+export interface AgentGithubAppKey {
+  workspaceId: string;
+  agentProfileId: string;
+}
+
 export interface AgentGithubAppRepository {
   /** Replaces the profile's App, which starts unbroken. */
-  save(app: NewAgentGithubApp): Promise<void>;
-  find(props: { agentProfileId: string }): Promise<AgentGithubApp | null>;
+  save(app: NewAgentGithubApp & { workspaceId: string }): Promise<void>;
+  find(props: AgentGithubAppKey): Promise<AgentGithubApp | null>;
   listFor(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<AgentGithubApp[]>;
   /**
    * Does nothing when the App was saved again since `updatedAt`, so a failure of an old key never marks its replacement.
    * Marking a broken App again keeps when it first broke and takes the latest reason.
    */
-  markBroken(props: {
-    agentProfileId: string;
-    updatedAt: Date;
-    reason: string;
-  }): Promise<void>;
+  markBroken(
+    props: AgentGithubAppKey & { updatedAt: Date; reason: string },
+  ): Promise<void>;
   /** False when the profile had no App. `withdraw` runs after removing one, in the same transaction. */
   remove(
-    props: { agentProfileId: string },
+    props: AgentGithubAppKey,
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean>;
 }
@@ -57,75 +62,82 @@ export class DrizzleAgentGithubAppRepository implements AgentGithubAppRepository
       drizzleAgentGithubAppRepositoryPropsSchema.parse(props).database;
   }
 
-  async save(app: NewAgentGithubApp): Promise<void> {
+  async save({
+    workspaceId,
+    ...app
+  }: NewAgentGithubApp & { workspaceId: string }): Promise<void> {
     const saved = {
       ...app,
       brokenAt: null,
       brokenReason: null,
       updatedAt: new Date(),
     };
-    await this.database.orm
-      .insert(agentGithubAppTable)
-      .values(saved)
-      .onConflictDoUpdate({
+    await this.database.inWorkspace(workspaceId, (tx) =>
+      tx.insert(agentGithubAppTable).values(saved).onConflictDoUpdate({
         target: agentGithubAppTable.agentProfileId,
         set: saved,
-      });
+      }),
+    );
   }
 
-  async find(props: {
-    agentProfileId: string;
-  }): Promise<AgentGithubApp | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(agentGithubAppTable)
-      .where(eq(agentGithubAppTable.agentProfileId, props.agentProfileId));
+  async find(props: AgentGithubAppKey): Promise<AgentGithubApp | null> {
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentGithubAppTable)
+        .where(eq(agentGithubAppTable.agentProfileId, props.agentProfileId)),
+    );
     return row ?? null;
   }
 
   async listFor(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<AgentGithubApp[]> {
-    return this.database.orm
-      .select()
-      .from(agentGithubAppTable)
-      .where(
-        inArray(agentGithubAppTable.agentProfileId, [...props.agentProfileIds]),
-      );
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentGithubAppTable)
+        .where(
+          inArray(agentGithubAppTable.agentProfileId, [
+            ...props.agentProfileIds,
+          ]),
+        ),
+    );
   }
 
-  async markBroken(props: {
-    agentProfileId: string;
-    updatedAt: Date;
-    reason: string;
-  }): Promise<void> {
-    await this.database.orm
-      .update(agentGithubAppTable)
-      .set({
-        brokenAt: sql`coalesce(${agentGithubAppTable.brokenAt}, now())`,
-        brokenReason: props.reason,
-      })
-      .where(
-        and(
-          eq(agentGithubAppTable.agentProfileId, props.agentProfileId),
-          eq(agentGithubAppTable.updatedAt, props.updatedAt),
+  async markBroken(
+    props: AgentGithubAppKey & { updatedAt: Date; reason: string },
+  ): Promise<void> {
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(agentGithubAppTable)
+        .set({
+          brokenAt: sql`coalesce(${agentGithubAppTable.brokenAt}, now())`,
+          brokenReason: props.reason,
+        })
+        .where(
+          and(
+            eq(agentGithubAppTable.agentProfileId, props.agentProfileId),
+            eq(agentGithubAppTable.updatedAt, props.updatedAt),
+          ),
         ),
-      );
+    );
   }
 
   async remove(
-    props: { agentProfileId: string },
+    props: AgentGithubAppKey,
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean> {
-    return this.database.orm.transaction(async (transaction) => {
-      const removed = await transaction
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const removed = await tx
         .delete(agentGithubAppTable)
         .where(eq(agentGithubAppTable.agentProfileId, props.agentProfileId))
         .returning({ agentProfileId: agentGithubAppTable.agentProfileId });
       if (removed.length === 0) {
         return false;
       }
-      await withdraw?.(transaction);
+      await withdraw?.(tx);
       return true;
     });
   }

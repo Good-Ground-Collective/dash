@@ -5,6 +5,7 @@ import type { MentionVerdict } from '#src/mentions/contracts/mention-verdict.ts'
 import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
 import { mentionClassificationLimits } from '#src/mentions/definitions/mention-classification-limits/mention-classification-limits.ts';
 import { MentionVerdictRule } from '#src/mentions/definitions/mention-verdict-rule/mention-verdict-rule.ts';
+import type { PendingMention } from '#src/mentions/repositories/mention-verdicts/due-mention-query.ts';
 import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
 import type { MentionSpendRepository } from '#src/mentions/repositories/mention-spend/mention-spend-repository.ts';
 import type {
@@ -42,16 +43,14 @@ const decidingMentionClassificationPropsSchema = z.object({
 });
 
 export interface MentionClassification {
-  /** The ids of mentions still to judge, at most one batch. */
-  pending(props: { now: Date }): Promise<string[]>;
+  /** The mentions still to judge, in every workspace, at most one batch. */
+  pending(props: { now: Date }): Promise<PendingMention[]>;
   /** Judges the mention as it reads now: with the Decisions API while there is a key and budget left, else without a call. `null` when the mention is gone. Nothing is stored, so a durable step can keep the answer. A model call that fails is an answer, not an error. */
-  judge(props: { mentionId: string; now: Date }): Promise<JudgedText | null>;
+  judge(props: PendingMention & { now: Date }): Promise<JudgedText | null>;
   /** Meters the call, stores the verdict and brings Needs you in line with it: a mention that asks something of the person is raised, one that does not is taken away, and one that could not be judged is raised so nothing is silently lost. For someone who is no longer in the mention's workspace, the call is metered and the verdict stored, but the mention stays to be judged, so Needs you catches up if they rejoin. */
-  settle(props: {
-    mentionId: string;
-    judged: JudgedText;
-    now: Date;
-  }): Promise<void>;
+  settle(
+    props: PendingMention & { judged: JudgedText; now: Date },
+  ): Promise<void>;
   /** Raises or takes away the mention's Needs you item as its verdict says, which is also how the person's override takes effect. Does nothing for someone who is no longer in the mention's workspace; the mention stays. */
   reconcile(props: {
     mention: StoredMention;
@@ -86,7 +85,7 @@ export class DecidingMentionClassification implements MentionClassification {
     });
   }
 
-  async pending(props: { now: Date }): Promise<string[]> {
+  async pending(props: { now: Date }): Promise<PendingMention[]> {
     return this.verdicts.pending({
       limit: mentionClassificationLimits.pendingBatchSize,
       maxFailedAttempts: mentionClassificationLimits.maxFailedAttempts,
@@ -95,19 +94,19 @@ export class DecidingMentionClassification implements MentionClassification {
     });
   }
 
-  async judge(props: {
-    mentionId: string;
-    now: Date;
-  }): Promise<JudgedText | null> {
+  async judge(
+    props: PendingMention & { now: Date },
+  ): Promise<JudgedText | null> {
     return this.judging.judge(props);
   }
 
-  async settle(props: {
-    mentionId: string;
-    judged: JudgedText;
-    now: Date;
-  }): Promise<void> {
-    const mention = await this.mentions.find({ id: props.mentionId });
+  async settle(
+    props: PendingMention & { judged: JudgedText; now: Date },
+  ): Promise<void> {
+    const mention = await this.mentions.find({
+      workspaceId: props.workspaceId,
+      id: props.mentionId,
+    });
     if (mention === null) {
       return;
     }
@@ -115,6 +114,7 @@ export class DecidingMentionClassification implements MentionClassification {
     await this.meter({ mention, judgment, now: props.now });
 
     const verdict = await this.verdicts.settle({
+      workspaceId: mention.workspaceId,
       mentionId: mention.id,
       verdict: DecidingMentionClassification.verdictOf({
         judgment,
@@ -126,6 +126,7 @@ export class DecidingMentionClassification implements MentionClassification {
       (await this.isStillMember(mention))
     ) {
       await this.mentions.markClassified({
+        workspaceId: mention.workspaceId,
         id: mention.id,
         text: props.judged.text,
         at: props.now,

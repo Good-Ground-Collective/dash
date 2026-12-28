@@ -76,7 +76,10 @@ export class AgentProfileBenchCases {
       });
 
       expect(
-        await assignments.listFor({ agentProfileIds: [agentProfileId] }),
+        await assignments.listFor({
+          workspaceId,
+          agentProfileIds: [agentProfileId],
+        }),
       ).toEqual(
         new Map([
           [
@@ -104,6 +107,7 @@ export class AgentProfileBenchCases {
       });
 
       const listed = await assignments.listFor({
+        workspaceId,
         agentProfileIds: [agentProfileId],
       });
       expect(listed.get(agentProfileId)).toMatchObject([{ benchId: graces }]);
@@ -138,6 +142,7 @@ export class AgentProfileBenchCases {
       ).rejects.toThrow(AgentProfileNotFoundError);
 
       const listed = await assignments.listFor({
+        workspaceId,
         agentProfileIds: [agentProfileId],
       });
       expect(listed.get(agentProfileId)).toMatchObject([{ benchId: forge }]);
@@ -171,6 +176,7 @@ export class AgentProfileBenchCases {
       ).rejects.toThrow(BenchNotFoundError);
 
       const listed = await assignments.listFor({
+        workspaceId,
         agentProfileIds: [agentProfileId],
       });
       expect(listed.get(agentProfileId)).toEqual([
@@ -196,6 +202,7 @@ export class AgentProfileBenchCases {
       await principals.remove({ id: forge });
 
       const listed = await assignments.listFor({
+        workspaceId,
         agentProfileIds: [agentProfileId],
       });
       expect(listed.get(agentProfileId)).toEqual([
@@ -230,6 +237,7 @@ export class AgentProfileBenchCases {
       });
 
       const listed = await assignments.listFor({
+        workspaceId,
         agentProfileIds: [agentProfileId],
       });
       expect(listed.get(agentProfileId)).toEqual([

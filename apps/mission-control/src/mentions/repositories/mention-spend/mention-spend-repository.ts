@@ -35,7 +35,7 @@ export class DrizzleMentionSpendRepository implements MentionSpendRepository {
   }
 
   async record(spend: NewMentionSpend): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(mentionSpendTable)
       .values({
         userId: spend.userId,
@@ -53,7 +53,7 @@ export class DrizzleMentionSpendRepository implements MentionSpendRepository {
   }
 
   async spentSince(props: { since: Date }): Promise<number> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         total: sql<string>`coalesce(sum(${mentionSpendTable.costMicroUsd}), 0)`,
       })

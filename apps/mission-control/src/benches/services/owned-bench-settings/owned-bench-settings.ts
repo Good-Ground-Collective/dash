@@ -67,6 +67,7 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
   async list(props: { workspaceId: string }): Promise<BenchSettings[]> {
     const benches = await this.benchesIn(props);
     const records = await this.repository.findAll({
+      workspaceId: props.workspaceId,
       principalIds: benches.map((bench) => bench.id),
     });
     return benches.map((bench) =>
@@ -83,6 +84,7 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
   }): Promise<BenchSettings> {
     const bench = await this.benchIn(props);
     const [record] = await this.repository.findAll({
+      workspaceId: props.workspaceId,
       principalIds: [bench.id],
     });
     return RepositoryOwnedBenchSettings.settings({ bench, record });
@@ -95,6 +97,7 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
   }): Promise<BenchSettings> {
     const bench = await this.benchIn(props);
     await this.repository.saveOverrides({
+      workspaceId: props.workspaceId,
       principalId: bench.id,
       overrides: props.overrides,
     });
@@ -113,6 +116,7 @@ export class RepositoryOwnedBenchSettings implements OwnedBenchSettings {
     }
 
     const change = await this.personalBenches.change({
+      workspaceId: props.workspaceId,
       principalId: bench.id,
       personal: props.personal,
     });

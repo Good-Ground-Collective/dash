@@ -20,6 +20,7 @@ export interface PersonalBenchRepository {
    * Personal again, always saves.
    */
   change(props: {
+    workspaceId: string;
     principalId: string;
     personal: boolean;
   }): Promise<PersonalBenchChange>;
@@ -41,12 +42,13 @@ export class DrizzlePersonalBenchRepository implements PersonalBenchRepository {
   }
 
   async change(props: {
+    workspaceId: string;
     principalId: string;
     personal: boolean;
   }): Promise<PersonalBenchChange> {
     const { principalId, personal } = props;
-    return this.database.orm.transaction(async (transaction) => {
-      const [bench] = await transaction
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const [bench] = await tx
         .select({
           pairerUserId: serviceProfileTable.ownerUserId,
           personal: serviceProfileTable.personal,
@@ -60,7 +62,7 @@ export class DrizzlePersonalBenchRepository implements PersonalBenchRepository {
       if (
         personal &&
         !bench.personal &&
-        (await this.othersWorkUnfinished(transaction, {
+        (await this.othersWorkUnfinished(tx, {
           principalId,
           pairerUserId: bench.pairerUserId,
         }))
@@ -68,7 +70,7 @@ export class DrizzlePersonalBenchRepository implements PersonalBenchRepository {
         return 'others_work_unfinished';
       }
 
-      await transaction
+      await tx
         .update(serviceProfileTable)
         .set({ personal })
         .where(eq(serviceProfileTable.principalId, principalId));

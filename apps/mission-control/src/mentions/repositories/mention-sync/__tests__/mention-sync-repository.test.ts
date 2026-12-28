@@ -52,6 +52,7 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
   it('lists each guest connection with what the provider calls its owner, never tried first', async () => {
     const { targets } = MentionsDatabase.required(store);
     await targets.recordSuccess({
+      workspaceId: foundingWorkspaceId,
       connectionId: mentionConnections.githubGuest,
       attemptedAt: earlier,
       syncedThrough: earlier,
@@ -110,6 +111,7 @@ describe.skipIf(databaseUrl === null)(
     it('keeps when a read last finished through a failure, which only notes when it was tried', async () => {
       const { targets } = MentionsDatabase.required(store);
       await targets.recordSuccess({
+        workspaceId: foundingWorkspaceId,
         connectionId: mentionConnections.jiraSite,
         attemptedAt: earlier,
         syncedThrough: earlier,
@@ -118,6 +120,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       await targets.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: mentionConnections.jiraSite,
         attemptedAt: later,
         error: 'Jira answered 500.',
@@ -141,6 +144,7 @@ describe.skipIf(databaseUrl === null)(
       const { targets } = MentionsDatabase.required(store);
 
       await targets.recordSuccess({
+        workspaceId: foundingWorkspaceId,
         connectionId: mentionConnections.jiraSite,
         attemptedAt: later,
         syncedThrough: earlier,
@@ -148,6 +152,7 @@ describe.skipIf(databaseUrl === null)(
         windowStartedAt: null,
       });
       await targets.recordSuccess({
+        workspaceId: foundingWorkspaceId,
         connectionId: mentionConnections.jiraSite,
         attemptedAt: later,
         syncedThrough: null,
@@ -172,6 +177,7 @@ describe.skipIf(databaseUrl === null)(
     it('keeps where a cut-short read began until a read completes', async () => {
       const { targets } = MentionsDatabase.required(store);
       const props = {
+        workspaceId: foundingWorkspaceId,
         connectionId: mentionConnections.jiraSite,
         attemptedAt: later,
         syncedThrough: earlier,
@@ -213,6 +219,7 @@ describe.skipIf(databaseUrl === null)(
     it('moves a connection that was passed over behind those not yet tried', async () => {
       const { targets } = MentionsDatabase.required(store);
       await targets.recordSkip({
+        workspaceId: foundingWorkspaceId,
         connectionId: mentionConnections.jiraSite,
         attemptedAt: later,
       });
@@ -267,6 +274,7 @@ describe.skipIf(databaseUrl === null)(
         accountId: 'acct-grace',
       });
       await database.targets.recordSkip({
+        workspaceId: foundingWorkspaceId,
         connectionId: mentionConnections.graceJiraSite,
         attemptedAt: later,
       });

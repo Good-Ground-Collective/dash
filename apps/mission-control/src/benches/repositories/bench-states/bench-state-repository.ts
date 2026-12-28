@@ -10,7 +10,10 @@ import type {
 import { NotABenchAccountError } from '#src/benches/errors.ts';
 import { BenchStateRows } from '#src/benches/repositories/bench-states/bench-state-rows.ts';
 import { benchStateTable } from '#src/benches/repositories/bench-states/bench-states-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleBenchStateRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -19,6 +22,7 @@ const drizzleBenchStateRepositoryPropsSchema = z.object({
 export interface BenchStateRepository {
   /** Keeps what the report changed, leaves the rest of the bench's state as it was, sets when the bench last reported, and answers the state. The first report of any kind creates the state. */
   update(props: {
+    workspaceId: string;
     principalId: string;
     reportedAt: Date;
     change: BenchStateChange;
@@ -41,6 +45,7 @@ export class DrizzleBenchStateRepository implements BenchStateRepository {
   }
 
   async update(props: {
+    workspaceId: string;
     principalId: string;
     reportedAt: Date;
     change: BenchStateChange;
@@ -49,50 +54,56 @@ export class DrizzleBenchStateRepository implements BenchStateRepository {
       ...props.change,
       lastReportedAt: props.reportedAt,
     };
-    await this.database.orm
-      .insert(benchStateTable)
-      .values({ serviceProfileId: props.principalId, ...values })
-      .onConflictDoUpdate({
-        target: benchStateTable.serviceProfileId,
-        set: values,
-      });
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      await tx
+        .insert(benchStateTable)
+        .values({ serviceProfileId: props.principalId, ...values })
+        .onConflictDoUpdate({
+          target: benchStateTable.serviceProfileId,
+          set: values,
+        });
 
-    const [row] = await this.select().where(
-      eq(serviceProfileTable.principalId, props.principalId),
-    );
-    if (row === undefined) {
-      throw new NotABenchAccountError();
-    }
-    return BenchStateRows.state(row);
+      const [row] = await this.select(tx).where(
+        eq(serviceProfileTable.principalId, props.principalId),
+      );
+      if (row === undefined) {
+        throw new NotABenchAccountError();
+      }
+      return BenchStateRows.state(row);
+    });
   }
 
   async find(props: {
     workspaceId: string;
     benchId: string;
   }): Promise<BenchState | null> {
-    const [row] = await this.select().where(
-      and(
-        eq(serviceProfileTable.workspaceId, props.workspaceId),
-        eq(serviceProfileTable.benchId, props.benchId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.select(tx).where(
+        and(
+          eq(serviceProfileTable.workspaceId, props.workspaceId),
+          eq(serviceProfileTable.benchId, props.benchId),
+        ),
       ),
     );
     return row === undefined ? null : BenchStateRows.state(row);
   }
 
   async list(props: { workspaceId: string }): Promise<BenchState[]> {
-    const rows = await this.select()
-      .where(
-        and(
-          eq(serviceProfileTable.workspaceId, props.workspaceId),
-          isNotNull(serviceProfileTable.benchId),
-        ),
-      )
-      .orderBy(asc(serviceProfileTable.benchId));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.select(tx)
+        .where(
+          and(
+            eq(serviceProfileTable.workspaceId, props.workspaceId),
+            isNotNull(serviceProfileTable.benchId),
+          ),
+        )
+        .orderBy(asc(serviceProfileTable.benchId)),
+    );
     return rows.map((row) => BenchStateRows.state(row));
   }
 
-  private select() {
-    return this.database.orm
+  private select(executor: DatabaseExecutor) {
+    return executor
       .select({
         benchId: serviceProfileTable.benchId,
         name: userTable.name,

@@ -75,7 +75,10 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
     const [installed, latest, commands] = await Promise.all([
       this.installedHarnesses(props),
       this.versions.latest(),
-      this.commands.latestPerHarness({ principalId: bench.id }),
+      this.commands.latestPerHarness({
+        workspaceId: props.workspaceId,
+        principalId: bench.id,
+      }),
     ]);
 
     return {
@@ -128,6 +131,7 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
 
     const requestedAt = this.now();
     return this.commands.request({
+      workspaceId: props.workspaceId,
       principalId: bench.id,
       harnessId: props.harnessId,
       requestedByUserId: props.requestedByUserId,

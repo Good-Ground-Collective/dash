@@ -9,7 +9,10 @@ import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profil
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleAgentProfileBenchRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -20,11 +23,10 @@ export interface AgentProfileBenchRepository {
   replace(replacement: BenchReplacement): Promise<void>;
   /** Each profile's benches, ordered by name, by profile id. A profile with none has no entry. */
   listFor(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<Map<string, AssignedBench[]>>;
 }
-
-type Transaction = Parameters<Parameters<Database['orm']['transaction']>[0]>[0];
 
 export class DrizzleAgentProfileBenchRepository implements AgentProfileBenchRepository {
   private readonly database: Database;
@@ -38,15 +40,15 @@ export class DrizzleAgentProfileBenchRepository implements AgentProfileBenchRepo
 
   async replace(replacement: BenchReplacement): Promise<void> {
     const { agentProfileId, benchIds, defaultBenchId } = replacement;
-    await this.database.orm.transaction(async (transaction) => {
-      await this.lockProfile(transaction, replacement);
-      await this.lockWorkspaceBenches(transaction, replacement);
+    await this.database.inWorkspace(replacement.workspaceId, async (tx) => {
+      await this.lockProfile(tx, replacement);
+      await this.lockWorkspaceBenches(tx, replacement);
 
-      await transaction
+      await tx
         .delete(agentProfileBenchTable)
         .where(eq(agentProfileBenchTable.agentProfileId, agentProfileId));
       if (benchIds.length > 0) {
-        await transaction.insert(agentProfileBenchTable).values(
+        await tx.insert(agentProfileBenchTable).values(
           benchIds.map((benchId) => ({
             agentProfileId,
             benchId,
@@ -58,30 +60,33 @@ export class DrizzleAgentProfileBenchRepository implements AgentProfileBenchRepo
   }
 
   async listFor(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
   }): Promise<Map<string, AssignedBench[]>> {
-    const rows = await this.database.orm
-      .select({
-        agentProfileId: agentProfileBenchTable.agentProfileId,
-        benchId: agentProfileBenchTable.benchId,
-        benchName: userTable.name,
-        isDefault: agentProfileBenchTable.isDefault,
-      })
-      .from(agentProfileBenchTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, agentProfileBenchTable.benchId),
-      )
-      .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
-      .where(
-        and(
-          inArray(agentProfileBenchTable.agentProfileId, [
-            ...props.agentProfileIds,
-          ]),
-          isNotNull(serviceProfileTable.benchId),
-        ),
-      )
-      .orderBy(asc(userTable.name), asc(agentProfileBenchTable.benchId));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          agentProfileId: agentProfileBenchTable.agentProfileId,
+          benchId: agentProfileBenchTable.benchId,
+          benchName: userTable.name,
+          isDefault: agentProfileBenchTable.isDefault,
+        })
+        .from(agentProfileBenchTable)
+        .innerJoin(
+          serviceProfileTable,
+          eq(serviceProfileTable.principalId, agentProfileBenchTable.benchId),
+        )
+        .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
+        .where(
+          and(
+            inArray(agentProfileBenchTable.agentProfileId, [
+              ...props.agentProfileIds,
+            ]),
+            isNotNull(serviceProfileTable.benchId),
+          ),
+        )
+        .orderBy(asc(userTable.name), asc(agentProfileBenchTable.benchId)),
+    );
 
     const benches = new Map<string, AssignedBench[]>();
     for (const { agentProfileId, ...bench } of rows) {

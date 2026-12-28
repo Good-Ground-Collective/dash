@@ -101,8 +101,16 @@ export class InMemoryMentions implements MentionRepository {
     );
   }
 
-  async find(props: { id: string }): Promise<StoredMention | null> {
-    return this.kept.find(({ id }) => id === props.id) ?? null;
+  async find(props: {
+    workspaceId: string;
+    id: string;
+  }): Promise<StoredMention | null> {
+    return (
+      this.kept.find(
+        ({ id, workspaceId }) =>
+          id === props.id && workspaceId === props.workspaceId,
+      ) ?? null
+    );
   }
 
   async heldBy(props: {

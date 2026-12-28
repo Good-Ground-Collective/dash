@@ -11,6 +11,7 @@ import type {
   MentionVerdictRepository,
   NewMentionVerdict,
 } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
+import type { PendingMention } from '#src/mentions/repositories/mention-verdicts/due-mention-query.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const inMemoryMentionVerdictsPropsSchema = z.object({
@@ -35,7 +36,7 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
     maxFailedAttempts: number;
     retryUnjudged: boolean;
     now: Date;
-  }): Promise<string[]> {
+  }): Promise<PendingMention[]> {
     const memberships = await Promise.all(
       this.mentions.kept.map((mention) => this.members.membership(mention)),
     );
@@ -56,7 +57,7 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
           b.mentionedAt.getTime() - a.mentionedAt.getTime(),
       )
       .slice(0, props.limit)
-      .map(({ id }) => id);
+      .map(({ id, workspaceId }) => ({ mentionId: id, workspaceId }));
   }
 
   async settle(props: {

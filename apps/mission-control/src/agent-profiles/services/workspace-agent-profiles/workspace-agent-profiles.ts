@@ -96,7 +96,10 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
     workspaceId: string;
     includeArchived: boolean;
   }): Promise<WorkspaceAgentProfile[]> {
-    return this.detailed(await this.profiles.list(props));
+    return this.detailed({
+      workspaceId: props.workspaceId,
+      profiles: await this.profiles.list(props),
+    });
   }
 
   async get(key: AgentProfileKey): Promise<WorkspaceAgentProfile> {
@@ -167,6 +170,7 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
   ): Promise<WorkspaceAgentProfile> {
     const profile = await this.require(props);
     await this.githubApps.connect({
+      workspaceId: props.workspaceId,
       agentProfileId: profile.id,
       app: props.app,
     });
@@ -177,7 +181,10 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
     key: AgentProfileKey,
   ): Promise<WorkspaceAgentProfile> {
     const profile = await this.require(key);
-    await this.disconnectAndStopRuns({ agentProfileId: profile.id });
+    await this.disconnectAndStopRuns({
+      workspaceId: key.workspaceId,
+      agentProfileId: profile.id,
+    });
     return this.announced(await this.withDetails(profile));
   }
 
@@ -186,6 +193,7 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
    * lock on the App and may have read it meanwhile.
    */
   private async disconnectAndStopRuns(props: {
+    workspaceId: string;
     agentProfileId: string;
   }): Promise<void> {
     let announceMarked: AnnounceRevocation = async () => {};
@@ -236,13 +244,15 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
     }
   }
 
-  private async detailed(
-    profiles: AgentProfile[],
-  ): Promise<WorkspaceAgentProfile[]> {
+  private async detailed(props: {
+    workspaceId: string;
+    profiles: AgentProfile[];
+  }): Promise<WorkspaceAgentProfile[]> {
+    const { workspaceId, profiles } = props;
     const agentProfileIds = profiles.map(({ id }) => id);
     const [benches, githubApps] = await Promise.all([
-      this.assignments.listFor({ agentProfileIds }),
-      this.githubApps.listFor({ agentProfileIds }),
+      this.assignments.listFor({ workspaceId, agentProfileIds }),
+      this.githubApps.listFor({ workspaceId, agentProfileIds }),
     ]);
     return profiles.map((profile) =>
       this.detailedOne({ profile, benches, githubApps }),
@@ -252,10 +262,11 @@ export class StoredWorkspaceAgentProfiles implements WorkspaceAgentProfiles {
   private async withDetails(
     profile: AgentProfile,
   ): Promise<WorkspaceAgentProfile> {
+    const { workspaceId } = profile;
     const agentProfileIds = [profile.id];
     const [benches, githubApps] = await Promise.all([
-      this.assignments.listFor({ agentProfileIds }),
-      this.githubApps.listFor({ agentProfileIds }),
+      this.assignments.listFor({ workspaceId, agentProfileIds }),
+      this.githubApps.listFor({ workspaceId, agentProfileIds }),
     ]);
     return this.detailedOne({ profile, benches, githubApps });
   }

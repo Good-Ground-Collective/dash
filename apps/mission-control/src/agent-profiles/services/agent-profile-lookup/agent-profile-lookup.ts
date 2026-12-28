@@ -46,6 +46,7 @@ export class RepositoryAgentProfileLookup implements AgentProfileLookup {
     }
 
     const assigned = await this.assignments.listFor({
+      workspaceId: props.workspaceId,
       agentProfileIds: [profile.id],
     });
     return {

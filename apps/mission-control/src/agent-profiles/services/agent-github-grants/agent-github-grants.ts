@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
 import type { GithubAppMinting } from '#src/agent-profiles/contracts/github-app-minting.ts';
+import type { AgentGithubAppKey } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
 import type { AgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
 
 const vaultedAgentGithubGrantsPropsSchema = z.object({
@@ -11,7 +12,7 @@ const vaultedAgentGithubGrantsPropsSchema = z.object({
 
 export interface AgentGithubGrants {
   /** Asks GitHub and changes nothing. Rejects when GitHub could not be asked or refuses the App. */
-  of(props: { agentProfileId: string }): Promise<AgentGithubGrant>;
+  of(props: AgentGithubAppKey): Promise<AgentGithubGrant>;
 }
 
 /**
@@ -28,7 +29,7 @@ export class VaultedAgentGithubGrants implements AgentGithubGrants {
     this.minting = parsed.minting;
   }
 
-  async of(props: { agentProfileId: string }): Promise<AgentGithubGrant> {
+  async of(props: AgentGithubAppKey): Promise<AgentGithubGrant> {
     const app = (await this.vault?.describe(props)) ?? null;
     if (this.vault === null || app === null) {
       return { state: 'not_connected' };

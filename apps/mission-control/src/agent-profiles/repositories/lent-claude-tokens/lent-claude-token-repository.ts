@@ -57,6 +57,7 @@ export interface LentClaudeTokenRepository {
   }): Promise<LentClaudeToken[]>;
   /** The tokens `lenderUserId` lent to any of the profiles in a workspace they are still in. Takes no row locks, unlike `holdLentTo`. */
   listLentTo(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
     lenderUserId: string;
   }): Promise<LentClaudeToken[]>;
@@ -106,28 +107,31 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
   }
 
   async listLentTo(props: {
+    workspaceId: string;
     agentProfileIds: readonly string[];
     lenderUserId: string;
   }): Promise<LentClaudeToken[]> {
-    return this.database.orm
-      .select(lentColumns)
-      .from(claudeTokenLoanTable)
-      .innerJoin(
-        claudeTokenTable,
-        eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
-      )
-      .innerJoin(
-        agentProfileTable,
-        eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
-      )
-      .innerJoin(workspaceMemberTable, lenderStillBelongs)
-      .where(
-        and(
-          inArray(claudeTokenLoanTable.agentProfileId, [
-            ...props.agentProfileIds,
-          ]),
-          eq(claudeTokenLoanTable.lenderUserId, props.lenderUserId),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select(lentColumns)
+        .from(claudeTokenLoanTable)
+        .innerJoin(
+          claudeTokenTable,
+          eq(claudeTokenTable.id, claudeTokenLoanTable.claudeTokenId),
+        )
+        .innerJoin(
+          agentProfileTable,
+          eq(agentProfileTable.id, claudeTokenLoanTable.agentProfileId),
+        )
+        .innerJoin(workspaceMemberTable, lenderStillBelongs)
+        .where(
+          and(
+            inArray(claudeTokenLoanTable.agentProfileId, [
+              ...props.agentProfileIds,
+            ]),
+            eq(claudeTokenLoanTable.lenderUserId, props.lenderUserId),
+          ),
         ),
-      );
+    );
   }
 }

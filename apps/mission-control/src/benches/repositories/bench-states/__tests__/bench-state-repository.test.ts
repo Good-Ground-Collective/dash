@@ -12,6 +12,7 @@ import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts'
 import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import {
   benchIds,
+  BenchKeys,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -41,17 +42,17 @@ describe.skipIf(databaseUrl === null)('DrizzleBenchStateRepository', () => {
     const { states } = BenchRecordsDatabase.required(store);
 
     await states.update({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       reportedAt: new Date('2026-11-30T12:00:00.000Z'),
       change: { info: BenchFixtures.info().payload },
     });
     await states.update({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       reportedAt: new Date('2026-11-30T12:00:30.000Z'),
       change: { harnesses: BenchFixtures.harnesses().payload },
     });
     const latest = await states.update({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       reportedAt: new Date('2026-11-30T12:01:00.000Z'),
       change: {
         harnesses: { harnesses: [{ id: 'claude-code', version: '2.2.0' }] },
@@ -71,7 +72,7 @@ describe.skipIf(databaseUrl === null)('DrizzleBenchStateRepository', () => {
   it('lists a bench that has not reported with empty state', async () => {
     const { states } = BenchRecordsDatabase.required(store);
     await states.update({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       reportedAt: new Date('2026-11-30T12:00:00.000Z'),
       change: {},
     });
@@ -102,7 +103,7 @@ describe.skipIf(databaseUrl === null)(
         [benchIds.neighbourStudioMac, 'codex'],
       ] as const) {
         await records.states.update({
-          principalId,
+          ...BenchKeys.of(principalId),
           reportedAt: new Date('2026-11-30T12:00:00.000Z'),
           change: { harnesses: { harnesses: [{ id, version: '1.0.0' }] } },
         });

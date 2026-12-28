@@ -9,7 +9,10 @@ import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub
 import type { SealedAgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
 import { VaultedAgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 
-const profile = { agentProfileId: heldAgentApp.agentProfileId };
+const profile = {
+  workspaceId: heldAgentApp.workspaceId,
+  agentProfileId: heldAgentApp.agentProfileId,
+};
 
 describe('VaultedAgentGithubGrants', () => {
   let vault: SealedAgentAppKeyVault;

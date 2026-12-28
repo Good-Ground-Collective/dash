@@ -12,6 +12,7 @@ import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts'
 import { otherWorkspaceId } from '#src/agents/__tests__/support/agent-records-database.ts';
 import {
   benchIds,
+  BenchKeys,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -47,21 +48,21 @@ withDatabase('DrizzleBenchMetricRollupRepository', () => {
   it('writes the average and maximum of each metric for a finished window and leaves the open one', async () => {
     const { samples, rollups } = BenchRecordsDatabase.required(store);
     await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample('2026-11-30T12:01:00.000Z', {
         cpuPercent: 20,
         network: { bytesIn: 100, bytesOut: 10 },
       }),
     });
     await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample('2026-11-30T12:04:59.000Z', {
         cpuPercent: 60,
         network: { bytesIn: 300, bytesOut: 30 },
       }),
     });
     await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample('2026-11-30T12:05:00.000Z'),
     });
 
@@ -96,13 +97,13 @@ withDatabase('DrizzleBenchMetricRollupRepository benches', () => {
   it('rolls each bench up on its own', async () => {
     const { samples, rollups } = BenchRecordsDatabase.required(store);
     await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample('2026-11-30T12:01:00.000Z', {
         cpuPercent: 10,
       }),
     });
     await samples.record({
-      principalId: benchIds.otherMac,
+      ...BenchKeys.of(benchIds.otherMac),
       sample: BenchFixtures.sample('2026-11-30T12:01:00.000Z', {
         cpuPercent: 90,
       }),
@@ -129,7 +130,7 @@ withDatabase('DrizzleBenchMetricRollupRepository late samples', () => {
   it('rewrites a window already rolled up when a late sample lands in it, and nothing else', async () => {
     const { samples, rollups } = BenchRecordsDatabase.required(store);
     await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample('2026-11-30T12:01:00.000Z', {
         cpuPercent: 20,
       }),
@@ -139,7 +140,7 @@ withDatabase('DrizzleBenchMetricRollupRepository late samples', () => {
       rolledUpAt: new Date('2026-11-30T12:05:00.000Z'),
     });
     await samples.record({
-      principalId: benchIds.studioMac,
+      ...BenchKeys.of(benchIds.studioMac),
       sample: BenchFixtures.sample('2026-11-30T12:03:00.000Z', {
         cpuPercent: 80,
       }),
@@ -177,7 +178,7 @@ withDatabase('DrizzleBenchMetricRollupRepository pruning', () => {
       '2026-09-01T12:00:00.000Z',
     ]) {
       await samples.record({
-        principalId: benchIds.studioMac,
+        ...BenchKeys.of(benchIds.studioMac),
         sample: BenchFixtures.sample(sampledAt),
       });
     }
@@ -213,7 +214,7 @@ withDatabase('DrizzleBenchMetricRollupRepository across workspaces', () => {
       [benchIds.neighbourStudioMac, 90],
     ] as const) {
       await records.samples.record({
-        principalId,
+        ...BenchKeys.of(principalId),
         sample: BenchFixtures.sample('2026-11-30T12:01:00.000Z', {
           cpuPercent,
         }),

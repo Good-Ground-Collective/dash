@@ -71,6 +71,7 @@ class MissionServer {
       }),
     });
     await new DrizzleBenchStateRepository({ database }).update({
+      workspaceId: foundingWorkspaceId,
       principalId: deskBench,
       reportedAt: new Date(),
       change: {

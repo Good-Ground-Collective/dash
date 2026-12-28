@@ -72,7 +72,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
   }
 
   async list(props: { ownerUserId: string }): Promise<StoredClaudeToken[]> {
-    return this.database.orm
+    return this.database.system
       .select()
       .from(claudeTokenTable)
       .where(eq(claudeTokenTable.ownerUserId, props.ownerUserId))
@@ -80,7 +80,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
   }
 
   async get(key: ClaudeTokenKey): Promise<StoredClaudeToken | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(claudeTokenTable)
       .where(this.matching(key));
@@ -88,7 +88,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
   }
 
   async find(props: { id: string }): Promise<StoredClaudeToken | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(claudeTokenTable)
       .where(eq(claudeTokenTable.id, props.id));
@@ -98,7 +98,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
   async create(
     props: ClaudeTokenKey & SealedClaudeTokenValue & { label: string },
   ): Promise<StoredClaudeToken> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .insert(claudeTokenTable)
       .values(props)
       .returning();
@@ -111,7 +111,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
   async rename(
     props: ClaudeTokenKey & { label: string },
   ): Promise<StoredClaudeToken | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .update(claudeTokenTable)
       .set({ label: props.label, updatedAt: sql`now()` })
       .where(this.matching(props))
@@ -122,7 +122,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
   async replaceValue(
     props: ClaudeTokenKey & SealedClaudeTokenValue,
   ): Promise<StoredClaudeToken | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .update(claudeTokenTable)
       .set({
         sealedToken: props.sealedToken,
@@ -141,7 +141,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
     key: ClaudeTokenKey,
     withdraw?: (transaction: Transaction) => Promise<void>,
   ): Promise<boolean> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const [owned] = await transaction
         .select({ id: claudeTokenTable.id })
         .from(claudeTokenTable)
@@ -163,7 +163,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
     id: string;
     reading: KeptReading;
   }): Promise<StoredClaudeToken | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .update(claudeTokenTable)
       .set(props.reading)
       .where(
@@ -185,7 +185,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
     at: Date;
     claimedAt: Date;
   }): Promise<StoredClaudeToken | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .update(claudeTokenTable)
       .set({
         brokenAt: props.at,

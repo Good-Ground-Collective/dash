@@ -122,4 +122,23 @@ describe.skipIf(databaseUrl === null)('Mention judging on DBOS', () => {
       outcome: 'classified',
     });
   }, 30_000);
+
+  it('finishes a run queued with only a mention id without judging it', async () => {
+    const mention = await rig.collect(
+      SyntheticMentions.github({ externalId: 'IC_legacy' }),
+    );
+    const asked = rig.classifier.inputs.length;
+    const spent = rig.spend.length;
+
+    const handle = await DBOS.enqueueWorkflowWithOptions(
+      { workflowName: 'mentionClassify', queueName: 'mention-classification' },
+      mention.id,
+    );
+    await handle.getResult();
+
+    expect(await DBOS.listWorkflowSteps(handle.workflowID)).toEqual([]);
+    expect(rig.classifier.inputs).toHaveLength(asked);
+    expect(rig.spend).toHaveLength(spent);
+    expect(rig.verdicts.kept.has(mention.id)).toBe(false);
+  }, 30_000);
 });

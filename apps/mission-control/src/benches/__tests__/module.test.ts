@@ -13,6 +13,7 @@ import { HarnessUpdatesHarness } from '#src/benches/__tests__/support/harness-up
 import { PairedTwins } from '#src/benches/__tests__/support/paired-twins.ts';
 import {
   benchIds,
+  BenchKeys,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
 import { BenchReportRetentionWorkflows } from '#src/benches/services/bench-report-retention-workflows/bench-report-retention-workflows.ts';
@@ -56,7 +57,7 @@ withDatabase('bench report retention on Postgres', () => {
       '2026-11-28T12:01:00.000Z',
     ]) {
       await samples.record({
-        principalId: benchIds.studioMac,
+        ...BenchKeys.of(benchIds.studioMac),
         sample: BenchFixtures.sample(sampledAt),
       });
     }
@@ -98,7 +99,7 @@ withDatabase('bench report retention on Postgres between windows', () => {
       '2026-11-28T12:05:00.000Z',
     ]) {
       await samples.record({
-        principalId: benchIds.studioMac,
+        ...BenchKeys.of(benchIds.studioMac),
         sample: BenchFixtures.sample(sampledAt),
       });
     }
