@@ -50,7 +50,7 @@ export class WorkspaceTicketLinkRuleLists implements TicketLinkRuleLists {
     connectionId: string;
   }): Promise<TicketLinkRules> {
     await this.requireInWorkspace(props);
-    return this.listOf(props.connectionId);
+    return this.listOf(props);
   }
 
   async add(
@@ -58,6 +58,7 @@ export class WorkspaceTicketLinkRuleLists implements TicketLinkRuleLists {
   ): Promise<TicketLinkRules> {
     await this.requireInWorkspace(props);
     const added = await this.rules.add({
+      workspaceId: props.workspaceId,
       connectionId: props.connectionId,
       prefix: props.prefix,
       urlTemplate: props.urlTemplate,
@@ -66,7 +67,7 @@ export class WorkspaceTicketLinkRuleLists implements TicketLinkRuleLists {
       throw new TicketLinkPrefixTakenError({ prefix: props.prefix });
     }
 
-    return this.listOf(props.connectionId);
+    return this.listOf(props);
   }
 
   async remove(props: {
@@ -76,6 +77,7 @@ export class WorkspaceTicketLinkRuleLists implements TicketLinkRuleLists {
   }): Promise<TicketLinkRules> {
     await this.requireInWorkspace(props);
     const removed = await this.rules.remove({
+      workspaceId: props.workspaceId,
       connectionId: props.connectionId,
       ruleId: props.ruleId,
     });
@@ -83,11 +85,19 @@ export class WorkspaceTicketLinkRuleLists implements TicketLinkRuleLists {
       throw new TicketLinkRuleNotFoundError({ ruleId: props.ruleId });
     }
 
-    return this.listOf(props.connectionId);
+    return this.listOf(props);
   }
 
-  private async listOf(connectionId: string): Promise<TicketLinkRules> {
-    return { rules: await this.rules.listFor({ connectionId }) };
+  private async listOf(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<TicketLinkRules> {
+    return {
+      rules: await this.rules.listFor({
+        workspaceId: props.workspaceId,
+        connectionId: props.connectionId,
+      }),
+    };
   }
 
   private async requireInWorkspace(props: {

@@ -41,7 +41,7 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
     userId: string;
     now: Date;
   }): Promise<ReviewSnooze[]> {
-    await this.database.orm
+    await this.database.system
       .delete(githubReviewSnoozeTable)
       .where(
         and(
@@ -50,7 +50,7 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
         ),
       );
 
-    return this.database.orm
+    return this.database.system
       .select({
         pullRequestId: githubReviewSnoozeTable.pullRequestNodeId,
         headSha: githubReviewSnoozeTable.headSha,
@@ -75,7 +75,7 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
       snoozedUntil: props.until,
       snoozedAt: props.snoozedAt,
     };
-    await this.database.orm
+    await this.database.system
       .insert(githubReviewSnoozeTable)
       .values(values)
       .onConflictDoUpdate({
@@ -98,7 +98,7 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
     if (props.snoozes.length === 0) {
       return;
     }
-    await this.database.orm
+    await this.database.system
       .delete(githubReviewSnoozeTable)
       .where(
         and(
@@ -122,7 +122,7 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
     userId: string;
     pullRequestId: string;
   }): Promise<boolean> {
-    const removed = await this.database.orm
+    const removed = await this.database.system
       .delete(githubReviewSnoozeTable)
       .where(
         and(

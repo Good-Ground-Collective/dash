@@ -47,6 +47,7 @@ describe.skipIf(databaseUrl === null)(
     class Unreadable {
       static async write(props: { reason: string | null; at: Date }) {
         await GithubRecordsDatabase.required(store).writer.replace({
+          workspaceId: foundingWorkspaceId,
           connectionId: ownedId,
           viewerLogin: 'ada',
           truncated: false,

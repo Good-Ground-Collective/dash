@@ -20,6 +20,7 @@ import {
   merged,
   mergedAt,
 } from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -211,6 +212,7 @@ class Checks {
     at: Date;
   }): Promise<typeof merged.checks> {
     await GithubRecordsDatabase.required(store).writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       viewerLogin: 'ada',
       truncated: false,

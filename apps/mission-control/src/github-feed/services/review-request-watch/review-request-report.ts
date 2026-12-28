@@ -47,10 +47,14 @@ export class SteppedReviewRequestReport implements ReviewRequestReport {
     if (this.watch.listening === false) {
       return;
     }
-    const { connectionId } = props;
+    const { connectionId, workspaceId } = props;
     try {
       const pullRequestNodeIds = await DBOS.runStep(
-        () => this.reconcile.reviewRequestedPullRequestIds({ connectionId }),
+        () =>
+          this.reconcile.reviewRequestedPullRequestIds({
+            workspaceId,
+            connectionId,
+          }),
         { name: 'githubReviewRequestsOf' },
       );
       await this.watch.seen({ ...props, pullRequestNodeIds });
