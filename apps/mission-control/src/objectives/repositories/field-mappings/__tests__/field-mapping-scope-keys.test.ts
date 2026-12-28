@@ -49,6 +49,7 @@ class AcmeReads {
       fieldMappings,
       resolver: new StoredFieldMappingResolver({ fieldMappings }),
     }).apply({
+      workspaceId: foundingWorkspaceId,
       connectionId,
       provider: 'github',
       records: TrackerRecords.from(snapshot),

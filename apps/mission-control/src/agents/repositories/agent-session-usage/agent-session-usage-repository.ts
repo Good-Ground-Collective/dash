@@ -7,7 +7,10 @@ import type {
 } from '#src/agents/contracts/agent-session-usage.ts';
 import { agentSessionUsageTable } from '#src/agents/repositories/agent-session-usage/agent-session-usage-table.ts';
 import { AgentSessionUsageTally } from '#src/agents/repositories/agent-session-usage/agent-session-usage-tally.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleAgentSessionUsageRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -24,6 +27,7 @@ export interface AgentSessionUsageRepository {
   deleteUpdatedBefore(props: { cutoff: Date }): Promise<number>;
   /** The totals of each listed session that has any usage, ordered by `reportedBy` then `sessionId`, compared bytewise. A session is its `(reportedBy, sessionId)`. */
   totalsFor(props: {
+    workspaceId: string;
     sessions: readonly { reportedBy: string; sessionId: string }[];
   }): Promise<AgentSessionUsageTotals[]>;
 }
@@ -50,43 +54,46 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
       return [];
     }
 
-    const written = await this.database.orm
-      .insert(agentSessionUsageTable)
-      .values(
-        latest.map((sample) => ({
-          ...sample,
-          reportedBy: props.reportedBy,
-          workspaceId: props.workspaceId,
-        })),
-      )
-      .onConflictDoUpdate({
-        target: [
-          agentSessionUsageTable.reportedBy,
-          agentSessionUsageTable.sessionId,
-          agentSessionUsageTable.measure,
-          agentSessionUsageTable.model,
-          agentSessionUsageTable.series,
-          agentSessionUsageTable.startTimeUnixNano,
-        ],
-        set: {
-          workspaceId: sql`excluded.workspace_id`,
-          timeUnixNano: sql`excluded.time_unix_nano`,
-          value: sql`excluded.value`,
-          updatedAt: sql`now()`,
-        },
-        setWhere: sql`${agentSessionUsageTable.timeUnixNano} < excluded.time_unix_nano`,
-      })
-      .returning({ sessionId: agentSessionUsageTable.sessionId });
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const written = await tx
+        .insert(agentSessionUsageTable)
+        .values(
+          latest.map((sample) => ({
+            ...sample,
+            reportedBy: props.reportedBy,
+            workspaceId: props.workspaceId,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [
+            agentSessionUsageTable.reportedBy,
+            agentSessionUsageTable.sessionId,
+            agentSessionUsageTable.measure,
+            agentSessionUsageTable.model,
+            agentSessionUsageTable.series,
+            agentSessionUsageTable.startTimeUnixNano,
+          ],
+          set: {
+            workspaceId: sql`excluded.workspace_id`,
+            timeUnixNano: sql`excluded.time_unix_nano`,
+            value: sql`excluded.value`,
+            updatedAt: sql`now()`,
+          },
+          setWhere: sql`${agentSessionUsageTable.timeUnixNano} < excluded.time_unix_nano`,
+        })
+        .returning({ sessionId: agentSessionUsageTable.sessionId });
 
-    return this.totalsFor({
-      sessions: [...new Set(written.map((row) => row.sessionId))].map(
-        (sessionId) => ({ reportedBy: props.reportedBy, sessionId }),
-      ),
+      return DrizzleAgentSessionUsageRepository.totalsOn({
+        executor: tx,
+        sessions: [...new Set(written.map((row) => row.sessionId))].map(
+          (sessionId) => ({ reportedBy: props.reportedBy, sessionId }),
+        ),
+      });
     });
   }
 
   async deleteUpdatedBefore(props: { cutoff: Date }): Promise<number> {
-    const quiet = this.database.orm
+    const quiet = this.database.system
       .select({
         reportedBy: agentSessionUsageTable.reportedBy,
         sessionId: agentSessionUsageTable.sessionId,
@@ -97,7 +104,7 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
         agentSessionUsageTable.sessionId,
       )
       .having(lt(max(agentSessionUsageTable.updatedAt), props.cutoff));
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(agentSessionUsageTable)
       .where(
         sql`(${agentSessionUsageTable.reportedBy}, ${agentSessionUsageTable.sessionId}) in (${quiet})`,
@@ -107,6 +114,22 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
   }
 
   async totalsFor(props: {
+    workspaceId: string;
+    sessions: readonly { reportedBy: string; sessionId: string }[];
+  }): Promise<AgentSessionUsageTotals[]> {
+    if (props.sessions.length === 0) {
+      return [];
+    }
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      DrizzleAgentSessionUsageRepository.totalsOn({
+        executor: tx,
+        sessions: props.sessions,
+      }),
+    );
+  }
+
+  private static async totalsOn(props: {
+    executor: DatabaseExecutor;
     sessions: readonly { reportedBy: string; sessionId: string }[];
   }): Promise<AgentSessionUsageTotals[]> {
     if (props.sessions.length === 0) {
@@ -119,7 +142,7 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
       ),
       sql`, `,
     );
-    const rows = await this.database.orm
+    const rows = await props.executor
       .select({
         reportedBy: agentSessionUsageTable.reportedBy,
         sessionId: agentSessionUsageTable.sessionId,

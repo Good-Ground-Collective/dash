@@ -80,6 +80,7 @@ export class DiagnosticsRig {
 
   async decide(decision: MajorBreakDecision, decidedAt: Date): Promise<void> {
     await this.decisions.record({
+      workspaceId: foundingWorkspaceId,
       userId: ada.userId,
       connectionId: '10000000-0000-4000-8000-000000000001',
       decisions: [decision],

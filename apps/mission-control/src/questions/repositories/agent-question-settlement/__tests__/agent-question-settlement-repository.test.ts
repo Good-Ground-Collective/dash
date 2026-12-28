@@ -51,7 +51,10 @@ describe.skipIf(databaseUrl === null)(
     it('resolves an item that no open question is linked to', async () => {
       const item = await AnsweredItemWorld.open(world);
 
-      const resolved = await world.settlement.resolveWhenNothingIsAsked(item);
+      const resolved = await world.settlement.resolveWhenNothingIsAsked(
+        item,
+        foundingWorkspaceId,
+      );
 
       expect(resolved.map(({ id }) => id)).toEqual([item.id]);
     });
@@ -65,15 +68,24 @@ describe.skipIf(databaseUrl === null)(
         message: second,
       });
 
-      expect(await world.settlement.resolveWhenNothingIsAsked(item)).toEqual(
-        [],
-      );
+      expect(
+        await world.settlement.resolveWhenNothingIsAsked(
+          item,
+          foundingWorkspaceId,
+        ),
+      ).toEqual([]);
 
       await world.questions.close(second.id, 'withdrawn', 'terminal');
-      await world.settlement.resolveWhenNothingIsAsked(item);
-      expect(await world.settlement.resolveWhenNothingIsAsked(item)).toEqual(
-        [],
+      await world.settlement.resolveWhenNothingIsAsked(
+        item,
+        foundingWorkspaceId,
       );
+      expect(
+        await world.settlement.resolveWhenNothingIsAsked(
+          item,
+          foundingWorkspaceId,
+        ),
+      ).toEqual([]);
     });
   },
 );
@@ -101,7 +113,10 @@ describe.skipIf(databaseUrl === null)(
         await hold.opened;
       });
       await linked.opened;
-      const resolution = world.settlement.resolveWhenNothingIsAsked(item);
+      const resolution = world.settlement.resolveWhenNothingIsAsked(
+        item,
+        foundingWorkspaceId,
+      );
 
       expect(await LockGate.stillWaiting(resolution)).toBe(true);
       hold.open();

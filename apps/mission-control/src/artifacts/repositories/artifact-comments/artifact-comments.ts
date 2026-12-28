@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -7,13 +7,12 @@ import type {
   ArtifactCommentRecord,
   ArtifactCommentTextAnchor,
 } from '#src/artifacts/contracts/artifact-comment-records.ts';
+import { ArtifactCommentDeliveries } from '#src/artifacts/repositories/artifact-comments/artifact-comment-deliveries.ts';
 import { ArtifactCommentRows } from '#src/artifacts/repositories/artifact-comments/artifact-comment-rows.ts';
 import { artifactCommentTable } from '#src/artifacts/repositories/artifact-comments/artifact-comments-table.ts';
-import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
 import { CommentedVersions } from '#src/artifacts/repositories/artifact-comments/commented-versions.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 import type {
   Database,
   DatabaseExecutor,
@@ -66,16 +65,21 @@ export interface ArtifactComments {
   }): Promise<ResolveCommentResult>;
   /** The comments on the principal's artifacts that have not been delivered, oldest first and at most `limit`. It changes nothing, so a comment not acknowledged comes back on the next call. */
   undelivered(props: {
+    workspaceId: string;
     principalId: string;
     limit: number;
   }): Promise<ArtifactCommentDelivery[]>;
   /** Marks the comments among `commentIds` on the principal's artifacts as delivered, and answers the ids it marked. A comment on another principal's artifact, or delivered already, is left out. */
   markDelivered(props: {
+    workspaceId: string;
     principalId: string;
     commentIds: string[];
   }): Promise<string[]>;
   /** How many comments are `open` on each of the artifacts, counting 0 for one with none. Which artifacts a person may see is the caller's to decide. */
-  openCounts(props: { artifactIds: string[] }): Promise<Map<string, number>>;
+  openCounts(props: {
+    workspaceId: string;
+    artifactIds: string[];
+  }): Promise<Map<string, number>>;
 }
 
 export class DrizzleArtifactComments implements ArtifactComments {
@@ -86,25 +90,25 @@ export class DrizzleArtifactComments implements ArtifactComments {
   }
 
   async post(props: ArtifactCommentInput): Promise<PostCommentResult> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
       const [artifact] = await DrizzleArtifactComments.workspaceArtifact(
-        transaction,
+        tx,
         props,
       ).for('update', { of: artifactTable });
       if (artifact === undefined) {
         return { outcome: 'notFound' };
       }
-      if (!(await CommentedVersions.allowsAnchors(transaction, props))) {
+      if (!(await CommentedVersions.allowsAnchors(tx, props))) {
         return { outcome: 'textAnchorNotAllowed' };
       }
 
-      const [latest] = await transaction
+      const [latest] = await tx
         .select({
           highest: sql<number>`coalesce(max(${artifactCommentTable.number}), 0)`,
         })
         .from(artifactCommentTable)
         .where(eq(artifactCommentTable.artifactId, props.artifactId));
-      await transaction.insert(artifactCommentTable).values({
+      await tx.insert(artifactCommentTable).values({
         id: props.id,
         artifactId: props.artifactId,
         version: props.version,
@@ -116,7 +120,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
         number: (latest?.highest ?? 0) + 1,
       });
 
-      const [comment] = await DrizzleArtifactComments.read(transaction).where(
+      const [comment] = await DrizzleArtifactComments.read(tx).where(
         eq(artifactCommentTable.id, props.id),
       );
       if (comment === undefined) {
@@ -133,17 +137,19 @@ export class DrizzleArtifactComments implements ArtifactComments {
     workspaceId: string;
     artifactId: string;
   }): Promise<ArtifactCommentRecord[] | null> {
-    const [artifact] = await DrizzleArtifactComments.workspaceArtifact(
-      this.database.orm,
-      props,
-    );
-    if (artifact === undefined) {
-      return null;
-    }
-    const rows = await DrizzleArtifactComments.read(this.database.orm)
-      .where(eq(artifactCommentTable.artifactId, props.artifactId))
-      .orderBy(asc(artifactCommentTable.number));
-    return rows.map((row) => ArtifactCommentRows.record(row));
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const [artifact] = await DrizzleArtifactComments.workspaceArtifact(
+        tx,
+        props,
+      );
+      if (artifact === undefined) {
+        return null;
+      }
+      const rows = await DrizzleArtifactComments.read(tx)
+        .where(eq(artifactCommentTable.artifactId, props.artifactId))
+        .orderBy(asc(artifactCommentTable.number));
+      return rows.map((row) => ArtifactCommentRows.record(row));
+    });
   }
 
   async resolve(props: {
@@ -151,16 +157,16 @@ export class DrizzleArtifactComments implements ArtifactComments {
     artifactId: string;
     commentId: string;
   }): Promise<ResolveCommentResult> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
       const [artifact] = await DrizzleArtifactComments.workspaceArtifact(
-        transaction,
+        tx,
         props,
       );
       if (artifact === undefined) {
         return { outcome: 'notFound' };
       }
 
-      const resolved = await transaction
+      const resolved = await tx
         .update(artifactCommentTable)
         .set({ status: 'resolved', updatedAt: sql`now()` })
         .where(
@@ -172,7 +178,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
         )
         .returning({ id: artifactCommentTable.id });
 
-      const [comment] = await DrizzleArtifactComments.read(transaction).where(
+      const [comment] = await DrizzleArtifactComments.read(tx).where(
         and(
           eq(artifactCommentTable.id, props.commentId),
           eq(artifactCommentTable.artifactId, props.artifactId),
@@ -189,83 +195,38 @@ export class DrizzleArtifactComments implements ArtifactComments {
   }
 
   async undelivered(props: {
+    workspaceId: string;
     principalId: string;
     limit: number;
   }): Promise<ArtifactCommentDelivery[]> {
-    const rows = await this.database.orm
-      .select({
-        comment: artifactCommentTable,
-        authorName: userTable.name,
-        sessionId: artifactTable.sessionId,
-        questionId: sql<string | null>`(
-          select ${agentQuestionTable.id}
-          from ${artifactQuestionTable}
-          inner join ${agentQuestionTable}
-            on ${agentQuestionTable.id} = ${artifactQuestionTable.questionId}
-          where ${artifactQuestionTable.artifactId} = ${artifactTable.id}
-            and ${agentQuestionTable.status} = 'open'
-          order by ${agentQuestionTable.openedAt} desc, ${agentQuestionTable.id} desc
-          limit 1
-        )`,
-      })
-      .from(artifactCommentTable)
-      .innerJoin(userTable, eq(userTable.id, artifactCommentTable.authorUserId))
-      .innerJoin(
-        artifactTable,
-        eq(artifactTable.id, artifactCommentTable.artifactId),
-      )
-      .where(
-        and(
-          eq(artifactTable.serviceProfileId, props.principalId),
-          isNull(artifactCommentTable.deliveredAt),
-        ),
-      )
-      .orderBy(
-        asc(artifactCommentTable.createdAt),
-        asc(artifactCommentTable.id),
-      )
-      .limit(props.limit);
-    return rows.map((row) => ({
-      comment: ArtifactCommentRows.record(row),
-      sessionId: row.sessionId,
-      questionId: row.questionId,
-    }));
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactCommentDeliveries.undelivered({ executor: tx, ...props }),
+    );
   }
 
   async markDelivered(props: {
+    workspaceId: string;
     principalId: string;
     commentIds: string[];
   }): Promise<string[]> {
     if (props.commentIds.length === 0) {
       return [];
     }
-    const delivered = await this.database.orm
-      .update(artifactCommentTable)
-      .set({ deliveredAt: new Date() })
-      .where(
-        and(
-          inArray(artifactCommentTable.id, props.commentIds),
-          isNull(artifactCommentTable.deliveredAt),
-          inArray(
-            artifactCommentTable.artifactId,
-            this.database.orm
-              .select({ id: artifactTable.id })
-              .from(artifactTable)
-              .where(eq(artifactTable.serviceProfileId, props.principalId)),
-          ),
-        ),
-      )
-      .returning({ id: artifactCommentTable.id });
-    return delivered.map(({ id }) => id);
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactCommentDeliveries.markDelivered({ executor: tx, ...props }),
+    );
   }
 
   async openCounts(props: {
+    workspaceId: string;
     artifactIds: string[];
   }): Promise<Map<string, number>> {
-    return DrizzleArtifactComments.openCountsIn({
-      executor: this.database.orm,
-      artifactIds: props.artifactIds,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      DrizzleArtifactComments.openCountsIn({
+        executor: tx,
+        artifactIds: props.artifactIds,
+      }),
+    );
   }
 
   /** `openCounts` read through `executor`, so a caller inside a transaction sees what it has written. */

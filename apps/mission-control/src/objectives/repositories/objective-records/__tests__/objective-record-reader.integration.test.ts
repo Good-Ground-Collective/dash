@@ -120,6 +120,7 @@ describe.skipIf(databaseUrl === null)(
         gracesId,
       );
       await database.writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: fixedNow,
@@ -155,12 +156,13 @@ describe.skipIf(databaseUrl === null)(
   'DrizzleObjectiveRecordReader Jira site records',
   () => {
     const siteId = '10000000-0000-4000-8000-0000000000a1';
+    const site = { workspaceId: foundingWorkspaceId, connectionId: siteId };
 
     it('lists a Jira site’s objectives with the followed keys Jira could not find', async () => {
       const database = ObjectiveRecordsDatabase.required(store);
       await database.addJiraSite({ id: siteId });
       await database.writer.replace({
-        connectionId: siteId,
+        ...site,
         records: InMemoryObjectiveRecords.empty(),
         truncated: false,
         droppedKeys: ['DL-99'],
@@ -188,7 +190,7 @@ describe.skipIf(databaseUrl === null)(
           await database.reader.recordsFor({ workspaceId: foundingWorkspaceId })
         )[0];
       await database.writer.replace({
-        connectionId: siteId,
+        ...site,
         records: InMemoryObjectiveRecords.empty(),
         truncated: false,
         droppedKeys: ['DL-99'],
@@ -196,7 +198,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       await database.writer.recordFailure({
-        connectionId: siteId,
+        ...site,
         error: 'Jira answered 503. Dash tries again at the next sync.',
         attemptedAt: new Date(fixedNow.getTime() + 1000),
       });
@@ -206,7 +208,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       await database.writer.replace({
-        connectionId: siteId,
+        ...site,
         records: InMemoryObjectiveRecords.empty(),
         truncated: false,
         droppedKeys: [],

@@ -1,3 +1,4 @@
+import { inMemoryExecutor } from '#src/platform/__tests__/support/in-memory-executor.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -48,7 +49,7 @@ describe('Needs you owner lookup', () => {
     if (working === undefined) throw new Error('Missing session');
     const unchanged = await triage.triage({
       state: working,
-      transaction: null,
+      transaction: inMemoryExecutor,
     });
     expect(find).not.toHaveBeenCalled();
     await triage.announce(unchanged);
@@ -63,7 +64,10 @@ describe('Needs you owner lookup', () => {
       everyFoundingSessionFilter,
     );
     if (question === undefined) throw new Error('Missing session');
-    const changed = await triage.triage({ state: question, transaction: null });
+    const changed = await triage.triage({
+      state: question,
+      transaction: inMemoryExecutor,
+    });
     expect(find).not.toHaveBeenCalled();
     await triage.announce(changed);
     expect(find).toHaveBeenCalledExactlyOnceWith({ id: reportedBy });

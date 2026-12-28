@@ -2,7 +2,7 @@ import { taskBenchSettingsTable } from '#src/tasks/repositories/task-bench-setti
 import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
 
 export const taskBenchSettingsFixture: RequestScopedFixture = {
-  ownedBy: 'bench',
+  ownedBy: 'settingsBench',
   seed: (executor, rows) =>
     executor.insert(taskBenchSettingsTable).values({
       benchId: rows.bench,

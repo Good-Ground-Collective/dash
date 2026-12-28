@@ -72,6 +72,8 @@ class Sweeping {
 
   static async replace(connectionId: string) {
     await Sweeping.database.writer.replace({
+      workspaceId:
+        connectionId === ownedId ? foundingWorkspaceId : otherWorkspaceId,
       connectionId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
@@ -132,6 +134,7 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
   it('records an orphan with no title or link for an overlay whose node is in no table', async () => {
     await Sweeping.database.writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
@@ -194,6 +197,7 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
   it('leaves an old orphan whose node is back in a table, and removes one whose node is in none', async () => {
     const old = new Date(fixedNow.getTime() - 45 * day);
     await Sweeping.database.writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
@@ -265,6 +269,7 @@ describe.skipIf(databaseUrl === null)(
     it('records no orphan while a failing or suspended connection still holds the node', async () => {
       await Sweeping.replace(ownedId);
       await Sweeping.database.writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: new Date(fixedNow.getTime() + day),
@@ -289,6 +294,7 @@ describe.skipIf(databaseUrl === null)(
       await Sweeping.replace(ownedId);
       await Sweeping.addOtherConnection();
       await Sweeping.database.writer.recordFailure({
+        workspaceId: otherWorkspaceId,
         connectionId: betaId,
         error: 'Reading the tracker failed.',
         attemptedAt: fixedNow,

@@ -27,7 +27,11 @@ describe('a question held for artifacts still being checked', () => {
   it('is left alone once the question has been closed some other way', async () => {
     const pending = await world.pending();
     const questionId = await world.hold([pending]);
-    await world.questions.close(questionId, 'cancelled', null);
+    await world.questions.closeUnanswered({
+      id: questionId,
+      outcome: 'cancelled',
+      workspaceId: foundingWorkspaceId,
+    });
 
     await world.accept(pending);
 
@@ -134,6 +138,7 @@ describe('two questions about one artifact', () => {
     });
 
     const checked = await world.gate.check({
+      workspaceId: foundingWorkspaceId,
       principalId: world.principalId,
       message,
     });
@@ -150,6 +155,7 @@ describe('a question naming an artifact that is not its own to attach', () => {
     });
 
     const checked = await world.gate.check({
+      workspaceId: foundingWorkspaceId,
       principalId: randomUUID(),
       message,
     });
@@ -173,6 +179,7 @@ describe('a question naming an artifact that is not its own to attach', () => {
     message.payload.sessionId = 'another-session';
 
     const checked = await world.gate.check({
+      workspaceId: foundingWorkspaceId,
       principalId: world.principalId,
       message,
     });

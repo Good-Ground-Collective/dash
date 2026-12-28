@@ -49,6 +49,7 @@ describe.skipIf(databaseUrl === null)('DrizzleStoredInitiatives', () => {
     expect(await presence.anyInitiative(founding)).toBe(false);
 
     await database.writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,

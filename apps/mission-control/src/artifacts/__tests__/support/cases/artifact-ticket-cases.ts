@@ -40,6 +40,7 @@ export class ArtifactTicketCases {
     artifactIds: string[],
   ): Promise<void> {
     await world.artifacts.linkQuestion({
+      workspaceId: foundingWorkspaceId,
       principalId: artifactPrincipals.first,
       artifactIds,
       questionId,

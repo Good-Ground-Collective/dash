@@ -15,6 +15,7 @@ import {
   firstKey,
   PullReviewSubmissionsSetup,
 } from '#src/github-feed/__tests__/support/pull-reviews/pull-review-submissions-setup.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('ReviewReplay answering a key used again', () => {
   it('answers a submitted key from its record without a call', async () => {
@@ -111,6 +112,7 @@ describe('ReviewReplay answering a key used for a different review', () => {
     const setup = new PullReviewSubmissionsSetup();
     const submitter = await setup.submitter();
     await setup.records.begin({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       idempotencyKey: firstKey,
       pullRequestId: 'PR_7',
@@ -138,6 +140,7 @@ describe('ReviewReplay answering a key still being posted', () => {
     const setup = new PullReviewSubmissionsSetup();
     const submitter = await setup.submitter({ now: () => now });
     await setup.records.begin({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       idempotencyKey: firstKey,
       pullRequestId: 'PR_7',

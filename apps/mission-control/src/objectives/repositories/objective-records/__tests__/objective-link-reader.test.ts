@@ -113,6 +113,7 @@ describe.skipIf(databaseUrl === null)(
       const before = await reader.linkFor(epic);
 
       await database.writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: fixedNow,

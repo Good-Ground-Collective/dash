@@ -25,6 +25,7 @@ export class LinkingAfterRaise implements NeedsYouItemArtifactCards {
   async raise(props: {
     artifactId: string;
     userId: string;
+    workspaceId: string;
   }): Promise<ArtifactCardChange | null> {
     const raised = await this.real.raise(props);
     await this.link();
@@ -33,6 +34,7 @@ export class LinkingAfterRaise implements NeedsYouItemArtifactCards {
 
   closeForArtifacts(props: {
     artifactIds: string[];
+    workspaceId: string;
   }): Promise<ArtifactCardChange[]> {
     return this.real.closeForArtifacts(props);
   }

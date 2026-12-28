@@ -13,6 +13,7 @@ import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker
 import { DatabaseBeforeMigration } from '#src/platform/__tests__/support/database-before-migration.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 
@@ -70,6 +71,7 @@ class Stored {
   static async nextRead(database: PostgresDatabase): Promise<void> {
     const snapshot = ObjectivesFixtures.snapshot();
     await new DrizzleObjectiveRecordWriter({ database }).replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       records: TrackerRecords.from({
         ...snapshot,

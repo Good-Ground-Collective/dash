@@ -49,6 +49,7 @@ export class StoredSeverities {
     ].map(([key = '', rawValue = '']) => [key, held?.rawValue ?? rawValue]);
 
     await this.stored.database.writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: jiraSiteId,
       records: TrackerRecords.from({
         initiatives: [],
@@ -109,6 +110,7 @@ export class StoredSeverities {
 
   private async see(fieldId: string): Promise<void> {
     await this.stored.repository().recordSeen({
+      workspaceId: foundingWorkspaceId,
       connectionId: jiraSiteId,
       values: this.values.map((rawValue) => ({
         scopeNodeId: nbnd.scopeNodeId,

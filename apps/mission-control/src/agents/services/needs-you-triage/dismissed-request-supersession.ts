@@ -29,7 +29,7 @@ export class DismissedRequestSupersession {
   async open(props: {
     state: AgentSessionState;
     decision: Extract<NeedsYouDecision, { action: 'open' }>;
-    transaction: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
     outcome: HeartbeatTriageOutcome;
   }): Promise<void> {
     const { state, decision, transaction, outcome } = props;
@@ -63,10 +63,13 @@ export class DismissedRequestSupersession {
   private async supersede(props: {
     state: AgentSessionState;
     question: AgentHeartbeatQuestion | null;
-    transaction: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<NeedsYouItem[]> {
     const { state, transaction } = props;
-    const principal = await this.principals.find({ id: state.reportedBy });
+    const principal = await this.principals.find({
+      id: state.reportedBy,
+      transaction,
+    });
     const userId = principal?.ownerUserId ?? null;
     if (userId === null) {
       return [];

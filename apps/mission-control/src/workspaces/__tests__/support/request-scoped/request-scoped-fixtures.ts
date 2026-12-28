@@ -9,6 +9,20 @@ import { projectsTokenFixture } from '#src/workspaces/__tests__/support/request-
 import { rateLimitPauseFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/rate-limit-pause-fixture.ts';
 import { connectionRepositoryFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/connection-repository-fixture.ts';
 import { jiraSiteWebhookFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-site-webhook-fixture.ts';
+import { objectiveFixtures } from '#src/workspaces/__tests__/support/request-scoped/objectives/objective-fixtures.ts';
+import { trackerMappingFixtures } from '#src/workspaces/__tests__/support/request-scoped/tracker-mappings/tracker-mapping-fixtures.ts';
+import { artifactFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-fixture.ts';
+import { artifactVersionFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-version-fixture.ts';
+import { artifactCommentFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-comment-fixture.ts';
+import { artifactQuestionFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-question-fixture.ts';
+import { artifactRenderFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-render-fixture.ts';
+import { artifactObjectFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-object-fixture.ts';
+import { githubFeedFixtures } from '#src/workspaces/__tests__/support/request-scoped/github-feed/github-feed-fixtures.ts';
+import { agentSessionFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-session-fixture.ts';
+import { agentHeartbeatFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-heartbeat-fixture.ts';
+import { agentSessionUsageFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-session-usage-fixture.ts';
+import { needsYouItemFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/needs-you-item-fixture.ts';
+import { agentQuestionFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-question-fixture.ts';
 import { researchThreadFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/research-thread-fixture.ts';
 import { taskSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-settings-fixture.ts';
 import { taskTranscriptEntryFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-transcript-entry-fixture.ts';
@@ -36,6 +50,20 @@ export const requestScopedFixtures = {
   connection_rate_limit_pause: rateLimitPauseFixture,
   connection_repository: connectionRepositoryFixture,
   jira_site_webhook: jiraSiteWebhookFixture,
+  ...objectiveFixtures,
+  ...trackerMappingFixtures,
+  artifact: artifactFixture,
+  artifact_version: artifactVersionFixture,
+  artifact_comment: artifactCommentFixture,
+  artifact_question: artifactQuestionFixture,
+  artifact_render: artifactRenderFixture,
+  artifact_object: artifactObjectFixture,
+  ...githubFeedFixtures,
+  agent_session: agentSessionFixture,
+  agent_heartbeat: agentHeartbeatFixture,
+  agent_session_usage: agentSessionUsageFixture,
+  needs_you_item: needsYouItemFixture,
+  agent_question: agentQuestionFixture,
   research_thread: researchThreadFixture,
   task_settings: taskSettingsFixture,
   task_transcript_entry: taskTranscriptEntryFixture,

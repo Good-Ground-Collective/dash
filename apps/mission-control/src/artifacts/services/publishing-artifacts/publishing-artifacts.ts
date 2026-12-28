@@ -56,6 +56,7 @@ export class PublishingArtifacts implements Artifacts {
   }
 
   findForPrincipal(props: {
+    workspaceId: string;
     principalId: string;
     artifactId: string;
   }): Promise<ArtifactRecord | null> {
@@ -110,6 +111,7 @@ export class PublishingArtifacts implements Artifacts {
   }
 
   undeliveredStatuses(props: {
+    workspaceId: string;
     principalId: string;
     limit: number;
   }): Promise<ArtifactStatusRecord[]> {
@@ -117,12 +119,14 @@ export class PublishingArtifacts implements Artifacts {
   }
 
   undeliveredStatusKeys(props: {
+    workspaceId: string;
     principalId: string;
   }): Promise<ArtifactStatusKey[]> {
     return this.artifacts.undeliveredStatusKeys(props);
   }
 
   markStatusesDelivered(props: {
+    workspaceId: string;
     principalId: string;
     versionIds: string[];
   }): Promise<string[]> {
@@ -145,6 +149,7 @@ export class PublishingArtifacts implements Artifacts {
   }
 
   linkQuestion(props: {
+    workspaceId: string;
     principalId: string;
     artifactIds: string[];
     questionId: string;

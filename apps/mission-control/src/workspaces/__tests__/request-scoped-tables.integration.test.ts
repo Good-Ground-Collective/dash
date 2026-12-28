@@ -7,6 +7,7 @@ import type {
   PostgresDatabase,
 } from '#src/platform/services/database/database.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { requestScopedOwners } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
 import { requestScopedFixtures } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixtures.ts';
 import { TwoWorkspaces } from '#src/workspaces/__tests__/support/same-workspace/two-workspaces.ts';
 import { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
@@ -99,9 +100,9 @@ describe.skipIf(databaseUrl === null).each(requestScopedTables)(
   '%s under row-level security',
   (table) => {
     const fixture = requestScopedFixtures[table];
-    const column = fixture.ownerColumn ?? `${fixture.ownedBy}_id`;
-    const mine = own[fixture.ownedBy];
-    const theirs = other[fixture.ownedBy];
+    const { column, row } = requestScopedOwners[fixture.ownedBy];
+    const mine = own[row];
+    const theirs = other[row];
 
     it('shows only the workspace’s rows to a query with no filter', async () => {
       const stored = await ScopedRows.owners(database.system, table, column);

@@ -50,6 +50,7 @@ export class GithubRecordWriterFixtures {
   }) {
     const { writer } = props.database;
     const read = {
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       viewerLogin: 'ada',
       truncated: false,

@@ -23,6 +23,7 @@ export interface MajorBreakAttention {
   /** The major breaks the person has open for the connection. */
   open(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<OpenMajorBreak[]>;
 }

@@ -22,6 +22,7 @@ import {
   SharedQuestionsWorld,
   workspaceB,
 } from '#src/questions/__tests__/support/members/shared-questions-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -84,7 +85,10 @@ describe.skipIf(databaseUrl === null)(
       expect(await world.store.questions.find(asked.questionId)).toMatchObject({
         answeredByUserId: sharedPeople.grace,
       });
-      const inbox = await world.store.questions.claimAnswered(benches.founding);
+      const inbox = await world.store.questions.claimAnswered(
+        benches.founding,
+        foundingWorkspaceId,
+      );
       expect(inbox.map(({ answer }) => answer)).toEqual([response.body]);
       const decisions = await world.store.database.orm
         .select()

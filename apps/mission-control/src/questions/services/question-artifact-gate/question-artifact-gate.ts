@@ -13,12 +13,15 @@ import type { AgentQuestionRecord } from '#src/questions/contracts/agent-questio
 import type { MailboxQuestion } from '#src/questions/contracts/mailbox-batch.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { PrincipalHeldQuestions } from '#src/questions/services/question-artifact-gate/principal-held-questions.ts';
 import type { QuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
 
 const publishingQuestionArtifactGatePropsSchema = z.object({
   artifacts: z.custom<Artifacts>(),
   questions:
-    z.custom<Pick<AgentQuestionRepository, 'findForPrincipal' | 'close'>>(),
+    z.custom<
+      Pick<AgentQuestionRepository, 'findForPrincipal' | 'closeUnanswered'>
+    >(),
   intake: z.custom<Pick<AgentQuestionIntakeRepository, 'release'>>(),
   items: z.custom<Pick<AgentItemFinder, 'findAgentItem'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
@@ -36,11 +39,13 @@ export type QuestionArtifactCheck =
 export interface QuestionArtifactGate {
   /** Whether the artifacts a question names can go with it. Each must be the caller's and made in the question's session, and may be attached to other questions as well, and each option variant must be one the artifact's newest version has. An artifact that has not arrived is `missing`, which is retryable, and one that can never fit is `invalid`. A question that names no artifacts is `clear`. */
   check(props: {
+    workspaceId: string;
     principalId: string;
     message: MailboxQuestion;
   }): Promise<QuestionArtifactCheck>;
   /** Ties the artifacts the question names to it, and closes the quiet Needs you card of each one tied, since a question shows it now. A question that did not get every one of them, because one is not the principal's, is withdrawn and never put in front of the person. */
   attach(props: {
+    workspaceId: string;
     principalId: string;
     questionId: string;
     message: MailboxQuestion;
@@ -60,13 +65,13 @@ export class PublishingQuestionArtifactGate
   private readonly artifacts: Artifacts;
   private readonly questions: Pick<
     AgentQuestionRepository,
-    'findForPrincipal' | 'close'
+    'findForPrincipal' | 'closeUnanswered'
   >;
   private readonly intake: Pick<AgentQuestionIntakeRepository, 'release'>;
   private readonly items: Pick<AgentItemFinder, 'findAgentItem'>;
-  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly announcements: QuestionAnnouncements;
   private readonly cards: Pick<NeedsYouArtifactAttention, 'close'>;
+  private readonly held: PrincipalHeldQuestions;
 
   constructor(
     props: z.input<typeof publishingQuestionArtifactGatePropsSchema>,
@@ -76,16 +81,17 @@ export class PublishingQuestionArtifactGate
     this.questions = parsed.questions;
     this.intake = parsed.intake;
     this.items = parsed.items;
-    this.principals = parsed.principals;
     this.announcements = parsed.announcements;
     this.cards = parsed.cards;
+    this.held = new PrincipalHeldQuestions(parsed);
   }
 
   async check(props: {
+    workspaceId: string;
     principalId: string;
     message: MailboxQuestion;
   }): Promise<QuestionArtifactCheck> {
-    const { principalId, message } = props;
+    const { workspaceId, principalId, message } = props;
     const { payload } = message;
     if (payload.artifacts === undefined) {
       return { kind: 'clear' };
@@ -96,6 +102,7 @@ export class PublishingQuestionArtifactGate
     for (const [index, { artifactId }] of payload.artifacts.entries()) {
       const path = `payload.artifacts.${index}.artifactId`;
       const own = await this.artifacts.findForPrincipal({
+        workspaceId,
         principalId,
         artifactId,
       });
@@ -123,6 +130,7 @@ export class PublishingQuestionArtifactGate
   }
 
   async attach(props: {
+    workspaceId: string;
     principalId: string;
     questionId: string;
     message: MailboxQuestion;
@@ -131,16 +139,17 @@ export class PublishingQuestionArtifactGate
       ({ artifactId }) => artifactId,
     );
     const linked = await this.artifacts.linkQuestion({
+      workspaceId: props.workspaceId,
       principalId: props.principalId,
       questionId: props.questionId,
       artifactIds: named,
     });
-    await this.cards.close({ artifactIds: linked });
+    await this.cards.close({
+      artifactIds: linked,
+      workspaceId: props.workspaceId,
+    });
     if (named.some((artifactId) => !linked.includes(artifactId))) {
-      await this.withdraw({
-        principalId: props.principalId,
-        questionId: props.questionId,
-      });
+      await this.withdraw(props);
     }
   }
 
@@ -150,10 +159,7 @@ export class PublishingQuestionArtifactGate
     verdict: 'accepted' | 'rejected' | null;
   }): Promise<void> {
     const { principalId, questionId } = props;
-    const question = await this.questions.findForPrincipal(
-      questionId,
-      principalId,
-    );
+    const question = await this.held.find({ principalId, questionId });
     if (question === null || question.status !== 'open') {
       return;
     }
@@ -245,12 +251,18 @@ export class PublishingQuestionArtifactGate
   private async withdraw(props: {
     principalId: string;
     questionId: string;
+    workspaceId?: string;
   }): Promise<void> {
-    const closed = await this.questions.close(
-      props.questionId,
-      'withdrawn',
-      null,
-    );
+    const workspaceId =
+      props.workspaceId ?? (await this.held.workspaceOf(props.principalId));
+    if (workspaceId === null) {
+      return;
+    }
+    const closed = await this.questions.closeUnanswered({
+      id: props.questionId,
+      outcome: 'withdrawn',
+      workspaceId,
+    });
     if (closed.kind !== 'changed') {
       return;
     }
@@ -277,10 +289,7 @@ export class PublishingQuestionArtifactGate
       });
       return;
     }
-    const question = await this.questions.findForPrincipal(
-      props.questionId,
-      props.principalId,
-    );
+    const question = await this.held.find(props);
     if (question?.status === 'open' && question.needsYouItemId !== null) {
       await this.announceInPlace({ principalId: props.principalId, question });
     }
@@ -294,13 +303,13 @@ export class PublishingQuestionArtifactGate
     if (needsYouItemId === null) {
       return;
     }
-    const principal = await this.principals.find({ id: props.principalId });
-    if (principal === null) {
+    const workspaceId = await this.held.workspaceOf(props.principalId);
+    if (workspaceId === null) {
       return;
     }
     const item = await this.items.findAgentItem({
       id: needsYouItemId,
-      workspaceId: principal.workspaceId,
+      workspaceId,
     });
     if (item === null || item.resolvedAt !== null) {
       return;

@@ -34,6 +34,7 @@ describe('SeededReviewBotLists', () => {
     });
 
     const byConnection = await lists.forConnections({
+      workspaceId: foundingWorkspaceId,
       connectionIds: [ownedId, guestId],
     });
 
@@ -53,9 +54,12 @@ describe('SeededReviewBotLists', () => {
       logins: [],
     });
 
-    expect(await lists.forConnections({ connectionIds: [ownedId] })).toEqual(
-      new Map([[ownedId, []]]),
-    );
+    expect(
+      await lists.forConnections({
+        workspaceId: foundingWorkspaceId,
+        connectionIds: [ownedId],
+      }),
+    ).toEqual(new Map([[ownedId, []]]));
   });
 
   it('reports whether the list is the connection’s own', async () => {

@@ -84,6 +84,7 @@ export class GithubConnectionTracker implements ConnectionTracker {
       query.projectsToken = projectsToken;
     }
     const fieldMapping = await this.fieldMappings.githubFieldsOf({
+      workspaceId: target.workspaceId,
       connectionId: target.connectionId,
     });
     if (Object.keys(fieldMapping).length > 0) {

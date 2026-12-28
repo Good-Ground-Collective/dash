@@ -48,6 +48,7 @@ beforeEach(async () => {
   }
   await store.reset();
   await store.writer.replace({
+    workspaceId: foundingWorkspaceId,
     connectionId: ownedId,
     viewerLogin: 'ada',
     records: ActivityRecords.from({

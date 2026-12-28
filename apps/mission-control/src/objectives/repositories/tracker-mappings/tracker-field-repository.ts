@@ -7,6 +7,7 @@ import type { TrackerMapping } from '#src/objectives/contracts/tracker-mappings/
 import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
 import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
 import { TrackerValueAlreadyMappedError } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
+import { JoinedTransaction } from '#src/objectives/repositories/joined-transactions/joined-transaction.ts';
 import {
   trackerMappingPriorityValueTable,
   trackerMappingSeenValueTable,
@@ -37,11 +38,13 @@ export interface TrackerFieldRepository {
    * reads, so both are emptied when that changes.
    */
   setPriorityField(props: {
+    workspaceId: string;
     mappingId: string;
     field: MappedField | null;
     transaction?: Transaction | undefined;
   }): Promise<void>;
   setDueDateField(props: {
+    workspaceId: string;
     mappingId: string;
     field: MappedField | null;
     transaction?: Transaction | undefined;
@@ -51,6 +54,7 @@ export interface TrackerFieldRepository {
    * `TrackerValueAlreadyMappedError`, leaving the row as it was.
    */
   setPriority(props: {
+    workspaceId: string;
     mappingId: string;
     priority: Priority;
     values: readonly string[];
@@ -85,57 +89,25 @@ export class DrizzleTrackerFieldRepository implements TrackerFieldRepository {
     workspaceId: string;
     transaction?: Transaction | undefined;
   }): Promise<TrackerFieldMapping[]> {
-    const executor = props.transaction ?? this.database.orm;
-    const mappings = await executor
-      .select()
-      .from(trackerMappingTable)
-      .where(eq(trackerMappingTable.workspaceId, props.workspaceId))
-      .orderBy(asc(trackerMappingTable.scopeKey));
-    const ids = mappings.map(({ id }) => id);
-    const placed = await executor
-      .select()
-      .from(trackerMappingPriorityValueTable)
-      .where(inArray(trackerMappingPriorityValueTable.mappingId, ids))
-      .orderBy(asc(trackerMappingPriorityValueTable.value));
-    const seen = await executor
-      .select()
-      .from(trackerMappingSeenValueTable)
-      .where(
-        and(
-          inArray(trackerMappingSeenValueTable.mappingId, ids),
-          eq(trackerMappingSeenValueTable.kind, 'priority'),
-        ),
-      )
-      .orderBy(asc(trackerMappingSeenValueTable.value));
-    const field = (id: string | null, name: string | null) =>
-      id === null ? null : { id, name: name ?? id };
-
-    return mappings.map((row) => ({
-      id: row.id,
-      workspaceId: row.workspaceId,
-      provider: row.provider,
-      scopeKey: row.scopeKey,
-      scopeName: row.scopeName,
-      priorityField: field(row.priorityField, row.priorityFieldName),
-      dueDateField: field(row.dueDateField, row.dueDateFieldName),
-      priorities: placed
-        .filter(({ mappingId }) => mappingId === row.id)
-        .map(({ value, priority }) => ({ value, priority })),
-      seenPriorities: seen
-        .filter(({ mappingId }) => mappingId === row.id)
-        .map(({ value }) => value),
-    }));
+    return JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: (executor) => this.readFieldMappings(executor, props.workspaceId),
+    });
   }
 
   async setPriorityField(props: {
+    workspaceId: string;
     mappingId: string;
     field: MappedField | null;
     transaction?: Transaction | undefined;
   }): Promise<void> {
     const { mappingId, field } = props;
     const isMapping = eq(trackerMappingTable.id, mappingId);
-    await (props.transaction ?? this.database.orm).transaction(
-      async (transaction) => {
+    await JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: async (transaction) => {
         const [held] = await transaction
           .select()
           .from(trackerMappingTable)
@@ -172,24 +144,31 @@ export class DrizzleTrackerFieldRepository implements TrackerFieldRepository {
             ),
           );
       },
-    );
+    });
   }
 
   async setDueDateField(props: {
+    workspaceId: string;
     mappingId: string;
     field: MappedField | null;
     transaction?: Transaction | undefined;
   }): Promise<void> {
-    await (props.transaction ?? this.database.orm)
-      .update(trackerMappingTable)
-      .set({
-        dueDateField: props.field?.id ?? null,
-        dueDateFieldName: props.field?.name ?? null,
-      })
-      .where(eq(trackerMappingTable.id, props.mappingId));
+    await JoinedTransaction.run({
+      ...props,
+      database: this.database,
+      work: (executor) =>
+        executor
+          .update(trackerMappingTable)
+          .set({
+            dueDateField: props.field?.id ?? null,
+            dueDateFieldName: props.field?.name ?? null,
+          })
+          .where(eq(trackerMappingTable.id, props.mappingId)),
+    });
   }
 
   async setPriority(props: {
+    workspaceId: string;
     mappingId: string;
     priority: Priority;
     values: readonly string[];
@@ -199,8 +178,10 @@ export class DrizzleTrackerFieldRepository implements TrackerFieldRepository {
     const values = [...new Set(props.values)];
 
     try {
-      await (props.transaction ?? this.database.orm).transaction(
-        async (transaction) => {
+      await JoinedTransaction.isolated({
+        ...props,
+        database: this.database,
+        work: async (transaction) => {
           await transaction
             .update(trackerMappingTable)
             .set({ updatedAt: new Date() })
@@ -219,7 +200,7 @@ export class DrizzleTrackerFieldRepository implements TrackerFieldRepository {
               .values(values.map((value) => ({ mappingId, priority, value })));
           }
         },
-      );
+      });
     } catch (error) {
       if (priorityPlacedSchema.safeParse(error).success) {
         throw new TrackerValueAlreadyMappedError({ cause: error });
@@ -258,5 +239,50 @@ export class DrizzleTrackerFieldRepository implements TrackerFieldRepository {
         .values(placed)
         .onConflictDoNothing();
     }
+  }
+
+  private async readFieldMappings(
+    executor: Transaction,
+    workspaceId: string,
+  ): Promise<TrackerFieldMapping[]> {
+    const mappings = await executor
+      .select()
+      .from(trackerMappingTable)
+      .where(eq(trackerMappingTable.workspaceId, workspaceId))
+      .orderBy(asc(trackerMappingTable.scopeKey));
+    const ids = mappings.map(({ id }) => id);
+    const placed = await executor
+      .select()
+      .from(trackerMappingPriorityValueTable)
+      .where(inArray(trackerMappingPriorityValueTable.mappingId, ids))
+      .orderBy(asc(trackerMappingPriorityValueTable.value));
+    const seen = await executor
+      .select()
+      .from(trackerMappingSeenValueTable)
+      .where(
+        and(
+          inArray(trackerMappingSeenValueTable.mappingId, ids),
+          eq(trackerMappingSeenValueTable.kind, 'priority'),
+        ),
+      )
+      .orderBy(asc(trackerMappingSeenValueTable.value));
+    const field = (id: string | null, name: string | null) =>
+      id === null ? null : { id, name: name ?? id };
+
+    return mappings.map((row) => ({
+      id: row.id,
+      workspaceId: row.workspaceId,
+      provider: row.provider,
+      scopeKey: row.scopeKey,
+      scopeName: row.scopeName,
+      priorityField: field(row.priorityField, row.priorityFieldName),
+      dueDateField: field(row.dueDateField, row.dueDateFieldName),
+      priorities: placed
+        .filter(({ mappingId }) => mappingId === row.id)
+        .map(({ value, priority }) => ({ value, priority })),
+      seenPriorities: seen
+        .filter(({ mappingId }) => mappingId === row.id)
+        .map(({ value }) => value),
+    }));
   }
 }

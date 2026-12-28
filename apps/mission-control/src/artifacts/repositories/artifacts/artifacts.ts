@@ -76,6 +76,7 @@ export interface Artifacts {
   find(props: { artifactId: string }): Promise<ArtifactRecord | null>;
   /** The artifact with this id when `principalId` reported it, or null. */
   findForPrincipal(props: {
+    workspaceId: string;
     principalId: string;
     artifactId: string;
   }): Promise<ArtifactRecord | null>;
@@ -106,15 +107,18 @@ export interface Artifacts {
   >;
   /** The verdicts on the principal's settled versions that have not been delivered, oldest first and at most `limit`. It changes nothing, so a verdict not acknowledged comes back on the next call. */
   undeliveredStatuses(props: {
+    workspaceId: string;
     principalId: string;
     limit: number;
   }): Promise<ArtifactStatusRecord[]>;
   /** The keys of every verdict on the principal's settled versions that has not been delivered, with no limit, so a verdict can be found by the envelope id made from its key. It changes nothing. */
   undeliveredStatusKeys(props: {
+    workspaceId: string;
     principalId: string;
   }): Promise<ArtifactStatusKey[]>;
   /** Marks the verdicts on the principal's settled versions among `versionIds` as delivered, and answers the ids it marked. A version that is not the principal's, is pending, or was delivered already is left out. */
   markStatusesDelivered(props: {
+    workspaceId: string;
     principalId: string;
     versionIds: string[];
   }): Promise<string[]>;
@@ -129,6 +133,7 @@ export interface Artifacts {
   }): Promise<ArtifactHistory[]>;
   /** Attaches the principal's artifacts among `artifactIds` to the question, in addition to any question they are attached to already. Answers the ids of the artifacts that are attached to this question afterwards, so a caller can tell when one was not the principal's. */
   linkQuestion(props: {
+    workspaceId: string;
     principalId: string;
     artifactIds: string[];
     questionId: string;
@@ -152,7 +157,7 @@ export class DrizzleArtifacts implements Artifacts {
   }
 
   async find(props: { artifactId: string }): Promise<ArtifactRecord | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(artifactTable)
       .where(eq(artifactTable.id, props.artifactId));
@@ -160,26 +165,29 @@ export class DrizzleArtifacts implements Artifacts {
   }
 
   async findForPrincipal(props: {
+    workspaceId: string;
     principalId: string;
     artifactId: string;
   }): Promise<ArtifactRecord | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(artifactTable)
-      .where(
-        and(
-          eq(artifactTable.id, props.artifactId),
-          eq(artifactTable.serviceProfileId, props.principalId),
-        ),
-      );
-    return row === undefined ? null : ArtifactRows.artifact(row);
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(artifactTable)
+        .where(
+          and(
+            eq(artifactTable.id, props.artifactId),
+            eq(artifactTable.serviceProfileId, props.principalId),
+          ),
+        );
+      return row === undefined ? null : ArtifactRows.artifact(row);
+    });
   }
 
   async findVersion(props: { versionId: string }): Promise<{
     artifact: ArtifactRecord;
     version: ArtifactVersionRecord;
   } | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({ artifact: artifactTable, version: artifactVersionTable })
       .from(artifactVersionTable)
       .innerJoin(
@@ -198,7 +206,7 @@ export class DrizzleArtifacts implements Artifacts {
   async latest(props: {
     artifactId: string;
   }): Promise<ArtifactVersionRecord | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(artifactVersionTable)
       .where(eq(artifactVersionTable.artifactId, props.artifactId))
@@ -210,7 +218,7 @@ export class DrizzleArtifacts implements Artifacts {
   async versions(props: {
     artifactId: string;
   }): Promise<ArtifactVersionRecord[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(artifactVersionTable)
       .where(eq(artifactVersionTable.artifactId, props.artifactId))
@@ -241,7 +249,7 @@ export class DrizzleArtifacts implements Artifacts {
 
   async markVerdictDelivered(props: { versionId: string }): Promise<boolean> {
     return ArtifactVerdictDeliveries.markDelivered({
-      executor: this.database.orm,
+      executor: this.database.system,
       ...props,
     });
   }
@@ -253,50 +261,50 @@ export class DrizzleArtifacts implements Artifacts {
     }[]
   > {
     return ArtifactVerdictDeliveries.undelivered({
-      executor: this.database.orm,
+      executor: this.database.system,
       ...props,
     });
   }
 
   async undeliveredStatuses(props: {
+    workspaceId: string;
     principalId: string;
     limit: number;
   }): Promise<ArtifactStatusRecord[]> {
-    return ArtifactStatuses.undelivered({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactStatuses.undelivered({ executor: tx, ...props }),
+    );
   }
 
   async undeliveredStatusKeys(props: {
+    workspaceId: string;
     principalId: string;
   }): Promise<ArtifactStatusKey[]> {
-    return ArtifactStatuses.undeliveredKeys({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactStatuses.undeliveredKeys({ executor: tx, ...props }),
+    );
   }
 
   async markStatusesDelivered(props: {
+    workspaceId: string;
     principalId: string;
     versionIds: string[];
   }): Promise<string[]> {
-    return ArtifactStatuses.markDelivered({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactStatuses.markDelivered({ executor: tx, ...props }),
+    );
   }
 
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
     return ArtifactQuestionLinks.artifactsOf({
-      executor: this.database.orm,
+      executor: this.database.system,
       questionId: props.questionId,
     });
   }
 
   async questionIdsOf(props: { artifactId: string }): Promise<string[]> {
     return ArtifactQuestionLinks.questionIdsOf({
-      executor: this.database.orm,
+      executor: this.database.system,
       artifactId: props.artifactId,
     });
   }
@@ -305,13 +313,13 @@ export class DrizzleArtifacts implements Artifacts {
     questionIds: string[];
     workspaceId: string;
   }): Promise<ArtifactHistory[]> {
-    return ArtifactHistories.forQuestions({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactHistories.forQuestions({ executor: tx, ...props }),
+    );
   }
 
   async linkQuestion(props: {
+    workspaceId: string;
     principalId: string;
     artifactIds: string[];
     questionId: string;
@@ -319,9 +327,8 @@ export class DrizzleArtifacts implements Artifacts {
     if (props.artifactIds.length === 0) {
       return [];
     }
-    return ArtifactQuestionLinks.link({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactQuestionLinks.link({ executor: tx, ...props }),
+    );
   }
 }

@@ -70,7 +70,10 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
       });
     }
 
-    const [dismissed] = await this.items.dismissStopped({ id: item.id });
+    const [dismissed] = await this.items.dismissStopped({
+      id: item.id,
+      workspaceId: props.workspaceId,
+    });
     if (dismissed === undefined) {
       return item;
     }
@@ -113,6 +116,7 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     const outcome = await this.items.dismissFor({
       id: item.id,
       userIds: recipients,
+      workspaceId,
     });
     if (outcome === 'asked') {
       throw new NeedsYouItemAskedError();

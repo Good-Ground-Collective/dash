@@ -39,11 +39,13 @@ export interface SilenceCutoffs {
 export interface AgentSessionRepository {
   /** The session's own row, or `null` while only its subagents have reported or nothing has. */
   findOwn(props: {
+    workspaceId: string;
     reportedBy: string;
     sessionId: string;
   }): Promise<AgentSessionState | null>;
   /** Keeps `text` as the one-line summary of `source`, but only while the session's own `summary` is still `source`. Answers the session's own state as it now stands, or `null` when it has moved on or isn't there. */
   saveShortSummary(props: {
+    workspaceId: string;
     reportedBy: string;
     sessionId: string;
     source: string;
@@ -60,13 +62,22 @@ export interface AgentSessionRepository {
     benchId: string;
     since: Date;
   }): Promise<AgentSessionPlugin[]>;
-  /** Marks every `working` row by the `working` cutoffs and every `waiting` row by the `waiting` cutoffs: last updated at or before `staleBefore` is `stale`, and at or before `lostBefore` is `lost`. Rows in any other status, and rows already marked so, are left alone. A session's own row is also left alone while any of its subagents was updated after its own status's `staleBefore` or is waiting on a question. Each row is marked in a transaction of its own, in which `whenMarked` runs on `transaction` (`null` in memory): if it throws, that row's mark is rolled back and the error goes to `whenFailed`, or is thrown when there is none, and the sweep goes on with the next row. Answers the rows whose liveness changed and committed. */
+  /**
+   * Marks every `working` row by the `working` cutoffs and every `waiting` row by the `waiting`
+   * cutoffs: last updated at or before `staleBefore` is `stale`, and at or before `lostBefore` is
+   * `lost`. Rows in any other status, and rows already marked so, are left alone. A session's own
+   * row is also left alone while any of its subagents was updated after its own status's
+   * `staleBefore` or is waiting on a question. Each row is marked in a transaction of its own, in
+   * which `whenMarked` runs on `transaction`: if it throws, that row's mark is rolled back and the
+   * error goes to `whenFailed`, or is thrown when there is none, and the sweep goes on with the
+   * next row. Answers the rows whose liveness changed and committed.
+   */
   markSilent(props: {
     working: SilenceCutoffs;
     waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>;
     whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]>;
@@ -81,40 +92,46 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
   }
 
   async findOwn(props: {
+    workspaceId: string;
     reportedBy: string;
     sessionId: string;
   }): Promise<AgentSessionState | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(agentSessionTable)
-      .where(
-        and(
-          eq(agentSessionTable.reportedBy, props.reportedBy),
-          eq(agentSessionTable.sessionId, props.sessionId),
-          eq(agentSessionTable.agentId, parentAgentId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentSessionTable)
+        .where(
+          and(
+            eq(agentSessionTable.reportedBy, props.reportedBy),
+            eq(agentSessionTable.sessionId, props.sessionId),
+            eq(agentSessionTable.agentId, parentAgentId),
+          ),
         ),
-      );
+    );
     return row === undefined ? null : AgentSessionRows.state(row);
   }
 
   async saveShortSummary(props: {
+    workspaceId: string;
     reportedBy: string;
     sessionId: string;
     source: string;
     text: string;
   }): Promise<AgentSessionState | null> {
-    const [row] = await this.database.orm
-      .update(agentSessionTable)
-      .set({ shortSummary: props.text, shortSummarySource: props.source })
-      .where(
-        and(
-          eq(agentSessionTable.reportedBy, props.reportedBy),
-          eq(agentSessionTable.sessionId, props.sessionId),
-          eq(agentSessionTable.agentId, parentAgentId),
-          eq(agentSessionTable.summary, props.source),
-        ),
-      )
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(agentSessionTable)
+        .set({ shortSummary: props.text, shortSummarySource: props.source })
+        .where(
+          and(
+            eq(agentSessionTable.reportedBy, props.reportedBy),
+            eq(agentSessionTable.sessionId, props.sessionId),
+            eq(agentSessionTable.agentId, parentAgentId),
+            eq(agentSessionTable.summary, props.source),
+          ),
+        )
+        .returning(),
+    );
     return row === undefined ? null : AgentSessionRows.state(row);
   }
 
@@ -122,35 +139,36 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     since: Date;
     workspaceId: string;
   }): Promise<AgentSessionState[]> {
-    const orm = this.database.orm;
-    const updated = orm
-      .selectDistinct({
-        reportedBy: agentSessionTable.reportedBy,
-        sessionId: agentSessionTable.sessionId,
-      })
-      .from(agentSessionTable)
-      .where(
-        and(
-          eq(agentSessionTable.workspaceId, props.workspaceId),
-          gte(agentSessionTable.updatedAt, props.since),
-        ),
-      );
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) => {
+      const updated = tx
+        .selectDistinct({
+          reportedBy: agentSessionTable.reportedBy,
+          sessionId: agentSessionTable.sessionId,
+        })
+        .from(agentSessionTable)
+        .where(
+          and(
+            eq(agentSessionTable.workspaceId, props.workspaceId),
+            gte(agentSessionTable.updatedAt, props.since),
+          ),
+        );
 
-    const rows = await orm
-      .select()
-      .from(agentSessionTable)
-      .where(
-        and(
-          eq(agentSessionTable.workspaceId, props.workspaceId),
-          sql`(${agentSessionTable.reportedBy}, ${agentSessionTable.sessionId}) in ${updated}`,
-        ),
-      )
-      .orderBy(
-        asc(agentSessionTable.startedAt),
-        asc(agentSessionTable.agentId),
-        asc(agentSessionTable.sessionId),
-        asc(agentSessionTable.reportedBy),
-      );
+      return tx
+        .select()
+        .from(agentSessionTable)
+        .where(
+          and(
+            eq(agentSessionTable.workspaceId, props.workspaceId),
+            sql`(${agentSessionTable.reportedBy}, ${agentSessionTable.sessionId}) in ${updated}`,
+          ),
+        )
+        .orderBy(
+          asc(agentSessionTable.startedAt),
+          asc(agentSessionTable.agentId),
+          asc(agentSessionTable.sessionId),
+          asc(agentSessionTable.reportedBy),
+        );
+    });
     return rows.map((row) => AgentSessionRows.state(row));
   }
 
@@ -159,20 +177,22 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     benchId: string;
     since: Date;
   }): Promise<AgentSessionPlugin[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(agentSessionTable)
-      .where(
-        and(
-          eq(agentSessionTable.workspaceId, props.workspaceId),
-          eq(agentSessionTable.benchId, props.benchId),
-          eq(agentSessionTable.agentId, parentAgentId),
-          isNotNull(agentSessionTable.plugin),
-          ne(agentSessionTable.liveness, 'lost'),
-          gte(agentSessionTable.updatedAt, props.since),
-        ),
-      )
-      .orderBy(desc(agentSessionTable.updatedAt));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentSessionTable)
+        .where(
+          and(
+            eq(agentSessionTable.workspaceId, props.workspaceId),
+            eq(agentSessionTable.benchId, props.benchId),
+            eq(agentSessionTable.agentId, parentAgentId),
+            isNotNull(agentSessionTable.plugin),
+            ne(agentSessionTable.liveness, 'lost'),
+            gte(agentSessionTable.updatedAt, props.since),
+          ),
+        )
+        .orderBy(desc(agentSessionTable.updatedAt)),
+    );
     return rows.flatMap((row) => AgentSessionRows.pluginReport(row));
   }
 
@@ -181,11 +201,11 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>;
     whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]> {
-    const orm = this.database.orm;
+    const orm = this.database.system;
     const silence = sql<AgentLiveness>`case when ${agentSessionTable.status} = 'waiting' then ${DrizzleAgentSessionRepository.silenceBy(props.waiting)} else ${DrizzleAgentSessionRepository.silenceBy(props.working)} end`;
     const eligible = and(
       or(
@@ -239,11 +259,11 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     eligible: SQL | undefined;
     whenMarked?: (marked: {
       state: AgentSessionState;
-      transaction: DatabaseExecutor | null;
+      transaction: DatabaseExecutor;
     }) => Promise<void>;
   }): Promise<AgentSessionState | null> {
     const { candidate } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const [row] = await transaction
         .update(agentSessionTable)
         .set({ liveness: props.silence, livenessChangedAt: sql`now()` })

@@ -30,9 +30,8 @@ export class DrizzleArtifactTickets implements ArtifactTickets {
     refs: ReadonlySet<string>;
     limit: number;
   }): Promise<ArtifactTicketMatch[]> {
-    return ArtifactHistories.forTicketRefs({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      ArtifactHistories.forTicketRefs({ executor: tx, ...props }),
+    );
   }
 }

@@ -26,7 +26,10 @@ export class TicketBreakdownCheck implements MissionReadinessCheck {
       return { status: 'fail', detail: 'There are no tickets to work.' };
     }
 
-    const cycles = await this.cycles.findIn(objective);
+    const cycles = await this.cycles.findIn({
+      workspaceId: mission.workspaceId,
+      objective,
+    });
     if (cycles.length > 0) {
       const named = cycles
         .map((cycle) => TicketBreakdownCheck.names(objective, cycle))

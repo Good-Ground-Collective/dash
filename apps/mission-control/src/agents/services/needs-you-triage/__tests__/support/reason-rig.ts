@@ -1,3 +1,4 @@
+import { inMemoryExecutor } from '#src/platform/__tests__/support/in-memory-executor.ts';
 import { everyFoundingSessionFilter } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import {
   WatchdogScenario,
@@ -35,7 +36,7 @@ export class ReasonRig {
       ({ agentId }) => agentId === (payload.agentId ?? null),
     );
     if (state === undefined) throw new Error('Missing session');
-    await this.triage.triage({ state, transaction: null });
+    await this.triage.triage({ state, transaction: inMemoryExecutor });
   }
 
   /** Triages what the heartbeat moved forward and announces it. */
@@ -51,7 +52,7 @@ export class ReasonRig {
     );
     if (state === undefined) throw new Error('Missing session');
     await this.triage.announce(
-      await this.triage.triage({ state, transaction: null }),
+      await this.triage.triage({ state, transaction: inMemoryExecutor }),
     );
   }
 

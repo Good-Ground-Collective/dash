@@ -49,10 +49,12 @@ class Pulls {
 
   static async read(props: {
     connectionId: string;
+    workspaceId?: string;
     activity?: ReturnType<typeof GithubFeedFixtures.activity>;
     syncedAt?: Date;
   }): Promise<void> {
     await GithubRecordsDatabase.required(store).writer.replace({
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
       connectionId: props.connectionId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({
@@ -249,7 +251,10 @@ describe.skipIf(databaseUrl === null)(
       const elsewhere = await GithubRecordsDatabase.required(
         store,
       ).addGracesConnection({ installationId: '77', elsewhere: true });
-      await Pulls.read({ connectionId: elsewhere });
+      await Pulls.read({
+        connectionId: elsewhere,
+        workspaceId: graceWorkspaceId,
+      });
 
       await expect(Pulls.reviewed(graceId)).resolves.toBeNull();
       await expect(

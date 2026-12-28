@@ -4,8 +4,7 @@ import { missionStopTable } from '#src/missions/repositories/mission-stops/missi
 import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
 
 export const missionStopFixture: RequestScopedFixture = {
-  ownedBy: 'bench',
-  ownerColumn: 'reported_by',
+  ownedBy: 'reporter',
   seed: (executor, rows) =>
     executor.insert(missionStopTable).values({
       id: rows.task,

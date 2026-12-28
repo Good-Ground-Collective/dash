@@ -40,15 +40,16 @@ import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifa
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
-import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { TestAgentQuestions } from '#src/questions/__tests__/support/owner/owner-agent-questions.ts';
 import { LiveQuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
+import type { MailboxQuestion } from '#src/questions/contracts/mailbox-batch.ts';
 import { PublishingQuestionArtifactGate } from '#src/questions/services/question-artifact-gate/question-artifact-gate.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const held = { workspaceId: foundingWorkspaceId, hold: true };
+const inFounding = { workspaceId: foundingWorkspaceId };
 const artifactGateWorldPropsSchema = z.object({
   principalId: z.uuid(),
-  questions: z.custom<AgentQuestionRepository>(),
+  questions: z.custom<TestAgentQuestions>(),
   intake: z.custom<AgentQuestionIntakeRepository>(),
   items: z.custom<NeedsYouItemRepository>(),
   artifacts: z.custom<Artifacts>(),
@@ -71,7 +72,7 @@ export interface PendingArtifact {
 /** The question gate over one set of repositories, with the live events it published. */
 export class ArtifactGateWorld {
   readonly principalId: string;
-  readonly questions: AgentQuestionRepository;
+  readonly questions: TestAgentQuestions;
   readonly items: NeedsYouItemRepository;
   readonly artifacts: Artifacts;
   readonly renders: ArtifactRenders;
@@ -141,24 +142,14 @@ export class ArtifactGateWorld {
 
   /** Takes in two questions about one unlinked artifact that both passed the check before either was tied to it, as when their requests race, then ties and reconsiders each in turn. Answers the question ids, first and second. */
   async race(pending: PendingArtifact): Promise<[string, string]> {
-    const { principalId } = this;
     const messages = [pending, pending].map(({ artifactId }) =>
       ArtifactMailboxFixtures.question({ artifactIds: [artifactId] }),
     );
     for (const message of messages) {
-      const checked = await this.gate.check({ principalId, message });
-      if (checked.kind !== 'checked') {
-        throw new TypeError(`The question was not checked: ${checked.kind}`);
-      }
-      await this.intake.intake({ ...held, principalId, message });
+      await this.takeIn(message);
     }
     for (const message of messages) {
-      await this.gate.attach({ principalId, questionId: message.id, message });
-      await this.gate.reconsider({
-        principalId,
-        questionId: message.id,
-        verdict: null,
-      });
+      await this.tie(message);
     }
     return z.tuple([z.uuid(), z.uuid()]).parse(messages.map(({ id }) => id));
   }
@@ -178,18 +169,8 @@ export class ArtifactGateWorld {
             ],
           },
     );
-    const { principalId } = this;
-    const checked = await this.gate.check({ principalId, message });
-    if (checked.kind !== 'checked') {
-      throw new TypeError(`The question was not checked: ${checked.kind}`);
-    }
-    await this.intake.intake({ ...held, principalId, message });
-    await this.gate.attach({ principalId, questionId: message.id, message });
-    await this.gate.reconsider({
-      principalId,
-      questionId: message.id,
-      verdict: null,
-    });
+    await this.takeIn(message);
+    await this.tie(message);
     return message.id;
   }
 
@@ -228,6 +209,22 @@ export class ArtifactGateWorld {
   /** Tells the gate again about a version that is already settled, as a retried delivery does. */
   async redeliver(pending: PendingArtifact): Promise<void> {
     await this.settled(pending, { redelivery: true });
+  }
+
+  /** Checks the question and takes it in held back, as the mailbox does before tying it. */
+  private async takeIn(message: MailboxQuestion): Promise<void> {
+    const asked = { ...inFounding, principalId: this.principalId, message };
+    const checked = await this.gate.check(asked);
+    if (checked.kind !== 'checked') {
+      throw new TypeError(`The question was not checked: ${checked.kind}`);
+    }
+    await this.intake.intake({ ...asked, hold: true });
+  }
+
+  private async tie(message: MailboxQuestion): Promise<void> {
+    const asked = { principalId: this.principalId, questionId: message.id };
+    await this.gate.attach({ ...inFounding, ...asked, message });
+    await this.gate.reconsider({ ...asked, verdict: null });
   }
 
   private async record(props: {

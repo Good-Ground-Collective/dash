@@ -229,6 +229,7 @@ describe.skipIf(databaseUrl === null)('Needs you listing asks', () => {
       message.id,
       AgentQuestionFixtures.answerMessage(message.id),
       questionIds.ada,
+      foundingWorkspaceId,
     );
     const [answered] = await items.listOpen(asAda);
 
@@ -278,6 +279,7 @@ describe.skipIf(databaseUrl === null)(
         answered.id,
         AgentQuestionFixtures.answerMessage(answered.id),
         questionIds.ada,
+        foundingWorkspaceId,
       );
       const listed = await items.listOpen(asAda);
 
@@ -312,6 +314,7 @@ describe.skipIf(databaseUrl === null)(
           message.id,
           AgentQuestionFixtures.answerMessage(message.id),
           questionIds.ada,
+          foundingWorkspaceId,
         );
       }
       const listed = await items.listOpen(asAda);

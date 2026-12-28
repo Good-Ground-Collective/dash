@@ -8,9 +8,12 @@ import type { Database } from '#src/platform/services/database/database.ts';
 export interface ObjectiveDependencyReader {
   /**
    * The blocked-by edges between the tickets of the connection, as the last good read found
-   * them. The caller must have established that the person may read the connection.
+   * them. A connection of another workspace has none.
    */
-  edgesFor(props: { connectionId: string }): Promise<DependencyRecord[]>;
+  edgesFor(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<DependencyRecord[]>;
 }
 
 const drizzleObjectiveDependencyReaderPropsSchema = z.object({
@@ -27,13 +30,18 @@ export class DrizzleObjectiveDependencyReader implements ObjectiveDependencyRead
       drizzleObjectiveDependencyReaderPropsSchema.parse(props).database;
   }
 
-  async edgesFor(props: { connectionId: string }): Promise<DependencyRecord[]> {
-    return this.database.orm
-      .select({
-        ticketNodeId: objectiveDependencyTable.ticketNodeId,
-        blockedByNodeId: objectiveDependencyTable.blockedByNodeId,
-      })
-      .from(objectiveDependencyTable)
-      .where(eq(objectiveDependencyTable.connectionId, props.connectionId));
+  async edgesFor(props: {
+    workspaceId: string;
+    connectionId: string;
+  }): Promise<DependencyRecord[]> {
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          ticketNodeId: objectiveDependencyTable.ticketNodeId,
+          blockedByNodeId: objectiveDependencyTable.blockedByNodeId,
+        })
+        .from(objectiveDependencyTable)
+        .where(eq(objectiveDependencyTable.connectionId, props.connectionId)),
+    );
   }
 }

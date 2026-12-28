@@ -18,7 +18,10 @@ export interface ObjectiveDependencyCycles {
   find(props: { workspaceId: string; id: string }): Promise<string[][]>;
 
   /** The same groups for an objective already read, without reading the records again. */
-  findIn(objective: HeldObjective): Promise<string[][]>;
+  findIn(props: {
+    workspaceId: string;
+    objective: HeldObjective;
+  }): Promise<string[][]>;
 }
 
 const storedObjectiveDependencyCyclesPropsSchema = z.object({
@@ -51,16 +54,21 @@ export class StoredObjectiveDependencyCycles implements ObjectiveDependencyCycle
     if (objective === null) {
       throw new ObjectiveNotFoundError({ id: props.id });
     }
-    return this.findIn(objective);
+    return this.findIn({ workspaceId: props.workspaceId, objective });
   }
 
-  async findIn(objective: HeldObjective): Promise<string[][]> {
+  async findIn(props: {
+    workspaceId: string;
+    objective: HeldObjective;
+  }): Promise<string[][]> {
+    const { objective } = props;
     const open = (tickets: HeldObjective['tickets']) =>
       tickets
         .filter(({ state }) => state === 'open')
         .map(({ nodeId }) => nodeId);
     const own = new Set(open(objective.tickets));
     const edges = await this.dependencies.edgesFor({
+      workspaceId: props.workspaceId,
       connectionId: objective.connectionId,
     });
 

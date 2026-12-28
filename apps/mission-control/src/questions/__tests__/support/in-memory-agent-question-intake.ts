@@ -1,3 +1,4 @@
+import { inMemoryExecutor } from '#src/platform/__tests__/support/in-memory-executor.ts';
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -39,6 +40,7 @@ export class InMemoryAgentQuestionIntake implements AgentQuestionIntakeRepositor
       items: this.items,
       questionItems: new InMemoryNeedsYouItemQuestions({ items: this.items }),
       ...props,
+      transaction: inMemoryExecutor,
     });
   }
 
@@ -56,6 +58,7 @@ export class InMemoryAgentQuestionIntake implements AgentQuestionIntakeRepositor
       items: this.items,
       questionItems: new InMemoryNeedsYouItemQuestions({ items: this.items }),
       ...props,
+      transaction: inMemoryExecutor,
     });
   }
 }

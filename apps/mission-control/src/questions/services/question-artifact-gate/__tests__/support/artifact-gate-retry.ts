@@ -23,7 +23,11 @@ export class ArtifactGateRetry {
     const message = ArtifactMailboxFixtures.question({
       artifactIds: [pending.artifactId],
     });
-    const checked = await this.world.gate.check({ principalId, message });
+    const checked = await this.world.gate.check({
+      workspaceId: foundingWorkspaceId,
+      principalId,
+      message,
+    });
     if (checked.kind !== 'checked') {
       throw new TypeError(`The question was not checked: ${checked.kind}`);
     }

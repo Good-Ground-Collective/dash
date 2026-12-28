@@ -8,7 +8,10 @@ import {
 import { connectionGithubProjectFollowTable } from '#src/connections/repositories/github-project-follows/github-project-follows-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import type { TrackerScope } from '#src/objectives/definitions/tracker-scopes/tracker-scopes.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 /** What a workspace's connections cover of one GitHub organization or Jira space. */
 export interface TrackerScopeCoverage {
@@ -49,9 +52,14 @@ export class DrizzleTrackerScopeCatalog implements TrackerScopeCatalog {
     workspaceId: string;
     scopes: readonly TrackerScope[];
   }): Promise<ReadonlyMap<string, TrackerScopeCoverage>> {
-    const projects = await this.followedProjects(props);
-    const repositories = await this.coveredRepositories(props);
-    const sites = await this.jiraSites(props);
+    const { projects, repositories, sites } = await this.database.inWorkspace(
+      props.workspaceId,
+      async (tx) => ({
+        projects: await this.followedProjects(tx, props),
+        repositories: await this.coveredRepositories(tx, props),
+        sites: await this.jiraSites(tx, props),
+      }),
+    );
 
     return new Map(
       props.scopes.map((scope) => {
@@ -89,11 +97,12 @@ export class DrizzleTrackerScopeCatalog implements TrackerScopeCatalog {
     );
   }
 
-  private async followedProjects(props: {
-    workspaceId: string;
-  }): Promise<Owned[]> {
+  private async followedProjects(
+    executor: DatabaseExecutor,
+    props: { workspaceId: string },
+  ): Promise<Owned[]> {
     const follows = connectionGithubProjectFollowTable;
-    return this.database.orm
+    return executor
       .select({
         connectionId: follows.connectionId,
         id: follows.projectId,
@@ -105,11 +114,12 @@ export class DrizzleTrackerScopeCatalog implements TrackerScopeCatalog {
       .orderBy(asc(follows.connectionId), asc(follows.projectId));
   }
 
-  private async coveredRepositories(props: {
-    workspaceId: string;
-  }): Promise<Owned[]> {
+  private async coveredRepositories(
+    executor: DatabaseExecutor,
+    props: { workspaceId: string },
+  ): Promise<Owned[]> {
     const repositories = connectionRepositoryTable;
-    const rows = await this.database.orm
+    const rows = await executor
       .select({
         connectionId: repositories.connectionId,
         id: repositories.externalId,
@@ -133,11 +143,12 @@ export class DrizzleTrackerScopeCatalog implements TrackerScopeCatalog {
     }));
   }
 
-  private async jiraSites(props: {
-    workspaceId: string;
-  }): Promise<{ connectionId: string; site: string }[]> {
+  private async jiraSites(
+    executor: DatabaseExecutor,
+    props: { workspaceId: string },
+  ): Promise<{ connectionId: string; site: string }[]> {
     const credential = connectionJiraCredentialTable;
-    return this.database.orm
+    return executor
       .select({ connectionId: credential.connectionId, site: credential.site })
       .from(credential)
       .where(eq(credential.workspaceId, props.workspaceId))
