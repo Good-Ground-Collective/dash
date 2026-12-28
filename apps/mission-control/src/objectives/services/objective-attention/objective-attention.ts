@@ -75,7 +75,10 @@ export class StoredObjectiveAttention implements ObjectiveAttention {
         ? [{ id: record.nodeId, title: record.title }]
         : await this.epicsOfInitiative({ ...props, connection });
     const [edges, timeZone] = await Promise.all([
-      this.dependencies.edgesFor({ connectionId: connection.connectionId }),
+      this.dependencies.edgesFor({
+        workspaceId: props.workspaceId,
+        connectionId: connection.connectionId,
+      }),
       this.timeZones.zoneOf({ personId: props.userId }),
     ]);
 

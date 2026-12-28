@@ -27,6 +27,7 @@ import {
   objectiveSyncTable,
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: ObjectiveRecordsDatabase | undefined;
@@ -84,6 +85,7 @@ describe.skipIf(databaseUrl === null)(
       await database.addPersonalConnection();
       for (const connectionId of [ownedId, personalId]) {
         await database.writer.recordFailure({
+          workspaceId: foundingWorkspaceId,
           connectionId,
           error: 'Reading the tracker failed.',
           attemptedAt: fixedNow,

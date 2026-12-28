@@ -27,6 +27,7 @@ export interface TicketPriorityMapping {
    * priority of each mapped. A ticket whose tracker reports no raw value keeps its priority.
    */
   apply(props: {
+    workspaceId: string;
     connectionId: string;
     provider: string;
     records: ObjectiveRecords;
@@ -46,6 +47,7 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
   }
 
   async apply(props: {
+    workspaceId: string;
     connectionId: string;
     provider: string;
     records: ObjectiveRecords;
@@ -55,6 +57,7 @@ export class StoredTicketPriorityMapping implements TicketPriorityMapping {
     const { connectionId, records, transaction } = props;
     const scopes = StoredTicketPriorityMapping.scopesOf(records);
     await this.fieldMappings.recordSeen({
+      workspaceId: props.workspaceId,
       connectionId,
       values: StoredTicketPriorityMapping.seen({
         tickets: props.tickets,

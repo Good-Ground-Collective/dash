@@ -79,20 +79,34 @@ describe.skipIf(databaseUrl === null)('writing inside a transaction', () => {
     const row = { mappingId, source: 'label', values: ['wip'] } as const;
 
     await database.orm.transaction(async (transaction) => {
-      await mappings.setStage({ ...row, stage: 'doing', transaction });
+      await mappings.setStage({
+        workspaceId: foundingWorkspaceId,
+        ...row,
+        stage: 'doing',
+        transaction,
+      });
       await expect(
-        mappings.setStage({ ...row, stage: 'review', transaction }),
+        mappings.setStage({
+          workspaceId: foundingWorkspaceId,
+          ...row,
+          stage: 'review',
+          transaction,
+        }),
       ).rejects.toThrow(TrackerValueAlreadyMappedError);
       await mappings.recordSeen({
+        workspaceId: foundingWorkspaceId,
         mappingId,
         values: [{ kind: 'label', value: 'bug', ticketCount: 1 }],
         transaction,
       });
     });
 
-    expect(await mappings.stageValues({ mappingId })).toEqual([
-      { stage: 'doing', source: 'label', values: ['wip'] },
-    ]);
+    expect(
+      await mappings.stageValues({
+        workspaceId: foundingWorkspaceId,
+        mappingId,
+      }),
+    ).toEqual([{ stage: 'doing', source: 'label', values: ['wip'] }]);
     const [listed] = await mappings.list({ workspaceId: foundingWorkspaceId });
     expect(listed?.unmappedCount).toBe(1);
   });
@@ -104,6 +118,7 @@ describe.skipIf(databaseUrl === null)('seeing a value again', () => {
     const { id: mappingId } = await mappings.findOrCreate(acme);
     const seen = { kind: 'status', value: 'Blocked' } as const;
     await mappings.recordSeen({
+      workspaceId: foundingWorkspaceId,
       mappingId,
       values: [{ ...seen, ticketCount: 2 }],
     });
@@ -112,6 +127,7 @@ describe.skipIf(databaseUrl === null)('seeing a value again', () => {
       .set({ lastSeenAt: new Date(0) });
 
     await mappings.recordSeen({
+      workspaceId: foundingWorkspaceId,
       mappingId,
       values: [{ ...seen, ticketCount: 7 }],
     });
@@ -133,12 +149,14 @@ describe.skipIf(databaseUrl === null)('deleting a mapping’s workspace', () => 
       workspaceId: otherWorkspaceId,
     });
     await mappings.setStage({
+      workspaceId: otherWorkspaceId,
       mappingId,
       stage: 'doing',
       source: 'label',
       values: ['wip'],
     });
     await mappings.recordSeen({
+      workspaceId: otherWorkspaceId,
       mappingId,
       values: [{ kind: 'label', value: 'wip', ticketCount: 1 }],
     });

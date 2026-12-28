@@ -28,17 +28,23 @@ export class TrackerMappingCases {
     describe('a scope’s name', () => {
       it('is null until recorded, and then the latest one', async () => {
         const mappings = repository();
-        const { id: mappingId } = await mappings.findOrCreate(acme);
+        const held = await TrackerMappingCases.acmeMapping(mappings);
         const name = async () =>
           (await mappings.list(acme)).map(({ scopeName }) => scopeName);
         expect(await name()).toEqual([null]);
 
-        await mappings.recordScopeName({ mappingId, name: 'Acme' });
-        await mappings.recordScopeName({ mappingId, name: 'Acme Inc' });
+        await mappings.recordScopeName({
+          ...held,
+          name: 'Acme',
+        });
+        await mappings.recordScopeName({
+          ...held,
+          name: 'Acme Inc',
+        });
 
         expect(await name()).toEqual(['Acme Inc']);
-        const [held] = await mappings.fieldMappings(acme);
-        expect(held?.scopeName).toBe('Acme Inc');
+        const [stored] = await mappings.fieldMappings(acme);
+        expect(stored?.scopeName).toBe('Acme Inc');
       });
     });
   }
@@ -95,19 +101,25 @@ export class TrackerMappingCases {
     describe('setting a stage row', () => {
       it('replaces the row’s values and lists rows with the furthest stage last', async () => {
         const mappings = repository();
-        const { id: mappingId } = await mappings.findOrCreate(acme);
-        const done = { mappingId, stage: 'done', source: 'label' } as const;
-        await mappings.setStage({ ...done, values: ['shipped', 'closed'] });
+        const held = await TrackerMappingCases.acmeMapping(mappings);
+        const done = { ...held, stage: 'done', source: 'label' } as const;
         await mappings.setStage({
-          mappingId,
+          ...done,
+          values: ['shipped', 'closed'],
+        });
+        await mappings.setStage({
+          ...held,
           stage: 'verification',
           source: 'project_status',
           values: ['In QA', 'In QA'],
         });
 
-        await mappings.setStage({ ...done, values: ['released', 'closed'] });
+        await mappings.setStage({
+          ...done,
+          values: ['released', 'closed'],
+        });
 
-        expect(await mappings.stageValues({ mappingId })).toEqual([
+        expect(await mappings.stageValues(held)).toEqual([
           {
             stage: 'verification',
             source: 'project_status',
@@ -119,9 +131,13 @@ export class TrackerMappingCases {
 
       it('takes a second source once the row is emptied', async () => {
         const mappings = repository();
-        const { id: mappingId } = await mappings.findOrCreate(acme);
-        const row = { mappingId, stage: 'doing' } as const;
-        await mappings.setStage({ ...row, source: 'label', values: ['wip'] });
+        const held = await TrackerMappingCases.acmeMapping(mappings);
+        const row = { ...held, stage: 'doing' } as const;
+        await mappings.setStage({
+          ...row,
+          source: 'label',
+          values: ['wip'],
+        });
 
         await mappings.setStage({
           ...row,
@@ -134,7 +150,7 @@ export class TrackerMappingCases {
           values: ['In Progress'],
         });
 
-        expect(await mappings.stageValues({ mappingId })).toEqual([
+        expect(await mappings.stageValues(held)).toEqual([
           {
             stage: 'doing',
             source: 'project_status',
@@ -149,9 +165,13 @@ export class TrackerMappingCases {
     describe('refusing a stage row', () => {
       it('refuses a second source for a row that holds values, keeping them', async () => {
         const mappings = repository();
-        const { id: mappingId } = await mappings.findOrCreate(acme);
-        const row = { mappingId, stage: 'doing' } as const;
-        await mappings.setStage({ ...row, source: 'label', values: ['wip'] });
+        const held = await TrackerMappingCases.acmeMapping(mappings);
+        const row = { ...held, stage: 'doing' } as const;
+        await mappings.setStage({
+          ...row,
+          source: 'label',
+          values: ['wip'],
+        });
 
         await expect(
           mappings.setStage({
@@ -160,23 +180,23 @@ export class TrackerMappingCases {
             values: ['In Progress'],
           }),
         ).rejects.toThrow(TrackerStageSourceConflictError);
-        expect(await mappings.stageValues({ mappingId })).toEqual([
+        expect(await mappings.stageValues(held)).toEqual([
           { stage: 'doing', source: 'label', values: ['wip'] },
         ]);
       });
 
       it('refuses a value another row holds, keeping both rows', async () => {
         const mappings = repository();
-        const { id: mappingId } = await mappings.findOrCreate(acme);
+        const held = await TrackerMappingCases.acmeMapping(mappings);
         const source = 'label';
         await mappings.setStage({
-          mappingId,
+          ...held,
           stage: 'doing',
           source,
           values: ['wip'],
         });
         await mappings.setStage({
-          mappingId,
+          ...held,
           stage: 'review',
           source,
           values: ['pr'],
@@ -184,13 +204,13 @@ export class TrackerMappingCases {
 
         await expect(
           mappings.setStage({
-            mappingId,
+            ...held,
             stage: 'review',
             source,
             values: ['pr', 'wip'],
           }),
         ).rejects.toThrow(TrackerValueAlreadyMappedError);
-        expect(await mappings.stageValues({ mappingId })).toEqual([
+        expect(await mappings.stageValues(held)).toEqual([
           { stage: 'doing', source, values: ['wip'] },
           { stage: 'review', source, values: ['pr'] },
         ]);
@@ -202,9 +222,9 @@ export class TrackerMappingCases {
     describe('counting unmapped values', () => {
       it('counts the seen values no row holds under their own source, leaving priorities out', async () => {
         const mappings = repository();
-        const { id: mappingId } = await mappings.findOrCreate(acme);
+        const held = await TrackerMappingCases.acmeMapping(mappings);
         await mappings.recordSeen({
-          mappingId,
+          ...held,
           values: [
             { kind: 'label', value: 'wip', ticketCount: 2 },
             { kind: 'label', value: 'Done', ticketCount: 1 },
@@ -213,14 +233,14 @@ export class TrackerMappingCases {
           ],
         });
         await mappings.setStage({
-          mappingId,
+          ...held,
           stage: 'done',
           source: 'project_status',
           values: ['Done'],
         });
 
         await mappings.recordSeen({
-          mappingId,
+          ...held,
           values: [{ kind: 'label', value: 'wip', ticketCount: 5 }],
         });
 
@@ -230,5 +250,11 @@ export class TrackerMappingCases {
         expect(listed?.unmappedCount).toBe(2);
       });
     });
+  }
+
+  /** The founding workspace's mapping for acme, as the calls on it name it. */
+  private static async acmeMapping(repository: TrackerMappingRepository) {
+    const { id } = await repository.findOrCreate(acme);
+    return { workspaceId: acme.workspaceId, mappingId: id };
   }
 }

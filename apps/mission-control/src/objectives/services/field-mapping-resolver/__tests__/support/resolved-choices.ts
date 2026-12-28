@@ -3,6 +3,7 @@ import type {
   PlacedPriorityValue,
 } from '#src/objectives/contracts/field-mapping.ts';
 import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A resolver over choices held in the test itself. */
 export class ResolvedChoices {
@@ -20,7 +21,7 @@ export class ResolvedChoices {
         choicesOf: async () => choices,
         prioritiesOf: async () => [],
       },
-    }).jiraFieldsOf({ connectionId: 'c1' });
+    }).jiraFieldsOf({ workspaceId: foundingWorkspaceId, connectionId: 'c1' });
   }
 
   static async githubFields(choices: FieldChoice[]) {
@@ -29,7 +30,7 @@ export class ResolvedChoices {
         choicesOf: async () => choices,
         prioritiesOf: async () => [],
       },
-    }).githubFieldsOf({ connectionId: 'c1' });
+    }).githubFieldsOf({ workspaceId: foundingWorkspaceId, connectionId: 'c1' });
   }
 
   static async resolve(props: {
@@ -42,6 +43,10 @@ export class ResolvedChoices {
         choicesOf: async () => props.choices ?? [],
         prioritiesOf: async () => props.priorities ?? [],
       },
-    }).for({ connectionId: 'c1', provider: props.provider });
+    }).for({
+      workspaceId: foundingWorkspaceId,
+      connectionId: 'c1',
+      provider: props.provider,
+    });
   }
 }

@@ -18,10 +18,11 @@ import {
   StoredFieldMappings,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-field-mappings.ts';
 import { trackerMappingTable } from '#src/objectives/repositories/tracker-mappings/tracker-mappings-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredFieldMappings();
-const owned = { connectionId: ownedId };
+const owned = { workspaceId: foundingWorkspaceId, connectionId: ownedId };
 
 beforeAll(async () => {
   await stored.open({
@@ -72,6 +73,7 @@ describe.skipIf(databaseUrl === null)('priority values', () => {
 
     for (const scopeNodeId of ['ACME', 'acme']) {
       await stored.repository().recordSeen({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         values: [{ ...seenValues.high, scopeNodeId }],
       });

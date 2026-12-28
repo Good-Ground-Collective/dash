@@ -128,6 +128,7 @@ export class DbosConnectFixture {
       });
     }
     await store.writer.recordFailure({
+      workspaceId: foundingWorkspaceId,
       connectionId: connectedSources.justRead,
       error: 'Reading the tracker failed.',
       attemptedAt: new Date(),

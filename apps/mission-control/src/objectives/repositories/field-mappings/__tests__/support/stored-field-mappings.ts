@@ -70,7 +70,11 @@ export class StoredFieldMappings {
   /** Maps the scope’s priority to `field`, as a member of the founding workspace would. */
   async choose(scopeKey: string, field: MappedField): Promise<void> {
     const { mappings, mappingId } = await this.mappingOf(scopeKey);
-    await mappings.setPriorityField({ mappingId, field });
+    await mappings.setPriorityField({
+      workspaceId: foundingWorkspaceId,
+      mappingId,
+      field,
+    });
   }
 
   /** Replaces one P row of the scope and restages its stored tickets, as a change does. */
@@ -80,7 +84,12 @@ export class StoredFieldMappings {
     values: string[],
   ): Promise<void> {
     const { mappings, mappingId } = await this.mappingOf(scopeKey);
-    await mappings.setPriority({ mappingId, priority, values });
+    await mappings.setPriority({
+      workspaceId: foundingWorkspaceId,
+      mappingId,
+      priority,
+      values,
+    });
     await this.database.database.orm.transaction(async (transaction) => {
       await TrackerPriorityRestaging.restage({ transaction, mappingId });
     });
@@ -89,6 +98,7 @@ export class StoredFieldMappings {
   /** A read meets these values of acme’s Severity field. */
   async see(...rawValues: string[]): Promise<void> {
     await this.repository().recordSeen({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       values: rawValues.map((rawValue) => ({ ...seenValues.high, rawValue })),
     });
@@ -100,7 +110,11 @@ export class StoredFieldMappings {
   async highByProject() {
     const fieldsOf = await new StoredFieldMappingResolver({
       fieldMappings: this.repository(),
-    }).for({ connectionId: ownedId, provider: 'github' });
+    }).for({
+      workspaceId: foundingWorkspaceId,
+      connectionId: ownedId,
+      provider: 'github',
+    });
     const projects = await this.database.database.orm
       .select()
       .from(connectionGithubProjectFollowTable)
@@ -142,6 +156,7 @@ export class StoredFieldMappings {
     const { epic, ticket } = ObjectivesFixtures;
     await this.database.addJiraSite({ id: jiraSiteId });
     await this.database.writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: jiraSiteId,
       records: TrackerRecords.from({
         initiatives: [],

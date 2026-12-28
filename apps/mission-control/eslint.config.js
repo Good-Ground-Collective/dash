@@ -31,6 +31,13 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `objective-record-reader.ts`: the scheduled and webhook reads find connections across
+ *   workspaces, or before a connection's workspace is known.
+ * - `objective-orphan-repository.ts`: the daily sweep records and removes orphans across
+ *   workspaces.
+ * - `objective-sync-state-reader.ts`: the end of a read looks up which workspace to tell.
+ * - `objectives-settings-repository.ts`: a person's objectives filter belongs to the person, not
+ *   to any one workspace.
  * - `connection-repository.ts`: webhooks and the suspension recheck find a connection by its
  *   installation, before its workspace is known.
  * - `linked-account-repository.ts`: a linked account belongs to a person, not to any one
@@ -71,6 +78,10 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/objectives/repositories/objective-records/objective-record-reader.ts',
+  'src/objectives/repositories/objective-orphans/objective-orphan-repository.ts',
+  'src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts',
+  'src/objectives/repositories/objectives-settings/objectives-settings-repository.ts',
   'src/connections/repositories/connections/connection-repository.ts',
   'src/connections/repositories/linked-accounts/linked-account-repository.ts',
   'src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts',

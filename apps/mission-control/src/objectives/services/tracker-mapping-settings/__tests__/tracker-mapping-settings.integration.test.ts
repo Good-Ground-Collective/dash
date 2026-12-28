@@ -76,6 +76,7 @@ class Stored {
       ],
     });
     await ObjectiveRecordsDatabase.required(store).writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       records,
       truncated: false,
@@ -154,7 +155,12 @@ describe.skipIf(databaseUrl === null)('a change over Postgres', () => {
       settings.setStage({ ...row, stage: 'doing', values: ['Shipped'] }),
     ).rejects.toMatchObject({ code: 'VALUE_ALREADY_MAPPED' });
 
-    expect(await Stored.mappings().stageValues({ mappingId })).toContainEqual({
+    expect(
+      await Stored.mappings().stageValues({
+        workspaceId: foundingWorkspaceId,
+        mappingId,
+      }),
+    ).toContainEqual({
       stage: 'doing',
       source: 'label',
       values: ['status:wip'],

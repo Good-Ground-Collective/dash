@@ -87,6 +87,7 @@ class Stored {
       ],
     });
     await ObjectiveRecordsDatabase.required(store).writer.replace({
+      workspaceId,
       connectionId,
       records,
       restage: async (stored) => {
@@ -119,6 +120,7 @@ class Stored {
     const { id: mappingId } = await mappings.findOrCreate(scope);
     await Stored.orm().transaction(async (transaction) => {
       await mappings.setStage({
+        workspaceId: foundingWorkspaceId,
         mappingId,
         stage: 'review',
         source: 'label',
@@ -205,7 +207,12 @@ describe.skipIf(databaseUrl === null)('restaging Jira rows', () => {
     const restage = async (values: string[]) =>
       Stored.orm().transaction(async (transaction) => {
         const row = { mappingId, stage: 'review', source: 'status' } as const;
-        await mappings.setStage({ ...row, values, transaction });
+        await mappings.setStage({
+          workspaceId: foundingWorkspaceId,
+          ...row,
+          values,
+          transaction,
+        });
         await Stored.applier().restage({ ...space, transaction });
       });
 

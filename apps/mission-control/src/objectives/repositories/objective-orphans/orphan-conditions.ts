@@ -18,23 +18,23 @@ import {
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { readableConnection } from '#src/objectives/repositories/objective-records/readable-connection.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
 /** What a row keyed on a workspace and a node must meet to be orphaned, or removed as one. */
 export class OrphanConditions {
   /** Conditions that together hold when no connection of the row's workspace has its node in the initiative, epic or ticket tables, however that connection's last read went. */
   static heldNowhereInWorkspace(props: {
-    database: Database;
+    executor: DatabaseExecutor;
     row: { workspaceId: AnyColumn; nodeId: AnyColumn };
   }): SQL[] {
-    const { database, row } = props;
+    const { executor, row } = props;
     return [
       objectiveInitiativeTable,
       objectiveEpicTable,
       objectiveTicketTable,
     ].map((table) =>
       notExists(
-        database.orm
+        executor
           .select({ one: sql`1` })
           .from(table)
           .innerJoin(
@@ -59,11 +59,11 @@ export class OrphanConditions {
    * it holds back removal for as long as it is unread. A member can still discard the orphan.
    */
   static everyConnectionRead(props: {
-    database: Database;
+    executor: DatabaseExecutor;
     workspaceId: AnyColumn;
   }): SQL {
     return notExists(
-      props.database.orm
+      props.executor
         .select({ one: sql`1` })
         .from(connectionTable)
         .leftJoin(

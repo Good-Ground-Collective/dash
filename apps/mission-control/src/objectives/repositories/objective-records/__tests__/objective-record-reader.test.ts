@@ -86,6 +86,7 @@ describe.skipIf(databaseUrl === null)(
       };
 
       await writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Rate limited',
         attemptedAt: fixedNow,
@@ -97,6 +98,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       await writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: new Date(fixedNow.getTime() + 1000),
@@ -104,12 +106,14 @@ describe.skipIf(databaseUrl === null)(
       expect((await targetNow())?.rateLimitedUntil).toBeNull();
 
       await writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Rate limited',
         attemptedAt: new Date(fixedNow.getTime() + 2000),
         rateLimitedUntil: budgetBack,
       });
       await writer.replace({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         records: InMemoryObjectiveRecords.empty(),
         truncated: false,
@@ -131,6 +135,7 @@ describe.skipIf(databaseUrl === null)(
       ).toEqual([]);
 
       await writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: fixedNow,
@@ -169,6 +174,7 @@ describe('DrizzleObjectiveRecordReader placements', () => {
       ).toEqual([]);
 
       await writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
         error: 'Reading the tracker failed.',
         attemptedAt: fixedNow,
@@ -220,6 +226,7 @@ describe.skipIf(databaseUrl === null)(
       const { reader, writer } = database;
       await database.addPersonalConnection();
       await writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: personalId,
         error: 'Add a Projects token to read a personal account.',
         attemptedAt: fixedNow,
@@ -236,6 +243,7 @@ describe.skipIf(databaseUrl === null)(
       await database.addPersonalConnection();
       await database.addProjectsToken();
       await writer.recordFailure({
+        workspaceId: foundingWorkspaceId,
         connectionId: personalId,
         error:
           'Your Projects token was rejected; add a new one in Settings › GitHub',
