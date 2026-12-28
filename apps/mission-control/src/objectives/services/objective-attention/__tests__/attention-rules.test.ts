@@ -26,6 +26,7 @@ class Stored {
       priority: null,
       priorityRaw: null,
       priorityFieldId: null,
+      sandbox: null,
       scopeKey: null,
       statusLabels: null,
       projectStatus: null,

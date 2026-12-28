@@ -19,6 +19,19 @@ export const statusCategorySchema = z
 
 export const prioritySchema = z.enum(['P1', 'P2', 'P3']);
 
+export const sandboxMarkSchema = z
+  .enum(['host', 'container'])
+  .describe(
+    'Where a tracker item’s body says its work runs. Only these exact words are marks.',
+  );
+
+/** Reads the mark from the parsed YAML of a body’s LLM Context block, null for anything that isn’t a mapping with a known `sandbox`. */
+export const contextSandboxMarkSchema = z
+  .object({ sandbox: sandboxMarkSchema })
+  .transform(({ sandbox }) => sandbox)
+  .nullable()
+  .catch(null);
+
 const trackedItemSchema = externalRecordSchema.extend({
   title: z.string().min(1),
   state: workItemStateSchema,
@@ -62,6 +75,12 @@ const trackedItemSchema = externalRecordSchema.extend({
     .default(null)
     .describe(
       'The Project’s Status option as the tracker spells it, before `statusName` is worked out. Null when there is none.',
+    ),
+  sandbox: sandboxMarkSchema
+    .nullable()
+    .optional()
+    .describe(
+      'The mark in the item’s own body. Null or absent when it has none.',
     ),
 });
 
@@ -171,6 +190,7 @@ export const workItemSchema = z.discriminatedUnion('level', [
 export type WorkItemState = z.infer<typeof workItemStateSchema>;
 export type WorkItemStage = z.infer<typeof workItemStageSchema>;
 export type Priority = z.infer<typeof prioritySchema>;
+export type SandboxMark = z.infer<typeof sandboxMarkSchema>;
 export type ObjectiveEngineer = z.infer<typeof objectiveEngineerSchema>;
 export type Initiative = z.infer<typeof initiativeSchema>;
 export type Epic = z.infer<typeof epicSchema>;
