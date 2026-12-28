@@ -27,6 +27,8 @@ const (
 	// something in them cannot be sent.
 	undeliveredFor = 7 * 24 * time.Hour
 
+	defaultRunLastTry = 10 * time.Minute
+
 	maxReported = 20
 
 	// deleteAgainPolls is how many polls go by before what could not be
@@ -42,6 +44,8 @@ func (d *Daemon) runStates() *runstate.Store {
 }
 
 func (d *Daemon) runPoll() time.Duration { return cmp.Or(d.RunPoll, defaultRunPoll) }
+
+func (d *Daemon) runLastTry() time.Duration { return cmp.Or(d.RunLastTry, defaultRunLastTry) }
 
 // runServer sends what task runs leave in their own state folders, one worker
 // to a run, so one run's trouble never delays another's. The workers send only
@@ -144,8 +148,10 @@ func closed(done <-chan struct{}) bool {
 }
 
 // serve forwards one run's folders until ctx ends, or until the run has ended,
-// nothing is left waiting and the folders are removed. When removing them fails
-// they are opened again, since what was open may be set aside for deletion.
+// nothing is left waiting and the folders are removed. What is still waiting
+// undeliveredFor after the run ended is tried once more while the daemon holds
+// the claim, and then removed with the folders. When removing them fails they
+// are opened again, since what was open may be set aside for deletion.
 func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	tick := time.NewTicker(r.poll)
 	defer tick.Stop()
@@ -157,7 +163,7 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	}
 	defer func() { _ = confined.Close() }()
 
-	stop := r.forward(ctx, state, confined)
+	stop, tryOnce := r.forward(ctx, state, confined)
 	defer func() { stop() }()
 
 	kept := false
@@ -179,7 +185,7 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			continue
 		}
 		expired := time.Since(current.EndedAt) > undeliveredFor
-		if !expired && len(waiting(current, confined)) > 0 {
+		if !(expired && r.holding.Held()) && len(waiting(current, confined)) > 0 {
 			if !kept {
 				r.log("keeping the state folders of task %s until what it left waiting is sent", current.TaskID)
 				kept = true
@@ -189,6 +195,14 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 
 		stop()
 		left := waiting(current, confined)
+		if len(left) > 0 && expired && !said.lost {
+			r.log("task %s: ended over %s ago, trying one last time to send what it left", current.TaskID, undeliveredFor)
+			tryOnce(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			left = waiting(current, confined)
+		}
 		if len(left) == 0 || expired {
 			if !said.lost {
 				r.report(current, left)
@@ -204,7 +218,7 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			_ = confined.Close()
 			confined = reopened
 		}
-		stop = r.forward(ctx, current, confined)
+		stop, tryOnce = r.forward(ctx, current, confined)
 	}
 }
 
@@ -271,9 +285,10 @@ func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
 	return true
 }
 
-// forward starts the run's senders, and answers a function that stops them and
-// waits for them. It does nothing when called again.
-func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined) (stop func()) {
+// forward starts the run's senders. stop ends them and waits for them, and does
+// nothing when called again. tryOnce, for after stop, sends what is waiting once,
+// the heartbeats whatever became of the mailbox.
+func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined) (stop func(), tryOnce func(context.Context)) {
 	running, cancel := context.WithCancel(ctx)
 	var working sync.WaitGroup
 
@@ -303,10 +318,20 @@ func (r *runServer) forward(ctx context.Context, state runstate.State, confined 
 		working.Go(func() { keeper.Run(running) })
 	}
 
-	return func() {
+	stop = func() {
 		cancel()
 		working.Wait()
 	}
+	tryOnce = func(ctx context.Context) {
+		for _, deliver := range []func(context.Context) error{forwarder.DeliverOnce, beats.DeliverOnce} {
+			trying, cancel := context.WithTimeout(ctx, r.daemon.runLastTry())
+			if err := deliver(trying); err != nil && ctx.Err() == nil {
+				r.log("task %s: %v", state.TaskID, err)
+			}
+			cancel()
+		}
+	}
+	return stop, tryOnce
 }
 
 // copyAwayCache gives a run the owner's "I'm away" flag as last read, ahead of

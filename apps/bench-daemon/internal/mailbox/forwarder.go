@@ -212,6 +212,15 @@ func (f *Forwarder) Run(ctx context.Context) error {
 	}
 }
 
+// DeliverOnce makes one pass over the outboxes, taking no claim. Run must have
+// ended.
+func (f *Forwarder) DeliverOnce(ctx context.Context) error {
+	if _, err := f.deliverAll(ctx, map[string]struct{}{}); err != nil {
+		return fmt.Errorf("could not send the mailbox: %w", err)
+	}
+	return nil
+}
+
 // waitForClaim says why Run is not sending, once per wait.
 func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
 	if *waiting || f.SharesQuestions {
