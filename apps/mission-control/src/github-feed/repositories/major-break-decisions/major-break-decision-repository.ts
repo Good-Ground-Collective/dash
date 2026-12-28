@@ -24,6 +24,7 @@ const decisionLimit = 200;
 export interface MajorBreakDecisionRepository {
   /** Keeps the decisions one read of `connectionId` reached for the person, and deletes the person's decisions last reached more than 7 days before `decidedAt`. A decision the person's earlier read already reached stays one row, with `decidedAt` moved forward, its run and link as this read showed them, and its matched rule as the first read showed it. Pruning runs on every call, including one with no decisions. */
   record(props: {
+    workspaceId: string;
     userId: string;
     connectionId: string;
     decisions: readonly MajorBreakDecision[];
@@ -50,33 +51,18 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
   }
 
   async record(props: {
+    workspaceId: string;
     userId: string;
     connectionId: string;
     decisions: readonly MajorBreakDecision[];
     decidedAt: Date;
   }): Promise<void> {
-    await this.database.orm.transaction(async (executor) => {
-      if (props.decisions.length > 0) {
-        await DrizzleMajorBreakDecisionRepository.upsert({
-          executor,
-          ...props,
-        });
-      }
-      await executor
-        .delete(majorBreakDecisionTable)
-        .where(
-          and(
-            eq(majorBreakDecisionTable.userId, props.userId),
-            lt(
-              majorBreakDecisionTable.decidedAt,
-              new Date(
-                props.decidedAt.getTime() -
-                  majorBreakDecisionRetentionMilliseconds,
-              ),
-            ),
-          ),
-        );
-    });
+    if (props.decisions.length > 0) {
+      await this.database.inWorkspace(props.workspaceId, (tx) =>
+        DrizzleMajorBreakDecisionRepository.upsert({ executor: tx, ...props }),
+      );
+    }
+    await this.pruneExpired(props);
   }
 
   async since(props: {
@@ -84,25 +70,27 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
     workspaceId: string;
     since: Date;
   }): Promise<StoredMajorBreakDecision[]> {
-    const rows = await this.database.orm
-      .select(getTableColumns(majorBreakDecisionTable))
-      .from(majorBreakDecisionTable)
-      .innerJoin(
-        connectionTable,
-        eq(majorBreakDecisionTable.connectionId, connectionTable.id),
-      )
-      .where(
-        and(
-          eq(majorBreakDecisionTable.userId, props.userId),
-          eq(connectionTable.workspaceId, props.workspaceId),
-          gte(majorBreakDecisionTable.firstDecidedAt, props.since),
-        ),
-      )
-      .orderBy(
-        desc(majorBreakDecisionTable.firstDecidedAt),
-        desc(majorBreakDecisionTable.id),
-      )
-      .limit(decisionLimit);
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select(getTableColumns(majorBreakDecisionTable))
+        .from(majorBreakDecisionTable)
+        .innerJoin(
+          connectionTable,
+          eq(majorBreakDecisionTable.connectionId, connectionTable.id),
+        )
+        .where(
+          and(
+            eq(majorBreakDecisionTable.userId, props.userId),
+            eq(connectionTable.workspaceId, props.workspaceId),
+            gte(majorBreakDecisionTable.firstDecidedAt, props.since),
+          ),
+        )
+        .orderBy(
+          desc(majorBreakDecisionTable.firstDecidedAt),
+          desc(majorBreakDecisionTable.id),
+        )
+        .limit(decisionLimit),
+    );
     return rows.map((row) => ({
       connectionId: row.connectionId,
       repository: row.repository,
@@ -126,20 +114,47 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
     userId: string;
     workspaceId: string;
   }): Promise<Date | null> {
-    const [row] = await this.database.orm
-      .select({ first: min(majorBreakDecisionTable.firstDecidedAt) })
-      .from(majorBreakDecisionTable)
-      .innerJoin(
-        connectionTable,
-        eq(majorBreakDecisionTable.connectionId, connectionTable.id),
-      )
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ first: min(majorBreakDecisionTable.firstDecidedAt) })
+        .from(majorBreakDecisionTable)
+        .innerJoin(
+          connectionTable,
+          eq(majorBreakDecisionTable.connectionId, connectionTable.id),
+        )
+        .where(
+          and(
+            eq(majorBreakDecisionTable.userId, props.userId),
+            eq(connectionTable.workspaceId, props.workspaceId),
+          ),
+        ),
+    );
+    return row?.first ?? null;
+  }
+
+  /**
+   * Retention covers every decision kept for the person, whichever workspace's connection
+   * reached it, so it runs as the tables' owner. It follows the write, which first moves a
+   * decision reached again out of its reach.
+   */
+  private async pruneExpired(props: {
+    userId: string;
+    decidedAt: Date;
+  }): Promise<void> {
+    await this.database.system
+      .delete(majorBreakDecisionTable)
       .where(
         and(
           eq(majorBreakDecisionTable.userId, props.userId),
-          eq(connectionTable.workspaceId, props.workspaceId),
+          lt(
+            majorBreakDecisionTable.decidedAt,
+            new Date(
+              props.decidedAt.getTime() -
+                majorBreakDecisionRetentionMilliseconds,
+            ),
+          ),
         ),
       );
-    return row?.first ?? null;
   }
 
   private static async upsert(props: {

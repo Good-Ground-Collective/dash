@@ -18,6 +18,7 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
   readonly workspaces = new Map<string, string>();
 
   async record(props: {
+    workspaceId: string;
     userId: string;
     connectionId: string;
     decisions: readonly MajorBreakDecision[];

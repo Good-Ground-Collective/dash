@@ -61,6 +61,7 @@ export class FeedRoutes {
           ]);
 
         const reviewBots = await this.reviewBots.forConnections({
+          workspaceId,
           connectionIds: records.map(({ connectionId }) => connectionId),
         });
 

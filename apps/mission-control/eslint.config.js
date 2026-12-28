@@ -31,6 +31,17 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `github-record-reader.ts`: the sweeps choose which connections to read across every
+ *   workspace.
+ * - `sync-request-repository.ts`: GitHub reports a change before any workspace is known, and the
+ *   sweeps and follow-up reads look for it by connection.
+ * - `major-break-decision-repository.ts`: retention prunes a person's decisions in every
+ *   workspace.
+ * - `pull-review-submission-repository.ts`: a person uses an idempotency key once across all
+ *   their workspaces.
+ * - `review-snooze-repository.ts`: a snooze belongs to a person, not to any one workspace.
+ * - `watched-checks-repository.ts`: what a person watches belongs to them, not to any one
+ *   workspace.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -41,6 +52,12 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/github-feed/repositories/github-records/github-record-reader.ts',
+  'src/github-feed/repositories/sync-requests/sync-request-repository.ts',
+  'src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts',
+  'src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts',
+  'src/github-feed/repositories/review-snoozes/review-snooze-repository.ts',
+  'src/github-feed/repositories/watched-checks/watched-checks-repository.ts',
 ];
 
 /**
@@ -67,6 +84,14 @@ const workspaceIsolationTests = [
   'src/workspaces/__tests__/workspace-isolation.integration.test.ts',
   'src/workspaces/__tests__/workspace-live-isolation.integration.test.ts',
   'src/workspaces/__tests__/workspace-scenario-isolation.integration.test.ts',
+];
+
+/**
+ * Covers the row-level security of every table whose requests run under it, declared across
+ * several table files, so it is named for that list and not after one of them.
+ */
+const requestScopedTablesTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
 ];
 
 /**
@@ -113,6 +138,12 @@ export default [
   },
   {
     files: connectionRowSecurityTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: requestScopedTablesTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },
@@ -173,7 +204,6 @@ export default [
       'src/tasks/__tests__/colleague-token-privacy.test.ts',
       'src/tasks/__tests__/task-network.test.ts',
       'src/tasks/__tests__/task-queue-personal-bench.integration.test.ts',
-      'src/tasks/__tests__/task-row-security.integration.test.ts',
     ],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],

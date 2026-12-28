@@ -37,6 +37,7 @@ export class MajorBreakDecisionFixtures {
     decidedAt: Date,
   ): Promise<void> {
     return MajorBreakDecisionFixtures.current(store).record({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       connectionId: ownedId,
       decisions,

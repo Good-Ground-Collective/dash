@@ -16,6 +16,7 @@ import {
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { DrizzleSyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const earlier = new Date(fixedNow.getTime() - 60_000);
@@ -24,6 +25,7 @@ let store: GithubRecordsDatabase | undefined;
 class Stored {
   static async storeReadAt(syncedAt: Date) {
     await GithubRecordsDatabase.required(store).writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({

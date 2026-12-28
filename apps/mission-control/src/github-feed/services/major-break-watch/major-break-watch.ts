@@ -110,6 +110,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
     });
 
     await this.decisions.record({
+      workspaceId: read.workspaceId,
       userId: read.userId,
       connectionId: read.connectionId,
       decisions: MajorBreakDecisions.of({

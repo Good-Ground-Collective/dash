@@ -39,6 +39,7 @@ class Stored {
   static async write(props: { records: typeof merged; at: Date }) {
     const database = GithubRecordsDatabase.required(store);
     await database.writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       viewerLogin: 'ada',
       truncated: false,
@@ -208,6 +209,7 @@ describe.skipIf(databaseUrl === null)(
       const database = GithubRecordsDatabase.required(store);
 
       const ids = await database.reader.reviewRequestedPullRequestIds({
+        workspaceId: foundingWorkspaceId,
         connectionId: ownedId,
       });
 

@@ -7,7 +7,10 @@ import {
   githubPullRequestTable,
   githubRepoTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 import { workspaceMemberTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 export interface PullDetailsRepository {
@@ -44,36 +47,43 @@ export class DrizzlePullDetailsRepository
     nodeId: string;
     skipsDepartedGuests?: boolean;
   }): Promise<PullRequestTarget | null> {
-    const [found] = await this.database.orm
-      .select({
-        connectionId: connectionTable.id,
-        kind: connectionTable.kind,
-        installationId: connectionTable.installationId,
-        repository: githubRepoTable.fullName,
-        number: githubPullRequestTable.number,
-        title: githubPullRequestTable.title,
-        headSha: githubPullRequestTable.headSha,
-      })
-      .from(githubPullRequestTable)
-      .innerJoin(
-        connectionTable,
-        eq(githubPullRequestTable.connectionId, connectionTable.id),
-      )
-      .innerJoin(
-        githubRepoTable,
-        and(
-          eq(githubRepoTable.connectionId, githubPullRequestTable.connectionId),
-          eq(githubRepoTable.nodeId, githubPullRequestTable.repositoryNodeId),
-        ),
-      )
-      .where(
-        and(
-          DrizzlePullDetailsRepository.reachableBy(props),
-          props.skipsDepartedGuests ? this.ownedOrMadeByAMember() : undefined,
-        ),
-      )
-      .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
-      .limit(1);
+    const [found] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          connectionId: connectionTable.id,
+          kind: connectionTable.kind,
+          installationId: connectionTable.installationId,
+          repository: githubRepoTable.fullName,
+          number: githubPullRequestTable.number,
+          title: githubPullRequestTable.title,
+          headSha: githubPullRequestTable.headSha,
+        })
+        .from(githubPullRequestTable)
+        .innerJoin(
+          connectionTable,
+          eq(githubPullRequestTable.connectionId, connectionTable.id),
+        )
+        .innerJoin(
+          githubRepoTable,
+          and(
+            eq(
+              githubRepoTable.connectionId,
+              githubPullRequestTable.connectionId,
+            ),
+            eq(githubRepoTable.nodeId, githubPullRequestTable.repositoryNodeId),
+          ),
+        )
+        .where(
+          and(
+            DrizzlePullDetailsRepository.reachableBy(props),
+            props.skipsDepartedGuests
+              ? this.ownedOrMadeByAMember(tx)
+              : undefined,
+          ),
+        )
+        .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
+        .limit(1),
+    );
     return found ?? null;
   }
 
@@ -82,41 +92,46 @@ export class DrizzlePullDetailsRepository
     userId: string;
     nodeId: string;
   }): Promise<ReviewTarget | null> {
-    const [found] = await this.database.orm
-      .select({
-        connectionId: connectionTable.id,
-        kind: connectionTable.kind,
-        installationId: connectionTable.installationId,
-        repository: githubRepoTable.fullName,
-        number: githubPullRequestTable.number,
-        title: githubPullRequestTable.title,
-        nodeId: githubPullRequestTable.nodeId,
-        connectedBy: connectionTable.connectedBy,
-        headSha: githubPullRequestTable.headSha,
-        author: githubPullRequestTable.author,
-        state: githubPullRequestTable.state,
-      })
-      .from(githubPullRequestTable)
-      .innerJoin(
-        connectionTable,
-        eq(githubPullRequestTable.connectionId, connectionTable.id),
-      )
-      .innerJoin(
-        githubRepoTable,
-        and(
-          eq(githubRepoTable.connectionId, githubPullRequestTable.connectionId),
-          eq(githubRepoTable.nodeId, githubPullRequestTable.repositoryNodeId),
-        ),
-      )
-      .where(DrizzlePullDetailsRepository.reachableBy(props))
-      .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
-      .limit(1);
+    const [found] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          connectionId: connectionTable.id,
+          kind: connectionTable.kind,
+          installationId: connectionTable.installationId,
+          repository: githubRepoTable.fullName,
+          number: githubPullRequestTable.number,
+          title: githubPullRequestTable.title,
+          nodeId: githubPullRequestTable.nodeId,
+          connectedBy: connectionTable.connectedBy,
+          headSha: githubPullRequestTable.headSha,
+          author: githubPullRequestTable.author,
+          state: githubPullRequestTable.state,
+        })
+        .from(githubPullRequestTable)
+        .innerJoin(
+          connectionTable,
+          eq(githubPullRequestTable.connectionId, connectionTable.id),
+        )
+        .innerJoin(
+          githubRepoTable,
+          and(
+            eq(
+              githubRepoTable.connectionId,
+              githubPullRequestTable.connectionId,
+            ),
+            eq(githubRepoTable.nodeId, githubPullRequestTable.repositoryNodeId),
+          ),
+        )
+        .where(DrizzlePullDetailsRepository.reachableBy(props))
+        .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
+        .limit(1),
+    );
     return found ?? null;
   }
 
   /** Matches owned connections, read with the app's credentials, and the guest connections whose maker is still in the connection's workspace. */
-  private ownedOrMadeByAMember() {
-    const maker = this.database.orm
+  private ownedOrMadeByAMember(executor: DatabaseExecutor) {
+    const maker = executor
       .select({ userId: workspaceMemberTable.userId })
       .from(workspaceMemberTable)
       .where(
