@@ -73,7 +73,10 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
         const overrides = configs.find(
           (config) => config.principalId === bench.id,
         )?.overrides;
-        const { capacity, used } = await this.slots.of(bench.id);
+        const { capacity, used } = await this.slots.of({
+          workspaceId: bench.workspaceId,
+          benchId: bench.id,
+        });
         return this.view({
           bench,
           viewerId: props.userId,

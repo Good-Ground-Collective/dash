@@ -202,12 +202,14 @@ describe('StoredOwnedTaskImages checks of the images a message names', () => {
 
     await expect(
       services.images.owned.check({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         imageIds: ids,
       }),
     ).resolves.toBeUndefined();
     await expect(
       services.images.owned.check({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         imageIds: [],
       }),
@@ -227,6 +229,7 @@ describe('StoredOwnedTaskImages checks of the images a message names', () => {
     const foreignToChat = await services.uploaded(other.id, 6);
     const check = (imageIds: string[]) =>
       services.images.owned.check({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         imageIds,
       });
@@ -244,6 +247,7 @@ describe('StoredOwnedTaskImages checks of repeated ids', () => {
 
     await expect(
       services.images.owned.check({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         imageIds: [id, id, id, id, id],
       }),

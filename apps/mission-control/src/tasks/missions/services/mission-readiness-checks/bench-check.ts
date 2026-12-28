@@ -75,7 +75,10 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     bench: TaskBenchView,
   ): Promise<string | null> {
     const needed = 1 + mission.ticketsInFlight;
-    const { free } = await this.slots.of(bench.benchId);
+    const { free } = await this.slots.of({
+      workspaceId: mission.workspaceId,
+      benchId: bench.benchId,
+    });
     const slots = free === 1 ? 'slot' : 'slots';
     return free >= needed
       ? null

@@ -158,7 +158,12 @@ describe.skipIf(inject('databaseUrl') === null)(
         database: deployment.database,
         now: () => new Date(DeploymentBeforeMissionWorkspaces.at(3)),
       });
-      await expect(stops.claimPending(benches.forge)).resolves.toMatchObject([
+      await expect(
+        stops.claimPending({
+          workspaceId: workspaces.newer,
+          principalId: benches.forge,
+        }),
+      ).resolves.toMatchObject([
         { id: DeploymentBeforeMissionWorkspaces.id(2) },
       ]);
     });

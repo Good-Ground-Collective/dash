@@ -37,13 +37,23 @@ export class BenchSlotCases {
   private static refusesAnOversizedTask(world: () => TaskWorld): void {
     it('refuses a task heavier than the slots of an empty bench', async () => {
       expect(await BenchSlotCases.claim(world(), 3)).toBe('bench_full');
-      expect(await world().tasks.held(taskIds.deskBench)).toEqual([]);
+      expect(
+        await world().tasks.held({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual([]);
     });
   }
 
   private static countsUsage(world: () => TaskWorld): void {
     it('reads two slots until the owner chooses, and sums the held weights', async () => {
-      expect(await world().benchSlots.usage(taskIds.deskBench)).toEqual({
+      expect(
+        await world().benchSlots.usage({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual({
         capacity: 2,
         used: 0,
       });
@@ -53,11 +63,21 @@ export class BenchSlotCases {
       await BenchSlotCases.claim(world(), 1);
       await TaskQueueing.queue(world());
 
-      expect(await world().benchSlots.usage(taskIds.deskBench)).toEqual({
+      expect(
+        await world().benchSlots.usage({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual({
         capacity: 8,
         used: 5,
       });
-      expect(await world().benchSlots.usage(taskIds.spareBench)).toEqual({
+      expect(
+        await world().benchSlots.usage({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.spareBench,
+        }),
+      ).toEqual({
         capacity: 2,
         used: 0,
       });
@@ -73,9 +93,15 @@ export class BenchSlotCases {
         benchId: taskIds.deskBench,
         settings: limits,
       });
-      const kept = await world().benchSlots.usage(taskIds.deskBench);
+      const kept = await world().benchSlots.usage({
+        workspaceId: foundingWorkspaceId,
+        benchId: taskIds.deskBench,
+      });
       await BenchSlotCases.chooseSlots(world(), null);
-      const cleared = await world().benchSlots.usage(taskIds.deskBench);
+      const cleared = await world().benchSlots.usage({
+        workspaceId: foundingWorkspaceId,
+        benchId: taskIds.deskBench,
+      });
 
       expect(kept.capacity).toBe(8);
       expect(cleared.capacity).toBe(2);
@@ -104,6 +130,7 @@ export class BenchSlotCases {
   ): Promise<string> {
     const queued = await TaskQueueing.queue(world, { slotWeight });
     const result = await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: queued.id,
       now: TaskFixtures.after(1),

@@ -7,6 +7,7 @@ import { RevocationWorld } from '#src/tasks/__tests__/support/revocation/revocat
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TaskNotClaimableError } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const benchId = taskIds.deskBench;
 const world = RevocationWorld.use('dash_test_bench_login_fallback');
@@ -45,7 +46,10 @@ class Work {
 /** What the desk bench is offered. */
 class DeskOffers {
   static async taskIds(): Promise<string[]> {
-    const { offers } = await bench.queue.offers({ benchId });
+    const { offers } = await bench.queue.offers({
+      workspaceId: foundingWorkspaceId,
+      benchId,
+    });
     return offers.map((offer) => offer.taskId);
   }
 }
@@ -66,7 +70,11 @@ describe.skipIf(withoutDatabase)(
         const before = await DeskOffers.taskIds();
         const chosen = await world.claim(task);
         await expect(
-          bench.queue.claim({ benchId, taskId: task.id }),
+          bench.queue.claim({
+            workspaceId: foundingWorkspaceId,
+            benchId,
+            taskId: task.id,
+          }),
         ).rejects.toThrow(TaskNotClaimableError);
         const graceTokenId = await Work.token(agentId, taskIds.grace);
         const after = await DeskOffers.taskIds();
@@ -120,7 +128,11 @@ describe.skipIf(withoutDatabase)('a Personal bench', () => {
       const personal = await DeskOffers.taskIds();
       const refused = await world.claim(theirs);
       await expect(
-        bench.queue.claim({ benchId, taskId: theirs.id }),
+        bench.queue.claim({
+          workspaceId: foundingWorkspaceId,
+          benchId,
+          taskId: theirs.id,
+        }),
       ).rejects.toThrow(TaskNotClaimableError);
       const claimed = await world.claim(own);
 

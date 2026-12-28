@@ -8,6 +8,7 @@ import type {
 } from '#src/tasks/contracts/task.ts';
 import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
 import type {
+  BenchPlace,
   TaskCancelProps,
   TaskClaimProps,
   TaskClaimResult,
@@ -15,8 +16,10 @@ import type {
   TaskFinishResult,
   TaskLeaseResult,
   TaskOfferOptions,
+  TaskPlace,
   TaskSweepFailureProps,
   TaskUpdateProps,
+  ThreadPlace,
 } from '#src/tasks/contracts/task-operations.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { InMemoryTaskInsertions } from '#src/tasks/__tests__/support/task-insertion/in-memory-task-insertions.ts';
@@ -99,22 +102,24 @@ export class InMemoryTasks implements TaskRepository {
       : null;
   }
 
-  async listForThread(threadId: string): Promise<Task[]> {
-    return this.select((task) => task.threadId === threadId, 'queuedAt');
+  async listForThread(thread: ThreadPlace): Promise<Task[]> {
+    return this.select(InMemoryTasks.of(thread), 'queuedAt');
   }
 
-  async firstLinksForThread(threadId: string): Promise<TaskLinks> {
-    const [first] = this.select(
-      (task) => task.threadId === threadId,
-      'queuedAt',
-    );
+  async firstLinksForThread(thread: ThreadPlace): Promise<TaskLinks> {
+    const [first] = this.select(InMemoryTasks.of(thread), 'queuedAt');
     return first === undefined ? {} : structuredClone(first.links);
   }
 
-  async latestForThreads(threadIds: string[]): Promise<Map<string, Task>> {
+  async latestForThreads(props: {
+    workspaceId: string;
+    threadIds: string[];
+  }): Promise<Map<string, Task>> {
     const latest = new Map<string, Task>();
     for (const task of this.select(
-      (candidate) => threadIds.includes(candidate.threadId),
+      (candidate) =>
+        candidate.workspaceId === props.workspaceId &&
+        props.threadIds.includes(candidate.threadId),
       'queuedAt',
     )) {
       latest.set(task.threadId, task);
@@ -122,30 +127,36 @@ export class InMemoryTasks implements TaskRepository {
     return latest;
   }
 
-  async latestDone(threadId: string): Promise<Task | null> {
+  async latestDone(thread: ThreadPlace): Promise<Task | null> {
     const done = this.select(
-      (task) => task.threadId === threadId && task.state === 'done',
+      (task) => InMemoryTasks.of(thread)(task) && task.state === 'done',
       'endedAt',
     );
     return done.at(-1) ?? null;
   }
 
   async offers(
-    benchId: string,
+    bench: BenchPlace,
     limit: number,
     options: TaskOfferOptions = {},
   ): Promise<Task[]> {
+    const { benchId, workspaceId } = bench;
     const benchWorkspaceId = this.benchWorkspaceOf(benchId);
     const claim = { benchId, benchWorkspaceId, ...options };
     return this.select(
-      (task) => TaskLeases.isClaimableBy(task, claim, this.messages),
+      (task) =>
+        task.workspaceId === workspaceId &&
+        TaskLeases.isClaimableBy(task, claim, this.messages),
       'queuedAt',
     ).slice(0, limit);
   }
 
-  async held(benchId: string): Promise<Task[]> {
+  async held(bench: BenchPlace): Promise<Task[]> {
     return this.select(
-      (task) => task.benchId === benchId && TaskLeases.isHeld(task),
+      (task) =>
+        task.workspaceId === bench.workspaceId &&
+        task.benchId === bench.benchId &&
+        TaskLeases.isHeld(task),
       'queuedAt',
     );
   }
@@ -155,12 +166,12 @@ export class InMemoryTasks implements TaskRepository {
     const benchWorkspaceId = this.benchWorkspaceOf(props.benchId);
     const claim = { ...props, benchWorkspaceId };
     if (
-      found === undefined ||
+      found?.workspaceId !== props.workspaceId ||
       !TaskLeases.isClaimableBy(found, claim, this.messages)
     ) {
       return { kind: 'unavailable' };
     }
-    const { capacity, used } = await this.benchSlots.usage(props.benchId);
+    const { capacity, used } = await this.benchSlots.usage(props);
     if (used + found.slotWeight > capacity) {
       return { kind: 'bench_full' };
     }
@@ -175,11 +186,9 @@ export class InMemoryTasks implements TaskRepository {
     return { kind: 'claimed', task: structuredClone(found) };
   }
 
-  async renew(props: {
-    taskId: string;
-    claimId: string;
-    now: Date;
-  }): Promise<TaskLeaseResult> {
+  async renew(
+    props: TaskPlace & { claimId: string; now: Date },
+  ): Promise<TaskLeaseResult> {
     const found = this.heldUnder(props);
     if (found === undefined) {
       return { kind: 'lease_lost' };
@@ -207,7 +216,11 @@ export class InMemoryTasks implements TaskRepository {
 
   async finish(props: TaskFinishProps): Promise<TaskFinishResult> {
     const found = this.stored.get(props.taskId);
-    if (found?.claimId !== props.claimId || found.benchId !== props.benchId) {
+    if (
+      found?.workspaceId !== props.workspaceId ||
+      found.claimId !== props.claimId ||
+      found.benchId !== props.benchId
+    ) {
       return { kind: 'lease_lost' };
     }
     if (!TaskLeases.isHeld(found)) {
@@ -290,9 +303,11 @@ export class InMemoryTasks implements TaskRepository {
     return structuredClone(found);
   }
 
-  private heldUnder(props: { taskId: string; claimId: string }) {
+  private heldUnder(props: TaskPlace & { claimId: string }) {
     const found = this.stored.get(props.taskId);
-    return found?.claimId === props.claimId && TaskLeases.isHeld(found)
+    return found?.workspaceId === props.workspaceId &&
+      found.claimId === props.claimId &&
+      TaskLeases.isHeld(found)
       ? found
       : undefined;
   }
@@ -306,5 +321,11 @@ export class InMemoryTasks implements TaskRepository {
       .filter(fits)
       .sort((left, right) => time(left) - time(right))
       .map((task) => structuredClone(task));
+  }
+
+  private static of(thread: ThreadPlace): (task: Task) => boolean {
+    return (task) =>
+      task.workspaceId === thread.workspaceId &&
+      task.threadId === thread.threadId;
   }
 }

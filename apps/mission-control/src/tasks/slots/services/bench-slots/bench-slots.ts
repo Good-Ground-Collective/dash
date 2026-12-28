@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 
 const storedBenchSlotsPropsSchema = z.object({
@@ -11,7 +12,7 @@ export interface BenchSlots {
    * The bench's slots, how many its held tasks take, and how many are left. `free` is never below
    * zero, also when the owner lowered the slots under what the bench holds.
    */
-  of(benchId: string): Promise<{
+  of(bench: BenchPlace): Promise<{
     capacity: number;
     used: number;
     free: number;
@@ -26,8 +27,8 @@ export class StoredBenchSlots implements BenchSlots {
     this.repository = storedBenchSlotsPropsSchema.parse(props).repository;
   }
 
-  async of(benchId: string) {
-    const { capacity, used } = await this.repository.usage(benchId);
+  async of(bench: BenchPlace) {
+    const { capacity, used } = await this.repository.usage(bench);
     return { capacity, used, free: Math.max(0, capacity - used) };
   }
 }

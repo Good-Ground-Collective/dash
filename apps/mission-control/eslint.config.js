@@ -73,6 +73,19 @@ const systemDatabaseSyntax = [
  * - `agent-session-repository.ts`: the watchdog marks silent sessions of every workspace.
  * - `agent-question-intake-repository.ts`: releasing a held question knows only its principal,
  *   whose workspace is looked up first.
+ * - `task-repository.ts`: a person may stop their own task from any workspace.
+ * - `task-sweep-repository.ts`: the sweep reads and ends tasks of every workspace.
+ * - `chat-task-repository.ts`: the sweep releases and closes chats of every workspace, and a
+ *   question event names a person and a session but no workspace.
+ * - `task-limit-repository.ts`: the sweep looks for overdue tasks in every workspace.
+ * - `mission-run-control-repository.ts`: the done-mission sweep reads every workspace's open
+ *   missions, and a person may stop their own mission from any.
+ * - `departed-starter-task-repository.ts`: the sweep looks for departed starters' tasks in every
+ *   workspace.
+ * - `revoked-run-repository.ts`: a revoked token or GitHub link may hold runs in every workspace
+ *   its owner is in.
+ * - `task-image-repository.ts`: an image object is shared by every workspace's rows that name it,
+ *   so removing a task's images has to see them all.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -110,6 +123,14 @@ export const systemDatabaseCallers = [
   'src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts',
   'src/agents/repositories/agent-sessions/agent-session-repository.ts',
   'src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts',
+  'src/tasks/repositories/tasks/task-repository.ts',
+  'src/tasks/repositories/task-sweeps/task-sweep-repository.ts',
+  'src/tasks/repositories/tasks/chat-task-repository.ts',
+  'src/tasks/repositories/tasks/task-limit-repository.ts',
+  'src/tasks/repositories/tasks/mission-run-control-repository.ts',
+  'src/tasks/repositories/departed-starter-tasks/departed-starter-task-repository.ts',
+  'src/tasks/repositories/revoked-runs/revoked-run-repository.ts',
+  'src/tasks/repositories/task-images/task-image-repository.ts',
 ];
 
 /**

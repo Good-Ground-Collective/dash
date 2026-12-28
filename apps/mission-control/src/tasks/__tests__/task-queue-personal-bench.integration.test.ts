@@ -163,7 +163,10 @@ describe.skipIf(databaseUrl === null)(
           asked.thread,
         ]);
         await expect(
-          store.tasks.listForThread(asked.thread.id),
+          store.tasks.listForThread({
+            workspaceId: foundingWorkspaceId,
+            threadId: asked.thread.id,
+          }),
         ).resolves.toHaveLength(1);
       },
     );

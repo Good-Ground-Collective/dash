@@ -72,6 +72,7 @@ export class SessionStarterCases {
       ...changes,
     });
     const claimed = await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: session.principalId,
       taskId: queued.id,
       now: TaskFixtures.after(1),
@@ -80,6 +81,7 @@ export class SessionStarterCases {
       throw new TypeError(`The claim came to ${claimed.kind}`);
     }
     await world.tasks.finish({
+      workspaceId: foundingWorkspaceId,
       benchId: session.principalId,
       taskId: queued.id,
       claimId: TaskQueueing.claimIdOf(claimed.task),

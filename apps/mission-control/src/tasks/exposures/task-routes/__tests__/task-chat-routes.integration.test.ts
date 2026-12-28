@@ -169,9 +169,12 @@ describe('PATCH /api/tasks/:taskId/messages/:seq by another member', () => {
       statusCode: 409,
       body: { code: 'TASK_STARTER_LEFT' },
     });
-    expect(await harness.world.chatMessages.pending(chat.taskId)).toMatchObject(
-      [{ text: 'Old' }],
-    );
+    expect(
+      await harness.world.chatMessages.pending({
+        workspaceId: foundingWorkspaceId,
+        taskId: chat.taskId,
+      }),
+    ).toMatchObject([{ text: 'Old' }]);
   });
 
   it('answers 409 for an ended chat, and 400 for an empty text or a seq that is no number', async () => {
@@ -179,6 +182,7 @@ describe('PATCH /api/tasks/:taskId/messages/:seq by another member', () => {
     const empty = await chat.edit({ seq: 1, body: { text: '   ' } });
     const unnumbered = await chat.edit({ seq: 'first' });
     await harness.world.tasks.finish({
+      workspaceId: foundingWorkspaceId,
       benchId: chat.benchId,
       taskId: chat.taskId,
       claimId: chat.claimId,

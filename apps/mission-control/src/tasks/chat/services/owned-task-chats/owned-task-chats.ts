@@ -140,12 +140,14 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       workspaceId: task.workspaceId,
     });
     await this.images.check({
+      workspaceId: task.workspaceId,
       taskId: task.id,
       imageIds: props.imageIds,
     });
     const now = new Date();
 
     const { entry } = await this.messages.recordMessage({
+      workspaceId: task.workspaceId,
       taskId: task.id,
       authorUserId: props.userId,
       text: props.text,
@@ -180,15 +182,23 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       workspaceId: task.workspaceId,
     });
     const message = { taskId: task.id, seq: props.seq };
+    const { workspaceId } = task;
 
     const entry = await this.messages.editWaiting({
       ...message,
+      workspaceId,
       authorUserId: props.userId,
       text: props.text,
       sendNow: props.sendNow,
     });
     if (entry === null) {
-      if (!(await this.isOwnLine({ ...message, userId: props.userId }))) {
+      if (
+        !(await this.isOwnLine({
+          ...message,
+          workspaceId,
+          userId: props.userId,
+        }))
+      ) {
         throw new TaskMessageNotFoundError(message);
       }
       throw new TaskMessageAlreadyTakenError(message);
@@ -217,6 +227,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
   ): Promise<TranscriptEntry[]> {
     const task = await this.required(props);
     return this.lines.page({
+      workspaceId: task.workspaceId,
       taskId: task.id,
       afterSeq: props.afterSeq,
       limit: props.limit,
@@ -237,11 +248,13 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
   }
 
   private async isOwnLine(props: {
+    workspaceId: string;
     taskId: string;
     seq: number;
     userId: string;
   }): Promise<boolean> {
     const [line] = await this.lines.page({
+      workspaceId: props.workspaceId,
       taskId: props.taskId,
       afterSeq: props.seq - 1,
       limit: 1,

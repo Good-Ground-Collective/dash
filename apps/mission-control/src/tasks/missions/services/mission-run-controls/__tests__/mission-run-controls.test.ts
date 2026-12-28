@@ -102,6 +102,7 @@ describe('a bench releasing a mission asked to stop', () => {
 
     await expect(
       services.benchQueue.update({
+        workspaceId: foundingWorkspaceId,
         benchId,
         taskId: task.id,
         claimId,

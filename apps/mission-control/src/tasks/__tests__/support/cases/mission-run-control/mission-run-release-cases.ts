@@ -27,6 +27,7 @@ export class MissionRunReleaseCases {
 
         await expect(
           world().tasks.applyUpdate({
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             claimId,
             state: 'resumable',
@@ -58,6 +59,7 @@ export class MissionRunReleaseCases {
           });
           if (heard) {
             await controls.take({
+              workspaceId: foundingWorkspaceId,
               taskId: task.id,
               claimId,
               now: MissionRunFixtures.at(3),
@@ -65,6 +67,7 @@ export class MissionRunReleaseCases {
           }
 
           const released = await world().tasks.applyUpdate({
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             claimId,
             state: 'resumable',
@@ -82,6 +85,7 @@ export class MissionRunReleaseCases {
           });
           await expect(
             world().tasks.claim({
+              workspaceId: foundingWorkspaceId,
               benchId: taskIds.deskBench,
               taskId: task.id,
               now: MissionRunFixtures.at(5),
@@ -105,6 +109,7 @@ export class MissionRunReleaseCases {
 
         await expect(
           world().tasks.applyUpdate({
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             claimId,
             state: 'resumable',
@@ -129,6 +134,7 @@ export class MissionRunReleaseCases {
 
         await expect(
           world().tasks.applyUpdate({
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             claimId,
             state: 'resumable',

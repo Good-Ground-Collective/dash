@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  taskIds,
+  founding,
+  foundingDesk,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -15,14 +19,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const benchId = taskIds.deskBench;
-
 describe('FencedBenchTaskChat messages', () => {
   it('tells the pending messages in order until they are acknowledged', async () => {
     const { task, claimId } = await services.chatClaimed();
     await services.said(task.id, 'One');
     await services.said(task.id, 'Two');
-    const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
+    const claim = {
+      ...foundingDesk,
+      taskId: task.id,
+      claimId,
+      take: 'all' as const,
+    };
 
     const first = await services.benchChat.serve(claim);
     const again = await services.benchChat.serve(claim);
@@ -46,7 +53,12 @@ describe('FencedBenchTaskChat messages', () => {
 
   it('tells an interrupt once', async () => {
     const { task, claimId } = await services.chatClaimed();
-    const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
+    const claim = {
+      ...foundingDesk,
+      taskId: task.id,
+      claimId,
+      take: 'all' as const,
+    };
     await services.chats.interrupt({
       userId: taskIds.ada,
       workspaceId: foundingWorkspaceId,
@@ -56,14 +68,16 @@ describe('FencedBenchTaskChat messages', () => {
     expect((await services.benchChat.serve(claim)).interrupt).toBe(true);
     expect((await services.benchChat.serve(claim)).interrupt).toBe(false);
   });
+});
 
+describe('FencedBenchTaskChat refusals', () => {
   it('refuses a claim that is not the bench’s, and a task that is not a chat', async () => {
     const { task } = await services.chatClaimed();
     const research = await services.claimed();
 
     await expect(
       services.benchChat.serve({
-        benchId,
+        ...foundingDesk,
         taskId: task.id,
         claimId: crypto.randomUUID(),
         take: 'all',
@@ -71,7 +85,7 @@ describe('FencedBenchTaskChat messages', () => {
     ).rejects.toThrow(TaskLeaseLostError);
     await expect(
       services.benchChat.serve({
-        benchId,
+        ...foundingDesk,
         taskId: research.task.id,
         claimId: research.claimId,
         take: 'all',
@@ -85,15 +99,21 @@ describe('FencedBenchTaskChat deliveries', () => {
     const { task, claimId } = await services.chatClaimed();
     await services.said(task.id, 'One');
     await services.said(task.id, 'Two');
-    const claim = { benchId, taskId: task.id, claimId };
+    const claim = { ...foundingDesk, taskId: task.id, claimId };
     const { messages } = await services.benchChat.serve({
       ...claim,
       take: 'all',
     });
     const messageIds = messages.map((message) => message.id).toReversed();
 
-    await services.benchChat.acknowledge({ ...claim, messageIds });
-    await services.benchChat.acknowledge({ ...claim, messageIds });
+    await services.benchChat.acknowledge({
+      ...claim,
+      messageIds,
+    });
+    await services.benchChat.acknowledge({
+      ...claim,
+      messageIds,
+    });
 
     expect(services.chatEvents.deliveries).toEqual([
       { taskId: task.id, seqs: [1, 2] },
@@ -106,9 +126,9 @@ describe('FencedBenchTaskChat mission controls', () => {
     'tells a pause once to a %s read, and announces the paused mission',
     async (take) => {
       const { task, claimId } = await services.missionClaimed();
-      const claim = { benchId, taskId: task.id, claimId, take };
+      const claim = { ...foundingDesk, taskId: task.id, claimId, take };
       await services.world.missionRunControls.pause({
-        workspaceId: foundingWorkspaceId,
+        ...founding,
         taskId: task.id,
         now: new Date(),
       });
@@ -122,12 +142,13 @@ describe('FencedBenchTaskChat mission controls', () => {
 
   it('announces a served resume once and a served stop not at all', async () => {
     const { task, claimId } = await services.missionClaimed();
-    const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
-    const request = {
-      workspaceId: foundingWorkspaceId,
+    const claim = {
+      ...foundingDesk,
       taskId: task.id,
-      now: new Date(),
+      claimId,
+      take: 'all' as const,
     };
+    const request = { ...founding, taskId: task.id, now: new Date() };
     const controls = services.world.missionRunControls;
     await controls.pause(request);
     await services.benchChat.serve(claim);
@@ -146,14 +167,20 @@ describe('FencedBenchTaskChat mission controls', () => {
 describe('FencedBenchTaskChat transcript', () => {
   it('stores each line once and tells the owner only of new ones', async () => {
     const { task, claimId } = await services.chatClaimed();
-    const claim = { benchId, taskId: task.id, claimId };
+    const claim = { ...foundingDesk, taskId: task.id, claimId };
     const entries = [
       { seq: 1, role: 'agent' as const, text: 'Looking.' },
       { seq: 2, role: 'tool' as const, text: '{}', toolName: 'Read' },
     ];
 
-    await services.benchChat.storeEntries({ ...claim, entries });
-    await services.benchChat.storeEntries({ ...claim, entries });
+    await services.benchChat.storeEntries({
+      ...claim,
+      entries,
+    });
+    await services.benchChat.storeEntries({
+      ...claim,
+      entries,
+    });
 
     expect(
       (
@@ -174,7 +201,7 @@ describe('FencedBenchTaskChat transcript', () => {
   it('refuses to store for a claim that lapsed', async () => {
     const { task, claimId } = await services.chatClaimed();
     await services.benchQueue.finish({
-      benchId,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       outcome: 'done',
@@ -182,7 +209,7 @@ describe('FencedBenchTaskChat transcript', () => {
 
     await expect(
       services.benchChat.storeEntries({
-        benchId,
+        ...foundingDesk,
         taskId: task.id,
         claimId,
         entries: [{ seq: 1, role: 'agent', text: 'Late' }],
@@ -198,7 +225,7 @@ describe('FencedBenchTaskChat deltas', () => {
     services.clock.advance(20_000);
 
     await services.benchChat.publishDelta({
-      benchId,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       text: 'Looking at the',
@@ -210,6 +237,7 @@ describe('FencedBenchTaskChat deltas', () => {
     expect(await services.stored(task.id)).toEqual(before);
     expect(
       await services.world.transcript.page({
+        ...founding,
         taskId: task.id,
         afterSeq: 0,
         limit: 10,

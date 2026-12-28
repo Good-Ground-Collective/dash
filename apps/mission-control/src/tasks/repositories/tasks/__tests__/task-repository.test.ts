@@ -23,6 +23,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TaskWorlds } from '#src/tasks/__tests__/support/task-worlds.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 TaskWorlds.behaves({
   databaseName: 'dash_test_personal_claims',
@@ -60,6 +61,7 @@ TaskWorlds.behaves({
       const results = await Promise.all(
         Array.from({ length: 4 }, () =>
           database().tasks.claim({
+            workspaceId: foundingWorkspaceId,
             benchId: taskIds.deskBench,
             taskId: task.id,
             now: TaskFixtures.after(1),
@@ -84,6 +86,7 @@ TaskWorlds.behaves({
       const results = await Promise.all(
         queued.map((task) =>
           database().tasks.claim({
+            workspaceId: foundingWorkspaceId,
             benchId: taskIds.deskBench,
             taskId: task.id,
             now: TaskFixtures.after(1),
@@ -94,7 +97,12 @@ TaskWorlds.behaves({
       expect(
         results.filter((result) => result.kind === 'claimed'),
       ).toHaveLength(2);
-      expect(await database().tasks.held(taskIds.deskBench)).toHaveLength(2);
+      expect(
+        await database().tasks.held({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toHaveLength(2);
     });
   },
 });

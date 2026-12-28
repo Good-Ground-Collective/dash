@@ -12,6 +12,11 @@ export const taskIds = {
   otherWorkspace: otherWorkspaceId,
 } as const;
 
+/** Where the tests' rows are, unless a test says otherwise. */
+export const founding = { workspaceId: foundingWorkspaceId } as const;
+
+export const foundingDesk = { ...founding, benchId: taskIds.deskBench };
+
 /** Whose each bench is, as the bench's service account records. */
 export const taskBenchOwners: ReadonlyMap<string, string> = new Map([
   [taskIds.deskBench, taskIds.ada],

@@ -159,6 +159,7 @@ describe('what a bench reports about the Claude token of an agent run', () => {
 
   it('stores a rate-limit reading from a task.update on the token', async () => {
     await run.services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
       ...run.ids,
       state: 'running',
       rateLimit: reading,
@@ -227,6 +228,7 @@ describe('when the Claude token cannot be written', () => {
 
     await expect(
       run.services.benchQueue.update({
+        workspaceId: foundingWorkspaceId,
         ...run.ids,
         state: 'waiting_on_you',
         questionId: 'question-1',

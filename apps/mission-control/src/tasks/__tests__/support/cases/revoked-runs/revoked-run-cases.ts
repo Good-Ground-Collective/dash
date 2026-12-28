@@ -36,11 +36,13 @@ export class RevokedRunCases {
       const run = await MarkedRun.of(world(), 'chat');
 
       await world().tasks.renew({
+        workspaceId: foundingWorkspaceId,
         taskId: run.task.id,
         claimId: run.claimId,
         now: TaskFixtures.after(30),
       });
       const updated = await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: run.task.id,
         claimId: run.claimId,
         state: 'running',
@@ -223,6 +225,7 @@ export class RevokedRunCases {
       await expect(run.stored()).resolves.toMatchObject(cleared);
       await expect(
         world().tasks.claim({
+          workspaceId: foundingWorkspaceId,
           benchId: taskIds.deskBench,
           taskId: run.task.id,
           now: TaskFixtures.after(30),

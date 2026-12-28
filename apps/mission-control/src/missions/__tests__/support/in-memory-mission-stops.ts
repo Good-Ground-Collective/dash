@@ -7,6 +7,7 @@ import type {
 import { missionStopClaimLimit } from '#src/missions/contracts/mission-stop.ts';
 import { MissionStopExpiry } from '#src/missions/repositories/mission-stops/mission-stop-expiry.ts';
 import type {
+  MissionStopRecipient,
   MissionStopRepository,
   MissionStopSession,
 } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
@@ -27,7 +28,11 @@ export class InMemoryMissionStops implements MissionStopRepository {
     );
   }
 
-  async request(stop: NewMissionStop): Promise<MissionStopRequestResult> {
+  async request(props: {
+    workspaceId: string;
+    stop: NewMissionStop;
+  }): Promise<MissionStopRequestResult> {
+    const { stop } = props;
     const waiting = [...this.stored.values()].find(
       (kept) =>
         kept.reportedBy === stop.reportedBy &&
@@ -63,10 +68,12 @@ export class InMemoryMissionStops implements MissionStopRepository {
     return newest === undefined ? null : this.view(newest);
   }
 
-  async claimPending(principalId: string): Promise<MissionStopRecord[]> {
+  async claimPending(
+    recipient: MissionStopRecipient,
+  ): Promise<MissionStopRecord[]> {
     const pending = [...this.stored.values()].filter(
       (stop) =>
-        stop.reportedBy === principalId &&
+        stop.reportedBy === recipient.principalId &&
         stop.deliveredAt === null &&
         this.expiredAt(stop) === null,
     );
@@ -76,7 +83,7 @@ export class InMemoryMissionStops implements MissionStopRepository {
   }
 
   async markDelivered(
-    principalId: string,
+    recipient: MissionStopRecipient,
     ids: readonly string[],
   ): Promise<MissionStopDeliveryResult> {
     const now = new Date();
@@ -85,7 +92,7 @@ export class InMemoryMissionStops implements MissionStopRepository {
       const stop = this.stored.get(id);
       if (
         stop !== undefined &&
-        stop.reportedBy === principalId &&
+        stop.reportedBy === recipient.principalId &&
         stop.deliveredAt === null
       ) {
         stop.deliveredAt = now;

@@ -14,6 +14,8 @@ import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-
 import {
   taskEpoch,
   taskIds,
+  founding,
+  foundingDesk,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskImageUploadResult } from '#src/tasks/images/contracts/task-image.ts';
@@ -197,7 +199,7 @@ export class TaskServicesWorld {
   ): Promise<{ task: Task; claimId: string }> {
     const task = await this.chatAsked(props);
     const { payload } = await this.benchQueue.claim({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
     });
     return { task, claimId: payload.claimId };
@@ -221,7 +223,7 @@ export class TaskServicesWorld {
       },
     });
     const { payload } = await this.benchQueue.claim({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
     });
     return { task, claimId: payload.claimId };
@@ -289,7 +291,7 @@ export class TaskServicesWorld {
   ): Promise<{ task: Task; claimId: string }> {
     const task = await this.asked(props);
     const { payload } = await this.benchQueue.claim({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
     });
     return { task, claimId: payload.claimId };
@@ -304,7 +306,7 @@ export class TaskServicesWorld {
   }): Promise<Task> {
     const { task, claimId } = await this.claimed(props);
     return this.benchQueue.finish({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       outcome: props.outcome,
@@ -315,10 +317,7 @@ export class TaskServicesWorld {
   }
 
   async stored(taskId: string): Promise<Task | null> {
-    return this.world.tasks.find({
-      workspaceId: foundingWorkspaceId,
-      taskId: taskId,
-    });
+    return this.world.tasks.find({ ...founding, taskId: taskId });
   }
 
   private benchQueueOver(

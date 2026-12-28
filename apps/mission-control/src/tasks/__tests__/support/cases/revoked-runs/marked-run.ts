@@ -43,6 +43,7 @@ export class MarkedRun {
 
   finish(ending: Pick<TaskFinishProps, 'outcome' | 'failure' | 'sessionId'>) {
     return this.world.tasks.finish({
+      workspaceId: foundingWorkspaceId,
       ...ending,
       benchId: taskIds.deskBench,
       taskId: this.task.id,
@@ -53,6 +54,7 @@ export class MarkedRun {
 
   reportResumable() {
     return this.world.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId: this.task.id,
       claimId: this.claimId,
       state: 'resumable',
@@ -92,6 +94,7 @@ export class MarkedRun {
       mission: kind === 'mission' ? mission : undefined,
     });
     const claimed = await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: queued.id,
       now: TaskFixtures.after(0),

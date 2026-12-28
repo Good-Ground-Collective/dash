@@ -34,7 +34,12 @@ export class WaitingResumableRequeue implements ResumableRequeue {
     }
     const due =
       WaitingResumableRequeue.shouldRunAgain(task) ||
-      (await this.messages.pending(task.id)).length > 0;
+      (
+        await this.messages.pending({
+          workspaceId: task.workspaceId,
+          taskId: task.id,
+        })
+      ).length > 0;
     return due
       ? this.chatTasks.resume({
           workspaceId: task.workspaceId,

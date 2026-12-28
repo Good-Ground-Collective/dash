@@ -4,12 +4,13 @@ import { ChatListingCases } from '#src/tasks/__tests__/support/cases/chat-listin
 import {
   taskIds,
   TaskFixtures,
+  founding,
+  foundingDesk,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What the task rows do for a chat: its slot, its way back from `resumable`, its interrupt, and its close. */
 export class ChatTaskCases {
@@ -37,6 +38,7 @@ export class ChatTaskCases {
       ownerUserId,
     });
     const result = await world.tasks.applyUpdate({
+      ...founding,
       taskId: chat.id,
       claimId: TaskQueueing.claimIdOf(chat),
       state: 'resumable',
@@ -58,13 +60,13 @@ export class ChatTaskCases {
         sessionId: 'session-1',
         resumableAt: TaskFixtures.after(10),
       });
-      expect(await world().tasks.held(taskIds.deskBench)).toEqual([]);
+      expect(await world().tasks.held(foundingDesk)).toEqual([]);
       for (const offset of [0, 1]) {
         const queued = await TaskQueueing.queue(world(), {
           queuedAt: TaskFixtures.after(20 + offset),
         });
         const claim = await world().tasks.claim({
-          benchId: taskIds.deskBench,
+          ...foundingDesk,
           taskId: queued.id,
           now: TaskFixtures.after(30),
         });
@@ -89,14 +91,11 @@ export class ChatTaskCases {
         }),
       ).toBeNull();
       expect(
-        await world().chatTasks.resume({
-          workspaceId: foundingWorkspaceId,
-          taskId: research.id,
-        }),
+        await world().chatTasks.resume({ ...founding, taskId: research.id }),
       ).toBeNull();
 
       const queued = await world().chatTasks.resume({
-        workspaceId: foundingWorkspaceId,
+        ...founding,
         taskId: chat.id,
       });
       expect(queued).toMatchObject({
@@ -107,9 +106,7 @@ export class ChatTaskCases {
         resumableAt: null,
       });
       expect(
-        (await world().tasks.offers(taskIds.deskBench, 10)).map(
-          (task) => task.id,
-        ),
+        (await world().tasks.offers(foundingDesk, 10)).map((task) => task.id),
       ).toEqual([chat.id]);
     });
   }
@@ -121,7 +118,7 @@ export class ChatTaskCases {
         kind: 'chat',
       });
       const claimId = TaskQueueing.claimIdOf(chat);
-      const asked = { workspaceId: foundingWorkspaceId, taskId: chat.id };
+      const asked = { ...founding, taskId: chat.id };
 
       expect(
         await world().chatTasks.requestInterrupt({
@@ -139,15 +136,24 @@ export class ChatTaskCases {
 
       expect(
         await world().chatTasks.takeInterrupt({
+          ...founding,
           taskId: chat.id,
           claimId: crypto.randomUUID(),
         }),
       ).toBe(false);
       expect(
-        await world().chatTasks.takeInterrupt({ taskId: chat.id, claimId }),
+        await world().chatTasks.takeInterrupt({
+          ...founding,
+          taskId: chat.id,
+          claimId,
+        }),
       ).toBe(true);
       expect(
-        await world().chatTasks.takeInterrupt({ taskId: chat.id, claimId }),
+        await world().chatTasks.takeInterrupt({
+          ...founding,
+          taskId: chat.id,
+          claimId,
+        }),
       ).toBe(false);
     });
 
@@ -160,7 +166,7 @@ export class ChatTaskCases {
       for (const task of [research, queued]) {
         expect(
           await world().chatTasks.requestInterrupt({
-            workspaceId: foundingWorkspaceId,
+            ...founding,
             taskId: task.id,
             now: TaskFixtures.after(2),
           }),
@@ -181,25 +187,23 @@ export class ChatTaskCases {
         queuedAt: TaskFixtures.after(2),
       });
 
-      const withoutChats = await world().tasks.offers(taskIds.deskBench, 1, {
+      const withoutChats = await world().tasks.offers(foundingDesk, 1, {
         chat: false,
       });
       expect(withoutChats.map((task) => task.id)).toEqual([research.id]);
       expect(
-        (await world().tasks.offers(taskIds.deskBench, 10)).map(
-          (task) => task.id,
-        ),
+        (await world().tasks.offers(foundingDesk, 10)).map((task) => task.id),
       ).toEqual([chat.id, research.id]);
 
       const refused = await world().tasks.claim({
-        benchId: taskIds.deskBench,
+        ...foundingDesk,
         taskId: chat.id,
         now: TaskFixtures.after(3),
         chat: false,
       });
       expect(refused.kind).toBe('unavailable');
       const claimed = await world().tasks.claim({
-        benchId: taskIds.deskBench,
+        ...foundingDesk,
         taskId: chat.id,
         now: TaskFixtures.after(3),
         chat: true,
@@ -279,7 +283,7 @@ export class ChatTaskCases {
         now: TaskFixtures.after(2),
       });
       await world().tasks.finish({
-        benchId: taskIds.deskBench,
+        ...foundingDesk,
         taskId: ended.id,
         claimId: TaskQueueing.claimIdOf(ended),
         outcome: 'done',
@@ -317,7 +321,7 @@ export class ChatTaskCases {
       const chat = await ChatTaskCases.resumableChat(world());
 
       const cancelled = await world().tasks.cancelQueued({
-        workspaceId: foundingWorkspaceId,
+        ...founding,
         taskId: chat.id,
         now: TaskFixtures.after(20),
       });

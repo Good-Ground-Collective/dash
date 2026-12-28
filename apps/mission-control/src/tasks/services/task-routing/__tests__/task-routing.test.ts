@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  taskIds,
+  founding,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import {
   TaskBenchNotAssignedError,
   TaskNoBenchError,
@@ -171,12 +174,13 @@ describe('AgentTaskRouting for a follow-up', () => {
     services.capableBenches.allowAgents(spareBench);
     await services.world.claudeTokens.lend({ agentId });
     const task = await AdaWork.create({ agentId });
+    const spare = { ...founding, benchId: spareBench };
     const { payload } = await services.benchQueue.claim({
-      benchId: spareBench,
+      ...spare,
       taskId: task.id,
     });
     await services.benchQueue.finish({
-      benchId: spareBench,
+      ...spare,
       taskId: task.id,
       claimId: payload.claimId,
       outcome: 'done',

@@ -147,7 +147,10 @@ export class StoredMissionStart implements MissionStart {
     }
 
     const weight = StoredMissionStart.weightOf(request);
-    const { capacity } = await this.props.slots.of(benchId);
+    const { capacity } = await this.props.slots.of({
+      workspaceId: request.workspaceId,
+      benchId,
+    });
     if (weight > capacity) {
       throw new MissionTooLargeError({ weight, capacity });
     }

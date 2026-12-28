@@ -23,6 +23,17 @@ import { agentHeartbeatFixture } from '#src/workspaces/__tests__/support/request
 import { agentSessionUsageFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-session-usage-fixture.ts';
 import { needsYouItemFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/needs-you-item-fixture.ts';
 import { agentQuestionFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-question-fixture.ts';
+import { researchThreadFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/research-thread-fixture.ts';
+import { taskSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-settings-fixture.ts';
+import { taskTranscriptEntryFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-transcript-entry-fixture.ts';
+import { taskChatMessageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-chat-message-fixture.ts';
+import { taskImageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-image-fixture.ts';
+import { taskBenchSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-bench-settings-fixture.ts';
+import { missionStatusFixture } from '#src/workspaces/__tests__/support/request-scoped/missions/mission-status-fixture.ts';
+import { missionStopFixture } from '#src/workspaces/__tests__/support/request-scoped/missions/mission-stop-fixture.ts';
+import { missionNoteFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-fixture.ts';
+import { missionNoteMarkFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-mark-fixture.ts';
+import { missionNoteResumeFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-resume-fixture.ts';
 import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
 import type { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
 
@@ -53,4 +64,15 @@ export const requestScopedFixtures = {
   agent_session_usage: agentSessionUsageFixture,
   needs_you_item: needsYouItemFixture,
   agent_question: agentQuestionFixture,
+  research_thread: researchThreadFixture,
+  task_settings: taskSettingsFixture,
+  task_transcript_entry: taskTranscriptEntryFixture,
+  task_chat_message: taskChatMessageFixture,
+  task_image: taskImageFixture,
+  task_bench_settings: taskBenchSettingsFixture,
+  mission_status: missionStatusFixture,
+  mission_stop: missionStopFixture,
+  mission_note: missionNoteFixture,
+  mission_note_mark: missionNoteMarkFixture,
+  mission_note_resume: missionNoteResumeFixture,
 } satisfies Record<(typeof requestScopedTables)[number], RequestScopedFixture>;

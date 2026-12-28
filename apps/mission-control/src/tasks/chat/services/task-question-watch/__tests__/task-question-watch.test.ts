@@ -10,6 +10,7 @@ import {
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { LiveTaskQuestionWatch } from '#src/tasks/chat/services/task-question-watch/task-question-watch.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A chat of `ownerUserId` on the bench, whose agent runs under `session-1`. */
 class SessionChat {
@@ -23,6 +24,7 @@ class SessionChat {
       now: TaskFixtures.after(1),
     });
     const result = await world.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId: chat.id,
       claimId: TaskQueueing.claimIdOf(chat),
       state: 'running',

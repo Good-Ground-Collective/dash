@@ -52,6 +52,7 @@ export class RevocationWorld {
 
   claim(task: Task, tasks = this.store.tasks): Promise<TaskClaimResult> {
     return tasks.claim({
+      workspaceId: task.workspaceId,
       benchId: task.benchId ?? taskIds.deskBench,
       taskId: task.id,
       now: new Date(),

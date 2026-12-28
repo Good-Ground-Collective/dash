@@ -13,7 +13,6 @@ import type {
   MissionNoteStoreResult,
   QuestionDecisionDraft,
 } from '#src/memory/contracts/mission-note.ts';
-import { MissionNoteInsertError } from '#src/memory/errors.ts';
 import { DrizzleMissionNoteMemberChanges } from '#src/memory/repositories/mission-notes/mission-note-member-changes.ts';
 import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-note-rows.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
@@ -79,7 +78,8 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
   }
 
   async store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult> {
-    return this.database.orm.transaction(
+    return this.database.inWorkspace(
+      draft.workspaceId,
       async (transaction): Promise<MissionNoteStoreResult> => {
         await transaction.execute(
           sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([draft.workspaceId, draft.repository, draft.scopeKind, draft.scopeId])}, 0))`,
@@ -88,12 +88,10 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
         const [existing] = await transaction
           .select()
           .from(missionNoteTable)
-          .where(eq(missionNoteTable.id, draft.id))
+          .where(DrizzleMissionNoteRepository.withId(draft))
           .limit(1);
         if (existing !== undefined) {
-          return existing.workspaceId === draft.workspaceId
-            ? { kind: 'duplicate', note: MissionNoteRows.record(existing) }
-            : { kind: 'id-in-use' };
+          return { kind: 'duplicate', note: MissionNoteRows.record(existing) };
         }
 
         if (
@@ -117,13 +115,13 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
           return { kind: 'unknown-replaces' };
         }
 
-        return {
-          kind: 'created',
-          note: await DrizzleMissionNoteRepository.insert({
-            transaction,
-            draft,
-          }),
-        };
+        const note = await DrizzleMissionNoteRepository.insert({
+          transaction,
+          draft,
+        });
+        return note === null
+          ? { kind: 'id-in-use' }
+          : { kind: 'created', note };
       },
     );
   }
@@ -132,11 +130,15 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     draft: QuestionDecisionDraft,
   ): Promise<MissionNoteRecord | null> {
     const { replaces: _replaces, ...values } = draft;
-    const [inserted] = await this.database.orm
-      .insert(missionNoteTable)
-      .values({ ...values, replacedBy: null, receivedAt: new Date() })
-      .onConflictDoNothing()
-      .returning();
+    const [inserted] = await this.database.inWorkspace(
+      draft.workspaceId,
+      (tx) =>
+        tx
+          .insert(missionNoteTable)
+          .values({ ...values, replacedBy: null, receivedAt: new Date() })
+          .onConflictDoNothing()
+          .returning(),
+    );
     return inserted === undefined ? null : MissionNoteRows.record(inserted);
   }
 
@@ -144,34 +146,35 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     workspaceId: string;
     id: string;
   }): Promise<MissionNoteRecord | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(missionNoteTable)
-      .where(
-        and(
-          eq(missionNoteTable.workspaceId, props.workspaceId),
-          eq(missionNoteTable.id, props.id),
-        ),
-      )
-      .limit(1);
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(missionNoteTable)
+        .where(DrizzleMissionNoteRepository.withId(props))
+        .limit(1),
+    );
     return row === undefined ? null : MissionNoteRows.record(row);
   }
 
   async listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(missionNoteTable)
-      .where(DrizzleMissionNoteRepository.inScope(key))
-      .orderBy(asc(missionNoteTable.writtenAt), asc(missionNoteTable.id));
+    const rows = await this.database.inWorkspace(key.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(missionNoteTable)
+        .where(DrizzleMissionNoteRepository.inScope(key))
+        .orderBy(asc(missionNoteTable.writtenAt), asc(missionNoteTable.id)),
+    );
     return rows.map((row) => MissionNoteRows.record(row));
   }
 
   async listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(missionNoteTable)
-      .where(DrizzleMissionNoteRepository.inScope(key))
-      .orderBy(desc(missionNoteTable.writtenAt), desc(missionNoteTable.id));
+    const rows = await this.database.inWorkspace(key.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(missionNoteTable)
+        .where(DrizzleMissionNoteRepository.inScope(key))
+        .orderBy(desc(missionNoteTable.writtenAt), desc(missionNoteTable.id)),
+    );
     return rows.map((row) => MissionNoteRows.record(row));
   }
 
@@ -195,26 +198,28 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     if (props.scopes.length === 0) {
       return [];
     }
-    const rows = await this.database.orm
-      .select()
-      .from(missionNoteTable)
-      .where(
-        and(
-          eq(missionNoteTable.workspaceId, props.workspaceId),
-          or(
-            ...props.scopes.map((scope) =>
-              and(
-                eq(missionNoteTable.repository, scope.repository),
-                eq(missionNoteTable.scopeKind, scope.kind),
-                eq(missionNoteTable.scopeId, scope.id),
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(missionNoteTable)
+        .where(
+          and(
+            eq(missionNoteTable.workspaceId, props.workspaceId),
+            or(
+              ...props.scopes.map((scope) =>
+                and(
+                  eq(missionNoteTable.repository, scope.repository),
+                  eq(missionNoteTable.scopeKind, scope.kind),
+                  eq(missionNoteTable.scopeId, scope.id),
+                ),
               ),
             ),
+            isNull(missionNoteTable.replacedBy),
+            sql`not (${missionNoteTable.kind} = 'problem' and ${missionNoteTable.fields} ->> 'fixed' = 'true')`,
           ),
-          isNull(missionNoteTable.replacedBy),
-          sql`not (${missionNoteTable.kind} = 'problem' and ${missionNoteTable.fields} ->> 'fixed' = 'true')`,
-        ),
-      )
-      .orderBy(desc(missionNoteTable.writtenAt), asc(missionNoteTable.id));
+        )
+        .orderBy(desc(missionNoteTable.writtenAt), asc(missionNoteTable.id)),
+    );
     return rows.map((row) => MissionNoteRows.record(row));
   }
 
@@ -224,6 +229,13 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
       eq(missionNoteTable.repository, key.repository),
       eq(missionNoteTable.scopeKind, key.scopeKind),
       eq(missionNoteTable.scopeId, key.scopeId),
+    );
+  }
+
+  private static withId(note: { workspaceId: string; id: string }) {
+    return and(
+      eq(missionNoteTable.workspaceId, note.workspaceId),
+      eq(missionNoteTable.id, note.id),
     );
   }
 
@@ -271,11 +283,12 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
    * Inserts the note and marks what it replaces. A new handoff goes in already marked as replaced
    * by itself, because the index of current handoffs would refuse a second current one; the
    * handoff it takes over from is marked, and only then does the new one become current.
+   * Answers `null` and changes nothing when the id is taken by a note this workspace cannot see.
    */
   private static async insert(props: {
     transaction: DatabaseExecutor;
     draft: MissionNoteDraft;
-  }): Promise<MissionNoteRecord> {
+  }): Promise<MissionNoteRecord | null> {
     const { transaction, draft } = props;
     const currentHandoffs =
       draft.kind === 'handoff'
@@ -299,9 +312,10 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
         replacedBy: takesOver ? draft.id : null,
         receivedAt: new Date(),
       })
+      .onConflictDoNothing({ target: missionNoteTable.id })
       .returning();
     if (inserted === undefined) {
-      throw new MissionNoteInsertError();
+      return null;
     }
 
     const replacedIds = [

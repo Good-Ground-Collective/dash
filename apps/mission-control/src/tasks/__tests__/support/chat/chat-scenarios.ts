@@ -1,4 +1,5 @@
 import type { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Chats the owner's route tests start from. */
 export class ChatScenarios {
@@ -23,6 +24,7 @@ export class ChatScenarios {
   ): Promise<{ taskId: string; claimId: string }> {
     const taskId = await ChatScenarios.started(harness, benchId);
     const claimed = await harness.world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId,
       taskId,
       now: new Date(),
@@ -33,6 +35,14 @@ export class ChatScenarios {
     return { taskId, claimId: claimed.task.claimId };
   }
 
+  /** The messages of the chat that its bench has not acknowledged. */
+  static pending(harness: TasksHarness, taskId: string) {
+    return harness.world.chatMessages.pending({
+      workspaceId: foundingWorkspaceId,
+      taskId,
+    });
+  }
+
   /** The bench takes the owner's chat and runs it in the session, and answers its id. */
   static async running(
     harness: TasksHarness,
@@ -41,6 +51,7 @@ export class ChatScenarios {
   ): Promise<string> {
     const { taskId, claimId } = await ChatScenarios.held(harness, benchId);
     await harness.world.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId,
       claimId,
       state: 'running',

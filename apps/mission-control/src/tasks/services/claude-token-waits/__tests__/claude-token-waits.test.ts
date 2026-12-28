@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  taskIds,
+  foundingDesk,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, grace, deskBench } = taskIds;
@@ -24,7 +27,7 @@ describe('SelectionClaudeTokenWaits', () => {
     const own = await services.asked();
     const { waits } = services.world.claudeTokens;
     const offered = async () =>
-      (await services.benchQueue.offers({ benchId: deskBench })).offers.map(
+      (await services.benchQueue.offers(foundingDesk)).offers.map(
         (offer) => offer.taskId,
       );
 
@@ -33,7 +36,7 @@ describe('SelectionClaudeTokenWaits', () => {
     );
     await expect(offered()).resolves.toEqual([own.id]);
     await expect(
-      services.benchQueue.claim({ benchId: deskBench, taskId: task.id }),
+      services.benchQueue.claim({ ...foundingDesk, taskId: task.id }),
     ).rejects.toMatchObject({ name: 'TaskNotClaimableError' });
 
     await services.world.claudeTokens.lend({ agentId });
@@ -78,7 +81,7 @@ describe('SelectionClaudeTokenWaits for a task with no agent', () => {
     const task = await services.asked();
     const { claudeTokens } = services.world;
     const offered = async () =>
-      (await services.benchQueue.offers({ benchId: deskBench })).offers.map(
+      (await services.benchQueue.offers(foundingDesk)).offers.map(
         (offer) => offer.taskId,
       );
 
@@ -89,7 +92,7 @@ describe('SelectionClaudeTokenWaits for a task with no agent', () => {
     );
     await expect(offered()).resolves.toEqual([]);
     await expect(
-      services.benchQueue.claim({ benchId: deskBench, taskId: task.id }),
+      services.benchQueue.claim({ ...foundingDesk, taskId: task.id }),
     ).rejects.toMatchObject({ name: 'TaskNotClaimableError' });
 
     await claudeTokens.hold();

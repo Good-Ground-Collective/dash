@@ -208,7 +208,8 @@ export class OwnedTaskQueue implements TaskQueue {
   }): Promise<Task> {
     const question = taskQuestionSchema.parse(props.question);
     const thread = await this.access.require(props);
-    const earlier = await this.tasks.listForThread(thread.id);
+    const inThread = { workspaceId: thread.workspaceId, threadId: thread.id };
+    const earlier = await this.tasks.listForThread(inThread);
     if (earlier.some((task) => task.mission !== null)) {
       throw new ThreadIsMissionError({ threadId: thread.id });
     }
@@ -217,16 +218,16 @@ export class OwnedTaskQueue implements TaskQueue {
       askingUserId: props.userId,
       workspaceId: thread.workspaceId,
     });
-    const parent = await this.tasks.latestDone(thread.id);
+    const parent = await this.tasks.latestDone(inThread);
     const { bench, agentId } = await this.routing.route({
       ...props,
       workOwnerId: thread.ownerUserId,
       agentId: await this.succession.forFollowUp({
-        threadId: thread.id,
+        ...inThread,
         agentId: props.agentId,
       }),
     });
-    const links = await this.tasks.firstLinksForThread(thread.id);
+    const links = await this.tasks.firstLinksForThread(inThread);
     const now = new Date();
 
     const task = await this.tasks.insert({
@@ -316,9 +317,9 @@ export class OwnedTaskQueue implements TaskQueue {
   }): Promise<ResearchThread> {
     const now = new Date();
     const found = await this.access.require(props);
+    const place = { workspaceId: found.workspaceId, threadId: found.id };
     const thread = await this.threads.setStatus({
-      workspaceId: found.workspaceId,
-      threadId: found.id,
+      ...place,
       status: 'answered',
       now,
     });
@@ -326,7 +327,7 @@ export class OwnedTaskQueue implements TaskQueue {
       throw new ThreadNotFoundError({ threadId: props.threadId });
     }
 
-    const latest = (await this.tasks.listForThread(thread.id)).at(-1);
+    const latest = (await this.tasks.listForThread(place)).at(-1);
     if (latest !== undefined) {
       await this.announcements.announceThread({ task: latest, thread });
     }

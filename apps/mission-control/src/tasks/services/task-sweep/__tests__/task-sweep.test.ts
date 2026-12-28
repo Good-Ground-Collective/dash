@@ -38,12 +38,18 @@ describe('EndingTaskSweep lapsed leases', () => {
     });
     await expect(
       services.benchQueue.claim({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: task.id,
       }),
     ).rejects.toThrow(TaskNotClaimableError);
     expect(
-      (await services.benchQueue.offers({ benchId: taskIds.deskBench })).offers,
+      (
+        await services.benchQueue.offers({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        })
+      ).offers,
     ).toEqual([]);
   });
 
@@ -67,6 +73,7 @@ describe('EndingTaskSweep lapsed leases', () => {
     const { task, claimId } = await services.claimed();
     services.clock.advance(lapse - 2000);
     await services.benchQueue.renew({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       claimId,
@@ -90,6 +97,7 @@ describe('EndingTaskSweep time limit', () => {
     for (let step = 0; step <= steps; step += 1) {
       services.clock.advance(taskLimits.leaseRenewMs);
       await services.benchQueue.renew({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,
@@ -116,6 +124,7 @@ describe('EndingTaskSweep silence limit', () => {
       kind: 'chat',
     });
     await services.world.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId: waiting.id,
       claimId: TaskQueueing.claimIdOf(waiting),
       state: 'waiting_on_you',
@@ -127,6 +136,7 @@ describe('EndingTaskSweep silence limit', () => {
     const silenceSeconds = taskLimits.chatSilenceLimitMs / 1000;
     for (const task of [silent, waiting]) {
       await services.world.tasks.renew({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
         now: TaskFixtures.after(silenceSeconds),
@@ -242,6 +252,7 @@ describe('EndingTaskSweep resumable chats', () => {
   async function resumable() {
     const { task, claimId } = await services.chatClaimed();
     await services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       claimId,

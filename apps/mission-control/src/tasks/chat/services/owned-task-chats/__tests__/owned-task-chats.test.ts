@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { OwnedChatEditCases } from '#src/tasks/__tests__/support/cases/chat-edit/owned-chat-edit-cases.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  taskIds,
+  founding,
+  foundingDesk,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import {
   TaskAlreadyEndedError,
   TaskNotChatError,
@@ -39,9 +43,12 @@ describe('StoredOwnedTaskChats messages', () => {
       text: 'And the tests?',
       imageIds: [imageId],
     });
-    expect(await services.world.chatMessages.pending(task.id)).toMatchObject([
-      { seq: 1, text: 'And the tests?', imageIds: [imageId] },
-    ]);
+    expect(
+      await services.world.chatMessages.pending({
+        ...founding,
+        taskId: task.id,
+      }),
+    ).toMatchObject([{ seq: 1, text: 'And the tests?', imageIds: [imageId] }]);
     expect(services.chatEvents.transcriptUpdates).toEqual([
       { taskId: task.id, seq: 1 },
     ]);
@@ -50,7 +57,7 @@ describe('StoredOwnedTaskChats messages', () => {
   it('queues a resumable chat again and tells the listeners', async () => {
     const { task, claimId } = await services.chatClaimed();
     await services.benchQueue.update({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       state: 'resumable',
@@ -64,7 +71,9 @@ describe('StoredOwnedTaskChats messages', () => {
       { taskId: task.id, state: 'queued' },
     ]);
   });
+});
 
+describe('StoredOwnedTaskChats refusals', () => {
   it('answers not found for another workspace’s task, and refuses a research task or an ended chat', async () => {
     const { task, claimId } = await services.chatClaimed();
     const research = await services.asked();
@@ -83,7 +92,7 @@ describe('StoredOwnedTaskChats messages', () => {
     );
 
     await services.benchQueue.finish({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       outcome: 'done',
@@ -91,7 +100,12 @@ describe('StoredOwnedTaskChats messages', () => {
     await expect(services.said(task.id, 'Hi')).rejects.toThrow(
       TaskAlreadyEndedError,
     );
-    expect(await services.world.chatMessages.pending(task.id)).toEqual([]);
+    expect(
+      await services.world.chatMessages.pending({
+        ...founding,
+        taskId: task.id,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -116,7 +130,12 @@ describe('StoredOwnedTaskChats in another workspace', () => {
       services.chats.transcript({ ...asked, afterSeq: 0, limit: 10 }),
     ).rejects.toThrow(TaskNotFoundError);
     await expect(services.chats.view(asked)).rejects.toThrow(TaskNotFoundError);
-    expect(await services.world.chatMessages.pending(task.id)).toEqual([]);
+    expect(
+      await services.world.chatMessages.pending({
+        ...founding,
+        taskId: task.id,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -131,7 +150,7 @@ describe('StoredOwnedTaskChats messages written while the chat changes state', (
       'recordMessage',
     ).mockImplementationOnce(async (props) => {
       await services.benchQueue.update({
-        benchId: taskIds.deskBench,
+        ...foundingDesk,
         taskId: task.id,
         claimId,
         state: 'resumable',
@@ -147,9 +166,12 @@ describe('StoredOwnedTaskChats messages written while the chat changes state', (
       { taskId: task.id, state: 'resumable' },
       { taskId: task.id, state: 'queued' },
     ]);
-    expect(await services.world.chatMessages.pending(task.id)).toMatchObject([
-      { text: 'Back' },
-    ]);
+    expect(
+      await services.world.chatMessages.pending({
+        ...founding,
+        taskId: task.id,
+      }),
+    ).toMatchObject([{ text: 'Back' }]);
   });
 });
 
@@ -166,7 +188,7 @@ describe('StoredOwnedTaskChats interrupts', () => {
     expect(interrupted.interruptRequestedAt).toEqual(services.clock.now());
     expect(
       await services.benchChat.serve({
-        benchId: taskIds.deskBench,
+        ...foundingDesk,
         taskId: task.id,
         claimId,
         take: 'all',
@@ -177,7 +199,7 @@ describe('StoredOwnedTaskChats interrupts', () => {
   it('has nothing to interrupt in a chat no bench holds, and refuses an ended one', async () => {
     const { task, claimId } = await services.chatClaimed();
     await services.benchQueue.update({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       state: 'resumable',
@@ -235,7 +257,7 @@ describe('StoredOwnedTaskChats reads', () => {
   it('shows the open questions its agent asked, by bench and session', async () => {
     const { task, claimId } = await services.chatClaimed();
     await services.benchQueue.update({
-      benchId: taskIds.deskBench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       state: 'running',

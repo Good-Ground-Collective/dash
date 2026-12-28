@@ -32,6 +32,7 @@ class SecondRun {
       claudeTokenPinId: kind === 'mission' ? removed : undefined,
     });
     await world.store.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId: first.id,
       claimId: TaskQueueing.claimIdOf(first),
       state: 'resumable',
@@ -75,6 +76,7 @@ describe.skipIf(inject('databaseUrl') === null)(
       const running = await world.claimed();
       const waiting = await world.claimed({ kind: 'chat' });
       await world.store.tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: waiting.id,
         claimId: TaskQueueing.claimIdOf(waiting),
         state: 'waiting_on_you',
@@ -85,6 +87,7 @@ describe.skipIf(inject('databaseUrl') === null)(
         benchId: taskIds.spareBench,
       });
       await world.store.tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: resumable.id,
         claimId: TaskQueueing.claimIdOf(resumable),
         state: 'resumable',

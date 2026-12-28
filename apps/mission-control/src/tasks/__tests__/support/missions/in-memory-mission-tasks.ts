@@ -9,6 +9,7 @@ import type {
   MissionTaskStart,
   NewMission,
 } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const inMemoryMissionTasksPropsSchema = z.object({
   world:
@@ -70,9 +71,12 @@ export class InMemoryMissionTasks implements MissionTaskRepository {
     const missions: Task[] = [];
     for (const thread of await threads.list(props)) {
       missions.push(
-        ...(await tasks.listForThread(thread.id)).filter(
-          (task) => task.mission?.objectiveId === props.objectiveId,
-        ),
+        ...(
+          await tasks.listForThread({
+            workspaceId: foundingWorkspaceId,
+            threadId: thread.id,
+          })
+        ).filter((task) => task.mission?.objectiveId === props.objectiveId),
       );
     }
     return missions.sort((a, b) => this.latestFirst(a, b))[0] ?? null;

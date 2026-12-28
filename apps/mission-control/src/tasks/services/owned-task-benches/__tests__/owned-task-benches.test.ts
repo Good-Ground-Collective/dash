@@ -78,9 +78,12 @@ describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
       }),
     ).rejects.toThrow(TaskBenchNotPairedForTasksError);
 
-    expect(await services.world.tasks.listForThread(failed.threadId)).toEqual([
-      failed,
-    ]);
+    expect(
+      await services.world.tasks.listForThread({
+        workspaceId: foundingWorkspaceId,
+        threadId: failed.threadId,
+      }),
+    ).toEqual([failed]);
     expect(services.heard.changes).toHaveLength(heard);
   });
 });
@@ -169,10 +172,12 @@ class PersonalBenchServices {
       benchId: taskIds.deskBench,
     });
     const { payload } = await this.services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
     });
     return this.services.benchQueue.finish({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       claimId: payload.claimId,

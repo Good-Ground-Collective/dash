@@ -30,6 +30,7 @@ export class LeaseCases {
       });
 
       const result = await world().tasks.renew({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
         now: TaskFixtures.after(90),
@@ -50,11 +51,13 @@ export class LeaseCases {
 
       const results = [
         await world().tasks.renew({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           claimId: strangerClaim,
           now: TaskFixtures.after(90),
         }),
         await world().tasks.applyUpdate({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           claimId: strangerClaim,
           state: 'waiting_on_you',
@@ -63,6 +66,7 @@ export class LeaseCases {
           now: TaskFixtures.after(90),
         }),
         await world().tasks.finish({
+          workspaceId: foundingWorkspaceId,
           benchId: taskIds.deskBench,
           taskId: task.id,
           claimId: strangerClaim,
@@ -93,6 +97,7 @@ export class LeaseCases {
       });
 
       const waiting = await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
         state: 'waiting_on_you',
@@ -110,6 +115,7 @@ export class LeaseCases {
       });
 
       const running = await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
         state: 'running',
@@ -132,6 +138,7 @@ export class LeaseCases {
       });
       const claimId = TaskQueueing.claimIdOf(task);
       await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId,
         state: 'waiting_on_you',
@@ -142,6 +149,7 @@ export class LeaseCases {
 
       for (const seq of [5, 4]) {
         const result = await world().tasks.applyUpdate({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           claimId,
           state: 'running',
@@ -165,6 +173,7 @@ export class LeaseCases {
       });
 
       const result = await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.spareBench,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
@@ -191,6 +200,7 @@ export class LeaseCases {
       const claimId = TaskQueueing.claimIdOf(task);
 
       const first = await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,
@@ -213,6 +223,7 @@ export class LeaseCases {
       });
 
       const again = await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,
@@ -223,6 +234,7 @@ export class LeaseCases {
       expect(first).toMatchObject({ transitioned: true });
       expect(again).toEqual({ ...first, transitioned: false });
       const renewed = await world().tasks.renew({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId,
         now: TaskFixtures.after(701),
@@ -246,8 +258,8 @@ export class LeaseCases {
       } as const;
 
       const results = await Promise.all([
-        world().tasks.finish(ending),
-        world().tasks.finish(ending),
+        world().tasks.finish({ workspaceId: foundingWorkspaceId, ...ending }),
+        world().tasks.finish({ workspaceId: foundingWorkspaceId, ...ending }),
       ]);
 
       expect(results.map((result) => result.kind)).toEqual(['ended', 'ended']);
@@ -267,6 +279,7 @@ export class LeaseCases {
       });
 
       const withFailure = await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: sent.id,
         claimId: TaskQueueing.claimIdOf(sent),
@@ -275,6 +288,7 @@ export class LeaseCases {
         now: TaskFixtures.after(10),
       });
       const withoutFailure = await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: silent.id,
         claimId: TaskQueueing.claimIdOf(silent),

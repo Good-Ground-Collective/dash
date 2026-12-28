@@ -7,6 +7,7 @@ import type {
   ResearchThread,
   Task,
 } from '#src/tasks/contracts/task.ts';
+import type { ThreadPlace } from '#src/tasks/contracts/task-operations.ts';
 import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-states.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 
@@ -105,9 +106,9 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
     return structuredClone(found);
   }
 
-  async touch(props: { threadId: string; now: Date }): Promise<void> {
+  async touch(props: ThreadPlace & { now: Date }): Promise<void> {
     const found = this.stored.get(props.threadId);
-    if (found !== undefined) {
+    if (found?.workspaceId === props.workspaceId) {
       found.updatedAt = props.now;
     }
   }

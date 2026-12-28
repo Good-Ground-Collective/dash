@@ -32,6 +32,7 @@ export class SweepCases {
       });
       await TaskQueueing.queue(world());
       await world().tasks.renew({
+        workspaceId: foundingWorkspaceId,
         taskId: renewed.id,
         claimId: TaskQueueing.claimIdOf(renewed),
         now: TaskFixtures.after(100),
@@ -70,6 +71,7 @@ export class SweepCases {
       });
       await TaskQueueing.queue(world());
       await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.graceBench,
         taskId: held.id,
         claimId: TaskQueueing.claimIdOf(held),
@@ -113,6 +115,7 @@ export class SweepCases {
       });
 
       const late = await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
@@ -231,6 +234,7 @@ export class SweepCases {
       const [lapsed] = await world().tasks.lapsed(readAt);
       expect(lapsed?.id).toBe(task.id);
       await world().tasks.renew({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
         now: readAt,
