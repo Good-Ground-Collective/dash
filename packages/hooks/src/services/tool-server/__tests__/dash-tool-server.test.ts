@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe('DashToolServer', () => {
-  it('offers ask_human, get_answer, publish_artifact, remember and recall, read-only and always loaded', async () => {
+  it('offers ask_human, get_answer, publish_artifact, remember, recall and add_service, read-only and always loaded', async () => {
     await client.initialize();
 
     const tools = await client.listTools();
@@ -35,13 +35,18 @@ describe('DashToolServer', () => {
         _meta,
       })),
     ).toEqual(
-      ['ask_human', 'get_answer', 'publish_artifact', 'remember', 'recall'].map(
-        (name) => ({
-          name,
-          annotations: { readOnlyHint: true },
-          _meta: { 'anthropic/alwaysLoad': true },
-        }),
-      ),
+      [
+        'ask_human',
+        'get_answer',
+        'publish_artifact',
+        'remember',
+        'recall',
+        'add_service',
+      ].map((name) => ({
+        name,
+        annotations: { readOnlyHint: true },
+        _meta: { 'anthropic/alwaysLoad': true },
+      })),
     );
   });
 });
@@ -89,6 +94,7 @@ const advertised: [string, string[]][] = [
     ],
   ],
   ['recall', ['kind']],
+  ['add_service', ['service', 'reason']],
 ];
 
 describe('DashToolServer advertising the inputs', () => {
@@ -115,6 +121,19 @@ describe('DashToolServer instructions and refusals', () => {
 
     expect(instructions).toBe(toolServerInstructions);
     expect(instructions.length).toBeLessThanOrEqual(4_096);
+  });
+
+  it('answers add_service outside a task with a result its output schema accepts', async () => {
+    await client.initialize();
+
+    const result = await client.callTool('add_service', {
+      service: 'redis',
+      reason: 'A cache test.',
+    });
+
+    expect(result).toMatchObject({
+      structuredContent: { status: 'refused', reason: 'not-a-task' },
+    });
   });
 
   it("lets a tool report every problem of a call instead of the server's one-line refusal", async () => {

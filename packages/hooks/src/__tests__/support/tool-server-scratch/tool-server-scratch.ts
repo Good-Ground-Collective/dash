@@ -16,6 +16,10 @@ import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import {
+  AddServiceTool,
+  type AddServiceToolProps,
+} from '#src/services/tool-server/add-service/add-service-tool.js';
 import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
 import { GetAnswerTool } from '#src/services/tool-server/get-answer-tool.js';
 import { RecallTool } from '#src/services/tool-server/recall/recall-tool.js';
@@ -30,10 +34,15 @@ import {
 
 /** A throwaway state directory and a tool server configuration that can reach nothing outside it: the relay's configuration is looked for in the scratch folder only. */
 export class ToolServerScratch {
-  readonly state = new ScratchState();
-  readonly log = new FileHookLog({ logPath: this.state.config.logPath });
+  readonly state: ScratchState;
+  readonly log: FileHookLog;
 
   private readonly servers: McpStdioClient[] = [];
+
+  constructor(props: { taskId?: string } = {}) {
+    this.state = new ScratchState(props);
+    this.log = new FileHookLog({ logPath: this.state.config.logPath });
+  }
 
   config(
     props: {
@@ -53,6 +62,22 @@ export class ToolServerScratch {
         ...props.environment,
       },
     });
+  }
+
+  addServiceTool(
+    props: Parameters<ToolServerScratch['config']>[0] &
+      Pick<AddServiceToolProps, 'waitLimitMs'> = {},
+  ): AddServiceTool {
+    const { waitLimitMs, ...settings } = props;
+    const toolProps: AddServiceToolProps = {
+      config: this.config(settings),
+      log: this.log,
+    };
+
+    if (waitLimitMs !== undefined) {
+      toolProps.waitLimitMs = waitLimitMs;
+    }
+    return new AddServiceTool(toolProps);
   }
 
   askTool(
