@@ -172,6 +172,7 @@ describe.skipIf(databaseUrl === null)(
       ).toEqual([]);
       expect(
         await usage.totalsFor({
+          workspaceId: foundingWorkspaceId,
           sessions: [
             { reportedBy: reporterIds.bench, sessionId: 'not-yet-seen' },
           ],
@@ -227,6 +228,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       const totals = await usage.totalsFor({
+        workspaceId: foundingWorkspaceId,
         sessions: [
           { reportedBy: reporterIds.bench, sessionId: 'session-a' },
           { reportedBy: reporterIds.bench, sessionId: 'unknown' },
@@ -293,6 +295,7 @@ describe.skipIf(databaseUrl === null)(
       expect(deleted).toBe(1);
       expect(
         await usage.totalsFor({
+          workspaceId: foundingWorkspaceId,
           sessions: [
             { reportedBy: reporterIds.bench, sessionId: 'old-session' },
             { reportedBy: reporterIds.bench, sessionId: 'mixed-session' },

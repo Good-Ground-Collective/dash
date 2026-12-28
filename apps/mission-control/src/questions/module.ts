@@ -85,7 +85,7 @@ const questionsModulePropsSchema = z.object({
         | 'listOpenForNeedsYouItem'
         | 'findForPrincipal'
         | 'findInWorkspace'
-        | 'close'
+        | 'closeUnanswered'
       >
     >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),

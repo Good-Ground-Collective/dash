@@ -4,6 +4,7 @@ import type {
 } from '@good-ground-collective/agentic-communication-standards';
 
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import { InMemoryQuestionDelivery } from '#src/questions/__tests__/support/delivery/in-memory-question-delivery.ts';
 import { InMemoryQuestionReporters } from '#src/questions/__tests__/support/reporters/in-memory-question-reporters.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
@@ -21,10 +22,7 @@ import type {
 import type { AgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import { InMemorySessionHistory } from '#src/questions/__tests__/support/history/in-memory-session-history.ts';
-import {
-  agentQuestionClaimLimit,
-  type AgentQuestionRepository,
-} from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { type AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
 /** Agent questions held in memory, with the same rules as the Postgres repository. */
 export class InMemoryAgentQuestions
@@ -220,6 +218,13 @@ export class InMemoryAgentQuestions
     });
   }
 
+  closeUnanswered(props: {
+    id: string;
+    outcome: 'cancelled' | 'withdrawn';
+  }): Promise<QuestionTransitionResult> {
+    return this.close(props.id, props.outcome, null);
+  }
+
   async answerWithdrawn(
     id: string,
     answer: AgentAnswer,
@@ -264,50 +269,18 @@ export class InMemoryAgentQuestions
   }
 
   async claimAnswered(principalId: string): Promise<AgentQuestionRecord[]> {
-    return [...this.stored.values()]
-      .filter(
-        (question) =>
-          question.principalId === principalId &&
-          question.status === 'answered' &&
-          question.answeredIn === 'dash',
-      )
-      .sort(
-        (left, right) =>
-          (left.answeredAt?.getTime() ?? 0) -
-            (right.answeredAt?.getTime() ?? 0) ||
-          left.id.localeCompare(right.id),
-      )
-      .slice(0, agentQuestionClaimLimit);
+    return InMemoryQuestionDelivery.claim({ stored: this.stored, principalId });
   }
 
   async markDelivered(
     principalId: string,
     ids: readonly string[],
   ): Promise<MarkDeliveredResult> {
-    const delivered: AgentQuestionRecord[] = [];
-    const ignoredIds: string[] = [];
-    for (const id of ids) {
-      const question = this.stored.get(id);
-      if (
-        question?.principalId !== principalId ||
-        question.status !== 'answered' ||
-        question.answeredIn !== 'dash'
-      ) {
-        ignoredIds.push(id);
-        continue;
-      }
-
-      const now = new Date();
-      const changed = {
-        ...question,
-        status: 'delivered' as const,
-        deliveredAt: now,
-        closedAt: now,
-      };
-      this.stored.set(id, changed);
-      delivered.push(changed);
-    }
-    return { delivered, ignoredIds };
+    return InMemoryQuestionDelivery.markDelivered({
+      stored: this.stored,
+      principalId,
+      ids,
+    });
   }
 
   private change(

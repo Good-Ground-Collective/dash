@@ -170,7 +170,10 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
     item: AgentNeedsYouItem;
     workspaceId: string;
   }) {
-    const open = await this.questions.listOpenForNeedsYouItem(props.item.id);
+    const open = await this.questions.listOpenForNeedsYouItem(
+      props.item.id,
+      props.workspaceId,
+    );
     const histories = await this.artifacts.historiesForQuestions({
       questionIds: open.map((question) => question.id),
       workspaceId: props.workspaceId,

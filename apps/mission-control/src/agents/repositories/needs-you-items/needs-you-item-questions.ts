@@ -50,7 +50,7 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
     agentId: string | null;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
-    const executor = props.transaction ?? this.database.orm;
+    const executor = props.transaction ?? this.database.system;
     const rows = await executor
       .select()
       .from(needsYouItemTable)
@@ -76,7 +76,7 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
     sessionId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
-    const executor = props.transaction ?? this.database.orm;
+    const executor = props.transaction ?? this.database.system;
     const rows = await executor
       .select()
       .from(needsYouItemTable)
@@ -97,7 +97,7 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
     id: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
-    const executor = props.transaction ?? this.database.orm;
+    const executor = props.transaction ?? this.database.system;
     const rows = await executor
       .select()
       .from(needsYouItemTable)

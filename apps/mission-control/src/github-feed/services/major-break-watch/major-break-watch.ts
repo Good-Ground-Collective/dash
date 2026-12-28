@@ -117,6 +117,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         failing,
         open: await this.attention.open({
           userId: read.userId,
+          workspaceId: read.workspaceId,
           connectionId: read.connectionId,
         }),
         passing: isPassing,

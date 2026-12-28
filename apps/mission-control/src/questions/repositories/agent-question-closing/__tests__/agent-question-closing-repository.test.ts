@@ -11,6 +11,7 @@ import {
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
 import type { MailboxAnswer } from '#src/questions/contracts/mailbox-batch.ts';
 import { DrizzleAgentQuestionClosingRepository } from '#src/questions/repositories/agent-question-closing/agent-question-closing-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
@@ -84,6 +85,7 @@ describe.skipIf(databaseUrl === null)('Postgres terminal close', () => {
     await world.database.questions.record(recording);
 
     const result = await world.closing.closeFromTerminal({
+      workspaceId: foundingWorkspaceId,
       principalId: questionIds.studioMac,
       answer: ClosingWorld.answer(recording.id, {
         outcome: 'withdrawn',
@@ -111,6 +113,7 @@ describe.skipIf(databaseUrl === null)('Postgres terminal close', () => {
     );
 
     const result = await world.closing.closeFromTerminal({
+      workspaceId: foundingWorkspaceId,
       principalId: questionIds.studioMac,
       answer: ClosingWorld.answer(first.id, { outcome: 'answered' }),
     });
@@ -128,6 +131,7 @@ describe.skipIf(databaseUrl === null)(
       const recording = AgentQuestionFixtures.recording({ needsYouItemId });
       await world.database.questions.record(recording);
       await world.closing.closeFromTerminal({
+        workspaceId: foundingWorkspaceId,
         principalId: questionIds.studioMac,
         answer: ClosingWorld.answer(recording.id, {
           outcome: 'withdrawn',
@@ -137,10 +141,12 @@ describe.skipIf(databaseUrl === null)(
       const answer = ClosingWorld.answer(recording.id, { outcome: 'answered' });
 
       const first = await world.closing.closeFromTerminal({
+        workspaceId: foundingWorkspaceId,
         principalId: questionIds.studioMac,
         answer,
       });
       const second = await world.closing.closeFromTerminal({
+        workspaceId: foundingWorkspaceId,
         principalId: questionIds.studioMac,
         answer,
       });
@@ -166,20 +172,24 @@ describe.skipIf(databaseUrl === null)(
         recording.id,
         AgentQuestionFixtures.answerMessage(recording.id),
         questionIds.ada,
+        foundingWorkspaceId,
       );
       const answer = ClosingWorld.answer(recording.id, {
         outcome: 'withdrawn',
       });
 
       const closed = await world.closing.closeFromTerminal({
+        workspaceId: foundingWorkspaceId,
         principalId: questionIds.studioMac,
         answer,
       });
       const stranger = await world.closing.closeFromTerminal({
+        workspaceId: foundingWorkspaceId,
         principalId: questionIds.otherMac,
         answer,
       });
       const unknown = await world.closing.closeFromTerminal({
+        workspaceId: foundingWorkspaceId,
         principalId: questionIds.studioMac,
         answer: ClosingWorld.answer(randomUUID(), { outcome: 'withdrawn' }),
       });

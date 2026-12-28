@@ -9,6 +9,7 @@ import {
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Handing answers to the forwarder that reports for the agent. */
 export class ClaimCases {
@@ -42,9 +43,13 @@ export class ClaimCases {
         await ClaimCases.answerInDash(repository(), foreign.id);
         await repository().close(terminal.id, 'answered', 'terminal');
 
-        const claimed = await repository().claimAnswered(questionIds.studioMac);
+        const claimed = await repository().claimAnswered(
+          questionIds.studioMac,
+          foundingWorkspaceId,
+        );
         const claimedAgain = await repository().claimAnswered(
           questionIds.studioMac,
+          foundingWorkspaceId,
         );
 
         expect(claimed.map((question) => question.id)).toEqual([
@@ -72,7 +77,10 @@ export class ClaimCases {
           await ClaimCases.answerInDash(repository(), recording.id);
         }
 
-        const claimed = await repository().claimAnswered(questionIds.studioMac);
+        const claimed = await repository().claimAnswered(
+          questionIds.studioMac,
+          foundingWorkspaceId,
+        );
 
         expect(claimed).toHaveLength(100);
       },
@@ -87,6 +95,7 @@ export class ClaimCases {
       id,
       AgentQuestionFixtures.answerMessage(id),
       questionIds.ada,
+      foundingWorkspaceId,
     );
   }
 }

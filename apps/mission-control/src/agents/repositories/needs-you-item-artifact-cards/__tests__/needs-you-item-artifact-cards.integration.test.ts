@@ -48,17 +48,16 @@ describe.skipIf(databaseUrl === null)(
       const pending = await world.pending();
       await world.accept(pending);
       const { artifactId } = pending;
+      const card = {
+        workspaceId: foundingWorkspaceId,
+        artifactId,
+        userId: questionIds.ada,
+      };
 
-      const first = await cards.raise({ artifactId, userId: questionIds.ada });
-      const whileOpen = await cards.raise({
-        artifactId,
-        userId: questionIds.ada,
-      });
-      await cards.closeForArtifacts({ artifactIds: [artifactId] });
-      const afterClosing = await cards.raise({
-        artifactId,
-        userId: questionIds.ada,
-      });
+      const first = await cards.raise(card);
+      const whileOpen = await cards.raise(card);
+      await cards.closeForArtifacts({ ...card, artifactIds: [artifactId] });
+      const afterClosing = await cards.raise(card);
 
       expect(first).toMatchObject({
         userId: questionIds.ada,
@@ -73,14 +72,17 @@ describe.skipIf(databaseUrl === null)(
       const pending = await world.pending();
       await world.accept(pending);
       await cards.raise({
+        workspaceId: foundingWorkspaceId,
         artifactId: pending.artifactId,
         userId: questionIds.ada,
       });
 
       const closed = await cards.closeForArtifacts({
+        workspaceId: foundingWorkspaceId,
         artifactIds: [pending.artifactId],
       });
       const closedAgain = await cards.closeForArtifacts({
+        workspaceId: foundingWorkspaceId,
         artifactIds: [pending.artifactId],
       });
 

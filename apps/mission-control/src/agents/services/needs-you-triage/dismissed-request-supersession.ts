@@ -66,7 +66,10 @@ export class DismissedRequestSupersession {
     transaction: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem[]> {
     const { state, transaction } = props;
-    const principal = await this.principals.find({ id: state.reportedBy });
+    const principal = await this.principals.find({
+      id: state.reportedBy,
+      transaction,
+    });
     const userId = principal?.ownerUserId ?? null;
     if (userId === null) {
       return [];

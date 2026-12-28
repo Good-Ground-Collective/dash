@@ -1,5 +1,4 @@
 import { and, eq, lt, sql } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { z } from 'zod';
 
 import type {
@@ -15,9 +14,8 @@ import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent
 import type {
   Database,
   DatabaseExecutor,
+  Transaction,
 } from '#src/platform/services/database/database.ts';
-
-type Transaction = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
 const drizzleAgentHeartbeatRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -58,7 +56,9 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
       transaction: DatabaseExecutor | null;
     }) => Promise<void>,
   ): Promise<RecordedAgentHeartbeat> {
-    return this.database.orm.transaction(async (transaction) => {
+    const run = async (
+      transaction: Transaction,
+    ): Promise<RecordedAgentHeartbeat> => {
       const [inserted] = await transaction
         .insert(agentHeartbeatTable)
         .values(AgentHeartbeatRows.row(record))
@@ -96,11 +96,12 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
         heartbeat: AgentHeartbeatRows.heartbeat(inserted),
         session,
       };
-    });
+    };
+    return this.database.inWorkspace(record.workspaceId, run);
   }
 
   async deleteReceivedBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(agentHeartbeatTable)
       .where(lt(agentHeartbeatTable.receivedAt, props.cutoff))
       .returning({ id: agentHeartbeatTable.id });

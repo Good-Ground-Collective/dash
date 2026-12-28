@@ -10,6 +10,7 @@ import {
   AgentQuestionCaseSuite,
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Answering a question in Dash. */
 export class AnswerCases {
@@ -35,6 +36,7 @@ export class AnswerCases {
           recording.id,
           answer,
           questionIds.grace,
+          foundingWorkspaceId,
         );
 
         expect(result).toMatchObject({
@@ -75,7 +77,12 @@ export class AnswerCases {
           decision: { behavior: 'deny', note: 'Use the dev database.' },
         });
 
-        await repository().answer(recording.id, answer, questionIds.grace);
+        await repository().answer(
+          recording.id,
+          answer,
+          questionIds.grace,
+          foundingWorkspaceId,
+        );
 
         expect(await repository().find(recording.id)).toMatchObject({
           status: 'answered',
@@ -100,7 +107,12 @@ export class AnswerCases {
         const recording = AgentQuestionFixtures.recording();
         await repository().record(recording);
         const first = AgentQuestionFixtures.answerMessage(recording.id);
-        await repository().answer(recording.id, first, questionIds.ada);
+        await repository().answer(
+          recording.id,
+          first,
+          questionIds.ada,
+          foundingWorkspaceId,
+        );
 
         const second = await repository().answer(
           recording.id,
@@ -108,6 +120,7 @@ export class AnswerCases {
             answers: [{ question: 'Cache', selected: ['On disk'] }],
           }),
           questionIds.grace,
+          foundingWorkspaceId,
         );
 
         expect(second).toMatchObject({
@@ -137,11 +150,13 @@ export class AnswerCases {
           recording.id,
           AgentQuestionFixtures.answerMessage(recording.id),
           questionIds.ada,
+          foundingWorkspaceId,
         );
         const unknown = await repository().answer(
           randomUUID(),
           AgentQuestionFixtures.answerMessage(recording.id),
           questionIds.ada,
+          foundingWorkspaceId,
         );
 
         expect(closed).toMatchObject({

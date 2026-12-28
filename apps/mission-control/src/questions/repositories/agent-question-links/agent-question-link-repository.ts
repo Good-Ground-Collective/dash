@@ -19,6 +19,7 @@ export interface AgentQuestionLinkRepository {
   findLinked(props: {
     id: string;
     needsYouItemId: string;
+    workspaceId: string;
   }): Promise<AgentQuestionRecord | null>;
   /** Whether any question linked to the Needs you item is still open. Runs on `transaction` when given. */
   hasOpenForNeedsYouItem(props: {
@@ -37,16 +38,19 @@ export class DrizzleAgentQuestionLinkRepository implements AgentQuestionLinkRepo
   async findLinked(props: {
     id: string;
     needsYouItemId: string;
+    workspaceId: string;
   }): Promise<AgentQuestionRecord | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(agentQuestionTable)
-      .where(
-        and(
-          eq(agentQuestionTable.id, props.id),
-          eq(agentQuestionTable.needsYouItemId, props.needsYouItemId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentQuestionTable)
+        .where(
+          and(
+            eq(agentQuestionTable.id, props.id),
+            eq(agentQuestionTable.needsYouItemId, props.needsYouItemId),
+          ),
         ),
-      );
+    );
     return row === undefined ? null : AgentQuestionRows.record(row);
   }
 
@@ -54,7 +58,7 @@ export class DrizzleAgentQuestionLinkRepository implements AgentQuestionLinkRepo
     needsYouItemId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<boolean> {
-    const rows = await (props.transaction ?? this.database.orm)
+    const rows = await (props.transaction ?? this.database.system)
       .select({ id: agentQuestionTable.id })
       .from(agentQuestionTable)
       .where(

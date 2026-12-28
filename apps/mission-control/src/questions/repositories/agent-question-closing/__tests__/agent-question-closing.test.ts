@@ -137,6 +137,7 @@ describe.skipIf(databaseUrl === null)('Postgres concurrent closes', () => {
 
     const held = await race.holdClose(first.id);
     const other = race.closing.closeFromTerminal({
+      workspaceId: foundingWorkspaceId,
       principalId,
       answer: ClosingRace.answerFor(second.id),
     });

@@ -124,7 +124,10 @@ describe.skipIf(databaseUrl === null)(
       const { needsYou } = AgentRecordsDatabase.required(store);
       const dismissed = await Items.lose('lost-1');
       await Items.lose('lost-2');
-      await needsYou.dismissStopped({ id: dismissed.id });
+      await needsYou.dismissStopped({
+        workspaceId: foundingWorkspaceId,
+        id: dismissed.id,
+      });
       await needsYou.resolveStopped({
         ...session,
         sessionId: 'lost-2',

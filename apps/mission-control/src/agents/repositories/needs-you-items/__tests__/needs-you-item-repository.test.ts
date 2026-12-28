@@ -21,6 +21,12 @@ let store: AgentRecordsDatabase | undefined;
 
 const question = { text: 'Which database?' };
 const kind = 'needs_input' as const;
+const loss = {
+  ...session,
+  agentId: null,
+  question: null,
+  kind: 'stopped_responding' as const,
+};
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -177,12 +183,7 @@ describe.skipIf(databaseUrl === null)(
         question,
         kind,
       });
-      const stopped = await needsYou.open({
-        ...session,
-        agentId: null,
-        question: null,
-        kind: 'stopped_responding',
-      });
+      const stopped = await needsYou.open(loss);
 
       const resolved = await needsYou.resolveStopped({
         ...session,
@@ -259,12 +260,7 @@ describe.skipIf(databaseUrl === null)(
           question,
           kind,
         });
-        const own = await needsYou.open({
-          ...session,
-          agentId: null,
-          question: null,
-          kind: 'stopped_responding',
-        });
+        const own = await needsYou.open(loss);
 
         expect(subagent).toBeNull();
         expect(own).toMatchObject({ agentId: null });
@@ -299,24 +295,20 @@ describe.skipIf(databaseUrl === null)(
         question,
         kind,
       });
-      const lost = await needsYou.open({
-        ...session,
-        agentId: null,
-        question: null,
-        kind: 'stopped_responding',
-      });
+      const lost = await needsYou.open(loss);
 
       const lostId = lost?.id ?? '';
-      const refused = await needsYou.dismissStopped({ id: asked?.id ?? '' });
-      const dismissed = await needsYou.dismissStopped({ id: lostId });
-      const again = await needsYou.dismissStopped({ id: lostId });
-      const found = await needsYou.findAgentItem({ ...session, id: lostId });
-      const lostAgain = await needsYou.open({
+      const refused = await needsYou.dismissStopped({
         ...session,
-        agentId: null,
-        question: null,
-        kind: 'stopped_responding',
+        id: asked?.id ?? '',
       });
+      const dismissed = await needsYou.dismissStopped({
+        ...session,
+        id: lostId,
+      });
+      const again = await needsYou.dismissStopped({ ...session, id: lostId });
+      const found = await needsYou.findAgentItem({ ...session, id: lostId });
+      const lostAgain = await needsYou.open(loss);
 
       expect([refused, again]).toEqual([[], []]);
       expect(dismissed).toMatchObject([{ id: lost?.id }]);

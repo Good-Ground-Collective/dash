@@ -65,29 +65,27 @@ export class NeedsYouItemDiagnostics {
     workspaceId: string;
     since: Date;
   }): Promise<RetiredItemCounts> {
-    const [[lost], [due]] = await Promise.all([
-      props.executor
-        .select({ total: count() })
-        .from(needsYouItemTable)
-        .where(
-          and(
-            eq(needsYouItemTable.workspaceId, props.workspaceId),
-            eq(needsYouItemTable.kind, 'stopped_responding'),
-            gte(needsYouItemTable.openedAt, props.since),
-          ),
+    const [lost] = await props.executor
+      .select({ total: count() })
+      .from(needsYouItemTable)
+      .where(
+        and(
+          eq(needsYouItemTable.workspaceId, props.workspaceId),
+          eq(needsYouItemTable.kind, 'stopped_responding'),
+          gte(needsYouItemTable.openedAt, props.since),
         ),
-      props.executor
-        .select({ total: count() })
-        .from(needsYouItemTable)
-        .where(
-          and(
-            eq(needsYouItemTable.workspaceId, props.workspaceId),
-            eq(needsYouItemTable.kind, 'jira_due_issue'),
-            eq(needsYouItemTable.ownerUserId, props.userId),
-            gte(needsYouItemTable.openedAt, props.since),
-          ),
+      );
+    const [due] = await props.executor
+      .select({ total: count() })
+      .from(needsYouItemTable)
+      .where(
+        and(
+          eq(needsYouItemTable.workspaceId, props.workspaceId),
+          eq(needsYouItemTable.kind, 'jira_due_issue'),
+          eq(needsYouItemTable.ownerUserId, props.userId),
+          gte(needsYouItemTable.openedAt, props.since),
         ),
-    ]);
+      );
     return { lostAgents: lost?.total ?? 0, jiraDue: due?.total ?? 0 };
   }
 }

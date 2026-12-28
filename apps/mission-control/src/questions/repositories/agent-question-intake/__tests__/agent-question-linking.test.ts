@@ -281,7 +281,11 @@ describe.skipIf(databaseUrl === null)(
         message,
         hold: true,
       });
-      await questions.close(message.id, 'withdrawn', null);
+      await questions.closeUnanswered({
+        id: message.id,
+        outcome: 'withdrawn',
+        workspaceId: foundingWorkspaceId,
+      });
       const release = (props: { principalId: string; questionId: string }) =>
         intake.release(props);
 

@@ -54,6 +54,7 @@ type Generation = z.output<typeof sessionSummaryGenerationPropsSchema>;
 type SummariseWorkflow = (
   reportedBy: string,
   sessionId: string,
+  workspaceId: string,
 ) => Promise<void>;
 
 /**
@@ -83,7 +84,7 @@ export class DbosSessionSummaryWorkflows
   >['attempts'];
   private registered: {
     summarise: SummariseWorkflow;
-    debouncer: Debouncer<[string, string], void>;
+    debouncer: Debouncer<[string, string, string], void>;
   } | null = null;
 
   constructor(props: z.input<typeof sessionSummaryWorkflowsPropsSchema>) {
@@ -110,8 +111,8 @@ export class DbosSessionSummaryWorkflows
 
   registerWorkflows(): void {
     const summarise = DBOS.registerWorkflow(
-      async (reportedBy: string, sessionId: string) =>
-        this.summarise({ reportedBy, sessionId }),
+      async (reportedBy: string, sessionId: string, workspaceId: string) =>
+        this.summarise({ reportedBy, sessionId, workspaceId }),
       { name: summariseWorkflowName },
     );
     this.registered = {
@@ -131,18 +132,20 @@ export class DbosSessionSummaryWorkflows
     if (this.registered === null) {
       throw new SummaryWorkflowsNotRegisteredError();
     }
-    const { reportedBy, sessionId } = props.state;
+    const { reportedBy, sessionId, workspaceId } = props.state;
     await this.registered.debouncer.debounce(
       `summary-${reportedBy}-${sessionId}`,
       this.debounceSeconds * 1000,
       reportedBy,
       sessionId,
+      workspaceId,
     );
   }
 
   private async summarise(props: {
     reportedBy: string;
     sessionId: string;
+    workspaceId: string;
   }): Promise<void> {
     const generation = this.generation;
     if (generation === null) {
@@ -174,6 +177,7 @@ export class DbosSessionSummaryWorkflows
   private async dueSummary(props: {
     reportedBy: string;
     sessionId: string;
+    workspaceId: string;
     generation: Generation;
   }): Promise<{ message: string; input: string; userId: string } | null> {
     const state = await DBOS.runStep(() => this.sessions.findOwn(props), {
@@ -213,6 +217,7 @@ export class DbosSessionSummaryWorkflows
   private async keep(props: {
     reportedBy: string;
     sessionId: string;
+    workspaceId: string;
     message: string;
     userId: string;
     outcome: SummaryOutcome;
@@ -235,6 +240,7 @@ export class DbosSessionSummaryWorkflows
     const saved = await DBOS.runStep(
       () =>
         this.sessions.saveShortSummary({
+          workspaceId: props.workspaceId,
           reportedBy: props.reportedBy,
           sessionId: props.sessionId,
           source: props.message,

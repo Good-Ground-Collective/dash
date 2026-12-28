@@ -10,6 +10,7 @@ import {
   AgentQuestionCaseSuite,
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Acknowledging answers the forwarder passed to the agent. */
 export class DeliveryCases {
@@ -40,15 +41,15 @@ export class DeliveryCases {
             recording.id,
             AgentQuestionFixtures.answerMessage(recording.id),
             questionIds.ada,
+            foundingWorkspaceId,
           );
         }
 
-        const result = await repository().markDelivered(questionIds.studioMac, [
-          answered.id,
-          open.id,
-          foreign.id,
-          unknown,
-        ]);
+        const result = await repository().markDelivered(
+          questionIds.studioMac,
+          [answered.id, open.id, foreign.id, unknown],
+          foundingWorkspaceId,
+        );
 
         expect(result.delivered.map((question) => question.id)).toEqual([
           answered.id,
@@ -63,9 +64,12 @@ export class DeliveryCases {
         ] as const) {
           expect((await repository().find(recording.id))?.status).toBe(status);
         }
-        expect(await repository().claimAnswered(questionIds.studioMac)).toEqual(
-          [],
-        );
+        expect(
+          await repository().claimAnswered(
+            questionIds.studioMac,
+            foundingWorkspaceId,
+          ),
+        ).toEqual([]);
       },
     );
   }
@@ -83,12 +87,19 @@ export class DeliveryCases {
           recording.id,
           AgentQuestionFixtures.answerMessage(recording.id),
           questionIds.ada,
+          foundingWorkspaceId,
         );
-        await repository().markDelivered(questionIds.studioMac, [recording.id]);
+        await repository().markDelivered(
+          questionIds.studioMac,
+          [recording.id],
+          foundingWorkspaceId,
+        );
 
-        const again = await repository().markDelivered(questionIds.studioMac, [
-          recording.id,
-        ]);
+        const again = await repository().markDelivered(
+          questionIds.studioMac,
+          [recording.id],
+          foundingWorkspaceId,
+        );
 
         const stored = await repository().find(recording.id);
         expect(again).toEqual({ delivered: [], ignoredIds: [recording.id] });
@@ -108,6 +119,7 @@ export class DeliveryCases {
         const result = await repository().markDelivered(
           questionIds.studioMac,
           [],
+          foundingWorkspaceId,
         );
 
         expect(result).toEqual({ delivered: [], ignoredIds: [] });

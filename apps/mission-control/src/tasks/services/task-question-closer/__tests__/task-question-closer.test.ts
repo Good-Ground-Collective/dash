@@ -59,6 +59,7 @@ describe('TaskQuestionCloser', () => {
         principalId: taskIds.deskBench,
         sessionId: 'session-1',
         transaction: null,
+        workspaceId: foundingWorkspaceId,
       },
     ]);
     expect(questions.announced).toEqual([

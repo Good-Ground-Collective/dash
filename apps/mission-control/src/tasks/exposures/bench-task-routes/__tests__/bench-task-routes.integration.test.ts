@@ -262,6 +262,7 @@ describe('the questions of a task that ended', () => {
         principalId: desk.principalId,
         sessionId: 'session-1',
         transaction: null,
+        workspaceId: foundingWorkspaceId,
       },
     ]);
     expect(harness.questions.open.size).toBe(0);

@@ -31,6 +31,15 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `agent-heartbeat-repository.ts`: retention deletes old heartbeats of every workspace.
+ * - `agent-session-usage-repository.ts`: retention deletes quiet usage of every workspace.
+ * - `agent-session-repository.ts`: the watchdog marks silent sessions of every workspace.
+ * - `needs-you-item-repository.ts`: the watchdog resolves and opens items of every workspace.
+ * - `needs-you-item-questions.ts`: the watchdog locks a lost session's items in its own sweep.
+ * - `drizzle-agent-question-repository.ts`: the watchdog cancels a lost session's questions.
+ * - `agent-question-link-repository.ts`: the watchdog checks which items still ask something.
+ * - `agent-question-intake-repository.ts`: releasing a held question knows only its principal,
+ *   whose workspace is looked up first.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -41,6 +50,14 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts',
+  'src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts',
+  'src/agents/repositories/agent-sessions/agent-session-repository.ts',
+  'src/agents/repositories/needs-you-items/needs-you-item-repository.ts',
+  'src/agents/repositories/needs-you-items/needs-you-item-questions.ts',
+  'src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts',
+  'src/questions/repositories/agent-question-links/agent-question-link-repository.ts',
+  'src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts',
 ];
 
 /**
@@ -86,6 +103,14 @@ const childRowSecurityTests = [
 ];
 
 /**
+ * Covers the row-level security of every table that requests run restricted on, declared across
+ * several table files, so it is named for that behaviour and not after one of them.
+ */
+const requestScopedTableTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
+];
+
+/**
  * Covers the links that must stay inside one workspace, declared across several table files and one
  * migration, so it is named for that behaviour and not after one of them.
  */
@@ -125,6 +150,12 @@ export default [
   },
   {
     files: sameWorkspaceLinkTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: requestScopedTableTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

@@ -53,12 +53,14 @@ export class StoredSessionQuestions implements SessionQuestions {
     sessionId: string;
     sparing?: readonly string[] | undefined;
     transaction: DatabaseExecutor | null;
+    workspaceId?: string | undefined;
   }): Promise<CancelledSessionQuestion[]> {
     const cancelled = await this.questions.cancelSession(
       props.principalId,
       props.sessionId,
       props.transaction ?? undefined,
       props.sparing,
+      props.workspaceId,
     );
     return cancelled.map((question) => ({
       questionId: question.id,

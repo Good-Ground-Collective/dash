@@ -99,12 +99,14 @@ export interface NeedsYouItemRepository extends AgentItemFinder {
   /** Dismisses the open `stopped_responding` item with this id, which resolves it for good as `dismissed`, and answers it, or nothing when it is not open or is of another kind. A later loss of the session opens a new item, as `open` does for any resolved one. Runs on `transaction` when given. */
   dismissStopped(props: {
     id: string;
+    workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
   /** Clears the item from the Needs you of each of `userIds` for good, on every device, without resolving it or telling its agent anything: it stays open for everyone else and for the agent, and a heartbeat that repeats the same request neither reopens nor shows it, while a later request is a new item. Answers `recorded` when the item was newly cleared for any of them and `already` when they all had cleared it. Records nothing and answers `asked` when a mailbox question is open and linked to the item, checking that and inserting in one transaction that locks the item row, as the question linker does, so a question linked meanwhile is not missed. Runs on `transaction` when given, else in one of its own. */
   dismissFor(props: {
     id: string;
     userIds: readonly string[];
+    workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<DismissalOutcome>;
   /** Resolves as `answered` the open request of one session or subagent that `userId` dismissed, when it asked something other than `question` and has no open mailbox question linked to it, and answers it, or nothing when there is no such item. A request the person dismissed holds the session's open slot, so the agent's next, different request could not open until this closes it; the same question repeated leaves it dismissed. The caller takes `lockParent` first. Runs on `transaction` when given. */
@@ -127,6 +129,7 @@ export interface NeedsYouItemRepository extends AgentItemFinder {
   /** The person's open major break items for the connection, newest first. */
   openMajorBreaks(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<MajorBreakNeedsYouItem[]>;
   /** Every agent question of the workspace opened since `since` or still open, newest first, at most 200, each with why it closed. Needs you lists agent items for everyone in the workspace, and so does this. */
@@ -171,24 +174,22 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     workspaceId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemOpening.open({
-      executor: props.transaction ?? this.database.orm,
-      ...props,
-    });
+    return this.within(props, (executor) =>
+      NeedsYouItemOpening.open({ ...props, executor }),
+    );
   }
 
   async replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement> {
-    const { transaction, ...replacing } = props;
-    return this.within(transaction, (executor) =>
-      NeedsYouItemMajorBreaks.replace({ executor, ...replacing }),
+    return this.within(props, (executor) =>
+      NeedsYouItemMajorBreaks.replace({ ...props, executor }),
     );
   }
 
   async lockParent(props: Props<'lockParent'>): Promise<boolean> {
     return NeedsYouItemSessions.lockedEnded({
-      executor: props.transaction ?? this.database.orm,
+      executor: props.transaction ?? this.database.system,
       reportedBy: props.reportedBy,
       sessionId: props.sessionId,
       agentId: props.agentId ?? null,
@@ -199,7 +200,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return this.resolveWhere(
       NeedsYouItemResolving.oneOf(props),
       props.reason,
-      props.transaction,
+      props.transaction ?? this.database.system,
     );
   }
 
@@ -207,7 +208,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return this.resolveWhere(
       NeedsYouItemResolving.agentItem(props),
       props.reason,
-      props.transaction,
+      props.transaction ?? this.database.system,
     );
   }
 
@@ -217,7 +218,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return this.resolveWhere(
       NeedsYouItemResolving.sessionOf(props),
       props.reason,
-      props.transaction,
+      props.transaction ?? this.database.system,
     );
   }
 
@@ -227,32 +228,33 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return this.resolveWhere(
       NeedsYouItemResolving.stoppedOf(props),
       props.reason,
-      props.transaction,
+      props.transaction ?? this.database.system,
     );
   }
 
   async findAgentItem(
     props: Props<'findAgentItem'>,
   ): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemLookup.agentItem({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemLookup.agentItem({ ...props, executor: tx }),
+    );
   }
 
   async dismissStopped(
     props: Props<'dismissStopped'>,
   ): Promise<AgentNeedsYouItem[]> {
-    return this.resolveWhere(
-      NeedsYouItemResolving.stoppedItem(props),
-      'dismissed',
-      props.transaction,
+    return this.within(props, (executor) =>
+      this.resolveWhere(
+        NeedsYouItemResolving.stoppedItem(props),
+        'dismissed',
+        executor,
+      ),
     );
   }
 
   async dismissFor(props: Props<'dismissFor'>): Promise<DismissalOutcome> {
-    return this.within(props.transaction, (executor) =>
-      NeedsYouItemDismissals.record({ executor, ...props }),
+    return this.within(props, (executor) =>
+      NeedsYouItemDismissals.record({ ...props, executor }),
     );
   }
 
@@ -261,7 +263,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   ): Promise<AgentNeedsYouItem[]> {
     return NeedsYouItemDismissals.supersede({
       ...props,
-      executor: props.transaction ?? this.database.orm,
+      executor: props.transaction ?? this.database.system,
     });
   }
 
@@ -275,55 +277,58 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     userId: string;
     workspaceId: string;
   }): Promise<NeedsYouItem[]> {
-    return NeedsYouItemListing.openFor({
-      executor: this.database.orm,
-      ...props,
-      thumbnailOrigin: this.thumbnailOrigin,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemListing.openFor({
+        ...props,
+        executor: tx,
+        thumbnailOrigin: this.thumbnailOrigin,
+      }),
+    );
   }
 
   async openMajorBreaks(
     props: Parameters<NeedsYouItemRepository['openMajorBreaks']>[0],
   ): Promise<MajorBreakNeedsYouItem[]> {
-    return NeedsYouItemMajorBreaks.openFor({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemMajorBreaks.openFor({ ...props, executor: tx }),
+    );
   }
 
   async agentQuestionsSince(
     props: Parameters<NeedsYouItemRepository['agentQuestionsSince']>[0],
   ): Promise<AgentQuestionRecord[]> {
-    return NeedsYouItemDiagnostics.questionsSince({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemDiagnostics.questionsSince({ ...props, executor: tx }),
+    );
   }
 
   async retiredSince(
     props: Parameters<NeedsYouItemRepository['retiredSince']>[0],
   ): Promise<RetiredItemCounts> {
-    return NeedsYouItemDiagnostics.retiredSince({
-      executor: this.database.orm,
-      ...props,
-    });
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      NeedsYouItemDiagnostics.retiredSince({ ...props, executor: tx }),
+    );
   }
 
+  /** Runs `work` on the caller's transaction, else in one of the workspace's own. */
   private async within<T>(
-    transaction: DatabaseExecutor | undefined,
+    scope: {
+      transaction?: DatabaseExecutor | undefined;
+      workspaceId: string;
+    },
     work: (executor: DatabaseExecutor) => Promise<T>,
   ): Promise<T> {
-    if (transaction !== undefined) return work(transaction);
-    return this.database.orm.transaction((own) => work(own));
+    if (scope.transaction !== undefined) return work(scope.transaction);
+    return this.database.inWorkspace(scope.workspaceId, work);
   }
 
   private async resolveWhere(
     scope: ReturnType<typeof and>,
     reason: NeedsYouResolvedReason,
-    transaction?: DatabaseExecutor,
+    executor: DatabaseExecutor,
   ): Promise<AgentNeedsYouItem[]> {
     return NeedsYouItemResolving.open({
-      executor: transaction ?? this.database.orm,
+      executor,
       scope,
       reason,
     });

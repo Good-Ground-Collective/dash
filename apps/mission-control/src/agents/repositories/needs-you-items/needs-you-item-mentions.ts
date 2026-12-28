@@ -68,31 +68,33 @@ export class DrizzleNeedsYouItemMentions implements NeedsYouItemMentions {
       mentionSubject: mention.subject,
       mentionUrgency: mention.urgency,
     };
-    const [row] = await this.database.orm
-      .insert(needsYouItemTable)
-      .values({
-        kind: 'mention',
-        workspaceId: props.workspaceId,
-        ownerUserId: props.userId,
-        mentionProvider: mention.provider,
-        mentionExternalId: mention.externalId,
-        ...fields,
-      })
-      .onConflictDoUpdate({
-        target: [
-          needsYouItemTable.workspaceId,
-          needsYouItemTable.ownerUserId,
-          needsYouItemTable.mentionProvider,
-          needsYouItemTable.mentionExternalId,
-        ],
-        targetWhere: openMentionItem,
-        set: fields,
-        setWhere: sql`(${needsYouItemTable.mentionAuthor}, ${needsYouItemTable.mentionExcerpt}, ${needsYouItemTable.mentionUrl}, ${needsYouItemTable.mentionSubject}, ${needsYouItemTable.mentionUrgency}) is distinct from (excluded.mention_author, excluded.mention_excerpt, excluded.mention_url, excluded.mention_subject, excluded.mention_urgency)`,
-      })
-      .returning({
-        ...getTableColumns(needsYouItemTable),
-        isNew: sql<boolean>`(xmax = 0)`.as('is_new'),
-      });
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(needsYouItemTable)
+        .values({
+          kind: 'mention',
+          workspaceId: props.workspaceId,
+          ownerUserId: props.userId,
+          mentionProvider: mention.provider,
+          mentionExternalId: mention.externalId,
+          ...fields,
+        })
+        .onConflictDoUpdate({
+          target: [
+            needsYouItemTable.workspaceId,
+            needsYouItemTable.ownerUserId,
+            needsYouItemTable.mentionProvider,
+            needsYouItemTable.mentionExternalId,
+          ],
+          targetWhere: openMentionItem,
+          set: fields,
+          setWhere: sql`(${needsYouItemTable.mentionAuthor}, ${needsYouItemTable.mentionExcerpt}, ${needsYouItemTable.mentionUrl}, ${needsYouItemTable.mentionSubject}, ${needsYouItemTable.mentionUrgency}) is distinct from (excluded.mention_author, excluded.mention_excerpt, excluded.mention_url, excluded.mention_subject, excluded.mention_urgency)`,
+        })
+        .returning({
+          ...getTableColumns(needsYouItemTable),
+          isNew: sql<boolean>`(xmax = 0)`.as('is_new'),
+        }),
+    );
     if (row === undefined) return null;
 
     const { isNew, ...columns } = row;
@@ -105,19 +107,21 @@ export class DrizzleNeedsYouItemMentions implements NeedsYouItemMentions {
     provider: string;
     externalId: string;
   }): Promise<MentionNeedsYouItem[]> {
-    const rows = await this.database.orm
-      .update(needsYouItemTable)
-      .set({ resolvedAt: sql`now()` })
-      .where(
-        and(
-          openMentionItem,
-          eq(needsYouItemTable.workspaceId, props.workspaceId),
-          eq(needsYouItemTable.ownerUserId, props.userId),
-          eq(needsYouItemTable.mentionProvider, props.provider),
-          eq(needsYouItemTable.mentionExternalId, props.externalId),
-        ),
-      )
-      .returning();
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(needsYouItemTable)
+        .set({ resolvedAt: sql`now()` })
+        .where(
+          and(
+            openMentionItem,
+            eq(needsYouItemTable.workspaceId, props.workspaceId),
+            eq(needsYouItemTable.ownerUserId, props.userId),
+            eq(needsYouItemTable.mentionProvider, props.provider),
+            eq(needsYouItemTable.mentionExternalId, props.externalId),
+          ),
+        )
+        .returning(),
+    );
     return rows.map((row) => NeedsYouItemRows.mentionItem(row));
   }
 }
