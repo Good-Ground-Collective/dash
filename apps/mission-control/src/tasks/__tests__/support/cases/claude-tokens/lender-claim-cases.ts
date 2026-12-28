@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, grace, deskBench, graceBench } = taskIds;
 
@@ -22,6 +23,7 @@ export class LenderClaimCases {
   ) {
     const task = await TaskQueueing.queue(world, props);
     return world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: props.benchId,
       taskId: task.id,
       now: TaskFixtures.after(5),

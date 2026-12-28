@@ -33,6 +33,7 @@ export class MissionRunClaimCases {
         const message = await MissionRunClaimCases.say(world(), task);
 
         await world().chatMessages.acknowledge({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           ids: [message],
           now: MissionRunFixtures.at(2),
@@ -57,6 +58,7 @@ export class MissionRunClaimCases {
           await MissionRunClaimCases.say(world(), task);
           if (served) {
             await world().chatMessages.serve({
+              workspaceId: foundingWorkspaceId,
               taskId: task.id,
               take: 'all',
               now: MissionRunFixtures.at(1),
@@ -70,6 +72,7 @@ export class MissionRunClaimCases {
 
           await expect(
             world().missionRunControls.take({
+              workspaceId: foundingWorkspaceId,
               taskId: task.id,
               claimId,
               now: MissionRunFixtures.at(2),
@@ -152,6 +155,7 @@ export class MissionRunClaimCases {
 
   private static async say(world: TaskWorld, task: Task): Promise<string> {
     const { message } = await world.chatMessages.recordMessage({
+      workspaceId: foundingWorkspaceId,
       authorUserId: taskIds.ada,
       taskId: task.id,
       text: 'Before you start',
@@ -163,12 +167,16 @@ export class MissionRunClaimCases {
   }
 
   private static async offered(world: TaskWorld): Promise<string[]> {
-    const offers = await world.tasks.offers(taskIds.deskBench, 10);
+    const offers = await world.tasks.offers(
+      { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+      10,
+    );
     return offers.map((task) => task.id);
   }
 
   private static claim(world: TaskWorld, task: Task): Promise<TaskClaimResult> {
     return world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       now: MissionRunFixtures.at(1),

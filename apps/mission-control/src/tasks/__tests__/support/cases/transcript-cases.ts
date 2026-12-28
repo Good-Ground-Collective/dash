@@ -8,6 +8,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const claimId = randomUUID();
 const laterClaimId = randomUUID();
@@ -33,6 +34,7 @@ export class TranscriptCases {
       const chat = await TranscriptCases.chat(world());
       const other = await TranscriptCases.chat(world());
       await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: [{ seq: 4, role: 'agent', text: 'Looking.' }],
@@ -40,6 +42,7 @@ export class TranscriptCases {
       });
 
       const first = await world().chatMessages.recordMessage({
+        workspaceId: foundingWorkspaceId,
         authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'And the tests?',
@@ -48,6 +51,7 @@ export class TranscriptCases {
         now: TaskFixtures.after(2),
       });
       const alone = await world().chatMessages.recordMessage({
+        workspaceId: foundingWorkspaceId,
         authorUserId: taskIds.ada,
         taskId: other.id,
         text: 'Hello',
@@ -73,6 +77,7 @@ export class TranscriptCases {
     it("keeps a bench line numbered like an owner's line, and stores a re-posted bench line once", async () => {
       const chat = await TranscriptCases.chat(world());
       await world().chatMessages.recordMessage({
+        workspaceId: foundingWorkspaceId,
         authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Question',
@@ -83,12 +88,14 @@ export class TranscriptCases {
       const line = { seq: 1, role: 'agent' as const, text: 'Answer' };
 
       const first = await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: [line],
         now: TaskFixtures.after(2),
       });
       const again = await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: [line],
@@ -98,6 +105,7 @@ export class TranscriptCases {
       expect(first).toMatchObject([{ seq: 2, role: 'agent', text: 'Answer' }]);
       expect(again).toEqual([]);
       const stored = await world().transcript.page({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         afterSeq: 0,
         limit: 10,
@@ -125,12 +133,14 @@ export class TranscriptCases {
       ];
 
       const first = await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: batch,
         now: TaskFixtures.after(1),
       });
       const again = await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: [...batch, { seq: 3, role: 'agent' as const, text: 'Done.' }],
@@ -141,6 +151,7 @@ export class TranscriptCases {
       expect(first[1]).toMatchObject({ role: 'tool', toolName: 'Bash' });
       expect(again.map((line) => line.seq)).toEqual([3]);
       const stored = await world().transcript.page({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         afterSeq: 0,
         limit: 10,
@@ -164,18 +175,21 @@ export class TranscriptCases {
       ];
 
       const first = await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: lines('A'),
         now: TaskFixtures.after(1),
       });
       const resumed = await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId: laterClaimId,
         entries: lines('B'),
         now: TaskFixtures.after(2),
       });
       const again = await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: lines('A'),
@@ -186,6 +200,7 @@ export class TranscriptCases {
       expect(resumed.map((line) => line.seq)).toEqual([3, 4]);
       expect(again).toEqual([]);
       const stored = await world().transcript.page({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         afterSeq: 0,
         limit: 10,
@@ -203,6 +218,7 @@ export class TranscriptCases {
     it("reads a task's lines a page at a time, in seq order, after the last seq seen", async () => {
       const chat = await TranscriptCases.chat(world());
       await world().transcript.store({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         claimId,
         entries: [3, 1, 2, 4].map((seq) => ({
@@ -214,11 +230,13 @@ export class TranscriptCases {
       });
 
       const page = await world().transcript.page({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         afterSeq: 0,
         limit: 2,
       });
       const rest = await world().transcript.page({
+        workspaceId: foundingWorkspaceId,
         taskId: chat.id,
         afterSeq: 2,
         limit: 10,

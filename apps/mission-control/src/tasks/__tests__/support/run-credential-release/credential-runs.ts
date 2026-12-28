@@ -6,6 +6,7 @@ import type {
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
 import type { NewTask } from '#src/tasks/contracts/task.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const credentialRunsPropsSchema = z.object({
   harness: z.custom<BenchTasksHarness>(),
@@ -59,6 +60,7 @@ export class CredentialRuns {
     }
     const queued = await TaskQueueing.queue(world, changes);
     await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId,
       taskId: queued.id,
       now: props.claimedAt ?? new Date(),

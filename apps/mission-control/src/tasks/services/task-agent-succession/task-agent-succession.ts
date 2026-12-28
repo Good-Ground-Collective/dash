@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
+import type { ThreadPlace } from '#src/tasks/contracts/task-operations.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 
 const threadTaskAgentSuccessionPropsSchema = z.object({
@@ -10,10 +11,9 @@ const threadTaskAgentSuccessionPropsSchema = z.object({
 /** Who the next task of a thread runs as. An `agentId` of `undefined` asks for nothing, so the work keeps its agent; `null` asks for the owner. */
 export interface TaskAgentSuccession {
   /** The agent asked for, else that of the thread's most recently queued task, in any state. */
-  forFollowUp(props: {
-    threadId: string;
-    agentId: string | null | undefined;
-  }): Promise<string | null>;
+  forFollowUp(
+    props: ThreadPlace & { agentId: string | null | undefined },
+  ): Promise<string | null>;
   /** The agent asked for, else the retried task's. The task's bench is kept only when nothing was asked for. */
   forRetry(props: { failed: Task; agentId: string | null | undefined }): {
     agentId: string | null;
@@ -28,14 +28,16 @@ export class ThreadTaskAgentSuccession implements TaskAgentSuccession {
     this.tasks = threadTaskAgentSuccessionPropsSchema.parse(props).tasks;
   }
 
-  async forFollowUp(props: {
-    threadId: string;
-    agentId: string | null | undefined;
-  }): Promise<string | null> {
+  async forFollowUp(
+    props: ThreadPlace & { agentId: string | null | undefined },
+  ): Promise<string | null> {
     if (props.agentId !== undefined) {
       return props.agentId;
     }
-    const latest = await this.tasks.latestForThreads([props.threadId]);
+    const latest = await this.tasks.latestForThreads({
+      workspaceId: props.workspaceId,
+      threadIds: [props.threadId],
+    });
     return latest.get(props.threadId)?.agentId ?? null;
   }
 

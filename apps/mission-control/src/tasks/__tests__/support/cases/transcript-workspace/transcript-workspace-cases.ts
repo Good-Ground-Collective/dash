@@ -20,6 +20,7 @@ export class TranscriptWorkspaceCases {
       const chat = await TranscriptWorkspaceCases.chatElsewhere(database());
 
       await database().transcript.store({
+        workspaceId: taskIds.otherWorkspace,
         taskId: chat.id,
         claimId: randomUUID(),
         entries: [{ seq: 1, role: 'agent', text: 'Looking.' }],
@@ -34,6 +35,7 @@ export class TranscriptWorkspaceCases {
     it('refuses lines for a task that does not exist', async () => {
       await expect(
         database().transcript.store({
+          workspaceId: foundingWorkspaceId,
           taskId: randomUUID(),
           claimId: randomUUID(),
           entries: [{ seq: 1, role: 'agent', text: 'Looking.' }],
@@ -64,6 +66,7 @@ export class TranscriptWorkspaceCases {
       const chat = await TranscriptWorkspaceCases.chatElsewhere(database());
 
       await database().chatMessages.recordMessage({
+        workspaceId: taskIds.otherWorkspace,
         authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',

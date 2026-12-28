@@ -33,10 +33,16 @@ export class ClaimCases {
         queuedAt: TaskFixtures.after(0),
       });
 
-      const offers = await world().tasks.offers(taskIds.deskBench, 10);
+      const offers = await world().tasks.offers(
+        { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+        10,
+      );
       expect(offers.map((task) => task.id)).toEqual([older.id, newer.id]);
 
-      const limited = await world().tasks.offers(taskIds.deskBench, 1);
+      const limited = await world().tasks.offers(
+        { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+        1,
+      );
       expect(limited.map((task) => task.id)).toEqual([older.id]);
     });
   }
@@ -46,6 +52,7 @@ export class ClaimCases {
       const queued = await TaskQueueing.queue(world());
 
       const result = await world().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: queued.id,
         now: TaskFixtures.after(5),
@@ -62,7 +69,12 @@ export class ClaimCases {
         leaseExpiresAt: TaskFixtures.after(125),
       });
       expect(result.task.claimId).toMatch(/^[0-9a-f-]{36}$/);
-      expect(await world().tasks.offers(taskIds.deskBench, 10)).toEqual([]);
+      expect(
+        await world().tasks.offers(
+          { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+          10,
+        ),
+      ).toEqual([]);
     });
   }
 
@@ -71,6 +83,7 @@ export class ClaimCases {
       const queued = await TaskQueueing.queue(world());
 
       const result = await world().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.spareBench,
         taskId: queued.id,
         now: taskEpoch,
@@ -92,13 +105,19 @@ export class ClaimCases {
       const third = await TaskQueueing.queue(world());
 
       const result = await world().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: third.id,
         now: TaskFixtures.after(3),
       });
 
       expect(result).toEqual({ kind: 'bench_full' });
-      expect(await world().tasks.held(taskIds.deskBench)).toHaveLength(2);
+      expect(
+        await world().tasks.held({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toHaveLength(2);
     });
   }
 
@@ -109,6 +128,7 @@ export class ClaimCases {
       });
       await TaskQueueing.claimed(world(), { now: TaskFixtures.after(2) });
       await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: first.id,
         claimId: TaskQueueing.claimIdOf(first),
         state: 'waiting_on_you',
@@ -118,6 +138,7 @@ export class ClaimCases {
       const third = await TaskQueueing.queue(world());
 
       const refused = await world().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: third.id,
         now: TaskFixtures.after(4),
@@ -125,6 +146,7 @@ export class ClaimCases {
       expect(refused.kind).toBe('bench_full');
 
       await world().tasks.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: first.id,
         claimId: TaskQueueing.claimIdOf(first),
@@ -132,6 +154,7 @@ export class ClaimCases {
         now: TaskFixtures.after(5),
       });
       const accepted = await world().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: third.id,
         now: TaskFixtures.after(6),
@@ -147,6 +170,7 @@ export class ClaimCases {
       });
 
       const result = await world().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: claimed.id,
         now: TaskFixtures.after(2),

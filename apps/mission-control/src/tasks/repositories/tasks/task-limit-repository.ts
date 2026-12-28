@@ -37,7 +37,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
   }
 
   async lapsed(now: Date): Promise<Task[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(taskTable)
       .where(
@@ -55,7 +55,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
       taskBenchSettingsTable.taskTimeLimitMinutes,
       taskLimits.taskTimeLimitMs,
     );
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ task: taskTable })
       .from(taskTable)
       .leftJoin(
@@ -78,7 +78,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
       taskBenchSettingsTable.chatSilenceLimitMinutes,
       taskLimits.chatSilenceLimitMs,
     );
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select({ task: taskTable })
       .from(taskTable)
       .leftJoin(

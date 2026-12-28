@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { TaskPlace } from '#src/tasks/contracts/task-operations.ts';
 import type {
   ChatMessage,
   ChatMessageTake,
@@ -19,6 +20,7 @@ const drizzleTaskChatMessageRepositoryPropsSchema = z.object({
 export interface TaskChatMessageRepository {
   /** Records what `authorUserId` said: one line after the task's last in the transcript, and the message that waits for the bench to acknowledge it, in one transaction. Both carry the same `seq`, whichever lines the bench stored before. */
   recordMessage(props: {
+    workspaceId: string;
     taskId: string;
     authorUserId: string;
     text: string;
@@ -30,7 +32,7 @@ export interface TaskChatMessageRepository {
    * The task's messages the bench has not acknowledged, oldest first. Reading marks nothing; a
    * bench's fetch goes through `serve`.
    */
-  pending(taskId: string): Promise<ChatMessage[]>;
+  pending(task: TaskPlace): Promise<ChatMessage[]>;
   /**
    * Gives a bench the task's unacknowledged messages, oldest first, and marks `servedAt` on those
    * not yet served, in one transaction. A message already served is not written again and keeps its
@@ -39,6 +41,7 @@ export interface TaskChatMessageRepository {
    * for the next.
    */
   serve(props: {
+    workspaceId: string;
     taskId: string;
     take: ChatMessageTake;
     now: Date;
@@ -48,6 +51,7 @@ export interface TaskChatMessageRepository {
    * another task, and ones already marked, count for nothing.
    */
   acknowledge(props: {
+    workspaceId: string;
     taskId: string;
     ids: readonly string[];
     now: Date;
@@ -59,6 +63,7 @@ export interface TaskChatMessageRepository {
    * `null`, changing nothing, when the task has no such message of theirs still waiting.
    */
   editWaiting(props: {
+    workspaceId: string;
     taskId: string;
     authorUserId: string;
     seq: number;
@@ -78,6 +83,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
   }
 
   async recordMessage(props: {
+    workspaceId: string;
     taskId: string;
     authorUserId: string;
     text: string;
@@ -85,7 +91,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     sendNow: boolean;
     now: Date;
   }): Promise<{ entry: TranscriptEntry; message: ChatMessage }> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const { workspaceId, lastSeq } = await TranscriptRows.lockTranscript(
         transaction,
         props.taskId,
@@ -133,23 +139,26 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     });
   }
 
-  async pending(taskId: string): Promise<ChatMessage[]> {
-    return this.database.orm
-      .select()
-      .from(taskChatMessageTable)
-      .where(
-        and(
-          eq(taskChatMessageTable.taskId, taskId),
-          isNull(taskChatMessageTable.ackedAt),
+  async pending(task: TaskPlace): Promise<ChatMessage[]> {
+    return this.database.inWorkspace(task.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskChatMessageTable)
+        .where(
+          and(
+            eq(taskChatMessageTable.taskId, task.taskId),
+            isNull(taskChatMessageTable.ackedAt),
+          ),
+        )
+        .orderBy(
+          asc(taskChatMessageTable.seq),
+          asc(taskChatMessageTable.createdAt),
         ),
-      )
-      .orderBy(
-        asc(taskChatMessageTable.seq),
-        asc(taskChatMessageTable.createdAt),
-      );
+    );
   }
 
   async serve(props: {
+    workspaceId: string;
     taskId: string;
     take: ChatMessageTake;
     now: Date;
@@ -162,7 +171,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
         : undefined,
     );
 
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       await transaction
         .update(taskChatMessageTable)
         .set({ servedAt: props.now })
@@ -180,6 +189,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
   }
 
   async acknowledge(props: {
+    workspaceId: string;
     taskId: string;
     ids: readonly string[];
     now: Date;
@@ -187,27 +197,30 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     if (props.ids.length === 0) {
       return [];
     }
-    return this.database.orm
-      .update(taskChatMessageTable)
-      .set({ ackedAt: props.now })
-      .where(
-        and(
-          eq(taskChatMessageTable.taskId, props.taskId),
-          inArray(taskChatMessageTable.id, [...props.ids]),
-          isNull(taskChatMessageTable.ackedAt),
-        ),
-      )
-      .returning();
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(taskChatMessageTable)
+        .set({ ackedAt: props.now })
+        .where(
+          and(
+            eq(taskChatMessageTable.taskId, props.taskId),
+            inArray(taskChatMessageTable.id, [...props.ids]),
+            isNull(taskChatMessageTable.ackedAt),
+          ),
+        )
+        .returning(),
+    );
   }
 
   async editWaiting(props: {
+    workspaceId: string;
     taskId: string;
     authorUserId: string;
     seq: number;
     text: string;
     sendNow: boolean;
   }): Promise<TranscriptEntry | null> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const [message] = await transaction
         .update(taskChatMessageTable)
         .set({

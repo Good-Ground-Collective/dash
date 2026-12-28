@@ -5,6 +5,7 @@ import type {
   TaskBenchSettings,
   TaskBenchSettingsChange,
 } from '#src/tasks/contracts/task.ts';
+import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
@@ -36,9 +37,12 @@ export class InMemoryTaskBenchSettings implements TaskBenchSettingsRepository {
     this.benchWorkspaceOf = parsed.benchWorkspaceOf;
   }
 
-  async get(benchId: string): Promise<TaskBenchLimits> {
-    const found = this.stored.get(benchId);
-    if (found === undefined) {
+  async get(bench: BenchPlace): Promise<TaskBenchLimits> {
+    const found = this.stored.get(bench.benchId);
+    if (
+      found === undefined ||
+      this.benchWorkspaceOf(bench.benchId) !== bench.workspaceId
+    ) {
       return structuredClone(defaultTaskBenchLimits);
     }
     const { maxSlots: _slots, ...limits } = found.settings;

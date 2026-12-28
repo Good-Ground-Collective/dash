@@ -36,10 +36,12 @@ describe('TaskAssignment limits', () => {
     const chat = await TaskQueueing.queue(services.world, { kind: 'chat' });
 
     const researchMessage = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: research.id,
     });
     const chatMessage = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: chat.id,
     });
@@ -72,10 +74,12 @@ describe('TaskAssignment agent', () => {
     });
 
     const ownMessage = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: own.id,
     });
     const agentMessage = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: task.id,
     });
@@ -109,16 +113,19 @@ describe('TaskAssignment mission', () => {
     const plain = await services.asked();
 
     const message = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: chat.id,
     });
     await services.benchQueue.finish({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: chat.id,
       claimId: message.payload.claimId,
       outcome: 'done',
     });
     const other = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: plain.id,
     });
@@ -151,16 +158,19 @@ describe('TaskAssignment sandbox', () => {
     const plain = await TaskQueueing.queue(services.world, { kind: 'chat' });
 
     const hosted = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: mission.id,
     });
     await services.benchQueue.finish({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: mission.id,
       claimId: hosted.payload.claimId,
       outcome: 'done',
     });
     const chatted = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: plain.id,
     });
@@ -178,8 +188,12 @@ describe('TaskAssignment network', () => {
       network: 'local',
     });
     const claim = { benchId: bench, taskId: chat.id };
-    const first = await services.benchQueue.claim(claim);
+    const first = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
+      ...claim,
+    });
     await services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
       ...claim,
       claimId: first.payload.claimId,
       state: 'resumable',
@@ -187,7 +201,10 @@ describe('TaskAssignment network', () => {
     });
     await services.said(chat.id, 'Carry on.');
 
-    const again = await services.benchQueue.claim(claim);
+    const again = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
+      ...claim,
+    });
 
     expect([first.payload.network, again.payload.network]).toEqual([
       'local',
@@ -199,6 +216,7 @@ describe('TaskAssignment network', () => {
     const task = await services.asked();
 
     const message = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: task.id,
     });

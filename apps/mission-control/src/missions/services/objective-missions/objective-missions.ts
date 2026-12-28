@@ -69,6 +69,7 @@ export class StoredObjectiveMissions implements ObjectiveMissions {
     }
     const { record: stored, coveredBy } = kept;
     const stop = await this.stops.latestFor({
+      workspaceId: props.workspaceId,
       reportedBy: stored.reportedBy,
       sessionId: stored.sessionId,
     });

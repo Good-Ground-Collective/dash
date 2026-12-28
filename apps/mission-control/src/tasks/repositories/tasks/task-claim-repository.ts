@@ -57,6 +57,7 @@ export interface TaskClaimRepository {
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`, unless its credentials were revoked, so a bench that goes on renewing still loses the task within one lease. Changes nothing when the claim is not the task's. */
   renew(props: {
+    workspaceId: string;
     taskId: string;
     claimId: string;
     now: Date;
@@ -106,7 +107,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   }
 
   async claim(props: TaskClaimProps): Promise<TaskClaimResult> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const [bench] = await transaction
         .select({ id: serviceProfileTable.principalId })
         .from(serviceProfileTable)
@@ -139,10 +140,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         return { kind: 'unavailable' };
       }
 
-      const { capacity, used } = await this.slots.usage(
-        props.benchId,
-        transaction,
-      );
+      const { capacity, used } = await this.slots.usage(props, transaction);
       if (used + candidate.slotWeight > capacity) {
         return { kind: 'bench_full' };
       }
@@ -158,24 +156,27 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   }
 
   async renew(props: {
+    workspaceId: string;
     taskId: string;
     claimId: string;
     now: Date;
   }): Promise<TaskLeaseResult> {
-    const [row] = await this.database.orm
-      .update(taskTable)
-      .set({
-        leaseExpiresAt: DrizzleTaskClaimRepository.unlessRevoked(props.now),
-      })
-      .where(DrizzleTaskClaimRepository.held(props))
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(taskTable)
+        .set({
+          leaseExpiresAt: DrizzleTaskClaimRepository.unlessRevoked(props.now),
+        })
+        .where(DrizzleTaskClaimRepository.held(props))
+        .returning(),
+    );
     return row === undefined
       ? { kind: 'lease_lost' }
       : { kind: 'held', task: TaskRows.task(row) };
   }
 
   async applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const [current] = await transaction
         .select()
         .from(taskTable)
@@ -224,7 +225,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   }
 
   async finish(props: TaskFinishProps): Promise<TaskFinishResult> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const [current] = await transaction
         .select()
         .from(taskTable)

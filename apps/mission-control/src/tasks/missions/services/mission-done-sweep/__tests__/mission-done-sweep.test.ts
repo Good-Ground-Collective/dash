@@ -266,6 +266,7 @@ describe('StoredMissionDoneSweep', () => {
   it('asks the bench of a held mission to stop, and counts it once', async () => {
     const task = await SyncedObjectives.mission('E1', 'epic');
     await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       now: fixedNow,

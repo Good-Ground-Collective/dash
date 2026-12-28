@@ -1,7 +1,10 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 import type {
   NewResearchThread,
   NewTask,
@@ -68,68 +71,83 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
   }
 
   async start(mission: NewMission): Promise<MissionTaskStart> {
-    try {
-      return await this.insert(mission);
-    } catch (error) {
-      if (!openMissionViolationSchema.safeParse(error).success) {
-        throw error;
-      }
-      const open = await this.open(mission.task);
-      return open ?? this.start(mission);
-    }
+    return this.database.inWorkspace(mission.task.workspaceId, (tx) =>
+      this.startIn(tx, mission),
+    );
   }
 
   async latestForObjective(props: {
     workspaceId: string;
     objectiveId: string;
   }): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.workspaceId, props.workspaceId),
-          eq(taskTable.missionObjectiveId, props.objectiveId),
-        ),
-      )
-      .orderBy(
-        desc(inArray(taskTable.state, openTaskStates)),
-        sql`${taskTable.endedAt} desc nulls last`,
-        desc(taskTable.queuedAt),
-      )
-      .limit(1);
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.workspaceId, props.workspaceId),
+            eq(taskTable.missionObjectiveId, props.objectiveId),
+          ),
+        )
+        .orderBy(
+          desc(inArray(taskTable.state, openTaskStates)),
+          sql`${taskTable.endedAt} desc nulls last`,
+          desc(taskTable.queuedAt),
+        )
+        .limit(1),
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  private async insert(mission: NewMission): Promise<MissionTaskStart> {
+  /** The insert runs under a savepoint, so the transaction can still read after it is refused. */
+  private async startIn(
+    transaction: Transaction,
+    mission: NewMission,
+  ): Promise<MissionTaskStart> {
+    try {
+      return await transaction.transaction((savepoint) =>
+        this.insert(savepoint, mission),
+      );
+    } catch (error) {
+      if (!openMissionViolationSchema.safeParse(error).success) {
+        throw error;
+      }
+      const open = await this.open(transaction, mission.task);
+      return open ?? this.startIn(transaction, mission);
+    }
+  }
+
+  private async insert(
+    transaction: Transaction,
+    mission: NewMission,
+  ): Promise<MissionTaskStart> {
     const { now } = mission;
-    return this.database.orm.transaction(async (transaction) => {
-      const { workspaceId, benchId, ownerUserId } = mission.task;
-      if (benchId !== null) {
-        await BenchAdmission.require({
-          transaction,
-          workspaceId,
-          benchId,
-          workOwnerId: ownerUserId,
-        });
-      }
-
-      const thread = await ThreadInsertion.store({
-        executor: transaction,
-        thread: mission.thread,
-        now,
+    const { workspaceId, benchId, ownerUserId } = mission.task;
+    if (benchId !== null) {
+      await BenchAdmission.require({
+        transaction,
+        workspaceId,
+        benchId,
+        workOwnerId: ownerUserId,
       });
+    }
 
-      const [task] = await transaction
-        .insert(taskTable)
-        .values(TaskRows.values({ ...mission.task, threadId: thread.id }))
-        .returning();
-      if (task === undefined) {
-        throw new TaskStoreWriteError({ record: 'task' });
-      }
-
-      return { kind: 'started', thread, task: TaskRows.task(task) };
+    const thread = await ThreadInsertion.store({
+      executor: transaction,
+      thread: mission.thread,
+      now,
     });
+
+    const [task] = await transaction
+      .insert(taskTable)
+      .values(TaskRows.values({ ...mission.task, threadId: thread.id }))
+      .returning();
+    if (task === undefined) {
+      throw new TaskStoreWriteError({ record: 'task' });
+    }
+
+    return { kind: 'started', thread, task: TaskRows.task(task) };
   }
 
   /**
@@ -137,9 +155,10 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
    * insert counts them. `null` when it has ended since.
    */
   private async open(
+    transaction: Transaction,
     task: NewMission['task'],
   ): Promise<MissionTaskStart | null> {
-    const [row] = await this.database.orm
+    const [row] = await transaction
       .select({ threadId: taskTable.threadId, taskId: taskTable.id })
       .from(taskTable)
       .where(

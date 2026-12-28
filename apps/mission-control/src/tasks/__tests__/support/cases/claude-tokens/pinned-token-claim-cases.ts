@@ -6,6 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The Claude token a claim gives a task its owner pinned one on. */
 export class PinnedTokenClaimCases {
@@ -110,6 +111,7 @@ export class PinnedTokenClaimCases {
   ) {
     const queued = await TaskQueueing.queue(world, task);
     return world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: queued.id,
       now: TaskFixtures.after(5),

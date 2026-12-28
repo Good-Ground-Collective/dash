@@ -11,6 +11,7 @@ import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const mission = {
   objectiveId: 'I_epic',
@@ -72,11 +73,15 @@ export class RevocationBench {
   }
 
   renew(task: Task) {
-    return this.queue.renew(this.holding(task));
+    return this.queue.renew({
+      workspaceId: foundingWorkspaceId,
+      ...this.holding(task),
+    });
   }
 
   resumable(task: Task) {
     return this.queue.update({
+      workspaceId: foundingWorkspaceId,
       ...this.holding(task),
       state: 'resumable',
       sessionId: 'session-1',
@@ -84,7 +89,11 @@ export class RevocationBench {
   }
 
   finish(task: Task, ending: Pick<TaskFinishProps, 'outcome' | 'failure'>) {
-    return this.queue.finish({ ...this.holding(task), ...ending });
+    return this.queue.finish({
+      workspaceId: foundingWorkspaceId,
+      ...this.holding(task),
+      ...ending,
+    });
   }
 
   /** A claim of the only token Ada had, which is removed once a second one was added. */

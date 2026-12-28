@@ -14,6 +14,7 @@ import {
   taskImageMaxBytes,
 } from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
+import type { TaskPlace } from '#src/tasks/contracts/task-operations.ts';
 import {
   TaskImageNotFoundError,
   TaskImageRefusedError,
@@ -57,7 +58,7 @@ export interface OwnedTaskImages {
     props: TaskRequester & { taskId: string; sha256: string },
   ): Promise<{ bytes: Uint8Array; mediaType: TaskImageMediaType }>;
   /** Passes when every id is an image uploaded for this task and there are at most 4. Rejects with `TaskImageRefusedError` otherwise. */
-  check(props: { taskId: string; imageIds: readonly string[] }): Promise<void>;
+  check(props: TaskPlace & { imageIds: readonly string[] }): Promise<void>;
 }
 
 /** The images members send their workspace's chats, kept in the object store under their own key namespace and noted for the task they were sent to. */
@@ -108,7 +109,12 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     }
     const { mediaType } = inspected;
 
-    const held = await this.images.find({ taskId: task.id, sha256 });
+    const { workspaceId } = task;
+    const held = await this.images.find({
+      workspaceId,
+      taskId: task.id,
+      sha256,
+    });
     if (held !== null) {
       return { outcome: 'duplicate', image: held };
     }
@@ -129,7 +135,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
         bytes: body.byteLength,
         objectKey,
       },
-      { ensureObject },
+      { workspaceId, ensureObject },
     );
     return { outcome: created ? 'created' : 'duplicate', image };
   }
@@ -141,7 +147,11 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     const image =
       task === null
         ? null
-        : await this.images.find({ taskId: task.id, sha256: props.sha256 });
+        : await this.images.find({
+            workspaceId: task.workspaceId,
+            taskId: task.id,
+            sha256: props.sha256,
+          });
     const stored =
       image !== null && this.store !== null
         ? await this.store.get(image.objectKey)
@@ -152,10 +162,9 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     return { bytes: stored.bytes, mediaType: image.mediaType };
   }
 
-  async check(props: {
-    taskId: string;
-    imageIds: readonly string[];
-  }): Promise<void> {
+  async check(
+    props: TaskPlace & { imageIds: readonly string[] },
+  ): Promise<void> {
     if (props.imageIds.length > chatMessageImagesMax) {
       throw new TaskImageRefusedError({
         reason: `A message may carry at most ${chatMessageImagesMax} images.`,
@@ -164,6 +173,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     const ids = [...new Set(props.imageIds)];
 
     const held = await this.images.findMany({
+      workspaceId: props.workspaceId,
       taskId: props.taskId,
       sha256s: ids,
     });

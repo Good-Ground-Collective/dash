@@ -60,6 +60,7 @@ class BenchWork {
       now: taskEpoch,
     });
     await store.tasks.finish({
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       claimId: TaskQueueing.claimIdOf(task),
       benchId: taskIds.deskBench,
@@ -79,6 +80,7 @@ class BenchWork {
       now: taskEpoch,
     });
     await store.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       claimId: TaskQueueing.claimIdOf(task),
       state,

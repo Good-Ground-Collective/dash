@@ -102,13 +102,17 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
   }
 
   async take(props: {
+    workspaceId: string;
     taskId: string;
     claimId: string;
     now: Date;
   }): Promise<ServedMissionRunControl | null> {
     let control: ServedMissionRunControl['control'] | null = null;
     const task = await this.write(props.taskId, (found) => {
-      if (found.claimId !== props.claimId) {
+      if (
+        found.workspaceId !== props.workspaceId ||
+        found.claimId !== props.claimId
+      ) {
         return false;
       }
       control = InMemoryMissionRunControls.tell(found, props.now);

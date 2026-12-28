@@ -84,6 +84,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
   }
 
   async store(props: {
+    workspaceId: string;
     taskId: string;
     claimId: string;
     entries: NewTranscriptEntry[];
@@ -120,6 +121,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
   }
 
   async page(props: {
+    workspaceId: string;
     taskId: string;
     afterSeq: number;
     limit: number;

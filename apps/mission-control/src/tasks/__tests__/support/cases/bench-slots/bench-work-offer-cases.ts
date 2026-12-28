@@ -28,12 +28,22 @@ export class BenchWorkOfferCases {
           agentId,
         });
 
-        const before = await benchQueue.offers({ benchId: bench });
+        const before = await benchQueue.offers({
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+        });
         await expect(
-          benchQueue.claim({ benchId: bench, taskId: task.id }),
+          benchQueue.claim({
+            workspaceId: foundingWorkspaceId,
+            benchId: bench,
+            taskId: task.id,
+          }),
         ).rejects.toThrow(TaskNotClaimableError);
         capableBenches.allowAgents(bench);
-        const after = await benchQueue.offers({ benchId: bench });
+        const after = await benchQueue.offers({
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+        });
 
         expect(before.offers).toEqual([]);
         expect(await services().stored(task.id)).toMatchObject({
@@ -51,12 +61,22 @@ export class BenchWorkOfferCases {
         const queued = await services().asked();
         capableBenches.revokePersonal(bench);
 
-        const before = await benchQueue.offers({ benchId: bench });
+        const before = await benchQueue.offers({
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+        });
         await expect(
-          benchQueue.claim({ benchId: bench, taskId: queued.id }),
+          benchQueue.claim({
+            workspaceId: foundingWorkspaceId,
+            benchId: bench,
+            taskId: queued.id,
+          }),
         ).rejects.toThrow(TaskNotClaimableError);
         capableBenches.allowPersonal(bench);
-        const after = await benchQueue.offers({ benchId: bench });
+        const after = await benchQueue.offers({
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+        });
 
         expect(before.offers).toEqual([]);
         expect(await services().stored(queued.id)).toMatchObject({

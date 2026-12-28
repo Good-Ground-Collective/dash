@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskImageObjectKeys } from '#src/tasks/images/contracts/task-image-object-keys.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(async () => {
@@ -18,7 +19,11 @@ describe('StoredTaskImageRemoval', () => {
     await services.images.removal.removeFor({ taskId: chat.id });
 
     expect(
-      await services.world.images.find({ taskId: chat.id, sha256: id }),
+      await services.world.images.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: chat.id,
+        sha256: id,
+      }),
     ).toBeNull();
     expect(services.images.store?.objects.size).toBe(0);
   });
@@ -32,10 +37,18 @@ describe('StoredTaskImageRemoval', () => {
     await services.images.removal.removeFor({ taskId: first.id });
 
     expect(
-      await services.world.images.find({ taskId: first.id, sha256: id }),
+      await services.world.images.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: first.id,
+        sha256: id,
+      }),
     ).toBeNull();
     expect(
-      await services.world.images.find({ taskId: second.id, sha256: id }),
+      await services.world.images.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: second.id,
+        sha256: id,
+      }),
     ).not.toBeNull();
     expect([...(services.images.store?.objects.keys() ?? [])]).toEqual([
       TaskImageObjectKeys.of({ ownerUserId: taskIds.ada, sha256: id }),
@@ -77,7 +90,11 @@ describe('StoredTaskImageRemoval beside an upload', () => {
     await Promise.all([removing, uploading]);
 
     expect(
-      await services.world.images.find({ taskId: second.id, sha256: id }),
+      await services.world.images.find({
+        workspaceId: foundingWorkspaceId,
+        taskId: second.id,
+        sha256: id,
+      }),
     ).not.toBeNull();
     expect([...store.objects.keys()]).toEqual([
       TaskImageObjectKeys.of({ ownerUserId: taskIds.ada, sha256: id }),

@@ -188,6 +188,7 @@ describe('a colleague removed from the workspace', () => {
       }),
     );
     await harness.world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: deskId,
       taskId: own,
       now: new Date(),

@@ -32,7 +32,7 @@ export class DrizzleDepartedStarterTaskRepository implements DepartedStarterTask
     departure?: Departure | undefined;
   }): Promise<Task[]> {
     const { departure } = props;
-    const membership = this.database.orm
+    const membership = this.database.system
       .select({ one: sql`1` })
       .from(workspaceMemberTable)
       .where(
@@ -42,7 +42,7 @@ export class DrizzleDepartedStarterTaskRepository implements DepartedStarterTask
         ),
       );
 
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(taskTable)
       .where(

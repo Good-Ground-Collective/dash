@@ -13,6 +13,7 @@ import type { BenchTaskRunCredentials } from '#src/tasks/contracts/bench-task-ro
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** The credential release over the world's records, as Ada's benches ask it for a run's secrets. */
 export class RevocationRelease {
@@ -48,6 +49,7 @@ export class RevocationRelease {
       }),
     });
     return release.issue({
+      workspaceId: foundingWorkspaceId,
       benchId: run.benchId ?? taskIds.deskBench,
       taskId: run.id,
       claimId: TaskQueueing.claimIdOf(run),

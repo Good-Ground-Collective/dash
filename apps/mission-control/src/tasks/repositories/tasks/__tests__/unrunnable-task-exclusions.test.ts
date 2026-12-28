@@ -38,7 +38,7 @@ class PersonalBenchOffers {
 
   static async ids(): Promise<string[]> {
     const offers = await store.tasks.offers(
-      taskIds.deskBench,
+      { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
       10,
       PersonalBenchOffers.EVERY_KIND,
     );
@@ -47,6 +47,7 @@ class PersonalBenchOffers {
 
   static claim(taskId: string): Promise<TaskClaimResult> {
     return store.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       ...PersonalBenchOffers.EVERY_KIND,
       benchId: taskIds.deskBench,
       taskId,
@@ -129,10 +130,15 @@ describe.skipIf(databaseUrl === null)('Work on a Personal bench', () => {
     const own = await TaskQueueing.queue(store);
     await store.markPersonal(taskIds.deskBench);
 
-    const offers = await store.tasks.offers(taskIds.deskBench, 10, {
-      personal: false,
-    });
+    const offers = await store.tasks.offers(
+      { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+      10,
+      {
+        personal: false,
+      },
+    );
     const claim = await store.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: own.id,
       now: taskEpoch,
@@ -155,15 +161,18 @@ describe.skipIf(databaseUrl === null)('Work on a Personal bench', () => {
     await store.markPersonal(taskIds.deskBench);
 
     const renewed = await store.tasks.renew({
+      workspaceId: foundingWorkspaceId,
       ...claim,
       now: TaskFixtures.after(10),
     });
     const updated = await store.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       ...claim,
       state: 'running',
       now: TaskFixtures.after(20),
     });
     const finished = await store.tasks.finish({
+      workspaceId: foundingWorkspaceId,
       ...claim,
       benchId: taskIds.deskBench,
       outcome: 'done',
@@ -211,7 +220,11 @@ class StoredSettings {
   }
 
   static async offeredTo(os: string): Promise<string[]> {
-    const offers = await store.tasks.offers(taskIds.deskBench, 10, { os });
+    const offers = await store.tasks.offers(
+      { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+      10,
+      { os },
+    );
     return offers.map((task) => task.id);
   }
 }
@@ -243,6 +256,7 @@ describe.skipIf(databaseUrl === null)('A stored mission sandbox', () => {
         await expect(StoredSettings.offeredTo(os)).resolves.toEqual([]);
         await expect(
           store.tasks.claim({
+            workspaceId: foundingWorkspaceId,
             benchId: taskIds.deskBench,
             taskId,
             now: taskEpoch,

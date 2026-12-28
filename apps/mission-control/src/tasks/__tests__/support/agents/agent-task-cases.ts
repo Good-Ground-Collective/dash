@@ -27,13 +27,26 @@ export class AgentTaskCases {
       const claim = { benchId: taskIds.deskBench, taskId: task.id };
 
       await expect(
-        database().tasks.offers(taskIds.deskBench, 2, { agents: false }),
+        database().tasks.offers(
+          { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+          2,
+          { agents: false },
+        ),
       ).resolves.toEqual([]);
       await expect(
-        database().tasks.claim({ ...claim, now: new Date(), agents: false }),
+        database().tasks.claim({
+          workspaceId: foundingWorkspaceId,
+          ...claim,
+          now: new Date(),
+          agents: false,
+        }),
       ).resolves.toEqual({ kind: 'unavailable' });
       await expect(
-        database().tasks.offers(taskIds.deskBench, 2, { agents: true }),
+        database().tasks.offers(
+          { workspaceId: foundingWorkspaceId, benchId: taskIds.deskBench },
+          2,
+          { agents: true },
+        ),
       ).resolves.toEqual([task]);
 
       await database()

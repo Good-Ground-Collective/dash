@@ -299,7 +299,9 @@ describe('a mission thread afterwards', () => {
 
   async function expectNothingAdded(threadId: string): Promise<void> {
     const { world } = missions.harness;
-    await expect(world.tasks.listForThread(threadId)).resolves.toHaveLength(1);
+    await expect(
+      world.tasks.listForThread({ workspaceId: foundingWorkspaceId, threadId }),
+    ).resolves.toHaveLength(1);
   }
 
   it('refuses a retry of the mission', async () => {

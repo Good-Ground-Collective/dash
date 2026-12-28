@@ -7,6 +7,7 @@ import type {
   ChatMessageTake,
   NewTranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
+import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
@@ -27,8 +28,7 @@ const fencedBenchTaskChatPropsSchema = z.object({
 });
 
 /** The claim a bench holds a chat under. */
-interface ChatClaim {
-  benchId: string;
+interface ChatClaim extends BenchPlace {
   taskId: string;
   claimId: string;
 }
@@ -90,11 +90,13 @@ export class FencedBenchTaskChat implements BenchTaskChat {
     const task = await this.holding(props);
     return {
       messages: await this.messages.serve({
+        workspaceId: task.workspaceId,
         taskId: task.id,
         take: props.take,
         now: new Date(),
       }),
       interrupt: await this.chatTasks.takeInterrupt({
+        workspaceId: task.workspaceId,
         taskId: task.id,
         claimId: props.claimId,
       }),
@@ -107,6 +109,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   ): Promise<void> {
     const task = await this.holding(props);
     const delivered = await this.messages.acknowledge({
+      workspaceId: task.workspaceId,
       taskId: task.id,
       ids: props.messageIds,
       now: new Date(),
@@ -126,6 +129,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   ): Promise<void> {
     const task = await this.holding(props);
     const stored = await this.transcript.store({
+      workspaceId: task.workspaceId,
       taskId: task.id,
       claimId: props.claimId,
       entries: props.entries,
@@ -153,6 +157,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
     }
     const now = new Date();
     const served = await this.controls.take({
+      workspaceId: props.task.workspaceId,
       taskId: props.task.id,
       claimId: props.claimId,
       now,
@@ -164,7 +169,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   }
 
   private async holding(props: ChatClaim): Promise<Task> {
-    const held = await this.tasks.held(props.benchId);
+    const held = await this.tasks.held(props);
     const task = held.find(
       (candidate) =>
         candidate.id === props.taskId && candidate.claimId === props.claimId,

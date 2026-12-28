@@ -6,6 +6,7 @@ import type {
   NewTaskImage,
   TaskImage,
 } from '#src/tasks/images/contracts/task-image.ts';
+import type { TaskPlace } from '#src/tasks/contracts/task-operations.ts';
 import { InMemoryKeyLocks } from '#src/tasks/__tests__/support/images/in-memory-key-locks.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 
@@ -24,10 +25,13 @@ export class InMemoryTaskImages implements TaskImageRepository {
 
   async record(
     image: NewTaskImage,
-    props: { ensureObject?: () => Promise<void> } = {},
+    props: { workspaceId: string; ensureObject?: () => Promise<void> },
   ): Promise<{ image: TaskImage; created: boolean }> {
     return this.locks.holding([image.objectKey], async () => {
-      const held = await this.find(image);
+      const held = await this.find({
+        ...image,
+        workspaceId: props.workspaceId,
+      });
       if (held !== null) {
         return { image: held, created: false };
       }
@@ -43,20 +47,16 @@ export class InMemoryTaskImages implements TaskImageRepository {
     });
   }
 
-  async find(props: {
-    taskId: string;
-    sha256: string;
-  }): Promise<TaskImage | null> {
+  async find(props: TaskPlace & { sha256: string }): Promise<TaskImage | null> {
     const row = this.stored.find(
       (image) => image.taskId === props.taskId && image.sha256 === props.sha256,
     );
     return row === undefined ? null : structuredClone(row);
   }
 
-  async findMany(props: {
-    taskId: string;
-    sha256s: readonly string[];
-  }): Promise<TaskImage[]> {
+  async findMany(
+    props: TaskPlace & { sha256s: readonly string[] },
+  ): Promise<TaskImage[]> {
     return this.stored
       .filter(
         (image) =>

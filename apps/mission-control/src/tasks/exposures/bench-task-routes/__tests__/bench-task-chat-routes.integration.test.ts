@@ -5,6 +5,7 @@ import {
   BenchTasksHarness,
   type PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
+import { founding } from '#src/tasks/__tests__/support/task-fixtures.ts';
 
 let harness: BenchTasksHarness;
 let desk: PairedBench;
@@ -19,6 +20,17 @@ beforeEach(async () => {
 afterEach(async () => {
   await harness.stop();
 });
+
+class StoredLines {
+  static of(taskId: string) {
+    return harness.world.transcript.page({
+      ...founding,
+      taskId,
+      afterSeq: 0,
+      limit: 10,
+    });
+  }
+}
 
 describe('GET …/messages and POST …/messages/ack', () => {
   it('returns the pending messages in order with their ids, until the bench names them', async () => {
@@ -116,12 +128,8 @@ describe('POST …/transcript', () => {
     });
 
     expect([first.statusCode, again.statusCode]).toEqual([204, 204]);
-    const stored = await harness.world.transcript.page({
-      taskId: task.id,
-      afterSeq: 0,
-      limit: 10,
-    });
-    expect(stored).toMatchObject([
+    const lines = await StoredLines.of(task.id);
+    expect(lines).toMatchObject([
       { seq: 1, role: 'agent' },
       { seq: 2, role: 'tool', toolName: 'Read' },
     ]);
@@ -158,11 +166,7 @@ describe('POST …/transcript after the owner spoke', () => {
     });
 
     expect([first.statusCode, again.statusCode]).toEqual([204, 204]);
-    const ownerPage = await harness.world.transcript.page({
-      taskId: task.id,
-      afterSeq: 0,
-      limit: 10,
-    });
+    const ownerPage = await StoredLines.of(task.id);
     expect(
       ownerPage.map((entry) => [entry.seq, entry.role, entry.text]),
     ).toEqual([
@@ -211,15 +215,9 @@ describe('POST …/transcript caps', () => {
 
     expect([longText.statusCode, longInput.statusCode]).toEqual([400, 400]);
     expect(atTheCap.statusCode).toBe(204);
-    expect(
-      (
-        await harness.world.transcript.page({
-          taskId: task.id,
-          afterSeq: 0,
-          limit: 10,
-        })
-      ).map((entry) => entry.seq),
-    ).toEqual([1, 2]);
+    expect((await StoredLines.of(task.id)).map((entry) => entry.seq)).toEqual([
+      1, 2,
+    ]);
   });
 });
 
@@ -250,13 +248,7 @@ describe('POST …/deltas', () => {
       },
     ]);
     expect(await harness.stored(task.id)).toEqual(before);
-    expect(
-      await harness.world.transcript.page({
-        taskId: task.id,
-        afterSeq: 0,
-        limit: 10,
-      }),
-    ).toEqual([]);
+    expect(await StoredLines.of(task.id)).toEqual([]);
   });
 });
 

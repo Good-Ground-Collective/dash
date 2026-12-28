@@ -42,6 +42,7 @@ class ControlledMission {
   static async claimed(taskId: string): Promise<string> {
     const { harness, deskId } = started;
     const result = await harness.world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: deskId,
       taskId,
       now: new Date(),
@@ -55,6 +56,7 @@ class ControlledMission {
   static async resumable(taskId: string): Promise<void> {
     const claimId = await ControlledMission.claimed(taskId);
     await started.harness.world.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId,
       claimId,
       state: 'resumable',

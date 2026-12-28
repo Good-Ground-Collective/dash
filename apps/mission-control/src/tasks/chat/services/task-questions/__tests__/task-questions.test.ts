@@ -21,6 +21,7 @@ describe('SessionTaskQuestions', () => {
   it('lists every question its agent asked, open and closed, oldest first', async () => {
     const { task, claimId } = await services.chatClaimed();
     await services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       claimId,

@@ -31,6 +31,19 @@ const systemDatabaseSyntax = [
  * - `workspace-repository.ts`: membership checks decide which workspace a caller may name.
  * - `workspace-invite-repository.ts`: an invite is opened by someone who is not yet in its
  *   workspace.
+ * - `task-repository.ts`: a person may stop their own task from any workspace.
+ * - `task-sweep-repository.ts`: the sweep reads and ends tasks of every workspace.
+ * - `chat-task-repository.ts`: the sweep releases and closes chats of every workspace, and a
+ *   question event names a person and a session but no workspace.
+ * - `task-limit-repository.ts`: the sweep looks for overdue tasks in every workspace.
+ * - `mission-run-control-repository.ts`: the done-mission sweep reads every workspace's open
+ *   missions, and a person may stop their own mission from any.
+ * - `departed-starter-task-repository.ts`: the sweep looks for departed starters' tasks in every
+ *   workspace.
+ * - `revoked-run-repository.ts`: a revoked token or GitHub link may hold runs in every workspace
+ *   its owner is in.
+ * - `task-image-repository.ts`: an image object is shared by every workspace's rows that name it,
+ *   so removing a task's images has to see them all.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -41,6 +54,14 @@ export const systemDatabaseCallers = [
   'src/auth/repositories/viewer-time-zones/viewer-time-zone-reader.ts',
   'src/workspaces/repositories/workspaces/workspace-repository.ts',
   'src/workspaces/repositories/workspace-invites/workspace-invite-repository.ts',
+  'src/tasks/repositories/tasks/task-repository.ts',
+  'src/tasks/repositories/task-sweeps/task-sweep-repository.ts',
+  'src/tasks/repositories/tasks/chat-task-repository.ts',
+  'src/tasks/repositories/tasks/task-limit-repository.ts',
+  'src/tasks/repositories/tasks/mission-run-control-repository.ts',
+  'src/tasks/repositories/departed-starter-tasks/departed-starter-task-repository.ts',
+  'src/tasks/repositories/revoked-runs/revoked-run-repository.ts',
+  'src/tasks/repositories/task-images/task-image-repository.ts',
 ];
 
 /**
@@ -86,6 +107,14 @@ const childRowSecurityTests = [
 ];
 
 /**
+ * Covers the row-level security of every table on `requestScopedTables`, declared across several
+ * table files, so it is named for that behaviour and not after one of them.
+ */
+const requestScopedTableTests = [
+  'src/workspaces/__tests__/request-scoped-tables.integration.test.ts',
+];
+
+/**
  * Covers the links that must stay inside one workspace, declared across several table files and one
  * migration, so it is named for that behaviour and not after one of them.
  */
@@ -113,6 +142,12 @@ export default [
   },
   {
     files: connectionRowSecurityTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: requestScopedTableTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },
@@ -173,7 +208,6 @@ export default [
       'src/tasks/__tests__/colleague-token-privacy.test.ts',
       'src/tasks/__tests__/task-network.test.ts',
       'src/tasks/__tests__/task-queue-personal-bench.integration.test.ts',
-      'src/tasks/__tests__/task-row-security.integration.test.ts',
     ],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],

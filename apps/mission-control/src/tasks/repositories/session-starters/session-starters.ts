@@ -26,17 +26,21 @@ export class DrizzleSessionStarters implements SessionStarters {
     sessionId: string;
     workspaceId: string;
   }): Promise<string | null> {
-    const [only, another] = await this.database.orm
-      .selectDistinct({ userId: taskTable.ownerUserId })
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.serviceProfileId, props.principalId),
-          eq(taskTable.sessionId, props.sessionId),
-          eq(taskTable.workspaceId, props.workspaceId),
-        ),
-      )
-      .limit(2);
+    const [only, another] = await this.database.inWorkspace(
+      props.workspaceId,
+      (tx) =>
+        tx
+          .selectDistinct({ userId: taskTable.ownerUserId })
+          .from(taskTable)
+          .where(
+            and(
+              eq(taskTable.serviceProfileId, props.principalId),
+              eq(taskTable.sessionId, props.sessionId),
+              eq(taskTable.workspaceId, props.workspaceId),
+            ),
+          )
+          .limit(2),
+    );
     return another === undefined ? (only?.userId ?? null) : null;
   }
 }

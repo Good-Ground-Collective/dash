@@ -101,7 +101,7 @@ export class DrizzleRevokedRunRepository implements RevokedRunRepository {
     which: SQL | undefined,
     props: RevokedRuns,
   ): Promise<Task[]> {
-    return (props.transaction ?? this.database.orm).transaction(
+    return (props.transaction ?? this.database.system).transaction(
       async (transaction) => {
         const held = await transaction
           .select({ id: taskTable.id })

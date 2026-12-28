@@ -5,6 +5,7 @@ import type {
   Database,
   Transaction,
 } from '#src/platform/services/database/database.ts';
+import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { taskBenchSettingsTable } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-table.ts';
@@ -25,7 +26,7 @@ export interface BenchSlotRepository {
    * The slots chosen for the bench, or the default, and the summed weight of the tasks the bench
    * holds. Pass `transaction` to read inside it.
    */
-  usage(benchId: string, transaction?: Transaction): Promise<BenchSlotUsage>;
+  usage(bench: BenchPlace, transaction?: Transaction): Promise<BenchSlotUsage>;
 }
 
 export class DrizzleBenchSlotRepository implements BenchSlotRepository {
@@ -36,10 +37,20 @@ export class DrizzleBenchSlotRepository implements BenchSlotRepository {
   }
 
   async usage(
-    benchId: string,
+    bench: BenchPlace,
     transaction?: Transaction,
   ): Promise<BenchSlotUsage> {
-    const reader = transaction ?? this.database.orm;
+    return transaction === undefined
+      ? this.database.inWorkspace(bench.workspaceId, (tx) =>
+          this.read(bench.benchId, tx),
+        )
+      : this.read(bench.benchId, transaction);
+  }
+
+  private async read(
+    benchId: string,
+    reader: Transaction,
+  ): Promise<BenchSlotUsage> {
     const [chosen] = await reader
       .select({ maxSlots: taskBenchSettingsTable.maxSlots })
       .from(taskBenchSettingsTable)

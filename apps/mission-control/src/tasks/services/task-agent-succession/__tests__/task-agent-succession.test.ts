@@ -65,10 +65,12 @@ class AdaThread {
       await services.world.claudeTokens.lend({ agentId: task.agentId });
     }
     const { payload } = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: spareBench,
       taskId: task.id,
     });
     await services.benchQueue.finish({
+      workspaceId: foundingWorkspaceId,
       benchId: spareBench,
       taskId: task.id,
       claimId: payload.claimId,

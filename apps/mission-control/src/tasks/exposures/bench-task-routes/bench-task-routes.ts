@@ -58,12 +58,12 @@ export class BenchTaskRoutes {
         },
       },
       async (request) => {
-        const { capacity, offers, held, chats } = await this.queue.offers({
-          benchId: AuthorizedBench.idOf({
+        const { capacity, offers, held, chats } = await this.queue.offers(
+          AuthorizedBench.of({
             authentication: this.authentication,
             request,
           }),
-        });
+        );
         return {
           capacity,
           offers: offers.map((offer) => ({
@@ -92,7 +92,7 @@ export class BenchTaskRoutes {
       },
       async (request) =>
         this.queue.claim({
-          benchId: AuthorizedBench.idOf({
+          ...AuthorizedBench.of({
             authentication: this.authentication,
             request,
           }),
@@ -118,7 +118,7 @@ export class BenchTaskRoutes {
       async (request) =>
         BenchTaskRoutes.toLeaseBody(
           await this.queue.renew({
-            benchId: AuthorizedBench.idOf({
+            ...AuthorizedBench.of({
               authentication: this.authentication,
               request,
             }),
@@ -144,7 +144,7 @@ export class BenchTaskRoutes {
         },
       },
       async (request) => {
-        const benchId = AuthorizedBench.idOf({
+        const bench = AuthorizedBench.of({
           authentication: this.authentication,
           request,
         });
@@ -154,7 +154,7 @@ export class BenchTaskRoutes {
         );
         return BenchTaskRoutes.toLeaseBody(
           await this.queue.update(
-            BenchTaskMessages.update({ benchId, message: request.body }),
+            BenchTaskMessages.update({ ...bench, message: request.body }),
           ),
         );
       },
@@ -175,7 +175,7 @@ export class BenchTaskRoutes {
         },
       },
       async (request, reply) => {
-        const benchId = AuthorizedBench.idOf({
+        const bench = AuthorizedBench.of({
           authentication: this.authentication,
           request,
         });
@@ -184,7 +184,7 @@ export class BenchTaskRoutes {
           request.body.payload.taskId,
         );
         await this.queue.finish(
-          BenchTaskMessages.finish({ benchId, message: request.body }),
+          BenchTaskMessages.finish({ ...bench, message: request.body }),
         );
         return reply.code(204).send();
       },

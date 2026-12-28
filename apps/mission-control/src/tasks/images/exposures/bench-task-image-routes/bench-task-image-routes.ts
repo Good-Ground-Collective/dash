@@ -39,7 +39,7 @@ export class BenchTaskImageRoutes {
       },
       async (request, reply) => {
         const image = await this.images.read({
-          benchId: AuthorizedBench.idOf({
+          ...AuthorizedBench.of({
             authentication: this.authentication,
             request,
           }),

@@ -35,11 +35,13 @@ export class PersonalTaskCases {
         .database.orm.delete(agentProfileTable)
         .where(eq(agentProfileTable.id, agent.id));
       const waiting = await database().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         ...claim,
         now: TaskFixtures.after(1),
       });
       const own = await database().claudeTokens.hold();
       const claimed = await database().tasks.claim({
+        workspaceId: foundingWorkspaceId,
         ...claim,
         now: TaskFixtures.after(2),
       });
@@ -63,6 +65,7 @@ export class PersonalTaskCases {
       const results = await Promise.all(
         queued.map((task) =>
           tasks.claim({
+            workspaceId: foundingWorkspaceId,
             benchId: task.benchId ?? deskBench,
             taskId: task.id,
             now: TaskFixtures.after(1),

@@ -30,6 +30,7 @@ export class ThreadCases {
         now: TaskFixtures.after(10),
       });
       await world().threads.touch({
+        workspaceId: foundingWorkspaceId,
         threadId: first.id,
         now: TaskFixtures.after(20),
       });

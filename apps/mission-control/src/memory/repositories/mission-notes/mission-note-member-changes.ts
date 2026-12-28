@@ -30,24 +30,26 @@ export class DrizzleMissionNoteMemberChanges {
     fields: MissionNoteFields;
     editedAt: Date;
   }): Promise<MissionNoteRecord | null> {
-    const [row] = await this.database.orm
-      .update(missionNoteTable)
-      .set({
-        fields: sql`${missionNoteTable.fields} || ${JSON.stringify(props.fields)}::jsonb`,
-        editedAt: props.editedAt,
-      })
-      .where(
-        and(
-          eq(missionNoteTable.workspaceId, props.workspaceId),
-          eq(missionNoteTable.id, props.id),
-        ),
-      )
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(missionNoteTable)
+        .set({
+          fields: sql`${missionNoteTable.fields} || ${JSON.stringify(props.fields)}::jsonb`,
+          editedAt: props.editedAt,
+        })
+        .where(
+          and(
+            eq(missionNoteTable.workspaceId, props.workspaceId),
+            eq(missionNoteTable.id, props.id),
+          ),
+        )
+        .returning(),
+    );
     return row === undefined ? null : MissionNoteRows.record(row);
   }
 
   async delete(props: { workspaceId: string; id: string }): Promise<boolean> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       const [note] = await transaction
         .select({ replacedBy: missionNoteTable.replacedBy })
         .from(missionNoteTable)

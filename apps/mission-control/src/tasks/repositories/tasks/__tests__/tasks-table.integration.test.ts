@@ -254,6 +254,7 @@ describe.skipIf(inject('databaseUrl') === null)(
       const now = new Date(DeploymentBeforeMissionWorkspaces.at(10));
       await expect(
         claims.renew({
+          workspaceId: workspaces.newer,
           taskId: DeploymentBeforeMissionWorkspaces.id(1),
           claimId,
           now,
@@ -261,6 +262,7 @@ describe.skipIf(inject('databaseUrl') === null)(
       ).resolves.toEqual({ kind: 'lease_lost' });
       await expect(
         claims.renew({
+          workspaceId: workspaces.newer,
           taskId: DeploymentBeforeMissionWorkspaces.id(2),
           claimId,
           now,

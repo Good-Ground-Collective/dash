@@ -53,7 +53,7 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
   }
 
   async insert(task: NewTask): Promise<Task> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(task.workspaceId, async (transaction) => {
       await TaskOwnership.require({ transaction, task });
 
       await transaction
@@ -71,7 +71,7 @@ export class DrizzleTaskInsertionRepository implements TaskInsertionRepository {
 
   async insertInNewThread(props: NewThreadTask): Promise<StartedThreadTask> {
     const { task } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(task.workspaceId, async (transaction) => {
       await TaskOwnership.requireBench({ transaction, task });
 
       const thread = await ThreadInsertion.store({

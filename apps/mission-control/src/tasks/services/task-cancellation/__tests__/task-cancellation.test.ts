@@ -40,7 +40,12 @@ describe('StoredTaskCancellation', () => {
   it('asks a running task to stop, and its next renewal says so', async () => {
     const { task, claimId } = await services.claimed();
     const renewal = { benchId: taskIds.deskBench, taskId: task.id, claimId };
-    expect(await services.benchQueue.renew(renewal)).toMatchObject({
+    expect(
+      await services.benchQueue.renew({
+        workspaceId: foundingWorkspaceId,
+        ...renewal,
+      }),
+    ).toMatchObject({
       cancelRequested: false,
     });
 
@@ -54,7 +59,12 @@ describe('StoredTaskCancellation', () => {
       state: 'running',
       cancelRequestedAt: services.clock.now(),
     });
-    expect(await services.benchQueue.renew(renewal)).toMatchObject({
+    expect(
+      await services.benchQueue.renew({
+        workspaceId: foundingWorkspaceId,
+        ...renewal,
+      }),
+    ).toMatchObject({
       cancelRequested: true,
     });
   });

@@ -43,6 +43,7 @@ export class MissionLapseCases {
       it('makes it resumable, keeping its session and dropping its claim', async () => {
         const { task, claimId } = await LapsedMissions.lapsing(world());
         await world().tasks.applyUpdate({
+          workspaceId: foundingWorkspaceId,
           taskId: task.id,
           claimId,
           state: 'waiting_on_you',

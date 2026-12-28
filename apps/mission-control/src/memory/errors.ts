@@ -11,15 +11,6 @@ export class MissionNoteOwnerNotFoundError extends Error {
   }
 }
 
-/** The insert of a note returned no row, which a successful insert always does. */
-export class MissionNoteInsertError extends Error {
-  override name = 'MissionNoteInsertError';
-
-  constructor() {
-    super('Storing the note returned no row.');
-  }
-}
-
 /** Fastify answers with `statusCode` and `code`. */
 export class MissionNoteNotFoundError extends Error {
   override name = 'MissionNoteNotFoundError';

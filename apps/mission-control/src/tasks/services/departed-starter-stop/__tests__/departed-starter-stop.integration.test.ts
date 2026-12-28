@@ -9,6 +9,7 @@ import {
 import { DrizzleMissionTaskRepository } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 import { DepartedStarterStopHarness } from '#src/tasks/__tests__/support/departures/departed-starter-stop-harness.ts';
 import { DepartureStoppingTaskSweep } from '#src/tasks/services/task-sweep/departure-stopping-task-sweep.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 
@@ -139,6 +140,7 @@ describe.skipIf(databaseUrl === null)(
         }
         if (state === 'running') {
           await harness.store.tasks.claim({
+            workspaceId: foundingWorkspaceId,
             benchId: taskIds.deskBench,
             taskId,
             now,
