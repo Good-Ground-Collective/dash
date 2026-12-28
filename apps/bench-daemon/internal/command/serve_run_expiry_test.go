@@ -378,7 +378,7 @@ func beatsOf(session string, count int) []byte {
 func TestServeSendsAWeekOldRunsHeartbeatsPastASessionThatFails(t *testing.T) {
 	tests := map[string]func(t *testing.T, b *runBench, outbox string){
 		"a file that cannot be read": func(t *testing.T, b *runBench, outbox string) {
-			if err := os.Symlink(filepath.Join(b.dir, "elsewhere"), filepath.Join(outbox, "a.jsonl")); err != nil {
+			if err := os.Mkdir(filepath.Join(outbox, "a.jsonl"), 0o700); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -534,6 +534,13 @@ func TestServeSendsNothingMoreForARunItReportedAndCannotRemove(t *testing.T) {
 	skipIfModesAreIgnored(t)
 	b := newRunBench(t, writingScript)
 	b.daemon.RunLastTry = shortTry
+	var posts atomic.Int32
+	b.daemon.HTTPClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/mailbox") {
+			posts.Add(1)
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
 	b.server.SetMailboxOutage(true)
 	b.server.SetOutage(true)
 	b.oldRun(t, "task-old", 8*24*time.Hour)
@@ -541,10 +548,13 @@ func TestServeSendsNothingMoreForARunItReportedAndCannotRemove(t *testing.T) {
 
 	b.start(t)
 	waitFor(t, "the removal to fail", func() bool { return strings.Contains(b.said.String(), notRemoved) })
-	failed, requests := time.Now(), b.server.MailboxRequests()
+	failed, begun := time.Now(), posts.Load()
+	if begun == 0 {
+		t.Fatal("no mailbox request was counted before the removal failed")
+	}
 	waitFor(t, "more tries to remove it", func() bool { return time.Since(failed) > 2*shortTry })
-	if got := b.server.MailboxRequests(); got != requests {
-		t.Errorf("made %d more mailbox requests, want none", got-requests)
+	if got := posts.Load(); got != begun {
+		t.Errorf("began %d more mailbox requests, want none", got-begun)
 	}
 	unlock()
 	b.stateRemoved(t, "task-old")

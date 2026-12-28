@@ -72,6 +72,9 @@ type taskRun struct {
 	// chat when it was claimed.
 	stateRoots      *runstate.State
 	recordedSession string
+	// refusedSession says a session a boxed run named was refused, which is
+	// said once.
+	refusedSession bool
 
 	// relay carries a chat's messages and text while its runner lives. A
 	// research task has none.
@@ -220,7 +223,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	defer s.releaseMission(run.assigned.TaskID, mission)
 
-	own, err := run.openStateRoots(environment)
+	own, err := run.openStateRoots(ctx, environment)
 	if err != nil {
 		run.folder.release()
 		run.fail(ctx, codeRunnerError, err.Error())

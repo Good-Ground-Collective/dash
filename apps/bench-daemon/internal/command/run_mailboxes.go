@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"syscall"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
@@ -19,7 +20,8 @@ type runMailboxes struct{ states *runstate.Store }
 
 // Of answers the mailbox of the run bound to the session, when it has the
 // session's folder. A session no run is bound to, and the bench-wide root lacks,
-// is looked for in every run's mailbox. A run that cannot be checked is an
+// is looked for in every run's mailbox, except a boxed run's, which has only the
+// sessions bound to it. A run that cannot be checked is an
 // error only when no other has the session.
 func (m runMailboxes) Of(sessionID string, benchHolds bool) ([]mailbox.Mailbox, func(), error) {
 	release := func() {}
@@ -109,7 +111,8 @@ func (m runMailboxes) candidates(sessionID string, benchHolds bool) ([]runstate.
 	if err != nil || ended || benchHolds {
 		return nil, err
 	}
-	return m.states.States()
+	states, err := m.states.States()
+	return slices.DeleteFunc(states, func(state runstate.State) bool { return state.Boxed && !state.Holds(sessionID) }), err
 }
 
 // Ended says whether the session belonged to a task run that has ended.

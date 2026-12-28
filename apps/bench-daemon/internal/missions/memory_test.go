@@ -36,6 +36,7 @@ type memoryBench struct {
 	now          time.Time
 	calls        []fetchCall
 	rejectedWait time.Duration
+	assigned     func() (missions.Assignment, error)
 	fetch        func(call fetchCall) (dash.MissionMemory, error)
 }
 
@@ -136,6 +137,7 @@ func (b *memoryBench) run() {
 		RejectedWait: b.rejectedWait,
 		Tick:         2 * time.Millisecond,
 		Now:          b.clock,
+		Assigned:     b.assigned,
 		Fetch: func(_ context.Context, repository, kind, id, etag string) (dash.MissionMemory, error) {
 			call := fetchCall{repository, kind, id, etag}
 			b.mu.Lock()

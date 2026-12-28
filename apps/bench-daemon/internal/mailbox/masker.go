@@ -92,7 +92,7 @@ func (m *Masker) MaskWaitingIn(in files.FS, root string) error {
 	if m == nil {
 		return nil
 	}
-	paths, err := (&Forwarder{Root: root, Files: in}).outboxFiles(nil)
+	paths, _, err := (&Forwarder{Root: root, Files: in}).outboxFiles(nil)
 	if err != nil {
 		return err
 	}

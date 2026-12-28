@@ -32,12 +32,17 @@ var (
 	// ErrNotRegular means something other than a regular file was to be read.
 	ErrNotRegular = errors.New("not a regular file")
 
+	// ErrLinked means a link is where an outbox, or what leads to it or lies in
+	// it, should be.
+	ErrLinked = errors.New("reached through a link")
+
 	// ErrTooLarge means a file or folder is too large to be read.
 	ErrTooLarge = errors.New("too large to read")
 )
 
 // Confined is one folder whose content is not trusted. No operation follows a
-// link out of it, opens of anything but a regular file fail without waiting,
+// link out of it, and no read of an outbox folder, or of what is in one, follows
+// any link at all. Opens of anything but a regular file fail without waiting,
 // and reads are bounded. The folder itself is never made again once removed.
 type Confined struct {
 	root *os.Root
@@ -130,7 +135,7 @@ func (c *Confined) ReadDir(name string) ([]fs.DirEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	folder, err := c.root.OpenFile(relative, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	folder, err := c.openFolder(relative)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +173,7 @@ func (c *Confined) openRegular(name string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, err := c.root.OpenFile(relative, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	file, err := c.openFile(relative)
 	if err != nil {
 		return nil, err
 	}
@@ -201,13 +206,22 @@ func (c *Confined) ReadFile(name string) ([]byte, error) {
 	return content, nil
 }
 
-// Stat describes what is at name, following links that stay inside.
+// Stat describes what is at name, following links that stay inside, except to
+// an outbox or what is in one.
 func (c *Confined) Stat(name string) (fs.FileInfo, error) {
 	relative, err := c.inside(name)
 	if err != nil {
 		return nil, err
 	}
-	return c.root.Stat(relative)
+	if !inOutbox(relative) {
+		return c.root.Stat(relative)
+	}
+	parent, err := c.unlinkedFolder(filepath.Dir(relative))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = parent.Close() }()
+	return unlinkedEntry(parent, filepath.Base(relative))
 }
 
 // CheckFolder answers nil when name is a folder and so is everything above it

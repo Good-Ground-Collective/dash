@@ -15,9 +15,9 @@ import (
 // left out. A file that cannot be read is reported in the error, and the
 // heartbeats of the others are still returned. When Files is set, the outboxes
 // are a task run's, and historyBytes bounds what is read of all of them
-// together.
+// together. Only what the Gate takes is answered.
 func (d Dir) History() ([]json.RawMessage, error) {
-	stems, err := (&Forwarder{Dir: d}).outboxStems()
+	stems, scope, err := (&Forwarder{Dir: d}).outboxStems()
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (d Dir) History() ([]json.RawMessage, error) {
 			limit = left
 		}
 		content, err := d.latest(d.outboxFile(stem), limit)
-		if errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) || d.passedOverLink(stem, err) {
 			continue
 		}
 		if err != nil {
@@ -42,7 +42,7 @@ func (d Dir) History() ([]json.RawMessage, error) {
 
 		complete := content[:bytes.LastIndexByte(content, '\n')+1]
 		for line := range bytes.SplitSeq(complete, []byte("\n")) {
-			if len(bytes.TrimSpace(line)) > 0 && json.Valid(line) {
+			if len(bytes.TrimSpace(line)) > 0 && json.Valid(line) && scope.AdmitsHeartbeat(line) {
 				history = append(history, bytes.Clone(line))
 			}
 		}

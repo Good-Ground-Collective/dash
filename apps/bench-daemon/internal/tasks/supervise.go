@@ -129,8 +129,9 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 
 	switch line := t.masked(event.line).(type) {
 	case sessionLine:
-		t.sessionID = line.SessionID
-		t.bindSession()
+		if t.adoptSession(line.SessionID) {
+			t.sessionID = line.SessionID
+		}
 		t.remember(ctx, sessionRunning)
 		t.update(ctx, runner, stateRunning, nil)
 	case rateLimitLine:
@@ -142,8 +143,10 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 	case artifactLine:
 		t.artifact = &line
 	case idleLine:
+		line.SessionID = t.reportedSession(line.SessionID)
 		t.idle = &line
 	case resultLine:
+		line.SessionID = t.reportedSession(line.SessionID)
 		t.noteResult(line, event.readAt)
 	default:
 		t.relay.note(line)

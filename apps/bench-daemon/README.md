@@ -1110,6 +1110,39 @@ having any other.
   learned to do this keeps the bench-wide roots until it ends, since its files
   and heartbeat numbering are there.
 
+In every run's roots, a link in place of an outbox, of an outbox file or of the
+session folder above it is never followed, even one that stays inside the run's
+folder. It is logged, and does not count as waiting to be sent.
+
+### Boxed runs
+
+A run that works in a container is marked as boxed, and stays so. No run is
+boxed yet. The mark is kept in `ledger.json` and in `runs/<task id>/boxed`,
+beside the folders the run can write, and the daemon takes nothing about who
+such a run is, or where it works, from the run itself:
+
+- **Sessions.** Only what names one of the sessions bound to the run is sent,
+  and it is given answers and stops for no other. Before a session is bound its
+  files wait. The first file refused is logged. A session the runner names that
+  another run holds or held, or that the bench-wide roots have files of, is not
+  taken as the run's, nor is any new one once the run holds 100 sessions, unless
+  Dash named it in the assignment.
+- **Services.** Requests for services are answered only in the folders of the
+  sessions bound to the run. Before a session is bound they wait. Those in any
+  other folder are never answered, which is logged once.
+- **Missions.** The run is kept the notes of the mission its task was assigned,
+  and any other copy in its folder is deleted unread. Its status is taken in the
+  owner's own clone, for the assigned mission, while one of its sessions is at
+  work and it has left a scope record, which is not read.
+- **Metrics.** The runner inherits no `OTEL_*` setting from the daemon, nor
+  `CLAUDE_CODE_ENABLE_TELEMETRY`, and a tee's folder and process id in the run's
+  roots are ignored.
+- **Containers.** The run's roots are ended, and so removed, only once its
+  containers and network are known to be gone. A removal that fails is logged
+  once and tried again at most once a minute, and the task is not claimed again
+  while one is under way. A daemon that restarts tries again. A resumable chat
+  keeps its roots as any other does.
+
 ## Running a mission
 
 A mission is a chat that drives an epic or an initiative with flight-rules. The
@@ -1162,7 +1195,8 @@ The repository is treated as untrusted:
   `.dockerignore` or `<Dockerfile>.dockerignore` leaves out, and without links
   whose own text points out of it. A link that leads out only through another
   link is still sent, as a link and never as the file behind it. The context is
-  limited to 512 MiB and 200,000 files and folders.
+  limited to 512 MiB and 200,000 files and folders. Files that .dockerignore
+  leaves out can count towards the 200,000 when it has a ! rule.
 - A stack file or Dockerfile that is a link, or lies in `.git`, is refused.
 - A Dockerfile that one version of the engine could read as naming another image
   than the daemon does is refused, with a message that says what to change. An
@@ -1206,8 +1240,9 @@ The steps of a Dockerfile build have no memory, CPU or PID cap, because the
 engine's build call ignores them (tested on Docker 29.4). A build can therefore
 exhaust the container VM's memory on a Mac, or the host's on Linux. A build
 the daemon can't cancel, because the daemon was killed or the engine doesn't
-answer, can go on running in the engine. This is accepted because a build has a
-time limit. Capping builds is tracked in
+answer, can go on running in the engine. A build the daemon watches is cancelled
+at its time limit, which is why this is accepted, though one left running by a
+killed daemon has no limit. Capping builds is tracked in
 [issue 1554](https://github.com/Good-Ground-Collective/dash/issues/1554).
 
 Every container, network and built image of a stack is labelled with the task

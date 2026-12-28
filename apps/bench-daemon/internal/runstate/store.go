@@ -4,6 +4,7 @@
 package runstate
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,12 @@ const (
 	forgetAfter  = 30 * 24 * time.Hour
 	maxForgotten = 1000
 
+	// maxBoxedSessions is how many sessions a boxed run may hold before the
+	// runner can name no more. A chat resumed many times stays well within it,
+	// and one run's sessions fill only a small part of the ended ones the ledger
+	// remembers.
+	maxBoxedSessions = 100
+
 	// markerUnit is the service file the run's marker names. It has to exist
 	// wherever the run's hooks look, inside a container too, or they would
 	// start a relay of their own.
@@ -40,6 +47,10 @@ var (
 
 	// ErrSharedRoot means the runs' folders would be inside a bench-wide root.
 	ErrSharedRoot = errors.New("the folders of task runs would be inside a bench-wide state folder")
+
+	// ErrSessionRefused means a boxed run named a session that is not its own,
+	// or one more than it may hold.
+	ErrSessionRefused = errors.New("the session is not the boxed run's to take")
 
 	// ErrRunGoesOn means the folders of a run that has not ended were to be removed.
 	ErrRunGoesOn = errors.New("the task run has not ended")
@@ -93,8 +104,17 @@ func (s *Store) notify() {
 
 // Open makes the folders of the task's run, or answers the ones it has, and
 // marks its hooks state as served by the bench daemon. A task that had ended
-// goes on again.
-func (s *Store) Open(taskID string) (State, error) {
+// goes on again. A run that was boxed stays boxed.
+func (s *Store) Open(taskID string) (State, error) { return s.open(taskID, false) }
+
+// OpenBoxed is Open, and marks the run as boxed for good. The mark is written in
+// the run's folder, outside what the run can write, before the ledger's entry,
+// so that it outlives a damaged ledger and one rewritten by an earlier version
+// of the daemon. Nothing in production calls it yet: whatever runs a task in a
+// container has to, before it creates the container.
+func (s *Store) OpenBoxed(taskID string) (State, error) { return s.open(taskID, true) }
+
+func (s *Store) open(taskID string, boxed bool) (State, error) {
 	if !taskFolderName.MatchString(taskID) {
 		return State{}, fmt.Errorf("%w: %q", ErrTaskName, taskID)
 	}
@@ -115,6 +135,13 @@ func (s *Store) Open(taskID string) (State, error) {
 		state = held.Runs[index]
 	} else {
 		held.Runs = append(held.Runs, state)
+	}
+	if boxed {
+		if err := s.writeBoxedMarker(taskID); err != nil {
+			return State{}, fmt.Errorf("mark the run of task %s as boxed: %w", taskID, err)
+		}
+		state.Boxed = true
+		held.Runs[indexOf(held.Runs, taskID)].Boxed = true
 	}
 	if err := s.save(held); err != nil {
 		return State{}, err
@@ -202,15 +229,58 @@ func resolved(path string) string {
 
 // Bind records that the session's items are for the task's run. The first run
 // that goes on and holds a session keeps it.
-func (s *Store) Bind(taskID, sessionID string) error {
-	return s.change(func(held *ledger) bool {
+//
+// A boxed run's session id is what the runner printed, which an agent in the
+// container can forge, so for one it answers ErrSessionRefused for a session
+// that any other run holds or held, or that has files in the bench-wide roots,
+// and for any new one once the run holds maxBoxedSessions.
+func (s *Store) Bind(taskID, sessionID string) error { return s.bind(taskID, sessionID, false) }
+
+// BindNamed is Bind of a session Dash named in the task's assignment, which is
+// trusted.
+func (s *Store) BindNamed(taskID, sessionID string) error { return s.bind(taskID, sessionID, true) }
+
+func (s *Store) bind(taskID, sessionID string, named bool) error {
+	var refusal error
+	err := s.change(func(held *ledger) bool {
 		index := indexOf(held.Runs, taskID)
-		taken := slices.ContainsFunc(held.Runs, func(run State) bool { return !run.Ended() && run.Holds(sessionID) })
-		if index < 0 || taken || sessionID == "" {
+		if index < 0 || sessionID == "" {
+			return false
+		}
+		if run := held.Runs[index]; run.Boxed && !named && !run.Holds(sessionID) {
+			switch {
+			case len(run.Sessions) >= maxBoxedSessions:
+				refusal = fmt.Errorf("%w: the run holds %d sessions already", ErrSessionRefused, len(run.Sessions))
+			case s.belongsElsewhere(*held, taskID, sessionID):
+				refusal = ErrSessionRefused
+			}
+		}
+		if refusal != nil {
+			return false
+		}
+		if slices.ContainsFunc(held.Runs, func(run State) bool { return !run.Ended() && run.Holds(sessionID) }) {
 			return false
 		}
 		held.Runs[index].Sessions = append(held.Runs[index].Sessions, sessionID)
 		held.EndedSessions = slices.DeleteFunc(held.EndedSessions, func(gone forgottenSession) bool { return gone.ID == sessionID })
+		return true
+	})
+	return cmp.Or(err, refusal)
+}
+
+// Assign records the mission the task of the run was assigned, nil for none. A
+// task with no run is not an error.
+func (s *Store) Assign(taskID string, mission *Mission) error {
+	return s.change(func(held *ledger) bool {
+		index := indexOf(held.Runs, taskID)
+		if index < 0 {
+			return false
+		}
+		current := held.Runs[index].Mission
+		if current == mission || current != nil && mission != nil && *current == *mission {
+			return false
+		}
+		held.Runs[index].Mission = mission
 		return true
 	})
 }
@@ -328,7 +398,8 @@ func (s *Store) Remove(taskID string) error {
 
 // load reads the ledger. The first load also takes in the folders the ledger
 // does not name, so none is left behind, and deletes nothing. A folder set aside
-// for deletion is not one of them.
+// for deletion is not one of them. It also marks as boxed every run whose folder
+// says it is.
 func (s *Store) load() (ledger, error) {
 	path := filepath.Join(s.Dir, ledgerName)
 	held, err := readLedger(path)
@@ -358,6 +429,11 @@ func (s *Store) load() (ledger, error) {
 		}
 		held.Runs = append(held.Runs, State{TaskID: entry.Name(), Dir: filepath.Join(s.Dir, entry.Name())})
 		found = true
+	}
+	for i, run := range held.Runs {
+		if !run.Boxed && hasBoxedMarker(run) {
+			held.Runs[i].Boxed, found = true, true
+		}
 	}
 	if found {
 		if err := s.save(held); err != nil {

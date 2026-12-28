@@ -37,6 +37,9 @@ const (
 // tracker's window, or when it does not parse. A copy a former run left for a
 // scope whose session has not been seen yet stays, since that session may
 // still be live.
+//
+// A boxed task run is kept the notes of its assigned mission and no other: its
+// records are not read, and any other copy in its folder is deleted unread.
 type MemoryKeeper struct {
 	// Records is the folder the hooks write scope records into.
 	Records string
@@ -46,6 +49,10 @@ type MemoryKeeper struct {
 
 	// Dir is the folder the copies live in. It is created when Run starts.
 	Dir string
+
+	// Assigned answers the mission the task run of these folders was given. Nil,
+	// or a run on the host, means the records say which missions run.
+	Assigned func() (Assignment, error)
 
 	// Sessions says which sessions are still at work.
 	Sessions *activity.Tracker
@@ -75,6 +82,9 @@ type MemoryKeeper struct {
 	known    map[string]*memoryCopy
 	rejected bool
 	resumeAt time.Time
+	// undeleted says a copy a boxed run may not have could not be deleted,
+	// which is said once, since the run can keep it from being deleted.
+	undeleted bool
 }
 
 // memoryCopy is what the keeper holds of one scope between passes.
@@ -134,7 +144,11 @@ func (k *MemoryKeeper) pass(ctx context.Context) {
 	if k.now().Before(k.resumeAt) {
 		return
 	}
-	targets := k.targets()
+	assigned, err := assignment(k.Assigned)
+	if err != nil {
+		return
+	}
+	targets := k.targets(assigned)
 	current := map[string]bool{}
 	for _, target := range targets {
 		current[target.name] = true
@@ -149,14 +163,55 @@ func (k *MemoryKeeper) pass(ctx context.Context) {
 			return
 		}
 	}
+	if assigned.Boxed {
+		k.discardUnassigned(assigned)
+		return
+	}
 	k.discard(current)
 }
 
+// discardUnassigned deletes every copy but the assigned mission's, reading none.
+func (k *MemoryKeeper) discardUnassigned(assigned Assignment) {
+	kept := ""
+	if key, ok := standards.MissionScopeKeyOf(assigned.Kind, assigned.ID, assigned.Repository); ok {
+		kept = key.Name()
+	}
+	for name := range k.known {
+		if name != kept {
+			delete(k.known, name)
+		}
+	}
+
+	entries, err := files.Or(k.Files).ReadDir(k.Dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		name, isCopy := strings.CutSuffix(entry.Name(), ".json")
+		if entry.IsDir() || !isCopy || name == kept {
+			continue
+		}
+		if err := files.Or(k.Files).Remove(filepath.Join(k.Dir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if !k.undeleted {
+				k.log("could not delete the mission memory copy %q: %v", entry.Name(), err)
+			}
+			k.undeleted = true
+		}
+	}
+}
+
 // targets lists each distinct scope a live session runs.
-func (k *MemoryKeeper) targets() []memoryTarget {
+func (k *MemoryKeeper) targets(assigned Assignment) []memoryTarget {
+	var records []Record
+	if assigned.Boxed {
+		records = assigned.records("")
+	} else {
+		records = ReadRecordsIn(files.Or(k.Files), k.Records)
+	}
+
 	seen := map[string]bool{}
 	var targets []memoryTarget
-	for _, record := range ReadRecordsIn(files.Or(k.Files), k.Records) {
+	for _, record := range records {
 		if !k.Sessions.Seen(record.Harness, record.SessionID) {
 			continue
 		}
