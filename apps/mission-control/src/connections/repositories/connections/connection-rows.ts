@@ -1,5 +1,5 @@
 import type { Installation, Repository } from '@dash/integrations-core';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type { OwnedConnection } from '#src/connections/contracts/connections.ts';
 import { InstallationInOtherWorkspaceError } from '#src/connections/errors.ts';
@@ -7,11 +7,13 @@ import {
   connectionRepositoryTable,
   connectionTable,
 } from '#src/connections/repositories/connections/connections-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  DatabaseExecutor,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 
 type ConnectionRow = typeof connectionTable.$inferSelect;
 type RepositoryRow = typeof connectionRepositoryTable.$inferSelect;
-type Transaction = Parameters<Parameters<Database['orm']['transaction']>[0]>[0];
 
 /** Stored connection rows: read back as connections, and an installation's row and repositories written. */
 export class ConnectionRows {
@@ -48,7 +50,11 @@ export class ConnectionRows {
     };
   }
 
-  /** Inserts the installation's row, or refreshes it when `workspaceId` already holds it. The update is limited to that workspace, so two workspaces installing at once can't both take it. */
+  /**
+   * Inserts the installation's row, or refreshes it when `workspaceId` already holds it. Two
+   * statements rather than one upsert: row-level security rejects an upsert that conflicts with
+   * another workspace's row, while an ignored insert lets the refresh find nothing to change.
+   */
   static async upsertOwned(props: {
     transaction: Transaction;
     provider: string;
@@ -68,7 +74,7 @@ export class ConnectionRows {
       updatedAt: new Date(),
     };
 
-    const [row] = await props.transaction
+    const [inserted] = await props.transaction
       .insert(connectionTable)
       .values({
         ...columns,
@@ -78,28 +84,41 @@ export class ConnectionRows {
         installationId: installation.externalId,
         connectedBy: props.connectedBy,
       })
-      .onConflictDoUpdate({
+      .onConflictDoNothing({
         target: [connectionTable.provider, connectionTable.installationId],
-        set: columns,
-        setWhere: eq(connectionTable.workspaceId, props.workspaceId),
       })
       .returning();
-    if (row === undefined) {
+    if (inserted !== undefined) {
+      return inserted;
+    }
+
+    const [refreshed] = await props.transaction
+      .update(connectionTable)
+      .set(columns)
+      .where(
+        and(
+          eq(connectionTable.provider, props.provider),
+          eq(connectionTable.installationId, installation.externalId),
+          eq(connectionTable.workspaceId, props.workspaceId),
+        ),
+      )
+      .returning();
+    if (refreshed === undefined) {
       throw new InstallationInOtherWorkspaceError({
         installationId: installation.externalId,
       });
     }
-    return row;
+    return refreshed;
   }
 
   static async repositoriesOf(props: {
-    orm: Database['orm'];
+    executor: DatabaseExecutor;
     connectionIds: readonly string[];
   }): Promise<RepositoryRow[]> {
     if (props.connectionIds.length === 0) {
       return [];
     }
-    return props.orm
+    return props.executor
       .select()
       .from(connectionRepositoryTable)
       .where(

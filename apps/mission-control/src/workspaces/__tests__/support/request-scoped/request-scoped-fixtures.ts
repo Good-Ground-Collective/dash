@@ -1,0 +1,28 @@
+import { taskFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-fixture.ts';
+import { connectionFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/connection-fixture.ts';
+import { installRequestFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/install-request-fixture.ts';
+import { githubGuestCredentialFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/github-guest-credential-fixture.ts';
+import { jiraCredentialFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-credential-fixture.ts';
+import { githubProjectFollowFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/github-project-follow-fixture.ts';
+import { jiraFollowFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-follow-fixture.ts';
+import { projectsTokenFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/projects-token-fixture.ts';
+import { rateLimitPauseFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/rate-limit-pause-fixture.ts';
+import { connectionRepositoryFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/connection-repository-fixture.ts';
+import { jiraSiteWebhookFixture } from '#src/workspaces/__tests__/support/request-scoped/connections/jira-site-webhook-fixture.ts';
+import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
+import type { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
+
+/** One fixture for each request-scoped table. */
+export const requestScopedFixtures = {
+  task: taskFixture,
+  connection: connectionFixture,
+  install_request: installRequestFixture,
+  connection_github_guest_credential: githubGuestCredentialFixture,
+  connection_jira_credential: jiraCredentialFixture,
+  connection_github_project_follow: githubProjectFollowFixture,
+  connection_jira_follow: jiraFollowFixture,
+  connection_projects_token: projectsTokenFixture,
+  connection_rate_limit_pause: rateLimitPauseFixture,
+  connection_repository: connectionRepositoryFixture,
+  jira_site_webhook: jiraSiteWebhookFixture,
+} satisfies Record<(typeof requestScopedTables)[number], RequestScopedFixture>;

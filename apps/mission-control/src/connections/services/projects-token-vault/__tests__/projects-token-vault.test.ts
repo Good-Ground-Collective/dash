@@ -6,10 +6,16 @@ import {
 } from '#src/connections/__tests__/support/projects-token-support.ts';
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const secret = 'projects-secret-that-is-at-least-32-characters';
 const first = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
+
+const held = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: first,
+};
 
 class Held {
   static vault(props: {
@@ -27,14 +33,10 @@ describe('SealedProjectsTokenVault', () => {
   it('opens the token it holds and says only its last four characters and scopes without opening it', async () => {
     const vault = Held.vault({});
 
-    await vault.hold({
-      connectionId: first,
-      token: fakeToken,
-      scopes: ['read:project'],
-    });
+    await vault.hold({ ...held, token: fakeToken, scopes: ['read:project'] });
 
     expect(await vault.open({ connectionId: first })).toBe(fakeToken);
-    expect(await vault.describe({ connectionId: first })).toEqual({
+    expect(await vault.describe(held)).toEqual({
       lastFour: '6789',
       scopes: ['read:project'],
     });
@@ -44,7 +46,7 @@ describe('SealedProjectsTokenVault', () => {
     const tokens = new InMemoryProjectsTokenRepository();
 
     await Held.vault({ tokens }).hold({
-      connectionId: first,
+      ...held,
       token: fakeToken,
       scopes: [],
     });
@@ -56,15 +58,15 @@ describe('SealedProjectsTokenVault', () => {
     const vault = Held.vault({});
 
     expect(await vault.open({ connectionId: first })).toBeNull();
-    expect(await vault.describe({ connectionId: first })).toBeNull();
-    expect(await vault.discard({ connectionId: first })).toBe(false);
+    expect(await vault.describe(held)).toBeNull();
+    expect(await vault.discard(held)).toBe(false);
   });
 
   it('discards the token', async () => {
     const vault = Held.vault({});
-    await vault.hold({ connectionId: first, token: fakeToken, scopes: [] });
+    await vault.hold({ ...held, token: fakeToken, scopes: [] });
 
-    expect(await vault.discard({ connectionId: first })).toBe(true);
+    expect(await vault.discard(held)).toBe(true);
     expect(await vault.open({ connectionId: first })).toBeNull();
   });
 });
@@ -73,7 +75,7 @@ describe('SealedProjectsTokenVault tampering', () => {
   it('refuses a sealed value moved to another connection', async () => {
     const tokens = new InMemoryProjectsTokenRepository();
     const vault = Held.vault({ tokens });
-    await vault.hold({ connectionId: first, token: fakeToken, scopes: [] });
+    await vault.hold({ ...held, token: fakeToken, scopes: [] });
     const stored = tokens.rows.get(first);
     if (stored === undefined) {
       throw new Error('Expected the token to be stored');
@@ -86,7 +88,7 @@ describe('SealedProjectsTokenVault tampering', () => {
   it('refuses a tampered value', async () => {
     const tokens = new InMemoryProjectsTokenRepository();
     const vault = Held.vault({ tokens });
-    await vault.hold({ connectionId: first, token: fakeToken, scopes: [] });
+    await vault.hold({ ...held, token: fakeToken, scopes: [] });
     const stored = tokens.rows.get(first);
     if (stored === undefined) {
       throw new Error('Expected the token to be stored');
@@ -104,7 +106,7 @@ describe('SealedProjectsTokenVault tampering', () => {
   it('cannot open tokens sealed under another secret, as after the secret is replaced', async () => {
     const tokens = new InMemoryProjectsTokenRepository();
     await Held.vault({ tokens }).hold({
-      connectionId: first,
+      ...held,
       token: fakeToken,
       scopes: [],
     });

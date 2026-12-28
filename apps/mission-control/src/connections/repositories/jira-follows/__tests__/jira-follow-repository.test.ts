@@ -27,6 +27,15 @@ let store: GithubRecordsDatabase | undefined;
 const firstSiteId = '00000000-0000-4000-8000-0000000000e1';
 const secondSiteId = '00000000-0000-4000-8000-0000000000e2';
 
+const firstSite = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: firstSiteId,
+};
+const secondSite = {
+  workspaceId: foundingWorkspaceId,
+  connectionId: secondSiteId,
+};
+
 class Stored {
   static database() {
     return GithubRecordsDatabase.required(store).database;
@@ -83,13 +92,10 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraFollowRepository', () => {
   it('lists what was followed on a site in the order it was followed, and its keys', async () => {
     const follows = Stored.follows();
 
-    await follows.follow({ connectionId: firstSiteId, work: novaIdea });
-    await follows.follow({ connectionId: firstSiteId, work: acmeEpic });
+    await follows.follow({ ...firstSite, work: novaIdea });
+    await follows.follow({ ...firstSite, work: acmeEpic });
 
-    expect(await follows.list({ connectionId: firstSiteId })).toEqual([
-      novaIdea,
-      acmeEpic,
-    ]);
+    expect(await follows.list(firstSite)).toEqual([novaIdea, acmeEpic]);
     expect(await follows.keysOf({ connectionId: firstSiteId })).toEqual([
       'NOVA-1',
       'ACME-7',
@@ -99,9 +105,9 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraFollowRepository', () => {
   it('keeps each site’s follows apart', async () => {
     const follows = Stored.follows();
 
-    await follows.follow({ connectionId: firstSiteId, work: novaIdea });
-    await follows.follow({ connectionId: secondSiteId, work: novaIdea });
-    await follows.unfollow({ connectionId: secondSiteId, key: 'NOVA-1' });
+    await follows.follow({ ...firstSite, work: novaIdea });
+    await follows.follow({ ...secondSite, work: novaIdea });
+    await follows.unfollow({ ...secondSite, key: 'NOVA-1' });
 
     expect(await follows.keysOf({ connectionId: firstSiteId })).toEqual([
       'NOVA-1',
@@ -112,32 +118,28 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraFollowRepository', () => {
   it('follows a key once and keeps its latest summary and kind', async () => {
     const follows = Stored.follows();
 
-    await follows.follow({ connectionId: firstSiteId, work: novaIdea });
+    await follows.follow({ ...firstSite, work: novaIdea });
     await follows.follow({
-      connectionId: firstSiteId,
+      ...firstSite,
       work: { ...novaIdea, summary: 'Faster first run', kind: 'epic' },
     });
 
-    expect(await follows.list({ connectionId: firstSiteId })).toEqual([
+    expect(await follows.list(firstSite)).toEqual([
       { key: 'NOVA-1', summary: 'Faster first run', kind: 'epic' },
     ]);
   });
 
   it('says whether unfollowing removed anything', async () => {
     const follows = Stored.follows();
-    await follows.follow({ connectionId: firstSiteId, work: novaIdea });
+    await follows.follow({ ...firstSite, work: novaIdea });
 
-    expect(
-      await follows.unfollow({ connectionId: firstSiteId, key: 'NOVA-1' }),
-    ).toBe(true);
-    expect(
-      await follows.unfollow({ connectionId: firstSiteId, key: 'NOVA-1' }),
-    ).toBe(false);
+    expect(await follows.unfollow({ ...firstSite, key: 'NOVA-1' })).toBe(true);
+    expect(await follows.unfollow({ ...firstSite, key: 'NOVA-1' })).toBe(false);
   });
 
   it('is deleted with the site’s connection', async () => {
     const follows = Stored.follows();
-    await follows.follow({ connectionId: firstSiteId, work: novaIdea });
+    await follows.follow({ ...firstSite, work: novaIdea });
 
     await Stored.database()
       .orm.delete(connectionTable)
