@@ -6,13 +6,16 @@ import {
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { ArtifactWorlds } from '#src/artifacts/__tests__/support/artifact-worlds.ts';
 import { artifactObjectTable } from '#src/artifacts/repositories/artifact-objects/artifact-objects-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const content = {
+const stored = {
   principalId: artifactPrincipals.first,
   sha256: ArtifactFixtures.SHA,
   bytes: 1200,
   mediaType: 'text/html',
 } as const;
+
+const content = { ...stored, workspaceId: foundingWorkspaceId };
 
 ArtifactWorlds.behaves('ArtifactObjects', {
   databaseName: 'dash_test_artifact_objects',
@@ -40,7 +43,7 @@ ArtifactWorlds.behaves('ArtifactObjects', {
       const recorded = await world().objects.record(content);
 
       expect(recorded).toEqual({
-        ...content,
+        ...stored,
         objectKey: `${artifactPrincipals.first}/${ArtifactFixtures.SHA}`,
       });
       expect(await world().objects.has(content)).toBe(true);

@@ -265,6 +265,7 @@ export class ArtifactLibraryCases {
       await ArtifactLibraryCases.accept(world(), 2, { version: 2 });
       const questionId = await world().question();
       await world().artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [first],
         questionId,
@@ -288,6 +289,7 @@ export class ArtifactLibraryCases {
       await ArtifactLibraryCases.accept(world(), 1);
       const closed = await world().question();
       await world().artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [first],
         questionId: closed,

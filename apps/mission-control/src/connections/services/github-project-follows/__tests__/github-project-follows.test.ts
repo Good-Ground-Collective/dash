@@ -11,6 +11,7 @@ import {
   launchProject,
 } from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import { fakeToken } from '#src/connections/__tests__/support/projects-token-support.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ConnectionsHarness[] = [];
 
@@ -77,6 +78,7 @@ describe('OwnedGithubProjectFollows listing the Projects of a personal account',
   it('use its owner’s token, which stays out of the answer', async () => {
     const { app, harness, personalId } = await FollowRequests.started(running);
     await harness.projectsTokenVault.hold({
+      workspaceId: foundingWorkspaceId,
       connectionId: personalId,
       token: fakeToken,
       scopes: ['read:project'],
@@ -113,6 +115,7 @@ describe('OwnedGithubProjectFollows listing the Projects of a personal account',
   it('say so when GitHub rejects the stored Projects token', async () => {
     const { app, harness, personalId } = await FollowRequests.started(running);
     await harness.projectsTokenVault.hold({
+      workspaceId: foundingWorkspaceId,
       connectionId: personalId,
       token: fakeToken,
       scopes: ['read:project'],

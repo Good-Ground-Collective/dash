@@ -47,7 +47,7 @@ export class DrizzleWebhookDeliveryRepository implements WebhookDeliveryReposito
     dispatchPending: boolean;
   }): Promise<{ duplicate: boolean }> {
     const { delivery } = props;
-    const inserted = await this.database.orm
+    const inserted = await this.database.system
       .insert(webhookDeliveryTable)
       .values({
         provider: props.provider,
@@ -68,7 +68,7 @@ export class DrizzleWebhookDeliveryRepository implements WebhookDeliveryReposito
     provider: string;
     deliveryId: string;
   }): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .update(webhookDeliveryTable)
       .set({ dispatchPending: false })
       .where(
@@ -83,7 +83,7 @@ export class DrizzleWebhookDeliveryRepository implements WebhookDeliveryReposito
     receivedBefore: Date;
     limit: number;
   }): Promise<DispatchedDelivery[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         provider: webhookDeliveryTable.provider,
         deliveryId: webhookDeliveryTable.deliveryId,
@@ -106,7 +106,7 @@ export class DrizzleWebhookDeliveryRepository implements WebhookDeliveryReposito
   async latest(props: {
     provider: string;
   }): Promise<{ event: string; receivedAt: Date } | null> {
-    const [delivery] = await this.database.orm
+    const [delivery] = await this.database.system
       .select({
         event: webhookDeliveryTable.event,
         receivedAt: webhookDeliveryTable.receivedAt,
@@ -119,7 +119,7 @@ export class DrizzleWebhookDeliveryRepository implements WebhookDeliveryReposito
   }
 
   async deleteReceivedBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.orm
+    const deleted = await this.database.system
       .delete(webhookDeliveryTable)
       .where(lt(webhookDeliveryTable.receivedAt, props.cutoff))
       .returning({ deliveryId: webhookDeliveryTable.deliveryId });

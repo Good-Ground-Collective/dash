@@ -103,6 +103,7 @@ export class ArtifactLibraryWorkspaceCases {
       await ArtifactLibraryWorkspaceCases.accept(world(), 1);
       const questionId = await world().question();
       await world().artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [first],
         questionId,

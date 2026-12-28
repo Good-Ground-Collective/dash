@@ -49,6 +49,7 @@ export interface JiraWebhookVault {
   }): Promise<JiraWebhookRegistration | null>;
   /** Records the webhook Jira holds for this one, and the connection that registered it. */
   setRegistration(props: {
+    workspaceId: string;
     hookId: string;
     jiraWebhookId: string;
     registeredBy: string;
@@ -127,6 +128,7 @@ export class SealedJiraWebhookVault implements JiraWebhookVault {
   }
 
   async setRegistration(props: {
+    workspaceId: string;
     hookId: string;
     jiraWebhookId: string;
     registeredBy: string;

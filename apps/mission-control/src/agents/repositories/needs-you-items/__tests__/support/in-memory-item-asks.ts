@@ -58,6 +58,7 @@ export class InMemoryItemAsks {
       workspaceId: props.workspaceId,
     });
     const openComments = await lookup.comments.openCounts({
+      workspaceId: props.workspaceId,
       artifactIds: histories.map(({ artifact }) => artifact.id),
     });
     return {

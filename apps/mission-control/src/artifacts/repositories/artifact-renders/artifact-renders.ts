@@ -31,10 +31,13 @@ export type EndRenderResult =
 
 export interface ArtifactRenders {
   /** Queues a render of the variant at the width for the version. A render already queued or finished is left as it is. */
-  queue(props: ArtifactRenderTarget): Promise<QueueRenderResult>;
+  queue(
+    props: ArtifactRenderTarget & { workspaceId: string },
+  ): Promise<QueueRenderResult>;
   /** Records a render that finished without a renderer, as `ok` with what was measured. A render already queued or finished is left as it is. */
   recordRendered(
     props: ArtifactRenderTarget & {
+      workspaceId: string;
       overflowPx: number;
       thumbnailSha256: string | null;
     },
@@ -85,17 +88,22 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     this.database = drizzleArtifactRendersPropsSchema.parse(props).database;
   }
 
-  async queue(props: ArtifactRenderTarget): Promise<QueueRenderResult> {
-    return this.insert({ values: props });
+  async queue(
+    props: ArtifactRenderTarget & { workspaceId: string },
+  ): Promise<QueueRenderResult> {
+    const { workspaceId, ...values } = props;
+    return this.insert({ workspaceId, values });
   }
 
   async recordRendered(
     props: ArtifactRenderTarget & {
+      workspaceId: string;
       overflowPx: number;
       thumbnailSha256: string | null;
     },
   ): Promise<QueueRenderResult> {
-    return this.insert({ values: { ...props, status: 'ok' } });
+    const { workspaceId, ...values } = props;
+    return this.insert({ workspaceId, values: { ...values, status: 'ok' } });
   }
 
   async claim(props: {
@@ -103,7 +111,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     staleBefore: Date;
     maxAttempts: number;
   }): Promise<ArtifactRenderRecord | null> {
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.system.transaction(async (transaction) => {
       const [next] = await transaction
         .select({ id: artifactRenderTable.id })
         .from(artifactRenderTable)
@@ -144,7 +152,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
   async findByClaim(props: {
     claimId: string;
   }): Promise<ArtifactRenderRecord | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(artifactRenderTable)
       .where(eq(artifactRenderTable.claimId, props.claimId));
@@ -154,7 +162,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
   async release(props: {
     claimId: string;
   }): Promise<ArtifactRenderRecord | null> {
-    const [released] = await this.database.orm
+    const [released] = await this.database.system
       .update(artifactRenderTable)
       .set({ claimedAt: null, claimId: null })
       .where(
@@ -172,7 +180,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     maxAttempts: number;
     failure: string;
   }): Promise<ArtifactRenderRecord[]> {
-    const failed = await this.database.orm
+    const failed = await this.database.system
       .update(artifactRenderTable)
       .set({ status: 'failed', failure: props.failure })
       .where(
@@ -190,7 +198,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     createdBefore: Date;
     failure: string;
   }): Promise<ArtifactRenderRecord[]> {
-    const failed = await this.database.orm
+    const failed = await this.database.system
       .update(artifactRenderTable)
       .set({ status: 'failed', failure: props.failure })
       .where(
@@ -212,7 +220,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     },
   ): Promise<EndRenderResult> {
     return ArtifactRenderEndings.end({
-      executor: this.database.orm,
+      executor: this.database.system,
       target: props,
       claimId: props.claimId,
       set: {
@@ -227,7 +235,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     props: ArtifactRenderTarget & { failure: string; claimId?: string },
   ): Promise<EndRenderResult> {
     return ArtifactRenderEndings.end({
-      executor: this.database.orm,
+      executor: this.database.system,
       target: props,
       claimId: props.claimId,
       set: { status: 'failed', failure: props.failure },
@@ -237,7 +245,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
   async forVersion(props: {
     versionId: string;
   }): Promise<ArtifactRenderRecord[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(artifactRenderTable)
       .where(eq(artifactRenderTable.versionId, props.versionId))
@@ -250,24 +258,25 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
 
   async versionsWithEndedRenders(props: { limit: number }): Promise<string[]> {
     return ArtifactRenderSettlements.withEndedRenders({
-      executor: this.database.orm,
+      executor: this.database.system,
       ...props,
     });
   }
 
   private async insert(props: {
+    workspaceId: string;
     values: typeof artifactRenderTable.$inferInsert;
   }): Promise<QueueRenderResult> {
     const { values } = props;
-    return this.database.orm.transaction(async (transaction) => {
-      const versions = await transaction
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const versions = await tx
         .select({ id: artifactVersionTable.id })
         .from(artifactVersionTable)
         .where(eq(artifactVersionTable.id, values.versionId));
       if (versions.length === 0) {
         return { outcome: 'versionNotFound' } as const;
       }
-      const inserted = await transaction
+      const inserted = await tx
         .insert(artifactRenderTable)
         .values(values)
         .onConflictDoNothing()
@@ -279,7 +288,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
           render: ArtifactRenderRows.record(created),
         } as const;
       }
-      const [existing] = await transaction
+      const [existing] = await tx
         .select()
         .from(artifactRenderTable)
         .where(

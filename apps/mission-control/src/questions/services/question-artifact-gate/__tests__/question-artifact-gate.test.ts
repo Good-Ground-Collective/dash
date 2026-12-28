@@ -138,6 +138,7 @@ describe('two questions about one artifact', () => {
     });
 
     const checked = await world.gate.check({
+      workspaceId: foundingWorkspaceId,
       principalId: world.principalId,
       message,
     });
@@ -154,6 +155,7 @@ describe('a question naming an artifact that is not its own to attach', () => {
     });
 
     const checked = await world.gate.check({
+      workspaceId: foundingWorkspaceId,
       principalId: randomUUID(),
       message,
     });
@@ -177,6 +179,7 @@ describe('a question naming an artifact that is not its own to attach', () => {
     message.payload.sessionId = 'another-session';
 
     const checked = await world.gate.check({
+      workspaceId: foundingWorkspaceId,
       principalId: world.principalId,
       message,
     });

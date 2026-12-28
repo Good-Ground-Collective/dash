@@ -153,6 +153,7 @@ export class VaultedJiraSiteWebhooks implements JiraSiteWebhooks {
       await this.webhooks.hold({ ...held, secret });
     }
     await this.webhooks.setRegistration({
+      workspaceId: held.workspaceId,
       hookId: claim.hookId,
       jiraWebhookId,
       registeredBy: props.connectionId,
