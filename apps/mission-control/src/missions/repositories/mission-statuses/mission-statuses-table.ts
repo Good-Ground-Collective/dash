@@ -12,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -35,11 +36,7 @@ export const missionStatusTable = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
-    reportedBy: uuid('reported_by')
-      .notNull()
-      .references(() => serviceProfileTable.principalId, {
-        onDelete: 'cascade',
-      }),
+    reportedBy: uuid('reported_by').notNull(),
     repository: text('repository').notNull().default(''),
     scopeKind: text('scope_kind', { enum: missionScopeKinds }).notNull(),
     scopeId: text('scope_id').notNull(),
@@ -52,6 +49,14 @@ export const missionStatusTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: 'mission_status_reported_by_workspace_fk',
+      columns: [table.reportedBy, table.workspaceId],
+      foreignColumns: [
+        serviceProfileTable.principalId,
+        serviceProfileTable.workspaceId,
+      ],
+    }).onDelete('cascade'),
     uniqueIndex('mission_status_scope_idx').on(
       table.workspaceId,
       table.repository,

@@ -21,13 +21,17 @@ export const artifactColleagueName = 'Grace';
 /** A workspace other than the founding one, which holds the agents. */
 export const otherArtifactWorkspaceId = '00000000-0000-4000-8000-0000000000d1';
 
-/** The principals in the artifact tests: the owner of three agents, one of whose accounts has no name, and a colleague in the same workspace. */
+/**
+ * The principals in the artifact tests: the owner of three agents, one of whose accounts has no
+ * name, a colleague in the same workspace, and an agent of the other workspace.
+ */
 export const artifactPrincipals = {
   owner: '00000000-0000-4000-8000-0000000000c0',
   first: '00000000-0000-4000-8000-0000000000c1',
   second: '00000000-0000-4000-8000-0000000000c2',
   unnamed: '00000000-0000-4000-8000-0000000000c3',
   colleague: '00000000-0000-4000-8000-0000000000c4',
+  elsewhere: '00000000-0000-4000-8000-0000000000c5',
 } as const;
 
 /** The repositories under test, empty, with the two principals known to them. */

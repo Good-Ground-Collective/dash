@@ -20,7 +20,7 @@ const missionNotesDatabasePropsSchema = z.object({ url: z.url() });
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side never
  * reset each other's rows. After each reset it holds Ada with the desk bench, Grace with hers,
- * the founding workspace and another, and no notes.
+ * the founding workspace and another with a bench of its own, and no notes.
  */
 export class MissionNotesDatabase {
   readonly database: PostgresDatabase;
@@ -58,6 +58,11 @@ export class MissionNotesDatabase {
         name: 'Grace bench',
         email: 'grace-bench@example.com',
       },
+      {
+        id: noteIds.elsewhereBench,
+        name: 'Elsewhere bench',
+        email: 'elsewhere-bench@example.com',
+      },
     ]);
     await SeededFoundingWorkspace.in(this.database);
     await orm
@@ -78,6 +83,13 @@ export class MissionNotesDatabase {
         workspaceId: foundingWorkspaceId,
         benchId: 'grace-bench',
         description: 'Grace’s desk',
+      },
+      {
+        principalId: noteIds.elsewhereBench,
+        ownerUserId: noteIds.ada,
+        workspaceId: noteIds.otherWorkspace,
+        benchId: 'elsewhere-bench',
+        description: 'A machine elsewhere',
       },
     ]);
   }

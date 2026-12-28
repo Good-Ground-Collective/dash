@@ -38,7 +38,7 @@ const artifactsDatabasePropsSchema = z.object({ url: z.url() });
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side never
  * reset each other's rows. After each reset it holds the owner and their colleague, the founding
- * workspace and another, three agents of the founding one, and no artifacts.
+ * workspace and another, three agents of the founding one and one of the other, and no artifacts.
  */
 export class ArtifactsDatabase implements ArtifactWorld {
   readonly database: PostgresDatabase;
@@ -142,6 +142,13 @@ export class ArtifactsDatabase implements ArtifactWorld {
         agentName: 'agent-unnamed',
         description: 'An agent with no name',
       },
+      {
+        principalId: artifactPrincipals.elsewhere,
+        ownerUserId: artifactPrincipals.owner,
+        workspaceId: otherArtifactWorkspaceId,
+        agentName: 'agent-elsewhere',
+        description: 'An agent of the other workspace',
+      },
     ]);
   }
 
@@ -189,6 +196,11 @@ export class ArtifactsDatabase implements ArtifactWorld {
         id: artifactPrincipals.unnamed,
         name: '',
         email: 'agent-unnamed@example.com',
+      },
+      {
+        id: artifactPrincipals.elsewhere,
+        name: 'Agent elsewhere',
+        email: 'agent-elsewhere@example.com',
       },
     ]);
   }

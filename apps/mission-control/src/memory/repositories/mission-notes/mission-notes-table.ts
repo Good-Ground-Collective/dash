@@ -5,7 +5,6 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   check,
   index,
   integer,
@@ -15,6 +14,8 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  foreignKey,
+  unique,
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -46,10 +47,7 @@ export const missionNoteTable = pgTable(
     ownerUserId: uuid('owner_user_id').references(() => userTable.id, {
       onDelete: 'set null',
     }),
-    reportedBy: uuid('reported_by').references(
-      () => serviceProfileTable.principalId,
-      { onDelete: 'set null' },
-    ),
+    reportedBy: uuid('reported_by'),
     repository: text('repository').notNull().default(''),
     scopeKind: text('scope_kind', { enum: missionScopeKinds }).notNull(),
     scopeId: text('scope_id').notNull(),
@@ -57,10 +55,7 @@ export const missionNoteTable = pgTable(
     kind: text('kind', { enum: missionNoteKinds }).notNull(),
     fields: jsonb('fields').$type<MissionNoteFields>().notNull(),
     author: jsonb('author').$type<MissionNoteAuthor>().notNull(),
-    replacedBy: uuid('replaced_by').references(
-      (): AnyPgColumn => missionNoteTable.id,
-      { onDelete: 'set null' },
-    ),
+    replacedBy: uuid('replaced_by'),
     questionId: uuid('question_id'),
     questionIndex: integer('question_index'),
     writtenAt: timestamp('written_at', { withTimezone: true }).notNull(),
@@ -70,6 +65,23 @@ export const missionNoteTable = pgTable(
     editedAt: timestamp('edited_at', { withTimezone: true }),
   },
   (table) => [
+    foreignKey({
+      name: 'mission_note_reported_by_workspace_fk',
+      columns: [table.reportedBy, table.workspaceId],
+      foreignColumns: [
+        serviceProfileTable.principalId,
+        serviceProfileTable.workspaceId,
+      ],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'mission_note_replaced_by_workspace_fk',
+      columns: [table.replacedBy, table.workspaceId],
+      foreignColumns: [table.id, table.workspaceId],
+    }).onDelete('set null'),
+    unique('mission_note_id_workspace_id_unique').on(
+      table.id,
+      table.workspaceId,
+    ),
     index('mission_note_scope_idx').on(
       table.workspaceId,
       table.repository,

@@ -16,6 +16,8 @@ export const noteIds = {
   grace: '00000000-0000-4000-8000-0000000000e1',
   deskBench: '00000000-0000-4000-8000-0000000000f1',
   graceBench: '00000000-0000-4000-8000-0000000000f2',
+  /** A bench of `otherWorkspace`. */
+  elsewhereBench: '00000000-0000-4000-8000-0000000000f3',
   /** A workspace other than the founding one. */
   otherWorkspace: '00000000-0000-4000-8000-0000000000d1',
 } as const;
@@ -29,7 +31,10 @@ const writer = {
 
 /** Builds the note envelopes and stored drafts the note tests share. */
 export class MissionNoteFixtures {
-  /** A draft of `kind` Ada wrote in the founding workspace, filed under `example/widgets` epic 979, with `changes` laid over. */
+  /**
+   * A draft of `kind` Ada wrote in the founding workspace, filed under `example/widgets` epic 979,
+   * with `changes` laid over. A draft of another workspace is reported by that workspace’s bench.
+   */
   static draft(
     kind: MissionNoteDraft['kind'],
     changes: Partial<MissionNoteDraft> = {},
@@ -38,7 +43,10 @@ export class MissionNoteFixtures {
       id: randomUUID(),
       workspaceId: foundingWorkspaceId,
       ownerUserId: noteIds.ada,
-      reportedBy: noteIds.deskBench,
+      reportedBy:
+        changes.workspaceId === noteIds.otherWorkspace
+          ? noteIds.elsewhereBench
+          : noteIds.deskBench,
       repository: 'example/widgets',
       scopeKind: 'epic',
       scopeId: '979',

@@ -85,6 +85,14 @@ const childRowSecurityTests = [
   'src/workspaces/__tests__/child-row-security.integration.test.ts',
 ];
 
+/**
+ * Covers the links that must stay inside one workspace, declared across several table files and one
+ * migration, so it is named for that behaviour and not after one of them.
+ */
+const sameWorkspaceLinkTests = [
+  'src/workspaces/__tests__/same-workspace-links.integration.test.ts',
+];
+
 export default [
   ...config,
   {
@@ -111,6 +119,12 @@ export default [
   },
   {
     files: childRowSecurityTests,
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
+  {
+    files: sameWorkspaceLinkTests,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

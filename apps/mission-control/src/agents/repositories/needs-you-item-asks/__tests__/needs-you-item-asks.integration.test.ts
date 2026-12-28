@@ -13,6 +13,8 @@ import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts'
 import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { DrizzleArtifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
@@ -24,6 +26,7 @@ const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
 
 const other = 'e0000000-0000-4000-8000-0000000000ee';
+const otherBench = 'e0000000-0000-4000-8000-0000000000ef';
 const attached: Record<string, { artifactId: string; questionId: string }> = {};
 
 beforeAll(async () => {
@@ -43,6 +46,15 @@ beforeEach(async () => {
     .insert(workspaceTable)
     .values({ id: other, name: 'Another workspace' })
     .onConflictDoNothing();
+  await orm
+    .insert(userTable)
+    .values({ id: otherBench, name: 'Bench', email: 'other@example.com' });
+  await orm.insert(serviceProfileTable).values({
+    principalId: otherBench,
+    ownerUserId: questionIds.ada,
+    workspaceId: other,
+    description: 'A bench of the other workspace',
+  });
   const world = ArtifactGateWorld.onPostgres(store);
   for (const workspaceId of [foundingWorkspaceId, other]) {
     const pending = await world.pending();
@@ -52,7 +64,10 @@ beforeEach(async () => {
     attached[workspaceId] = { artifactId: pending.artifactId, questionId };
     await orm
       .update(artifactTable)
-      .set({ workspaceId })
+      .set({
+        workspaceId,
+        ...(workspaceId === other && { serviceProfileId: otherBench }),
+      })
       .where(eq(artifactTable.id, pending.artifactId));
   }
 });

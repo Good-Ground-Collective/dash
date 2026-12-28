@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
@@ -26,6 +26,9 @@ export const viewedWorkspaces = [
   { here: 'the founding workspace', viewing: foundingWorkspaceId },
   { here: 'another workspace', viewing: otherWorkspaceId },
 ];
+
+/** The service account of the other workspace, which its artifact is made by. */
+const otherBenchId = 'e0000000-0000-4000-8000-0000000000de';
 
 const epoch = new Date(0);
 
@@ -54,10 +57,11 @@ export class TwoWorkspaceItems {
     const { orm } = this.store.database;
     await orm.delete(needsYouItemTable);
     await orm.delete(artifactTable);
+    const benchIds = [reportingBenchId, otherBenchId];
     await orm
       .delete(serviceProfileTable)
-      .where(eq(serviceProfileTable.principalId, reportingBenchId));
-    await orm.delete(userTable).where(eq(userTable.id, reportingBenchId));
+      .where(inArray(serviceProfileTable.principalId, benchIds));
+    await orm.delete(userTable).where(inArray(userTable.id, benchIds));
     await orm
       .delete(workspaceTable)
       .where(eq(workspaceTable.id, otherWorkspaceId));
@@ -65,17 +69,24 @@ export class TwoWorkspaceItems {
     await orm
       .insert(workspaceTable)
       .values({ id: otherWorkspaceId, name: 'Another workspace' });
-    await orm.insert(userTable).values({
-      id: reportingBenchId,
-      name: 'Bench',
-      email: 'bench@example.com',
-    });
-    await orm.insert(serviceProfileTable).values({
-      principalId: reportingBenchId,
-      ownerUserId: adaId,
-      workspaceId: foundingWorkspaceId,
-      description: 'A synthetic bench',
-    });
+    await orm.insert(userTable).values([
+      { id: reportingBenchId, name: 'Bench', email: 'bench@example.com' },
+      { id: otherBenchId, name: 'Other bench', email: 'other@example.com' },
+    ]);
+    await orm.insert(serviceProfileTable).values([
+      {
+        principalId: reportingBenchId,
+        ownerUserId: adaId,
+        workspaceId: foundingWorkspaceId,
+        description: 'A synthetic bench',
+      },
+      {
+        principalId: otherBenchId,
+        ownerUserId: adaId,
+        workspaceId: otherWorkspaceId,
+        description: 'A bench of the other workspace',
+      },
+    ]);
     for (const workspaceId of [foundingWorkspaceId, otherWorkspaceId]) {
       this.seeded.set(workspaceId, await this.seed(workspaceId));
     }
@@ -155,7 +166,8 @@ export class TwoWorkspaceItems {
     const artifactId = randomUUID();
     await database.orm.insert(artifactTable).values({
       id: artifactId,
-      serviceProfileId: reportingBenchId,
+      serviceProfileId:
+        workspaceId === foundingWorkspaceId ? reportingBenchId : otherBenchId,
       workspaceId,
       sessionId: workspaceId,
       title: 'Mockup',
