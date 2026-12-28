@@ -29,6 +29,7 @@ export class PlacementCases {
         await subject.reset();
         const read = TrackerRecords.from(ObjectivesFixtures.snapshot());
         await subject.writer().replace({
+          workspaceId: foundingWorkspaceId,
           connectionId: ownedId,
           records: read,
           truncated: false,
@@ -69,6 +70,7 @@ export class PlacementCases {
       async () => {
         await subject.reset();
         await subject.writer().replace({
+          workspaceId: foundingWorkspaceId,
           connectionId: ownedId,
           records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
           truncated: false,

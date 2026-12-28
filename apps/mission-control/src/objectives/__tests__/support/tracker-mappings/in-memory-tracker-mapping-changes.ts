@@ -21,6 +21,7 @@ export class InMemoryTrackerMappingChanges implements TrackerMappingChangeReposi
   }
 
   async atomically<T>(
+    _workspaceId: string,
     work: (transaction: Transaction) => Promise<T>,
   ): Promise<T> {
     const rollBack = this.mappings.snapshot();

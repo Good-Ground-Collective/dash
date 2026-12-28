@@ -14,6 +14,7 @@ export const requestScopedOwners = {
   benchPrincipal: { column: 'principal_id', row: 'bench' },
   agentProfile: { column: 'agent_profile_id', row: 'agentProfile' },
   mention: { column: 'mention_id', row: 'mention' },
+  mapping: { column: 'mapping_id', row: 'mapping' },
 } as const satisfies Record<
   string,
   { column: string; row: keyof WorkspaceRows }

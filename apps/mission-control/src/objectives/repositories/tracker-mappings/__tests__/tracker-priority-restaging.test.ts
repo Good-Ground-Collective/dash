@@ -82,7 +82,10 @@ describe.skipIf(databaseUrl === null)('TrackerPriorityRestaging', () => {
 
     expect(await severities.priorities()).toEqual([null, null, null, null]);
     expect(
-      await stored.repository().prioritiesOf({ connectionId: jiraSiteId }),
+      await stored.repository().prioritiesOf({
+        workspaceId: foundingWorkspaceId,
+        connectionId: jiraSiteId,
+      }),
     ).toEqual([]);
   });
 
@@ -104,6 +107,7 @@ describe.skipIf(databaseUrl === null)(
       'moves the tickets whose epic is first in one of the owner’s Projects, at an /%s/ address',
       async (ownerPath) => {
         await stored.database.writer.replace({
+          workspaceId: foundingWorkspaceId,
           connectionId: ownedId,
           records: TrackerRecords.from(
             GithubSeverityReads.of(

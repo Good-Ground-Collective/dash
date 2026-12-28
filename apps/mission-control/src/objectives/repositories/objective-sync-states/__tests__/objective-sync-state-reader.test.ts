@@ -55,6 +55,7 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveSyncStateReader', () => {
     });
 
     await database.writer.recordFailure({
+      workspaceId: foundingWorkspaceId,
       connectionId: siteId,
       error: 'Reading Jira failed.',
       attemptedAt: new Date('2099-01-01T10:00:00Z'),

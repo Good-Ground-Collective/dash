@@ -41,6 +41,7 @@ export interface FieldMappingResolver {
    * login or its Jira key prefix. Read inside `transaction` when one is given.
    */
   for(props: {
+    workspaceId: string;
     connectionId: string;
     provider: string;
     transaction?: Transaction | undefined;
@@ -50,10 +51,12 @@ export interface FieldMappingResolver {
    * connection, by its login in lower case, which a read of it asks for.
    */
   githubFieldsOf(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<Record<string, TrackerOwnerFields>>;
   /** The fields chosen for each space of a Jira connection, which a read of it asks for. */
   jiraFieldsOf(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<FollowedWorkFieldMapping>;
 }
@@ -82,6 +85,7 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
   }
 
   async for(props: {
+    workspaceId: string;
     connectionId: string;
     provider: string;
     transaction?: Transaction | undefined;
@@ -98,6 +102,7 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
   }
 
   async githubFieldsOf(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<Record<string, TrackerOwnerFields>> {
     const byOwner: Record<string, TrackerOwnerFields> = {};
@@ -110,6 +115,7 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
   }
 
   async jiraFieldsOf(props: {
+    workspaceId: string;
     connectionId: string;
   }): Promise<FollowedWorkFieldMapping> {
     const bySpace: Record<string, TicketFieldIds> = {};

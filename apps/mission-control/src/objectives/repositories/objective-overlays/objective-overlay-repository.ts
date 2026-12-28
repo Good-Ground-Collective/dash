@@ -31,10 +31,12 @@ export class DrizzleObjectiveOverlayRepository implements ObjectiveOverlayReposi
   }
 
   async listFor(props: { workspaceId: string }): Promise<Map<string, Overlay>> {
-    const rows = await this.database.orm
-      .select()
-      .from(objectiveOverlayTable)
-      .where(eq(objectiveOverlayTable.workspaceId, props.workspaceId));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(objectiveOverlayTable)
+        .where(eq(objectiveOverlayTable.workspaceId, props.workspaceId)),
+    );
     return new Map(
       rows.map((row) => [
         row.nodeId,
@@ -49,26 +51,28 @@ export class DrizzleObjectiveOverlayRepository implements ObjectiveOverlayReposi
     id: string;
     changes: OverlayChanges;
   }): Promise<Overlay> {
-    const [row] = await this.database.orm
-      .insert(objectiveOverlayTable)
-      .values({
-        workspaceId: props.workspaceId,
-        updatedBy: props.userId,
-        nodeId: props.id,
-        ...props.changes,
-      })
-      .onConflictDoUpdate({
-        target: [
-          objectiveOverlayTable.workspaceId,
-          objectiveOverlayTable.nodeId,
-        ],
-        set: {
-          ...props.changes,
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(objectiveOverlayTable)
+        .values({
+          workspaceId: props.workspaceId,
           updatedBy: props.userId,
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
+          nodeId: props.id,
+          ...props.changes,
+        })
+        .onConflictDoUpdate({
+          target: [
+            objectiveOverlayTable.workspaceId,
+            objectiveOverlayTable.nodeId,
+          ],
+          set: {
+            ...props.changes,
+            updatedBy: props.userId,
+            updatedAt: new Date(),
+          },
+        })
+        .returning(),
+    );
     if (row === undefined) {
       throw new OverlayNotSavedError();
     }

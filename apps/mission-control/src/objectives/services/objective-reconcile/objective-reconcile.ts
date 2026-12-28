@@ -163,6 +163,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     try {
       const snapshot = await tracker.read(target);
       const { applied } = await this.writer.replace({
+        workspaceId: target.workspaceId,
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
         restage: this.restaging({ target, snapshot }),
@@ -171,6 +172,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         syncedAt: attemptedAt,
       });
       await this.pauseAfterSpentBudget({
+        workspaceId: target.workspaceId,
         provider: target.provider,
         connectionId: target.connectionId,
         snapshot,
@@ -205,6 +207,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     const { connectionId, provider, workspaceId } = props.target;
     return async ({ records, transaction }) =>
       this.ticketPriorities.apply({
+        workspaceId,
         connectionId,
         provider,
         records: await this.stages.apply({
@@ -243,6 +246,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   }): Promise<ObjectiveSyncOutcome> {
     const { error } = props;
     const failure = {
+      workspaceId: props.workspaceId,
       connectionId: props.connectionId,
       error: SyncFailureMessage.of({ error, provider: props.provider }),
       attemptedAt: props.attemptedAt,
@@ -271,6 +275,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
    * budget is back. The records the read stored stay.
    */
   private async pauseAfterSpentBudget(props: {
+    workspaceId: string;
     provider: string;
     connectionId: string;
     snapshot: TrackerSnapshot;
@@ -292,6 +297,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         until: error.resetAt,
       });
       await this.writer.recordFailure({
+        workspaceId: props.workspaceId,
         connectionId: props.connectionId,
         error: SyncFailureMessage.of({ error, provider: props.provider }),
         attemptedAt: props.attemptedAt,

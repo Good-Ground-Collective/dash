@@ -9,7 +9,10 @@ import {
   objectiveSyncTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { readableConnection } from '#src/objectives/repositories/objective-records/readable-connection.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleObjectiveLinkReaderPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -46,19 +49,28 @@ export class DrizzleObjectiveLinkReader implements ObjectiveLinkReader {
     workspaceId: string;
     nodeId: string;
   }): Promise<ObjectiveLink | null> {
-    const epic = await this.storedIn(objectiveEpicTable, props);
-    if (epic !== null) {
-      return { level: 'epic', ...epic };
-    }
-    const initiative = await this.storedIn(objectiveInitiativeTable, props);
-    return initiative === null ? null : { level: 'initiative', ...initiative };
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const epic = await this.storedIn(tx, objectiveEpicTable, props);
+      if (epic !== null) {
+        return { level: 'epic', ...epic };
+      }
+      const initiative = await this.storedIn(
+        tx,
+        objectiveInitiativeTable,
+        props,
+      );
+      return initiative === null
+        ? null
+        : { level: 'initiative', ...initiative };
+    });
   }
 
   private async storedIn(
+    executor: DatabaseExecutor,
     table: typeof objectiveEpicTable | typeof objectiveInitiativeTable,
     props: { workspaceId: string; nodeId: string },
   ): Promise<Pick<ObjectiveLink, 'url' | 'provider'> | null> {
-    const [row] = await this.database.orm
+    const [row] = await executor
       .select({ url: table.url, provider: connectionTable.provider })
       .from(table)
       .innerJoin(connectionTable, eq(connectionTable.id, table.connectionId))

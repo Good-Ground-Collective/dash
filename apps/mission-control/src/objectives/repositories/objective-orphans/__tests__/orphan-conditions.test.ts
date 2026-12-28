@@ -46,6 +46,7 @@ class OrphanRemoval {
 
   static async read(connectionId: string): Promise<void> {
     await OrphanRemoval.database.writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
@@ -98,6 +99,7 @@ describe.skipIf(databaseUrl === null)('OrphanConditions', () => {
     await OrphanRemoval.read(ownedId);
     await OrphanRemoval.database.addPersonalConnection();
     await OrphanRemoval.database.writer.recordFailure({
+      workspaceId: foundingWorkspaceId,
       connectionId: personalId,
       error: 'Reading the tracker failed.',
       attemptedAt: fixedNow,

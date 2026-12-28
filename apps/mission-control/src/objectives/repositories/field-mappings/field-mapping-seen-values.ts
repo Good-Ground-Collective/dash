@@ -5,10 +5,7 @@ import {
   FieldMappingScopeKeys,
 } from '#src/objectives/repositories/field-mappings/field-mapping-scope-keys.ts';
 import type { TrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
-import type {
-  Database,
-  Transaction,
-} from '#src/platform/services/database/database.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /** Records the priority values a connection's read met in each scope's mapping. */
 export class FieldMappingSeenValues {
@@ -17,16 +14,18 @@ export class FieldMappingSeenValues {
    * changed adds nothing.
    */
   static async record(props: {
-    executor: Database['orm'] | Transaction;
     mappings: TrackerMappingRepository;
     connectionId: string;
     values: readonly SeenPriorityValue[];
-    transaction?: Transaction | undefined;
+    transaction: Transaction;
   }): Promise<void> {
     if (props.values.length === 0) {
       return;
     }
-    const connection = await FieldMappingScopeKeys.connectionOf(props);
+    const connection = await FieldMappingScopeKeys.connectionOf({
+      executor: props.transaction,
+      connectionId: props.connectionId,
+    });
     if (connection === null) {
       return;
     }
@@ -50,7 +49,7 @@ export class FieldMappingSeenValues {
     connection: FieldMappingConnection;
     scopeKey: string;
     values: readonly SeenPriorityValue[];
-    transaction?: Transaction | undefined;
+    transaction: Transaction;
   }): Promise<void> {
     const { mappings, scopeKey, transaction } = props;
     const { workspaceId } = props.connection;
@@ -77,6 +76,7 @@ export class FieldMappingSeenValues {
       }
     }
     await mappings.recordSeen({
+      workspaceId,
       mappingId: id,
       values: [...counts].map(([value, ticketCount]) => ({
         kind: 'priority',

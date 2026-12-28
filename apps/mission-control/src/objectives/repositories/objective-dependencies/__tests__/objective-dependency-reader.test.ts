@@ -21,6 +21,7 @@ import {
 import { StoredRecords } from '#src/objectives/__tests__/support/stored-records.ts';
 import { DrizzleObjectiveDependencyReader } from '#src/objectives/repositories/objective-dependencies/objective-dependency-reader.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const later = new Date(fixedNow.getTime() + 15 * 60_000);
@@ -74,7 +75,10 @@ describe.skipIf(databaseUrl === null)(
         },
         later,
       );
-      const edges = await reader.edgesFor({ connectionId: ownedId });
+      const edges = await reader.edgesFor({
+        workspaceId: foundingWorkspaceId,
+        connectionId: ownedId,
+      });
 
       expect(
         edges.toSorted((left, right) =>
@@ -105,9 +109,12 @@ describe.skipIf(databaseUrl === null)(
         database: opened.database,
       });
 
-      expect(await reader.edgesFor({ connectionId: jiraSiteId })).toEqual([
-        Edges.blocked('10020', '10021'),
-      ]);
+      expect(
+        await reader.edgesFor({
+          workspaceId: foundingWorkspaceId,
+          connectionId: jiraSiteId,
+        }),
+      ).toEqual([Edges.blocked('10020', '10021')]);
     });
   },
 );

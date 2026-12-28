@@ -75,6 +75,7 @@ class Marked {
 
   static async sync(marks: Marks, minute: number): Promise<void> {
     await ObjectiveRecordsDatabase.required(store).writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       records: TrackerRecords.from(Marked.snapshot(marks)),
       truncated: false,
@@ -160,6 +161,7 @@ describe.skipIf(databaseUrl === null)('stored sandbox marks', () => {
       rows: new DrizzleTrackerMappedRowRepository(),
     });
     await writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: ownedId,
       records: await applier.apply({
         workspaceId: foundingWorkspaceId,

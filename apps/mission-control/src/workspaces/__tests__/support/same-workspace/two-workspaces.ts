@@ -14,6 +14,7 @@ export interface WorkspaceRows {
   readonly note: string;
   /** Reserved for the mention a test stores itself. */
   readonly mention: string;
+  readonly mapping: string;
 }
 
 /**
@@ -51,6 +52,7 @@ export class TwoWorkspaces {
       item: id(7),
       connection: id(8),
       note: id(9),
+      mapping: `a0000000-0000-4000-8000-00000000000${set}`,
     };
   }
 
@@ -66,6 +68,7 @@ export class TwoWorkspaces {
       item,
       connection,
       note,
+      mapping,
     } = rows;
     return [
       `insert into workspace (id, name) values ('${workspace}', 'A team') on conflict do nothing`,
@@ -79,6 +82,7 @@ export class TwoWorkspaces {
       `insert into agent_question (id, reported_by, session_id, message) values ('${question}', '${bench}', 'session', '{}')`,
       `insert into connection (id, workspace_id, provider, kind, account_external_id, account_login, account_kind, account_url) values ('${connection}', '${workspace}', 'github', 'guest', '${connection}', 'team', 'organization', 'https://example.com')`,
       `insert into mission_note (id, workspace_id, scope_kind, scope_id, kind, fields, author, written_at) values ('${note}', '${workspace}', 'epic', 'E', 'decision', '{}', '{}', now())`,
+      `insert into tracker_mapping (id, workspace_id, provider, scope_key) values ('${mapping}', '${workspace}', 'github', 'github:acme')`,
     ];
   }
 }
