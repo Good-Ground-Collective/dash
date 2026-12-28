@@ -15,6 +15,7 @@ import { artifactCommentFixture } from '#src/workspaces/__tests__/support/reques
 import { artifactQuestionFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-question-fixture.ts';
 import { artifactRenderFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-render-fixture.ts';
 import { artifactObjectFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-object-fixture.ts';
+import { githubFeedFixtures } from '#src/workspaces/__tests__/support/request-scoped/github-feed/github-feed-fixtures.ts';
 import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
 import type { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
 
@@ -37,4 +38,5 @@ export const requestScopedFixtures = {
   artifact_question: artifactQuestionFixture,
   artifact_render: artifactRenderFixture,
   artifact_object: artifactObjectFixture,
+  ...githubFeedFixtures,
 } satisfies Record<(typeof requestScopedTables)[number], RequestScopedFixture>;

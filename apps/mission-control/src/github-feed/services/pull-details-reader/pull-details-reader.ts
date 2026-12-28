@@ -112,7 +112,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
         ...held,
         id: props.id,
         connectionKind,
-        ticketLinks: await this.ticketLinksFor(target, held),
+        ticketLinks: await this.ticketLinksFor(props.workspaceId, target, held),
       };
     }
 
@@ -138,15 +138,21 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       ...details,
       id: props.id,
       connectionKind,
-      ticketLinks: await this.ticketLinksFor(target, details),
+      ticketLinks: await this.ticketLinksFor(
+        props.workspaceId,
+        target,
+        details,
+      ),
     };
   }
 
   private async ticketLinksFor(
+    workspaceId: string,
     target: PullRequestTarget,
     details: PullRequestDetails,
   ): Promise<TicketLinks> {
     const rules = await this.ticketLinkRules.listFor({
+      workspaceId,
       connectionId: target.connectionId,
     });
     return {

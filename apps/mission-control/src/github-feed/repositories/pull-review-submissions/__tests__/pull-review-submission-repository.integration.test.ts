@@ -17,6 +17,8 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import {
+  asAda,
+  asGrace,
   finishedAt,
   firstKey,
   PullReviewSubmissionRequests,
@@ -29,6 +31,8 @@ import { githubPullReviewSubmissionTable } from '#src/github-feed/repositories/p
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
+const adasFirstKey = { userId: adaId, idempotencyKey: firstKey };
+const adasSecondKey = { userId: adaId, idempotencyKey: secondKey };
 let store: GithubRecordsDatabase | undefined;
 
 beforeAll(async () => {
@@ -110,7 +114,7 @@ describe.skipIf(databaseUrl === null)(
         PullReviewSubmissionRequests.begin(),
       );
       await submissions.finish({
-        userId: adaId,
+        ...asAda,
         id: first.row.id,
         finishedAt,
         outcome: submittedOutcome,
@@ -144,12 +148,7 @@ describe.skipIf(databaseUrl === null)(
       expect(results.filter(({ replayed }) => !replayed)).toHaveLength(1);
       expect(results.filter(({ replayed }) => replayed)).toHaveLength(1);
       expect(results[0].row.id).toBe(results[1].row.id);
-      expect(
-        await submissions.findByKey({
-          userId: adaId,
-          idempotencyKey: firstKey,
-        }),
-      ).toEqual(results[0].row);
+      expect(await submissions.findByKey(adasFirstKey)).toEqual(results[0].row);
     });
 
     it('lets two people use the same key and one person use two keys', async () => {
@@ -180,14 +179,19 @@ describe.skipIf(databaseUrl === null)(
         await PullReviewSubmissionRepositoryHarness.withBegun(store);
 
       const changed = await submissions.finish({
-        userId: adaId,
+        ...asAda,
         id: row.id,
         finishedAt,
         outcome: submittedOutcome,
       });
 
       expect(changed).toBe(true);
-      expect(await submissions.find({ userId: adaId, id: row.id })).toEqual({
+      expect(
+        await submissions.find({
+          ...asAda,
+          id: row.id,
+        }),
+      ).toEqual({
         ...row,
         status: 'submitted',
         githubReviewId: '99',
@@ -201,14 +205,19 @@ describe.skipIf(databaseUrl === null)(
         await PullReviewSubmissionRepositoryHarness.withBegun(store);
 
       const changed = await submissions.finish({
-        userId: adaId,
+        ...asAda,
         id: row.id,
         finishedAt,
         outcome: { status: 'failed', errorCode: 'github_forbidden' },
       });
 
       expect(changed).toBe(true);
-      expect(await submissions.find({ userId: adaId, id: row.id })).toEqual({
+      expect(
+        await submissions.find({
+          ...asAda,
+          id: row.id,
+        }),
+      ).toEqual({
         ...row,
         status: 'failed',
         errorCode: 'github_forbidden',
@@ -225,14 +234,14 @@ describe.skipIf(databaseUrl === null)(
       const { submissions, row } =
         await PullReviewSubmissionRepositoryHarness.withBegun(store);
       await submissions.finish({
-        userId: adaId,
+        ...asAda,
         id: row.id,
         finishedAt,
         outcome: { status: 'failed', errorCode: 'github_forbidden' },
       });
 
       const again = await submissions.finish({
-        userId: adaId,
+        ...asAda,
         id: row.id,
         finishedAt: new Date('2026-12-03T13:00:00.000Z'),
         outcome: submittedOutcome,
@@ -240,7 +249,10 @@ describe.skipIf(databaseUrl === null)(
 
       expect(again).toBe(false);
       expect(
-        await submissions.find({ userId: adaId, id: row.id }),
+        await submissions.find({
+          ...asAda,
+          id: row.id,
+        }),
       ).toMatchObject({ status: 'failed', githubReviewId: null, finishedAt });
     });
 
@@ -249,16 +261,19 @@ describe.skipIf(databaseUrl === null)(
         await PullReviewSubmissionRepositoryHarness.withBegun(store);
 
       const changed = await submissions.finish({
-        userId: graceId,
+        ...asGrace,
         id: row.id,
         finishedAt,
         outcome: { status: 'failed', errorCode: 'github_forbidden' },
       });
 
       expect(changed).toBe(false);
-      expect(await submissions.find({ userId: adaId, id: row.id })).toEqual(
-        row,
-      );
+      expect(
+        await submissions.find({
+          ...asAda,
+          id: row.id,
+        }),
+      ).toEqual(row);
     });
   },
 );
@@ -270,21 +285,14 @@ describe.skipIf(databaseUrl === null)(
       const { submissions, row } =
         await PullReviewSubmissionRepositoryHarness.withBegun(store);
 
-      expect(await submissions.find({ userId: adaId, id: row.id })).toEqual(
-        row,
-      );
       expect(
-        await submissions.findByKey({
-          userId: adaId,
-          idempotencyKey: firstKey,
+        await submissions.find({
+          ...asAda,
+          id: row.id,
         }),
       ).toEqual(row);
-      expect(
-        await submissions.findByKey({
-          userId: adaId,
-          idempotencyKey: secondKey,
-        }),
-      ).toBeNull();
+      expect(await submissions.findByKey(adasFirstKey)).toEqual(row);
+      expect(await submissions.findByKey(adasSecondKey)).toBeNull();
     });
 
     it('never answers another person’s review', async () => {
@@ -292,7 +300,10 @@ describe.skipIf(databaseUrl === null)(
         await PullReviewSubmissionRepositoryHarness.withBegun(store);
 
       expect(
-        await submissions.find({ userId: graceId, id: row.id }),
+        await submissions.find({
+          ...asGrace,
+          id: row.id,
+        }),
       ).toBeNull();
       expect(
         await submissions.findByKey({
@@ -306,7 +317,10 @@ describe.skipIf(databaseUrl === null)(
       const submissions = PullReviewSubmissionRepositoryHarness.over(store);
 
       expect(
-        await submissions.find({ userId: adaId, id: 'not-a-uuid' }),
+        await submissions.find({
+          ...asAda,
+          id: 'not-a-uuid',
+        }),
       ).toBeNull();
       expect(
         await submissions.findByKey({

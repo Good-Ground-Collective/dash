@@ -4,6 +4,7 @@ import type {
   GithubRecords,
   GithubReleaseRead,
 } from '#src/github-feed/contracts/github-records.ts';
+import { GithubRecordWrites } from '#src/github-feed/repositories/github-records/github-record-writes.ts';
 import { GithubReleaseCoverage } from '#src/github-feed/repositories/github-records/github-release-coverage.ts';
 import { recentActivityRetentionMs } from '#src/github-feed/definitions/feed-retention/feed-retention.ts';
 import {
@@ -55,6 +56,7 @@ export interface GithubRecordWriter {
    * read never brings back rows a newer one pruned.
    */
   replace(props: {
+    workspaceId: string;
     connectionId: string;
     viewerLogin: string;
     records: GithubRecords;
@@ -70,6 +72,7 @@ export interface GithubRecordWriter {
    * pause ends. A read that `replace` applies ends any pause.
    */
   recordFailure(props: {
+    workspaceId: string;
     connectionId: string;
     error: string;
     attemptedAt: Date;
@@ -85,6 +88,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
   }
 
   async replace(props: {
+    workspaceId: string;
     connectionId: string;
     viewerLogin: string;
     records: GithubRecords;
@@ -94,7 +98,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
     syncedAt: Date;
   }): Promise<{ applied: boolean }> {
     const { connectionId, syncedAt } = props;
-    return this.database.orm.transaction(async (transaction) => {
+    return this.database.inWorkspace(props.workspaceId, async (transaction) => {
       await transaction
         .insert(githubSyncTable)
         .values({ connectionId, lastAttemptedAt: syncedAt })
@@ -130,34 +134,37 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
   }
 
   async recordFailure(props: {
+    workspaceId: string;
     connectionId: string;
     error: string;
     attemptedAt: Date;
     rateLimitedUntil?: Date;
   }): Promise<void> {
     const rateLimitedUntil = props.rateLimitedUntil ?? null;
-    await this.database.orm
-      .insert(githubSyncTable)
-      .values({
-        connectionId: props.connectionId,
-        lastAttemptedAt: props.attemptedAt,
-        lastError: props.error,
-        rateLimitedUntil,
-      })
-      .onConflictDoUpdate({
-        target: githubSyncTable.connectionId,
-        set: {
-          lastAttemptedAt: sql.raw(
-            'greatest("github_sync"."last_attempted_at", excluded."last_attempted_at")',
-          ),
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .insert(githubSyncTable)
+        .values({
+          connectionId: props.connectionId,
+          lastAttemptedAt: props.attemptedAt,
           lastError: props.error,
           rateLimitedUntil,
-        },
-        setWhere: sql`${isNull(githubSyncTable.lastSyncedAt)} or ${lte(
-          githubSyncTable.lastSyncedAt,
-          props.attemptedAt,
-        )}`,
-      });
+        })
+        .onConflictDoUpdate({
+          target: githubSyncTable.connectionId,
+          set: {
+            lastAttemptedAt: sql.raw(
+              'greatest("github_sync"."last_attempted_at", excluded."last_attempted_at")',
+            ),
+            lastError: props.error,
+            rateLimitedUntil,
+          },
+          setWhere: sql`${isNull(githubSyncTable.lastSyncedAt)} or ${lte(
+            githubSyncTable.lastSyncedAt,
+            props.attemptedAt,
+          )}`,
+        }),
+    );
   }
 
   private static async pruneRecent(props: {
@@ -269,67 +276,9 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
     syncedAt: Date;
   }): Promise<void> {
     const { transaction } = props;
-    for (const { table, rows } of DrizzleGithubRecordWriter.writes(props)) {
+    for (const { table, rows } of GithubRecordWrites.of(props)) {
       await ReplacedRows.upsert({ transaction, table, rows });
     }
     await DrizzleGithubRecordWriter.upsertChecks(props);
-  }
-
-  private static writes(props: {
-    connectionId: string;
-    records: GithubRecords;
-    syncedAt: Date;
-  }) {
-    const { records } = props;
-    const stamp = {
-      connectionId: props.connectionId,
-      syncedAt: props.syncedAt,
-    };
-    const dated = <T extends { updatedAt: string }>(record: T) => ({
-      ...record,
-      ...stamp,
-      updatedAt: new Date(record.updatedAt),
-    });
-    const pullRequest = (record: GithubRecords['pullRequests'][number]) => ({
-      ...dated(record),
-      mergedAt: record.mergedAt === null ? null : new Date(record.mergedAt),
-      createdAt: new Date(record.createdAt),
-    });
-    const release = (record: GithubRecords['releases'][number]) => ({
-      ...record,
-      ...stamp,
-      createdAt: record.createdAt === null ? null : new Date(record.createdAt),
-      publishedAt: new Date(record.publishedAt),
-    });
-    const review = (record: GithubRecords['reviewBotReviews'][number]) => ({
-      ...record,
-      ...stamp,
-      submittedAt: new Date(record.submittedAt),
-    });
-    const stamped = <T extends object>(record: T) => ({ ...record, ...stamp });
-
-    return [
-      { table: githubRepoTable, rows: records.repositories.map(stamped) },
-      {
-        table: githubPullRequestTable,
-        rows: records.pullRequests.map(pullRequest),
-      },
-      { table: githubReleaseTable, rows: records.releases.map(release) },
-      {
-        table: githubReviewRequestTable,
-        rows: records.reviewRequests.map(stamped),
-      },
-      {
-        table: githubCheckRollupTable,
-        rows: records.checkRollups.map(stamped),
-      },
-      {
-        table: githubReviewBotReviewTable,
-        rows: records.reviewBotReviews.map(review),
-      },
-      { table: githubWorkflowRunTable, rows: records.workflowRuns.map(dated) },
-      { table: githubIssueTable, rows: records.issues.map(dated) },
-      { table: githubAssignmentTable, rows: records.assignments.map(stamped) },
-    ] as const;
   }
 }

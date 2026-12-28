@@ -1,7 +1,6 @@
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
   beginPullReviewSubmissionPropsSchema,
   finishPullReviewSubmissionPropsSchema,
@@ -15,7 +14,10 @@ import {
 } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
 import { PullReviewSubmissionRaceError } from '#src/github-feed/repositories/pull-review-submissions/pull-review-submission-errors.ts';
 import { githubPullReviewSubmissionTable } from '#src/github-feed/repositories/pull-review-submissions/pull-review-submissions-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 const repositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -33,7 +35,10 @@ export interface PullReviewSubmissionRepository {
   find(
     props: FindPullReviewSubmissionProps,
   ): Promise<PullReviewSubmissionRow | null>;
-  /** The person's review made under that key, or null when they have none. A key that is not a uuid was never used, so it answers null. */
+  /**
+   * The person's review made under that key in any workspace, or null when they have none. A key
+   * that is not a uuid was never used, so it answers null.
+   */
   findByKey(
     props: FindPullReviewSubmissionByKeyProps,
   ): Promise<PullReviewSubmissionRow | null>;
@@ -53,12 +58,12 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
   ): Promise<{ row: PullReviewSubmissionRow; replayed: boolean }> {
     const begun = beginPullReviewSubmissionPropsSchema.parse(props);
 
-    return this.database.orm.transaction(async (transaction) => {
-      const [created] = await transaction
+    return this.database.inWorkspace(begun.workspaceId, async (tx) => {
+      const [created] = await tx
         .insert(githubPullReviewSubmissionTable)
         .values({
           userId: begun.userId,
-          workspaceId: sql<string>`(select ${connectionTable.workspaceId} from ${connectionTable} where ${connectionTable.id} = ${begun.connectionId})`,
+          workspaceId: begun.workspaceId,
           idempotencyKey: begun.idempotencyKey,
           pullRequestNodeId: begun.pullRequestId,
           connectionId: begun.connectionId,
@@ -85,7 +90,7 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
         };
       }
 
-      const [existing] = await transaction
+      const [existing] = await tx
         .select()
         .from(githubPullReviewSubmissionTable)
         .where(
@@ -119,17 +124,21 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
           }
         : { status: outcome.status, errorCode: outcome.errorCode };
 
-    const changed = await this.database.orm
-      .update(githubPullReviewSubmissionTable)
-      .set({ ...outcomeColumns, finishedAt: finished.finishedAt })
-      .where(
-        and(
-          eq(githubPullReviewSubmissionTable.id, finished.id),
-          eq(githubPullReviewSubmissionTable.userId, finished.userId),
-          eq(githubPullReviewSubmissionTable.status, 'pending'),
-        ),
-      )
-      .returning({ id: githubPullReviewSubmissionTable.id });
+    const changed = await this.database.inWorkspace(
+      finished.workspaceId,
+      (tx) =>
+        tx
+          .update(githubPullReviewSubmissionTable)
+          .set({ ...outcomeColumns, finishedAt: finished.finishedAt })
+          .where(
+            and(
+              eq(githubPullReviewSubmissionTable.id, finished.id),
+              eq(githubPullReviewSubmissionTable.userId, finished.userId),
+              eq(githubPullReviewSubmissionTable.status, 'pending'),
+            ),
+          )
+          .returning({ id: githubPullReviewSubmissionTable.id }),
+    );
     return changed.length > 0;
   }
 
@@ -140,10 +149,13 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
     if (!parsed.success) {
       return null;
     }
-    return this.findWhere(
-      and(
-        eq(githubPullReviewSubmissionTable.userId, parsed.data.userId),
-        eq(githubPullReviewSubmissionTable.id, parsed.data.id),
+    return this.database.inWorkspace(parsed.data.workspaceId, (tx) =>
+      this.findWhere(
+        tx,
+        and(
+          eq(githubPullReviewSubmissionTable.userId, parsed.data.userId),
+          eq(githubPullReviewSubmissionTable.id, parsed.data.id),
+        ),
       ),
     );
   }
@@ -156,6 +168,7 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
       return null;
     }
     return this.findWhere(
+      this.database.system,
       and(
         eq(githubPullReviewSubmissionTable.userId, parsed.data.userId),
         eq(
@@ -167,9 +180,10 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
   }
 
   private async findWhere(
+    executor: DatabaseExecutor,
     condition: SQL | undefined,
   ): Promise<PullReviewSubmissionRow | null> {
-    const [found] = await this.database.orm
+    const [found] = await executor
       .select()
       .from(githubPullReviewSubmissionTable)
       .where(condition);

@@ -46,7 +46,7 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
   }
 
   async rulesFor(props: { userId: string }): Promise<WatchRule[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         id: githubWatchRuleTable.id,
         repository: githubWatchRuleTable.repository,
@@ -62,7 +62,7 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
   }
 
   async overridesFor(props: { userId: string }): Promise<WatchOverride[]> {
-    return this.database.orm
+    return this.database.system
       .select({
         repository: githubWatchOverrideTable.repository,
         checkName: githubWatchOverrideTable.checkName,
@@ -81,11 +81,11 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
     repository: string;
     pattern: string;
   }): Promise<WatchRule> {
-    await this.database.orm
+    await this.database.system
       .insert(githubWatchRuleTable)
       .values(props)
       .onConflictDoNothing();
-    const [rule] = await this.database.orm
+    const [rule] = await this.database.system
       .select({
         id: githubWatchRuleTable.id,
         repository: githubWatchRuleTable.repository,
@@ -108,7 +108,7 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
   }
 
   async removeRule(props: { userId: string; id: string }): Promise<boolean> {
-    const removed = await this.database.orm
+    const removed = await this.database.system
       .delete(githubWatchRuleTable)
       .where(
         and(
@@ -123,7 +123,7 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
   async setOverride(
     props: WatchOverrideKey & { userId: string; mode: WatchMode },
   ): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .insert(githubWatchOverrideTable)
       .values(props)
       .onConflictDoUpdate({
@@ -139,7 +139,7 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
   async clearOverride(
     props: WatchOverrideKey & { userId: string },
   ): Promise<void> {
-    await this.database.orm
+    await this.database.system
       .delete(githubWatchOverrideTable)
       .where(
         and(

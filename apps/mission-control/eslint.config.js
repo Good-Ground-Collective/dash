@@ -50,6 +50,17 @@ const systemDatabaseSyntax = [
  * - `artifact-renders.ts`: one renderer claims and ends the renders of every workspace.
  * - `artifact-origin-versions.ts`: the artifact origin serves a version by its unguessable id,
  *   whichever workspace published it.
+ * - `github-record-reader.ts`: the sweeps choose which connections to read across every
+ *   workspace.
+ * - `sync-request-repository.ts`: GitHub reports a change before any workspace is known, and the
+ *   sweeps and follow-up reads look for it by connection.
+ * - `major-break-decision-repository.ts`: retention prunes a person's decisions in every
+ *   workspace.
+ * - `pull-review-submission-repository.ts`: a person uses an idempotency key once across all
+ *   their workspaces.
+ * - `review-snooze-repository.ts`: a snooze belongs to a person, not to any one workspace.
+ * - `watched-checks-repository.ts`: what a person watches belongs to them, not to any one
+ *   workspace.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -73,6 +84,12 @@ export const systemDatabaseCallers = [
   'src/artifacts/repositories/artifacts/artifact-settling.ts',
   'src/artifacts/repositories/artifact-renders/artifact-renders.ts',
   'src/artifacts/repositories/artifact-origin-versions/artifact-origin-versions.ts',
+  'src/github-feed/repositories/github-records/github-record-reader.ts',
+  'src/github-feed/repositories/sync-requests/sync-request-repository.ts',
+  'src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts',
+  'src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts',
+  'src/github-feed/repositories/review-snoozes/review-snooze-repository.ts',
+  'src/github-feed/repositories/watched-checks/watched-checks-repository.ts',
 ];
 
 /**

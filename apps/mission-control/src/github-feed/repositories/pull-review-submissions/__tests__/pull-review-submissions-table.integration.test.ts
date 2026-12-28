@@ -12,12 +12,13 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
-  adaId,
   graceId,
   guestId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import {
+  asAda,
+  asGrace,
   finishedAt,
   PullReviewSubmissionRequests,
 } from '#src/github-feed/repositories/pull-review-submissions/__tests__/support/pull-review-submission-requests.ts';
@@ -80,7 +81,10 @@ describe.skipIf(databaseUrl === null)(
         .where(eq(userTable.id, graceId));
 
       expect(
-        await submissions.find({ userId: graceId, id: row.id }),
+        await submissions.find({
+          ...asGrace,
+          id: row.id,
+        }),
       ).toBeNull();
     });
 
@@ -97,7 +101,12 @@ describe.skipIf(databaseUrl === null)(
         .database.orm.delete(connectionTable)
         .where(eq(connectionTable.id, guestId));
 
-      expect(await submissions.find({ userId: adaId, id: row.id })).toEqual({
+      expect(
+        await submissions.find({
+          ...asAda,
+          id: row.id,
+        }),
+      ).toEqual({
         ...row,
         connectionId: null,
       });

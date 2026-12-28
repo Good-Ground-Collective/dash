@@ -33,6 +33,7 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
   it('passes over the guest connection of someone not in the workspace, when asked to', async () => {
     const { database, writer } = GithubRecordsDatabase.required(store);
     await writer.replace({
+      workspaceId: foundingWorkspaceId,
       connectionId: guestId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({

@@ -7,7 +7,10 @@ import {
   githubPullRequestTable,
   githubRepoTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 export interface CheckJobRepository {
   /** Where Actions job `jobId` runs, when a stored check run of an unsuspended owned connection of the workspace is that job. `null` for any other job. */
@@ -28,7 +31,16 @@ export class DrizzleCheckJobRepository implements CheckJobRepository {
     workspaceId: string;
     jobId: number;
   }): Promise<CheckJobTarget | null> {
-    const [found] = await this.database.orm
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.findJob(tx, props),
+    );
+  }
+
+  private async findJob(
+    executor: DatabaseExecutor,
+    props: { workspaceId: string; jobId: number },
+  ): Promise<CheckJobTarget | null> {
+    const [found] = await executor
       .select({
         connectionId: connectionTable.id,
         installationId: connectionTable.installationId,
@@ -55,6 +67,7 @@ export class DrizzleCheckJobRepository implements CheckJobRepository {
     }
 
     const repository = await this.repositoryOfCheck({
+      executor,
       connectionId: found.connectionId,
       subjectNodeId: found.subjectNodeId,
       subjectKind: found.subjectKind,
@@ -69,14 +82,14 @@ export class DrizzleCheckJobRepository implements CheckJobRepository {
   }
 
   private async repositoryOfCheck(props: {
+    executor: DatabaseExecutor;
     connectionId: string;
     subjectNodeId: string;
     subjectKind: 'default_branch' | 'pull_request';
   }): Promise<string | null> {
-    const orm = this.database.orm;
     const [pullRequest] =
       props.subjectKind === 'pull_request'
-        ? await orm
+        ? await props.executor
             .select({
               repositoryNodeId: githubPullRequestTable.repositoryNodeId,
             })
@@ -93,7 +106,7 @@ export class DrizzleCheckJobRepository implements CheckJobRepository {
       return null;
     }
 
-    const [repository] = await orm
+    const [repository] = await props.executor
       .select({ fullName: githubRepoTable.fullName })
       .from(githubRepoTable)
       .where(

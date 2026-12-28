@@ -18,6 +18,7 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
   readonly workspaces = new Map<string, string>();
 
   async record(props: {
+    workspaceId: string;
     userId: string;
     connectionId: string;
     decisions: readonly MajorBreakDecision[];
@@ -45,7 +46,12 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
         decidedAt: props.decidedAt,
       });
     }
+  }
 
+  async pruneExpired(props: {
+    userId: string;
+    decidedAt: Date;
+  }): Promise<void> {
     const cutoff =
       props.decidedAt.getTime() - majorBreakDecisionRetentionMilliseconds;
     for (const [key, decision] of this.kept) {
