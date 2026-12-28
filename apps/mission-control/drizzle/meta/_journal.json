@@ -1030,6 +1030,13 @@
       "when": 1798429894057,
       "tag": "0151_same_workspace_foreign_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1798498730903,
+      "tag": "0152_workspace_settings",
+      "breakpoints": true
     }
   ]
 }

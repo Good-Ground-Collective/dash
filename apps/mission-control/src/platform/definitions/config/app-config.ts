@@ -27,6 +27,10 @@ import {
   briefingVariableSchemas,
 } from '#src/platform/definitions/config/briefing-environment.ts';
 import {
+  BudgetDefaultsEnvironment,
+  type MonthlyBudgetDefaults,
+} from '#src/platform/definitions/config/budget-defaults-environment.ts';
+import {
   MentionEnvironment,
   type MentionSettings,
   mentionVariableSchemas,
@@ -203,6 +207,7 @@ export const appConfigSchema = z
     webPush: WebPushEnvironment.settings(env),
     apns: ApnsEnvironment.settings(env),
     artifactStorage: ArtifactStorageEnvironment.settings(env),
+    budgetDefaults: BudgetDefaultsEnvironment.settings(env),
     briefing: BriefingEnvironment.settings({
       env,
       apiKey: env.OPENAI_API_KEY,
@@ -237,6 +242,8 @@ export class AppConfig {
   readonly authSecret: string;
   /** The release tag and commit `bin/image` bakes in. Unset, the version is `dev` and the commit null. */
   readonly build: { version: string; commit: string | null };
+  /** The monthly budgets the env variables set, which a workspace can override. */
+  readonly budgetDefaults: MonthlyBudgetDefaults;
   /** The AI briefing's OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and the briefing is off. */
   readonly briefing: BriefingSettings | null;
   /** Keys the encrypted Claude tokens engineers add, or null outside production when unset and the Claude tokens are off. */
@@ -294,6 +301,7 @@ export class AppConfig {
     this.reviewBotLogin = config.reviewBotLogin;
     this.build = config.build;
     this.githubApp = config.githubApp;
+    this.budgetDefaults = config.budgetDefaults;
     this.briefing = config.briefing;
     this.webPush = config.webPush;
     this.apns = config.apns;

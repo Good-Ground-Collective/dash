@@ -80,6 +80,7 @@ export const tableScopes = {
   agent_summary_spend: system,
 
   workspace_invite: { kind: 'workspace' },
+  workspace_setting: { kind: 'workspace' },
 
   service_profile: { kind: 'workspace' },
 
