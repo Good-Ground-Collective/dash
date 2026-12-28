@@ -7,6 +7,7 @@ import type {
   ChatMessageTake,
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
+import type { TaskPlace } from '#src/tasks/contracts/task-operations.ts';
 import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
@@ -28,6 +29,7 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
   }
 
   async recordMessage(props: {
+    workspaceId: string;
     taskId: string;
     authorUserId: string;
     text: string;
@@ -59,13 +61,14 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
     };
   }
 
-  async pending(taskId: string): Promise<ChatMessage[]> {
-    return this.unacknowledged(taskId).map((message) =>
+  async pending(task: TaskPlace): Promise<ChatMessage[]> {
+    return this.unacknowledged(task.taskId).map((message) =>
       structuredClone(message),
     );
   }
 
   async serve(props: {
+    workspaceId: string;
     taskId: string;
     take: ChatMessageTake;
     now: Date;
@@ -79,6 +82,7 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
   }
 
   async acknowledge(props: {
+    workspaceId: string;
     taskId: string;
     ids: readonly string[];
     now: Date;
@@ -98,6 +102,7 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
   }
 
   async editWaiting(props: {
+    workspaceId: string;
     taskId: string;
     authorUserId: string;
     seq: number;

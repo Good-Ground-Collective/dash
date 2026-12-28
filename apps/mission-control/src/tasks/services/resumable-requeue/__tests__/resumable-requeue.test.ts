@@ -20,6 +20,7 @@ afterEach(() => {
 class HeldMissions {
   static async released(props: { taskId: string; claimId: string }) {
     await services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       ...props,
       state: 'resumable',
@@ -51,6 +52,7 @@ class HeldMissions {
     };
     await HeldMissions.controls().pause(request);
     await services.world.missionRunControls.take({
+      workspaceId: foundingWorkspaceId,
       taskId: task.id,
       claimId,
       now: services.clock.now(),

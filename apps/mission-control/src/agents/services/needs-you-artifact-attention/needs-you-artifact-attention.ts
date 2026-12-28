@@ -29,7 +29,7 @@ const publishingNeedsYouArtifactAttentionPropsSchema = z.object({
 /** Raises the artifacts agents make for their owner without asking anything about them as quiet cards in Needs you, and closes a card once a question shows its artifact. */
 export interface NeedsYouArtifactAttention extends ArtifactVerdicts {
   /** Closes the open cards of the artifacts, and tells the people they were for. Artifacts with no open card change nothing. */
-  close(props: { artifactIds: string[] }): Promise<void>;
+  close(props: { artifactIds: string[]; workspaceId: string }): Promise<void>;
 }
 
 /**
@@ -72,25 +72,30 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
     if (principal === null) {
       return;
     }
+    const { workspaceId } = principal;
     if (await this.isAsked(artifact.id)) {
-      await this.close({ artifactIds: [artifact.id] });
+      await this.close({ artifactIds: [artifact.id], workspaceId });
       return;
     }
 
     const raised = await this.cards.raise({
       artifactId: artifact.id,
       userId: principal.ownerUserId,
+      workspaceId,
     });
     if (raised !== null) {
       this.publish({ type: 'needs-you.opened', ...raised });
     }
 
     if (await this.isAsked(artifact.id)) {
-      await this.close({ artifactIds: [artifact.id] });
+      await this.close({ artifactIds: [artifact.id], workspaceId });
     }
   }
 
-  async close(props: { artifactIds: string[] }): Promise<void> {
+  async close(props: {
+    artifactIds: string[];
+    workspaceId: string;
+  }): Promise<void> {
     const closings = await this.cards.closeForArtifacts(props);
     for (const closing of closings) {
       this.publish({ type: 'needs-you.resolved', ...closing });

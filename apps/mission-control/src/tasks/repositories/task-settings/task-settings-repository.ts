@@ -37,15 +37,17 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
     ownerUserId: string;
     workspaceId: string;
   }): Promise<TaskSettings | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(taskSettingsTable)
-      .where(
-        and(
-          eq(taskSettingsTable.ownerUserId, props.ownerUserId),
-          eq(taskSettingsTable.workspaceId, props.workspaceId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskSettingsTable)
+        .where(
+          and(
+            eq(taskSettingsTable.ownerUserId, props.ownerUserId),
+            eq(taskSettingsTable.workspaceId, props.workspaceId),
+          ),
         ),
-      );
+    );
     return row ?? null;
   }
 
@@ -55,25 +57,30 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
     defaultBenchId: string | null;
   }): Promise<TaskSettings> {
     const { ownerUserId, workspaceId, defaultBenchId } = props;
-    if (
-      defaultBenchId !== null &&
-      !(await BenchOwnership.owns({
-        database: this.database,
-        workspaceId,
-        benchId: defaultBenchId,
-      }))
-    ) {
-      throw new TaskOwnershipError({ subject: 'bench' });
-    }
+    const [row] = await this.database.inWorkspace(workspaceId, async (tx) => {
+      if (
+        defaultBenchId !== null &&
+        !(await BenchOwnership.owns({
+          executor: tx,
+          workspaceId,
+          benchId: defaultBenchId,
+        }))
+      ) {
+        throw new TaskOwnershipError({ subject: 'bench' });
+      }
 
-    const [row] = await this.database.orm
-      .insert(taskSettingsTable)
-      .values({ ownerUserId, workspaceId, defaultBenchId })
-      .onConflictDoUpdate({
-        target: [taskSettingsTable.ownerUserId, taskSettingsTable.workspaceId],
-        set: { defaultBenchId, updatedAt: sql`now()` },
-      })
-      .returning();
+      return tx
+        .insert(taskSettingsTable)
+        .values({ ownerUserId, workspaceId, defaultBenchId })
+        .onConflictDoUpdate({
+          target: [
+            taskSettingsTable.ownerUserId,
+            taskSettingsTable.workspaceId,
+          ],
+          set: { defaultBenchId, updatedAt: sql`now()` },
+        })
+        .returning();
+    });
     if (row === undefined) {
       throw new TaskStoreWriteError({ record: 'task settings' });
     }

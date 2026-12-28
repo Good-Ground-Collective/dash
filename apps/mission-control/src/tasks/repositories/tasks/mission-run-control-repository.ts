@@ -12,7 +12,10 @@ import {
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { MissionRunControl } from '#src/tasks/contracts/task-mission.ts';
 import {
@@ -84,6 +87,7 @@ export interface MissionRunControlRepository {
    * `resume` clears that.
    */
   take(props: {
+    workspaceId: string;
     taskId: string;
     claimId: string;
     now: Date;
@@ -104,16 +108,18 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
     workspaceId: string;
     objectiveId: string;
   }): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.workspaceId, props.workspaceId),
-          eq(taskTable.missionObjectiveId, props.objectiveId),
-          inArray(taskTable.state, openTaskStates),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.workspaceId, props.workspaceId),
+            eq(taskTable.missionObjectiveId, props.objectiveId),
+            inArray(taskTable.state, openTaskStates),
+          ),
         ),
-      );
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
@@ -121,7 +127,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
     ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(taskTable)
       .where(
@@ -137,7 +143,7 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
   }
 
   async allOpen(): Promise<Task[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(taskTable)
       .where(
@@ -153,15 +159,18 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
   pause(props: MissionControlProps): Promise<Task | null> {
     const held = DrizzleMissionRunControlRepository.isHeld();
     const now = DrizzleMissionRunControlRepository.at(props.now);
-    return this.write(
-      {
-        pausedAt: sql`case when ${held} then ${taskTable.pausedAt} else coalesce(${taskTable.pausedAt}, ${now}) end`,
-        pauseRequestedAt: sql`case when not ${held} then null when ${taskTable.pausedAt} is null then coalesce(${taskTable.pauseRequestedAt}, ${now}) else ${taskTable.pauseRequestedAt} end`,
-        resumeRequestedAt: null,
-      },
-      and(
-        DrizzleMissionRunControlRepository.inWorkspace(props),
-        isNull(taskTable.stopRequestedAt),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.write(
+        tx,
+        {
+          pausedAt: sql`case when ${held} then ${taskTable.pausedAt} else coalesce(${taskTable.pausedAt}, ${now}) end`,
+          pauseRequestedAt: sql`case when not ${held} then null when ${taskTable.pausedAt} is null then coalesce(${taskTable.pauseRequestedAt}, ${now}) else ${taskTable.pauseRequestedAt} end`,
+          resumeRequestedAt: null,
+        },
+        and(
+          DrizzleMissionRunControlRepository.inWorkspace(props),
+          isNull(taskTable.stopRequestedAt),
+        ),
       ),
     );
   }
@@ -169,33 +178,40 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
   resume(props: MissionControlProps): Promise<Task | null> {
     const held = DrizzleMissionRunControlRepository.isHeld();
     const now = DrizzleMissionRunControlRepository.at(props.now);
-    return this.write(
-      {
-        pausedAt: sql`case when ${held} then ${taskTable.pausedAt} end`,
-        pauseRequestedAt: null,
-        resumeRequestedAt: sql`case when ${held} and ${taskTable.pausedAt} is not null then coalesce(${taskTable.resumeRequestedAt}, ${now}) end`,
-      },
-      and(
-        DrizzleMissionRunControlRepository.inWorkspace(props),
-        isNull(taskTable.stopRequestedAt),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.write(
+        tx,
+        {
+          pausedAt: sql`case when ${held} then ${taskTable.pausedAt} end`,
+          pauseRequestedAt: null,
+          resumeRequestedAt: sql`case when ${held} and ${taskTable.pausedAt} is not null then coalesce(${taskTable.resumeRequestedAt}, ${now}) end`,
+        },
+        and(
+          DrizzleMissionRunControlRepository.inWorkspace(props),
+          isNull(taskTable.stopRequestedAt),
+        ),
       ),
     );
   }
 
   requestStop(props: MissionControlProps): Promise<Task | null> {
     const now = DrizzleMissionRunControlRepository.at(props.now);
-    return this.write(
-      {
-        stopRequestedAt: sql`coalesce(${taskTable.stopRequestedAt}, ${now})`,
-        pauseRequestedAt: null,
-        resumeRequestedAt: null,
-        ...RevocationWrites.asked(props),
-      },
-      DrizzleMissionRunControlRepository.inWorkspace(props),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      this.write(
+        tx,
+        {
+          stopRequestedAt: sql`coalesce(${taskTable.stopRequestedAt}, ${now})`,
+          pauseRequestedAt: null,
+          resumeRequestedAt: null,
+          ...RevocationWrites.asked(props),
+        },
+        DrizzleMissionRunControlRepository.inWorkspace(props),
+      ),
     );
   }
 
   async take(props: {
+    workspaceId: string;
     taskId: string;
     claimId: string;
     now: Date;
@@ -206,41 +222,47 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
     );
     const running = and(claimed, isNull(taskTable.stopRequestedAt));
 
-    const stop = await this.write(
-      { stopServedAt: props.now },
-      and(
-        claimed,
-        isNotNull(taskTable.stopRequestedAt),
-        isNull(taskTable.stopServedAt),
-      ),
-    );
-    if (stop !== null) {
-      return { control: 'stop', task: stop };
-    }
+    return this.database.inWorkspace(props.workspaceId, async (tx) => {
+      const stop = await this.write(
+        tx,
+        { stopServedAt: props.now },
+        and(
+          claimed,
+          isNotNull(taskTable.stopRequestedAt),
+          isNull(taskTable.stopServedAt),
+        ),
+      );
+      if (stop !== null) {
+        return { control: 'stop', task: stop };
+      }
 
-    const paused = await this.write(
-      {
-        pausedAt: sql`coalesce(${taskTable.pausedAt}, ${DrizzleMissionRunControlRepository.at(props.now)})`,
-        pauseRequestedAt: null,
-      },
-      and(running, isNotNull(taskTable.pauseRequestedAt)),
-    );
-    if (paused !== null) {
-      return { control: 'pause', task: paused };
-    }
+      const paused = await this.write(
+        tx,
+        {
+          pausedAt: sql`coalesce(${taskTable.pausedAt}, ${DrizzleMissionRunControlRepository.at(props.now)})`,
+          pauseRequestedAt: null,
+        },
+        and(running, isNotNull(taskTable.pauseRequestedAt)),
+      );
+      if (paused !== null) {
+        return { control: 'pause', task: paused };
+      }
 
-    const resumed = await this.write(
-      { pausedAt: null, resumeRequestedAt: null },
-      and(running, isNotNull(taskTable.resumeRequestedAt)),
-    );
-    return resumed === null ? null : { control: 'resume', task: resumed };
+      const resumed = await this.write(
+        tx,
+        { pausedAt: null, resumeRequestedAt: null },
+        and(running, isNotNull(taskTable.resumeRequestedAt)),
+      );
+      return resumed === null ? null : { control: 'resume', task: resumed };
+    });
   }
 
   private async write(
+    executor: DatabaseExecutor,
     values: PgUpdateSetSource<typeof taskTable>,
     where: SQL | undefined,
   ): Promise<Task | null> {
-    const [row] = await this.database.orm
+    const [row] = await executor
       .update(taskTable)
       .set(values)
       .where(and(where, inArray(taskTable.state, openTaskStates)))

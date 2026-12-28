@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import {
   TaskFixtures,
   taskIds,
+  founding,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
@@ -40,27 +41,30 @@ export class ChatMessageCases {
       const second = await said('Two');
 
       expect(
-        (await world().chatMessages.pending(chat.id)).map(
-          (message) => message.id,
-        ),
+        (
+          await world().chatMessages.pending({ ...founding, taskId: chat.id })
+        ).map((message) => message.id),
       ).toEqual([first.id, second.id]);
       expect(
-        (await world().chatMessages.pending(chat.id)).map(
-          (message) => message.id,
-        ),
+        (
+          await world().chatMessages.pending({ ...founding, taskId: chat.id })
+        ).map((message) => message.id),
       ).toEqual([first.id, second.id]);
 
       const wrongTask = await world().chatMessages.acknowledge({
+        ...founding,
         taskId: other.id,
         ids: [first.id],
         now: TaskFixtures.after(3),
       });
       const acknowledged = await world().chatMessages.acknowledge({
+        ...founding,
         taskId: chat.id,
         ids: [first.id],
         now: TaskFixtures.after(3),
       });
       const again = await world().chatMessages.acknowledge({
+        ...founding,
         taskId: chat.id,
         ids: [first.id],
         now: TaskFixtures.after(4),
@@ -70,9 +74,9 @@ export class ChatMessageCases {
       expect(acknowledged).toMatchObject([{ id: first.id, seq: first.seq }]);
       expect(again).toEqual([]);
       expect(
-        (await world().chatMessages.pending(chat.id)).map(
-          (message) => message.id,
-        ),
+        (
+          await world().chatMessages.pending({ ...founding, taskId: chat.id })
+        ).map((message) => message.id),
       ).toEqual([second.id]);
     });
   }
@@ -81,6 +85,7 @@ export class ChatMessageCases {
     it('records an owner message as one transcript line and one pending message with the same seq', async () => {
       const chat = await ChatMessageCases.chat(world());
       await world().transcript.store({
+        ...founding,
         taskId: chat.id,
         claimId: randomUUID(),
         entries: [{ seq: 1, role: 'agent', text: 'Hi' }],
@@ -88,6 +93,7 @@ export class ChatMessageCases {
       });
 
       const recorded = await world().chatMessages.recordMessage({
+        ...founding,
         authorUserId: taskIds.ada,
         taskId: chat.id,
         text: 'Hello',
@@ -97,11 +103,15 @@ export class ChatMessageCases {
       });
 
       const lines = await world().transcript.page({
+        ...founding,
         taskId: chat.id,
         afterSeq: 0,
         limit: 10,
       });
-      const pending = await world().chatMessages.pending(chat.id);
+      const pending = await world().chatMessages.pending({
+        ...founding,
+        taskId: chat.id,
+      });
       expect(lines.filter((line) => line.role === 'owner')).toHaveLength(1);
       expect(pending).toHaveLength(1);
       expect(pending[0]?.seq).toBe(lines[1]?.seq);
@@ -118,6 +128,7 @@ export class ChatMessageCases {
     props: { taskId: string; text: string; sendNow: boolean },
   ) {
     const recorded = await world.chatMessages.recordMessage({
+      ...founding,
       authorUserId: taskIds.ada,
       ...props,
       imageIds: [],
@@ -142,6 +153,7 @@ export class ChatMessageCases {
       const serve = async (take: 'urgent' | 'all') =>
         (
           await world().chatMessages.serve({
+            ...founding,
             taskId,
             take,
             now: TaskFixtures.after(2),
@@ -150,13 +162,14 @@ export class ChatMessageCases {
 
       expect(await serve('urgent')).toEqual(['Now']);
       expect(
-        (await world().chatMessages.pending(taskId)).map(
+        (await world().chatMessages.pending({ ...founding, taskId })).map(
           (message) => message.servedAt,
         ),
       ).toEqual([null, TaskFixtures.after(2)]);
       expect(await serve('all')).toEqual(['Later', 'Now']);
 
       await world().chatMessages.acknowledge({
+        ...founding,
         taskId,
         ids: [now.id],
         now: TaskFixtures.after(3),
@@ -176,6 +189,7 @@ export class ChatMessageCases {
       });
       const serveUrgent = (minutes: number) =>
         world().chatMessages.serve({
+          ...founding,
           taskId,
           take: 'urgent',
           now: TaskFixtures.after(minutes),
@@ -183,6 +197,7 @@ export class ChatMessageCases {
 
       const before = await serveUrgent(2);
       await world().chatMessages.editWaiting({
+        ...founding,
         taskId,
         authorUserId: taskIds.ada,
         seq: message.seq,
@@ -208,6 +223,7 @@ export class ChatMessageCases {
       });
       const serve = (minutes: number) =>
         world().chatMessages.serve({
+          ...founding,
           taskId,
           take: 'all',
           now: TaskFixtures.after(minutes),
@@ -230,24 +246,32 @@ export class ChatMessageCases {
         sendNow: true,
       });
       await world().transcript.store({
+        ...founding,
         taskId,
         claimId: randomUUID(),
         entries: [{ seq: 1, role: 'agent', text: 'Hi' }],
         now: TaskFixtures.after(2),
       });
       await world().chatMessages.serve({
+        ...founding,
         taskId,
         take: 'all',
         now: TaskFixtures.after(3),
       });
       await world().chatMessages.acknowledge({
+        ...founding,
         taskId,
         ids: [message.id],
         now: TaskFixtures.after(4),
       });
 
       expect(
-        await world().transcript.page({ taskId, afterSeq: 0, limit: 10 }),
+        await world().transcript.page({
+          ...founding,
+          taskId,
+          afterSeq: 0,
+          limit: 10,
+        }),
       ).toMatchObject([
         {
           sendNow: true,

@@ -11,7 +11,15 @@ import { AgentQuestionSettling } from '#src/questions/repositories/agent-questio
 
 /** Closes a question its agent reported ended in the terminal and settles the Needs you item that asked it. */
 export class AgentQuestionClosing {
-  /** Closes the principal's open question, then settles its item as an answer in Dash does: resolved unless another open question is still linked to it. The session's row is locked before the question is written, so a session ending meanwhile never meets a half-closed question; the item's row lock then comes inside `AgentQuestionSettling`, shared with intake, so closes of questions sharing an item and an intake linking one run one at a time and the last close sees every other. A question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) takes an `answered` terminal answer once, in the same transaction. Runs on `transaction` when given. */
+  /**
+   * Closes the principal's open question, then settles its item as an answer in Dash does: resolved
+   * unless another open question is still linked to it. The session's row is locked before the
+   * question is written, so a session ending meanwhile never meets a half-closed question; the
+   * item's row lock then comes inside `AgentQuestionSettling`, shared with intake, so closes of
+   * questions sharing an item and an intake linking one run one at a time and the last close sees
+   * every other. A question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) takes an
+   * `answered` terminal answer once, in the same transaction. Runs on `transaction`.
+   */
   static async close(props: {
     questions: AgentQuestionRepository;
     links: Pick<AgentQuestionLinkRepository, 'hasOpenForNeedsYouItem'>;
@@ -19,7 +27,7 @@ export class AgentQuestionClosing {
     questionItems: Pick<NeedsYouItemQuestions, 'lockItem'>;
     principalId: string;
     answer: MailboxAnswer;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentQuestionClosingResult> {
     const { questions, links, items, questionItems, principalId, answer } =
       props;
@@ -27,7 +35,7 @@ export class AgentQuestionClosing {
     const found = await questions.findForPrincipal(
       answer.payload.questionId,
       principalId,
-      transaction,
+      { transaction },
     );
     if (found === null) {
       return { kind: 'not_found' };
@@ -79,7 +87,7 @@ export class AgentQuestionClosing {
     questions: Pick<AgentQuestionRepository, 'answerWithdrawn'>;
     found: AgentQuestionRecord | null;
     answer: MailboxAnswer;
-    transaction: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentQuestionClosingResult> {
     const { found, answer } = props;
     if (

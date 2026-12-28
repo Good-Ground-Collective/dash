@@ -38,11 +38,15 @@ export class MissionRunControlCases {
           pauseRequestedAt: MissionRunFixtures.at(2),
           pausedAt: null,
         });
-        await expect(controls.take(read)).resolves.toMatchObject({
+        await expect(
+          controls.take({ workspaceId: foundingWorkspaceId, ...read }),
+        ).resolves.toMatchObject({
           control: 'pause',
           task: { pausedAt: MissionRunFixtures.at(3), pauseRequestedAt: null },
         });
-        await expect(controls.take(read)).resolves.toBeNull();
+        await expect(
+          controls.take({ workspaceId: foundingWorkspaceId, ...read }),
+        ).resolves.toBeNull();
       });
     });
   }
@@ -63,7 +67,7 @@ export class MissionRunControlCases {
           taskId: task.id,
           now: MissionRunFixtures.at(2),
         });
-        await controls.take(read);
+        await controls.take({ workspaceId: foundingWorkspaceId, ...read });
 
         const asked = await controls.resume({
           workspaceId: foundingWorkspaceId,
@@ -75,11 +79,15 @@ export class MissionRunControlCases {
           pausedAt: MissionRunFixtures.at(3),
           resumeRequestedAt: MissionRunFixtures.at(4),
         });
-        await expect(controls.take(read)).resolves.toMatchObject({
+        await expect(
+          controls.take({ workspaceId: foundingWorkspaceId, ...read }),
+        ).resolves.toMatchObject({
           control: 'resume',
           task: { pausedAt: null, resumeRequestedAt: null },
         });
-        await expect(controls.take(read)).resolves.toBeNull();
+        await expect(
+          controls.take({ workspaceId: foundingWorkspaceId, ...read }),
+        ).resolves.toBeNull();
       });
     });
   }
@@ -103,6 +111,7 @@ export class MissionRunControlCases {
 
         await expect(
           controls.take({
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             claimId,
             now: MissionRunFixtures.at(4),
@@ -122,6 +131,7 @@ export class MissionRunControlCases {
 
         await expect(
           controls.take({
+            workspaceId: foundingWorkspaceId,
             taskId: task.id,
             claimId: crypto.randomUUID(),
             now: MissionRunFixtures.at(3),
@@ -239,14 +249,18 @@ export class MissionRunControlCases {
           now: MissionRunFixtures.at(3),
         });
 
-        await expect(controls.take(read)).resolves.toMatchObject({
+        await expect(
+          controls.take({ workspaceId: foundingWorkspaceId, ...read }),
+        ).resolves.toMatchObject({
           control: 'stop',
           task: {
             stopRequestedAt: MissionRunFixtures.at(3),
             pauseRequestedAt: null,
           },
         });
-        await expect(controls.take(read)).resolves.toBeNull();
+        await expect(
+          controls.take({ workspaceId: foundingWorkspaceId, ...read }),
+        ).resolves.toBeNull();
       });
 
       it('takes no later pause or resume, and keeps the first stop time', async () => {

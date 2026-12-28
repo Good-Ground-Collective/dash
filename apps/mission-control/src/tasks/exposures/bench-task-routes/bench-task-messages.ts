@@ -5,6 +5,7 @@ import type {
 
 import type { ReportedRateLimit } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import type {
+  BenchPlace,
   TaskFinishProps,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
@@ -18,10 +19,11 @@ type BenchFinish = Omit<TaskFinishProps, 'now'>;
 /** What the bench's `task.update` and `task.result` messages mean for the queue. */
 export class BenchTaskMessages {
   /** `waiting-on-you` waits. `resumable` releases a chat, so the bench must store its last lines and acknowledge its messages before reporting it: once the claim is released, both are refused with `TASK_LEASE_LOST`. `starting`, `running` and any newer state keep the task running while they renew its lease. */
-  static update(props: { benchId: string; message: TaskUpdate }): BenchUpdate {
+  static update(props: BenchPlace & { message: TaskUpdate }): BenchUpdate {
     const { payload } = props.message;
     const update: BenchUpdate = {
       benchId: props.benchId,
+      workspaceId: props.workspaceId,
       taskId: payload.taskId,
       claimId: payload.claimId,
       state: BenchTaskMessages.stateOf(payload.state),
@@ -42,10 +44,11 @@ export class BenchTaskMessages {
   }
 
   /** The failure is kept only with `failed`, and the artifact only when both its id and version came. */
-  static finish(props: { benchId: string; message: TaskResult }): BenchFinish {
+  static finish(props: BenchPlace & { message: TaskResult }): BenchFinish {
     const { payload } = props.message;
     const finish: BenchFinish = {
       benchId: props.benchId,
+      workspaceId: props.workspaceId,
       taskId: payload.taskId,
       claimId: payload.claimId,
       outcome: payload.outcome,

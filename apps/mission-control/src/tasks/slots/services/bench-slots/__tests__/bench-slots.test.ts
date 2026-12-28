@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('StoredBenchSlots', () => {
   it.each([
@@ -12,6 +13,8 @@ describe('StoredBenchSlots', () => {
       repository: { usage: async () => usage },
     });
 
-    expect(await slots.of('desk')).toEqual({ ...usage, free });
+    expect(
+      await slots.of({ workspaceId: foundingWorkspaceId, benchId: 'desk' }),
+    ).toEqual({ ...usage, free });
   });
 });

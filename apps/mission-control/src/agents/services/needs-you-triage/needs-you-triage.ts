@@ -48,17 +48,31 @@ export interface HeartbeatTriageOutcome {
 }
 
 export interface NeedsYouTriage {
-  /** Runs every rule over the state a heartbeat moved forward and opens and resolves items to match, on `transaction` when given, and answers what changed without publishing it. A heartbeat that is no longer asking leaves an item with an open agent question open. When the rules resolve the session's items because it ended, the session's open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
+  /**
+   * Runs every rule over the state a heartbeat moved forward and opens and resolves items to match,
+   * on `transaction`, and answers what changed without publishing it. A heartbeat that is no longer
+   * asking leaves an item with an open agent question open. When the rules resolve the session's
+   * items because it ended, the session's open questions are moved to cancelled in the same
+   * transaction and returned in `cancelled`.
+   */
   triage(props: {
     state: AgentSessionState;
-    transaction: DatabaseExecutor | null;
+    transaction: DatabaseExecutor;
   }): Promise<HeartbeatTriageOutcome>;
   /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, and `question.closed` for each question it cancelled (`cancelled`), once they have committed, to the owner of the reporting service account. Looks nobody up when nothing changed, and publishes nothing when that account no longer exists. */
   announce(outcome: HeartbeatTriageOutcome): Promise<void>;
-  /** Resolves the open items of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. The session's own item that still has an open agent question is left open with its question, and holds the session's slot, so no `stopped_responding` item opens beside it; a subagent's asked item holds only that subagent's slot and does not block it. The session's other open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
+  /**
+   * Resolves the open items of the session whose own row the watchdog just marked lost and opens
+   * one `stopped_responding` item for it, on `transaction`, and answers what changed without
+   * publishing it. The session's own item that still has an open agent question is left open with
+   * its question, and holds the session's slot, so no `stopped_responding` item opens beside it; a
+   * subagent's asked item holds only that subagent's slot and does not block it. The session's
+   * other open questions are moved to cancelled in the same transaction and returned in
+   * `cancelled`.
+   */
   sessionLost(props: {
     state: AgentSessionState;
-    transaction: DatabaseExecutor | null;
+    transaction: DatabaseExecutor;
   }): Promise<SessionLostOutcome>;
   /** Publishes `needs-you.resolved` for each item `sessionLost` resolved and `needs-you.opened` for the one it opened, and `question.closed` for each question it cancelled (`cancelled`), once they have committed, to the owner of the reporting service account. Looks nobody up when nothing changed, and publishes nothing when that account no longer exists. */
   announceSessionLost(outcome: SessionLostOutcome): Promise<void>;
@@ -85,10 +99,9 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
 
   async triage(props: {
     state: AgentSessionState;
-    transaction: DatabaseExecutor | null;
+    transaction: DatabaseExecutor;
   }): Promise<HeartbeatTriageOutcome> {
-    const { state } = props;
-    const transaction = props.transaction ?? undefined;
+    const { state, transaction } = props;
     const outcome: HeartbeatTriageOutcome = {
       reportedBy: state.reportedBy,
       opened: [],
@@ -131,14 +144,13 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
 
   async sessionLost(props: {
     state: AgentSessionState;
-    transaction: DatabaseExecutor | null;
+    transaction: DatabaseExecutor;
   }): Promise<SessionLostOutcome> {
-    const { state } = props;
-    const transaction = props.transaction ?? undefined;
+    const { state, transaction } = props;
     const asked = await this.questions.askedItemIds({
       principalId: state.reportedBy,
       sessionId: state.sessionId,
-      transaction: props.transaction,
+      transaction,
     });
     const resolved = await this.repository.resolveSession({
       reportedBy: state.reportedBy,
@@ -160,7 +172,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
       principalId: state.reportedBy,
       sessionId: state.sessionId,
       sparing: asked,
-      transaction: props.transaction,
+      transaction,
     });
     return { reportedBy: state.reportedBy, resolved, opened, cancelled };
   }
@@ -190,7 +202,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   private async apply(props: {
     state: AgentSessionState;
     decision: NeedsYouDecision;
-    transaction: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
     outcome: HeartbeatTriageOutcome;
   }): Promise<void> {
     const { state, decision, transaction, outcome } = props;
@@ -213,7 +225,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
         ...(await this.questions.cancel({
           principalId: state.reportedBy,
           sessionId: state.sessionId,
-          transaction: transaction ?? null,
+          transaction,
         })),
       );
     }
@@ -245,7 +257,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   private async resolve(props: {
     state: AgentSessionState;
     decision: Extract<NeedsYouDecision, { action: 'resolve' }>;
-    transaction: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<NeedsYouItem[]> {
     const { state, decision, transaction } = props;
     const target = {
@@ -271,7 +283,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
           sparing: await this.questions.askedItemIds({
             principalId: state.reportedBy,
             sessionId: state.sessionId,
-            transaction: transaction ?? null,
+            transaction,
           }),
         });
     }

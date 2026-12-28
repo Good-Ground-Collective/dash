@@ -6,6 +6,7 @@ import type { RunClaudeTokens } from '#src/agent-profiles/services/run-claude-to
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import type { BenchTaskRunCredentials } from '#src/tasks/contracts/bench-task-routes.ts';
+import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import { TaskLeaseLostError } from '#src/tasks/errors.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import {
@@ -39,11 +40,9 @@ export interface RunCredentialRelease {
    * those of `AgentRunCredentialIssuer.issue`. The run is restricted unless its starter paired the
    * bench.
    */
-  issue(props: {
-    benchId: string;
-    taskId: string;
-    claimId: string;
-  }): Promise<BenchTaskRunCredentials>;
+  issue(
+    props: BenchPlace & { taskId: string; claimId: string },
+  ): Promise<BenchTaskRunCredentials>;
 }
 
 /** Releases a run's secrets only to the bench whose claim on the task is still live. */
@@ -61,12 +60,10 @@ export class FencedRunCredentialRelease implements RunCredentialRelease {
     this.principals = parsed.principals;
   }
 
-  async issue(props: {
-    benchId: string;
-    taskId: string;
-    claimId: string;
-  }): Promise<BenchTaskRunCredentials> {
-    const held = await this.tasks.held(props.benchId);
+  async issue(
+    props: BenchPlace & { taskId: string; claimId: string },
+  ): Promise<BenchTaskRunCredentials> {
+    const held = await this.tasks.held(props);
     const task = held.find(
       (candidate) =>
         candidate.id === props.taskId && candidate.claimId === props.claimId,

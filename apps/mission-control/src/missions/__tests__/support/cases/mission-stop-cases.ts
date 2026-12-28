@@ -4,9 +4,15 @@ import { MissionStopFixtures } from '#src/missions/__tests__/support/mission-sto
 import type { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import type { MissionStopRepository } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Twenty minutes after the fixtures' default request, well inside the expiry bound. */
 export const missionStopCasesNow = '2026-12-05T10:30:00.000Z';
+
+const deskKey = {
+  workspaceId: foundingWorkspaceId,
+  principalId: missionIds.deskBench,
+};
 
 /** One stop repository under test, and how to start each test from an empty store. */
 export interface MissionStopRepositorySubject {
@@ -51,7 +57,10 @@ export class MissionStopCases {
       async (repository) => {
         const stop = MissionStopFixtures.stop();
 
-        const result = await repository().request(stop);
+        const result = await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop,
+        });
 
         expect(result).toEqual({
           kind: 'requested',
@@ -69,17 +78,23 @@ export class MissionStopCases {
       subject,
       async (repository) => {
         const first = MissionStopFixtures.stop();
-        await repository().request(first);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: first,
+        });
 
-        const second = await repository().request(
-          MissionStopFixtures.stop({ requestedAt: '2026-12-05T10:20:00.000Z' }),
-        );
+        const second = await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: MissionStopFixtures.stop({
+            requestedAt: '2026-12-05T10:20:00.000Z',
+          }),
+        });
 
         expect(second).toEqual({
           kind: 'pending',
           stop: { ...first, deliveredAt: null, expiredAt: null },
         });
-        expect(await repository().claimPending(missionIds.deskBench)).toEqual([
+        expect(await repository().claimPending(deskKey)).toEqual([
           { ...first, deliveredAt: null, expiredAt: null },
         ]);
       },
@@ -94,13 +109,19 @@ export class MissionStopCases {
       subject,
       async (repository) => {
         const first = MissionStopFixtures.stop();
-        await repository().request(first);
-        await repository().markDelivered(missionIds.deskBench, [first.id]);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: first,
+        });
+        await repository().markDelivered(deskKey, [first.id]);
         const again = MissionStopFixtures.stop({
           requestedAt: '2026-12-05T10:20:00.000Z',
         });
 
-        const result = await repository().request(again);
+        const result = await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: again,
+        });
 
         expect(result.kind).toBe('requested');
         expect(result.stop.id).toBe(again.id);
@@ -120,7 +141,12 @@ export class MissionStopCases {
             MissionStopFixtures.stop(),
             MissionStopFixtures.stop({ sessionId: 'other-session' }),
             MissionStopFixtures.stop({ reportedBy: missionIds.spareBench }),
-          ].map(async (stop) => repository().request(stop)),
+          ].map(async (stop) =>
+            repository().request({
+              workspaceId: foundingWorkspaceId,
+              stop,
+            }),
+          ),
         );
 
         expect(results.map(({ kind }) => kind)).toEqual([
@@ -153,12 +179,15 @@ export class MissionStopCases {
           delivered,
           MissionStopFixtures.stop({ reportedBy: missionIds.graceBench }),
         ]) {
-          await repository().request(stop);
+          await repository().request({
+            workspaceId: foundingWorkspaceId,
+            stop,
+          });
         }
-        await repository().markDelivered(missionIds.deskBench, [delivered.id]);
+        await repository().markDelivered(deskKey, [delivered.id]);
 
-        const first = await repository().claimPending(missionIds.deskBench);
-        const again = await repository().claimPending(missionIds.deskBench);
+        const first = await repository().claimPending(deskKey);
+        const again = await repository().claimPending(deskKey);
 
         expect(first.map(({ id }) => id)).toEqual([older.id, newer.id]);
         expect(again).toEqual(first);
@@ -178,29 +207,33 @@ export class MissionStopCases {
           reportedBy: missionIds.graceBench,
           requestedByUserId: missionIds.grace,
         });
-        await repository().request(own);
-        await repository().request(others);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: own,
+        });
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: others,
+        });
         const unknown = '00000000-0000-4000-8000-0000000000ff';
 
-        const result = await repository().markDelivered(missionIds.deskBench, [
+        const result = await repository().markDelivered(deskKey, [
           own.id,
           others.id,
           unknown,
         ]);
-        const repeated = await repository().markDelivered(
-          missionIds.deskBench,
-          [own.id],
-        );
+        const repeated = await repository().markDelivered(deskKey, [own.id]);
 
         expect(result.delivered.map(({ id }) => id)).toEqual([own.id]);
         expect(result.delivered[0]?.deliveredAt).toBeInstanceOf(Date);
         expect(result.ignoredIds).toEqual([others.id, unknown]);
         expect(repeated).toEqual({ delivered: [], ignoredIds: [own.id] });
-        expect(await repository().claimPending(missionIds.deskBench)).toEqual(
-          [],
-        );
+        expect(await repository().claimPending(deskKey)).toEqual([]);
         expect(
-          await repository().claimPending(missionIds.graceBench),
+          await repository().claimPending({
+            workspaceId: foundingWorkspaceId,
+            principalId: missionIds.graceBench,
+          }),
         ).toHaveLength(1);
       },
     );
@@ -214,19 +247,26 @@ export class MissionStopCases {
       subject,
       async (repository) => {
         const session = {
+          workspaceId: foundingWorkspaceId,
           reportedBy: missionIds.deskBench,
           sessionId: MissionStopFixtures.stop().sessionId,
         };
         expect(await repository().latestFor(session)).toBeNull();
 
         const first = MissionStopFixtures.stop();
-        await repository().request(first);
-        await repository().markDelivered(missionIds.deskBench, [first.id]);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: first,
+        });
+        await repository().markDelivered(deskKey, [first.id]);
         const delivered = await repository().latestFor(session);
         const second = MissionStopFixtures.stop({
           requestedAt: '2026-12-05T10:30:00.000Z',
         });
-        await repository().request(second);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: second,
+        });
 
         expect(delivered?.id).toBe(first.id);
         expect(delivered?.deliveredAt).toBeInstanceOf(Date);

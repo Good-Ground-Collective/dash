@@ -45,6 +45,7 @@ export class TaskQueueing {
       queuedAt: props.queuedAt ?? props.now,
     });
     const result = await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId,
       taskId: queued.id,
       now: props.now,
@@ -67,6 +68,7 @@ export class TaskQueueing {
   ): Promise<void> {
     const now = new Date();
     const claimed = await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: props.benchId,
       taskId: props.taskId,
       now,
@@ -75,6 +77,7 @@ export class TaskQueueing {
       throw new TypeError(`The claim came to ${claimed.kind}`);
     }
     const ended: TaskFinishProps = {
+      workspaceId: foundingWorkspaceId,
       benchId: props.benchId,
       taskId: props.taskId,
       claimId: TaskQueueing.claimIdOf(claimed.task),

@@ -7,6 +7,7 @@ import type {
 
 /** What a bench asks for when it claims a task. A chat is refused when `chat` is `false`, as for a bench that does not run chats, an agent task when `agents` is `false`, and a task with no agent when `personal` is `false`. A mission that runs on the host is refused unless `os` is a Mac's. */
 export interface TaskClaimProps {
+  workspaceId: string;
   benchId: string;
   taskId: string;
   now: Date;
@@ -32,6 +33,7 @@ export type TaskFinishResult =
   { kind: 'ended'; task: Task; transitioned: boolean } | { kind: 'lease_lost' };
 
 export interface TaskUpdateProps {
+  workspaceId: string;
   taskId: string;
   claimId: string;
   state: Extract<TaskState, 'running' | 'waiting_on_you' | 'resumable'>;
@@ -42,6 +44,7 @@ export interface TaskUpdateProps {
 }
 
 export interface TaskFinishProps {
+  workspaceId: string;
   benchId: string;
   taskId: string;
   claimId: string;
@@ -88,4 +91,22 @@ export interface TaskOfferOptions {
   os?: string | null;
   /** Tasks that weigh more slots than this are left out. */
   maxSlotWeight?: number;
+}
+
+/** A bench, in the one workspace its service account belongs to. */
+export interface BenchPlace {
+  benchId: string;
+  workspaceId: string;
+}
+
+/** A task as named within its workspace. */
+export interface TaskPlace {
+  taskId: string;
+  workspaceId: string;
+}
+
+/** A research thread as named within its workspace. */
+export interface ThreadPlace {
+  threadId: string;
+  workspaceId: string;
 }

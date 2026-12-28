@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(async () => {
@@ -35,6 +36,7 @@ describe('LeasedBenchTaskQueue earlier turns', () => {
     const next = await services.asked({ question: 'Question 12', threadId });
 
     const message = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: bench,
       taskId: next.id,
     });

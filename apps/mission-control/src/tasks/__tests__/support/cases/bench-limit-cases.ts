@@ -84,7 +84,12 @@ export class BenchLimitCases {
           .map((task) => task.id)
           .sort(),
       ).toEqual([own.id, colleagues.id].sort());
-      expect(await world().benchSlots.usage(taskIds.deskBench)).toEqual({
+      expect(
+        await world().benchSlots.usage({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual({
         capacity: 3,
         used: 2,
       });
@@ -117,6 +122,7 @@ export class BenchLimitCases {
       ).toEqual([spare.id]);
 
       await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: spare.id,
         claimId: TaskQueueing.claimIdOf(spare),
         state: 'running',
@@ -124,6 +130,7 @@ export class BenchLimitCases {
         now: TaskFixtures.after(500),
       });
       await world().tasks.renew({
+        workspaceId: foundingWorkspaceId,
         taskId: desk.id,
         claimId: TaskQueueing.claimIdOf(desk),
         now: TaskFixtures.after(3500),
@@ -136,6 +143,7 @@ export class BenchLimitCases {
       ).toEqual([desk.id, spare.id]);
 
       await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: desk.id,
         claimId: TaskQueueing.claimIdOf(desk),
         state: 'waiting_on_you',
@@ -182,6 +190,7 @@ export class BenchLimitCases {
       );
 
       await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: progressed.id,
         claimId: TaskQueueing.claimIdOf(progressed),
         state: 'running',
@@ -189,6 +198,7 @@ export class BenchLimitCases {
         now: TaskFixtures.after(3600),
       });
       await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: waiting.id,
         claimId: TaskQueueing.claimIdOf(waiting),
         state: 'waiting_on_you',

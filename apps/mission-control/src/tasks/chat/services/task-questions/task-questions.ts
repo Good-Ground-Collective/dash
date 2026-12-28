@@ -70,6 +70,7 @@ export class SessionTaskQuestions implements TaskQuestions {
       return [];
     }
     const open = await this.questions.listOpenForSession({
+      workspaceId: task.workspaceId,
       principalId: task.benchId,
       sessionId: task.sessionId,
     });
@@ -84,6 +85,7 @@ export class SessionTaskQuestions implements TaskQuestions {
       return [];
     }
     const asked = await this.questions.listForSession({
+      workspaceId: task.workspaceId,
       principalId: task.benchId,
       sessionId: task.sessionId,
     });

@@ -15,6 +15,9 @@ export const requestScopedOwners = {
   agentProfile: { column: 'agent_profile_id', row: 'agentProfile' },
   mention: { column: 'mention_id', row: 'mention' },
   mapping: { column: 'mapping_id', row: 'mapping' },
+  reporter: { column: 'reported_by', row: 'bench' },
+  task: { column: 'task_id', row: 'task' },
+  settingsBench: { column: 'bench_id', row: 'bench' },
 } as const satisfies Record<
   string,
   { column: string; row: keyof WorkspaceRows }

@@ -5,6 +5,7 @@ import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/missi
 import { Colleague } from '#src/tasks/__tests__/support/people/colleague.ts';
 import type { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const tokenLabel = 'Ada’s personal subscription';
 const missionUrl = `/objectives/${taskObjectives.githubEpic}/mission`;
@@ -26,6 +27,7 @@ beforeEach(async () => {
   const started = await missions.begin({ claudeTokenId });
   taskId = startedMissionSchema.parse(started.body).taskId;
   await harness.world.tasks.claim({
+    workspaceId: foundingWorkspaceId,
     benchId: missions.deskId,
     taskId,
     now: new Date(),

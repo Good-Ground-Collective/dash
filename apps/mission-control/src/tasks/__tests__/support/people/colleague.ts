@@ -55,7 +55,12 @@ export class Colleague {
 
   async latestOf(threadId: string): Promise<Task | undefined> {
     const { world } = this.missions.harness;
-    return (await world.tasks.listForThread(threadId)).at(-1);
+    return (
+      await world.tasks.listForThread({
+        workspaceId: foundingWorkspaceId,
+        threadId,
+      })
+    ).at(-1);
   }
 
   /** Takes the person out of the founding workspace. */

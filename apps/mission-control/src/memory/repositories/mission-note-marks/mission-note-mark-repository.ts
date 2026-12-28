@@ -5,7 +5,10 @@ import type { MissionNoteMarkRecord } from '#src/memory/contracts/mission-note-m
 import type { MissionNoteKey } from '#src/memory/contracts/mission-note.ts';
 import { missionNoteMarkTable } from '#src/memory/repositories/mission-note-marks/mission-note-marks-table.ts';
 import { missionNoteResumeTable } from '#src/memory/repositories/mission-note-marks/mission-note-resumes-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleMissionNoteMarkRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -38,18 +41,20 @@ export class DrizzleMissionNoteMarkRepository implements MissionNoteMarkReposito
   }
 
   async recordResume(props: { key: MissionNoteKey; at: Date }): Promise<void> {
-    await this.database.orm
-      .insert(missionNoteResumeTable)
-      .values({ ...props.key, resumedAt: props.at })
-      .onConflictDoUpdate({
-        target: [
-          missionNoteResumeTable.workspaceId,
-          missionNoteResumeTable.repository,
-          missionNoteResumeTable.scopeKind,
-          missionNoteResumeTable.scopeId,
-        ],
-        set: { resumedAt: props.at },
-      });
+    await this.database.inWorkspace(props.key.workspaceId, (tx) =>
+      tx
+        .insert(missionNoteResumeTable)
+        .values({ ...props.key, resumedAt: props.at })
+        .onConflictDoUpdate({
+          target: [
+            missionNoteResumeTable.workspaceId,
+            missionNoteResumeTable.repository,
+            missionNoteResumeTable.scopeKind,
+            missionNoteResumeTable.scopeId,
+          ],
+          set: { resumedAt: props.at },
+        }),
+    );
   }
 
   async recordSeen(props: {
@@ -57,33 +62,44 @@ export class DrizzleMissionNoteMarkRepository implements MissionNoteMarkReposito
     ownerUserId: string;
     at: Date;
   }): Promise<void> {
-    await this.database.orm
-      .insert(missionNoteMarkTable)
-      .values({
-        ...props.key,
-        ownerUserId: props.ownerUserId,
-        seenAt: props.at,
-      })
-      .onConflictDoUpdate({
-        target: [
-          missionNoteMarkTable.workspaceId,
-          missionNoteMarkTable.ownerUserId,
-          missionNoteMarkTable.repository,
-          missionNoteMarkTable.scopeKind,
-          missionNoteMarkTable.scopeId,
-        ],
-        set: {
-          seenAt: sql`greatest(${missionNoteMarkTable.seenAt}, ${props.at.toISOString()}::timestamptz)`,
-        },
-      });
+    await this.database.inWorkspace(props.key.workspaceId, (tx) =>
+      tx
+        .insert(missionNoteMarkTable)
+        .values({
+          ...props.key,
+          ownerUserId: props.ownerUserId,
+          seenAt: props.at,
+        })
+        .onConflictDoUpdate({
+          target: [
+            missionNoteMarkTable.workspaceId,
+            missionNoteMarkTable.ownerUserId,
+            missionNoteMarkTable.repository,
+            missionNoteMarkTable.scopeKind,
+            missionNoteMarkTable.scopeId,
+          ],
+          set: {
+            seenAt: sql`greatest(${missionNoteMarkTable.seenAt}, ${props.at.toISOString()}::timestamptz)`,
+          },
+        }),
+    );
   }
 
   async find(props: {
     key: MissionNoteKey;
     ownerUserId: string;
   }): Promise<MissionNoteMarkRecord | null> {
+    return this.database.inWorkspace(props.key.workspaceId, (tx) =>
+      DrizzleMissionNoteMarkRepository.read(tx, props),
+    );
+  }
+
+  private static async read(
+    executor: DatabaseExecutor,
+    props: { key: MissionNoteKey; ownerUserId: string },
+  ): Promise<MissionNoteMarkRecord | null> {
     const { key } = props;
-    const [resume] = await this.database.orm
+    const [resume] = await executor
       .select({ resumedAt: missionNoteResumeTable.resumedAt })
       .from(missionNoteResumeTable)
       .where(
@@ -95,7 +111,7 @@ export class DrizzleMissionNoteMarkRepository implements MissionNoteMarkReposito
         ),
       )
       .limit(1);
-    const [seen] = await this.database.orm
+    const [seen] = await executor
       .select({ seenAt: missionNoteMarkTable.seenAt })
       .from(missionNoteMarkTable)
       .where(

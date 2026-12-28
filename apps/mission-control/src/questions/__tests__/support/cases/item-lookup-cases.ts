@@ -9,6 +9,7 @@ import {
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
 import { agentQuestionSessionListLimit } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Listing the open questions a Needs you item asks. */
 export class ItemLookupCases {
@@ -33,7 +34,10 @@ export class ItemLookupCases {
         await repository().close(closed.id, 'withdrawn', 'terminal');
 
         expect(
-          await repository().listOpenForNeedsYouItem(needsYouItemId),
+          await repository().listOpenForNeedsYouItem(
+            needsYouItemId,
+            foundingWorkspaceId,
+          ),
         ).toEqual([]);
 
         const older = AgentQuestionFixtures.recording({ needsYouItemId });
@@ -42,9 +46,12 @@ export class ItemLookupCases {
         await repository().record(newer);
 
         expect(
-          (await repository().listOpenForNeedsYouItem(needsYouItemId)).map(
-            ({ id }) => id,
-          ),
+          (
+            await repository().listOpenForNeedsYouItem(
+              needsYouItemId,
+              foundingWorkspaceId,
+            )
+          ).map(({ id }) => id),
         ).toEqual([newer.id, older.id]);
       },
     );
@@ -60,6 +67,7 @@ export class ItemLookupCases {
         expect(
           await repository().listOpenForNeedsYouItem(
             await subject.needsYouItemId(),
+            foundingWorkspaceId,
           ),
         ).toEqual([]);
       },
@@ -86,6 +94,7 @@ export class ItemLookupCases {
         await repository().record(elsewhere);
 
         const listed = await repository().listOpenForSession({
+          workspaceId: foundingWorkspaceId,
           principalId: asked.principalId,
           sessionId: asked.sessionId,
         });
@@ -94,6 +103,7 @@ export class ItemLookupCases {
         expect(
           (
             await repository().listOpenForSession({
+              workspaceId: foundingWorkspaceId,
               principalId: asked.principalId,
               sessionId: 'another-session',
             })
@@ -122,6 +132,7 @@ export class ItemLookupCases {
         );
 
         const listed = await repository().listForSession({
+          workspaceId: foundingWorkspaceId,
           principalId: closed.principalId,
           sessionId: closed.sessionId,
         });
@@ -148,6 +159,7 @@ export class ItemLookupCases {
         for (const question of asked) await repository().record(question);
 
         const listed = await repository().listForSession({
+          workspaceId: foundingWorkspaceId,
           principalId: questionIds.studioMac,
           sessionId: AgentQuestionFixtures.SESSION,
         });

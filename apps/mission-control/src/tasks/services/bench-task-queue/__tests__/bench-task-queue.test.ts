@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BenchWorkOfferCases } from '#src/tasks/__tests__/support/cases/bench-slots/bench-work-offer-cases.ts';
 import { BenchOfferCases } from '#src/tasks/__tests__/support/cases/bench-slots/bench-offer-cases.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  taskIds,
+  founding,
+  foundingDesk,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import {
   TaskLeaseLostError,
@@ -23,15 +27,17 @@ afterEach(() => {
 
 const bench = taskIds.deskBench;
 const unknownClaim = '00000000-0000-4000-8000-0000000000ab';
+class DeskBench {
+  static claim(taskId: string) {
+    return services.benchQueue.claim({ ...foundingDesk, taskId });
+  }
+}
 
 describe('LeasedBenchTaskQueue claims', () => {
   it('builds a task.assigned message with the claim, the lease and the limits', async () => {
     const queued = await services.asked();
 
-    const message = await services.benchQueue.claim({
-      benchId: bench,
-      taskId: queued.id,
-    });
+    const message = await DeskBench.claim(queued.id);
 
     expect(taskAssigned.schema.safeParse(message).success).toBe(true);
     expect(message.payload).toMatchObject({
@@ -52,17 +58,18 @@ describe('LeasedBenchTaskQueue claims', () => {
     const first = await services.asked({ question: 'One' });
     const second = await services.asked({ question: 'Two' });
     const third = await services.asked({ question: 'Three' });
-    await services.benchQueue.claim({ benchId: bench, taskId: first.id });
-    await services.benchQueue.claim({ benchId: bench, taskId: second.id });
+    await DeskBench.claim(first.id);
+    await DeskBench.claim(second.id);
 
-    await expect(
-      services.benchQueue.claim({ benchId: bench, taskId: first.id }),
-    ).rejects.toThrow(TaskNotClaimableError);
-    await expect(
-      services.benchQueue.claim({ benchId: bench, taskId: third.id }),
-    ).rejects.toThrow(TaskNotClaimableError);
+    await expect(DeskBench.claim(first.id)).rejects.toThrow(
+      TaskNotClaimableError,
+    );
+    await expect(DeskBench.claim(third.id)).rejects.toThrow(
+      TaskNotClaimableError,
+    );
     await expect(
       services.benchQueue.claim({
+        ...founding,
         benchId: taskIds.spareBench,
         taskId: third.id,
       }),
@@ -78,18 +85,15 @@ describe('LeasedBenchTaskQueue offers', () => {
     services.clock.advance(1000);
     await services.asked({ question: 'Three' });
 
-    const before = await services.benchQueue.offers({ benchId: bench });
+    const before = await services.benchQueue.offers(foundingDesk);
     expect(before.offers.map((offer) => offer.taskId)).toEqual([
       first.id,
       second.id,
     ]);
     expect(before.held).toEqual([]);
 
-    const message = await services.benchQueue.claim({
-      benchId: bench,
-      taskId: first.id,
-    });
-    const after = await services.benchQueue.offers({ benchId: bench });
+    const message = await DeskBench.claim(first.id);
+    const after = await services.benchQueue.offers(foundingDesk);
 
     expect(after.offers.map((offer) => offer.taskId)).toEqual([second.id]);
     expect(after.held).toEqual([
@@ -107,7 +111,7 @@ describe('LeasedBenchTaskQueue leases', () => {
     services.clock.advance(30_000);
 
     const grant = await services.benchQueue.renew({
-      benchId: bench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
     });
@@ -121,13 +125,14 @@ describe('LeasedBenchTaskQueue leases', () => {
     });
     await expect(
       services.benchQueue.renew({
-        benchId: bench,
+        ...foundingDesk,
         taskId: task.id,
         claimId: unknownClaim,
       }),
     ).rejects.toThrow(TaskLeaseLostError);
     await expect(
       services.benchQueue.renew({
+        ...founding,
         benchId: taskIds.spareBench,
         taskId: task.id,
         claimId,
@@ -138,7 +143,7 @@ describe('LeasedBenchTaskQueue leases', () => {
   it('announces a reported state once, and not a repeat of it', async () => {
     const { task, claimId } = await services.claimed();
     const update = {
-      benchId: bench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       state: 'waiting_on_you',
@@ -147,8 +152,15 @@ describe('LeasedBenchTaskQueue leases', () => {
     } as const;
 
     await services.benchQueue.update(update);
-    await services.benchQueue.update({ ...update, seq: 2 });
-    await services.benchQueue.update({ ...update, state: 'running', seq: 3 });
+    await services.benchQueue.update({
+      ...update,
+      seq: 2,
+    });
+    await services.benchQueue.update({
+      ...update,
+      state: 'running',
+      seq: 3,
+    });
 
     expect(services.heard.changes.map((change) => change.state)).toEqual([
       'queued',
@@ -163,7 +175,7 @@ describe('LeasedBenchTaskQueue endings', () => {
   it('ends a task once, answers a repeat as it ended, and refuses a stale claim', async () => {
     const { task, claimId } = await services.claimed();
     const ending = {
-      benchId: bench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       outcome: 'done',
@@ -179,10 +191,16 @@ describe('LeasedBenchTaskQueue endings', () => {
       { taskId: task.id, state: 'done' },
     ]);
     await expect(
-      services.benchQueue.finish({ ...ending, claimId: unknownClaim }),
+      services.benchQueue.finish({
+        ...ending,
+        claimId: unknownClaim,
+      }),
     ).rejects.toThrow(TaskLeaseLostError);
     await expect(
-      services.benchQueue.finish({ ...ending, benchId: taskIds.spareBench }),
+      services.benchQueue.finish({
+        ...ending,
+        benchId: taskIds.spareBench,
+      }),
     ).rejects.toThrow(TaskLeaseLostError);
   });
 
@@ -192,6 +210,7 @@ describe('LeasedBenchTaskQueue endings', () => {
 
     await expect(
       services.benchQueue.finish({
+        ...founding,
         benchId: taskIds.spareBench,
         taskId: task.id,
         claimId,
@@ -215,7 +234,7 @@ describe('LeasedBenchTaskQueue concurrent endings', () => {
   it('records one ending when the bench reports the same ending twice at once', async () => {
     const { task, claimId } = await services.claimed();
     const ending = {
-      benchId: bench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       outcome: 'done',
@@ -238,16 +257,14 @@ describe('LeasedBenchTaskQueue chats', () => {
     const chat = await services.chatAsked();
     services.capableBenches.revokeChat(bench);
 
-    expect(
-      (await services.benchQueue.offers({ benchId: bench })).offers,
-    ).toEqual([]);
-    await expect(
-      services.benchQueue.claim({ benchId: bench, taskId: chat.id }),
-    ).rejects.toThrow(TaskNotClaimableError);
+    expect((await services.benchQueue.offers(foundingDesk)).offers).toEqual([]);
+    await expect(DeskBench.claim(chat.id)).rejects.toThrow(
+      TaskNotClaimableError,
+    );
 
     services.capableBenches.allowChat(bench);
     expect(
-      (await services.benchQueue.offers({ benchId: bench })).offers,
+      (await services.benchQueue.offers(foundingDesk)).offers,
     ).toMatchObject([{ taskId: chat.id }]);
   });
 
@@ -255,30 +272,27 @@ describe('LeasedBenchTaskQueue chats', () => {
     const { task, claimId } = await services.chatClaimed();
     const research = await services.claimed();
     const next = await services.asked({ question: 'Two' });
-    await expect(
-      services.benchQueue.claim({ benchId: bench, taskId: next.id }),
-    ).rejects.toThrow(TaskNotClaimableError);
+    await expect(DeskBench.claim(next.id)).rejects.toThrow(
+      TaskNotClaimableError,
+    );
 
     await services.benchQueue.update({
-      benchId: bench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       state: 'resumable',
       sessionId: 'session-9',
     });
-    await services.benchQueue.claim({ benchId: bench, taskId: next.id });
+    await DeskBench.claim(next.id);
     await services.said(task.id, 'Back again');
     await services.benchQueue.finish({
-      benchId: bench,
+      ...foundingDesk,
       taskId: research.task.id,
       claimId: research.claimId,
       outcome: 'done',
     });
 
-    const resumed = await services.benchQueue.claim({
-      benchId: bench,
-      taskId: task.id,
-    });
+    const resumed = await DeskBench.claim(task.id);
     expect(resumed.payload).toMatchObject({
       kind: 'chat',
       resumeSessionId: 'session-9',
@@ -292,7 +306,7 @@ describe('LeasedBenchTaskQueue chats reported resumable', () => {
     await services.said(task.id, 'One more thing');
 
     await services.benchQueue.update({
-      benchId: bench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       state: 'resumable',
@@ -309,7 +323,7 @@ describe('LeasedBenchTaskQueue chats reported resumable', () => {
     const { task, claimId } = await services.claimed();
 
     await services.benchQueue.update({
-      benchId: bench,
+      ...foundingDesk,
       taskId: task.id,
       claimId,
       state: 'resumable',

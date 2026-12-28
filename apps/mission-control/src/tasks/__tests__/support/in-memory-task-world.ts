@@ -110,7 +110,6 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
     this.benchSlots = new InMemoryBenchSlots({
       stored: this.taskRows,
-      benchWorkspaceOf,
       benchSettings: this.benchSettings,
     });
     this.tasks = new InMemoryTasks({

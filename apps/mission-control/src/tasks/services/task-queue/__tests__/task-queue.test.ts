@@ -185,7 +185,12 @@ describe('OwnedTaskQueue missions', () => {
       taskId,
     });
     const held = async () =>
-      (await services.world.tasks.listForThread(threadId)).map(({ id }) => id);
+      (
+        await services.world.tasks.listForThread({
+          workspaceId: foundingWorkspaceId,
+          threadId,
+        })
+      ).map(({ id }) => id);
 
     await expect(
       services.queue.retry({
@@ -244,6 +249,7 @@ describe('OwnedTaskQueue linked research', () => {
     });
 
     const { payload } = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
     });
@@ -303,6 +309,7 @@ describe('OwnedTaskQueue chats', () => {
   it('cancels a resumable chat at once', async () => {
     const { task, claimId } = await services.chatClaimed();
     await services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       claimId,

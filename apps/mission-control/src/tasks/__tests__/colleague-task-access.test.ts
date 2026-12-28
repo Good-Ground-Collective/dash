@@ -8,6 +8,7 @@ import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-peopl
 import { MissionStartHarness } from '#src/tasks/__tests__/support/missions/mission-start-harness.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What a start answers when the workspace already runs a mission on the objective. */
 const runningMissionSchema = z.object({
@@ -218,7 +219,12 @@ describe('someone in another workspace', () => {
     expect(
       await Promise.all([taskId, mission].map((id) => colleague.stored(id))),
     ).toEqual(before);
-    expect(await harness.world.chatMessages.pending(taskId)).toEqual([]);
+    expect(
+      await harness.world.chatMessages.pending({
+        workspaceId: foundingWorkspaceId,
+        taskId,
+      }),
+    ).toEqual([]);
     expect(claimId).not.toBeNull();
   });
 });
@@ -236,7 +242,11 @@ describe('work whose starter left the workspace', () => {
       benchId: deskId,
     });
     await colleague.post(`/api/tasks/${research.taskId}/cancel`);
-    const held = () => harness.world.tasks.listForThread(research.threadId);
+    const held = () =>
+      harness.world.tasks.listForThread({
+        workspaceId: foundingWorkspaceId,
+        threadId: research.threadId,
+      });
     colleague.remove(harness.ownerId());
 
     await expect(
@@ -252,7 +262,12 @@ describe('work whose starter left the workspace', () => {
       }),
     ).resolves.toMatchObject(starterLeft);
 
-    expect(await harness.world.chatMessages.pending(taskId)).toEqual([]);
+    expect(
+      await harness.world.chatMessages.pending({
+        workspaceId: foundingWorkspaceId,
+        taskId,
+      }),
+    ).toEqual([]);
     expect(await held()).toHaveLength(1);
     await expect(
       colleague.post(`/api/tasks/${taskId}/cancel`),
@@ -291,6 +306,7 @@ describe('an upload to a chat whose starter left the workspace', () => {
     expect(harness.images.store?.objects.size).toBe(0);
     await expect(
       harness.world.images.find({
+        workspaceId: foundingWorkspaceId,
         taskId,
         sha256: TaskImageFixtures.sha256(body),
       }),

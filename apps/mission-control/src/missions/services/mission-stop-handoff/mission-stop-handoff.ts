@@ -47,7 +47,7 @@ export class PrincipalMissionStopHandoff implements MissionStopHandoff {
   }): Promise<AgentStop[]> {
     AgentReporterGuard.check(props);
 
-    const pending = await this.stops.claimPending(props.caller.principalId);
+    const pending = await this.stops.claimPending(props.caller);
     return pending.map(({ message }) => message);
   }
 
@@ -58,10 +58,7 @@ export class PrincipalMissionStopHandoff implements MissionStopHandoff {
   }): Promise<MissionStopAckResult> {
     AgentReporterGuard.check(props);
 
-    const result = await this.stops.markDelivered(
-      props.caller.principalId,
-      props.stopIds,
-    );
+    const result = await this.stops.markDelivered(props.caller, props.stopIds);
     for (const stop of result.delivered) {
       this.updates.announce({
         workspaceId: props.caller.workspaceId,

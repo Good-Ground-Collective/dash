@@ -206,7 +206,11 @@ describe.skipIf(databaseUrl === null)(
       );
       await world.heartbeat();
       const { questionId, itemId } = await world.ask();
-      await world.items.resolveItem({ id: itemId, reason: 'dismissed' });
+      await world.items.resolveItem({
+        transaction: AgentQuestionsDatabase.required(store).database.system,
+        id: itemId,
+        reason: 'dismissed',
+      });
       await world.goQuiet();
 
       await world.watchdog.sweep({ now: new Date() });

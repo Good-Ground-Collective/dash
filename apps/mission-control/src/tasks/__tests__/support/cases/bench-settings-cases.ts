@@ -47,9 +47,12 @@ export class BenchSettingsCases {
 
   private static defaultsToThirtySixtyFifteen(world: () => TaskWorld): void {
     it('gives a bench with no row thirty, sixty and fifteen minutes', async () => {
-      expect(await world().benchSettings.get(taskIds.deskBench)).toEqual(
-        defaults,
-      );
+      expect(
+        await world().benchSettings.get({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual(defaults);
       expect((await world().benchSettings.list(workspace)).size).toBe(0);
     });
   }
@@ -60,10 +63,18 @@ export class BenchSettingsCases {
       const later = { ...chosen, taskTimeLimitMinutes: 45 };
       await BenchSettingsCases.save(world(), taskIds.deskBench, later);
 
-      expect(await world().benchSettings.get(taskIds.deskBench)).toEqual(later);
-      expect(await world().benchSettings.get(taskIds.spareBench)).toEqual(
-        defaults,
-      );
+      expect(
+        await world().benchSettings.get({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual(later);
+      expect(
+        await world().benchSettings.get({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.spareBench,
+        }),
+      ).toEqual(defaults);
       expect(await world().benchSettings.list(workspace)).toEqual(
         new Map([[taskIds.deskBench, { ...later, maxSlots: null }]]),
       );
@@ -105,9 +116,12 @@ export class BenchSettingsCases {
         }),
       ).rejects.toThrow(TaskOwnershipError);
 
-      expect(await world().benchSettings.get(taskIds.deskBench)).toEqual(
-        chosen,
-      );
+      expect(
+        await world().benchSettings.get({
+          workspaceId: taskIds.otherWorkspace,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual(chosen);
       expect((await world().benchSettings.list(workspace)).size).toBe(0);
       expect(
         (
@@ -145,9 +159,12 @@ export class BenchSettingsCases {
 
       await world().removeUser(taskIds.grace);
 
-      expect(await world().benchSettings.get(taskIds.deskBench)).toEqual(
-        chosen,
-      );
+      expect(
+        await world().benchSettings.get({
+          workspaceId: foundingWorkspaceId,
+          benchId: taskIds.deskBench,
+        }),
+      ).toEqual(chosen);
       expect(await world().benchSettingsSavedBy(taskIds.deskBench)).toBeNull();
     });
   }

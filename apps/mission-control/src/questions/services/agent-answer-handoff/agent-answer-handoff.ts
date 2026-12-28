@@ -47,6 +47,7 @@ export class PrincipalAgentAnswerHandoff implements AgentAnswerHandoff {
 
     const claimed = await this.questions.claimAnswered(
       props.caller.principalId,
+      props.caller.workspaceId,
     );
     return claimed.flatMap(({ answer }) => (answer === null ? [] : [answer]));
   }
@@ -61,6 +62,7 @@ export class PrincipalAgentAnswerHandoff implements AgentAnswerHandoff {
     const result = await this.questions.markDelivered(
       props.caller.principalId,
       props.questionIds,
+      props.caller.workspaceId,
     );
     return {
       delivered: result.delivered.map(({ id }) => id),

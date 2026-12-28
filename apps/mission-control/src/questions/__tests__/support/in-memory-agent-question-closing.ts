@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { inMemoryExecutor } from '#src/platform/__tests__/support/in-memory-executor.ts';
 import type { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import type { AgentQuestionClosingResult } from '#src/questions/contracts/agent-question-closing-result.ts';
 import type { MailboxAnswer } from '#src/questions/contracts/mailbox-batch.ts';
@@ -34,6 +35,7 @@ export class InMemoryAgentQuestionClosing implements AgentQuestionClosingReposit
       items: this.items,
       questionItems: new InMemoryNeedsYouItemQuestions({ items: this.items }),
       ...props,
+      transaction: inMemoryExecutor,
     });
   }
 }

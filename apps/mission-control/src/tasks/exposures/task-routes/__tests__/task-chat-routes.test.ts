@@ -4,6 +4,7 @@ import { HarnessPeople } from '#src/tasks/__tests__/support/people/harness-peopl
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { founding } from '#src/tasks/__tests__/support/task-fixtures.ts';
 
 const unknownId = '00000000-0000-4000-8000-00000000dead';
 
@@ -42,7 +43,9 @@ describe('POST /api/tasks with kind chat', () => {
 
     expect(answer.statusCode).toBe(422);
     expect(answer.body).toMatchObject({ code: 'TASK_BENCH_CANNOT_CHAT' });
-    expect(await harness.world.tasks.offers(deskId, 10)).toEqual([]);
+    expect(
+      await harness.world.tasks.offers({ ...founding, benchId: deskId }, 10),
+    ).toEqual([]);
   });
 
   it('keeps queuing research tasks when no kind is given', async () => {
@@ -73,7 +76,7 @@ describe('POST /api/tasks/:taskId/messages', () => {
       text: 'And the tests?',
       imageIds: [imageId],
     });
-    expect(await harness.world.chatMessages.pending(taskId)).toMatchObject([
+    expect(await ChatScenarios.pending(harness, taskId)).toMatchObject([
       { text: 'And the tests?', seq: 1 },
     ]);
     expect(harness.eventsOf('task.transcript-updated')).toMatchObject([
@@ -84,6 +87,7 @@ describe('POST /api/tasks/:taskId/messages', () => {
   it('queues a resumable chat again', async () => {
     const { taskId, claimId } = await ChatScenarios.held(harness, deskId);
     await harness.world.tasks.applyUpdate({
+      ...founding,
       taskId,
       claimId,
       state: 'resumable',
@@ -126,12 +130,13 @@ describe('POST /api/tasks/:taskId/messages refusals', () => {
       body: { code: 'TASK_NOT_FOUND' },
     });
     expect(unknown.statusCode).toBe(404);
-    expect(await harness.world.chatMessages.pending(taskId)).toEqual([]);
+    expect(await ChatScenarios.pending(harness, taskId)).toEqual([]);
   });
 
   it('answers 409 for an ended chat and for a task that is not a chat', async () => {
     const { taskId, claimId } = await ChatScenarios.held(harness, deskId);
     await harness.world.tasks.finish({
+      ...founding,
       benchId: deskId,
       taskId,
       claimId,
@@ -193,7 +198,11 @@ describe('POST /api/tasks/:taskId/interrupt', () => {
       (await harness.storedTask(taskId))?.interruptRequestedAt,
     ).not.toBeNull();
     expect(
-      await harness.world.chatTasks.takeInterrupt({ taskId, claimId }),
+      await harness.world.chatTasks.takeInterrupt({
+        ...founding,
+        taskId,
+        claimId,
+      }),
     ).toBe(true);
   });
 

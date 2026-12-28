@@ -5,12 +5,13 @@ import { expect, it } from 'vitest';
 import {
   taskIds,
   TaskFixtures,
+  founding,
+  foundingDesk,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskClaimResult } from '#src/tasks/contracts/task-operations.ts';
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, grace, deskBench, spareBench, otherWorkspace } = taskIds;
 
@@ -35,6 +36,7 @@ export class PersonalTokenClaimCases {
     at: number,
   ): Promise<TaskClaimResult> {
     return world.tasks.claim({
+      workspaceId: task.workspaceId,
       benchId: task.benchId ?? deskBench,
       taskId: task.id,
       now: TaskFixtures.after(at),
@@ -110,7 +112,7 @@ export class PersonalTokenClaimCases {
         }
         chosen.push(result.task.claudeTokenId);
         await world().tasks.finish({
-          benchId: deskBench,
+          ...foundingDesk,
           taskId: task.id,
           claimId: TaskQueueing.claimIdOf(result.task),
           outcome: 'done',
@@ -168,7 +170,7 @@ export class PersonalTokenClaimCases {
       expect(task).toMatchObject({ claudeTokenId: rejected });
 
       await world().tasks.finish({
-        benchId: deskBench,
+        ...foundingDesk,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
         outcome: 'done',
@@ -287,15 +289,13 @@ export class PersonalTokenClaimCases {
         claimedAt: TaskFixtures.after(2),
       });
       await tasks.applyUpdate({
+        ...founding,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(first.task),
         state: 'resumable',
         now: TaskFixtures.after(3),
       });
-      await chatTasks.resume({
-        workspaceId: foundingWorkspaceId,
-        taskId: task.id,
-      });
+      await chatTasks.resume({ ...founding, taskId: task.id });
       const second = await PersonalTokenClaimCases.claim(world(), task, 4);
 
       expect(second).toMatchObject({ kind: 'claimed' });
@@ -318,9 +318,9 @@ export class PersonalTokenClaimCases {
       const personal = await TaskQueueing.queue(world());
       const agents = await TaskQueueing.queue(world(), { agentId });
 
-      const offers = await tasks.offers(deskBench, 10, { personal: false });
+      const offers = await tasks.offers(foundingDesk, 10, { personal: false });
       const refused = await tasks.claim({
-        benchId: deskBench,
+        ...foundingDesk,
         taskId: personal.id,
         now: TaskFixtures.after(5),
         personal: false,

@@ -54,7 +54,7 @@ export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
       workspaceId: props.workspaceId,
       status: props.status,
     });
-    return this.withLatestTasks(threads);
+    return this.withLatestTasks(props.workspaceId, threads);
   }
 
   async listForObjective(
@@ -64,7 +64,7 @@ export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
       workspaceId: props.workspaceId,
       scopeId: props.objectiveId,
     });
-    return this.withLatestTasks(threads);
+    return this.withLatestTasks(props.workspaceId, threads);
   }
 
   async detail(
@@ -74,15 +74,21 @@ export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
     if (thread === null) {
       throw new ThreadNotFoundError({ threadId: props.threadId });
     }
-    return { thread, tasks: await this.tasks.listForThread(thread.id) };
+    const tasks = await this.tasks.listForThread({
+      workspaceId: thread.workspaceId,
+      threadId: thread.id,
+    });
+    return { thread, tasks };
   }
 
   private async withLatestTasks(
+    workspaceId: string,
     threads: ResearchThread[],
   ): Promise<{ thread: ResearchThread; latestTask: Task | null }[]> {
-    const latest = await this.tasks.latestForThreads(
-      threads.map((thread) => thread.id),
-    );
+    const latest = await this.tasks.latestForThreads({
+      workspaceId,
+      threadIds: threads.map((thread) => thread.id),
+    });
     return threads.map((thread) => ({
       thread,
       latestTask: latest.get(thread.id) ?? null,

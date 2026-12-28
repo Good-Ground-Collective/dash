@@ -78,9 +78,12 @@ describe('POST /api/tasks/:taskId/messages with images', () => {
       statusCode: 201,
       body: { imageIds: ids },
     });
-    expect(await harness.world.chatMessages.pending(taskId)).toMatchObject([
-      { imageIds: ids },
-    ]);
+    expect(
+      await harness.world.chatMessages.pending({
+        workspaceId: foundingWorkspaceId,
+        taskId,
+      }),
+    ).toMatchObject([{ imageIds: ids }]);
   });
 });
 
@@ -118,7 +121,12 @@ describe('POST /api/tasks/:taskId/messages with images it refuses', () => {
 
     expect(answers.map((answer) => answer.statusCode)).toEqual([422, 422, 422]);
     expect(answers[0]?.body).toMatchObject({ code: 'TASK_IMAGE_REFUSED' });
-    expect(await harness.world.chatMessages.pending(taskId)).toEqual([]);
+    expect(
+      await harness.world.chatMessages.pending({
+        workspaceId: foundingWorkspaceId,
+        taskId,
+      }),
+    ).toEqual([]);
   });
 
   it('answers 422 for five copies of one uploaded image, and stores no message', async () => {
@@ -134,7 +142,12 @@ describe('POST /api/tasks/:taskId/messages with images it refuses', () => {
       statusCode: 422,
       body: { code: 'TASK_IMAGE_REFUSED' },
     });
-    expect(await harness.world.chatMessages.pending(taskId)).toEqual([]);
+    expect(
+      await harness.world.chatMessages.pending({
+        workspaceId: foundingWorkspaceId,
+        taskId,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -154,6 +167,7 @@ describe('POST /api/tasks/:taskId/messages sendNow', () => {
       payload: { text: 'Now', sendNow: true },
     });
     await harness.world.chatMessages.serve({
+      workspaceId: foundingWorkspaceId,
       taskId,
       take: 'urgent',
       now: new Date('2026-07-01T10:00:00.000Z'),

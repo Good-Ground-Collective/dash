@@ -12,6 +12,7 @@ class QuietMissions {
   static async quiet(services: TaskServicesWorld) {
     const { task, claimId } = await services.missionClaimed();
     await services.benchQueue.update({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       claimId,
@@ -31,6 +32,7 @@ class QuietMissions {
   ) {
     await QuietMissions.askToPause(services, mission.taskId);
     await services.world.missionRunControls.take({
+      workspaceId: foundingWorkspaceId,
       ...mission,
       now: services.clock.now(),
     });
@@ -167,6 +169,7 @@ export class MissionSweepCases {
         for (let step = 0; step <= steps; step += 1) {
           services().clock.advance(taskLimits.leaseRenewMs);
           await services().benchQueue.renew({
+            workspaceId: foundingWorkspaceId,
             benchId: taskIds.deskBench,
             taskId: task.id,
             claimId,

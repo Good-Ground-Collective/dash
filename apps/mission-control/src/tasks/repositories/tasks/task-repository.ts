@@ -1,20 +1,11 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { NewTask, Task, TaskLinks } from '#src/tasks/contracts/task.ts';
 import type {
+  BenchPlace,
   TaskCancelProps,
   TaskClaimProps,
   TaskClaimResult,
@@ -24,10 +15,10 @@ import type {
   TaskOfferOptions,
   TaskSweepFailureProps,
   TaskUpdateProps,
+  ThreadPlace,
 } from '#src/tasks/contracts/task-operations.ts';
 import {
   heldTaskStates,
-  openTaskStates,
   unheldTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
@@ -50,6 +41,10 @@ import {
   type StartedThreadTask,
   type TaskInsertionRepository,
 } from '#src/tasks/repositories/task-insertion/task-insertion-repository.ts';
+import {
+  DrizzleTaskSweepRepository,
+  type TaskSweepRepository,
+} from '#src/tasks/repositories/task-sweeps/task-sweep-repository.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskRepositoryPropsSchema = z.object({
@@ -62,7 +57,8 @@ export interface TaskRepository
     TaskClaimRepository,
     TaskInsertionRepository,
     TaskLimitRepository,
-    TaskOfferQuery {
+    TaskOfferQuery,
+    TaskSweepRepository {
   /** The workspace's task, or `null` when the workspace has none with that id. */
   find(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
   /** The task the person started, in whichever workspace it is, or `null`. Only for a person stopping their own work, which they may do from any workspace. */
@@ -71,33 +67,22 @@ export interface TaskRepository
     taskId: string;
   }): Promise<Task | null>;
   /** The thread's tasks, oldest first. */
-  listForThread(threadId: string): Promise<Task[]>;
+  listForThread(thread: ThreadPlace): Promise<Task[]>;
   /** The links of the thread's oldest task, or `{}` when the thread has no task. */
-  firstLinksForThread(threadId: string): Promise<TaskLinks>;
+  firstLinksForThread(thread: ThreadPlace): Promise<TaskLinks>;
   /** The most recently queued task of each given thread. A thread with no task has no entry. */
-  latestForThreads(threadIds: string[]): Promise<Map<string, Task>>;
+  latestForThreads(props: {
+    workspaceId: string;
+    threadIds: string[];
+  }): Promise<Map<string, Task>>;
   /** The thread's most recently ended `done` task, or `null` when none is. */
-  latestDone(threadId: string): Promise<Task | null>;
+  latestDone(thread: ThreadPlace): Promise<Task | null>;
   /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. A `resumable` chat is not held. */
-  held(benchId: string): Promise<Task[]>;
+  held(bench: BenchPlace): Promise<Task[]>;
   /** Notes that the held task was asked to stop (marking it revoked too when `revoked`), or returns `null` when it is not the workspace's or not held. Asking again keeps the first time. */
   requestCancel(props: TaskCancelProps): Promise<Task | null>;
   /** Cancels the task that no bench holds, or returns `null` when it is not the workspace's or not `queued` or `resumable`. */
   cancelQueued(props: TaskCancelProps): Promise<Task | null>;
-  /** The unfinished tasks whose bench was removed. */
-  orphaned(): Promise<Task[]>;
-  /** The `queued` tasks that have a bench, oldest `queuedAt` first. */
-  queuedWithBench(): Promise<Task[]>;
-  /**
-   * Ends an unfinished task as `failed` or `cancelled` for `reason` and drops its claim, so a late
-   * report from the bench finds the lease lost. A held task whose credentials were revoked ends for
-   * that instead, unless its bench is gone: `cancelled` when asked to cancel, else `failed` as
-   * `credentials_revoked`. A held chat so marked is never ended here but released by
-   * `releaseLapsed`. Returns `null` and changes nothing for it, when the task already ended, or
-   * when the lease fence in `props` no longer holds because the bench renewed since the sweep read
-   * it.
-   */
-  failBySweep(props: TaskSweepFailureProps): Promise<Task | null>;
 }
 
 export class DrizzleTaskRepository implements TaskRepository {
@@ -106,6 +91,7 @@ export class DrizzleTaskRepository implements TaskRepository {
   private readonly insertions: TaskInsertionRepository;
   private readonly limits: TaskLimitRepository;
   private readonly offered: TaskOfferQuery;
+  private readonly sweeps: TaskSweepRepository;
 
   constructor(props: z.input<typeof drizzleTaskRepositoryPropsSchema>) {
     const parsed = drizzleTaskRepositoryPropsSchema.parse(props);
@@ -114,6 +100,7 @@ export class DrizzleTaskRepository implements TaskRepository {
     this.insertions = new DrizzleTaskInsertionRepository(parsed);
     this.limits = new DrizzleTaskLimitRepository({ database: this.database });
     this.offered = new DrizzleTaskOfferQuery({ database: this.database });
+    this.sweeps = new DrizzleTaskSweepRepository({ database: this.database });
   }
 
   insert(task: NewTask): Promise<Task> {
@@ -128,15 +115,17 @@ export class DrizzleTaskRepository implements TaskRepository {
     workspaceId: string;
     taskId: string;
   }): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.id, props.taskId),
-          eq(taskTable.workspaceId, props.workspaceId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.workspaceId, props.workspaceId),
+          ),
         ),
-      );
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
@@ -144,7 +133,7 @@ export class DrizzleTaskRepository implements TaskRepository {
     ownerUserId: string;
     taskId: string;
   }): Promise<Task | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select()
       .from(taskTable)
       .where(
@@ -156,66 +145,84 @@ export class DrizzleTaskRepository implements TaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async listForThread(threadId: string): Promise<Task[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(eq(taskTable.threadId, threadId))
-      .orderBy(asc(taskTable.queuedAt));
+  async listForThread(thread: ThreadPlace): Promise<Task[]> {
+    const rows = await this.database.inWorkspace(thread.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskTable)
+        .where(eq(taskTable.threadId, thread.threadId))
+        .orderBy(asc(taskTable.queuedAt)),
+    );
     return rows.map((row) => TaskRows.task(row));
   }
 
-  async firstLinksForThread(threadId: string): Promise<TaskLinks> {
-    const [row] = await this.database.orm
-      .select({ links: taskTable.links })
-      .from(taskTable)
-      .where(eq(taskTable.threadId, threadId))
-      .orderBy(asc(taskTable.queuedAt))
-      .limit(1);
+  async firstLinksForThread(thread: ThreadPlace): Promise<TaskLinks> {
+    const [row] = await this.database.inWorkspace(thread.workspaceId, (tx) =>
+      tx
+        .select({ links: taskTable.links })
+        .from(taskTable)
+        .where(eq(taskTable.threadId, thread.threadId))
+        .orderBy(asc(taskTable.queuedAt))
+        .limit(1),
+    );
     return row?.links ?? {};
   }
 
-  async latestForThreads(threadIds: string[]): Promise<Map<string, Task>> {
-    if (threadIds.length === 0) {
+  async latestForThreads(props: {
+    workspaceId: string;
+    threadIds: string[];
+  }): Promise<Map<string, Task>> {
+    if (props.threadIds.length === 0) {
       return new Map();
     }
-    const rows = await this.database.orm
-      .selectDistinctOn([taskTable.threadId])
-      .from(taskTable)
-      .where(inArray(taskTable.threadId, threadIds))
-      .orderBy(taskTable.threadId, desc(taskTable.queuedAt));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .selectDistinctOn([taskTable.threadId])
+        .from(taskTable)
+        .where(inArray(taskTable.threadId, props.threadIds))
+        .orderBy(taskTable.threadId, desc(taskTable.queuedAt)),
+    );
     return new Map(rows.map((row) => [row.threadId, TaskRows.task(row)]));
   }
 
-  async latestDone(threadId: string): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(and(eq(taskTable.threadId, threadId), eq(taskTable.state, 'done')))
-      .orderBy(desc(taskTable.endedAt))
-      .limit(1);
+  async latestDone(thread: ThreadPlace): Promise<Task | null> {
+    const [row] = await this.database.inWorkspace(thread.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.threadId, thread.threadId),
+            eq(taskTable.state, 'done'),
+          ),
+        )
+        .orderBy(desc(taskTable.endedAt))
+        .limit(1),
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
   offers(
-    benchId: string,
+    bench: BenchPlace,
     limit: number,
     options?: TaskOfferOptions,
   ): Promise<Task[]> {
-    return this.offered.offers(benchId, limit, options);
+    return this.offered.offers(bench, limit, options);
   }
 
-  async held(benchId: string): Promise<Task[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.serviceProfileId, benchId),
-          inArray(taskTable.state, heldTaskStates),
-        ),
-      )
-      .orderBy(asc(taskTable.queuedAt));
+  async held(bench: BenchPlace): Promise<Task[]> {
+    const rows = await this.database.inWorkspace(bench.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.serviceProfileId, bench.benchId),
+            inArray(taskTable.state, heldTaskStates),
+          ),
+        )
+        .orderBy(asc(taskTable.queuedAt)),
+    );
     return rows.map((row) => TaskRows.task(row));
   }
 
@@ -238,39 +245,43 @@ export class DrizzleTaskRepository implements TaskRepository {
   }
 
   async requestCancel(props: TaskCancelProps): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .update(taskTable)
-      .set({
-        cancelRequestedAt: sql`coalesce(${taskTable.cancelRequestedAt}, ${props.now.toISOString()}::timestamptz)`,
-        ...RevocationWrites.asked(props),
-      })
-      .where(
-        and(
-          eq(taskTable.id, props.taskId),
-          eq(taskTable.workspaceId, props.workspaceId),
-          inArray(taskTable.state, heldTaskStates),
-        ),
-      )
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(taskTable)
+        .set({
+          cancelRequestedAt: sql`coalesce(${taskTable.cancelRequestedAt}, ${props.now.toISOString()}::timestamptz)`,
+          ...RevocationWrites.asked(props),
+        })
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.workspaceId, props.workspaceId),
+            inArray(taskTable.state, heldTaskStates),
+          ),
+        )
+        .returning(),
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
   async cancelQueued(props: TaskCancelProps): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .update(taskTable)
-      .set({
-        state: 'cancelled',
-        endedAt: props.now,
-        ...RevocationWrites.cancelled(props),
-      })
-      .where(
-        and(
-          eq(taskTable.id, props.taskId),
-          eq(taskTable.workspaceId, props.workspaceId),
-          inArray(taskTable.state, unheldTaskStates),
-        ),
-      )
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(taskTable)
+        .set({
+          state: 'cancelled',
+          endedAt: props.now,
+          ...RevocationWrites.cancelled(props),
+        })
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.workspaceId, props.workspaceId),
+            inArray(taskTable.state, unheldTaskStates),
+          ),
+        )
+        .returning(),
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
@@ -286,62 +297,15 @@ export class DrizzleTaskRepository implements TaskRepository {
     return this.limits.silent(now);
   }
 
-  async orphaned(): Promise<Task[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          inArray(taskTable.state, openTaskStates),
-          isNull(taskTable.serviceProfileId),
-        ),
-      )
-      .orderBy(asc(taskTable.queuedAt));
-    return rows.map((row) => TaskRows.task(row));
+  orphaned(): Promise<Task[]> {
+    return this.sweeps.orphaned();
   }
 
-  async queuedWithBench(): Promise<Task[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.state, 'queued'),
-          isNotNull(taskTable.serviceProfileId),
-        ),
-      )
-      .orderBy(asc(taskTable.queuedAt));
-    return rows.map((row) => TaskRows.task(row));
+  queuedWithBench(): Promise<Task[]> {
+    return this.sweeps.queuedWithBench();
   }
 
-  async failBySweep(props: TaskSweepFailureProps): Promise<Task | null> {
-    const swept = RevocationWrites.swept(props);
-    const [row] = await this.database.orm
-      .update(taskTable)
-      .set({
-        ...swept.set,
-        endedAt: props.now,
-        claimId: null,
-        leaseExpiresAt: null,
-        questionId: null,
-      })
-      .where(
-        and(
-          eq(taskTable.id, props.taskId),
-          inArray(taskTable.state, openTaskStates),
-          swept.fence,
-          props.onlyIfState === undefined
-            ? undefined
-            : eq(taskTable.state, props.onlyIfState),
-          props.leaseExpiredBefore === undefined
-            ? undefined
-            : lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),
-          props.lastProgressAt === undefined
-            ? undefined
-            : sql`${taskTable.lastProgressAt} is not distinct from ${props.lastProgressAt?.toISOString() ?? null}::timestamptz`,
-        ),
-      )
-      .returning();
-    return row === undefined ? null : TaskRows.task(row);
+  failBySweep(props: TaskSweepFailureProps): Promise<Task | null> {
+    return this.sweeps.failBySweep(props);
   }
 }

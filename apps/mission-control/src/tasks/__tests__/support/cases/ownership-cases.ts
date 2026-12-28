@@ -95,9 +95,24 @@ export class OwnershipCases {
         world().tasks.insert(TaskFixtures.task(otherThread.id)),
       ).rejects.toThrow(TaskOwnershipError);
 
-      expect(await world().tasks.offers(taskIds.graceBench, 10)).toEqual([]);
-      expect(await world().tasks.listForThread(ownThread.id)).toEqual([]);
-      expect(await world().tasks.listForThread(otherThread.id)).toEqual([]);
+      expect(
+        await world().tasks.offers(
+          { workspaceId: taskIds.otherWorkspace, benchId: taskIds.graceBench },
+          10,
+        ),
+      ).toEqual([]);
+      expect(
+        await world().tasks.listForThread({
+          workspaceId: foundingWorkspaceId,
+          threadId: ownThread.id,
+        }),
+      ).toEqual([]);
+      expect(
+        await world().tasks.listForThread({
+          workspaceId: taskIds.otherWorkspace,
+          threadId: otherThread.id,
+        }),
+      ).toEqual([]);
     });
   }
 

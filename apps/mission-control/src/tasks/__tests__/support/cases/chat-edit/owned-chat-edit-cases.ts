@@ -9,6 +9,7 @@ import {
   TaskNotChatError,
   TaskNotFoundError,
 } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** What `OwnedTaskChats.edit` changes and refuses. */
 export class OwnedChatEditCases {
@@ -37,6 +38,7 @@ export class OwnedChatEditCases {
           { taskId: task.id, seq: 1 },
         ]);
         const served = await services().benchChat.serve({
+          workspaceId: foundingWorkspaceId,
           benchId: taskIds.deskBench,
           taskId: task.id,
           claimId,
@@ -53,10 +55,15 @@ export class OwnedChatEditCases {
       const claim = { benchId: taskIds.deskBench, taskId: task.id, claimId };
       await services().said(task.id, 'Old');
       await services().benchChat.storeEntries({
+        workspaceId: foundingWorkspaceId,
         ...claim,
         entries: [{ seq: 1, role: 'agent', text: 'Hi' }],
       });
-      await services().benchChat.serve({ ...claim, take: 'all' });
+      await services().benchChat.serve({
+        workspaceId: foundingWorkspaceId,
+        ...claim,
+        take: 'all',
+      });
       const edit = (seq: number) => services().edited({ taskId: task.id, seq });
 
       await expect(edit(1)).rejects.toThrow(TaskMessageAlreadyTakenError);
@@ -83,7 +90,10 @@ export class OwnedChatEditCases {
         services().edited({ taskId: task.id, userId: taskIds.grace }),
       ).rejects.toThrow(TaskMessageNotFoundError);
       expect(
-        await services().world.chatMessages.pending(task.id),
+        await services().world.chatMessages.pending({
+          workspaceId: foundingWorkspaceId,
+          taskId: task.id,
+        }),
       ).toMatchObject([{ text: 'Old', sendNow: false }]);
       expect(services().chatEvents.edits).toEqual([]);
     });
@@ -97,6 +107,7 @@ export class OwnedChatEditCases {
       await services().said(task.id, 'Old');
       const research = await services().asked();
       await services().benchQueue.finish({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,

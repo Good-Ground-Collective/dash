@@ -5,6 +5,7 @@ import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-w
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A release for a personal run claimed just now, whose bench no principal record names. */
 class UnknownBenchRun {
@@ -25,6 +26,7 @@ class UnknownBenchRun {
     });
     const issue = () =>
       release.issue({
+        workspaceId: foundingWorkspaceId,
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),

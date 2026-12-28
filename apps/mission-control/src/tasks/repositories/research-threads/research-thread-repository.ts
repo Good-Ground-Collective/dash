@@ -1,11 +1,15 @@
 import { and, desc, eq, isNotNull, notExists } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 import type {
   NewResearchThread,
   ResearchThread,
 } from '#src/tasks/contracts/task.ts';
+import type { ThreadPlace } from '#src/tasks/contracts/task-operations.ts';
 import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-states.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { ThreadInsertion } from '#src/tasks/repositories/research-threads/thread-insertion.ts';
@@ -44,7 +48,7 @@ export interface ResearchThreadRepository {
     now: Date;
   }): Promise<ResearchThread | null>;
   /** Records that the thread had activity at `now`. */
-  touch(props: { threadId: string; now: Date }): Promise<void>;
+  touch(props: ThreadPlace & { now: Date }): Promise<void>;
 }
 
 export class DrizzleResearchThreadRepository implements ResearchThreadRepository {
@@ -61,22 +65,26 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
     thread: NewResearchThread;
     now: Date;
   }): Promise<ResearchThread> {
-    return ThreadInsertion.store({ executor: this.database.orm, ...props });
+    return this.database.inWorkspace(props.thread.workspaceId, (tx) =>
+      ThreadInsertion.store({ executor: tx, ...props }),
+    );
   }
 
   async find(props: {
     workspaceId: string;
     threadId: string;
   }): Promise<ResearchThread | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(researchThreadTable)
-      .where(
-        and(
-          eq(researchThreadTable.id, props.threadId),
-          eq(researchThreadTable.workspaceId, props.workspaceId),
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(researchThreadTable)
+        .where(
+          and(
+            eq(researchThreadTable.id, props.threadId),
+            eq(researchThreadTable.workspaceId, props.workspaceId),
+          ),
         ),
-      );
+    );
     return row ?? null;
   }
 
@@ -84,41 +92,45 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
     workspaceId: string;
     status?: ThreadStatus | undefined;
   }): Promise<ResearchThread[]> {
-    return this.database.orm
-      .select()
-      .from(researchThreadTable)
-      .where(
-        and(
-          eq(researchThreadTable.workspaceId, props.workspaceId),
-          props.status === undefined
-            ? undefined
-            : eq(researchThreadTable.status, props.status),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(researchThreadTable)
+        .where(
+          and(
+            eq(researchThreadTable.workspaceId, props.workspaceId),
+            props.status === undefined
+              ? undefined
+              : eq(researchThreadTable.status, props.status),
+          ),
+        )
+        .orderBy(
+          desc(researchThreadTable.updatedAt),
+          desc(researchThreadTable.id),
         ),
-      )
-      .orderBy(
-        desc(researchThreadTable.updatedAt),
-        desc(researchThreadTable.id),
-      );
+    );
   }
 
   async listForObjective(props: {
     workspaceId: string;
     scopeId: string;
   }): Promise<ResearchThread[]> {
-    return this.database.orm
-      .select()
-      .from(researchThreadTable)
-      .where(
-        and(
-          eq(researchThreadTable.workspaceId, props.workspaceId),
-          eq(researchThreadTable.scopeId, props.scopeId),
-          notExists(this.missionTasksOfThread()),
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(researchThreadTable)
+        .where(
+          and(
+            eq(researchThreadTable.workspaceId, props.workspaceId),
+            eq(researchThreadTable.scopeId, props.scopeId),
+            notExists(this.missionTasksOfThread(tx)),
+          ),
+        )
+        .orderBy(
+          desc(researchThreadTable.createdAt),
+          desc(researchThreadTable.id),
         ),
-      )
-      .orderBy(
-        desc(researchThreadTable.createdAt),
-        desc(researchThreadTable.id),
-      );
+    );
   }
 
   async setStatus(props: {
@@ -127,32 +139,36 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
     status: ThreadStatus;
     now: Date;
   }): Promise<ResearchThread | null> {
-    const [row] = await this.database.orm
-      .update(researchThreadTable)
-      .set({
-        status: props.status,
-        updatedAt: props.now,
-        answeredAt: props.status === 'answered' ? props.now : null,
-      })
-      .where(
-        and(
-          eq(researchThreadTable.id, props.threadId),
-          eq(researchThreadTable.workspaceId, props.workspaceId),
-        ),
-      )
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(researchThreadTable)
+        .set({
+          status: props.status,
+          updatedAt: props.now,
+          answeredAt: props.status === 'answered' ? props.now : null,
+        })
+        .where(
+          and(
+            eq(researchThreadTable.id, props.threadId),
+            eq(researchThreadTable.workspaceId, props.workspaceId),
+          ),
+        )
+        .returning(),
+    );
     return row ?? null;
   }
 
-  async touch(props: { threadId: string; now: Date }): Promise<void> {
-    await this.database.orm
-      .update(researchThreadTable)
-      .set({ updatedAt: props.now })
-      .where(eq(researchThreadTable.id, props.threadId));
+  async touch(props: ThreadPlace & { now: Date }): Promise<void> {
+    await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(researchThreadTable)
+        .set({ updatedAt: props.now })
+        .where(eq(researchThreadTable.id, props.threadId)),
+    );
   }
 
-  private missionTasksOfThread() {
-    return this.database.orm
+  private missionTasksOfThread(executor: DatabaseExecutor) {
+    return executor
       .select({ id: taskTable.id })
       .from(taskTable)
       .where(

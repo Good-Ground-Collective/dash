@@ -51,7 +51,7 @@ export class BenchTaskChatRoutes {
       },
       async (request) => {
         const { messages, interrupt, control } = await this.chat.serve({
-          benchId: AuthorizedBench.idOf({
+          ...AuthorizedBench.of({
             authentication: this.authentication,
             request,
           }),
@@ -90,7 +90,7 @@ export class BenchTaskChatRoutes {
       },
       async (request, reply) => {
         await this.chat.acknowledge({
-          benchId: AuthorizedBench.idOf({
+          ...AuthorizedBench.of({
             authentication: this.authentication,
             request,
           }),
@@ -118,7 +118,7 @@ export class BenchTaskChatRoutes {
       },
       async (request, reply) => {
         await this.chat.storeEntries({
-          benchId: AuthorizedBench.idOf({
+          ...AuthorizedBench.of({
             authentication: this.authentication,
             request,
           }),
@@ -144,7 +144,7 @@ export class BenchTaskChatRoutes {
       },
       async (request, reply) => {
         await this.chat.publishDelta({
-          benchId: AuthorizedBench.idOf({
+          ...AuthorizedBench.of({
             authentication: this.authentication,
             request,
           }),

@@ -1,9 +1,8 @@
 import {
   type AgentAnswer,
-  agentAnswerReasons,
   type AgentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -16,14 +15,15 @@ import type {
   QuestionTransitionResult,
   RecordQuestionResult,
 } from '#src/questions/contracts/agent-question-results.ts';
-import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import { AgentQuestionDelivery } from '#src/questions/repositories/agent-questions/agent-question-delivery.ts';
 import { AgentQuestionLookup } from '#src/questions/repositories/agent-questions/agent-question-lookup.ts';
-import {
-  agentQuestionClaimLimit,
-  type AgentQuestionRepository,
+import type {
+  AgentQuestionRepository,
+  AgentQuestionScope,
 } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import { AgentQuestionRows } from '#src/questions/repositories/agent-questions/agent-question-rows.ts';
 import { AgentQuestionSessionScope } from '#src/questions/repositories/agent-questions/agent-question-session-scope.ts';
+import { AgentQuestionTransitions } from '#src/questions/repositories/agent-questions/agent-question-transitions.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
 const drizzleAgentQuestionRepositoryPropsSchema = z.object({
@@ -42,12 +42,17 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
 
   readonly listForSession: AgentQuestionRepository['listForSession'] = (
     props,
-  ) => AgentQuestionLookup.ofSession({ executor: this.database.orm, ...props });
+  ) =>
+    this.database.inWorkspace(props.workspaceId, (tx) =>
+      AgentQuestionLookup.ofSession({ ...props, executor: tx }),
+    );
 
   readonly findInWorkspace: AgentQuestionRepository['findInWorkspace'] = (
     props,
   ) =>
-    AgentQuestionLookup.inWorkspace({ executor: this.database.orm, ...props });
+    this.database.inWorkspace(props.workspaceId, (tx) =>
+      AgentQuestionLookup.inWorkspace({ ...props, executor: tx }),
+    );
 
   async record(props: {
     id: string;
@@ -56,10 +61,9 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     agentId: string | null;
     needsYouItemId: string | null;
     message: AgentQuestion;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<RecordQuestionResult> {
-    const executor = props.transaction ?? this.database.orm;
-    const [created] = await executor
+    const [created] = await props.transaction
       .insert(agentQuestionTable)
       .values({
         id: props.id,
@@ -75,7 +79,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       return { kind: 'recorded', question: AgentQuestionRows.record(created) };
     }
 
-    const existing = await AgentQuestionLookup.byId(executor, props.id);
+    const existing = await AgentQuestionLookup.byId(
+      props.transaction,
+      props.id,
+    );
     if (existing === null || existing.principalId !== props.principalId) {
       return { kind: 'held_by_other_principal' };
     }
@@ -85,237 +92,181 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   async linkNeedsYouItem(props: {
     id: string;
     needsYouItemId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<void> {
-    await (props.transaction ?? this.database.orm)
+    await props.transaction
       .update(agentQuestionTable)
       .set({ needsYouItemId: props.needsYouItemId })
       .where(eq(agentQuestionTable.id, props.id));
   }
 
-  find(id: string): Promise<AgentQuestionRecord | null> {
-    return AgentQuestionLookup.byId(this.database.orm, id);
-  }
-
   async listOpenForNeedsYouItem(
     needsYouItemId: string,
+    workspaceId: string,
   ): Promise<AgentQuestionRecord[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(agentQuestionTable)
-      .where(
-        and(
-          eq(agentQuestionTable.needsYouItemId, needsYouItemId),
-          eq(agentQuestionTable.status, 'open'),
+    const rows = await this.database.inWorkspace(workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentQuestionTable)
+        .where(
+          and(
+            eq(agentQuestionTable.needsYouItemId, needsYouItemId),
+            eq(agentQuestionTable.status, 'open'),
+          ),
+        )
+        .orderBy(
+          desc(agentQuestionTable.openedAt),
+          desc(agentQuestionTable.id),
         ),
-      )
-      .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
+    );
     return rows.map((row) => AgentQuestionRows.record(row));
   }
 
   async listOpenForSession(props: {
+    workspaceId: string;
     principalId: string;
     sessionId: string;
   }): Promise<AgentQuestionRecord[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(agentQuestionTable)
-      .where(
-        and(
-          eq(agentQuestionTable.reportedBy, props.principalId),
-          eq(agentQuestionTable.sessionId, props.sessionId),
-          eq(agentQuestionTable.status, 'open'),
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(agentQuestionTable)
+        .where(
+          and(
+            eq(agentQuestionTable.reportedBy, props.principalId),
+            eq(agentQuestionTable.sessionId, props.sessionId),
+            eq(agentQuestionTable.status, 'open'),
+          ),
+        )
+        .orderBy(
+          desc(agentQuestionTable.openedAt),
+          desc(agentQuestionTable.id),
         ),
-      )
-      .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
+    );
     return rows.map((row) => AgentQuestionRows.record(row));
   }
 
   async findForPrincipal(
     id: string,
     principalId: string,
-    transaction?: DatabaseExecutor | undefined,
+    scope: AgentQuestionScope,
   ): Promise<AgentQuestionRecord | null> {
-    const found = await AgentQuestionLookup.byId(
-      transaction ?? this.database.orm,
-      id,
+    const found = await this.within(scope, (executor) =>
+      AgentQuestionLookup.byId(executor, id),
     );
     return found?.principalId === principalId ? found : null;
   }
 
-  async answer(
+  answer(
     id: string,
     answer: AgentAnswer,
     userId: string,
+    workspaceId: string,
   ): Promise<QuestionTransitionResult> {
-    const now = new Date();
-    const [row] = await this.database.orm
-      .update(agentQuestionTable)
-      .set({
-        status: 'answered',
+    return this.database.inWorkspace(workspaceId, (tx) =>
+      AgentQuestionTransitions.answerInDash({
+        executor: tx,
+        id,
         answer,
-        answeredIn: 'dash',
-        answeredByUserId: userId,
-        answeredAt: now,
-      })
-      .where(
-        and(
-          eq(agentQuestionTable.id, id),
-          eq(agentQuestionTable.status, 'open'),
-        ),
-      )
-      .returning();
-    return this.transitionResult(this.database.orm, id, row);
+        userId,
+      }),
+    );
   }
 
   close(
     id: string,
     outcome: 'answered' | 'withdrawn',
     answeredIn: 'terminal',
-    answer?: AgentAnswer,
-    transaction?: DatabaseExecutor | undefined,
-  ): Promise<QuestionTransitionResult>;
-  close(
-    id: string,
-    outcome: 'cancelled' | 'withdrawn',
-    answeredIn: null,
-  ): Promise<QuestionTransitionResult>;
-  async close(
-    id: string,
-    outcome: AgentQuestionOutcome,
-    answeredIn: 'terminal' | null,
-    answer?: AgentAnswer,
-    transaction?: DatabaseExecutor | undefined,
+    answer: AgentAnswer | undefined,
+    transaction: DatabaseExecutor,
   ): Promise<QuestionTransitionResult> {
-    const now = new Date();
-    const [row] = await (transaction ?? this.database.orm)
-      .update(agentQuestionTable)
-      .set({
-        status: outcome,
-        answeredIn,
-        answer: answer ?? null,
-        answeredAt: outcome === 'answered' ? now : null,
-        closedAt: now,
-      })
-      .where(
-        and(
-          eq(agentQuestionTable.id, id),
-          eq(agentQuestionTable.status, 'open'),
-        ),
-      )
-      .returning();
-    return this.transitionResult(transaction ?? this.database.orm, id, row);
+    return AgentQuestionTransitions.end({
+      executor: transaction,
+      id,
+      outcome,
+      answeredIn,
+      answer,
+    });
   }
 
-  async answerWithdrawn(
+  closeUnanswered(props: {
+    id: string;
+    outcome: 'cancelled' | 'withdrawn';
+    workspaceId: string;
+  }): Promise<QuestionTransitionResult> {
+    return this.database.inWorkspace(props.workspaceId, (tx) =>
+      AgentQuestionTransitions.end({
+        executor: tx,
+        id: props.id,
+        outcome: props.outcome,
+        answeredIn: null,
+      }),
+    );
+  }
+
+  answerWithdrawn(
     id: string,
     answer: AgentAnswer,
-    transaction?: DatabaseExecutor | undefined,
+    transaction: DatabaseExecutor,
   ): Promise<QuestionTransitionResult> {
-    const executor = transaction ?? this.database.orm;
-    const now = new Date();
-    const [row] = await executor
-      .update(agentQuestionTable)
-      .set({
-        status: 'answered',
-        answer,
-        answeredIn: 'terminal',
-        answeredAt: now,
-        closedAt: now,
-      })
-      .where(
-        and(
-          eq(agentQuestionTable.id, id),
-          eq(agentQuestionTable.status, 'withdrawn'),
-          eq(agentQuestionTable.answeredIn, 'terminal'),
-          inArray(
-            sql<string>`${agentQuestionTable.answer} -> 'payload' ->> 'reason'`,
-            [...agentAnswerReasons],
-          ),
-        ),
-      )
-      .returning();
-    return this.transitionResult(executor, id, row);
+    return AgentQuestionTransitions.answerWithdrawn({
+      executor: transaction,
+      id,
+      answer,
+    });
   }
 
   async cancelSession(
     principalId: string,
     sessionId: string,
-    transaction?: DatabaseExecutor | undefined,
+    scope: AgentQuestionScope,
     sparing: readonly string[] = [],
   ): Promise<AgentQuestionRecord[]> {
-    const rows = await (transaction ?? this.database.orm)
-      .update(agentQuestionTable)
-      .set({ status: 'cancelled', closedAt: new Date() })
-      .where(
-        AgentQuestionSessionScope.openUnspared({
-          principalId,
-          sessionId,
-          sparing,
-        }),
-      )
-      .returning();
+    const rows = await this.within(scope, (executor) =>
+      executor
+        .update(agentQuestionTable)
+        .set({ status: 'cancelled', closedAt: new Date() })
+        .where(
+          AgentQuestionSessionScope.openUnspared({
+            principalId,
+            sessionId,
+            sparing,
+          }),
+        )
+        .returning(),
+    );
     return rows.map((row) => AgentQuestionRows.record(row));
   }
 
-  async claimAnswered(principalId: string): Promise<AgentQuestionRecord[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(agentQuestionTable)
-      .where(
-        and(
-          eq(agentQuestionTable.reportedBy, principalId),
-          eq(agentQuestionTable.status, 'answered'),
-          eq(agentQuestionTable.answeredIn, 'dash'),
-        ),
-      )
-      .orderBy(asc(agentQuestionTable.answeredAt), asc(agentQuestionTable.id))
-      .limit(agentQuestionClaimLimit);
-    return rows.map((row) => AgentQuestionRows.record(row));
+  claimAnswered(
+    principalId: string,
+    workspaceId: string,
+  ): Promise<AgentQuestionRecord[]> {
+    return this.database.inWorkspace(workspaceId, (tx) =>
+      AgentQuestionDelivery.claim({ executor: tx, principalId }),
+    );
   }
 
   async markDelivered(
     principalId: string,
     ids: readonly string[],
+    workspaceId: string,
   ): Promise<MarkDeliveredResult> {
     if (ids.length === 0) {
       return { delivered: [], ignoredIds: [] };
     }
 
-    const now = new Date();
-    const rows = await this.database.orm
-      .update(agentQuestionTable)
-      .set({ status: 'delivered', deliveredAt: now, closedAt: now })
-      .where(
-        and(
-          inArray(agentQuestionTable.id, [...ids]),
-          eq(agentQuestionTable.reportedBy, principalId),
-          eq(agentQuestionTable.status, 'answered'),
-          eq(agentQuestionTable.answeredIn, 'dash'),
-        ),
-      )
-      .returning();
-
-    const deliveredIds = new Set(rows.map((row) => row.id));
-    return {
-      delivered: rows.map((row) => AgentQuestionRows.record(row)),
-      ignoredIds: ids.filter((id) => !deliveredIds.has(id)),
-    };
+    return this.database.inWorkspace(workspaceId, (tx) =>
+      AgentQuestionDelivery.markDelivered({ executor: tx, principalId, ids }),
+    );
   }
 
-  private async transitionResult(
-    executor: DatabaseExecutor,
-    id: string,
-    changed: typeof agentQuestionTable.$inferSelect | undefined,
-  ): Promise<QuestionTransitionResult> {
-    if (changed !== undefined) {
-      return { kind: 'changed', question: AgentQuestionRows.record(changed) };
-    }
-
-    const current = await AgentQuestionLookup.byId(executor, id);
-    if (current === null) {
-      return { kind: 'not_found' };
-    }
-    return { kind: 'not_open', question: current };
+  /** Runs `work` on the caller's transaction, else in the workspace named. */
+  private within<T>(
+    scope: AgentQuestionScope,
+    work: (executor: DatabaseExecutor) => Promise<T>,
+  ): Promise<T> {
+    if (scope.transaction !== undefined) return work(scope.transaction);
+    return this.database.inWorkspace(scope.workspaceId, work);
   }
 }

@@ -23,7 +23,11 @@ export class ClaimedAgentRun {
       agentId,
     });
     const taskId = task.id;
-    const { payload } = await services.benchQueue.claim({ benchId, taskId });
+    const { payload } = await services.benchQueue.claim({
+      workspaceId: foundingWorkspaceId,
+      benchId,
+      taskId,
+    });
     const ids = { benchId, taskId, claimId: payload.claimId };
     return {
       services,
@@ -33,6 +37,7 @@ export class ClaimedAgentRun {
       token: () => claudeTokens.tokens.find({ id: claudeTokenId }),
       failed: (code: string) =>
         services.benchQueue.finish({
+          workspaceId: foundingWorkspaceId,
           ...ids,
           outcome: 'failed',
           failure: { code, message: 'Claude refused the token of this run' },

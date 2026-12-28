@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { inMemoryExecutor } from '#src/platform/__tests__/support/in-memory-executor.ts';
 import type { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
@@ -36,6 +37,7 @@ export class InMemoryAgentQuestionSettlement implements AgentQuestionSettlementR
       questionItems: new InMemoryNeedsYouItemQuestions({ items: this.items }),
       questions: this.questions,
       item,
+      transaction: inMemoryExecutor,
     });
   }
 }

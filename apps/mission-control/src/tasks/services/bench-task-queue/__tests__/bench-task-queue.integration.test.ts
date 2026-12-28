@@ -5,6 +5,7 @@ import { RefusedTokenRuns } from '#src/tasks/__tests__/support/revocation/refuse
 import { RevocationWorld } from '#src/tasks/__tests__/support/revocation/revocation-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskLeaseLostError } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe.skipIf(inject('databaseUrl') === null)(
   'what a bench whose run’s Claude token was removed hears',
@@ -76,6 +77,7 @@ describe.skipIf(inject('databaseUrl') === null)(
     it('queues a chat with a message waiting at once, and announces it queued', async () => {
       const task = await bench.revoked('chat');
       await world.store.chatMessages.recordMessage({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         authorUserId: taskIds.ada,
         text: 'Carry on.',

@@ -6,6 +6,7 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskClaimProps } from '#src/tasks/contracts/task-operations.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const benchId = taskIds.deskBench;
 
@@ -31,7 +32,7 @@ class HostMissions {
 
   static async offered(world: TaskWorld, os?: string | null) {
     const offers = await world.tasks.offers(
-      benchId,
+      { workspaceId: foundingWorkspaceId, benchId },
       10,
       os === undefined ? {} : { os },
     );
@@ -40,6 +41,7 @@ class HostMissions {
 
   static claim(world: TaskWorld, task: Task, os?: string | null) {
     const props: TaskClaimProps = {
+      workspaceId: foundingWorkspaceId,
       benchId,
       taskId: task.id,
       now: MissionRunFixtures.at(300),

@@ -11,6 +11,7 @@ import {
   taskBenchSettingsChangeSchema,
   taskBenchSettingsSchema,
 } from '#src/tasks/contracts/task.ts';
+import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
 import { TaskOwnershipError, TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { BenchOwnership } from '#src/tasks/repositories/benches/bench-ownership.ts';
@@ -22,7 +23,7 @@ const drizzleTaskBenchSettingsRepositoryPropsSchema = z.object({
 
 export interface TaskBenchSettingsRepository {
   /** The limits of the bench, or the defaults when none were chosen. */
-  get(benchId: string): Promise<TaskBenchLimits>;
+  get(bench: BenchPlace): Promise<TaskBenchLimits>;
   /** What was chosen for the workspace's benches, by bench id. A bench nothing was chosen for has no entry. */
   list(props: { workspaceId: string }): Promise<Map<string, TaskBenchSettings>>;
   /**
@@ -47,11 +48,13 @@ export class DrizzleTaskBenchSettingsRepository implements TaskBenchSettingsRepo
       drizzleTaskBenchSettingsRepositoryPropsSchema.parse(props).database;
   }
 
-  async get(benchId: string): Promise<TaskBenchLimits> {
-    const [row] = await this.database.orm
-      .select()
-      .from(taskBenchSettingsTable)
-      .where(eq(taskBenchSettingsTable.benchId, benchId));
+  async get(bench: BenchPlace): Promise<TaskBenchLimits> {
+    const [row] = await this.database.inWorkspace(bench.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskBenchSettingsTable)
+        .where(eq(taskBenchSettingsTable.benchId, bench.benchId)),
+    );
     return row === undefined
       ? { ...defaultTaskBenchLimits }
       : taskBenchLimitsSchema.parse(row);
@@ -60,14 +63,16 @@ export class DrizzleTaskBenchSettingsRepository implements TaskBenchSettingsRepo
   async list(props: {
     workspaceId: string;
   }): Promise<Map<string, TaskBenchSettings>> {
-    const rows = await this.database.orm
-      .select({ chosen: taskBenchSettingsTable })
-      .from(taskBenchSettingsTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, taskBenchSettingsTable.benchId),
-      )
-      .where(eq(serviceProfileTable.workspaceId, props.workspaceId));
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ chosen: taskBenchSettingsTable })
+        .from(taskBenchSettingsTable)
+        .innerJoin(
+          serviceProfileTable,
+          eq(serviceProfileTable.principalId, taskBenchSettingsTable.benchId),
+        )
+        .where(eq(serviceProfileTable.workspaceId, props.workspaceId)),
+    );
     return new Map(
       rows.map(({ chosen }) => [
         chosen.benchId,
@@ -84,24 +89,22 @@ export class DrizzleTaskBenchSettingsRepository implements TaskBenchSettingsRepo
   }): Promise<TaskBenchSettings> {
     const { updatedBy, workspaceId, benchId } = props;
     const chosen = taskBenchSettingsChangeSchema.parse(props.settings);
-    if (
-      !(await BenchOwnership.owns({
-        database: this.database,
-        workspaceId,
-        benchId,
-      }))
-    ) {
-      throw new TaskOwnershipError({ subject: 'bench' });
-    }
+    const [row] = await this.database.inWorkspace(workspaceId, async (tx) => {
+      if (
+        !(await BenchOwnership.owns({ executor: tx, workspaceId, benchId }))
+      ) {
+        throw new TaskOwnershipError({ subject: 'bench' });
+      }
 
-    const [row] = await this.database.orm
-      .insert(taskBenchSettingsTable)
-      .values({ benchId, updatedBy, ...chosen })
-      .onConflictDoUpdate({
-        target: taskBenchSettingsTable.benchId,
-        set: { ...chosen, updatedBy, updatedAt: sql`now()` },
-      })
-      .returning();
+      return tx
+        .insert(taskBenchSettingsTable)
+        .values({ benchId, updatedBy, ...chosen })
+        .onConflictDoUpdate({
+          target: taskBenchSettingsTable.benchId,
+          set: { ...chosen, updatedBy, updatedAt: sql`now()` },
+        })
+        .returning();
+    });
     if (row === undefined) {
       throw new TaskStoreWriteError({ record: 'task bench settings' });
     }

@@ -47,23 +47,28 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
     }
 
     const patterns = TicketRef.likePatterns(props.refs);
-    const rows = await this.database.orm
-      .select({ question: agentQuestionTable, reporterName: userTable.name })
-      .from(agentQuestionTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, agentQuestionTable.reportedBy),
-      )
-      .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
-      .where(
-        and(
-          eq(serviceProfileTable.workspaceId, props.workspaceId),
-          eq(agentQuestionTable.status, 'open'),
-          isNotNull(agentQuestionTable.needsYouItemId),
-          sql`regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike any(${sql.param(patterns)}::text[])`,
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ question: agentQuestionTable, reporterName: userTable.name })
+        .from(agentQuestionTable)
+        .innerJoin(
+          serviceProfileTable,
+          eq(serviceProfileTable.principalId, agentQuestionTable.reportedBy),
+        )
+        .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
+        .where(
+          and(
+            eq(serviceProfileTable.workspaceId, props.workspaceId),
+            eq(agentQuestionTable.status, 'open'),
+            isNotNull(agentQuestionTable.needsYouItemId),
+            sql`regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike any(${sql.param(patterns)}::text[])`,
+          ),
+        )
+        .orderBy(
+          desc(agentQuestionTable.openedAt),
+          desc(agentQuestionTable.id),
         ),
-      )
-      .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
+    );
 
     const candidates = rows.map(({ question, reporterName }) => ({
       question: AgentQuestionRows.record(question),
@@ -83,21 +88,23 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
     if (props.questionIds.length === 0) {
       return new Set();
     }
-    const rows = await this.database.orm
-      .select({ id: agentQuestionTable.id })
-      .from(agentQuestionTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, agentQuestionTable.reportedBy),
-      )
-      .where(
-        and(
-          eq(serviceProfileTable.workspaceId, props.workspaceId),
-          eq(agentQuestionTable.status, 'open'),
-          isNotNull(agentQuestionTable.needsYouItemId),
-          inArray(agentQuestionTable.id, [...props.questionIds]),
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({ id: agentQuestionTable.id })
+        .from(agentQuestionTable)
+        .innerJoin(
+          serviceProfileTable,
+          eq(serviceProfileTable.principalId, agentQuestionTable.reportedBy),
+        )
+        .where(
+          and(
+            eq(serviceProfileTable.workspaceId, props.workspaceId),
+            eq(agentQuestionTable.status, 'open'),
+            isNotNull(agentQuestionTable.needsYouItemId),
+            inArray(agentQuestionTable.id, [...props.questionIds]),
+          ),
         ),
-      );
+    );
     return new Set(rows.map(({ id }) => id));
   }
 }

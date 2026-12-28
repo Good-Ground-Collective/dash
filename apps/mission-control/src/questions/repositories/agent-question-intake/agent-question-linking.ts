@@ -15,12 +15,21 @@ interface LinkedSession {
   sessionId: string;
   agentId: string | null;
   workspaceId: string;
-  transaction: DatabaseExecutor | undefined;
+  transaction: DatabaseExecutor;
 }
 
 /** Stores a question and ties it to the Needs you item that asks the person. */
 export class AgentQuestionLinking {
-  /** Stores the question, and unless `hold` is set, when it is new links it to the open `needs_input` item of its session or subagent, opening one when there is none. When a lost-session (`stopped_responding`) item holds the session's slot, the question proves the session is alive, so that item is resolved as `resumed` and the `needs_input` item is opened in its place, in the same transaction, and the resolved item is answered in `resolved`. A session whose own row or the subagent's own row has ended can't take an item and leaves the question stored and unlinked, and so does `hold`, which keeps a question from the person until `release` is called for it. Runs on `transaction` when given. */
+  /**
+   * Stores the question, and unless `hold` is set, when it is new links it to the open
+   * `needs_input` item of its session or subagent, opening one when there is none. When a
+   * lost-session (`stopped_responding`) item holds the session's slot, the question proves the
+   * session is alive, so that item is resolved as `resumed` and the `needs_input` item is opened in
+   * its place, in the same transaction, and the resolved item is answered in `resolved`. A session
+   * whose own row or the subagent's own row has ended can't take an item and leaves the question
+   * stored and unlinked, and so does `hold`, which keeps a question from the person until `release`
+   * is called for it. Runs on `transaction`.
+   */
   static async link(props: {
     questions: AgentQuestionRepository;
     items: NeedsYouItemRepository;
@@ -29,7 +38,7 @@ export class AgentQuestionLinking {
     workspaceId: string;
     message: AgentQuestion;
     hold?: boolean | undefined;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentQuestionIntakeResult> {
     const {
       questions,
@@ -83,7 +92,14 @@ export class AgentQuestionLinking {
     return { kind: 'recorded', question, item, resolved };
   }
 
-  /** Gives a held question the Needs you item that asks the person, as `link` would have when it was taken in: the session's open `needs_input` item, or a new one, replacing a lost-session item. The session's row is locked first and the question read again, so two releases of one question, or a release and the session ending, are told apart: only the first gets `released`, and a question that is closed, unknown, another principal's or already linked is `not_held`. Runs on `transaction` when given. */
+  /**
+   * Gives a held question the Needs you item that asks the person, as `link` would have when it was
+   * taken in: the session's open `needs_input` item, or a new one, replacing a lost-session item.
+   * The session's row is locked first and the question read again, so two releases of one question,
+   * or a release and the session ending, are told apart: only the first gets `released`, and a
+   * question that is closed, unknown, another principal's or already linked is `not_held`. Runs on
+   * `transaction`.
+   */
   static async release(props: {
     questions: AgentQuestionRepository;
     items: NeedsYouItemRepository;
@@ -91,13 +107,13 @@ export class AgentQuestionLinking {
     principalId: string;
     workspaceId: string;
     questionId: string;
-    transaction?: DatabaseExecutor | undefined;
+    transaction: DatabaseExecutor;
   }): Promise<AgentQuestionReleaseResult> {
     const { questions, items, questionItems, principalId, transaction } = props;
     const found = await questions.findForPrincipal(
       props.questionId,
       principalId,
-      transaction,
+      { transaction },
     );
     if (found === null) {
       return { kind: 'not_held' };
@@ -108,7 +124,7 @@ export class AgentQuestionLinking {
     const held = await questions.findForPrincipal(
       props.questionId,
       principalId,
-      transaction,
+      { transaction },
     );
     if (
       held === null ||
@@ -147,7 +163,7 @@ export class AgentQuestionLinking {
     props: {
       principalId: string;
       workspaceId: string;
-      transaction?: DatabaseExecutor | undefined;
+      transaction: DatabaseExecutor;
     },
     asked: { sessionId: string; agentId: string | null },
   ): LinkedSession {

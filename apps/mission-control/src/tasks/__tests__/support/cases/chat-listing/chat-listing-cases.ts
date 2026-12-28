@@ -21,6 +21,7 @@ export class ChatListingCases {
         kind: 'chat',
       });
       await world().tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: resumable.id,
         claimId: TaskQueueing.claimIdOf(resumable),
         state: 'resumable',
@@ -52,7 +53,10 @@ export class ChatListingCases {
         queuedAt: TaskFixtures.after(8),
       });
 
-      const listed = await world().chatTasks.openForBench(taskIds.deskBench);
+      const listed = await world().chatTasks.openForBench({
+        workspaceId: foundingWorkspaceId,
+        benchId: taskIds.deskBench,
+      });
 
       expect(listed.map((chat) => [chat.id, chat.state])).toEqual([
         [resumable.id, 'resumable'],

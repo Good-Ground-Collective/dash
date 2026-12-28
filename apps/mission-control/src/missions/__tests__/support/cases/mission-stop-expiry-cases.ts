@@ -8,6 +8,7 @@ import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtu
 import { MissionStopFixtures } from '#src/missions/__tests__/support/mission-stop-fixtures.ts';
 import type { MissionStopRepository } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
 import { missionStopExpiryMilliseconds } from '#src/missions/contracts/mission-stop.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Stops that wait past the expiry bound stop being handed out, stop blocking new requests, and are reported as expired. */
 export class MissionStopExpiryCases {
@@ -38,14 +39,23 @@ export class MissionStopExpiryCases {
       subject,
       async (repository) => {
         const stop = MissionStopFixtures.stop();
-        await repository().request(stop);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: stop,
+        });
         subject
           .clock()
           .advance(missionStopExpiryMilliseconds - 20 * 60 * 1000 - 1);
-        const before = await repository().claimPending(missionIds.deskBench);
+        const before = await repository().claimPending({
+          workspaceId: foundingWorkspaceId,
+          principalId: missionIds.deskBench,
+        });
 
         subject.clock().advance(1);
-        const after = await repository().claimPending(missionIds.deskBench);
+        const after = await repository().claimPending({
+          workspaceId: foundingWorkspaceId,
+          principalId: missionIds.deskBench,
+        });
 
         expect(before.map(({ id }) => id)).toEqual([stop.id]);
         expect(after).toEqual([]);
@@ -61,18 +71,27 @@ export class MissionStopExpiryCases {
       subject,
       async (repository) => {
         for (let index = 0; index < 100; index += 1) {
-          await repository().request(
-            MissionStopFixtures.stop({ sessionId: `ended-session-${index}` }),
-          );
+          await repository().request({
+            workspaceId: foundingWorkspaceId,
+            stop: MissionStopFixtures.stop({
+              sessionId: `ended-session-${index}`,
+            }),
+          });
         }
         subject.clock().advance(missionStopExpiryMilliseconds);
         const fresh = MissionStopFixtures.stop({
           sessionId: 'live-session',
           requestedAt: subject.clock().now().toISOString(),
         });
-        await repository().request(fresh);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: fresh,
+        });
 
-        const claimed = await repository().claimPending(missionIds.deskBench);
+        const claimed = await repository().claimPending({
+          workspaceId: foundingWorkspaceId,
+          principalId: missionIds.deskBench,
+        });
 
         expect(claimed.map(({ id }) => id)).toEqual([fresh.id]);
       },
@@ -87,14 +106,21 @@ export class MissionStopExpiryCases {
       subject,
       async (repository) => {
         const expired = MissionStopFixtures.stop();
-        await repository().request(expired);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: expired,
+        });
         subject.clock().advance(missionStopExpiryMilliseconds);
         const again = MissionStopFixtures.stop({
           requestedAt: subject.clock().now().toISOString(),
         });
 
-        const result = await repository().request(again);
+        const result = await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: again,
+        });
         const latest = await repository().latestFor({
+          workspaceId: foundingWorkspaceId,
           reportedBy: missionIds.deskBench,
           sessionId: again.sessionId,
         });
@@ -106,9 +132,12 @@ export class MissionStopExpiryCases {
           expiredAt: null,
         });
         expect(
-          (await repository().claimPending(missionIds.deskBench)).map(
-            ({ id }) => id,
-          ),
+          (
+            await repository().claimPending({
+              workspaceId: foundingWorkspaceId,
+              principalId: missionIds.deskBench,
+            })
+          ).map(({ id }) => id),
         ).toEqual([again.id]);
       },
     );
@@ -123,20 +152,39 @@ export class MissionStopExpiryCases {
       async (repository) => {
         const stop = MissionStopFixtures.stop();
         const other = MissionStopFixtures.stop({ sessionId: 'other-session' });
-        await repository().request(stop);
-        await repository().request(other);
-        await repository().markDelivered(missionIds.deskBench, [other.id]);
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: stop,
+        });
+        await repository().request({
+          workspaceId: foundingWorkspaceId,
+          stop: other,
+        });
+        await repository().markDelivered(
+          {
+            workspaceId: foundingWorkspaceId,
+            principalId: missionIds.deskBench,
+          },
+          [other.id],
+        );
         const session = (sessionId: string) => ({
           reportedBy: missionIds.deskBench,
           sessionId,
         });
-        const pending = await repository().latestFor(session(stop.sessionId));
+        const pending = await repository().latestFor({
+          workspaceId: foundingWorkspaceId,
+          ...session(stop.sessionId),
+        });
 
         subject.clock().advance(missionStopExpiryMilliseconds);
-        const expired = await repository().latestFor(session(stop.sessionId));
-        const delivered = await repository().latestFor(
-          session(other.sessionId),
-        );
+        const expired = await repository().latestFor({
+          workspaceId: foundingWorkspaceId,
+          ...session(stop.sessionId),
+        });
+        const delivered = await repository().latestFor({
+          workspaceId: foundingWorkspaceId,
+          ...session(other.sessionId),
+        });
 
         expect(pending?.expiredAt).toBeNull();
         expect(expired?.deliveredAt).toBeNull();

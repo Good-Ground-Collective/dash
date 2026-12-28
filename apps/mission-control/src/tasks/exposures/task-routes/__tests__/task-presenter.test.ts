@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let harness: TasksHarness;
 let deskId: string;
@@ -181,12 +182,14 @@ describe('the task a thread route presents', () => {
       benchId: deskId,
     });
     const claimed = await harness.world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: deskId,
       taskId,
       now: new Date(),
     });
     if (claimed.kind !== 'claimed') throw new Error('The task was not claimed');
     await harness.world.tasks.applyUpdate({
+      workspaceId: foundingWorkspaceId,
       taskId,
       claimId: claimed.task.claimId ?? '',
       state: 'waiting_on_you',

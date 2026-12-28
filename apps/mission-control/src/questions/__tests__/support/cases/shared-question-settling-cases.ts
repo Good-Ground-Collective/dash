@@ -123,7 +123,10 @@ export class SharedQuestionSettlingCases {
             });
             const delivered = await subject
               .world()
-              .store.questions.claimAnswered(benches.founding);
+              .store.questions.claimAnswered(
+                benches.founding,
+                foundingWorkspaceId,
+              );
             expect(
               delivered.filter(({ id }) => id === asked.questionId),
             ).toHaveLength(1);
@@ -254,6 +257,7 @@ export class SharedQuestionSettlingCases {
           };
 
           const superseded = await subject.world().items.resolveDismissed({
+            transaction: subject.world().store.database.system,
             ...request,
             userId: sharedPeople.ada,
           });

@@ -18,6 +18,22 @@ import { artifactQuestionFixture } from '#src/workspaces/__tests__/support/reque
 import { artifactRenderFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-render-fixture.ts';
 import { artifactObjectFixture } from '#src/workspaces/__tests__/support/request-scoped/artifacts/artifact-object-fixture.ts';
 import { githubFeedFixtures } from '#src/workspaces/__tests__/support/request-scoped/github-feed/github-feed-fixtures.ts';
+import { agentSessionFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-session-fixture.ts';
+import { agentHeartbeatFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-heartbeat-fixture.ts';
+import { agentSessionUsageFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-session-usage-fixture.ts';
+import { needsYouItemFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/needs-you-item-fixture.ts';
+import { agentQuestionFixture } from '#src/workspaces/__tests__/support/request-scoped/agents/agent-question-fixture.ts';
+import { researchThreadFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/research-thread-fixture.ts';
+import { taskSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-settings-fixture.ts';
+import { taskTranscriptEntryFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-transcript-entry-fixture.ts';
+import { taskChatMessageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-chat-message-fixture.ts';
+import { taskImageFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-image-fixture.ts';
+import { taskBenchSettingsFixture } from '#src/workspaces/__tests__/support/request-scoped/tasks/task-bench-settings-fixture.ts';
+import { missionStatusFixture } from '#src/workspaces/__tests__/support/request-scoped/missions/mission-status-fixture.ts';
+import { missionStopFixture } from '#src/workspaces/__tests__/support/request-scoped/missions/mission-stop-fixture.ts';
+import { missionNoteFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-fixture.ts';
+import { missionNoteMarkFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-mark-fixture.ts';
+import { missionNoteResumeFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-resume-fixture.ts';
 import { agentProfileFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-profile-fixture.ts';
 import { agentProfileBenchFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-profile-bench-fixture.ts';
 import { agentGithubAppFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-github-app-fixture.ts';
@@ -55,6 +71,22 @@ export const requestScopedFixtures = {
   artifact_render: artifactRenderFixture,
   artifact_object: artifactObjectFixture,
   ...githubFeedFixtures,
+  agent_session: agentSessionFixture,
+  agent_heartbeat: agentHeartbeatFixture,
+  agent_session_usage: agentSessionUsageFixture,
+  needs_you_item: needsYouItemFixture,
+  agent_question: agentQuestionFixture,
+  research_thread: researchThreadFixture,
+  task_settings: taskSettingsFixture,
+  task_transcript_entry: taskTranscriptEntryFixture,
+  task_chat_message: taskChatMessageFixture,
+  task_image: taskImageFixture,
+  task_bench_settings: taskBenchSettingsFixture,
+  mission_status: missionStatusFixture,
+  mission_stop: missionStopFixture,
+  mission_note: missionNoteFixture,
+  mission_note_mark: missionNoteMarkFixture,
+  mission_note_resume: missionNoteResumeFixture,
   agent_profile: agentProfileFixture,
   agent_profile_bench: agentProfileBenchFixture,
   agent_github_app: agentGithubAppFixture,

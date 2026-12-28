@@ -4,6 +4,7 @@ import type { ReportedRateLimit } from '#src/agent-profiles/contracts/claude-rat
 import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type {
+  BenchPlace,
   TaskFinishProps,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
@@ -55,23 +56,18 @@ export interface BenchTaskQueue {
    * offered only to a Mac. A `resumable` chat holds no slot, and a task waiting for a Claude token
    * is not offered. `benchId` is the bench's own account, taken from its key.
    */
-  offers(props: { benchId: string }): Promise<TaskOffers>;
+  offers(bench: BenchPlace): Promise<TaskOffers>;
   /**
    * Hands the bench the queued task as a `task.assigned` message under a new claim and a lease.
    * Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this
    * bench, the task weighs more than the bench's free slots, or the person who started it has no
    * usable Claude token for it.
    */
-  claim(props: {
-    benchId: string;
-    taskId: string;
-  }): Promise<TaskAssignedMessage>;
+  claim(props: BenchPlace & { taskId: string }): Promise<TaskAssignedMessage>;
   /** Extends the lease of a task the bench holds under `claimId`. Rejects with `TaskLeaseLostError` when it does not. */
-  renew(props: {
-    benchId: string;
-    taskId: string;
-    claimId: string;
-  }): Promise<TaskLeaseGrant>;
+  renew(
+    props: BenchPlace & { taskId: string; claimId: string },
+  ): Promise<TaskLeaseGrant>;
   /**
    * Records a reported state and extends the lease, and keeps a `rateLimit` reading on the token
    * the run draws on. A chat reported `resumable` is released, and queued again at once when an
@@ -129,10 +125,10 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     this.tokenRunReports = parsed.tokenRunReports;
   }
 
-  async offers(props: { benchId: string }): Promise<TaskOffers> {
-    const held = await this.tasks.held(props.benchId);
-    const { capacity, free } = await this.slots.of(props.benchId);
-    const offered = free === 0 ? [] : await this.startable(props, free);
+  async offers(bench: BenchPlace): Promise<TaskOffers> {
+    const held = await this.tasks.held(bench);
+    const { capacity, free } = await this.slots.of(bench);
+    const offered = free === 0 ? [] : await this.startable(bench, free);
 
     return {
       capacity,
@@ -145,17 +141,16 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
           ? []
           : [{ taskId: task.id, claimId: task.claimId }],
       ),
-      chats: (await this.chatTasks.openForBench(props.benchId)).map((chat) => ({
+      chats: (await this.chatTasks.openForBench(bench)).map((chat) => ({
         taskId: chat.id,
         state: chat.state,
       })),
     };
   }
 
-  async claim(props: {
-    benchId: string;
-    taskId: string;
-  }): Promise<TaskAssignedMessage> {
+  async claim(
+    props: BenchPlace & { taskId: string },
+  ): Promise<TaskAssignedMessage> {
     const now = new Date();
     const result = await this.tasks.claim({
       ...props,
@@ -166,22 +161,20 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
       throw new TaskNotClaimableError({ taskId: props.taskId });
     }
 
-    const thread = await this.tasks.listForThread(result.task.threadId);
+    const thread = await this.tasks.listForThread(result.task);
     const message = TaskAssignment.message({
       task: result.task,
       earlier: EarlierTurns.before({ task: result.task, thread }),
-      limits: await this.benchSettings.get(props.benchId),
+      limits: await this.benchSettings.get(props),
       now,
     });
     await this.announcements.announce({ task: result.task, now });
     return message;
   }
 
-  async renew(props: {
-    benchId: string;
-    taskId: string;
-    claimId: string;
-  }): Promise<TaskLeaseGrant> {
+  async renew(
+    props: BenchPlace & { taskId: string; claimId: string },
+  ): Promise<TaskLeaseGrant> {
     await this.holding(props);
     const result = await this.tasks.renew({ ...props, now: new Date() });
     if (result.kind === 'lease_lost') {
@@ -248,15 +241,11 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
    * its `free` slots. Those waiting for a Claude token are passed over, so they take none of the
    * offers; work queued behind the whole scan is not seen.
    */
-  private async startable(
-    props: { benchId: string },
-    free: number,
-  ): Promise<Task[]> {
-    const queued = await this.tasks.offers(
-      props.benchId,
-      taskLimits.offerScanLimit,
-      { ...(await this.capabilities.of(props)), maxSlotWeight: free },
-    );
+  private async startable(bench: BenchPlace, free: number): Promise<Task[]> {
+    const queued = await this.tasks.offers(bench, taskLimits.offerScanLimit, {
+      ...(await this.capabilities.of(bench)),
+      maxSlotWeight: free,
+    });
     const waiting = await this.tokenWaits.among(queued);
     return LeasedBenchTaskQueue.fitting(
       queued.filter((task) => !waiting.has(task.id)),
@@ -300,12 +289,10 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     }
   }
 
-  private async holding(props: {
-    benchId: string;
-    taskId: string;
-    claimId: string;
-  }): Promise<Task> {
-    const held = await this.tasks.held(props.benchId);
+  private async holding(
+    props: BenchPlace & { taskId: string; claimId: string },
+  ): Promise<Task> {
+    const held = await this.tasks.held(props);
     const task = held.find(
       (candidate) =>
         candidate.id === props.taskId && candidate.claimId === props.claimId,

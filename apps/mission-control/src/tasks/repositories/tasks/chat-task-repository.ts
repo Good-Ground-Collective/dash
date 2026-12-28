@@ -15,7 +15,11 @@ import { z } from 'zod';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
-import type { TaskCancelProps } from '#src/tasks/contracts/task-operations.ts';
+import type {
+  BenchPlace,
+  TaskCancelProps,
+  TaskPlace,
+} from '#src/tasks/contracts/task-operations.ts';
 import {
   heldTaskStates,
   openTaskStates,
@@ -35,7 +39,7 @@ export interface ChatTaskRepository {
   /** Notes that the held chat was asked to stop its current turn, or returns `null` when it is not the workspace's, not a chat, or not held. Asking again keeps the first time. */
   requestInterrupt(props: TaskCancelProps): Promise<Task | null>;
   /** Whether an interrupt waited under the claim, and clears it, so the bench hears of an interrupt once. */
-  takeInterrupt(props: { taskId: string; claimId: string }): Promise<boolean>;
+  takeInterrupt(props: TaskPlace & { claimId: string }): Promise<boolean>;
   /** Queues the `resumable` chat again, with no claim and nothing left of a revocation, and returns it, or returns `null` when it is not the workspace's or not resumable. */
   resume(props: { workspaceId: string; taskId: string }): Promise<Task | null>;
   /**
@@ -64,7 +68,7 @@ export interface ChatTaskRepository {
     now: Date;
   }): Promise<Task | null>;
   /** The bench's chats that have not ended, in any open state, oldest first. A `resumable` chat is listed though no bench holds it, so the bench can tell the owner has not closed it. */
-  openForBench(benchId: string): Promise<Task[]>;
+  openForBench(bench: BenchPlace): Promise<Task[]>;
   /** The open tasks that ran under the harness session on a bench `benchOwnerUserId` paired, whoever started them, oldest first. */
   openForSession(props: {
     benchOwnerUserId: string;
@@ -80,37 +84,40 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
   }
 
   async requestInterrupt(props: TaskCancelProps): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .update(taskTable)
-      .set({ interruptRequestedAt: props.now })
-      .where(
-        and(
-          eq(taskTable.id, props.taskId),
-          eq(taskTable.workspaceId, props.workspaceId),
-          eq(taskTable.kind, 'chat'),
-          inArray(taskTable.state, heldTaskStates),
-          isNotNull(taskTable.claimId),
-        ),
-      )
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(taskTable)
+        .set({ interruptRequestedAt: props.now })
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.workspaceId, props.workspaceId),
+            eq(taskTable.kind, 'chat'),
+            inArray(taskTable.state, heldTaskStates),
+            isNotNull(taskTable.claimId),
+          ),
+        )
+        .returning(),
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async takeInterrupt(props: {
-    taskId: string;
-    claimId: string;
-  }): Promise<boolean> {
-    const rows = await this.database.orm
-      .update(taskTable)
-      .set({ interruptRequestedAt: null })
-      .where(
-        and(
-          eq(taskTable.id, props.taskId),
-          eq(taskTable.claimId, props.claimId),
-          isNotNull(taskTable.interruptRequestedAt),
-        ),
-      )
-      .returning({ id: taskTable.id });
+  async takeInterrupt(
+    props: TaskPlace & { claimId: string },
+  ): Promise<boolean> {
+    const rows = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(taskTable)
+        .set({ interruptRequestedAt: null })
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.claimId, props.claimId),
+            isNotNull(taskTable.interruptRequestedAt),
+          ),
+        )
+        .returning({ id: taskTable.id }),
+    );
     return rows.length > 0;
   }
 
@@ -118,27 +125,29 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
     workspaceId: string;
     taskId: string;
   }): Promise<Task | null> {
-    const [row] = await this.database.orm
-      .update(taskTable)
-      .set({
-        state: 'queued',
-        claimId: null,
-        leaseExpiresAt: null,
-        resumableAt: null,
-        interruptRequestedAt: null,
-        credentialsRevokedAt: null,
-        failureReason: null,
-        failureMessage: null,
-      })
-      .where(
-        and(
-          eq(taskTable.id, props.taskId),
-          eq(taskTable.workspaceId, props.workspaceId),
-          eq(taskTable.kind, 'chat'),
-          eq(taskTable.state, 'resumable'),
-        ),
-      )
-      .returning();
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .update(taskTable)
+        .set({
+          state: 'queued',
+          claimId: null,
+          leaseExpiresAt: null,
+          resumableAt: null,
+          interruptRequestedAt: null,
+          credentialsRevokedAt: null,
+          failureReason: null,
+          failureMessage: null,
+        })
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.workspaceId, props.workspaceId),
+            eq(taskTable.kind, 'chat'),
+            eq(taskTable.state, 'resumable'),
+          ),
+        )
+        .returning(),
+    );
     return row === undefined ? null : TaskRows.task(row);
   }
 
@@ -149,7 +158,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
   }): Promise<Task | null> {
     const ending = sql`(${taskTable.stopRequestedAt} is not null or ${taskTable.cancelRequestedAt} is not null)`;
     const now = sql`${props.now.toISOString()}::timestamptz`;
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .update(taskTable)
       .set({
         state: sql`case when ${ending} then 'cancelled' else 'resumable' end`,
@@ -181,7 +190,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
   }
 
   async resumableMissions(): Promise<Task[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(taskTable)
       .where(
@@ -195,7 +204,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
   }
 
   async resumableBefore(cutoff: Date): Promise<Task[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select()
       .from(taskTable)
       .where(
@@ -214,7 +223,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
     resumableBefore: Date;
     now: Date;
   }): Promise<Task | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .update(taskTable)
       .set({
         state: 'done',
@@ -241,7 +250,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
     benchOwnerUserId: string;
     sessionId: string;
   }): Promise<Task[]> {
-    const rows = await this.database.orm
+    const rows = await this.database.system
       .select(getTableColumns(taskTable))
       .from(taskTable)
       .innerJoin(
@@ -259,18 +268,20 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
     return rows.map((row) => TaskRows.task(row));
   }
 
-  async openForBench(benchId: string): Promise<Task[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.serviceProfileId, benchId),
-          eq(taskTable.kind, 'chat'),
-          inArray(taskTable.state, openTaskStates),
-        ),
-      )
-      .orderBy(asc(taskTable.queuedAt));
+  async openForBench(bench: BenchPlace): Promise<Task[]> {
+    const rows = await this.database.inWorkspace(bench.workspaceId, (tx) =>
+      tx
+        .select()
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.serviceProfileId, bench.benchId),
+            eq(taskTable.kind, 'chat'),
+            inArray(taskTable.state, openTaskStates),
+          ),
+        )
+        .orderBy(asc(taskTable.queuedAt)),
+    );
     return rows.map((row) => TaskRows.task(row));
   }
 }

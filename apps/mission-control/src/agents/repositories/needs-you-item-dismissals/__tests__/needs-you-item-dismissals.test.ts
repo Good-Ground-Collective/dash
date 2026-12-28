@@ -79,10 +79,12 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
       .returning();
 
     const fresh = await needsYou.dismissFor({
+      workspaceId: foundingWorkspaceId,
       id: row?.id ?? '',
       userIds: [adaId],
     });
     const again = await needsYou.dismissFor({
+      workspaceId: foundingWorkspaceId,
       id: row?.id ?? '',
       userIds: [adaId],
     });
@@ -116,6 +118,7 @@ describe.skipIf(databaseUrl === null)('A dismissed request asked again', () => {
       })
       .returning();
     const dismissed = await needsYou.dismissFor({
+      workspaceId: foundingWorkspaceId,
       id: row?.id ?? '',
       userIds: [adaId],
     });
@@ -172,7 +175,11 @@ describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
       message: AgentQuestionFixtures.message(questionId),
     });
 
-    const asked = await needsYou.dismissFor({ id, userIds: [adaId] });
+    const asked = await needsYou.dismissFor({
+      workspaceId: foundingWorkspaceId,
+      id,
+      userIds: [adaId],
+    });
     const rows = await database.orm
       .select()
       .from(needsYouItemDismissalTable)
@@ -181,7 +188,11 @@ describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
       .update(agentQuestionTable)
       .set({ status: 'withdrawn', closedAt: new Date() })
       .where(eq(agentQuestionTable.id, questionId));
-    const closed = await needsYou.dismissFor({ id, userIds: [adaId] });
+    const closed = await needsYou.dismissFor({
+      workspaceId: foundingWorkspaceId,
+      id,
+      userIds: [adaId],
+    });
 
     expect([asked, rows, closed]).toEqual(['asked', [], 'recorded']);
   });
@@ -205,7 +216,11 @@ describe.skipIf(databaseUrl === null)(
           question: asked,
         })
         .returning();
-      await needsYou.dismissFor({ id: row?.id ?? '', userIds: [adaId] });
+      await needsYou.dismissFor({
+        workspaceId: foundingWorkspaceId,
+        id: row?.id ?? '',
+        userIds: [adaId],
+      });
       return row?.id ?? '';
     }
 
@@ -214,6 +229,7 @@ describe.skipIf(databaseUrl === null)(
       const id = await dismissedItem();
 
       const resolved = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...target,
         question: { text: 'Allow git push?' },
         userId: adaId,
@@ -234,6 +250,7 @@ describe.skipIf(databaseUrl === null)(
       await dismissedItem();
 
       const resolved = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...target,
         question: { options: [{ label: 'Yes' }], text: asked.text },
         userId: adaId,
@@ -266,7 +283,11 @@ describe.skipIf(databaseUrl === null)(
         })
         .returning();
       const id = row?.id ?? '';
-      await needsYou.dismissFor({ id, userIds: [adaId] });
+      await needsYou.dismissFor({
+        workspaceId: foundingWorkspaceId,
+        id,
+        userIds: [adaId],
+      });
       const questionId = randomUUID();
       await database.orm.insert(agentQuestionTable).values({
         id: questionId,
@@ -283,10 +304,12 @@ describe.skipIf(databaseUrl === null)(
       };
 
       const byAnother = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...different,
         userId: graceId,
       });
       const held = await needsYou.resolveDismissed({
+        transaction: GithubRecordsDatabase.required(store).database.system,
         ...different,
         userId: adaId,
       });

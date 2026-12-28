@@ -14,6 +14,7 @@ import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtu
 import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { MissionStatusesDatabase } from '#src/missions/__tests__/support/mission-statuses-database.ts';
 import { missionStopTable } from '#src/missions/repositories/mission-stops/mission-stops-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: MissionStatusesDatabase | undefined;
@@ -61,13 +62,17 @@ it.skipIf(databaseUrl === null)(
   async () => {
     const opened = MissionStatusesDatabase.required(store);
     await opened.reset();
-    await opened.stops.request(MissionStopFixtures.stop());
-    await opened.stops.request(
-      MissionStopFixtures.stop({
+    await opened.stops.request({
+      workspaceId: foundingWorkspaceId,
+      stop: MissionStopFixtures.stop(),
+    });
+    await opened.stops.request({
+      workspaceId: foundingWorkspaceId,
+      stop: MissionStopFixtures.stop({
         reportedBy: missionIds.spareBench,
         requestedByUserId: missionIds.grace,
       }),
-    );
+    });
 
     await opened.database.orm
       .delete(serviceProfileTable)

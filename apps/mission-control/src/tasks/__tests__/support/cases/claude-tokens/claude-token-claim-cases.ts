@@ -29,6 +29,7 @@ export class ClaudeTokenClaimCases {
     at: number,
   ): Promise<TaskClaimResult> {
     return world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: deskBench,
       taskId: task.id,
       now: TaskFixtures.after(at),
@@ -72,6 +73,7 @@ export class ClaudeTokenClaimCases {
 
         await expect(
           world().tasks.claim({
+            workspaceId: foundingWorkspaceId,
             benchId: graceBench,
             taskId: task.id,
             now: TaskFixtures.after(5),
@@ -209,6 +211,7 @@ export class ClaudeTokenClaimCases {
         claimedAt: TaskFixtures.after(2),
       });
       await tasks.applyUpdate({
+        workspaceId: foundingWorkspaceId,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(first.task),
         state: 'resumable',

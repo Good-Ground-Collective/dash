@@ -2,11 +2,11 @@ import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts'
 import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
-import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 
 /** Where the open questions an item asks are found among stored questions, and the artifacts they are about. */
 export interface ItemAskLookup {
-  questions: Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>;
+  questions: Pick<InMemoryAgentQuestions, 'listOpenForNeedsYouItem'>;
   artifacts: Pick<Artifacts, 'historiesForQuestions'>;
   comments: Pick<ArtifactComments, 'openCounts'>;
   thumbnailOrigin?: string | null;

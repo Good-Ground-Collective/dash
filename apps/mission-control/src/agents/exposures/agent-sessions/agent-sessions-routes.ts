@@ -49,7 +49,10 @@ export class AgentSessionsRoutes {
           workspaceId: member.workspaceId,
         });
         const sessions = AgentSessionRollup.sessions(states);
-        const totals = await this.usage.totalsFor({ sessions });
+        const totals = await this.usage.totalsFor({
+          workspaceId: member.workspaceId,
+          sessions,
+        });
         return { sessions: AgentSessionRollup.withUsage({ sessions, totals }) };
       },
     );

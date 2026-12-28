@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
-import type { TaskCancelProps } from '#src/tasks/contracts/task-operations.ts';
+import type {
+  BenchPlace,
+  TaskCancelProps,
+} from '#src/tasks/contracts/task-operations.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
@@ -39,12 +42,14 @@ export class InMemoryChatTasks implements ChatTaskRepository {
   }
 
   async takeInterrupt(props: {
+    workspaceId: string;
     taskId: string;
     claimId: string;
   }): Promise<boolean> {
     const found = this.stored.get(props.taskId);
     if (
-      found?.claimId !== props.claimId ||
+      found?.workspaceId !== props.workspaceId ||
+      found.claimId !== props.claimId ||
       found.interruptRequestedAt === null
     ) {
       return false;
@@ -172,11 +177,12 @@ export class InMemoryChatTasks implements ChatTaskRepository {
       .map((task) => structuredClone(task));
   }
 
-  async openForBench(benchId: string): Promise<Task[]> {
+  async openForBench(bench: BenchPlace): Promise<Task[]> {
     return [...this.stored.values()]
       .filter(
         (task) =>
-          task.benchId === benchId &&
+          task.workspaceId === bench.workspaceId &&
+          task.benchId === bench.benchId &&
           task.kind === 'chat' &&
           openTaskStates.some((state) => state === task.state),
       )

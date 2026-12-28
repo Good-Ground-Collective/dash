@@ -316,6 +316,7 @@ describe('GET /api/tasks/benches slots', () => {
       benchId: deskId,
     });
     await harness.world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: deskId,
       taskId,
       now: new Date(),

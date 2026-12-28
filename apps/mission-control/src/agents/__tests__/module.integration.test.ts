@@ -119,7 +119,11 @@ describe('CallerCheckedAgentHeartbeats when a summary cannot be queued', () => {
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentRecordsDatabase | undefined;
-const identity = { reportedBy: reporterIds.bench, sessionId: 'session-a' };
+const identity = {
+  workspaceId: foundingWorkspaceId,
+  reportedBy: reporterIds.bench,
+  sessionId: 'session-a',
+};
 
 beforeAll(async () => {
   if (databaseUrl !== null) {

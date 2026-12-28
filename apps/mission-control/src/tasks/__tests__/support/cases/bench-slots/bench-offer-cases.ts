@@ -35,9 +35,19 @@ export class BenchOfferCases {
         await weighing(2, 3);
         const light = await weighing(1, 4);
 
-        const before = await benchQueue.offers({ benchId: bench });
-        await benchQueue.claim({ benchId: bench, taskId: heavy.id });
-        const after = await benchQueue.offers({ benchId: bench });
+        const before = await benchQueue.offers({
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+        });
+        await benchQueue.claim({
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+          taskId: heavy.id,
+        });
+        const after = await benchQueue.offers({
+          workspaceId: foundingWorkspaceId,
+          benchId: bench,
+        });
 
         expect(before.capacity).toBe(4);
         expect(before.offers.map((offer) => offer.taskId)).toEqual([

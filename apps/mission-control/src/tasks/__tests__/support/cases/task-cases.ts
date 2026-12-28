@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import {
   TaskFixtures,
   taskIds,
+  founding,
+  foundingDesk,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
@@ -34,20 +36,22 @@ export class TaskCases {
           queuedAt: TaskFixtures.after(100),
         }),
       );
-      expect(await world().tasks.latestDone(thread.id)).toBeNull();
+      expect(
+        await world().tasks.latestDone({ ...founding, threadId: thread.id }),
+      ).toBeNull();
 
       for (const [task, endsAt] of [
         [first, 50],
         [second, 150],
       ] as const) {
         const claimed = await world().tasks.claim({
-          benchId: taskIds.deskBench,
+          ...foundingDesk,
           taskId: task.id,
           now: TaskFixtures.after(endsAt - 10),
         });
         expect(claimed.kind).toBe('claimed');
         await world().tasks.finish({
-          benchId: taskIds.deskBench,
+          ...foundingDesk,
           taskId: task.id,
           claimId:
             claimed.kind === 'claimed'
@@ -59,9 +63,15 @@ export class TaskCases {
         });
       }
 
-      const tasks = await world().tasks.listForThread(thread.id);
+      const tasks = await world().tasks.listForThread({
+        ...founding,
+        threadId: thread.id,
+      });
       expect(tasks.map((task) => task.id)).toEqual([first.id, second.id]);
-      expect((await world().tasks.latestDone(thread.id))?.id).toBe(second.id);
+      expect(
+        (await world().tasks.latestDone({ ...founding, threadId: thread.id }))
+          ?.id,
+      ).toBe(second.id);
     });
   }
 
@@ -88,16 +98,18 @@ export class TaskCases {
         TaskFixtures.task(quiet.id, { queuedAt: TaskFixtures.after(50) }),
       );
 
-      const latest = await world().tasks.latestForThreads([
-        busy.id,
-        quiet.id,
-        empty.id,
-      ]);
+      const latest = await world().tasks.latestForThreads({
+        ...founding,
+        threadIds: [busy.id, quiet.id, empty.id],
+      });
 
       expect(latest.get(busy.id)?.id).toBe(busyLatest.id);
       expect(latest.get(quiet.id)?.id).toBe(quietOnly.id);
       expect(latest.has(empty.id)).toBe(false);
-      expect((await world().tasks.latestForThreads([])).size).toBe(0);
+      expect(
+        (await world().tasks.latestForThreads({ ...founding, threadIds: [] }))
+          .size,
+      ).toBe(0);
     });
   }
 
@@ -124,10 +136,20 @@ export class TaskCases {
         }),
       );
 
-      expect(await world().tasks.firstLinksForThread(thread.id)).toEqual({
+      expect(
+        await world().tasks.firstLinksForThread({
+          ...founding,
+          threadId: thread.id,
+        }),
+      ).toEqual({
         epic: 'https://example.test/first',
       });
-      expect(await world().tasks.firstLinksForThread(empty.id)).toEqual({});
+      expect(
+        await world().tasks.firstLinksForThread({
+          ...founding,
+          threadId: empty.id,
+        }),
+      ).toEqual({});
     });
   }
 
@@ -143,9 +165,7 @@ export class TaskCases {
           taskId,
         }),
       ).toBeNull();
-      expect(
-        await world().tasks.find({ workspaceId: foundingWorkspaceId, taskId }),
-      ).toEqual(task);
+      expect(await world().tasks.find({ ...founding, taskId })).toEqual(task);
       expect(
         await world().tasks.findStartedBy({ ownerUserId: taskIds.ada, taskId }),
       ).toEqual(task);
@@ -164,10 +184,7 @@ export class TaskCases {
 
       await world().removeBench(taskIds.deskBench);
 
-      const kept = await world().tasks.find({
-        workspaceId: foundingWorkspaceId,
-        taskId: task.id,
-      });
+      const kept = await world().tasks.find({ ...founding, taskId: task.id });
       expect(kept).toMatchObject({ benchId: null, benchName: 'desk-bench' });
     });
   }

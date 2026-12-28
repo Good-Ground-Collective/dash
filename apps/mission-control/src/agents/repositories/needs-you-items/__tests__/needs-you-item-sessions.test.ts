@@ -69,6 +69,7 @@ describe.skipIf(databaseUrl === null)(
       const opened = await needsYou.open(subagentItem);
       const listed = await needsYou.listOpen(viewer);
       const resolved = await needsYou.resolveSession({
+        transaction: AgentRecordsDatabase.required(store).database.system,
         ...session,
         reason: 'session_ended',
       });

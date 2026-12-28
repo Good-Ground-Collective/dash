@@ -5,6 +5,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** A mission queued to Ada's desk bench, and that bench taking it. */
 export class MissionRunFixtures {
@@ -32,6 +33,7 @@ export class MissionRunFixtures {
 
   static async claim(world: TaskWorld, task: Task): Promise<string> {
     const claimed = await world.tasks.claim({
+      workspaceId: foundingWorkspaceId,
       benchId: taskIds.deskBench,
       taskId: task.id,
       now: MissionRunFixtures.at(1),

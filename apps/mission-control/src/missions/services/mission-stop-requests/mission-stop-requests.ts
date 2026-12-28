@@ -143,15 +143,18 @@ export class StoredMissionStopRequests implements MissionStopRequests {
       sessionId: mission.sessionId,
     });
     const result = await this.stops.request({
-      id: message.id,
-      sessionId: mission.sessionId,
-      reportedBy: mission.reportedBy,
-      requestedByUserId: userId,
-      repository: mission.repository,
-      scopeKind: mission.scopeKind,
-      scopeId: mission.scopeId,
-      message,
-      requestedAt: new Date(message.emittedAt),
+      workspaceId,
+      stop: {
+        id: message.id,
+        sessionId: mission.sessionId,
+        reportedBy: mission.reportedBy,
+        requestedByUserId: userId,
+        repository: mission.repository,
+        scopeKind: mission.scopeKind,
+        scopeId: mission.scopeId,
+        message,
+        requestedAt: new Date(message.emittedAt),
+      },
     });
     if (result.kind === 'requested') {
       this.updates.announce({
