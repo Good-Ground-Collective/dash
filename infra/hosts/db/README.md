@@ -26,6 +26,7 @@ On `dash-db`, it:
 - replaces `pg_hba.conf` with `files/pg_hba.conf`: peer auth on the local socket, and scram-sha-256 over TLS from the app host’s `/32` for the `mission_control` role and database only
 - sets `net.ipv4.ip_nonlocal_bind = 1` and orders Postgres after `tailscaled`, so Postgres binds the tailnet IP at boot even if Tailscale is not up yet
 - creates the `mission_control` role and the `mission_control` database it owns, revokes `PUBLIC` access to that database, and sets the role's password from `infra.env` on every run
+- creates the `mission_control_app` role, which cannot log in, and grants it to `mission_control`. Mission Control switches to it with `SET LOCAL ROLE` so that row-level security applies to a workspace's queries. Run `provision.sh` before deploying a Mission Control release whose migrations need the role: they run as `mission_control`, which cannot create roles, so without it the container does not start
 - creates the pgBackRest stanza `dash`, checks that WAL archiving works, and takes a first full backup if the repo has none
 - installs and enables the backup timers
 - installs the Pushover credentials, `dash-notify` and the alert checks, and enables their timers (see [Alerts](#alerts)). When the credentials change, it sends a test notification with them first, and installs them only if Pushover accepts it.

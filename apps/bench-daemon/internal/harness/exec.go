@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -129,23 +130,46 @@ func (r ExecRunner) Output(ctx context.Context, program string, args ...string) 
 // what it printed on standard error, up to the same limit as Run. A program
 // that fails answers its error and what it printed on standard error.
 func (r ExecRunner) Capture(ctx context.Context, env []string, program string, args ...string) (stdout, stderr []byte, err error) {
+	out := limitedBuffer{limit: maxListingBytes}
+	stderr, err = r.stream(ctx, env, &out, (*exec.Cmd).Run, program, args...)
+	if err != nil {
+		return nil, stderr, err
+	}
+	return out.buffer.Bytes(), stderr, nil
+}
+
+// Stream is Capture writing all of standard output to stdout, for a listing
+// that must not be cut short. When ctx ends, so does everything the program
+// started. The program has no terminal, so it cannot ask for a password on one.
+func (r ExecRunner) Stream(ctx context.Context, env []string, stdout io.Writer, program string, args ...string) (stderr []byte, err error) {
+	runGroup := func(command *exec.Cmd) error {
+		leadGroup(command)
+		err := command.Run()
+		if ctx.Err() != nil {
+			killGroup(command)
+		}
+		return err
+	}
+	return r.stream(ctx, env, stdout, runGroup, program, args...)
+}
+
+func (r ExecRunner) stream(ctx context.Context, env []string, stdout io.Writer, run func(*exec.Cmd) error, program string, args ...string) (stderr []byte, err error) {
 	path, err := lookup(program, r.searchDirs())
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	command := exec.CommandContext(ctx, path, args...)
 	command.Env = append(r.Environ(), env...)
 
-	out := limitedBuffer{limit: maxListingBytes}
 	errs := limitedBuffer{}
-	command.Stdout = &out
+	command.Stdout = stdout
 	command.Stderr = &errs
 	command.WaitDelay = killedProgramGrace
-	if err := command.Run(); err != nil {
-		return nil, errs.buffer.Bytes(), fmt.Errorf("run %s: %w", program, err)
+	if err := run(command); err != nil {
+		return errs.buffer.Bytes(), fmt.Errorf("run %s: %w", program, err)
 	}
-	return out.buffer.Bytes(), errs.buffer.Bytes(), nil
+	return errs.buffer.Bytes(), nil
 }
 
 // Environ is the environment a program runs in: the daemon's own, with PATH

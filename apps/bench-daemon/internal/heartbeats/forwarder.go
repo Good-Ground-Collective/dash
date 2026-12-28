@@ -52,6 +52,10 @@ type Forwarder struct {
 	// unreachable. Zero means one second and five minutes.
 	MinBackoff time.Duration
 	MaxBackoff time.Duration
+
+	// passedOver holds the sessions of a task run with a line that is not
+	// JSON, so only the first is logged.
+	passedOver map[string]struct{}
 }
 
 // Claim is what a Forwarder must hold to send. relaylock.Lock is one.
@@ -119,15 +123,6 @@ func (f *Forwarder) Run(ctx context.Context) error {
 			return nil
 		}
 	}
-}
-
-// DeliverOnce makes one pass over the outbox, taking no claim. Run must have
-// ended.
-func (f *Forwarder) DeliverOnce(ctx context.Context) error {
-	if err := f.deliverAll(ctx); err != nil {
-		return fmt.Errorf("could not send heartbeats: %w", err)
-	}
-	return nil
 }
 
 // waitForClaim says why Run is not sending, once per wait, and asks the

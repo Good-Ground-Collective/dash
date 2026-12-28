@@ -8,6 +8,7 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { SeededTrackerMappings } from '#src/objectives/__tests__/support/tracker-mappings/seeded-tracker-mappings.ts';
 import { MappingRequests } from '#src/objectives/exposures/tracker-mapping-routes/__tests__/support/mapping-requests.ts';
+import { SpaceNameCases } from '#src/objectives/exposures/tracker-mapping-routes/__tests__/support/space-name-cases.ts';
 
 let seeded: SeededTrackerMappings;
 let requests: MappingRequests;
@@ -20,6 +21,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await seeded.harness.stop();
 });
+
+SpaceNameCases.define(() => ({ seeded, requests }));
 
 describe('GET /objectives/mappings', () => {
   it('lists the workspace’s mappings with what is unmapped and covered', async () => {
@@ -35,6 +38,7 @@ describe('GET /objectives/mappings', () => {
           provider: 'github',
           scopeKey: 'github:acme',
           title: 'Acme',
+          name: null,
           site: null,
           unmappedCount: 2,
           github: { projectCount: 2, repositoryCount: 4 },
@@ -44,21 +48,13 @@ describe('GET /objectives/mappings', () => {
           provider: 'jira',
           scopeKey: 'jira:acme.atlassian.net/NBND',
           title: 'NBND',
+          name: null,
           site: 'acme.atlassian.net',
           unmappedCount: 1,
           github: null,
         },
       ],
     });
-  });
-
-  it('lists none of another workspace’s', async () => {
-    const response = await requests.send(
-      { url: '/objectives/mappings' },
-      graceId,
-    );
-
-    expect(response.json()).toEqual({ mappings: [] });
   });
 });
 

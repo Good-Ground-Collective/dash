@@ -65,6 +65,7 @@ func TestServeTouchesNothingBehindALinkInPlaceOfAnEndedRunsFolder(t *testing.T) 
 				}
 				t.Run(name, func(t *testing.T) {
 					b := newRunBench(t, writingScript)
+					b.daemon.RunLastTry = shortTry
 					evil := b.openRun(t, "task-evil")
 					victim := runstate.State{Dir: filepath.Join(t.TempDir(), "outside")}
 					if toSibling {

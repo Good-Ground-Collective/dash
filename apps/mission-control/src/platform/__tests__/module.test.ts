@@ -6,13 +6,17 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { PlatformModule } from '#src/platform/module.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 import type { WorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 
 class RecordingDatabase implements Database {
   readonly events: string[];
   readonly name = 'database';
   readonly orm = drizzle.mock();
+  readonly system = this.orm;
 
   constructor(props: { events: string[] }) {
     this.events = props.events;
@@ -25,6 +29,13 @@ class RecordingDatabase implements Database {
   }
 
   async migrate(): Promise<void> {}
+
+  inWorkspace<T>(
+    _workspaceId: string,
+    fn: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return this.orm.transaction(fn);
+  }
 }
 
 class RecordingWorkflowRuntime implements WorkflowRuntime {

@@ -26,3 +26,33 @@ describe('StoredTrackerMappingReader on a GitHub field named none', () => {
     expect(view.dueDateField).toEqual({ id: 'none', name: 'none' });
   });
 });
+
+describe('StoredTrackerMappingReader on a Jira space', () => {
+  it.each([
+    ['the name a read met', 'Northbound'],
+    ['no name before a read meets one', null],
+  ])('answers %s', async (_, name) => {
+    const seeded = await new SeededTrackerMappings().seed();
+    const { harness } = seeded;
+    if (name !== null) {
+      await harness.trackerMappings.recordScopeName({
+        mappingId: seeded.spaceId,
+        name,
+      });
+    }
+    const reader = new StoredTrackerMappingReader({
+      mappings: harness.trackerMappings,
+      catalog: harness.scopeCatalog,
+      fieldLister: { of: async () => ({ fields: [], fieldsError: null }) },
+    });
+
+    const listed = await reader.list({ workspaceId: foundingWorkspaceId });
+    const view = await reader.read({
+      workspaceId: foundingWorkspaceId,
+      mappingId: seeded.spaceId,
+    });
+
+    const space = listed.find(({ id }) => id === seeded.spaceId);
+    expect([space?.name, view.name]).toEqual([name, name]);
+  });
+});

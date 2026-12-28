@@ -205,7 +205,8 @@ export class TrackerMappingsStub {
   }
 
   private static summary(mapping: TrackerMapping) {
-    const { id, provider, scopeKey, title, site, stages, values } = mapping;
+    const { id, provider, scopeKey, title, name, site, stages, values } =
+      mapping;
     const unmapped = values.filter(
       ({ source, value }) =>
         !stages.some(
@@ -217,6 +218,7 @@ export class TrackerMappingsStub {
       provider,
       scopeKey,
       title,
+      name,
       site,
       unmappedCount: unmapped.length,
       github:

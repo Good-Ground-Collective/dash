@@ -772,9 +772,134 @@ daemon. It also covers results that Mission Control answers with a resume when
 it has revoked the chat's credentials, whether or not the bench heard of it:
 `credentials_revoked`, `credentials_unavailable`, `claude_auth_failed` and a
 cancellation the owner did not ask for. A kept folder is removed once Dash no
-longer lists its chat as open, or after seven days without a resume. The bench
+longer lists its chat as open, or seven days after the chat last ran. A chat
+that was running when the daemon stopped counts from the restart. The bench
 leaves a task it is offered alone while an earlier life of that task is still
 running on it.
+
+Before the bench removes a chat's or mission's worktree, it saves the work that
+exists nowhere else: uncommitted and untracked files, and commits no branch, tag
+or remote-tracking ref reaches. Ignored files are not saved. The work goes on a
+local branch of the clone, `dash-task/<task id>`, which is never pushed. A
+staged version that is neither its file's nor the last commit's, an earlier save
+and the commits of a half-done merge or rebase go on branches named after it. A
+worktree inside the folder gets branches of its own,
+`dash-task/<task id>-worktree-<path>`.
+
+The next save moves `dash-task/<task id>`, or deletes it when the folder holds
+nothing unsaved, and does the same with the branch of a worktree that is inside
+the folder again. An earlier save that nothing else reaches then goes on a
+branch beside it. The bench never deletes the branches beside it.
+
+Commits only the worktree's reflog still knows, such as amended or reset ones,
+or the originals of commits GitHub made again, go on a ref that is no branch.
+`git branch` does not list it, a push does not send it unless you name it or use
+`--mirror`, and a resume does not start from it. To look at it, run
+`git log refs/dash-task/<task id>/reflog` in the clone. A worktree inside the
+folder has its own, `refs/dash-task/<task id>-worktree-<path>/reflog`.
+
+Saving runs no hook, filter, signing or file system monitor, and needs no git
+identity. git may still normalise line endings as your settings and the
+repository's attributes say.
+
+With no filter run, a repository that uses Git LFS or git-crypt has a limit. A
+file git reads while saving is stored as it is in the folder: the whole file and
+not its LFS pointer, or decrypted content and not encrypted. git reads a file
+that was changed, and can also read an untouched one, such as one written in the
+same second as git's index, which is normal for a fresh checkout. So a task that
+changed nothing can leave a saved branch. A file git does not read stays as it
+was committed, so one branch can hold a mix. The bench never pushes it.
+
+A chat with a repository keeps its session when it expires. When it is resumed
+and has a saved branch, its new folder starts at the last commit below that
+branch that the bench did not make, and the saved files come back as uncommitted
+changes. So the bench's own commits, with their unfiltered content, are not in
+the history the run commits on and pushes, and the filters run when it adds
+files. Work saved before a first commit comes back on the remote's default
+branch. The saved branch stays where it is until the next save.
+
+With no saved branch, the new folder starts at the remote's default branch. That
+is so when all the task's work was committed on another branch, or pushed. Its
+commits stay there, but the new folder does not start from them.
+
+When a task checked out its saved branch and committed on top of it, and no
+other branch, tag or remote-tracking ref reaches those commits, a resume starts
+below the bench's commit all the same. The changes of the task's own commits
+come back uncommitted. The commits stay on the saved branch until the next save,
+which moves them to a branch beside it unless something else reaches them by
+then.
+
+A resume brings back edits, deletions, new files, modes and links, and a file
+that was half merged with its conflict markers. A changed submodule pointer
+comes back staged. It does not bring back:
+
+- a merge or rebase that was under way, or what else was staged;
+- ignored files that were not added to git;
+- worktrees inside the folder;
+- a repository inside the folder that was clean and fully pushed;
+- the branch the task had checked out. The folder comes back on a detached HEAD,
+  so after a new commit, `git push origin <branch>` succeeds without sending that
+  commit. The next save keeps it.
+
+Two details can differ. A file with CRLF line endings under `text=auto` comes
+back with LF. On macOS, a rename that changes only the case of letters is
+undone.
+
+A resume runs the repository's filters on the saved files. A filter that also
+changes content its own clean step did not write can garble them, in files the
+task did not touch too. Git LFS and git-crypt are documented to leave such
+content alone, but the bench has not been tested with either.
+
+If the saved work cannot be brought back, or that takes more than 15 minutes, the
+resume fails, the half-made folder is removed, and the log names the branch the
+work is still on.
+
+Unfiltered content can still leave the clone in three ways:
+
+- The clone has no filter configured when the run commits. git then stores the
+  files as they are in the folder.
+- Someone pushes a saved branch, or commits built on one or taken from one.
+  `git push --all` and `git push --mirror` push every saved branch, as does
+  naming one.
+- The repository has a filter that also changes content its own clean step did
+  not write. An ordinary commit and push by a resumed run can then publish
+  unfiltered content.
+
+The bench keeps the folder, logs why and tries again later when it cannot save
+everything. That happens when:
+
+- the clone cannot be found, or the folder is no longer the worktree it was;
+- the clone's record of the task's worktree, or a submodule's repository, is
+  damaged;
+- the saved branch is checked out outside the task's folder;
+- a submodule that was never checked out is in conflict;
+- a submodule or another repository in the folder has uncommitted work;
+- such a repository, or a submodule that was since removed or deinitialised,
+  has a commit its remote-tracking refs lack, its stashes and reflogs included. A
+  clean one can have such a commit too: a shallow clone of a tag, or a submodule
+  whose remote has a tag on a commit that no branch reaches;
+- a clean repository in the folder uses a filter that changes its files, and git
+  reads one of them again;
+- a file that git has to read cannot be read;
+- git could wait for ever on a file it reads its rules from: a `.gitignore` or
+  `.gitattributes` anywhere in the folder, or `info/exclude` or
+  `info/attributes` in the git folder, that is a named pipe, a socket or a
+  device, or a link to one. The save then fails before git reads the folder. No
+  new folder is made in a clone with such an `info` file either;
+- a path in the folder is too long for the system to open, also in an ignored
+  folder;
+- the save takes more than 5 minutes. git and everything it started are stopped.
+  It is tried again every hour, and each try can leave a part of a large file in
+  the clone, as `tmp_pack_*` or `tmp_obj_*`, which `git gc` clears after two weeks.
+
+A save during clean-up runs on the loop that polls Dash, so the bench claims
+nothing new and cannot stop until the save ends. That takes at most those 5
+minutes for each folder, after any wait for another task that is adding or
+removing a folder of the same clone.
+
+A repository started in a folder that holds tracked files has its files saved
+with the rest, and keeps the folder only for such a commit. A version that is
+only staged in that repository is not saved.
 
 The credentials reach the runner through its environment, and the GitHub token
 also through the token file described below. They are not written to the ledger
@@ -949,17 +1074,21 @@ having any other.
   is waiting and then removes the roots. That includes the metrics a tee started
   by the run still holds.
 - **What cannot be sent.** While Dash is unreachable the roots stay, across
-  restarts. Seven days after the task ended the daemon tries once more, for at
-  most ten minutes each for the mailbox and the heartbeats. It then logs what was
-  never sent to its output and `relay.log`, and removes the roots. While another
-  process holds the claim to send, they stay. A run folder that cannot be
-  opened, or that a link has replaced, is logged and removed after the seven
-  days too, without another try.
+  restarts. Seven days after the task ended the daemon makes a last try: it goes
+  on sending for as long as less and less is left, or more artifact content
+  arrives, and gives up after thirty minutes without getting any further, or
+  after a day in all. It then logs what was never sent to its output and
+  `relay.log`, and removes the roots. While another process holds the claim to
+  send, they stay. That time does not count, and the thirty minutes start again
+  once the daemon has the claim back. A run folder that cannot be opened, or
+  that a link has replaced, is logged and removed after the seven days too,
+  without another try.
 - **Deletion.** Removing a run's folder renames it to `runs/.removed-<random>`
-  and drops the run from the ledger; one that cannot be renamed stays in the
-  ledger. The renamed folders are deleted in the background, so a run that left
-  a great many files holds up no other. What cannot be deleted is logged and
-  tried again, and a restart carries on with what is left.
+  and drops the run from the ledger. When that fails the daemon tries again
+  every minute, and sends nothing more for the run once it has logged what was
+  never sent. The renamed folders are deleted in the background, so a run that
+  left a great many files holds up no other. What cannot be deleted is logged
+  and tried again, and a restart carries on with what is left.
 - **Left behind.** Roots a killed daemon left are forwarded at the next start,
   and removed once the sweep has found their task ended.
 - **Chats started before.** A chat that already had a session when the daemon

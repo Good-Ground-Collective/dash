@@ -64,8 +64,10 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
 
     return scoped.map(({ summary, scope }) => {
       const covered = coverage.get(scope.key);
+      const { scopeName, ...shown } = summary;
       return {
-        ...summary,
+        ...shown,
+        name: scopeName,
         ...StoredTrackerMappingReader.named(scope, covered),
         github:
           scope.provider === 'github'
@@ -99,6 +101,7 @@ export class StoredTrackerMappingReader implements TrackerMappingReader {
       id: mapping.id,
       provider: mapping.provider,
       scopeKey: mapping.scopeKey,
+      name: mapping.scopeName,
       ...StoredTrackerMappingReader.named(scope, covered),
       stages: StoredTrackerMappingReader.stages(mapping, rows),
       values: StoredTrackerMappingReader.statusValues(rows, seen),

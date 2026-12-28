@@ -1,5 +1,14 @@
-import { and, asc, count, eq, ne, notExists, sql } from 'drizzle-orm';
-import { z } from 'zod';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  isNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import {
   type SeenTrackerValue,
@@ -15,6 +24,7 @@ import {
   TrackerStageSourceConflictError,
   TrackerValueAlreadyMappedError,
 } from '#src/objectives/definitions/tracker-mappings/tracker-mapping-errors.ts';
+import { stageValuePlacedSchema } from '#src/objectives/repositories/tracker-mappings/stage-value-placed-schema.ts';
 import {
   DrizzleTrackerFieldRepository,
   type TrackerFieldRepository,
@@ -37,6 +47,12 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
     scopeKey: string;
     transaction?: Transaction | undefined;
   }): Promise<TrackerMapping>;
+  /** Keeps what the tracker calls the mapping's scope, replacing an earlier name. */
+  recordScopeName(props: {
+    mappingId: string;
+    name: string;
+    transaction?: Transaction | undefined;
+  }): Promise<void>;
   /** The workspace’s mappings, by scope key. */
   list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]>;
   /** Every value reads have met in the mapping’s scope, priority values included, by value. */
@@ -71,17 +87,6 @@ export interface TrackerMappingRepository extends TrackerFieldRepository {
     transaction?: Transaction | undefined;
   }): Promise<void>;
 }
-
-/**
- * Postgres's unique_violation on a placed value, as node-postgres reports it under Drizzle's query
- * error.
- */
-const valuePlacedSchema = z.object({
-  cause: z.object({
-    code: z.literal('23505'),
-    constraint: z.literal('tracker_mapping_stage_value_idx'),
-  }),
-});
 
 const mappingColumns = {
   id: trackerMappingTable.id,
@@ -126,6 +131,23 @@ export class DrizzleTrackerMappingRepository
     return created!;
   }
 
+  async recordScopeName(props: {
+    mappingId: string;
+    name: string;
+    transaction?: Transaction | undefined;
+  }): Promise<void> {
+    const { scopeName } = trackerMappingTable;
+    await (props.transaction ?? this.database.orm)
+      .update(trackerMappingTable)
+      .set({ scopeName: props.name })
+      .where(
+        and(
+          eq(trackerMappingTable.id, props.mappingId),
+          or(isNull(scopeName), ne(scopeName, props.name)),
+        ),
+      );
+  }
+
   async list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]> {
     const seen = trackerMappingSeenValueTable;
     const placed = trackerMappingStageValueTable;
@@ -145,6 +167,7 @@ export class DrizzleTrackerMappingRepository
         id: trackerMappingTable.id,
         provider: trackerMappingTable.provider,
         scopeKey: trackerMappingTable.scopeKey,
+        scopeName: trackerMappingTable.scopeName,
         unmappedCount: count(seen.value),
       })
       .from(trackerMappingTable)
@@ -244,7 +267,7 @@ export class DrizzleTrackerMappingRepository
         },
       );
     } catch (error) {
-      if (valuePlacedSchema.safeParse(error).success) {
+      if (stageValuePlacedSchema.safeParse(error).success) {
         throw new TrackerValueAlreadyMappedError({ cause: error });
       }
       throw error;

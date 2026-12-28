@@ -23,6 +23,7 @@ import type { TrackerFieldMapping } from '#src/objectives/repositories/tracker-m
 import type { TrackerMappingRepository } from '#src/objectives/repositories/tracker-mappings/tracker-mapping-repository.ts';
 
 interface HeldMapping extends TrackerMapping {
+  scopeName: string | null;
   rows: Map<TrackerMappingStage, TrackerStageValues>;
   seen: Map<string, SeenTrackerValue>;
   priorityField: MappedField | null;
@@ -64,6 +65,7 @@ export class InMemoryTrackerMappings implements TrackerMappingRepository {
         workspaceId,
         provider,
         scopeKey,
+        scopeName: null,
         rows: new Map(),
         seen: new Map(),
         priorityField: null,
@@ -80,13 +82,24 @@ export class InMemoryTrackerMappings implements TrackerMappingRepository {
     };
   }
 
+  async recordScopeName(props: {
+    mappingId: string;
+    name: string;
+  }): Promise<void> {
+    const mapping = this.find(props.mappingId);
+    if (mapping !== undefined) {
+      mapping.scopeName = props.name;
+    }
+  }
+
   async list(props: { workspaceId: string }): Promise<TrackerMappingSummary[]> {
     return this.held
       .filter(({ workspaceId }) => workspaceId === props.workspaceId)
-      .map(({ id, provider, scopeKey, rows, seen }) => ({
+      .map(({ id, provider, scopeKey, scopeName, rows, seen }) => ({
         id,
         provider,
         scopeKey,
+        scopeName,
         unmappedCount: [...seen.values()].filter(
           ({ kind, value }) =>
             kind !== 'priority' &&
@@ -170,6 +183,7 @@ export class InMemoryTrackerMappings implements TrackerMappingRepository {
         workspaceId: held.workspaceId,
         provider: held.provider,
         scopeKey: held.scopeKey,
+        scopeName: held.scopeName,
         priorityField: held.priorityField,
         dueDateField: held.dueDateField,
         priorities: [...held.priorities]

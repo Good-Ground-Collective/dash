@@ -34,6 +34,8 @@ export interface TrackerMappingSummary {
   id: string;
   provider: TrackerMappingProvider;
   scopeKey: string;
+  /** What the tracker calls the scope, when its key is not its name. Null until a read meets it. */
+  scopeName: string | null;
   /** Seen statuses, labels and Project Status options that no stage row holds. */
   unmappedCount: number;
 }

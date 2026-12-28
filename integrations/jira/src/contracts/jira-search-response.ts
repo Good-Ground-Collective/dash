@@ -42,6 +42,7 @@ export const jiraIssueSchema = z.object({
         .object({ id: jiraIssueIdSchema, key: jiraIssueKeySchema })
         .nullish(),
       duedate: z.iso.date().nullable().default(null),
+      project: z.object({ name: z.string().min(1) }).nullish(),
       description: jiraDescriptionSchema.optional(),
       issuelinks: z
         .array(jiraIssueLinkSchema)
@@ -66,6 +67,7 @@ export const jiraIssueSchema = z.object({
         priority,
         parent,
         duedate,
+        project,
         description,
         issuelinks,
         updated,
@@ -78,6 +80,7 @@ export const jiraIssueSchema = z.object({
         priority,
         parent,
         dueDate: duedate,
+        projectName: project?.name ?? null,
         description: description?.document ?? null,
         sandbox: description?.sandbox ?? null,
         issueLinks: issuelinks ?? [],

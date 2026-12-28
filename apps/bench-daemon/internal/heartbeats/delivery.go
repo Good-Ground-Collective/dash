@@ -17,16 +17,29 @@ import (
 // deliverAll sends every session's unacknowledged outbox lines, a batch at a
 // time and in order, and moves each session's cursor past a batch only once
 // Dash has answered for it. It returns the first error that stops a session,
-// leaving that session's lines in the outbox to be sent again.
+// leaving that session's lines in the outbox to be sent again. In a task run's
+// outbox the sessions after that one are still sent, since an agent can leave
+// a file there that never can be.
 func (f *Forwarder) deliverAll(ctx context.Context) error {
 	stems, err := f.outboxStems()
 	if err != nil {
 		return err
 	}
+	var failed error
 	for _, stem := range stems {
-		if err := f.deliverSession(ctx, stem); err != nil {
-			return fmt.Errorf("session %s: %w", stem, err)
+		err := f.deliverSession(ctx, stem)
+		if err == nil {
+			continue
 		}
+		if failed == nil {
+			failed = fmt.Errorf("session %s: %w", stem, err)
+		}
+		if f.Dir.Files == nil || ctx.Err() != nil {
+			break
+		}
+	}
+	if failed != nil {
+		return failed
 	}
 	return f.forgetCursorsWithoutOutbox()
 }
@@ -87,9 +100,26 @@ func (f *Forwarder) send(ctx context.Context, stem string, sent *batch) error {
 		f.logRelay(now, "Dash refused a heartbeat from %s%s: %s", outbox, seqLabel(sent.entries[i].seq), describeIssues(result.Issues))
 	}
 	for _, offset := range sent.unreadableOffsets {
+		if f.Dir.Files != nil && f.alreadyPassedOver(stem) {
+			break
+		}
 		f.logRelay(now, "outbox line at byte %d of %s is not JSON and was passed over", offset, outbox)
 	}
 	return nil
+}
+
+// alreadyPassedOver is false the first time it is asked about a session. An
+// agent can fill a task run's outbox with what is not JSON, so only the first
+// such line of each file is logged.
+func (f *Forwarder) alreadyPassedOver(stem string) bool {
+	if _, passed := f.passedOver[stem]; passed {
+		return true
+	}
+	if f.passedOver == nil {
+		f.passedOver = map[string]struct{}{}
+	}
+	f.passedOver[stem] = struct{}{}
+	return false
 }
 
 func (f *Forwarder) logRelay(now time.Time, format string, args ...any) {
@@ -120,6 +150,27 @@ func (d Dir) Waiting() ([]string, error) {
 		}
 	}
 	return waiting, errors.Join(problems...)
+}
+
+// Unsent is how many bytes of the outbox files Mission Control has not
+// acknowledged, leaving out what cannot be looked into.
+func (d Dir) Unsent() int64 {
+	stems, err := (&Forwarder{Dir: d}).outboxStems()
+	if err != nil {
+		return 0
+	}
+	total := int64(0)
+	for _, stem := range stems {
+		info, err := d.files().Stat(d.outboxFile(stem))
+		if err != nil {
+			continue
+		}
+		total += info.Size()
+		if cursor := d.loadCursor(stem); cursor.Inode == inodeOf(info) && cursor.Offset <= info.Size() {
+			total -= cursor.Offset
+		}
+	}
+	return total
 }
 
 func seqLabel(seq *int64) string {

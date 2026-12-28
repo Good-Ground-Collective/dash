@@ -103,14 +103,7 @@ export class JiraTaskTracker implements TaskTracker {
     const dropped: string[] = [];
     if (this.followedKeys.length === 0) {
       this.lastDroppedKeys = dropped;
-      return {
-        initiatives: [],
-        epics: [],
-        tickets: [],
-        activity: [],
-        truncated: false,
-        droppedKeys: [],
-      };
+      return JiraTrackerRecords.emptySnapshot();
     }
 
     const fieldIds = await this.fieldLookup.engineerFields();
@@ -134,9 +127,10 @@ export class JiraTaskTracker implements TaskTracker {
     };
     await this.readIdeaEpics({ ideas, gathered, fields: searchFields });
 
+    const children = await this.readChildren(gathered);
     const tickets = JiraTaskTracker.tickets({
       site: this.site,
-      children: await this.readChildren(gathered),
+      children,
       fieldMapping: this.fieldMapping,
     });
     const { engineers, truncated } = await JiraEpicEngineers.resolve({
@@ -157,6 +151,14 @@ export class JiraTaskTracker implements TaskTracker {
       activity: [],
       truncated: gathered.truncated,
       droppedKeys: dropped,
+      scopeNames: JiraTrackerRecords.scopeNames({
+        site: this.site,
+        issues: [
+          ...ideas,
+          ...gathered.epics.values(),
+          ...[...children.values()].flat(),
+        ],
+      }),
     };
   }
 

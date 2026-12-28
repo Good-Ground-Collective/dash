@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -320,7 +321,7 @@ func TestGitWorkspacesReleaseAllRemovesWhatAnEarlierRunLeft(t *testing.T) {
 		t.Fatalf("Prepare() failed: %v", err)
 	}
 
-	if err := r.workspaces(gitHubURL).ReleaseAll(t.Context()); err != nil {
+	if err := r.workspaces(gitHubURL).ReleaseAll(t.Context(), time.Now()); err != nil {
 		t.Fatalf("ReleaseAll() failed: %v", err)
 	}
 
@@ -349,7 +350,7 @@ func TestGitWorkspacesReleaseAllRemovesAFolderWhoseCloneIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := workspaces.ReleaseAll(t.Context()); err != nil {
+	if err := workspaces.ReleaseAll(t.Context(), time.Now()); err != nil {
 		t.Fatalf("ReleaseAll() failed: %v", err)
 	}
 
@@ -369,7 +370,7 @@ func TestGitWorkspacesLeavesAFolderOutsideItsRootAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := r.workspaces(gitHubURL).ReleaseAll(t.Context())
+	err := r.workspaces(gitHubURL).ReleaseAll(t.Context(), time.Now())
 
 	if err == nil {
 		t.Error("ReleaseAll() = nil, want an error naming the entry")

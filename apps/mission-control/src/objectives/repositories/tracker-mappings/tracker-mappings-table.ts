@@ -18,6 +18,7 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
 
 /**
  * How one workspace maps one GitHub organization or Jira space, named by its scope key. The
+ * scope name is what Jira calls the space, null until a read meets it and always for GitHub. The
  * priority and due date fields hold the chosen field's id, a GitHub field's being its name,
  * beside the name it was chosen under. Null until one is chosen, which leaves the tracker's own
  * default: a GitHub issue's `P1`–`P3` labels and no due date, or Jira's Priority and Due date.
@@ -31,6 +32,7 @@ export const trackerMappingTable = pgTable(
       .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     provider: text('provider', { enum: trackerMappingProviders }).notNull(),
     scopeKey: text('scope_key').notNull(),
+    scopeName: text('scope_name'),
     priorityField: text('priority_field'),
     priorityFieldName: text('priority_field_name'),
     dueDateField: text('due_date_field'),

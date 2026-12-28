@@ -27,12 +27,16 @@ const (
 	// something in them cannot be sent.
 	undeliveredFor = 7 * 24 * time.Hour
 
-	defaultRunLastTry = 10 * time.Minute
+	// defaultRunLastTry leaves room for several of the senders' longest waits:
+	// five minutes while Dash is unreachable, ten once it refuses the key.
+	defaultRunLastTry = 30 * time.Minute
+
+	defaultRunLastTryLimit = 24 * time.Hour
 
 	maxReported = 20
 
-	// deleteAgainPolls is how many polls go by before what could not be
-	// deleted of removed runs is tried again.
+	// deleteAgainPolls is how many polls go by before a run's folders that
+	// could not be removed, or deleted once removed, are tried again.
 	deleteAgainPolls = 60
 )
 
@@ -46,6 +50,10 @@ func (d *Daemon) runStates() *runstate.Store {
 func (d *Daemon) runPoll() time.Duration { return cmp.Or(d.RunPoll, defaultRunPoll) }
 
 func (d *Daemon) runLastTry() time.Duration { return cmp.Or(d.RunLastTry, defaultRunLastTry) }
+
+func (d *Daemon) runLastTryLimit() time.Duration {
+	return cmp.Or(d.RunLastTryLimit, defaultRunLastTryLimit)
+}
 
 // runServer sends what task runs leave in their own state folders, one worker
 // to a run, so one run's trouble never delays another's. The workers send only
@@ -148,25 +156,24 @@ func closed(done <-chan struct{}) bool {
 }
 
 // serve forwards one run's folders until ctx ends, or until the run has ended,
-// nothing is left waiting and the folders are removed. What is still waiting
-// undeliveredFor after the run ended is tried once more while the daemon holds
-// the claim, and then removed with the folders. When removing them fails they
-// are opened again, since what was open may be set aside for deletion.
+// nothing is left waiting and the folders are removed. While removing them
+// fails nothing is sent, unless more has come in. They are opened again after
+// each failure, since what was open may be set aside for deletion.
 func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	tick := time.NewTicker(r.poll)
 	defer tick.Stop()
 
-	var said saidOfRemoval
-	confined := r.open(ctx, state, tick.C, &said)
+	var last ending
+	confined := r.open(ctx, state, tick.C, &last)
 	if confined == nil {
 		return
 	}
 	defer func() { _ = confined.Close() }()
 
-	stop, tryOnce := r.forward(ctx, state, confined)
+	content := &heldContent{}
+	stop, sending := r.forward(ctx, state, confined, content), true
 	defer func() { stop() }()
 
-	kept := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -181,59 +188,187 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 		if !held {
 			return
 		}
-		if !current.Ended() {
-			continue
-		}
-		expired := time.Since(current.EndedAt) > undeliveredFor
-		if !(expired && r.holding.Held()) && len(waiting(current, confined)) > 0 {
-			if !kept {
-				r.log("keeping the state folders of task %s until what it left waiting is sent", current.TaskID)
-				kept = true
+		last.follow(current)
+		if !current.Ended() || r.keeps(current, confined, waiting(current, confined), content, &last) {
+			if !sending {
+				stop, sending = r.forward(ctx, current, confined, content), true
 			}
 			continue
 		}
 
-		stop()
-		left := waiting(current, confined)
-		if len(left) > 0 && expired && !said.lost {
-			r.log("task %s: ended over %s ago, trying one last time to send what it left", current.TaskID, undeliveredFor)
-			tryOnce(ctx)
-			if ctx.Err() != nil {
-				return
+		if sending {
+			stop()
+			sending = false
+			left := waiting(current, confined)
+			if r.keeps(current, confined, left, content, &last) {
+				continue
 			}
-			left = waiting(current, confined)
-		}
-		if len(left) == 0 || expired {
-			if !said.lost {
+			if len(left) > 0 && !last.lost {
 				r.report(current, left)
-				said.lost = len(left) > 0
+				last.lost = true
 			}
-			if r.remove(current.TaskID, &said) {
-				return
-			}
-			reopened := r.open(ctx, current, tick.C, &said)
-			if reopened == nil {
-				return
-			}
-			_ = confined.Close()
-			confined = reopened
 		}
-		stop, tryOnce = r.forward(ctx, current, confined)
+		if time.Now().Before(last.removeAgain) {
+			continue
+		}
+		if r.remove(current.TaskID, &last) {
+			return
+		}
+		reopened := r.open(ctx, current, tick.C, &last)
+		if reopened == nil {
+			return
+		}
+		_ = confined.Close()
+		confined = reopened
 	}
 }
 
-// saidOfRemoval is what one worker has said about removing a run's folders,
-// so that it says each only once.
-type saidOfRemoval struct{ lost, failed bool }
+// keeps reports whether an ended run's folders stay so that its senders can
+// send what is left. undeliveredFor after the run ended they stay only while
+// another process holds the claim, or until the last try is over.
+func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, content *heldContent, last *ending) bool {
+	if len(left) == 0 {
+		last.try.pause()
+		return false
+	}
+	if last.lost {
+		return false
+	}
+	expired := time.Since(state.EndedAt) > undeliveredFor
+	if !expired || !r.holding.Held() {
+		last.try.pause()
+		if !last.kept {
+			r.log("keeping the state folders of task %s until what it left waiting is sent", state.TaskID)
+			last.kept = true
+		}
+		return true
+	}
+
+	if !last.trying {
+		r.log("task %s: ended over %s ago, trying one last time to send what it left", state.TaskID, undeliveredFor)
+		last.trying = true
+	}
+	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
+	return !last.try.over(int64(len(left))+hooks.Unsent(), content.count(), r.daemon.runLastTry(), r.daemon.runLastTryLimit())
+}
+
+// lastTry times the last try to send what an expired run left. Only time in
+// which its senders could send counts.
+type lastTry struct {
+	// since is when less was last left than the look before, which found left,
+	// or Dash last held more of the content, which was held. It is not the least
+	// there ever was, since a look that could not read a folder finds too little.
+	since time.Time
+	left  int64
+	held  int
+
+	// tried is how long the try has gone on in all, up to seen.
+	tried time.Duration
+	seen  time.Time
+}
+
+// over takes how much is left and how much content Dash holds, and reports
+// whether window has passed without either getting better, or the try has gone
+// on for limit whatever it got through.
+func (t *lastTry) over(left int64, held int, window, limit time.Duration) bool {
+	now := time.Now()
+	if !t.seen.IsZero() {
+		t.tried += now.Sub(t.seen)
+	}
+	t.seen = now
+	if t.since.IsZero() || left < t.left {
+		t.since = now
+	}
+	t.left = left
+	if held > t.held {
+		t.since, t.held = now, held
+	}
+	return now.Sub(t.since) >= window || t.tried >= limit
+}
+
+// pause stops the clock until over is called again, which gives the try a
+// whole window again but not a new limit.
+func (t *lastTry) pause() { t.since, t.seen = time.Time{}, time.Time{} }
+
+// heldContent is the artifact content of one run that Dash is known to hold. A
+// batch is sent only once all its content is there, so until then this alone
+// shows that its senders get further.
+type heldContent struct {
+	mu     sync.Mutex
+	hashes map[string]struct{}
+}
+
+// watch has the forwarder's own questions and uploads noted.
+func (c *heldContent) watch(forwarder *mailbox.Forwarder) {
+	has, upload := forwarder.HasContent, forwarder.UploadContent
+	if has == nil || upload == nil {
+		return
+	}
+	forwarder.HasContent = func(ctx context.Context, sha256 string) (bool, error) {
+		held, err := has(ctx, sha256)
+		if held && err == nil {
+			c.note(sha256)
+		}
+		return held, err
+	}
+	forwarder.UploadContent = func(ctx context.Context, sha256, mediaType string, content []byte) error {
+		err := upload(ctx, sha256, mediaType, content)
+		if err == nil {
+			c.note(sha256)
+		}
+		return err
+	}
+}
+
+func (c *heldContent) note(sha256 string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.hashes == nil {
+		c.hashes = map[string]struct{}{}
+	}
+	c.hashes[sha256] = struct{}{}
+}
+
+func (c *heldContent) count() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.hashes)
+}
+
+// ending is what one worker has done about one ending of its run. The flags
+// are what it has said, so that it says each only once.
+type ending struct {
+	at                         time.Time
+	kept, trying, lost, failed bool
+	try                        lastTry
+
+	// unopened says that lost is set only because the folders could not be
+	// opened.
+	unopened bool
+
+	// removeAgain is when to try again to remove the folders.
+	removeAgain time.Time
+}
+
+// follow starts afresh when the run has gone on, or ended again, since.
+func (e *ending) follow(state runstate.State) {
+	if !e.at.Equal(state.EndedAt) {
+		*e = ending{at: state.EndedAt}
+	}
+}
 
 // open answers the run's folder, trying again for as long as it cannot be
 // opened. It answers nil once there is nothing left to serve: ctx ended, or the
 // run's folders are gone, those of a run that ended long enough ago removed.
-func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan time.Time, said *saidOfRemoval) *files.Confined {
+// Once they can be opened after all, what is in them no longer counts as lost.
+func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan time.Time, last *ending) *files.Confined {
 	unopened := false
 	for {
 		confined, err := files.OpenConfined(state.Dir)
 		if err == nil {
+			if last.unopened {
+				last.lost, last.unopened = false, false
+			}
 			return confined
 		}
 		gone := errors.Is(err, fs.ErrNotExist)
@@ -246,14 +381,17 @@ func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan 
 		if stateErr == nil && (!held || (gone && !current.Ended())) {
 			return nil
 		}
+		if stateErr == nil {
+			last.follow(current)
+		}
 		expired := current.Ended() && time.Since(current.EndedAt) > undeliveredFor
 		if stateErr == nil && (gone && current.Ended() || expired) {
-			if !gone && !said.lost {
+			if !gone && !last.lost {
 				r.log("task %s: removing its state folders %s after it ended, though they could not be opened, so anything unsent in them is lost",
 					current.TaskID, undeliveredFor)
-				said.lost = true
+				last.lost, last.unopened = true, true
 			}
-			if r.remove(current.TaskID, said) {
+			if !time.Now().Before(last.removeAgain) && r.remove(current.TaskID, last) {
 				return nil
 			}
 		}
@@ -268,13 +406,14 @@ func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan 
 
 // remove has the folders of an ended run deleted, and says why it could not the
 // first time it cannot.
-func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
+func (r *runServer) remove(taskID string, last *ending) bool {
 	err := r.states.Remove(taskID)
-	if err != nil && !said.failed && !errors.Is(err, runstate.ErrRunGoesOn) {
+	if err != nil && !last.failed && !errors.Is(err, runstate.ErrRunGoesOn) {
 		r.log("%v", err)
-		said.failed = true
+		last.failed = true
 	}
 	if err != nil {
+		last.removeAgain = time.Now().Add(deleteAgainPolls * r.poll)
 		return false
 	}
 
@@ -285,10 +424,9 @@ func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
 	return true
 }
 
-// forward starts the run's senders. stop ends them and waits for them, and does
-// nothing when called again. tryOnce, for after stop, sends what is waiting once,
-// the heartbeats whatever became of the mailbox.
-func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined) (stop func(), tryOnce func(context.Context)) {
+// forward starts the run's senders, which note in content what Dash holds. stop
+// ends them and waits for them, and does nothing when called again.
+func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined, content *heldContent) (stop func()) {
 	running, cancel := context.WithCancel(ctx)
 	var working sync.WaitGroup
 
@@ -303,6 +441,7 @@ func (r *runServer) forward(ctx context.Context, state runstate.State, confined 
 	forwarder.Root, forwarder.Files = state.MailboxRoot(), confined
 	forwarder.Claim, forwarder.Holding, forwarder.Lease = heldClaim{r.holding}, holding, lease
 	forwarder.SharesQuestions, forwarder.PollInterval = true, r.poll
+	content.watch(forwarder)
 	beats := r.heartbeats()
 	beats.Dir, beats.Claim, beats.PollInterval = hooks, heldClaim{r.holding}, r.poll
 
@@ -318,20 +457,10 @@ func (r *runServer) forward(ctx context.Context, state runstate.State, confined 
 		working.Go(func() { keeper.Run(running) })
 	}
 
-	stop = func() {
+	return func() {
 		cancel()
 		working.Wait()
 	}
-	tryOnce = func(ctx context.Context) {
-		for _, deliver := range []func(context.Context) error{forwarder.DeliverOnce, beats.DeliverOnce} {
-			trying, cancel := context.WithTimeout(ctx, r.daemon.runLastTry())
-			if err := deliver(trying); err != nil && ctx.Err() == nil {
-				r.log("task %s: %v", state.TaskID, err)
-			}
-			cancel()
-		}
-	}
-	return stop, tryOnce
 }
 
 // copyAwayCache gives a run the owner's "I'm away" flag as last read, ahead of
