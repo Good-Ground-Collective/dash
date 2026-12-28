@@ -228,6 +228,7 @@ func TestServeCarriesTwoRunsAndAnInteractiveSessionEachToAndFromItsOwnMailbox(t 
 
 	b.finish(t)
 	b.stateRemoved(t, first)
+	waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 	b.stop()
 	if got := len(b.server.Heartbeats()); got != 3 {
 		t.Errorf("Dash stored %d heartbeats, want each sent once", got)
@@ -266,6 +267,7 @@ func TestServeKeepsAnEndedRunsFilesUntilTheyAreDeliveredAcrossARestart(t *testin
 	b.start(t)
 
 	b.stateRemoved(t, taskID)
+	waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 	b.stop()
 	if got := len(b.server.MailboxQuestions()); got != 1 {
 		t.Errorf("Dash stored %d questions, want the run's one", got)
@@ -282,6 +284,7 @@ func TestServeDealsWithWhatArrivesAfterARunHasEnded(t *testing.T) {
 	b.start(t)
 	b.roots(t, taskID)
 	b.stateRemoved(t, taskID)
+	waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 
 	lateID, late := answerFor(1, "s-"+taskID)
 	b.server.QueueAnswer(late)
@@ -404,6 +407,7 @@ func TestServeReportsWhatAWeekOldRunNeverSentBeforeRemovingIt(t *testing.T) {
 	b.start(t)
 	b.roots(t, taskID)
 	b.stateRemoved(t, taskID)
+	waitFor(t, "the folder to be deleted", func() bool { return len(b.setAside(t)) == 0 })
 	b.stop()
 
 	if got := b.said.String(); !strings.Contains(got, "never sent") || !strings.Contains(got, "question.json") {
