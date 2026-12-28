@@ -997,9 +997,16 @@
       "breakpoints": true
     },
     {
+      "idx": 147,
+      "version": "7",
+      "when": 1798419095957,
+      "tag": "0147_transcript_sample_workspaces",
+      "breakpoints": true
+    },
+    {
       "idx": 148,
       "version": "7",
-      "when": 1798419309627,
+      "when": 1798423843386,
       "tag": "0148_connection_child_row_security",
       "breakpoints": true
     }
