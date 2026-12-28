@@ -21,6 +21,10 @@ type Environment struct {
 
 	// DashStateDir is the hooks state root.
 	DashStateDir string
+
+	// Boxed says the run works in a container. The daemon sets it, from the mark
+	// of the run's state.
+	Boxed bool
 }
 
 // EnvSource answers whether the bench can run a task now, and with what.

@@ -349,7 +349,7 @@ func namedContent(from files.FS, session string) (map[string]struct{}, error) {
 			continue
 		}
 		raw, err := from.ReadFile(filepath.Join(outbox, name))
-		if errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, files.ErrLinked) {
 			continue
 		}
 		if err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runstate"
 )
 
@@ -102,6 +103,9 @@ func (r *runServer) Run(ctx context.Context) {
 			if done, running := workers[state.TaskID]; running && !closed(done) {
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
 			done := make(chan struct{})
 			workers[state.TaskID] = done
 			working.Go(func() {
@@ -171,7 +175,8 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	defer func() { _ = confined.Close() }()
 
 	content := &heldContent{}
-	stop, sending := r.forward(ctx, state, confined, content), true
+	gate := r.gate(state.TaskID)
+	stop, sending := r.forward(ctx, state, confined, content, gate), true
 	defer func() { stop() }()
 
 	for {
@@ -189,9 +194,9 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			return
 		}
 		last.follow(current)
-		if !current.Ended() || r.keeps(current, confined, waiting(current, confined), content, &last) {
+		if !current.Ended() || r.keeps(current, confined, waiting(current, confined, gate), gate, content, &last) {
 			if !sending {
-				stop, sending = r.forward(ctx, current, confined, content), true
+				stop, sending = r.forward(ctx, current, confined, content, gate), true
 			}
 			continue
 		}
@@ -199,8 +204,8 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 		if sending {
 			stop()
 			sending = false
-			left := waiting(current, confined)
-			if r.keeps(current, confined, left, content, &last) {
+			left := waiting(current, confined, gate)
+			if r.keeps(current, confined, left, gate, content, &last) {
 				continue
 			}
 			if len(left) > 0 && !last.lost {
@@ -226,7 +231,7 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 // keeps reports whether an ended run's folders stay so that its senders can
 // send what is left. undeliveredFor after the run ended they stay only while
 // another process holds the claim, or until the last try is over.
-func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, content *heldContent, last *ending) bool {
+func (r *runServer) keeps(state runstate.State, confined *files.Confined, left []string, gate *runscope.Gate, content *heldContent, last *ending) bool {
 	if len(left) == 0 {
 		last.try.pause()
 		return false
@@ -248,7 +253,7 @@ func (r *runServer) keeps(state runstate.State, confined *files.Confined, left [
 		r.log("task %s: ended over %s ago, trying one last time to send what it left", state.TaskID, undeliveredFor)
 		last.trying = true
 	}
-	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
+	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined, Gate: gate}
 	return !last.try.over(int64(len(left))+hooks.Unsent(), content.count(), r.daemon.runLastTry(), r.daemon.runLastTryLimit())
 }
 
@@ -426,19 +431,19 @@ func (r *runServer) remove(taskID string, last *ending) bool {
 
 // forward starts the run's senders, which note in content what Dash holds. stop
 // ends them and waits for them, and does nothing when called again.
-func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined, content *heldContent) (stop func()) {
+func (r *runServer) forward(ctx context.Context, state runstate.State, confined *files.Confined, content *heldContent, gate *runscope.Gate) (stop func()) {
 	running, cancel := context.WithCancel(ctx)
 	var working sync.WaitGroup
 
 	holding := &mailbox.Holding{}
-	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
+	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined, Gate: gate}
 	r.copyAwayCache(hooks)
 
 	lease := &mailbox.ReaderLeaseKeeper{
 		Root: state.MailboxRoot(), Files: confined, Holding: holding, Bench: r.lease, Renew: r.poll, Out: r.out,
 	}
 	forwarder := r.forwarder()
-	forwarder.Root, forwarder.Files = state.MailboxRoot(), confined
+	forwarder.Root, forwarder.Files, forwarder.Gate = state.MailboxRoot(), confined, gate
 	forwarder.Claim, forwarder.Holding, forwarder.Lease = heldClaim{r.holding}, holding, lease
 	forwarder.SharesQuestions, forwarder.PollInterval = true, r.poll
 	content.watch(forwarder)
@@ -450,10 +455,12 @@ func (r *runServer) forward(ctx context.Context, state runstate.State, confined 
 	working.Go(func() { lease.Run(running) })
 	if reporter := r.reporter(holding); reporter != nil {
 		reporter.Records, reporter.Files = hooks.Missions(), confined
+		reporter.Assigned = r.assignment(state.TaskID)
 		working.Go(func() { reporter.Run(running) })
 	}
 	if keeper := r.keeper(holding); keeper != nil {
 		keeper.Records, keeper.Dir, keeper.Files = hooks.Missions(), hooks.MissionMemory(), confined
+		keeper.Assigned = r.assignment(state.TaskID)
 		working.Go(func() { keeper.Run(running) })
 	}
 
@@ -477,11 +484,13 @@ func (r *runServer) copyAwayCache(hooks heartbeats.Dir) {
 
 // waiting is what in the run's folders has yet to be sent: mailbox envelopes,
 // heartbeat lines and the metrics a tee still holds or collects. What cannot
-// be looked into counts as waiting.
-func waiting(state runstate.State, confined *files.Confined) []string {
-	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}
+// be looked into counts as waiting; what the gate refuses, and a link, does not.
+// A boxed run's tee is not looked for: the daemon gives such a run nothing that
+// leads to one, and a process id written in a container means nothing here.
+func waiting(state runstate.State, confined *files.Confined, gate *runscope.Gate) []string {
+	hooks := heartbeats.Dir{Root: state.HooksRoot(), Files: confined, Gate: gate}
 
-	left, err := (&mailbox.Forwarder{Root: state.MailboxRoot(), Files: confined}).Waiting()
+	left, err := (&mailbox.Forwarder{Root: state.MailboxRoot(), Files: confined, Gate: gate}).Waiting()
 	if err != nil {
 		left = append(left, err.Error())
 	}
@@ -490,6 +499,9 @@ func waiting(state runstate.State, confined *files.Confined) []string {
 		left = append(left, err.Error())
 	}
 	left = append(left, beats...)
+	if state.Boxed {
+		return left
+	}
 
 	buffer := filepath.Join(hooks.Root, "tee")
 	exports, err := confined.ReadDir(buffer)

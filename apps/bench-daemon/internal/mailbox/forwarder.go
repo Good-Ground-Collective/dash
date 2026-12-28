@@ -17,6 +17,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
 )
 
 const (
@@ -50,6 +51,9 @@ type Forwarder struct {
 
 	// Files reads and writes what is under Root. Nil means files.Host.
 	Files files.FS
+
+	// Gate says which of a task run's files are taken. Nil takes them all.
+	Gate *runscope.Gate
 
 	// Claim says when this Forwarder may send: the single-sender claim shared
 	// with heartbeat forwarding and the hooks, or for a task run's own root,
@@ -132,8 +136,22 @@ type Claim interface {
 // Waiting lists the envelope files still to be sent, and the outboxes of a
 // task run that could not be looked into.
 func (f *Forwarder) Waiting() ([]string, error) {
-	paths, err := f.outboxFiles(nil)
+	paths, scope, err := f.outboxFiles(nil)
+	if scope.Boxed {
+		paths = slices.DeleteFunc(paths, func(path string) bool { return f.refuses(scope, path) })
+	}
 	return append(paths, slices.Sorted(maps.Keys(f.unlisted))...), err
+}
+
+// refuses says whether the file is a whole envelope the run may not send. One
+// that cannot be read, or is not JSON, is left to the pass that sets it aside.
+func (f *Forwarder) refuses(scope runscope.Scope, path string) bool {
+	raw, err := f.files().ReadFile(path)
+	if err != nil || !json.Valid(raw) || scope.AdmitsEnvelope(raw) {
+		return false
+	}
+	f.Gate.Refuse(path)
+	return true
 }
 
 func (f *Forwarder) files() files.FS { return files.Or(f.Files) }

@@ -7,6 +7,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/activity"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
 )
 
 // seedRunActivity adds what the agents of task runs were doing to the tracker.
@@ -24,7 +25,8 @@ func (d *Daemon) seedRunActivity(tracker *activity.Tracker, out io.Writer) {
 		if err != nil {
 			continue
 		}
-		history, err := heartbeats.Dir{Root: state.HooksRoot(), Files: confined}.History()
+		gate := &runscope.Gate{Read: runScope(store, state.TaskID)}
+		history, err := heartbeats.Dir{Root: state.HooksRoot(), Files: confined, Gate: gate}.History()
 		if err != nil {
 			_, _ = fmt.Fprintf(out, "task %s: could not read all of its outbox: %v\n", state.TaskID, err)
 		}

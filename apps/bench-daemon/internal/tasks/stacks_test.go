@@ -60,6 +60,8 @@ func (f *fakeStacks) Release(ctx context.Context, stack *sandbox.Stack) error {
 	return ctx.Err()
 }
 
+func (f *fakeStacks) Remove(context.Context, string) error { return nil }
+
 func (f *fakeStacks) asked() []sandbox.Request {
 	f.mu.Lock()
 	defer f.mu.Unlock()

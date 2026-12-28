@@ -14,7 +14,7 @@ const ellipsis = "…"
 // answered byte for byte. A string that was cut short, with or without an
 // ellipsis, is also masked where the cut left only the start of a value.
 func (r Replacer) RedactJSON(document []byte) ([]byte, bool, error) {
-	if r.replacer == nil {
+	if len(r.forms) == 0 {
 		return document, false, nil
 	}
 

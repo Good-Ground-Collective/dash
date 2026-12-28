@@ -11,6 +11,9 @@ import (
 	"syscall"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const (
@@ -35,9 +38,10 @@ type envelopeFile struct {
 // answered for its envelope. It returns the first error that stops it, leaving
 // that batch's files in place to be sent again. sent is whether Dash accepted a
 // request, which a pass with nothing to send never makes. ignored holds the
-// files that could not be set aside, which are skipped.
+// files that could not be set aside, which are skipped. An envelope the Gate
+// refuses stays where it is.
 func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{}) (sent bool, err error) {
-	paths, err := f.outboxFiles(ignored)
+	paths, scope, err := f.outboxFiles(ignored)
 	if err != nil {
 		return false, err
 	}
@@ -54,6 +58,10 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 	for _, path := range paths {
 		raw, ready := f.readEnvelope(path, ignored)
 		if !ready {
+			continue
+		}
+		if !scope.AdmitsEnvelope(raw) {
+			f.Gate.Refuse(path)
 			continue
 		}
 
@@ -132,21 +140,39 @@ func (f *Forwarder) holdUnmasked(path string, cause error) {
 
 // outboxFiles lists the complete outbox files in order. Writers build a file
 // under a dot-name and rename it into place, so dot-names and names not ending
-// in .json are not envelopes yet or are files set aside.
-func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
+// in .json are not envelopes yet or are files set aside. It answers the scope it
+// listed by, and lists only the session folders that scope may look into. In a
+// task run's root, a link in place of a session folder, an outbox or an outbox
+// file is passed over.
+func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, runscope.Scope, error) {
+	scope, err := f.Gate.Scope()
+	if err != nil {
+		return nil, scope, fmt.Errorf("read the run's sessions: %w", err)
+	}
 	sessions, err := f.files().ReadDir(f.Root)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, scope, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list mailbox sessions: %w", err)
+		return nil, scope, fmt.Errorf("list mailbox sessions: %w", err)
 	}
 
 	var paths []string
+	readers := filepath.Base(standards.ReadersDirectory(f.Root))
 	for _, session := range sessions {
 		outbox := filepath.Join(f.Root, session.Name(), "outbox")
+		if !scope.HasStem(session.Name()) {
+			if !scope.Waiting() && !strings.HasPrefix(session.Name(), ".") && session.Name() != readers && (session.IsDir() || session.Type()&fs.ModeSymlink != 0) {
+				f.Gate.Refuse(filepath.Join(f.Root, session.Name()))
+			}
+			continue
+		}
 		entries, err := f.files().ReadDir(outbox)
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			continue
+		}
+		if errors.Is(err, files.ErrLinked) {
+			f.Gate.PassOverLink(fmt.Sprintf("the outbox %q", outbox))
 			continue
 		}
 		if err != nil && f.Files != nil {
@@ -154,7 +180,7 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("list %s: %w", outbox, err)
+			return nil, scope, fmt.Errorf("list %s: %w", outbox, err)
 		}
 		for _, entry := range entries {
 			name := entry.Name()
@@ -162,12 +188,16 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 				continue
 			}
 			path := filepath.Join(outbox, name)
+			if f.Files != nil && entry.Type()&fs.ModeSymlink != 0 {
+				f.Gate.PassOverLink(fmt.Sprintf("the outbox file %q", path))
+				continue
+			}
 			if _, skip := ignored[path]; !skip {
 				paths = append(paths, path)
 			}
 		}
 	}
-	return paths, nil
+	return paths, scope, nil
 }
 
 // deliver sends one batch and deletes the files Dash answered for, logging the

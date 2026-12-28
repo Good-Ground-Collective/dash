@@ -378,7 +378,7 @@ func beatsOf(session string, count int) []byte {
 func TestServeSendsAWeekOldRunsHeartbeatsPastASessionThatFails(t *testing.T) {
 	tests := map[string]func(t *testing.T, b *runBench, outbox string){
 		"a file that cannot be read": func(t *testing.T, b *runBench, outbox string) {
-			if err := os.Symlink(filepath.Join(b.dir, "elsewhere"), filepath.Join(outbox, "a.jsonl")); err != nil {
+			if err := os.Mkdir(filepath.Join(outbox, "a.jsonl"), 0o700); err != nil {
 				t.Fatal(err)
 			}
 		},

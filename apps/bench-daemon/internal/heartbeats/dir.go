@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
 )
 
 // Dir is the directory the hooks keep their state in.
@@ -17,6 +18,10 @@ type Dir struct {
 
 	// Files reads and writes what is under Root. Nil means files.Host.
 	Files files.FS
+
+	// Gate says which of a task run's outbox files and lines are taken. Nil
+	// takes them all.
+	Gate *runscope.Gate
 }
 
 func (d Dir) files() files.FS { return files.Or(d.Files) }

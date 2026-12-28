@@ -7,11 +7,15 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/filelease"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 // deliverAll sends every session's unacknowledged outbox lines, a batch at a
@@ -21,13 +25,13 @@ import (
 // outbox the sessions after that one are still sent, since an agent can leave
 // a file there that never can be.
 func (f *Forwarder) deliverAll(ctx context.Context) error {
-	stems, err := f.outboxStems()
+	stems, scope, err := f.outboxStems()
 	if err != nil {
 		return err
 	}
 	var failed error
 	for _, stem := range stems {
-		err := f.deliverSession(ctx, stem)
+		err := f.deliverSession(ctx, stem, scope)
 		if err == nil {
 			continue
 		}
@@ -44,11 +48,14 @@ func (f *Forwarder) deliverAll(ctx context.Context) error {
 	return f.forgetCursorsWithoutOutbox()
 }
 
-func (f *Forwarder) deliverSession(ctx context.Context, stem string) error {
+func (f *Forwarder) deliverSession(ctx context.Context, stem string, scope runscope.Scope) error {
 	cursor := f.Dir.loadCursor(stem)
 
 	for {
 		next, err := readBatch(f.Dir.files(), f.Dir.outboxFile(stem), cursor)
+		if f.Dir.passedOverLink(stem, err) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -57,6 +64,9 @@ func (f *Forwarder) deliverSession(ctx context.Context, stem string) error {
 		}
 		if next.endOffset == next.startOffset {
 			break
+		}
+		if next.admit(scope); next.refused > 0 {
+			f.Dir.Gate.Refuse(f.Dir.outboxFile(stem))
 		}
 
 		if err := f.send(ctx, stem, next); err != nil {
@@ -131,9 +141,9 @@ func (f *Forwarder) logRelay(now time.Time, format string, args ...any) {
 }
 
 // Waiting lists the outbox files holding a complete line Mission Control has
-// not acknowledged.
+// not acknowledged. Lines the Gate refuses do not count.
 func (d Dir) Waiting() ([]string, error) {
-	stems, err := (&Forwarder{Dir: d}).outboxStems()
+	stems, scope, err := (&Forwarder{Dir: d}).outboxStems()
 	if err != nil {
 		return nil, err
 	}
@@ -141,11 +151,20 @@ func (d Dir) Waiting() ([]string, error) {
 	var problems []error
 	for _, stem := range stems {
 		next, err := readBatch(d.files(), d.outboxFile(stem), d.loadCursor(stem))
+		if d.passedOverLink(stem, err) {
+			continue
+		}
 		if err != nil {
 			problems = append(problems, fmt.Errorf("session %s: %w", stem, err))
 			continue
 		}
-		if next != nil && next.endOffset > next.startOffset {
+		if next == nil || next.endOffset == next.startOffset {
+			continue
+		}
+		if next.admit(scope); next.refused > 0 {
+			d.Gate.Refuse(d.outboxFile(stem))
+		}
+		if !next.onlyRefused() {
 			waiting = append(waiting, d.outboxFile(stem))
 		}
 	}
@@ -155,7 +174,7 @@ func (d Dir) Waiting() ([]string, error) {
 // Unsent is how many bytes of the outbox files Mission Control has not
 // acknowledged, leaving out what cannot be looked into.
 func (d Dir) Unsent() int64 {
-	stems, err := (&Forwarder{Dir: d}).outboxStems()
+	stems, _, err := (&Forwarder{Dir: d}).outboxStems()
 	if err != nil {
 		return 0
 	}
@@ -258,7 +277,7 @@ func (d Dir) sessionHasEnded(stem string) bool {
 // forgetCursorsWithoutOutbox drops cursors whose outbox the hooks' retention
 // deleted, so a session resumed later starts its new file from the top.
 func (f *Forwarder) forgetCursorsWithoutOutbox() error {
-	live, err := f.outboxStems()
+	live, _, err := f.outboxStems()
 	if err != nil {
 		return err
 	}
@@ -281,20 +300,53 @@ func (f *Forwarder) forgetCursorsWithoutOutbox() error {
 	return nil
 }
 
-func (f *Forwarder) outboxStems() ([]string, error) {
+// outboxStems lists the sessions with an outbox file the Gate lets the sender
+// look into, and answers the scope it listed by. With a Gate, a link in place of
+// the outbox is passed over.
+func (f *Forwarder) outboxStems() ([]string, runscope.Scope, error) {
+	scope, err := f.Dir.Gate.Scope()
+	if err != nil {
+		return nil, scope, fmt.Errorf("read the run's sessions: %w", err)
+	}
 	entries, err := f.Dir.files().ReadDir(f.Dir.Outbox())
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, scope, nil
+	}
+	if f.Dir.Gate != nil && errors.Is(err, files.ErrLinked) {
+		f.Dir.Gate.PassOverLink(fmt.Sprintf("the outbox %q", f.Dir.Outbox()))
+		return nil, scope, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list outbox: %w", err)
+		return nil, scope, fmt.Errorf("list outbox: %w", err)
 	}
 
 	var stems []string
 	for _, entry := range entries {
-		if stem, isOutbox := strings.CutSuffix(entry.Name(), ".jsonl"); isOutbox {
+		stem, isOutbox := strings.CutSuffix(entry.Name(), ".jsonl")
+		switch {
+		case !isOutbox:
+		case !scope.HasStem(stem):
+			if !scope.Waiting() {
+				f.Dir.Gate.Refuse(f.Dir.outboxFile(stem))
+			}
+		default:
 			stems = append(stems, stem)
 		}
 	}
-	return stems, nil
+	return stems, scope, nil
+}
+
+// passedOverLink says whether err is a link that the Gate was told of, so the
+// session's outbox is left alone and holds back nothing. With no Gate a link is
+// an error like any other.
+func (d Dir) passedOverLink(stem string, err error) bool {
+	if d.Gate == nil || !errors.Is(err, files.ErrLinked) {
+		return false
+	}
+	name := stem
+	if standards.SessionStem(stem) != stem {
+		name = strconv.Quote(stem)
+	}
+	d.Gate.PassOverLink("the outbox of session " + name)
+	return true
 }

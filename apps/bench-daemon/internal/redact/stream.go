@@ -4,7 +4,12 @@ package redact
 // between two of them. The zero value passes every piece through.
 type Stream struct {
 	replacer Replacer
-	held     string
+
+	// held is as it arrived, not masked, so that a value is looked for in all
+	// of it. covered counts the bytes at its start whose marker has been passed
+	// on already.
+	held    string
+	covered int
 }
 
 // Stream answers a new Stream that masks the same values.
@@ -21,13 +26,18 @@ func (s *Stream) SetReplacer(replacer Replacer) {
 // is masked. An end that could be the start of a value is held for the pieces
 // that follow.
 func (s *Stream) Next(piece string) string {
-	text := s.replacer.Redact(s.held + piece)
+	text := s.held + piece
+	values := s.replacer.values(text)
+	if s.covered > 0 {
+		values = joined(append([]span{{end: s.covered, shown: true}}, values...))
+	}
 	kept := len(text) - s.replacer.unfinished(text)
-	s.held = text[kept:]
-	return text[:kept]
+	masked, accounted := mask(text, values, kept)
+	s.held, s.covered = text[kept:], max(accounted, s.covered)-kept
+	return masked
 }
 
 // Reset drops what is held, once the text it was part of has ended.
 func (s *Stream) Reset() {
-	s.held = ""
+	s.held, s.covered = "", 0
 }

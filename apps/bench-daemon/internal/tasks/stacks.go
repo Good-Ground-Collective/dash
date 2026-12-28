@@ -17,6 +17,9 @@ const stackReleaseLimit = 2 * time.Minute
 type Stacks interface {
 	Build(ctx context.Context, request sandbox.Request) (*sandbox.Stack, error)
 	Release(ctx context.Context, stack *sandbox.Stack) error
+	// Remove takes away whatever containers and network the task has, and
+	// answers nil only when none is left.
+	Remove(ctx context.Context, taskID string) error
 }
 
 // reusesFolder says whether the task's folder is one kept from an earlier

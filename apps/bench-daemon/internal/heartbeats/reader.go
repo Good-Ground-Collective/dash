@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"slices"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runscope"
 )
 
 const (
@@ -38,6 +40,12 @@ type batch struct {
 	endOffset int64
 
 	entries []entry
+
+	// size is how long the file was when it was read.
+	size int64
+
+	// refused counts the lines taken out because the run may not send them.
+	refused int
 
 	// unreadableOffsets are the byte offsets of lines that are not JSON, which
 	// are skipped rather than sent.
@@ -70,7 +78,23 @@ func readBatch(from files.FS, path string, cursor Cursor) (*batch, error) {
 	if _, err := file.ReadAt(buffer, start); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("read outbox: %w", err)
 	}
-	return parseBatch(buffer, inode, start, cursor.AckedSeq), nil
+	read := parseBatch(buffer, inode, start, cursor.AckedSeq)
+	read.size = size
+	return read, nil
+}
+
+// admit takes out of the batch the lines the scope refuses. The batch still ends
+// after them, so the cursor moves past them.
+func (b *batch) admit(scope runscope.Scope) {
+	read := len(b.entries)
+	b.entries = slices.DeleteFunc(b.entries, func(e entry) bool { return !scope.AdmitsHeartbeat(e.line) })
+	b.refused = read - len(b.entries)
+}
+
+// onlyRefused says whether the rest of the file held nothing but lines that were
+// refused.
+func (b *batch) onlyRefused() bool {
+	return b.refused > 0 && len(b.entries) == 0 && len(b.unreadableOffsets) == 0 && b.endOffset >= b.size
 }
 
 func parseBatch(buffer []byte, inode uint64, start int64, ackedSeq *int64) *batch {

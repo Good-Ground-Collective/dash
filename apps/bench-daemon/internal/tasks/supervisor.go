@@ -164,6 +164,10 @@ type Supervisor struct {
 	// read and written by Run's loop alone.
 	releaseFailed map[string]time.Time
 	running       map[string]struct{}
+	// boxedRemovals is what is known of the containers of boxed runs that are
+	// not yet seen to be gone, and removals the attempts under way.
+	boxedRemovals map[string]*boxedRemoval
+	removals      sync.WaitGroup
 }
 
 // Clone answers a new Supervisor with the same connections and settings and
@@ -214,6 +218,7 @@ func (s *Supervisor) slots() *Busy {
 // asks again every ten minutes, in case it is paired again.
 func (s *Supervisor) Run(ctx context.Context) {
 	var tasks sync.WaitGroup
+	defer s.removals.Wait()
 	defer tasks.Wait()
 
 	var state askState
@@ -283,11 +288,14 @@ func (s *Supervisor) markRunning(taskID string) (done func()) {
 	}
 }
 
+// isRunning says whether the task is being run, or its containers are being
+// removed, so that nothing starts one that the removal would take away.
 func (s *Supervisor) isRunning(taskID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, running := s.running[taskID]
-	return running
+	removal := s.boxedRemovals[taskID]
+	return running || removal != nil && removal.underWay
 }
 
 // askState is how asking Dash for tasks has gone so far, to log only changes.

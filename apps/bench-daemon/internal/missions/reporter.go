@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -33,6 +35,10 @@ const redactedSnapshotProblem = "the snapshot could not be read once the environ
 // failed run, an invalid snapshot and a failed send are logged once and
 // dropped, since the next snapshot is fresher. It starts nothing while the
 // claim is not held or while flight-rules is not installed.
+//
+// For a boxed task run nothing the run wrote reaches the command: it runs for
+// the assigned mission in the owner's clone, and the run's records, which are
+// not read, say only that a mission is on.
 type Reporter struct {
 	// Runner finds flight-rules and gives it its environment.
 	Runner harness.ExecRunner
@@ -42,6 +48,10 @@ type Reporter struct {
 
 	// Files reads Records. Nil means files.Host.
 	Files files.FS
+
+	// Assigned answers the mission the task run of these folders was given. Nil,
+	// or a run on the host, means the records say which missions run.
+	Assigned func() (Assignment, error)
 
 	// Sessions says which sessions are still at work.
 	Sessions *activity.Tracker
@@ -85,6 +95,7 @@ type Reporter struct {
 	failing  map[scope]bool
 	rejected bool
 	resumeAt time.Time
+	noClone  bool
 }
 
 // Run reports until ctx ends, which is not an error.
@@ -115,6 +126,10 @@ func (r *Reporter) sleep(ctx context.Context) bool {
 }
 
 func (r *Reporter) pass(ctx context.Context) {
+	assigned, err := assignment(r.Assigned)
+	if err != nil {
+		return
+	}
 	environment := newStatusEnvironment(r.Runner.Environ(), r.envFile.read(r.EnvFilePath, r.EnvFileOwner, r.log))
 	finder := r.Runner
 	if environment.SearchPath != "" {
@@ -125,7 +140,7 @@ func (r *Reporter) pass(ctx context.Context) {
 		return
 	}
 
-	for _, record := range r.dueRecords() {
+	for _, record := range r.dueRecords(r.records(assigned)) {
 		if ctx.Err() != nil || !r.Holding.Held() {
 			return
 		}
@@ -133,11 +148,30 @@ func (r *Reporter) pass(ctx context.Context) {
 	}
 }
 
+// records are what says which missions run: the records in the folder, or for a
+// boxed run its assigned mission while the folder holds any record.
+func (r *Reporter) records(assigned Assignment) []Record {
+	if !assigned.Boxed {
+		return ReadRecordsIn(files.Or(r.Files), r.Records)
+	}
+	if assigned.ID == "" || !hasRecords(files.Or(r.Files), r.Records) {
+		return nil
+	}
+	if info, err := os.Stat(assigned.Clone); !filepath.IsAbs(assigned.Clone) || err != nil || !info.IsDir() {
+		if !r.noClone {
+			r.log("mission status for %s %s not reported: the bench has no clone to report it from", assigned.Kind, assigned.ID)
+		}
+		r.noClone = true
+		return nil
+	}
+	return slices.DeleteFunc(assigned.records(assigned.Clone), func(record Record) bool { return !record.usable() })
+}
+
 // dueRecords picks one record for each scope that has a session at work and
 // has not been run for an interval, the one whose mission started last.
-func (r *Reporter) dueRecords() []Record {
+func (r *Reporter) dueRecords(records []Record) []Record {
 	var current []Record
-	for _, record := range ReadRecordsIn(files.Or(r.Files), r.Records) {
+	for _, record := range records {
 		if r.Sessions.Seen(record.Harness, record.SessionID) {
 			current = append(current, record)
 		}

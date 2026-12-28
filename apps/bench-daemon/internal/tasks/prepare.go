@@ -189,14 +189,16 @@ func noCloneMessage(repository *string) string {
 // and the toolchain's directories first on PATH. No run inherits a credential
 // from the daemon, a switch that would send it to another model provider or
 // address, or a setting that would lead gh or git to a login of the bench. The
-// run's own credentials go in their place.
+// run's own credentials go in their place. A boxed run also inherits no
+// telemetry setting, so nothing leads it to the bench's metrics tee, which
+// forwards with the bench's key whatever session an export names.
 func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, identity *runIdentity, mission *missionRun) []string {
 	inherited := s.environ()
 
 	env := make([]string, 0, len(inherited))
 	for _, entry := range inherited {
 		name, _, _ := strings.Cut(entry, "=")
-		if !isDropped(name) {
+		if !isDropped(name) && !(environment.Boxed && isTelemetry(name)) {
 			env = append(env, entry)
 		}
 	}
@@ -225,6 +227,11 @@ func runnerPath(toolDirs []string, mission *missionRun, inherited []string) stri
 	dirs := append(mission.toolDirs(toolDirs), filepath.SplitList(own)...)
 	dirs = slices.DeleteFunc(dirs, func(dir string) bool { return !filepath.IsAbs(dir) })
 	return strings.Join(dirs, string(filepath.ListSeparator))
+}
+
+// isTelemetry says whether the variable sets up what a run exports about itself.
+func isTelemetry(name string) bool {
+	return name == "CLAUDE_CODE_ENABLE_TELEMETRY" || strings.HasPrefix(name, "OTEL_")
 }
 
 // isDropped says whether the daemon's variable of this name is kept from a
