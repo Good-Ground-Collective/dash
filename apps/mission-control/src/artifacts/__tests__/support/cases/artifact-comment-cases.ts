@@ -241,6 +241,7 @@ export class ArtifactCommentCases {
       const empty = randomUUID();
 
       const counts = await comments.openCounts({
+        workspaceId: foundingWorkspaceId,
         artifactIds: [artifactId, otherArtifactId, empty],
       });
 
@@ -252,7 +253,10 @@ export class ArtifactCommentCases {
     });
 
     it('counts nothing when asked about no artifacts', async () => {
-      const counts = await world().comments.openCounts({ artifactIds: [] });
+      const counts = await world().comments.openCounts({
+        workspaceId: foundingWorkspaceId,
+        artifactIds: [],
+      });
 
       expect(counts.size).toBe(0);
     });

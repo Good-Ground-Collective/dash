@@ -71,14 +71,16 @@ export class PrincipalAgentInbox implements AgentInbox {
     reporterName: string;
   }): Promise<AgentInboxItem[]> {
     AgentReporterGuard.check(props);
-    const { principalId } = props.caller;
+    const { principalId, workspaceId } = props.caller;
 
     const answers = await this.handoff.fetch(props);
     const statuses = await this.artifacts.undeliveredStatuses({
+      workspaceId,
       principalId,
       limit: agentInboxLimit,
     });
     const comments = await this.comments.undelivered({
+      workspaceId,
       principalId,
       limit: agentInboxLimit,
     });
@@ -116,7 +118,7 @@ export class PrincipalAgentInbox implements AgentInbox {
     ids: string[];
   }): Promise<AgentInboxAckResult> {
     AgentReporterGuard.check(props);
-    const { principalId } = props.caller;
+    const { principalId, workspaceId } = props.caller;
     const ids = [...new Set(props.ids)];
 
     const answers = await this.handoff.acknowledge({
@@ -125,6 +127,7 @@ export class PrincipalAgentInbox implements AgentInbox {
       questionIds: ids,
     });
     const waitingStatuses = await this.artifacts.undeliveredStatusKeys({
+      workspaceId,
       principalId,
     });
     const namedStatuses = waitingStatuses.filter((key) =>
@@ -132,11 +135,13 @@ export class PrincipalAgentInbox implements AgentInbox {
     );
     const deliveredVersions = new Set(
       await this.artifacts.markStatusesDelivered({
+        workspaceId,
         principalId,
         versionIds: namedStatuses.map(({ versionId }) => versionId),
       }),
     );
     const deliveredComments = await this.comments.markDelivered({
+      workspaceId,
       principalId,
       commentIds: ids,
     });

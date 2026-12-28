@@ -176,6 +176,7 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
       workspaceId: props.workspaceId,
     });
     const openComments = await this.comments.openCounts({
+      workspaceId: props.workspaceId,
       artifactIds: histories.map(({ artifact }) => artifact.id),
     });
     return NeedsYouItemAsks.forQuestions({

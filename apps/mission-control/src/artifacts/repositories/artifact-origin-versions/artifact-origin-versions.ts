@@ -29,7 +29,7 @@ export class DrizzleArtifactOriginVersions implements ArtifactOriginVersions {
   async findAccepted(props: {
     versionId: string;
   }): Promise<ArtifactOriginVersionRecord | null> {
-    const [row] = await this.database.orm
+    const [row] = await this.database.system
       .select({
         versionId: artifactVersionTable.id,
         variants: artifactVersionTable.variants,

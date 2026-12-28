@@ -9,6 +9,12 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const { envelope, version } = ArtifactFixtures;
 
+const firstLinksItsArtifact = {
+  workspaceId: foundingWorkspaceId,
+  principalId: artifactPrincipals.first,
+  artifactIds: [ArtifactFixtures.ARTIFACT_ID],
+};
+
 /** Tying artifacts to the question they are about, and reading them back with it. */
 export class ArtifactQuestionCases {
   static define(world: () => ArtifactWorld): void {
@@ -31,6 +37,7 @@ export class ArtifactQuestionCases {
       );
 
       const linked = await artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [
           ArtifactFixtures.ARTIFACT_ID,
@@ -54,6 +61,7 @@ export class ArtifactQuestionCases {
       await artifacts.recordVersion(version(envelope(1)));
       const link = (questionId: string) =>
         artifacts.linkQuestion({
+          workspaceId: foundingWorkspaceId,
           principalId: artifactPrincipals.first,
           artifactIds: [ArtifactFixtures.ARTIFACT_ID],
           questionId,
@@ -83,11 +91,7 @@ export class ArtifactQuestionCases {
       const second = await world().question();
       await artifacts.recordVersion(version(envelope(1)));
       for (const questionId of [first, second]) {
-        await artifacts.linkQuestion({
-          principalId: artifactPrincipals.first,
-          artifactIds: [ArtifactFixtures.ARTIFACT_ID],
-          questionId,
-        });
+        await artifacts.linkQuestion({ ...firstLinksItsArtifact, questionId });
       }
 
       const histories = await artifacts.historiesForQuestions({
@@ -105,6 +109,7 @@ export class ArtifactQuestionCases {
       await artifacts.recordVersion(version(envelope(1)));
 
       const linked = await artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.second,
         artifactIds: [ArtifactFixtures.ARTIFACT_ID],
         questionId,
@@ -128,11 +133,13 @@ export class ArtifactQuestionCases {
         }),
       );
       await artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [ArtifactFixtures.ARTIFACT_ID],
         questionId,
       });
       await artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [ArtifactFixtures.OTHER_ARTIFACT_ID],
         questionId: elsewhere,
@@ -171,6 +178,7 @@ export class ArtifactQuestionCases {
         version(envelope(2), { version: 2, title: 'B', kind: 'image' }),
       );
       await artifacts.linkQuestion({
+        workspaceId: foundingWorkspaceId,
         principalId: artifactPrincipals.first,
         artifactIds: [ArtifactFixtures.ARTIFACT_ID],
         questionId,

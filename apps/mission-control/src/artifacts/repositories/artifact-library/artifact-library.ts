@@ -14,7 +14,10 @@ import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifac
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleArtifactLibraryPropsSchema = z.object({
@@ -52,18 +55,24 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
 
   async list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage> {
     const { limit, ...filter } = props;
-    const rows = await this.shownRows({ filter, limit: limit + 1 });
-    const page = rows.slice(0, limit);
-    const entries = await this.entriesOf(page);
-    const last = page.at(-1);
+    return this.database.inWorkspace(filter.workspaceId, async (tx) => {
+      const rows = await this.shownRows({
+        executor: tx,
+        filter,
+        limit: limit + 1,
+      });
+      const page = rows.slice(0, limit);
+      const entries = await this.entriesOf({ executor: tx, rows: page });
+      const last = page.at(-1);
 
-    return {
-      entries,
-      next:
-        rows.length > limit && last !== undefined
-          ? { reportedAt: last.reportedAt, artifactId: last.artifactId }
-          : null,
-    };
+      return {
+        entries,
+        next:
+          rows.length > limit && last !== undefined
+            ? { reportedAt: last.reportedAt, artifactId: last.artifactId }
+            : null,
+      };
+    });
   }
 
   async find(props: {
@@ -71,27 +80,34 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
     artifactId: string;
   }): Promise<ArtifactLibraryDetail | null> {
     const { workspaceId, artifactId } = props;
-    const rows = await this.shownRows({
-      filter: { workspaceId, artifactId },
-      limit: 1,
-    });
-    const [entry] = await this.entriesOf(rows);
-    if (entry === undefined) {
-      return null;
-    }
+    return this.database.inWorkspace(workspaceId, async (tx) => {
+      const rows = await this.shownRows({
+        executor: tx,
+        filter: { workspaceId, artifactId },
+        limit: 1,
+      });
+      const [entry] = await this.entriesOf({ executor: tx, rows });
+      if (entry === undefined) {
+        return null;
+      }
 
-    const openQuestionId = await ArtifactQuestionLinks.openQuestionOf({
-      executor: this.database.orm,
-      artifactId,
-      workspaceId,
+      const openQuestionId = await ArtifactQuestionLinks.openQuestionOf({
+        executor: tx,
+        artifactId,
+        workspaceId,
+      });
+      return { ...entry, openQuestionId };
     });
-    return { ...entry, openQuestionId };
   }
 
   /** The matching artifacts' ids and the time of their newest accepted version, in library order, at most `limit`. */
-  private async shownRows(props: { filter: LibraryFilter; limit: number }) {
-    const { filter } = props;
-    const shown = this.newestAccepted(filter);
+  private async shownRows(props: {
+    executor: Transaction;
+    filter: LibraryFilter;
+    limit: number;
+  }) {
+    const { executor, filter } = props;
+    const shown = this.newestAccepted({ executor, filter });
 
     const conditions: (SQL | undefined)[] = [
       filter.artifactId === undefined
@@ -106,7 +122,7 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
         : sql`(${shown.reportedAt}, ${shown.artifactId}) < (${filter.before.reportedAt}::timestamptz, ${filter.before.artifactId}::uuid)`,
     ];
 
-    return this.database.orm
+    return executor
       .select({
         artifactId: shown.artifactId,
         reportedAt: sql<string>`to_char(${shown.reportedAt} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
@@ -118,10 +134,13 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
   }
 
   /** The newest accepted version of each artifact of the workspace, which is how the library shows it. */
-  private newestAccepted(props: Pick<LibraryFilter, 'workspaceId' | 'taskId'>) {
-    const { workspaceId, taskId } = props;
-    const orm = this.database.orm;
-    const inWorkspace = orm
+  private newestAccepted(props: {
+    executor: Transaction;
+    filter: LibraryFilter;
+  }) {
+    const { executor } = props;
+    const { workspaceId, taskId } = props.filter;
+    const inWorkspace = executor
       .select({ id: artifactTable.id })
       .from(artifactTable)
       .where(
@@ -131,7 +150,7 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
             ? undefined
             : inArray(
                 artifactTable.sessionId,
-                orm
+                executor
                   .select({ sessionId: taskTable.sessionId })
                   .from(taskTable)
                   .where(
@@ -145,7 +164,7 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
         ),
       );
 
-    return orm
+    return executor
       .selectDistinctOn([artifactVersionTable.artifactId], {
         artifactId: artifactVersionTable.artifactId,
         title: artifactVersionTable.title,
@@ -166,17 +185,20 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
       .as('shown');
   }
 
-  private async entriesOf(
-    rows: { artifactId: string; reportedAt: string }[],
-  ): Promise<ArtifactLibraryEntry[]> {
+  private async entriesOf(props: {
+    executor: Transaction;
+    rows: { artifactId: string; reportedAt: string }[];
+  }): Promise<ArtifactLibraryEntry[]> {
+    const { executor, rows } = props;
     const histories = await ArtifactHistories.forArtifacts({
-      executor: this.database.orm,
+      executor,
       artifactIds: rows.map(({ artifactId }) => artifactId),
     });
 
-    const reporters = await this.reporterNames(
-      histories.map(({ artifact }) => artifact.principalId),
-    );
+    const reporters = await this.reporterNames({
+      executor,
+      principalIds: histories.map(({ artifact }) => artifact.principalId),
+    });
 
     return rows.flatMap(({ artifactId, reportedAt }) => {
       const history = histories.find(
@@ -195,13 +217,15 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
   }
 
   /** The name of each reporting account among `principalIds`, by its id. */
-  private async reporterNames(
-    principalIds: string[],
-  ): Promise<Map<string, string>> {
+  private async reporterNames(props: {
+    executor: Transaction;
+    principalIds: string[];
+  }): Promise<Map<string, string>> {
+    const { executor, principalIds } = props;
     if (principalIds.length === 0) {
       return new Map();
     }
-    const rows = await this.database.orm
+    const rows = await executor
       .select({ id: userTable.id, name: userTable.name })
       .from(userTable)
       .where(inArray(userTable.id, principalIds));
