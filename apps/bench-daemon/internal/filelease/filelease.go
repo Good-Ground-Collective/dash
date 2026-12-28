@@ -9,12 +9,13 @@ import (
 	"fmt"
 	"io/fs"
 	"math/rand/v2"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 )
 
 const (
@@ -38,6 +39,9 @@ var ErrTimeout = errors.New("timed out waiting for the lock")
 // the hooks once it is older than Stale.
 type Lock struct {
 	Path string
+
+	// Files reads and writes the folder Path is in. Nil means files.Host.
+	Files files.FS
 
 	// Stale is how old a lease must be before its holder counts as dead. Zero
 	// means 2 seconds, which is what the hooks use.
@@ -132,7 +136,7 @@ func (l Lock) tryAcquire() (int, bool, error) {
 	}
 
 	generation := newest.generation + 1
-	created, err := createExclusive(l.leasePath(generation))
+	created, err := l.createExclusive(l.leasePath(generation))
 	if err != nil || !created {
 		return 0, false, err
 	}
@@ -142,7 +146,7 @@ func (l Lock) tryAcquire() (int, bool, error) {
 		return 0, false, err
 	}
 	if current.generation != generation {
-		return 0, false, removeFile(l.leasePath(generation))
+		return 0, false, l.removeFile(l.leasePath(generation))
 	}
 	if err := l.removeOlderThan(generation); err != nil {
 		return 0, false, err
@@ -152,7 +156,7 @@ func (l Lock) tryAcquire() (int, bool, error) {
 
 func (l Lock) clearLegacy(modifiedAt time.Time) error {
 	if time.Since(modifiedAt) > l.stale() {
-		return removeFile(l.Path)
+		return l.removeFile(l.Path)
 	}
 	return nil
 }
@@ -162,7 +166,7 @@ func (l Lock) isFree(newest newestLease) (bool, error) {
 		return true, nil
 	}
 
-	info, err := os.Stat(l.leasePath(newest.generation))
+	info, err := files.Or(l.Files).Stat(l.leasePath(newest.generation))
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
@@ -173,7 +177,7 @@ func (l Lock) isFree(newest newestLease) (bool, error) {
 }
 
 func (l Lock) newest() (newestLease, error) {
-	entries, err := os.ReadDir(l.Path)
+	entries, err := files.Or(l.Files).ReadDir(l.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return newestLease{}, l.makeDirectory()
 	}
@@ -206,7 +210,7 @@ func (l Lock) newest() (newestLease, error) {
 }
 
 func (l Lock) legacyLease() (newestLease, error) {
-	info, err := os.Stat(l.Path)
+	info, err := files.Or(l.Files).Stat(l.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return newestLease{}, nil
 	}
@@ -217,18 +221,18 @@ func (l Lock) legacyLease() (newestLease, error) {
 }
 
 func (l Lock) makeDirectory() error {
-	if err := os.MkdirAll(l.Path, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := files.Or(l.Files).MkdirAll(l.Path, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("create lock %s: %w", l.Path, err)
 	}
 	return nil
 }
 
 func (l Lock) release(generation int) {
-	_, _ = createExclusive(l.leasePath(generation) + ".released")
+	_, _ = l.createExclusive(l.leasePath(generation) + ".released")
 }
 
 func (l Lock) removeOlderThan(generation int) error {
-	entries, err := os.ReadDir(l.Path)
+	entries, err := files.Or(l.Files).ReadDir(l.Path)
 	if err != nil {
 		return nil
 	}
@@ -237,7 +241,7 @@ func (l Lock) removeOlderThan(generation int) error {
 		if !ok || older >= generation {
 			continue
 		}
-		if err := removeFile(filepath.Join(l.Path, entry.Name())); err != nil {
+		if err := l.removeFile(filepath.Join(l.Path, entry.Name())); err != nil {
 			return err
 		}
 	}
@@ -260,22 +264,19 @@ func parseEntry(name string) (generation int, released, ok bool) {
 	return generation, match[2] != "", true
 }
 
-func createExclusive(file string) (bool, error) {
-	handle, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+func (l Lock) createExclusive(file string) (bool, error) {
+	err := files.Or(l.Files).Create(file, 0o644)
 	if errors.Is(err, fs.ErrExist) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("create %s: %w", file, err)
 	}
-	if err := handle.Close(); err != nil {
-		return false, fmt.Errorf("close %s: %w", file, err)
-	}
 	return true, nil
 }
 
-func removeFile(file string) error {
-	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+func (l Lock) removeFile(file string) error {
+	if err := files.Or(l.Files).Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove %s: %w", file, err)
 	}
 	return nil

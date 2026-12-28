@@ -134,6 +134,7 @@ func (b *keptBench) restarted() *tasks.Supervisor {
 		Link:        old.Link,
 		Runner:      old.Runner,
 		Workspaces:  b.disk,
+		States:      old.States,
 		Out:         old.Out,
 		Plugins:     old.Plugins,
 		Env:         old.Env,

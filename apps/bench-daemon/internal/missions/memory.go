@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/activity"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -40,6 +40,9 @@ const (
 type MemoryKeeper struct {
 	// Records is the folder the hooks write scope records into.
 	Records string
+
+	// Files reads and writes Records and Dir. Nil means files.Host.
+	Files files.FS
 
 	// Dir is the folder the copies live in. It is created when Run starts.
 	Dir string
@@ -102,7 +105,7 @@ type memoryTarget struct {
 // Run keeps the copies until ctx ends, which is not an error.
 func (k *MemoryKeeper) Run(ctx context.Context) {
 	k.known = map[string]*memoryCopy{}
-	if err := os.MkdirAll(k.Dir, 0o700); err != nil {
+	if err := files.Or(k.Files).MkdirAll(k.Dir, 0o700); err != nil {
 		k.log("could not create the mission memory folder %s: %v", k.Dir, err)
 	}
 
@@ -153,7 +156,7 @@ func (k *MemoryKeeper) pass(ctx context.Context) {
 func (k *MemoryKeeper) targets() []memoryTarget {
 	seen := map[string]bool{}
 	var targets []memoryTarget
-	for _, record := range ReadRecords(k.Records) {
+	for _, record := range ReadRecordsIn(files.Or(k.Files), k.Records) {
 		if !k.Sessions.Seen(record.Harness, record.SessionID) {
 			continue
 		}
@@ -215,7 +218,7 @@ func (k *MemoryKeeper) refresh(ctx context.Context, target memoryTarget) {
 // readCopy loads the copy a former run left, so its ETag can be presented and
 // its memory kept on a 304. A copy that does not read is treated as absent.
 func (k *MemoryKeeper) readCopy(target memoryTarget) memoryFile {
-	raw, err := os.ReadFile(k.path(target.name))
+	raw, err := files.Or(k.Files).ReadFile(k.path(target.name))
 	if err != nil {
 		return memoryFile{}
 	}
@@ -231,7 +234,7 @@ func (k *MemoryKeeper) writeCopy(name string, file memoryFile) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(k.path(name), raw, 0o600)
+	return files.Or(k.Files).Write(k.path(name), raw, 0o600)
 }
 
 // discard deletes the copies of scopes no live session runs, by the rule on
@@ -245,7 +248,7 @@ func (k *MemoryKeeper) discard(current map[string]bool) {
 		}
 	}
 
-	entries, err := os.ReadDir(k.Dir)
+	entries, err := files.Or(k.Files).ReadDir(k.Dir)
 	if err != nil {
 		return
 	}
@@ -258,7 +261,7 @@ func (k *MemoryKeeper) discard(current map[string]bool) {
 		if !dropped[name] && !k.expired(name) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(k.Dir, file)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := files.Or(k.Files).Remove(filepath.Join(k.Dir, file)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			k.log("could not delete the mission memory copy %s: %v", file, err)
 		}
 	}
@@ -267,7 +270,7 @@ func (k *MemoryKeeper) discard(current map[string]bool) {
 // expired says whether the stored copy is older than the tracker's window or
 // does not parse.
 func (k *MemoryKeeper) expired(name string) bool {
-	raw, err := os.ReadFile(k.path(name))
+	raw, err := files.Or(k.Files).ReadFile(k.path(name))
 	if err != nil {
 		return false
 	}

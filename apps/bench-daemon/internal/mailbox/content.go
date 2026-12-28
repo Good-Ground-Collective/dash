@@ -6,14 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/messageid"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -190,7 +189,13 @@ func (f *Forwarder) ensureOne(ctx context.Context, session string, ref contentRe
 	if err != nil {
 		return nil, nil
 	}
-	info, err := os.Stat(file)
+	info, err := f.files().Stat(file)
+	if f.Files != nil && ((err != nil && !errors.Is(err, fs.ErrNotExist)) || (err == nil && !info.Mode().IsRegular())) {
+		return &contentRefusal{
+			code:    standards.ArtifactStatusV1PayloadProblemsElemCodeHashMismatch,
+			message: fmt.Sprintf("The content file artifacts/%s is not a readable file, so no content could be uploaded for it.", ref.sha256),
+		}, nil
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return &contentRefusal{
 			code:    standards.ArtifactStatusV1PayloadProblemsElemCodeHashMismatch,
@@ -207,7 +212,7 @@ func (f *Forwarder) ensureOne(ctx context.Context, session string, ref contentRe
 		}, nil
 	}
 
-	content, err := os.ReadFile(file)
+	content, err := f.files().ReadFile(file)
 	if err != nil {
 		return nil, fmt.Errorf("read the content file %s: %w", file, err)
 	}
@@ -268,13 +273,13 @@ func (f *Forwarder) rejectArtifact(file envelopeFile, artifact artifactEnvelope,
 	if err != nil {
 		return fmt.Errorf("name the rejection file: %w", err)
 	}
-	if err := atomicfile.Write(target, content, answerMode); err != nil {
+	if err := f.files().Write(target, content, answerMode); err != nil {
 		return fmt.Errorf("write the rejection: %w", err)
 	}
 
 	f.noteRejected(session, artifact.artifactID)
 	f.logRelay("rejected the artifact in %s (%s): %s", file.path, refusal.code, refusal.message)
-	if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := f.files().Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("delete the rejected %s: %w", file.path, err)
 	}
 	f.releaseContent([]envelopeFile{file})
@@ -301,7 +306,7 @@ func (f *Forwarder) releaseContent(deleted []envelopeFile) {
 	}
 
 	for session, hashes := range sessions {
-		remaining, err := namedContent(session)
+		remaining, err := namedContent(f.files(), session)
 		if err != nil {
 			f.logRelay("kept the artifact content of %s: %v", session, err)
 			continue
@@ -320,16 +325,16 @@ func (f *Forwarder) removeContent(session, sha256 string) {
 	if err != nil {
 		return
 	}
-	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := f.files().Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		f.logRelay("could not delete the artifact content %s: %v", file, err)
 	}
 }
 
 // namedContent is the hashes the agent.artifact envelopes in the session's
 // outbox name. Files that are not complete envelopes are not read.
-func namedContent(session string) (map[string]struct{}, error) {
+func namedContent(from files.FS, session string) (map[string]struct{}, error) {
 	outbox := filepath.Join(session, "outbox")
-	entries, err := os.ReadDir(outbox)
+	entries, err := from.ReadDir(outbox)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]struct{}{}, nil
 	}
@@ -343,7 +348,7 @@ func namedContent(session string) (map[string]struct{}, error) {
 		if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(outbox, name))
+		raw, err := from.ReadFile(filepath.Join(outbox, name))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/files"
 )
 
 const (
@@ -45,8 +46,8 @@ type batch struct {
 
 // readBatch reads the batch after cursor from the outbox file at path. It
 // returns nil when the file does not exist.
-func readBatch(path string, cursor Cursor) (*batch, error) {
-	file, err := os.Open(path)
+func readBatch(from files.FS, path string, cursor Cursor) (*batch, error) {
+	file, err := from.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

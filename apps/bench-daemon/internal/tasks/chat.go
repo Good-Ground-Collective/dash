@@ -124,6 +124,7 @@ func (t *taskRun) loadTotals(ctx context.Context) bool {
 	for _, entry := range entries {
 		if entry.TaskID == t.assigned.TaskID {
 			t.costUSD, t.turns, t.seq = entry.CostUSD, entry.Turns, entry.Seq
+			t.recordedSession = entry.SessionID
 			return true
 		}
 	}

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -14,7 +13,13 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 )
 
-const maxBatch = 100
+const (
+	maxBatch = 100
+
+	// maxRunBatchBytes bounds what is held of a task run's envelopes at once.
+	// An envelope larger than what is left of it starts the next batch.
+	maxRunBatchBytes = 4 << 20
+)
 
 var errNotJSON = errors.New("not valid JSON")
 
@@ -25,11 +30,12 @@ type envelopeFile struct {
 }
 
 // deliverAll sends every session's outbox files, at most maxBatch envelopes to
-// a request and in order of session folder then file name, and deletes a file
-// only once Dash has answered for its envelope. It returns the first error that
-// stops it, leaving that batch's files in place to be sent again. sent is
-// whether Dash accepted a request, which a pass with nothing to send never
-// makes. ignored holds the files that could not be set aside, which are skipped.
+// a request, and from a task run no more bytes than maxRunBatchBytes, in order
+// of session folder then file name, and deletes a file only once Dash has
+// answered for its envelope. It returns the first error that stops it, leaving
+// that batch's files in place to be sent again. sent is whether Dash accepted a
+// request, which a pass with nothing to send never makes. ignored holds the
+// files that could not be set aside, which are skipped.
 func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{}) (sent bool, err error) {
 	paths, err := f.outboxFiles(ignored)
 	if err != nil {
@@ -37,21 +43,32 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 	}
 
 	var batch []envelopeFile
+	size := 0
+	send := func() error {
+		if err := f.deliver(ctx, batch, ignored); err != nil {
+			return err
+		}
+		sent, batch, size = true, nil, 0
+		return nil
+	}
 	for _, path := range paths {
 		raw, ready := f.readEnvelope(path, ignored)
 		if !ready {
 			continue
 		}
 
-		batch = append(batch, envelopeFile{path: path, raw: raw})
+		if f.Files != nil && len(batch) > 0 && size+len(raw) > maxRunBatchBytes {
+			if err := send(); err != nil {
+				return sent, err
+			}
+		}
+		batch, size = append(batch, envelopeFile{path: path, raw: raw}), size+len(raw)
 		if len(batch) < maxBatch {
 			continue
 		}
-		if err := f.deliver(ctx, batch, ignored); err != nil {
+		if err := send(); err != nil {
 			return sent, err
 		}
-		sent = true
-		batch = nil
 	}
 	if len(batch) == 0 {
 		return sent, nil
@@ -67,7 +84,7 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 // its name, to be tried again on the next pass, and is logged once. A file that
 // cannot be read or is not JSON is set aside.
 func (f *Forwarder) readEnvelope(path string, ignored map[string]struct{}) (json.RawMessage, bool) {
-	raw, err := f.Masker.read(path)
+	raw, err := f.Masker.read(f.files(), path)
 	if errors.Is(err, errMaskFailed) {
 		f.holdUnmasked(path, err)
 		return nil, false
@@ -91,6 +108,17 @@ func (f *Forwarder) readEnvelope(path string, ignored map[string]struct{}) (json
 	return raw, true
 }
 
+func (f *Forwarder) skipUnlisted(outbox string, cause error) {
+	if _, logged := f.unlisted[outbox]; logged {
+		return
+	}
+	if f.unlisted == nil {
+		f.unlisted = map[string]struct{}{}
+	}
+	f.unlisted[outbox] = struct{}{}
+	f.logRelay("passed over the outbox %s: %v", outbox, cause)
+}
+
 func (f *Forwarder) holdUnmasked(path string, cause error) {
 	if _, logged := f.unmasked[path]; logged {
 		return
@@ -106,7 +134,7 @@ func (f *Forwarder) holdUnmasked(path string, cause error) {
 // under a dot-name and rename it into place, so dot-names and names not ending
 // in .json are not envelopes yet or are files set aside.
 func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
-	sessions, err := os.ReadDir(f.Root)
+	sessions, err := f.files().ReadDir(f.Root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -117,8 +145,12 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 	var paths []string
 	for _, session := range sessions {
 		outbox := filepath.Join(f.Root, session.Name(), "outbox")
-		entries, err := os.ReadDir(outbox)
+		entries, err := f.files().ReadDir(outbox)
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			continue
+		}
+		if err != nil && f.Files != nil {
+			f.skipUnlisted(outbox, err)
 			continue
 		}
 		if err != nil {
@@ -258,7 +290,7 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, igno
 			f.logRelay("Dash refused the mailbox envelope in %s (%s): %s", batch[i].path, result.Reason, describeIssues(result.Issues))
 			f.refuseOrLog(batch[i], result.Reason, result.Issues)
 		}
-		if err := os.Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := f.files().Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)
 		}
 	}
@@ -308,7 +340,7 @@ func (f *Forwarder) awaitVerdictOf(raw json.RawMessage) {
 // logs once and ignores the file until the next start.
 func (f *Forwarder) setAside(path string, cause error, ignored map[string]struct{}) {
 	aside := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".bad")
-	if err := os.Rename(path, aside); err != nil {
+	if err := f.files().Rename(path, aside); err != nil {
 		ignored[path] = struct{}{}
 		f.logRelay("could not set aside the mailbox file %s (%v) and will ignore it until restart: %v", path, cause, err)
 		return
