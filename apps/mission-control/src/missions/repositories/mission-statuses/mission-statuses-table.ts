@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -65,5 +66,6 @@ export const missionStatusTable = pgTable(
         sql`, `,
       )})`,
     ),
+    RowPolicies.workspaceRowPolicy('mission_status_workspace'),
   ],
-);
+).enableRLS();

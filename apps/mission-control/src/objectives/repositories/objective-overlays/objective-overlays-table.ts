@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -49,8 +50,9 @@ export const objectiveOverlayTable = pgTable(
       'objective_overlay_priority_check',
       sql`${table.priority} in ('P1', 'P2', 'P3')`,
     ),
+    RowPolicies.workspaceRowPolicy('objective_overlay_workspace'),
   ],
-);
+).enableRLS();
 
 /**
  * An overlay whose node no longer appears in the trackers, with the title and link it last
@@ -80,5 +82,6 @@ export const objectiveOverlayOrphanTable = pgTable(
       'objective_overlay_orphan_kind_check',
       sql`${table.kind} is null or ${table.kind} in ('initiative', 'epic')`,
     ),
+    RowPolicies.workspaceRowPolicy('objective_overlay_orphan_workspace'),
   ],
-);
+).enableRLS();

@@ -94,6 +94,30 @@ func OpenFolder(parent *os.Root, name string) (*os.Root, error) {
 	return folder, nil
 }
 
+// OpenSubfolder opens a folder inside as a Confined of its own, which the
+// caller closes. Each part of the way is opened with OpenFolder, so a link is
+// refused even when it stays inside, and one put there afterwards changes
+// nothing.
+func (c *Confined) OpenSubfolder(name string) (*Confined, error) {
+	relative, err := c.inside(name)
+	if err != nil {
+		return nil, err
+	}
+
+	reached := c.root
+	for part := range strings.SplitSeq(relative, string(filepath.Separator)) {
+		next, err := OpenFolder(reached, part)
+		if reached != c.root {
+			_ = reached.Close()
+		}
+		if err != nil {
+			return nil, err
+		}
+		reached = next
+	}
+	return &Confined{root: reached, base: filepath.Join(c.base, relative)}, nil
+}
+
 // Close lets go of the folder.
 func (c *Confined) Close() error { return c.root.Close() }
 

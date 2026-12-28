@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import {
+  addService,
   askHuman,
   getAnswer,
   publishArtifact,
@@ -10,6 +11,8 @@ import { z } from 'zod';
 
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
+import { addServiceCallSchema } from '#src/services/tool-server/add-service/add-service-call.js';
+import { AddServiceTool } from '#src/services/tool-server/add-service/add-service-tool.js';
 import {
   AskHumanTool,
   askHumanCallSchema,
@@ -40,7 +43,7 @@ const toolMetadata = {
   _meta: { 'anthropic/alwaysLoad': true },
 };
 
-/** Builds the MCP server that offers `ask_human`, `get_answer`, `publish_artifact`, `remember` and `recall`, with the definitions from the standards package. */
+/** Builds the MCP server that offers `ask_human`, `get_answer`, `publish_artifact`, `remember`, `recall` and `add_service`, with the definitions from the standards package. */
 export class DashToolServer {
   private readonly log: HookLog;
   private readonly askHumanTool: AskHumanTool;
@@ -48,6 +51,7 @@ export class DashToolServer {
   private readonly publishArtifactTool: PublishArtifactTool;
   private readonly rememberTool: RememberTool;
   private readonly recallTool: RecallTool;
+  private readonly addServiceTool: AddServiceTool;
 
   constructor(props: DashToolServerProps) {
     const valid = dashToolServerPropsSchema.parse(props);
@@ -58,6 +62,7 @@ export class DashToolServer {
     this.publishArtifactTool = new PublishArtifactTool(valid);
     this.rememberTool = new RememberTool(valid);
     this.recallTool = new RecallTool(valid);
+    this.addServiceTool = new AddServiceTool(valid);
   }
 
   /** A new server each time, since an MCP connection owns the server it is served by. */
@@ -81,6 +86,7 @@ export class DashToolServer {
 
     this.registerQuestionTools(server);
     this.registerNoteAndArtifactTools(server);
+    this.registerServiceTool(server);
 
     return server;
   }
@@ -150,6 +156,21 @@ export class DashToolServer {
         ...toolMetadata,
       },
       (args) => this.recallTool.call(args),
+    );
+  }
+
+  private registerServiceTool(server: McpServer): void {
+    server.registerTool(
+      addService.name,
+      {
+        title: 'Start a service for the task',
+        description:
+          "Starts an extra service beside this task's container: an optional service of the repository's stack file, or postgres (Postgres 18, user postgres, password dash) or redis (Redis 8, no password). It works only inside a task's container and refuses anywhere else. Give the service name and why you need it. Waits up to 90 seconds. Returns started with the host and port, refused with the reason, or queued when the bench has not answered; calling again for the same service later is safe. The service and its data are removed when the task ends or, in a chat, when the chat pauses; a resumed chat must ask again.",
+        inputSchema: new AdvertisedToolInput({ schema: addServiceCallSchema }),
+        outputSchema: addService.output,
+        ...toolMetadata,
+      },
+      (args, ctx) => this.addServiceTool.call(args, ctx.mcpReq.signal),
     );
   }
 }

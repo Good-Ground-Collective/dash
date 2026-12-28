@@ -20,6 +20,7 @@ import {
   pullReviewEvents,
   pullReviewSubmissionStatuses,
 } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -94,5 +95,6 @@ export const githubPullReviewSubmissionTable = pgTable(
       'github_pull_review_submission_outcome_check',
       sql`(${table.status} = 'pending' and ${table.finishedAt} is null and ${table.githubReviewId} is null and ${table.githubReviewUrl} is null and ${table.errorCode} is null) or (${table.status} = 'submitted' and ${table.finishedAt} is not null and ${table.githubReviewId} is not null and ${table.githubReviewUrl} is not null and ${table.errorCode} is null) or (${table.status} = 'failed' and ${table.finishedAt} is not null and ${table.errorCode} is not null and ${table.githubReviewId} is null and ${table.githubReviewUrl} is null)`,
     ),
+    RowPolicies.workspaceRowPolicy('github_pull_review_submission_workspace'),
   ],
-);
+).enableRLS();

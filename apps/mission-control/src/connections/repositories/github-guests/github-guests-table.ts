@@ -11,6 +11,7 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -71,5 +72,8 @@ export const connectionGithubGuestCredentialTable = pgTable(
       'connection_github_guest_credential_review_access_check',
       sql`${table.reviewAccess} is null or ${table.reviewAccess} in ('granted', 'missing')`,
     ),
+    RowPolicies.workspaceRowPolicy(
+      'connection_github_guest_credential_workspace',
+    ),
   ],
-);
+).enableRLS();

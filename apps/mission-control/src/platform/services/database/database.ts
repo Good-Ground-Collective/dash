@@ -87,6 +87,6 @@ export class PostgresDatabase implements Database {
   }
 
   async migrate(props: { migrationsFolder: string }): Promise<void> {
-    await migrate(this.orm, { migrationsFolder: props.migrationsFolder });
+    await migrate(this.system, { migrationsFolder: props.migrationsFolder });
   }
 }

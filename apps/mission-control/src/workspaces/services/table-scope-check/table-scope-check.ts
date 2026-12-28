@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { DatabaseSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
+import { rowSecurityExemptions } from '#src/workspaces/services/table-scope-check/row-security-exemptions.ts';
 import {
   type TableScope,
   tableScopeSchema,
@@ -8,21 +9,29 @@ import {
 
 const tableScopeCheckPropsSchema = z.object({
   scopes: z.record(z.string(), tableScopeSchema),
+  exemptions: z
+    .array(z.string())
+    .readonly()
+    .default(rowSecurityExemptions)
+    .describe('The `inherits` tables that may still lack a policy.'),
 });
 
 type InheritedScope = Extract<TableScope, { kind: 'inherits' }>;
 
 export interface TableScopeCheck {
-  /** Where the classed scopes and the database disagree, one line for each table at fault. */
+  /** Where the classed scopes and the database disagree, one line for each fault. */
   problems(schema: DatabaseSchema): string[];
 }
 
 export class RegistryTableScopeCheck implements TableScopeCheck {
   private readonly scopes: ReadonlyMap<string, TableScope>;
 
+  private readonly exemptions: ReadonlySet<string>;
+
   constructor(props: z.input<typeof tableScopeCheckPropsSchema>) {
-    const { scopes } = tableScopeCheckPropsSchema.parse(props);
+    const { scopes, exemptions } = tableScopeCheckPropsSchema.parse(props);
     this.scopes = new Map(Object.entries(scopes));
+    this.exemptions = new Set(exemptions);
   }
 
   problems(schema: DatabaseSchema): string[] {
@@ -35,10 +44,16 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
       if (!tables.has(table)) {
         return [`${table}: the registry entry has no table in the database`];
       }
-      return this.unmetRules(table, scope, schema);
+      return [
+        ...this.unmetRules(table, scope, schema),
+        ...this.unmetRowSecurityRules(table, scope, schema),
+      ];
     });
+    const stale = [...this.exemptions].flatMap((table) =>
+      this.staleExemption(table, schema),
+    );
 
-    return [...unclassed, ...misclassed];
+    return [...unclassed, ...misclassed, ...stale];
   }
 
   private unmetRules(
@@ -92,6 +107,86 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
 
     return this.circlesBack(table)
       ? [`${table}: its parents never reach a workspace table`]
+      : [];
+  }
+
+  private unmetRowSecurityRules(
+    table: string,
+    { kind }: TableScope,
+    schema: DatabaseSchema,
+  ): string[] {
+    const security = schema.rowSecurity.find((fact) => fact.table === table);
+    const forced = security?.forced
+      ? [`${table}: row level security must not be forced`]
+      : [];
+
+    if (kind === 'personal' || kind === 'system') {
+      return security?.enabled
+        ? [
+            ...forced,
+            `${table}: a ${kind} table must not have row level security`,
+          ]
+        : forced;
+    }
+    if (kind === 'inherits' && this.exemptions.has(table)) {
+      return forced;
+    }
+
+    const policies = schema.policies.filter((policy) => policy.table === table);
+    const disabled = security?.enabled
+      ? []
+      : [`${table}: needs row level security enabled`];
+    const unprotected =
+      policies.length > 0
+        ? []
+        : [`${table}: needs a row level security policy`];
+    const unscoped =
+      kind === 'workspace' ? this.unscopedPolicies(table, policies) : [];
+
+    return [...forced, ...disabled, ...unprotected, ...unscoped];
+  }
+
+  /**
+   * Permissive policies add up, so one that ignores the workspace opens the table however strict
+   * the others are: every policy of a workspace table has to name it.
+   */
+  private unscopedPolicies(
+    table: string,
+    policies: DatabaseSchema['policies'],
+  ): string[] {
+    return policies
+      .filter(({ using, withCheck }) => {
+        const expressions = [using, withCheck].filter(
+          (expression) => expression !== null,
+        );
+        return (
+          expressions.length === 0 ||
+          !expressions.every((expression) => this.namesWorkspace(expression))
+        );
+      })
+      .map(
+        ({ name }) =>
+          `${table}: its policy ${name} must reference workspace_id and app.workspace_id`,
+      );
+  }
+
+  /** Whether the expression compares `workspace_id` with the `app.workspace_id` setting. */
+  private namesWorkspace(expression: string): boolean {
+    return (
+      /(?<!app\.)\bworkspace_id\b/.test(expression) &&
+      expression.includes('app.workspace_id')
+    );
+  }
+
+  private staleExemption(table: string, schema: DatabaseSchema): string[] {
+    const kind = this.scopes.get(table)?.kind;
+    if (kind !== 'inherits') {
+      return [
+        `${table}: is exempt from row level security but is ${kind ?? 'unclassed'}, not inherits`,
+      ];
+    }
+    return schema.policies.some((policy) => policy.table === table)
+      ? [`${table}: is exempt from row level security but already has a policy`]
       : [];
   }
 

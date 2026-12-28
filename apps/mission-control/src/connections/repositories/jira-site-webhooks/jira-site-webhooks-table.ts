@@ -7,6 +7,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -38,5 +39,6 @@ export const jiraSiteWebhookTable = pgTable(
       table.workspaceId,
       table.site,
     ),
+    RowPolicies.workspaceRowPolicy('jira_site_webhook_workspace'),
   ],
-);
+).enableRLS();

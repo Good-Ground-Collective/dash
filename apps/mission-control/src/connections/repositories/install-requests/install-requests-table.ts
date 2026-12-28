@@ -7,6 +7,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -38,5 +39,6 @@ export const installRequestTable = pgTable(
         table.accountExternalId,
       ],
     }),
+    RowPolicies.workspaceRowPolicy('install_request_workspace'),
   ],
-);
+).enableRLS();

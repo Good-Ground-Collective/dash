@@ -14,6 +14,7 @@ import {
   trackerValueKinds,
   trackerValueSources,
 } from '#src/objectives/contracts/tracker-mappings/tracker-mappings.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -50,8 +51,9 @@ export const trackerMappingTable = pgTable(
       table.workspaceId,
       table.scopeKey,
     ),
+    RowPolicies.workspaceRowPolicy('tracker_mapping_workspace'),
   ],
-);
+).enableRLS();
 
 /**
  * A tracker value placed in a stage row. The unique index keeps a value of one source in one row.

@@ -1,4 +1,5 @@
 import {
+  addService,
   askHuman,
   getAnswer,
   publishArtifact,
@@ -29,5 +30,6 @@ export class DashToolNames {
     `${pluginToolPrefix}${publishArtifact.name}`,
     `${pluginToolPrefix}${remember.name}`,
     `${pluginToolPrefix}${recall.name}`,
+    `${pluginToolPrefix}${addService.name}`,
   ];
 }

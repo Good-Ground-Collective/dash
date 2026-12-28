@@ -27,34 +27,15 @@ export class NoteVerdictWaiter {
     timeoutMs: number;
     signal: AbortSignal | undefined;
   }): Promise<NoteVerdict> {
-    const deadline = Date.now() + props.timeoutMs;
-    const changes = new MailboxChanges(props.mailbox.sessionDirectory);
+    const verdict = await MailboxChanges.lookUntil({
+      directory: props.mailbox.sessionDirectory,
+      look: () => NoteVerdictWaiter.look(props),
+      timeoutMs: props.timeoutMs,
+      signal: props.signal,
+    });
 
-    try {
-      for (;;) {
-        const verdict = await NoteVerdictWaiter.look(props);
-
-        if (verdict !== undefined) {
-          return verdict;
-        }
-
-        const remaining = deadline - Date.now();
-
-        if (remaining <= 0 || props.signal?.aborted === true) {
-          return { status: 'queued' };
-        }
-        await changes.next({
-          withinMs: Math.min(NoteVerdictWaiter.POLL_INTERVAL_MS, remaining),
-          signal: props.signal,
-        });
-      }
-    } finally {
-      changes.close();
-    }
+    return verdict ?? { status: 'queued' };
   }
-
-  /** How often to look when the file-system watch reports nothing, since a watch can miss events. */
-  static readonly POLL_INTERVAL_MS = 1_000;
 
   private static async look(props: {
     mailbox: SessionMailbox;

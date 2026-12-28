@@ -9,6 +9,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import {
   type WorkspaceRole,
   workspaceRoleSchema,
@@ -51,5 +52,6 @@ export const workspaceInviteTable = pgTable(
       'workspace_invite_used_or_revoked_check',
       sql`${table.usedAt} is null or ${table.revokedAt} is null`,
     ),
+    RowPolicies.workspaceRowPolicy('workspace_invite_workspace'),
   ],
-);
+).enableRLS();

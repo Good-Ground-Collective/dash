@@ -11,6 +11,7 @@ import {
 
 import { agentUsageMeasures } from '#src/agents/definitions/agent-usage-measure/agent-usage-measure.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -54,5 +55,6 @@ export const agentSessionUsageTable = pgTable(
     }),
     index('agent_session_usage_updated_at_idx').on(table.updatedAt),
     index('agent_session_usage_workspace_id_idx').on(table.workspaceId),
+    RowPolicies.workspaceRowPolicy('agent_session_usage_workspace'),
   ],
-);
+).enableRLS();

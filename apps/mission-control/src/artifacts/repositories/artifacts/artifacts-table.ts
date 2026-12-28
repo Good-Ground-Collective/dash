@@ -16,6 +16,7 @@ import type {
   ArtifactLinks,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { RowPolicies } from '#src/platform/services/database/row-policies.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
@@ -59,5 +60,6 @@ export const artifactTable = pgTable(
       'artifact_kind_check',
       sql`${table.kind} in ('html', 'image', 'markdown', 'document', 'mermaid')`,
     ),
+    RowPolicies.workspaceRowPolicy('artifact_workspace'),
   ],
-);
+).enableRLS();

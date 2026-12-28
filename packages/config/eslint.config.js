@@ -14,21 +14,19 @@ export const providerBoundaryImportPatterns = [
   },
 ];
 
+/** The same boundary for dynamic imports, which `no-restricted-imports` does not see. */
+export const providerBoundarySyntax = {
+  selector: 'ImportExpression[source.value=/^@dash\\/integrations-(?!core$)/]',
+  message: providerBoundaryMessage,
+};
+
 const providerBoundary = {
   rules: {
     'no-restricted-imports': [
       'error',
       { patterns: providerBoundaryImportPatterns },
     ],
-    // no-restricted-imports sees only static imports and exports.
-    'no-restricted-syntax': [
-      'error',
-      {
-        selector:
-          'ImportExpression[source.value=/^@dash\\/integrations-(?!core$)/]',
-        message: providerBoundaryMessage,
-      },
-    ],
+    'no-restricted-syntax': ['error', providerBoundarySyntax],
   },
 };
 
