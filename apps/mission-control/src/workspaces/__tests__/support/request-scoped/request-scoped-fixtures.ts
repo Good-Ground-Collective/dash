@@ -48,6 +48,7 @@ import { mentionVerdictFixture } from '#src/workspaces/__tests__/support/request
 import { mentionSyncFixture } from '#src/workspaces/__tests__/support/request-scoped/mentions/mention-sync-fixture.ts';
 import { workspaceInviteFixture } from '#src/workspaces/__tests__/support/request-scoped/workspaces/workspace-invite-fixture.ts';
 import { serviceProfileFixture } from '#src/workspaces/__tests__/support/request-scoped/workspaces/service-profile-fixture.ts';
+import { workspaceSettingFixture } from '#src/workspaces/__tests__/support/request-scoped/workspaces/workspace-setting-fixture.ts';
 import { reviewPickSetFixture } from '#src/workspaces/__tests__/support/request-scoped/review-picks/review-pick-set-fixture.ts';
 import { reviewPickTriggerFixture } from '#src/workspaces/__tests__/support/request-scoped/review-picks/review-pick-trigger-fixture.ts';
 import { apikeyFixture } from '#src/workspaces/__tests__/support/request-scoped/auth/apikey-fixture.ts';
@@ -105,6 +106,7 @@ export const requestScopedFixtures = {
   mention_verdict: mentionVerdictFixture,
   mention_sync: mentionSyncFixture,
   workspace_invite: workspaceInviteFixture,
+  workspace_setting: workspaceSettingFixture,
   service_profile: serviceProfileFixture,
   review_pick_set: reviewPickSetFixture,
   review_pick_trigger: reviewPickTriggerFixture,

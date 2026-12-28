@@ -1,4 +1,4 @@
-const briefingHours: readonly number[] = [7, 9, 12, 17];
+export const defaultBriefingHours: readonly number[] = [7, 9, 12, 17];
 
 /** The briefing is written at 07:00, 09:00, 12:00 and 17:00 wherever the person is. */
 export class BriefingSchedule {
@@ -16,6 +16,6 @@ export class BriefingSchedule {
         hourCycle: 'h23',
       }).format(props.firedAt),
     );
-    return briefingHours.includes(hour);
+    return defaultBriefingHours.includes(hour);
   }
 }

@@ -54,6 +54,10 @@ export class SeededWorkspaceData {
         userId: memberId,
         role: 'member',
       }),
+      rows.insert('workspace_setting', {
+        workspaceId: workspaceId,
+        timeZone: 'Europe/London',
+      }),
       rows.insert('workspace_invite', {
         workspaceId: workspaceId,
         role: 'member',

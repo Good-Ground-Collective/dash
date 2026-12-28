@@ -18,6 +18,7 @@ import type { Database } from '#src/platform/services/database/database.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { inventoryEnvironment } from '#src/platform/exposures/http/__tests__/support/inventory-environment.ts';
 import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
+import { testBudgetDefaults } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 
@@ -58,7 +59,11 @@ export class MissionControlHttpSources {
       database,
     });
     this.agentSessions = new DrizzleAgentSessionRepository({ database });
-    this.workspaces = WorkspacesModule.on({ database, auth });
+    this.workspaces = WorkspacesModule.on({
+      config: { budgetDefaults: testBudgetDefaults },
+      database,
+      auth,
+    });
     this.integrations = new IntegrationsModule({
       githubApp: this.config.githubApp,
     });
