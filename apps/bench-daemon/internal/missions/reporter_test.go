@@ -240,7 +240,13 @@ func (b *bench) runs() []string {
 	if err != nil {
 		return nil
 	}
-	return strings.Split(strings.TrimSpace(string(raw)), "\n")
+	var runs []string
+	for line := range strings.Lines(string(raw)) {
+		if run, complete := strings.CutSuffix(line, "\n"); complete {
+			runs = append(runs, run)
+		}
+	}
+	return runs
 }
 
 func waitFor(t *testing.T, what string, done func() bool) {
