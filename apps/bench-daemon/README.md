@@ -944,8 +944,12 @@ having any other.
 - **What cannot be sent.** While Dash is unreachable the roots stay, across
   restarts. Seven days after the task ended the daemon logs what was never sent
   to its output and `relay.log`, and removes them. A run folder that cannot be
-  opened, or that a link has replaced, is logged and removed the same way, and
-  one that cannot be removed stays in the ledger.
+  opened, or that a link has replaced, is logged and removed the same way.
+- **Deletion.** Removing a run's folder renames it to `runs/.removed-<random>`
+  and drops the run from the ledger; one that cannot be renamed stays in the
+  ledger. The renamed folders are deleted in the background, so a run that left
+  a great many files holds up no other. What cannot be deleted is logged and
+  tried again, and a restart carries on with what is left.
 - **Left behind.** Roots a killed daemon left are forwarded at the next start,
   and removed once the sweep has found their task ended.
 - **Chats started before.** A chat that already had a session when the daemon

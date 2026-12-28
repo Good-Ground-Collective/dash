@@ -28,6 +28,10 @@ const (
 	undeliveredFor = 7 * 24 * time.Hour
 
 	maxReported = 20
+
+	// deleteAgainPolls is how many polls go by before what could not be
+	// deleted of removed runs is tried again.
+	deleteAgainPolls = 60
 )
 
 func (d *Daemon) runStates() *runstate.Store {
@@ -57,12 +61,18 @@ type runServer struct {
 	heartbeats func() *heartbeats.Forwarder
 	reporter   func(holding *mailbox.Holding) *missions.Reporter
 	keeper     func(holding *mailbox.Holding) *missions.MemoryKeeper
+
+	// removed receives a value after a run's folders were set aside.
+	removed chan struct{}
 }
 
 // Run serves the runs, those an earlier daemon left too, until ctx ends.
 func (r *runServer) Run(ctx context.Context) {
 	var working sync.WaitGroup
 	defer working.Wait()
+
+	r.removed = make(chan struct{}, 1)
+	working.Go(func() { r.deleteRemoved(ctx) })
 
 	workers := map[string]chan struct{}{}
 	tick := time.NewTicker(r.poll)
@@ -97,6 +107,33 @@ func (r *runServer) Run(ctx context.Context) {
 	}
 }
 
+// deleteRemoved deletes the folders of removed runs, those an earlier daemon
+// left too, until ctx ends. No worker waits for it.
+func (r *runServer) deleteRemoved(ctx context.Context) {
+	failed := false
+	for {
+		err := r.states.DeleteRemoved(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil && !failed {
+			r.log("could not delete all that removed task runs left in %s, will keep trying: %v", r.states.Dir, err)
+		}
+		failed = err != nil
+
+		var retry <-chan time.Time
+		if failed {
+			retry = time.After(deleteAgainPolls * r.poll)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.removed:
+		case <-retry:
+		}
+	}
+}
+
 func closed(done <-chan struct{}) bool {
 	select {
 	case <-done:
@@ -107,7 +144,8 @@ func closed(done <-chan struct{}) bool {
 }
 
 // serve forwards one run's folders until ctx ends, or until the run has ended,
-// nothing is left waiting and the folders are removed.
+// nothing is left waiting and the folders are removed. When removing them fails
+// they are opened again, since what was open may be set aside for deletion.
 func (r *runServer) serve(ctx context.Context, state runstate.State) {
 	tick := time.NewTicker(r.poll)
 	defer tick.Stop()
@@ -159,6 +197,12 @@ func (r *runServer) serve(ctx context.Context, state runstate.State) {
 			if r.remove(current.TaskID, &said) {
 				return
 			}
+			reopened := r.open(ctx, current, tick.C, &said)
+			if reopened == nil {
+				return
+			}
+			_ = confined.Close()
+			confined = reopened
 		}
 		stop = r.forward(ctx, current, confined)
 	}
@@ -208,7 +252,7 @@ func (r *runServer) open(ctx context.Context, state runstate.State, tick <-chan 
 	}
 }
 
-// remove deletes the folders of an ended run, and says why it could not the
+// remove has the folders of an ended run deleted, and says why it could not the
 // first time it cannot.
 func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
 	err := r.states.Remove(taskID)
@@ -216,7 +260,15 @@ func (r *runServer) remove(taskID string, said *saidOfRemoval) bool {
 		r.log("%v", err)
 		said.failed = true
 	}
-	return err == nil
+	if err != nil {
+		return false
+	}
+
+	select {
+	case r.removed <- struct{}{}:
+	default:
+	}
+	return true
 }
 
 // forward starts the run's senders, and answers a function that stops them and

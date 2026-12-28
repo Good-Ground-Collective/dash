@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"slices"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
@@ -292,8 +291,11 @@ func (s *Store) SessionEnded(sessionID string) (bool, error) {
 	return removed || slices.ContainsFunc(held.Runs, holds), nil
 }
 
-// Remove deletes the folders of a run that has ended, and then its entry. A
-// task with no run is not an error.
+// Remove sets the folders of a run that has ended aside, and then deletes its
+// entry. The task has no run from then on, and can have a new one. The folders
+// are deleted by DeleteRemoved, which can take long. A task with no run is not
+// an error. After an error the folders may have been set aside already, so
+// whoever has them open must open them again.
 func (s *Store) Remove(taskID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -309,7 +311,7 @@ func (s *Store) Remove(taskID string) error {
 	if !state.Ended() {
 		return ErrRunGoesOn
 	}
-	if err := s.removeFolder(state.TaskID); err != nil {
+	if err := s.setAside(state.TaskID); err != nil {
 		return fmt.Errorf("remove the state folders of task %s: %w", taskID, err)
 	}
 
@@ -324,50 +326,9 @@ func (s *Store) Remove(taskID string) error {
 	return nil
 }
 
-// removeFolder deletes the run's folder, or the link a run put in its place,
-// without following any link out of the run's own folder.
-func (s *Store) removeFolder(taskID string) error {
-	runs, err := os.OpenRoot(s.Dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { _ = runs.Close() }()
-
-	if info, err := runs.Lstat(taskID); err == nil && info.IsDir() {
-		_ = runs.Chmod(taskID, folderMode)
-	}
-	if run, err := files.OpenFolder(runs, taskID); err == nil {
-		restoreOwnerAccess(run, ".")
-		_ = run.Close()
-	}
-	return runs.RemoveAll(taskID)
-}
-
-// restoreOwnerAccess makes the folders under folder ones their owner can empty,
-// whatever modes a run gave them. Links are left alone.
-func restoreOwnerAccess(run *os.Root, folder string) {
-	info, err := run.Lstat(folder)
-	if err != nil || !info.IsDir() || run.Chmod(folder, folderMode) != nil {
-		return
-	}
-	opened, err := run.OpenFile(folder, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return
-	}
-	entries, _ := opened.ReadDir(-1)
-	_ = opened.Close()
-	for _, entry := range entries {
-		if entry.IsDir() {
-			restoreOwnerAccess(run, filepath.Join(folder, entry.Name()))
-		}
-	}
-}
-
 // load reads the ledger. The first load also takes in the folders the ledger
-// does not name, so none is left behind, and deletes nothing.
+// does not name, so none is left behind, and deletes nothing. A folder set aside
+// for deletion is not one of them.
 func (s *Store) load() (ledger, error) {
 	path := filepath.Join(s.Dir, ledgerName)
 	held, err := readLedger(path)

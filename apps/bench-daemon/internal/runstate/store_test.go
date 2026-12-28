@@ -106,6 +106,7 @@ func TestRemoveDeletesAnEndedRunAndNothingItLinksTo(t *testing.T) {
 	if err := store.Remove("task-1"); err != nil {
 		t.Fatal(err)
 	}
+	deleteRemoved(t, store)
 
 	if _, err := os.Lstat(state.Dir); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Lstat() = %v, want the run's folder gone", err)
@@ -234,6 +235,7 @@ func TestOpenAndRemoveTouchNothingBehindALinkInPlaceOfARunsFolder(t *testing.T) 
 			if err := errors.Join(store.End("task-evil"), store.Remove("task-evil")); err != nil {
 				t.Fatal(err)
 			}
+			deleteRemoved(t, store)
 		},
 	}
 	for operation, apply := range operations {
