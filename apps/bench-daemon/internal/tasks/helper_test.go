@@ -132,6 +132,8 @@ func runHelper(behaviour string) int {
 	line(`{"type":"future.thing","anything":true}`)
 
 	switch behaviour {
+	case "ask-then-done", "ask-then-wait", "ask-then-done-when-told", "ask-on-resume":
+		return askForService(behaviour, stdin, out, taskID)
 	case "done":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"artifact","artifactId":"artifact-1","version":3,"verdict":"accepted"}`)

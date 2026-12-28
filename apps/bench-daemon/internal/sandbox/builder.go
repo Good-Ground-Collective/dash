@@ -92,7 +92,7 @@ func (b *Builder) build(ctx context.Context, request Request) (*Stack, error) {
 	}
 	stack := b.newStack(request, image.ID, limits)
 	if file.Services != nil {
-		stack.Optional = file.Services.Optional
+		stack.Default, stack.Optional = file.Services.Default, file.Services.Optional
 	}
 
 	if err := b.createNetwork(ctx, request, stack.Network); err != nil {

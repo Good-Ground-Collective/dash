@@ -14,7 +14,10 @@ type Stack struct {
 	Network string
 	// Image is the ID of the image the task runs in.
 	Image string
-	// Optional are the services the stack file lets the task add.
+	// Default are the services the stack file started with the stack, and
+	// Optional those it lets the task add, both as read when the stack was
+	// built.
+	Default  []standards.StackService
 	Optional []standards.StackService
 
 	builder *Builder

@@ -25,6 +25,14 @@ var (
 	// removed.
 	ErrRemoving = errors.New("the task's stack is being removed")
 
+	// ErrAlreadyRunning is matched when a service is added whose container
+	// runs.
+	ErrAlreadyRunning = errors.New("the service is already running")
+
+	// ErrNotHealthy is matched when a service's container was started and did
+	// not become healthy.
+	ErrNotHealthy = errors.New("the service did not become healthy")
+
 	errReservedName = errors.New("names under " + cacheRepository + " are kept for the images the daemon builds, so they are not pulled")
 )
 
@@ -80,4 +88,12 @@ func serviceFailure(service, what string, err error) *Error {
 		code = ""
 	}
 	return &Error{Code: code, Message: fmt.Sprintf("service %s %s", service, what), cause: err}
+}
+
+// notHealthy is the serviceFailure of a service that was started and did not
+// become healthy.
+func notHealthy(service, what string) *Error {
+	failure := serviceFailure(service, what, nil)
+	failure.cause = ErrNotHealthy
+	return failure
 }

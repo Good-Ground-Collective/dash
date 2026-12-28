@@ -25,11 +25,12 @@ const (
 // and drop to its own user as the official database images do.
 func serviceCapabilities() []string { return []string{"CHOWN", "SETUID", "SETGID"} }
 
-// serviceState is one service of a stack. Holding turn is what starting it
-// takes.
+// serviceState is one service of a stack. Holding turn is what starting it, or
+// looking at its container, takes.
 type serviceState struct {
-	turn    chan struct{}
-	started bool
+	turn chan struct{}
+	// container is the ID of the started service's container, or empty.
+	container string
 }
 
 func (s *Stack) service(name string) *serviceState {
@@ -50,29 +51,93 @@ func (s *Stack) service(name string) *serviceState {
 // returns once it is healthy. A service already started is left as it is, and
 // one that fails is removed. It is safe to call while another call runs.
 func (s *Stack) StartService(ctx context.Context, service standards.StackService) error {
+	return s.whileStarting(ctx, service.Name, func(ctx context.Context, state *serviceState) error {
+		if state.container != "" {
+			return nil
+		}
+		return s.bringUp(ctx, state, service)
+	})
+}
+
+// AddService is StartService for a task that asks for a service while it runs:
+// one whose container still runs is ErrAlreadyRunning, and one whose container
+// has stopped is removed and started again.
+func (s *Stack) AddService(ctx context.Context, service standards.StackService) error {
+	return s.whileStarting(ctx, service.Name, func(ctx context.Context, state *serviceState) error {
+		if state.container != "" {
+			running, err := s.stillRunning(ctx, service.Name, state.container)
+			if err != nil {
+				return err
+			}
+			if running {
+				return ErrAlreadyRunning
+			}
+			if err := s.discard(context.WithoutCancel(ctx), []string{state.container}); err != nil {
+				return fmt.Errorf("remove the stopped container of service %s: %w", service.Name, err)
+			}
+			state.container = ""
+		}
+		return s.bringUp(ctx, state, service)
+	})
+}
+
+// ServiceRunning says whether the service of that name was started and its
+// container still runs. It waits for a start of that service in progress.
+func (s *Stack) ServiceRunning(ctx context.Context, name string) (running bool, err error) {
+	err = s.inTurn(ctx, name, func(state *serviceState) error {
+		if state.container == "" {
+			return nil
+		}
+		running, err = s.stillRunning(ctx, name, state.container)
+		return err
+	})
+	return running, err
+}
+
+// whileStarting runs start in the service's turn, under a context that Remove
+// cancels and waits for.
+func (s *Stack) whileStarting(ctx context.Context, name string, start func(context.Context, *serviceState) error) error {
 	ctx, done, err := s.begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer done()
 
-	state := s.service(service.Name)
+	return s.inTurn(ctx, name, func(state *serviceState) error { return start(ctx, state) })
+}
+
+// inTurn runs do while no other call starts or looks at the service.
+func (s *Stack) inTurn(ctx context.Context, name string, do func(*serviceState) error) error {
+	state := s.service(name)
 	select {
 	case state.turn <- struct{}{}:
 		defer func() { <-state.turn }()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	if state.started {
-		return nil
-	}
+	return do(state)
+}
 
+// bringUp starts the service and waits until it is healthy, removing what it
+// created when it does not get there.
+func (s *Stack) bringUp(ctx context.Context, state *serviceState, service standards.StackService) error {
 	containers, err := s.startService(ctx, service)
 	if err != nil {
 		return errors.Join(err, s.discard(context.WithoutCancel(ctx), containers))
 	}
-	state.started = true
+	state.container = containers[0]
 	return nil
+}
+
+func (s *Stack) stillRunning(ctx context.Context, service, id string) (bool, error) {
+	container, err := s.builder.Engine.InspectContainer(ctx, id)
+	if errors.Is(err, docker.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, serviceFailure(service, "could not be looked at", err)
+	}
+	return container.Running, nil
 }
 
 // startService answers the containers it created, the service's first.
@@ -102,7 +167,7 @@ func (s *Stack) startService(ctx context.Context, service standards.StackService
 	case ctx.Err() != nil:
 		return containers, ctx.Err()
 	case errors.Is(waiting.Err(), context.DeadlineExceeded):
-		return containers, serviceFailure(service.Name, "was not healthy in time", nil)
+		return containers, notHealthy(service.Name, "was not healthy in time")
 	default:
 		return containers, err
 	}
@@ -208,7 +273,7 @@ func (s *Stack) running(ctx context.Context, service, id string) (docker.Contain
 		return state, serviceFailure(service, "could not be looked at", err)
 	}
 	if !state.Running {
-		return state, serviceFailure(service, fmt.Sprintf("exited with code %d before it was healthy", state.ExitCode), nil)
+		return state, notHealthy(service, fmt.Sprintf("exited with code %d before it was healthy", state.ExitCode))
 	}
 	return state, nil
 }
@@ -222,7 +287,7 @@ func (s *Stack) awaitHealthCheck(ctx context.Context, service, id string) error 
 		case state.Health == healthy:
 			return nil
 		case state.Health == unhealthy:
-			return serviceFailure(service, "failed its health check", nil)
+			return notHealthy(service, "failed its health check")
 		}
 		if err := pause(ctx, s.builder.healthPoll()); err != nil {
 			return err
