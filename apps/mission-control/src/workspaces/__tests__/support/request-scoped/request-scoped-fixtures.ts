@@ -48,8 +48,12 @@ import { mentionVerdictFixture } from '#src/workspaces/__tests__/support/request
 import { mentionSyncFixture } from '#src/workspaces/__tests__/support/request-scoped/mentions/mention-sync-fixture.ts';
 import { workspaceInviteFixture } from '#src/workspaces/__tests__/support/request-scoped/workspaces/workspace-invite-fixture.ts';
 import { serviceProfileFixture } from '#src/workspaces/__tests__/support/request-scoped/workspaces/service-profile-fixture.ts';
+import { workspaceSettingFixture } from '#src/workspaces/__tests__/support/request-scoped/workspaces/workspace-setting-fixture.ts';
 import { reviewPickSetFixture } from '#src/workspaces/__tests__/support/request-scoped/review-picks/review-pick-set-fixture.ts';
 import { reviewPickTriggerFixture } from '#src/workspaces/__tests__/support/request-scoped/review-picks/review-pick-trigger-fixture.ts';
+import { agentSummarySpendFixture } from '#src/workspaces/__tests__/support/request-scoped/summaries/agent-summary-spend-fixture.ts';
+import { mentionSpendFixture } from '#src/workspaces/__tests__/support/request-scoped/mentions/mention-spend-fixture.ts';
+import { reviewPickSpendFixture } from '#src/workspaces/__tests__/support/request-scoped/review-picks/review-pick-spend-fixture.ts';
 import { apikeyFixture } from '#src/workspaces/__tests__/support/request-scoped/auth/apikey-fixture.ts';
 import type { RequestScopedFixture } from '#src/workspaces/__tests__/support/request-scoped/request-scoped-fixture.ts';
 import type { requestScopedTables } from '#src/workspaces/definitions/table-scopes/request-scoped-tables.ts';
@@ -105,8 +109,12 @@ export const requestScopedFixtures = {
   mention_verdict: mentionVerdictFixture,
   mention_sync: mentionSyncFixture,
   workspace_invite: workspaceInviteFixture,
+  workspace_setting: workspaceSettingFixture,
   service_profile: serviceProfileFixture,
   review_pick_set: reviewPickSetFixture,
   review_pick_trigger: reviewPickTriggerFixture,
   apikey: apikeyFixture,
+  agent_summary_spend: agentSummarySpendFixture,
+  mention_spend: mentionSpendFixture,
+  review_pick_spend: reviewPickSpendFixture,
 } satisfies Record<(typeof requestScopedTables)[number], RequestScopedFixture>;

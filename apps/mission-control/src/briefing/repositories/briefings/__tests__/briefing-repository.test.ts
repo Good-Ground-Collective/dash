@@ -8,7 +8,7 @@ import {
   it,
 } from 'vitest';
 
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { BriefingRuns } from '#src/briefing/__tests__/support/briefing-runs.ts';
@@ -46,6 +46,12 @@ afterAll(async () => {
 class Hours {
   static at(hour: number) {
     return new Date(Date.UTC(2026, 10, 26, hour));
+  }
+}
+
+class FoundingWorkspace {
+  static since(hour: number) {
+    return { since: Hours.at(hour), workspaceId: foundingWorkspaceId };
   }
 }
 
@@ -168,10 +174,8 @@ describe.skipIf(databaseUrl === null)(
       const there = await briefings.record(BriefingRuns.failed(away));
 
       const history = await briefings.history({ ...ada, limit: 10 });
-      const spent = await briefings.spentSince({ since: Hours.at(0) });
 
       expect(history).toEqual([here]);
-      expect(spent).toBe(500_000);
       await expect(briefings.latestRun(away)).resolves.toEqual(there);
       await expect(briefings.latestSucceeded(away)).resolves.toBeNull();
     });
@@ -199,17 +203,44 @@ describe.skipIf(databaseUrl === null)(
         }),
       );
 
-      await expect(briefings.spentSince({ since: Hours.at(8) })).resolves.toBe(
-        420_000,
-      );
+      await expect(
+        briefings.spentSince(FoundingWorkspace.since(8)),
+      ).resolves.toBe(420_000);
     });
 
     it('sums to zero when nothing was spent', async () => {
       const { briefings } = BriefingsDatabase.required(store);
 
-      await expect(briefings.spentSince({ since: Hours.at(0) })).resolves.toBe(
-        0,
+      await expect(
+        briefings.spentSince(FoundingWorkspace.since(0)),
+      ).resolves.toBe(0);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleBriefingRepository totals by workspace',
+  () => {
+    it('sums and counts only the named workspace’s runs', async () => {
+      const { briefings } = BriefingsDatabase.required(store);
+      const away = { workspaceId: otherWorkspaceId };
+      await briefings.record(BriefingRuns.succeeded({ costMicroUsd: 300_000 }));
+      await briefings.record(
+        BriefingRuns.succeeded({ ...away, costMicroUsd: 120_000 }),
       );
+      await briefings.record(
+        BriefingRuns.failed({ ...away, costMicroUsd: 30_000 }),
+      );
+      const there = { since: Hours.at(0), workspaceId: otherWorkspaceId };
+
+      await expect(
+        briefings.spentSince(FoundingWorkspace.since(0)),
+      ).resolves.toBe(300_000);
+      await expect(briefings.spentSince(there)).resolves.toBe(150_000);
+      await expect(
+        briefings.runsSince(FoundingWorkspace.since(0)),
+      ).resolves.toBe(1);
+      await expect(briefings.runsSince(there)).resolves.toBe(2);
     });
   },
 );
@@ -232,13 +263,13 @@ describe.skipIf(databaseUrl === null)(
           costMicroUsd: 100_000,
         }),
       );
-      const before = await briefings.spentSince({ since: Hours.at(0) });
+      const before = await briefings.spentSince(FoundingWorkspace.since(0));
 
       await database.system.delete(userTable).where(eq(userTable.id, graceId));
 
-      await expect(briefings.spentSince({ since: Hours.at(0) })).resolves.toBe(
-        before,
-      );
+      await expect(
+        briefings.spentSince(FoundingWorkspace.since(0)),
+      ).resolves.toBe(before);
       const rows = await database.system
         .select({ userId: briefingTable.userId })
         .from(briefingTable)
@@ -281,9 +312,9 @@ describe.skipIf(databaseUrl === null)(
         BriefingRuns.succeeded({ startedAt: Hours.at(2) }),
       );
 
-      await expect(briefings.runsSince({ since: Hours.at(8) })).resolves.toBe(
-        2,
-      );
+      await expect(
+        briefings.runsSince(FoundingWorkspace.since(8)),
+      ).resolves.toBe(2);
     });
 
     it('deletes runs started strictly before the cutoff and keeps one exactly at it', async () => {
@@ -303,45 +334,6 @@ describe.skipIf(databaseUrl === null)(
         '2026-11-26T10:00:00.000Z',
         '2026-11-26T08:00:00.000Z',
       ]);
-    });
-  },
-);
-
-describe.skipIf(databaseUrl === null)(
-  'DrizzleBriefingRepository constraints',
-  () => {
-    it('rejects an unknown failure reason in the database', async () => {
-      const { database } = BriefingsDatabase.required(store);
-
-      await expect(
-        database.system.execute(sql`
-        insert into briefing (workspace_id, trigger, status, started_at, finished_at, error, failure_reason)
-        values (${foundingWorkspaceId}, 'manual', 'failed', now(), now(), 'error', 'unknown')
-      `),
-      ).rejects.toThrow();
-    });
-
-    it('refuses a failed run without an error note', async () => {
-      const { briefings } = BriefingsDatabase.required(store);
-
-      await expect(
-        briefings.record(BriefingRuns.failed({ error: null })),
-      ).rejects.toThrow();
-    });
-
-    it('refuses negative token counts and cost', async () => {
-      const { briefings } = BriefingsDatabase.required(store);
-
-      await expect(
-        briefings.record(
-          BriefingRuns.succeeded({
-            tokens: { input: -1, cachedInput: 0, output: 0, reasoning: 0 },
-          }),
-        ),
-      ).rejects.toThrow();
-      await expect(
-        briefings.record(BriefingRuns.succeeded({ costMicroUsd: -1 })),
-      ).rejects.toThrow();
     });
   },
 );

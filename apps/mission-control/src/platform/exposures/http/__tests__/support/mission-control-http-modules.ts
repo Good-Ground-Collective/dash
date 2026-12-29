@@ -1,3 +1,4 @@
+import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import { AgentSecretCiphers } from '#src/connections/services/agent-secret-ciphers/agent-secret-ciphers.ts';
 import { AgentsModule } from '#src/agents/module.ts';
@@ -138,7 +139,11 @@ export class MissionControlHttpModules {
     return SummariesModule.on({
       database: sources.database,
       config: sources.config,
-      ownerTimeZone: sources.ownerTimeZone,
+      workspaces: sources.workspaces.workspaces,
+      workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
+        sources.workspaces,
+      ),
+      workspaceSettings: sources.workspaces.settings(),
       identity: sources.auth.identity,
       sessions: sources.agentSessions,
       principals: sources.servicePrincipals,
@@ -189,12 +194,18 @@ export class MissionControlHttpModules {
     const briefings = new DrizzleBriefingRepository({
       database: sources.database,
     });
+    const budgeted = {
+      workspaceSettings: sources.workspaces.settings(),
+      workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
+        sources.workspaces,
+      ),
+    };
     return new BriefingModule({
       briefings: briefings,
-      ownerTimeZone: sources.ownerTimeZone,
+      ...budgeted,
       workflows: new DbosBriefingWorkflows({
         briefings: briefings,
-        ownerTimeZone: sources.ownerTimeZone,
+        ...budgeted,
         people: new DrizzlePersonTimeZoneReader({
           database: sources.database,
         }),
@@ -220,7 +231,7 @@ export class MissionControlHttpModules {
       }),
       identity: sources.auth.identity,
       workspaces: sources.workspaces.workspaces,
-      settings: sources.config.briefing,
+      configured: sources.config.briefing !== null,
     });
   }
 
@@ -239,6 +250,10 @@ export class MissionControlHttpModules {
       webhookEvents: sources.webhookEvents,
       githubFeed: githubFeed,
       workspaces: sources.workspaces.workspaces,
+      workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
+        sources.workspaces,
+      ),
+      workspaceSettings: sources.workspaces.settings(),
     });
   }
 

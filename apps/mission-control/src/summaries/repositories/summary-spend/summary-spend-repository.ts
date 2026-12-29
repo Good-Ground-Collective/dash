@@ -1,4 +1,4 @@
-import { gte, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
@@ -11,6 +11,7 @@ const repositoryPropsSchema = z.object({
 
 /** One summary's spend as the workflow records it. */
 export interface NewSummarySpend {
+  workspaceId: string;
   userId: string;
   status: 'written' | 'failed';
   model: string | null;
@@ -22,10 +23,15 @@ export interface NewSummarySpend {
 export interface SummarySpendRepository {
   /** Stores what one summary cost. */
   record(spend: NewSummarySpend): Promise<void>;
-  /** Micro-USD spent on summaries at or after `since`, failed attempts included. */
-  spentSince(props: { since: Date }): Promise<number>;
-  /** Deletes spend recorded strictly before `cutoff` and says how many rows went. */
-  deleteSpentBefore(props: { cutoff: Date }): Promise<number>;
+  /** Micro-USD the workspace spent on summaries at or after `since`, failed attempts included. */
+  spentSince(props: { since: Date; workspaceId: string }): Promise<number>;
+  /**
+   * Deletes the workspace's spend recorded strictly before `cutoff` and says how many rows went.
+   */
+  deleteSpentBefore(props: {
+    workspaceId: string;
+    cutoff: Date;
+  }): Promise<number>;
 }
 
 export class DrizzleSummarySpendRepository implements SummarySpendRepository {
@@ -36,34 +42,57 @@ export class DrizzleSummarySpendRepository implements SummarySpendRepository {
   }
 
   async record(spend: NewSummarySpend): Promise<void> {
-    await this.database.system.insert(agentSummarySpendTable).values({
-      userId: spend.userId,
-      status: spend.status,
-      model: spend.model,
-      inputTokens: spend.tokens.input,
-      cachedInputTokens: spend.tokens.cachedInput,
-      outputTokens: spend.tokens.output,
-      reasoningTokens: spend.tokens.reasoning,
-      costMicroUsd: spend.costMicroUsd,
-      spentAt: spend.spentAt,
-    });
+    await this.database.inWorkspace(spend.workspaceId, (tx) =>
+      tx.insert(agentSummarySpendTable).values({
+        workspaceId: spend.workspaceId,
+        userId: spend.userId,
+        status: spend.status,
+        model: spend.model,
+        inputTokens: spend.tokens.input,
+        cachedInputTokens: spend.tokens.cachedInput,
+        outputTokens: spend.tokens.output,
+        reasoningTokens: spend.tokens.reasoning,
+        costMicroUsd: spend.costMicroUsd,
+        spentAt: spend.spentAt,
+      }),
+    );
   }
 
-  async spentSince(props: { since: Date }): Promise<number> {
-    const [row] = await this.database.system
-      .select({
-        total: sql<string>`coalesce(sum(${agentSummarySpendTable.costMicroUsd}), 0)`,
-      })
-      .from(agentSummarySpendTable)
-      .where(gte(agentSummarySpendTable.spentAt, props.since));
+  async spentSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<number> {
+    const [row] = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .select({
+          total: sql<string>`coalesce(sum(${agentSummarySpendTable.costMicroUsd}), 0)`,
+        })
+        .from(agentSummarySpendTable)
+        .where(
+          and(
+            eq(agentSummarySpendTable.workspaceId, props.workspaceId),
+            gte(agentSummarySpendTable.spentAt, props.since),
+          ),
+        ),
+    );
     return Number(row?.total ?? 0);
   }
 
-  async deleteSpentBefore(props: { cutoff: Date }): Promise<number> {
-    const deleted = await this.database.system
-      .delete(agentSummarySpendTable)
-      .where(lt(agentSummarySpendTable.spentAt, props.cutoff))
-      .returning({ id: agentSummarySpendTable.id });
+  async deleteSpentBefore(props: {
+    workspaceId: string;
+    cutoff: Date;
+  }): Promise<number> {
+    const deleted = await this.database.inWorkspace(props.workspaceId, (tx) =>
+      tx
+        .delete(agentSummarySpendTable)
+        .where(
+          and(
+            eq(agentSummarySpendTable.workspaceId, props.workspaceId),
+            lt(agentSummarySpendTable.spentAt, props.cutoff),
+          ),
+        )
+        .returning({ id: agentSummarySpendTable.id }),
+    );
     return deleted.length;
   }
 }

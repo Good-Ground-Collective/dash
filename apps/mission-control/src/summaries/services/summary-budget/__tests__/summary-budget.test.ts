@@ -1,6 +1,8 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { InMemorySummarySpend } from '#src/summaries/__tests__/support/in-memory-summaries.ts';
 import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
 
@@ -13,6 +15,7 @@ class Budgets {
   }): Promise<InMemorySummarySpend> {
     const spend = new InMemorySummarySpend();
     await spend.record({
+      workspaceId: foundingWorkspaceId,
       userId: '00000000-0000-4000-8000-00000000000a',
       status: 'written',
       model: null,
@@ -26,8 +29,8 @@ class Budgets {
   static over(spend: InMemorySummarySpend): SpendSummaryBudget {
     return new SpendSummaryBudget({
       spend,
-      ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
-      settings: { monthlyBudgetUsd: 5 },
+      timeZones: new FixedWorkspaceTimeZones({ fallback: 'America/New_York' }),
+      workspaceSettings: InMemoryWorkspaceSettingsRepository.settings(),
       worstCaseMicroUsd: 400,
     });
   }
@@ -42,7 +45,9 @@ describe('SpendSummaryBudget', () => {
       at: '2026-11-10T12:00:00.000Z',
     });
 
-    await expect(Budgets.over(spend).standing({ now })).resolves.toEqual({
+    await expect(
+      Budgets.over(spend).standing({ now, workspaceId: foundingWorkspaceId }),
+    ).resolves.toEqual({
       month: '2026-11',
       spentMicroUsd: 4_999_600,
       capMicroUsd: 5_000_000,
@@ -57,12 +62,14 @@ describe('SpendSummaryBudget', () => {
       at: '2026-11-10T12:00:00.000Z',
     });
 
-    await expect(Budgets.over(spend).standing({ now })).resolves.toMatchObject({
+    await expect(
+      Budgets.over(spend).standing({ now, workspaceId: foundingWorkspaceId }),
+    ).resolves.toMatchObject({
       reached: true,
     });
   });
 
-  it('starts again with the owner’s next month', async () => {
+  it('starts again with the workspace’s next month', async () => {
     const spend = await Budgets.spent({
       costMicroUsd: 5_000_000,
       at: '2026-11-30T12:00:00.000Z',
@@ -71,6 +78,7 @@ describe('SpendSummaryBudget', () => {
     await expect(
       Budgets.over(spend).standing({
         now: new Date('2026-12-01T06:00:00.000Z'),
+        workspaceId: foundingWorkspaceId,
       }),
     ).resolves.toMatchObject({
       month: '2026-12',

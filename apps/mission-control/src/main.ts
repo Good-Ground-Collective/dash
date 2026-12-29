@@ -19,7 +19,6 @@ import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapsho
 import { DbosBriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
 import { OpenAiBriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
 import { DrizzleBriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { ConnectionsModule } from '#src/connections/module.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
@@ -56,6 +55,7 @@ import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
+import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 
 const config = AppConfig.fromEnvironment();
@@ -81,7 +81,7 @@ const auth = new AuthModule({
   apiKeyPrefix: config.apiKeyPrefix,
   deviceRegistry: StoredDeviceRegistry.on({ database }),
 });
-const workspaces = WorkspacesModule.on({ database, auth });
+const workspaces = WorkspacesModule.on({ database, auth, config });
 const integrations = new IntegrationsModule({ githubApp: config.githubApp });
 const connectionRepository = new DrizzleConnectionRepository({ database });
 const linkedAccounts = new DrizzleLinkedAccountRepository({ database });
@@ -134,12 +134,12 @@ const connections = new ConnectionsModule({
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],
 });
-const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
+const workspaceTimeZones = SettingsWorkspaceTimeZoneReader.on(workspaces);
+const limits = { workspaceTimeZones, workspaceSettings: workspaces.settings() };
+const signedIn = { database, auth, ...workspaces.guards(), ...limits };
 const summaries = SummariesModule.on({
-  database,
+  ...signedIn,
   config,
-  ownerTimeZone,
-  identity: auth.identity,
   sessions: agentSessions,
   principals: servicePrincipals,
   liveEvents,
@@ -173,10 +173,10 @@ const benches = new BenchesModule({
 const briefings = new DrizzleBriefingRepository({ database });
 const briefing = new BriefingModule({
   briefings,
-  ownerTimeZone,
+  ...limits,
   workflows: new DbosBriefingWorkflows({
     briefings,
-    ownerTimeZone,
+    ...limits,
     people: new DrizzlePersonTimeZoneReader({ database }),
     snapshot: new SourcedBriefingSnapshot({
       objectives: objectiveRecords,
@@ -197,19 +197,17 @@ const briefing = new BriefingModule({
           },
   }),
   ...workspaces.guards(),
-  settings: config.briefing,
+  configured: config.briefing !== null,
 });
 
 const push = PushModule.on({
-  database,
+  ...signedIn,
   liveEvents,
-  auth,
   webOrigin: config.webOrigin,
   webPush: config.webPush,
   apns: config.apns,
 });
 
-const signedIn = { database, auth, ...workspaces.guards() };
 const artifacts = ArtifactsModule.on({
   ...signedIn,
   settings: config.artifactStorage,

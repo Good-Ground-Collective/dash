@@ -7,6 +7,7 @@ import {
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
 import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
@@ -88,6 +89,7 @@ export class ServedMemberships {
           administration: new DrizzleWorkspaceAdministrationRepository({
             database: new UnconnectedDatabase(),
           }),
+          settings: InMemoryWorkspaceSettingsRepository.settings(),
           changes: new InProcessMembershipChanges(),
         }),
       ],

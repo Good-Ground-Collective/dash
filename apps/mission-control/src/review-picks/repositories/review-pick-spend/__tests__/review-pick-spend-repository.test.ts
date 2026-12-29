@@ -1,3 +1,5 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 import { sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -41,6 +43,8 @@ afterAll(async () => {
   await store?.close();
 });
 
+const workspaceId = foundingWorkspaceId;
+const awayId = 'f0000000-0000-4000-8000-00000000000b';
 const tokens = { input: 1000, cachedInput: 100, output: 200, reasoning: 50 };
 
 class Spending {
@@ -52,6 +56,7 @@ class Spending {
 
   static call(props: Partial<NewReviewPickSpend> = {}): NewReviewPickSpend {
     return {
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       pullRequestNodeId: 'PR_1',
       headSha: 'abc123',
@@ -70,6 +75,7 @@ describe.skipIf(databaseUrl === null)(
     it('is zero before anything is spent', async () => {
       await expect(
         Spending.repository().spentSince({
+          workspaceId,
           since: new Date('2026-11-01T00:00:00.000Z'),
         }),
       ).resolves.toBe(0);
@@ -94,7 +100,10 @@ describe.skipIf(databaseUrl === null)(
       );
 
       await expect(
-        spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+        spend.spentSince({
+          workspaceId,
+          since: new Date('2026-11-01T00:00:00.000Z'),
+        }),
       ).resolves.toBe(150);
     });
   },
@@ -113,7 +122,10 @@ describe.skipIf(databaseUrl === null)(
       );
 
       await expect(
-        spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+        spend.spentSince({
+          workspaceId,
+          since: new Date('2026-11-01T00:00:00.000Z'),
+        }),
       ).resolves.toBe(200);
     });
 
@@ -126,10 +138,18 @@ describe.skipIf(databaseUrl === null)(
       );
 
       await expect(
-        spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+        spend.spentSince({
+          workspaceId,
+          since: new Date('2026-11-01T00:00:00.000Z'),
+        }),
       ).resolves.toBe(77);
     });
+  },
+);
 
+describe.skipIf(databaseUrl === null)(
+  'DrizzleReviewPickSpendRepository pruning',
+  () => {
     it('deletes spend strictly before the cutoff and leaves the month’s total alone', async () => {
       const spend = Spending.repository();
       for (const [index, spentAt] of [
@@ -148,15 +168,51 @@ describe.skipIf(databaseUrl === null)(
 
       await expect(
         spend.deleteSpentBefore({
+          workspaceId,
           cutoff: new Date('2026-10-01T00:00:00.000Z'),
         }),
       ).resolves.toBe(1);
       await expect(
-        spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+        spend.spentSince({
+          workspaceId,
+          since: new Date('2026-11-01T00:00:00.000Z'),
+        }),
       ).resolves.toBe(5);
       await expect(
-        spend.spentSince({ since: new Date('2026-01-01T00:00:00.000Z') }),
+        spend.spentSince({
+          workspaceId,
+          since: new Date('2026-01-01T00:00:00.000Z'),
+        }),
       ).resolves.toBe(10);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleReviewPickSpendRepository across workspaces',
+  () => {
+    it('meters, totals and prunes each workspace apart', async () => {
+      const spend = Spending.repository();
+      await SpendDatabase.required(store)
+        .database.system.insert(workspaceTable)
+        .values({ id: awayId, name: 'Away' })
+        .onConflictDoNothing();
+      await spend.record(Spending.call({ costMicroUsd: 5 }));
+      await spend.record(
+        Spending.call({ workspaceId: awayId, costMicroUsd: 7 }),
+      );
+      const since = new Date('2026-11-01T00:00:00.000Z');
+
+      await expect(
+        spend.spentSince({ workspaceId: awayId, since }),
+      ).resolves.toBe(7);
+      await expect(
+        spend.deleteSpentBefore({
+          workspaceId: awayId,
+          cutoff: new Date('2026-12-01T00:00:00.000Z'),
+        }),
+      ).resolves.toBe(1);
+      await expect(spend.spentSince({ workspaceId, since })).resolves.toBe(5);
     });
   },
 );

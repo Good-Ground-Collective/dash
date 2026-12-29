@@ -5,6 +5,7 @@ import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-
 import { InMemoryMentionVerdicts } from '#src/mentions/__tests__/support/classification/in-memory-mention-verdicts.ts';
 import { InMemoryMentions } from '#src/mentions/__tests__/support/in-memory-mentions.ts';
 import { RecordingMentionAttention } from '#src/mentions/__tests__/support/classification/recording-mention-attention.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
 import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
@@ -34,11 +35,15 @@ new MentionsModule({
     mentions,
     members: new InMemoryWorkspaces(),
   }),
-  spend: { record: async () => undefined, spentSince: async () => 0 },
+  spend: {
+    record: async () => undefined,
+    spentSince: async () => 0,
+    deleteSpentBefore: async () => 0,
+  },
   attention: new RecordingMentionAttention(),
   classifier: null,
   budget: null,
-  ownerTimeZone: { zone: async () => 'UTC' },
+  workspaceTimeZones: new FixedWorkspaceTimeZones({}),
   identity: { session: async () => null },
   workspaces: new InMemoryWorkspaces(),
 });

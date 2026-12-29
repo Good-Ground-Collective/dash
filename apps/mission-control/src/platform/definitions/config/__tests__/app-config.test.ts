@@ -296,7 +296,6 @@ describe('AppConfig briefing', () => {
         cachedInputUsdPerMTok: 0.01,
         outputUsdPerMTok: 0.5,
       },
-      monthlyBudgetUsd: 100,
       maxOutputTokens: 4000,
     });
   });
@@ -312,7 +311,6 @@ describe('AppConfig briefing', () => {
         cachedInputUsdPerMTok: 0.125,
         outputUsdPerMTok: 10,
       },
-      monthlyBudgetUsd: 25.5,
       maxOutputTokens: 2000,
     });
   });

@@ -1030,6 +1030,27 @@
       "when": 1798429894057,
       "tag": "0151_same_workspace_foreign_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1798498730903,
+      "tag": "0152_workspace_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798501097162,
+      "tag": "0153_workspace_spend",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1798504057312,
+      "tag": "0154_briefing_workspace_started_at",
+      "breakpoints": true
     }
   ]
 }

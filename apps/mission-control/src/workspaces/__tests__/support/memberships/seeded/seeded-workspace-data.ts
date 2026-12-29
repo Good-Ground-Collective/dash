@@ -31,6 +31,7 @@ export class SeededWorkspaceData {
     return [
       ...SeededWorkspaceData.membership(this.rows),
       ...SeededWorkspaceData.accounts(this.rows),
+      ...SeededWorkspaceData.spend(this.rows),
       ...SeededConnectionData.statements(this.rows),
       ...SeededGithubData.statements(this.rows),
       ...SeededObjectiveData.statements(this.rows),
@@ -54,6 +55,10 @@ export class SeededWorkspaceData {
         userId: memberId,
         role: 'member',
       }),
+      rows.insert('workspace_setting', {
+        workspaceId: workspaceId,
+        timeZone: 'Europe/London',
+      }),
       rows.insert('workspace_invite', {
         workspaceId: workspaceId,
         role: 'member',
@@ -74,6 +79,33 @@ export class SeededWorkspaceData {
         name: 'Phone',
         platform: 'ios',
         activeWorkspaceId: workspaceId,
+      }),
+    ];
+  }
+
+  /** One row of each kind of metered spend. */
+  private static spend(rows: SeededRows): string[] {
+    const { workspaceId, memberId, tag } = rows;
+    const then = '2026-01-01T00:00:00Z';
+    return [
+      rows.insert('agent_summary_spend', {
+        workspaceId: workspaceId,
+        userId: memberId,
+        status: 'written',
+        spentAt: then,
+      }),
+      rows.insert('mention_spend', {
+        workspaceId: workspaceId,
+        userId: memberId,
+        status: 'classified',
+        spentAt: then,
+      }),
+      rows.insert('review_pick_spend', {
+        workspaceId: workspaceId,
+        userId: memberId,
+        pullRequestNodeId: `PR_${tag}`,
+        headSha: 'abc123',
+        spentAt: then,
       }),
     ];
   }

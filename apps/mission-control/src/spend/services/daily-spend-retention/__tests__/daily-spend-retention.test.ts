@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
+import { WorkspacesADayApart } from '#src/spend/__tests__/support/retention-workspaces.ts';
 import { DailySpendRetention } from '#src/spend/services/daily-spend-retention/daily-spend-retention.ts';
 
 class NotRegistered extends Error {
@@ -16,8 +17,9 @@ class Retentions {
           return 3;
         },
       },
-      ownerTimeZone: new FixedOwnerTimeZone({
-        timeZone: props.timeZone ?? 'UTC',
+      workspaces: { ids: async () => ['f0000000-0000-4000-8000-00000000000a'] },
+      workspaceTimeZones: new FixedWorkspaceTimeZones({
+        fallback: props.timeZone ?? 'UTC',
       }),
       workflowName: 'testSpendRetention',
       stepName: 'testSpendPrune',
@@ -50,7 +52,7 @@ describe('DailySpendRetention', () => {
     expect(cutoffs).toEqual([new Date('2026-12-01T00:00:00Z')]);
   });
 
-  it('starts months at local midnight in the owner’s zone', async () => {
+  it('starts months at local midnight in the workspace’s zone', async () => {
     const cutoffs: Date[] = [];
 
     await Retentions.over({ cutoffs, timeZone: 'America/New_York' }).prune({
@@ -58,6 +60,38 @@ describe('DailySpendRetention', () => {
     });
 
     expect(cutoffs).toEqual([new Date('2026-10-01T04:00:00Z')]);
+  });
+
+  it('cuts each workspace at its own zone and adds up the rows that went', async () => {
+    const asked: { workspaceId: string; cutoff: Date }[] = [];
+    const retention = new DailySpendRetention({
+      spend: {
+        async deleteSpentBefore(props) {
+          asked.push(props);
+          return 2;
+        },
+      },
+      ...WorkspacesADayApart.deployment(),
+      workflowName: 'testSpendRetention',
+      stepName: 'testSpendPrune',
+      scheduleName: 'test-spend-retention-daily',
+      spendLabel: 'test spend rows',
+      notRegistered: () => new NotRegistered(),
+    });
+
+    await expect(
+      retention.prune({ now: WorkspacesADayApart.AT_THE_TURN }),
+    ).resolves.toBe(4);
+    expect(asked).toEqual([
+      {
+        workspaceId: WorkspacesADayApart.AHEAD,
+        cutoff: WorkspacesADayApart.AHEAD_KEEPS_FROM,
+      },
+      {
+        workspaceId: WorkspacesADayApart.BEHIND,
+        cutoff: WorkspacesADayApart.BEHIND_KEEPS_FROM,
+      },
+    ]);
   });
 
   it('refuses to schedule before its workflow is registered, with the error it was given', async () => {

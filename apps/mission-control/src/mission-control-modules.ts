@@ -102,6 +102,7 @@ export class MissionControlModules {
       }),
       auth,
       props.workspaces,
+      props.workspaces.settingsHttpModule({ liveEvents }),
       props.agents,
       props.benches,
       props.connections,

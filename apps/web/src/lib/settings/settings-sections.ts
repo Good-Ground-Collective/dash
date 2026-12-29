@@ -53,6 +53,7 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
         href: '/settings/workspace/invites',
         permission: 'invites:manage',
       },
+      { label: 'Budgets', href: '/settings/workspace/budgets' },
     ],
   },
   {

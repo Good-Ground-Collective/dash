@@ -48,10 +48,16 @@ export interface BriefingRepository {
   latestRun(props: BriefingOwner): Promise<BriefingRun | null>;
   /** The person's runs in the workspace, newest first. */
   history(props: BriefingOwner & { limit: number }): Promise<BriefingRun[]>;
-  /** Micro-USD spent by every person's runs started at or after `since`, failed runs included. */
-  spentSince(props: { since: Date }): Promise<number>;
-  /** How many runs started at or after `since` called the model, failed runs included; runs skipped over budget are not counted. */
-  runsSince(props: { since: Date }): Promise<number>;
+  /**
+   * Micro-USD the workspace spent on every person's runs started at or after `since`, failed runs
+   * included.
+   */
+  spentSince(props: { since: Date; workspaceId: string }): Promise<number>;
+  /**
+   * How many of the workspace's runs started at or after `since` called the model, failed runs
+   * included; runs skipped over budget are not counted.
+   */
+  runsSince(props: { since: Date; workspaceId: string }): Promise<number>;
   /** Deletes runs started strictly before `cutoff` and says how many went. */
   deleteStartedBefore(props: { cutoff: Date }): Promise<number>;
 }
@@ -128,23 +134,29 @@ export class DrizzleBriefingRepository implements BriefingRepository {
     return rows.map((row) => this.toRun(row));
   }
 
-  async spentSince(props: { since: Date }): Promise<number> {
+  async spentSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<number> {
     const [row] = await this.database.system
       .select({
         spent: sql<string>`coalesce(sum(${briefingTable.costMicroUsd}), 0)`,
       })
       .from(briefingTable)
-      .where(gte(briefingTable.startedAt, props.since));
+      .where(this.startedIn(props));
     return Number(row?.spent ?? 0);
   }
 
-  async runsSince(props: { since: Date }): Promise<number> {
+  async runsSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<number> {
     const [row] = await this.database.system
       .select({ runs: sql<string>`count(*)` })
       .from(briefingTable)
       .where(
         and(
-          gte(briefingTable.startedAt, props.since),
+          this.startedIn(props),
           ne(briefingTable.status, 'skipped_over_budget'),
         ),
       );
@@ -163,6 +175,13 @@ export class DrizzleBriefingRepository implements BriefingRepository {
     return and(
       eq(briefingTable.userId, owner.userId),
       eq(briefingTable.workspaceId, owner.workspaceId),
+    );
+  }
+
+  private startedIn(props: { since: Date; workspaceId: string }) {
+    return and(
+      eq(briefingTable.workspaceId, props.workspaceId),
+      gte(briefingTable.startedAt, props.since),
     );
   }
 

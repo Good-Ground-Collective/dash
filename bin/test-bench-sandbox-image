@@ -115,7 +115,7 @@ timeout 60 node --input-type=module -e '
     }
   }
   server.stdin.end();
-  if (!tools?.includes("ask_human")) throw new Error(`the server listed ${tools ?? "no tools"}`);
+  if (!["ask_human", "add_service"].every((name) => tools?.includes(name))) throw new Error(`the server listed ${tools ?? "no tools"}`);
   console.log(`dash MCP tools: ${tools.join(", ")}`);
 '
 

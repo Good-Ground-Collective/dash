@@ -48,22 +48,20 @@ import {
   type ReviewPickWorkflows,
 } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
 import { DbosReviewPickSpendRetention } from '#src/review-picks/services/review-pick-spend-retention/review-pick-spend-retention.ts';
-import {
-  DrizzleOwnerTimeZoneReader,
-  type OwnerTimeZoneReader,
-} from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 
 const reviewPicksModulePropsSchema = z.object({
   spend: z.custom<ReviewPickSpendRepository>(),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   pickSets: z.custom<ReviewPickSetsRepository>(),
   triggers: z.custom<ReviewPickTriggersRepository>(),
   liveEvents: z.custom<LiveEvents>(),
   pullDetails: z.custom<Pick<PullDetailsRepository, 'pullRequestFor'>>(),
   reevaluations: z.custom<ReviewPickReevaluationThrottle>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership' | 'ids'>>(),
   budget: z
     .custom<ReviewPickBudget>()
     .nullable()
@@ -73,6 +71,18 @@ const reviewPicksModulePropsSchema = z.object({
     .nullable()
     .describe('Null while there is no OpenAI key, so nothing can be picked.'),
 });
+
+/** What the composition root already holds for the picks. */
+interface ReviewPicksWiring {
+  database: Database;
+  config: { reviewPicks: ReviewPickSettings | null };
+  liveEvents: LiveEvents;
+  feed: ReviewRequestFeed;
+  identity: Pick<Identity, 'session'>;
+  workspaces: Pick<WorkspaceRepository, 'membership' | 'ids'>;
+  workspaceTimeZones: WorkspaceTimeZoneReader;
+  workspaceSettings: Pick<WorkspaceSettings, 'effective'>;
+}
 
 /**
  * Read these lines: the pull request lines worth a person's attention, picked by a model
@@ -115,12 +125,13 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
           });
     this.retention = new DbosReviewPickSpendRetention({
       spend: props.spend,
-      ownerTimeZone: props.ownerTimeZone,
+      workspaces: props.workspaces,
+      workspaceTimeZones: props.workspaceTimeZones,
     });
     const routes = new ReviewPicksRoutes({
       pickSets: props.pickSets,
       budget: props.budget,
-      ownerTimeZone: props.ownerTimeZone,
+      workspaceTimeZones: props.workspaceTimeZones,
       pullDetails: props.pullDetails,
       workflows: this.runs,
       throttle: props.reevaluations,
@@ -147,39 +158,25 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
    * review requests to it. Without settings there is no picker, budget or picking. The budget
    * meters each call at the picker's worst case.
    */
-  static on(props: {
-    database: Database;
-    config: { reviewPicks: ReviewPickSettings | null };
-    liveEvents: LiveEvents;
-    feed: ReviewRequestFeed;
-    identity: Pick<Identity, 'session'>;
-    workspaces: Pick<WorkspaceRepository, 'membership'>;
-  }): ReviewPicksModule {
+  static on(props: ReviewPicksWiring): ReviewPicksModule {
     const module = ReviewPicksModule.built(props);
     props.feed.watchReviewRequests(module.requests);
     return module;
   }
 
-  private static built(props: {
-    database: Database;
-    config: { reviewPicks: ReviewPickSettings | null };
-    liveEvents: LiveEvents;
-    feed: ReviewRequestFeed;
-    identity: Pick<Identity, 'session'>;
-    workspaces: Pick<WorkspaceRepository, 'membership'>;
-  }): ReviewPicksModule {
+  private static built(props: ReviewPicksWiring): ReviewPicksModule {
     const { database, liveEvents } = props;
     const diffs = props.feed.pullDiffs;
     const triggers = new DrizzleReviewPickTriggersRepository({ database });
     const settings = props.config.reviewPicks;
     const spend = new DrizzleReviewPickSpendRepository({ database });
     const pickSets = new DrizzleReviewPickSetsRepository({ database });
-    const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
     const routing = {
       pullDetails: new DrizzlePullDetailsRepository({ database }),
       reevaluations: new WindowReviewPickReevaluationThrottle(),
       identity: props.identity,
       workspaces: props.workspaces,
+      workspaceTimeZones: props.workspaceTimeZones,
     };
     if (settings === null) {
       return new ReviewPicksModule({
@@ -187,7 +184,6 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
         pickSets,
         triggers,
         liveEvents,
-        ownerTimeZone,
         ...routing,
         budget: null,
         picking: null,
@@ -197,8 +193,8 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     const picker = OpenAiReviewPicker.fromSettings(settings);
     const budget = new SpendReviewPickBudget({
       spend,
-      ownerTimeZone,
-      settings,
+      timeZones: props.workspaceTimeZones,
+      workspaceSettings: props.workspaceSettings,
       worstCaseMicroUsd: picker.worstCaseCostMicroUsd(),
     });
     return new ReviewPicksModule({
@@ -206,7 +202,6 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
       pickSets,
       triggers,
       liveEvents,
-      ownerTimeZone,
       ...routing,
       budget,
       picking: new BudgetedReviewPicking({

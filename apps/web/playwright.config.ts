@@ -159,6 +159,7 @@ const suite = defineConfig({
         '**/artifacts-notice.e2e.test.ts',
         '**/invite{,-session}.e2e.test.ts',
         '**/workspace-invites.e2e.test.ts',
+        '**/workspace-budgets.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

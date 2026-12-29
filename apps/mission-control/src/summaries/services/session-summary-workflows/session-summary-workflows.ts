@@ -228,7 +228,11 @@ export class DbosSessionSummaryWorkflows
 
     const startedAt = new Date(await DBOS.now());
     const standing = await DBOS.runStep(
-      () => props.generation.budget.standing({ now: startedAt }),
+      () =>
+        props.generation.budget.standing({
+          now: startedAt,
+          workspaceId: props.workspaceId,
+        }),
       { name: 'sessionSummaryBudget' },
     );
     return standing.reached ? null : { message: state.summary, input, userId };
@@ -249,8 +253,20 @@ export class DbosSessionSummaryWorkflows
       () =>
         this.spend.record(
           outcome.status === 'written'
-            ? { userId, status: 'written', spentAt, ...outcome.written }
-            : { userId, status: 'failed', spentAt, ...outcome.failure },
+            ? {
+                workspaceId: props.workspaceId,
+                userId,
+                status: 'written',
+                spentAt,
+                ...outcome.written,
+              }
+            : {
+                workspaceId: props.workspaceId,
+                userId,
+                status: 'failed',
+                spentAt,
+                ...outcome.failure,
+              },
         ),
       { name: 'sessionSummarySpend' },
     );

@@ -2,7 +2,6 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -24,8 +23,8 @@ import type { ReviewPickSetsRepository } from '#src/review-picks/repositories/re
 import type { ReviewPickBudget } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
 import type { ReviewPickReevaluationThrottle } from '#src/review-picks/services/review-pick-reevaluation-throttle/review-pick-reevaluation-throttle.ts';
 import type { ReviewPickWorkflows } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
@@ -41,7 +40,7 @@ const reviewPicksRoutesPropsSchema = z.object({
     .custom<ReviewPickBudget>()
     .nullable()
     .describe('Null while there is no OpenAI key and so no budget.'),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   pullDetails: z.custom<Pick<PullDetailsRepository, 'pullRequestFor'>>(),
   workflows: z.custom<Pick<ReviewPickWorkflows, 'rerun'>>(),
   throttle: z.custom<ReviewPickReevaluationThrottle>(),
@@ -69,22 +68,20 @@ const reviewPicksParamsSchema = z.object({
 export class ReviewPicksRoutes {
   private readonly pickSets: Pick<ReviewPickSetsRepository, 'latest'>;
   private readonly budget: ReviewPickBudget | null;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
+  private readonly workspaceTimeZones: WorkspaceTimeZoneReader;
   private readonly pullDetails: Pick<PullDetailsRepository, 'pullRequestFor'>;
   private readonly workflows: Pick<ReviewPickWorkflows, 'rerun'>;
   private readonly throttle: ReviewPickReevaluationThrottle;
-  private readonly person: SignedInPerson;
   private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof reviewPicksRoutesPropsSchema>) {
     const props = reviewPicksRoutesPropsSchema.parse(input);
     this.pickSets = props.pickSets;
     this.budget = props.budget;
-    this.ownerTimeZone = props.ownerTimeZone;
+    this.workspaceTimeZones = props.workspaceTimeZones;
     this.pullDetails = props.pullDetails;
     this.workflows = props.workflows;
     this.throttle = props.throttle;
-    this.person = new SignedInPerson({ identity: props.identity });
     this.members = new SignedInMember(props);
   }
 
@@ -92,10 +89,7 @@ export class ReviewPicksRoutes {
     app.get(
       '/review-picks/budget',
       { schema: { response: { 200: reviewPicksBudgetReportSchema } } },
-      async (request) => {
-        await this.signedIn(request);
-        return this.budgetReport();
-      },
+      async (request) => this.budgetReport(await this.member(request)),
     );
 
     app.get(
@@ -155,7 +149,10 @@ export class ReviewPicksRoutes {
     if (this.budget === null) {
       throw new ReviewPicksNotConfiguredError();
     }
-    const standing = await this.budget.standing({ now: new Date() });
+    const standing = await this.budget.standing({
+      now: new Date(),
+      workspaceId: props.workspaceId,
+    });
     if (standing.reached) {
       throw new ReviewPicksBudgetUsedError({ resetsAt: standing.resetsAt });
     }
@@ -177,7 +174,7 @@ export class ReviewPicksRoutes {
       workspaceId: props.workspaceId,
       nodeId: props.nodeId,
     });
-    const budget = await this.budgetReport();
+    const budget = await this.budgetReport(props);
     return {
       ...budget,
       headSha: props.target.headSha,
@@ -203,12 +200,16 @@ export class ReviewPicksRoutes {
     };
   }
 
-  private async budgetReport(): Promise<ReviewPicksBudgetReport> {
+  private async budgetReport(props: {
+    workspaceId: string;
+  }): Promise<ReviewPicksBudgetReport> {
     const now = new Date();
     if (this.budget === null) {
       const month = BudgetMonth.of({
         now,
-        timeZone: await this.ownerTimeZone.zone(),
+        timeZone: await this.workspaceTimeZones.zone({
+          workspaceId: props.workspaceId,
+        }),
       });
       return {
         configured: false,
@@ -223,7 +224,10 @@ export class ReviewPicksRoutes {
       };
     }
 
-    const standing = await this.budget.standing({ now });
+    const standing = await this.budget.standing({
+      now,
+      workspaceId: props.workspaceId,
+    });
     return {
       configured: true,
       budget: {
@@ -259,14 +263,6 @@ export class ReviewPicksRoutes {
       throw new ReviewPicksSignInRequiredError();
     }
     return member;
-  }
-
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
-      throw new ReviewPicksSignInRequiredError();
-    }
-    return userId;
   }
 
   /** Adds what the client needs to the refusals that carry more than a message: `retry-after` for a throttled click and `resetsAt` for a spent budget. */

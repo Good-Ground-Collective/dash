@@ -1,27 +1,31 @@
 import { z } from 'zod';
 
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
-
-const microUsdPerUsd = 1_000_000;
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 
 interface SpentSince {
-  spentSince(props: { since: Date }): Promise<number>;
+  spentSince(props: { since: Date; workspaceId: string }): Promise<number>;
+}
+
+/** Where a feature's cap is read, so a change to it holds from the next call. */
+export interface MonthlySpendCap {
+  /** The cap that applies to the workspace now, in millionths of a US dollar. */
+  capMicroUsd(props: { workspaceId: string }): Promise<number>;
 }
 
 const monthlySpendBudgetPropsSchema = z.object({
   spend: z.custom<SpentSince>(),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
-  monthlyBudgetUsd: z.number().nonnegative(),
+  timeZones: z.custom<WorkspaceTimeZoneReader>(),
+  cap: z.custom<MonthlySpendCap>(),
   worstCaseMicroUsd: z
     .int()
     .nonnegative()
     .describe('The most one metered call can cost.'),
 });
 
-/** Where a feature's monthly budget stands. */
+/** Where a feature's monthly budget stands in one workspace. */
 export interface MonthlySpendBudgetStanding {
-  /** `YYYY-MM`, in the owner's time zone. */
+  /** `YYYY-MM`, in the workspace's time zone. */
   month: string;
   spentMicroUsd: number;
   capMicroUsd: number;
@@ -31,36 +35,45 @@ export interface MonthlySpendBudgetStanding {
   resetsAt: Date;
 }
 
-/** Meters a budget from recorded spend, with the month starting at local midnight on the 1st in the owner's time zone, as the briefing's does. */
+/**
+ * Meters each workspace's budget from the spend recorded in it, against the cap that applies to
+ * it now, with the month starting at local midnight on the 1st in the workspace's time zone.
+ */
 export class MonthlySpendBudget {
   private readonly spend: SpentSince;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
-  private readonly capMicroUsd: number;
+  private readonly timeZones: WorkspaceTimeZoneReader;
+  private readonly cap: MonthlySpendCap;
   private readonly worstCaseMicroUsd: number;
 
   constructor(props: z.input<typeof monthlySpendBudgetPropsSchema>) {
     const parsed = monthlySpendBudgetPropsSchema.parse(props);
     this.spend = parsed.spend;
-    this.ownerTimeZone = parsed.ownerTimeZone;
-    this.capMicroUsd = Math.round(parsed.monthlyBudgetUsd * microUsdPerUsd);
+    this.timeZones = parsed.timeZones;
+    this.cap = parsed.cap;
     this.worstCaseMicroUsd = parsed.worstCaseMicroUsd;
   }
 
-  /** The standing in the budget month that contains `now`. */
-  async standing(props: { now: Date }): Promise<MonthlySpendBudgetStanding> {
+  /** The workspace's standing in the budget month that contains `now`. */
+  async standing(props: {
+    now: Date;
+    workspaceId: string;
+  }): Promise<MonthlySpendBudgetStanding> {
+    const { now, workspaceId } = props;
     const month = BudgetMonth.of({
-      now: props.now,
-      timeZone: await this.ownerTimeZone.zone(),
+      now,
+      timeZone: await this.timeZones.zone({ workspaceId }),
     });
     const spentMicroUsd = await this.spend.spentSince({
       since: month.startsAt,
+      workspaceId,
     });
+    const capMicroUsd = await this.cap.capMicroUsd({ workspaceId });
 
     return {
       month: month.label,
       spentMicroUsd,
-      capMicroUsd: this.capMicroUsd,
-      reached: spentMicroUsd + this.worstCaseMicroUsd > this.capMicroUsd,
+      capMicroUsd,
+      reached: spentMicroUsd + this.worstCaseMicroUsd > capMicroUsd,
       resetsAt: month.endsAt,
     };
   }

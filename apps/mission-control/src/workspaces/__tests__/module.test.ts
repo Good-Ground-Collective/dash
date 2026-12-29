@@ -11,6 +11,7 @@ import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { MembershipCreationCases } from '#src/workspaces/__tests__/support/memberships/membership-creation-cases.ts';
 import { MembershipRefusalCases } from '#src/workspaces/__tests__/support/memberships/membership-refusal-cases.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { DrizzleWorkspaceAdministrationRepository } from '#src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts';
 import { InProcessMembershipChanges } from '#src/workspaces/services/membership-changes/membership-changes.ts';
@@ -28,6 +29,7 @@ class GuardedRoute {
       administration: new DrizzleWorkspaceAdministrationRepository({
         database: new UnconnectedDatabase(),
       }),
+      settings: InMemoryWorkspaceSettingsRepository.settings(),
       changes: new InProcessMembershipChanges(),
     });
     this.app = await new HttpServer({

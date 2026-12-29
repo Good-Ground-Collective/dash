@@ -24,12 +24,12 @@ import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspac
 
 /**
  * One row per briefing run: written by a scheduled or manual run, or when a run was skipped
- * because the month's budget was spent. Cost is integer micro-USD and the prices the run was
- * charged at are kept beside it. Rows are deleted after 30 days, or at the start of the
- * budget month if that is earlier, so pruning never lowers the month's spend.
- * Deleting a person keeps their runs with no owner, so their spend still counts toward the month.
- * A run belongs to one workspace. Deleting the workspace deletes its runs, so their spend leaves
- * the month's total.
+ * because the workspace's budget for the month was spent. Cost is integer micro-USD and the
+ * prices the run was charged at are kept beside it. Rows are deleted after 30 days, or at the
+ * earliest start of any workspace's current budget month if that is earlier, so pruning never
+ * lowers a month's spend. Deleting a person keeps their runs with no owner, so their spend still
+ * counts toward the month. A run belongs to one workspace, whose budget it counts toward.
+ * Deleting the workspace deletes its runs.
  */
 export const briefingTable = pgTable(
   'briefing',
@@ -73,6 +73,10 @@ export const briefingTable = pgTable(
   (table) => [
     index('briefing_user_id_workspace_id_started_at_idx').on(
       table.userId,
+      table.workspaceId,
+      table.startedAt,
+    ),
+    index('briefing_workspace_id_started_at_idx').on(
       table.workspaceId,
       table.startedAt,
     ),

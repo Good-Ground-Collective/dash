@@ -13,65 +13,55 @@ import {
   resetsAt,
   ReviewPicksFixtures,
 } from '#src/review-picks/exposures/review-picks-routes/__tests__/support/review-picks-fixtures.ts';
-import { ServedReviewPicks } from '#src/review-picks/exposures/review-picks-routes/__tests__/support/served-review-picks.ts';
+import { ReviewPicksSetups } from '#src/review-picks/exposures/review-picks-routes/__tests__/support/review-picks-setups.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const running: ServedReviewPicks[] = [];
-
-class Setups {
-  static served(
-    props: { configured: boolean; perPerson: number } = {
-      configured: true,
-      perPerson: 5,
-    },
-  ): ServedReviewPicks {
-    const served = new ServedReviewPicks(props);
-    running.push(served);
-    return served;
-  }
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now });
 });
 
 afterEach(async () => {
-  await Promise.all(running.splice(0).map(async (served) => served.stop()));
+  await ReviewPicksSetups.stopAll();
   vi.useRealTimers();
 });
 
 describe('review picks routes without a session', () => {
-  it('answers 401 to both routes', async () => {
-    const served = Setups.served();
+  it('answers 401 to every route', async () => {
+    const served = ReviewPicksSetups.served();
 
     const read = await served.get(`/review-picks/${nodeId}`, null);
     const reevaluation = await served.reevaluate(nodeId, null);
+    const budget = await served.get('/review-picks/budget', null);
 
-    expect([read.statusCode, reevaluation.statusCode]).toEqual([401, 401]);
+    const answered = [read, reevaluation, budget];
+    expect(answered.map((each) => each.statusCode)).toEqual([401, 401, 401]);
     expect(served.reruns.asked).toEqual([]);
+    expect(served.budget.standingCalls).toBe(0);
   });
 });
 
 describe('review picks routes for a session in a workspace the person has left', () => {
-  it('answers 409 to both pull request routes, asking and queueing nothing', async () => {
-    const served = Setups.served();
+  it('answers 409 to every route, asking and queueing nothing', async () => {
+    const served = ReviewPicksSetups.served();
     served.removeAda();
 
     const read = await served.get(`/review-picks/${nodeId}`);
     const reevaluation = await served.reevaluate();
+    const budget = await served.get('/review-picks/budget');
 
-    for (const response of [read, reevaluation]) {
+    for (const response of [read, reevaluation, budget]) {
       expect(response.statusCode).toBe(409);
       expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
     }
     expect(served.pulls.asked).toEqual([]);
     expect(served.reruns.asked).toEqual([]);
+    expect(served.budget.standingCalls).toBe(0);
   });
 });
 
 describe('review picks routes for a pull request the person cannot read', () => {
   it('answers 404 PULL_REQUEST_NOT_FOUND without showing another person’s picks', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
     await served.pickSets.store({
       workspaceId: foundingWorkspaceId,
       set: ReviewPicksFixtures.set(),
@@ -101,7 +91,7 @@ describe('review picks routes for a pull request the person cannot read', () => 
   });
 
   it('does not count a refused person’s clicks against their re-evaluations', async () => {
-    const served = Setups.served({ configured: true, perPerson: 1 });
+    const served = ReviewPicksSetups.served({ configured: true, perPerson: 1 });
 
     await served.reevaluate('PR_unknown', adaId);
     await served.reevaluate('PR_unknown', adaId);
@@ -113,7 +103,7 @@ describe('review picks routes for a pull request the person cannot read', () => 
 
 describe('GET /review-picks/:pullId', () => {
   it('reports no picks and the budget while the pull request has no set', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
 
     const response = await served.get(`/review-picks/${nodeId}`);
 
@@ -134,7 +124,7 @@ describe('GET /review-picks/:pullId', () => {
   });
 
   it('returns a stored set with its picks, but not the hunk id', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
     await served.pickSets.store({
       workspaceId: foundingWorkspaceId,
       set: ReviewPicksFixtures.set({ truncated: true }),
@@ -170,7 +160,7 @@ describe('GET /review-picks/:pullId sets that found nothing', () => {
   it.each(['failed', 'empty'] as const)(
     'returns a %s set with no picks',
     async (status) => {
-      const served = Setups.served();
+      const served = ReviewPicksSetups.served();
       await served.pickSets.store({
         workspaceId: foundingWorkspaceId,
         set: ReviewPicksFixtures.set({
@@ -189,7 +179,7 @@ describe('GET /review-picks/:pullId sets that found nothing', () => {
 
 describe('GET /review-picks/:pullId picks against the head and the budget', () => {
   it('says the picks are outdated once the pull request has a newer head', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
     await served.pickSets.store({
       workspaceId: foundingWorkspaceId,
       set: ReviewPicksFixtures.set({ headSha: 'aaa111' }),
@@ -204,7 +194,7 @@ describe('GET /review-picks/:pullId picks against the head and the budget', () =
   });
 
   it('reports the budget as reached with when it resets', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
     served.budget.reached = true;
 
     const response = await served.get(`/review-picks/${nodeId}`);
@@ -217,7 +207,10 @@ describe('GET /review-picks/:pullId picks against the head and the budget', () =
   });
 
   it('reports the month and when it resets even without settings, but still shows the stored set', async () => {
-    const served = Setups.served({ configured: false, perPerson: 5 });
+    const served = ReviewPicksSetups.served({
+      configured: false,
+      perPerson: 5,
+    });
     await served.pickSets.store({
       workspaceId: foundingWorkspaceId,
       set: ReviewPicksFixtures.set(),
@@ -241,19 +234,10 @@ describe('GET /review-picks/:pullId picks against the head and the budget', () =
 });
 
 describe('GET /review-picks/budget', () => {
-  it('answers 401 without a session', async () => {
-    const served = Setups.served();
-
-    const response = await served.get('/review-picks/budget', null);
-
-    expect(response.statusCode).toBe(401);
-    expect(served.budget.standingCalls).toBe(0);
-  });
-
   it('reports the month’s spend against the cap without naming a pull request', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
 
-    const response = await served.get('/review-picks/budget');
+    const response = await served.get('/review-picks/budget', graceId);
 
     expect(response.statusCode).toBe(200);
     expect(reviewPicksBudgetReportSchema.parse(response.json())).toEqual({
@@ -268,10 +252,11 @@ describe('GET /review-picks/budget', () => {
       stoppedBecause: null,
     });
     expect(served.pulls.asked).toEqual([]);
+    expect(served.budget.askedFor).toEqual([graceWorkspaceId]);
   });
 
   it('reports the budget as reached with when it resets', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
     served.budget.reached = true;
 
     const response = await served.get('/review-picks/budget');
@@ -282,15 +267,22 @@ describe('GET /review-picks/budget', () => {
     });
   });
 
-  it('says picking is not configured, without an error', async () => {
-    const served = Setups.served({ configured: false, perPerson: 5 });
+  it('says picking is not configured, dated by the workspace’s month', async () => {
+    vi.setSystemTime(new Date('2026-11-30T20:00:00.000Z'));
+    const served = ReviewPicksSetups.unconfiguredIn('Pacific/Auckland');
 
     const response = await served.get('/review-picks/budget');
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({
       configured: false,
-      budget: { spentUsd: 0, capUsd: 0, reached: false },
+      budget: {
+        month: '2026-12',
+        spentUsd: 0,
+        capUsd: 0,
+        reached: false,
+        resetsAt: '2026-12-31T11:00:00.000Z',
+      },
       stoppedBecause: 'not_configured',
     });
   });
@@ -298,7 +290,7 @@ describe('GET /review-picks/budget', () => {
 
 describe('POST /review-picks/:pullId/re-evaluate', () => {
   it('queues a rerun at the pull request’s head and answers 202', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
 
     const response = await served.reevaluate();
 
@@ -315,7 +307,7 @@ describe('POST /review-picks/:pullId/re-evaluate', () => {
   });
 
   it('refuses with 409 and when the budget resets once it is reached, enqueuing nothing', async () => {
-    const served = Setups.served();
+    const served = ReviewPicksSetups.served();
     served.budget.reached = true;
 
     const response = await served.reevaluate();
@@ -329,7 +321,10 @@ describe('POST /review-picks/:pullId/re-evaluate', () => {
   });
 
   it('refuses with 503 without settings, enqueuing nothing', async () => {
-    const served = Setups.served({ configured: false, perPerson: 5 });
+    const served = ReviewPicksSetups.served({
+      configured: false,
+      perPerson: 5,
+    });
 
     const response = await served.reevaluate();
 
@@ -341,7 +336,7 @@ describe('POST /review-picks/:pullId/re-evaluate', () => {
   });
 
   it('refuses with 429 and retry-after once the person has asked too often, enqueuing nothing more', async () => {
-    const served = Setups.served({ configured: true, perPerson: 2 });
+    const served = ReviewPicksSetups.served({ configured: true, perPerson: 2 });
     await served.reevaluate();
     await served.reevaluate();
     vi.advanceTimersByTime(100_000);

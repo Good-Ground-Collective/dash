@@ -1,3 +1,4 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import pg from 'pg';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -14,7 +15,8 @@ import { agentSummarySpendTable } from '#src/summaries/repositories/summary-spen
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
- * never reset each other's rows. It holds Ada and Grace, with no settings or spend, after each reset.
+ * never reset each other's rows. It holds the founding
+ * workspace, Ada and Grace, with no settings or spend, after each reset.
  */
 export class SummariesDatabase {
   readonly database: PostgresDatabase;
@@ -39,6 +41,7 @@ export class SummariesDatabase {
     await system.delete(userSummarySettingTable);
     await system.delete(agentSummarySpendTable);
     await system.delete(userTable);
+    await SeededFoundingWorkspace.in(this.database);
     await system.insert(userTable).values([
       {
         id: adaId,

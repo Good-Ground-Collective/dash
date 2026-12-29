@@ -13,7 +13,6 @@ export interface BriefingSettings {
   apiKey: string;
   model: string;
   prices: BriefingPrices;
-  monthlyBudgetUsd: number;
   maxOutputTokens: number;
 }
 
@@ -43,7 +42,9 @@ export const briefingVariableSchemas = {
     ),
   BRIEFING_MONTHLY_BUDGET_USD: usdSchema
     .default(100)
-    .describe("The briefing's monthly spend budget in USD."),
+    .describe(
+      "Each workspace's default monthly briefing budget in USD, unless the workspace sets its own.",
+    ),
   BRIEFING_MAX_OUTPUT_TOKENS: wholeNumberSchema
     .default(4000)
     .describe(
@@ -74,7 +75,6 @@ export class BriefingEnvironment {
         cachedInputUsdPerMTok: env.BRIEFING_CACHED_INPUT_USD_PER_MTOK,
         outputUsdPerMTok: env.BRIEFING_OUTPUT_USD_PER_MTOK,
       },
-      monthlyBudgetUsd: env.BRIEFING_MONTHLY_BUDGET_USD,
       maxOutputTokens: env.BRIEFING_MAX_OUTPUT_TOKENS,
     };
   }

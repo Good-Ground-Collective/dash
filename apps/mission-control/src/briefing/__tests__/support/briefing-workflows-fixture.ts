@@ -3,7 +3,14 @@ import pg from 'pg';
 import { expect, vi } from 'vitest';
 
 import { InMemoryBriefingRepository } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
+import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
+import {
+  InMemoryWorkspaceSettingsRepository,
+  testBudgetDefaults,
+} from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
+import type { WorkspaceSettingOverrides } from '#src/workspaces/contracts/workspace-settings.ts';
+import { StoredWorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 import { prices } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
 import { ScriptedWriter } from '#src/briefing/__tests__/support/workflows/scripted-writer.ts';
 import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
@@ -84,15 +91,32 @@ export class BriefingWorkflowsFixture {
     ],
     members: this.members,
   });
+  readonly settingsRepository = new InMemoryWorkspaceSettingsRepository({
+    ownerTimeZones: {
+      [foundingWorkspaceId]: 'America/New_York',
+      [otherWorkspaceId]: 'America/New_York',
+    },
+  });
+  /** Every workspace's briefing budget is 1 US dollar until it chooses otherwise. */
+  readonly workspaceSettings = new StoredWorkspaceSettings({
+    repository: this.settingsRepository,
+    budgetDefaults: {
+      ...testBudgetDefaults,
+      briefingMonthlyBudgetMicroUsd: 1_000_000,
+    },
+  });
   readonly workflows = new DbosBriefingWorkflows({
     briefings: this.briefings,
-    ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
+    workspaceSettings: this.workspaceSettings,
+    workspaceTimeZones: new SettingsWorkspaceTimeZoneReader({
+      settings: this.workspaceSettings,
+    }),
     people: this.people,
     snapshot: this.snapshot,
     workspaces: this.workspaces,
     liveEvents: this.liveEvents,
     generation: {
-      settings: { monthlyBudgetUsd: 1, prices },
+      settings: { prices },
       writer: this.writer,
     },
   });
@@ -135,6 +159,26 @@ export class BriefingWorkflowsFixture {
     this.snapshot.previousBriefingAts.length = 0;
     this.snapshot.workspaceIds.length = 0;
     this.briefings.briefings.length = 0;
+    this.settingsRepository.clear();
+  }
+
+  /** Has the workspace override these settings, and take the default for the rest. */
+  async choose(
+    workspaceId: string,
+    overrides: Partial<WorkspaceSettingOverrides>,
+  ): Promise<void> {
+    await this.workspaceSettings.put({
+      workspaceId,
+      overrides: {
+        briefingMonthlyBudgetMicroUsd: null,
+        summaryMonthlyBudgetMicroUsd: null,
+        mentionMonthlyBudgetMicroUsd: null,
+        reviewPickMonthlyBudgetMicroUsd: null,
+        briefingHours: null,
+        timeZone: null,
+        ...overrides,
+      },
+    });
   }
 
   join(userId: string, workspaceId: string = foundingWorkspaceId): void {
@@ -245,14 +289,13 @@ export class BriefingWorkflowsFixture {
     const writer = new ScriptedWriter();
     return new DbosBriefingWorkflows({
       briefings: new InMemoryBriefingRepository(),
-      ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
+      workspaceSettings: InMemoryWorkspaceSettingsRepository.settings(),
+      workspaceTimeZones: new FixedWorkspaceTimeZones({}),
       people: new PeopleAt(),
       snapshot: new RecordedSnapshot(),
       workspaces: new InMemoryWorkspaces(),
       liveEvents: new InProcessLiveEvents(),
-      generation: props.configured
-        ? { settings: { monthlyBudgetUsd: 1, prices }, writer }
-        : null,
+      generation: props.configured ? { settings: { prices }, writer } : null,
     });
   }
 

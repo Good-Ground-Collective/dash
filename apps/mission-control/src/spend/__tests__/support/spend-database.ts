@@ -1,3 +1,4 @@
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import pg from 'pg';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -11,7 +12,8 @@ import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-z
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
- * never reset each other's rows. It holds Ada and Grace, reset before each test.
+ * never reset each other's rows. It holds the founding
+ * workspace, Ada and Grace, reset before each test.
  */
 export class SpendDatabase {
   readonly database: PostgresDatabase;
@@ -30,6 +32,7 @@ export class SpendDatabase {
   async reset(): Promise<void> {
     const system = this.database.system;
     await system.delete(userTable);
+    await SeededFoundingWorkspace.in(this.database);
     await system.insert(userTable).values([
       {
         id: adaId,
