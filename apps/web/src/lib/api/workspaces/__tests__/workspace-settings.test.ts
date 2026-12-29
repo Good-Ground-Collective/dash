@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpWorkspaceSettings } from '#lib/api/workspaces/workspace-settings.ts';
 
@@ -20,12 +21,17 @@ const overrides = {
 };
 const view = { defaults: values, overrides, effective: values };
 
+const recordingFetchPropsSchema = z.object({
+  response: z.custom<() => Response>((value) => value instanceof Function),
+});
+
 class RecordingFetch {
   readonly calls: { url: string; init: RequestInit | undefined }[] = [];
   private readonly response: () => Response;
 
-  constructor(props: { response: () => Response }) {
-    this.response = props.response;
+  constructor(props: z.input<typeof recordingFetchPropsSchema>) {
+    const { response } = recordingFetchPropsSchema.parse(props);
+    this.response = response;
   }
 
   readonly fetch: typeof fetch = async (input, init) => {

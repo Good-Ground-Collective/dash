@@ -17,7 +17,10 @@ export type HttpWorkspaceSettingsProps = z.input<
   typeof httpWorkspaceSettingsPropsSchema
 >;
 
-/** The active workspace's budgets, briefing hours and time zone. Failures are `MissionControlError`s. */
+/**
+ * The active workspace's budgets, briefing hours and time zone. Failures are
+ * `MissionControlError`s.
+ */
 export interface WorkspaceSettingsClient {
   read(): Promise<WorkspaceSettingsView>;
   /** Replaces every override, where `null` goes back to the default. */
