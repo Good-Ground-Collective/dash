@@ -7,11 +7,12 @@ import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-work
 import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import {
   InMemoryWorkspaceSettingsRepository,
+  testBriefingModels,
   testBudgetDefaults,
 } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import type { WorkspaceSettingOverrides } from '#src/workspaces/contracts/workspace-settings.ts';
 import { StoredWorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
-import { prices } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
+import { pricedModels } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
 import { ScriptedWriter } from '#src/briefing/__tests__/support/workflows/scripted-writer.ts';
 import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
@@ -104,6 +105,7 @@ export class BriefingWorkflowsFixture {
       ...testBudgetDefaults,
       briefingMonthlyBudgetMicroUsd: 1_000_000,
     },
+    briefingModels: testBriefingModels,
   });
   readonly workflows = new DbosBriefingWorkflows({
     briefings: this.briefings,
@@ -116,7 +118,7 @@ export class BriefingWorkflowsFixture {
     workspaces: this.workspaces,
     liveEvents: this.liveEvents,
     generation: {
-      settings: { prices },
+      settings: { models: pricedModels },
       writer: this.writer,
     },
   });
@@ -174,6 +176,7 @@ export class BriefingWorkflowsFixture {
         summaryMonthlyBudgetMicroUsd: null,
         mentionMonthlyBudgetMicroUsd: null,
         reviewPickMonthlyBudgetMicroUsd: null,
+        briefingModel: null,
         briefingHours: null,
         timeZone: null,
         ...overrides,
@@ -295,7 +298,9 @@ export class BriefingWorkflowsFixture {
       snapshot: new RecordedSnapshot(),
       workspaces: new InMemoryWorkspaces(),
       liveEvents: new InProcessLiveEvents(),
-      generation: props.configured ? { settings: { prices }, writer } : null,
+      generation: props.configured
+        ? { settings: { models: pricedModels }, writer }
+        : null,
     });
   }
 

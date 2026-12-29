@@ -18,7 +18,7 @@ export type HttpWorkspaceSettingsProps = z.input<
 >;
 
 /**
- * The active workspace's budgets, briefing hours and time zone. Failures are
+ * The active workspace's budgets, briefing model, briefing hours and time zone. Failures are
  * `MissionControlError`s.
  */
 export interface WorkspaceSettingsClient {

@@ -186,7 +186,7 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows runs', () => {
     );
     expect(recorded?.run).toMatchObject({
       trigger: 'manual',
-      model: 'gpt-test',
+      model: 'gpt-default',
       sections: writtenSections,
       paragraphs: null,
     });

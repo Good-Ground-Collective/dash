@@ -7,6 +7,7 @@ import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-sn
 import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import type { BriefingWriteOutcome } from '#src/briefing/contracts/briefing-write-outcome.ts';
 import { BriefingWriteFailedError } from '#src/briefing/errors.ts';
+import type { BriefingModel } from '#src/platform/definitions/config/briefing-environment.ts';
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
 
 /** One try at writing the briefing, settled the way a durable step needs: an outcome to keep, or an error worth trying again. */
@@ -15,11 +16,12 @@ export class BriefingWriteAttempt {
   static async of(props: {
     writer: BriefingWriter;
     snapshot: BriefingSnapshotDigest;
+    model: BriefingModel;
   }): Promise<BriefingWriteOutcome> {
     try {
       return {
         status: 'written',
-        written: await props.writer.write(props.snapshot),
+        written: await props.writer.write(props.snapshot, props.model),
       };
     } catch (error) {
       if (
@@ -36,15 +38,20 @@ export class BriefingWriteAttempt {
   static worstCaseCostMicroUsd(props: {
     writer: BriefingWriter;
     snapshot: BriefingSnapshotDigest;
+    model: BriefingModel;
     attempts: number;
   }): number {
-    return props.writer.worstCaseCostMicroUsd(props.snapshot) * props.attempts;
+    return (
+      props.writer.worstCaseCostMicroUsd(props.snapshot, props.model) *
+      props.attempts
+    );
   }
 
   /** Runs every attempt inside one durable step, so the step's checkpoint holds the outcome with the spend of all attempts and a replay records the same cost. The step's own retries are off. */
   static async runAsStep(props: {
     writer: BriefingWriter;
     snapshot: BriefingSnapshotDigest;
+    model: BriefingModel;
     step: {
       name: string;
       maxAttempts: number;
@@ -63,6 +70,7 @@ export class BriefingWriteAttempt {
   static async untilSettled(props: {
     writer: BriefingWriter;
     snapshot: BriefingSnapshotDigest;
+    model: BriefingModel;
     maxAttempts: number;
     intervalSeconds: number;
     backoffRate: number;

@@ -24,40 +24,49 @@ import {
   type OpenAiBriefingWriterProps,
   openAiBriefingWriterPropsSchema,
 } from '#src/briefing/services/briefing-writer/briefing-writer-props.ts';
-import type {
-  OpenAiPrices,
-  OpenAiTokens,
-} from '#src/spend/contracts/openai-spend.ts';
+import type { BriefingModel } from '#src/platform/definitions/config/briefing-environment.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 
 const bytesPerToken = 3;
 
 export interface BriefingWriter {
-  /** Writes the briefing for a snapshot. Throws `BriefingWriteFailedError`, carrying what the run cost, when no usable briefing came back. */
-  write(snapshot: BriefingSnapshotDigest): Promise<BriefingWritten>;
-  /** The most a run on this snapshot could cost, for checking the budget before calling the model. */
-  worstCaseCostMicroUsd(snapshot: BriefingSnapshotDigest): number;
+  /**
+   * Writes the briefing for a snapshot with `model`, charged at its prices. Throws
+   * `BriefingWriteFailedError`, carrying what the run cost, when no usable briefing came back.
+   */
+  write(
+    snapshot: BriefingSnapshotDigest,
+    model: BriefingModel,
+  ): Promise<BriefingWritten>;
+  /**
+   * The most a run of `model` on this snapshot could cost, for checking the budget before calling
+   * it.
+   */
+  worstCaseCostMicroUsd(
+    snapshot: BriefingSnapshotDigest,
+    model: BriefingModel,
+  ): number;
 }
 
 /** Writes the briefing with OpenAI's Responses API. Retrying belongs to the caller, so the client is built without retries. */
 export class OpenAiBriefingWriter implements BriefingWriter {
   private readonly client: OpenAI;
-  private readonly model: string;
-  private readonly prices: OpenAiPrices;
   private readonly maxOutputTokens: number;
 
   constructor(props: OpenAiBriefingWriterProps) {
     const { client, settings } = openAiBriefingWriterPropsSchema.parse(props);
     this.client = client;
-    this.model = settings.model;
-    this.prices = settings.prices;
     this.maxOutputTokens = settings.maxOutputTokens;
   }
 
-  async write(snapshot: BriefingSnapshotDigest): Promise<BriefingWritten> {
-    const response = await this.send(snapshot);
+  async write(
+    snapshot: BriefingSnapshotDigest,
+    model: BriefingModel,
+  ): Promise<BriefingWritten> {
+    const response = await this.send(snapshot, model);
     const tokens = OpenAiBriefingWriter.tokensOf(response);
-    const costMicroUsd = OpenAiCost.price({ tokens, prices: this.prices });
+    const costMicroUsd = OpenAiCost.price({ tokens, prices: model.prices });
     const fail = (reason: BriefingWriteFailureReason, cause?: unknown) =>
       new BriefingWriteFailedError({
         reason,
@@ -97,12 +106,15 @@ export class OpenAiBriefingWriter implements BriefingWriter {
       model: response.model,
       tokens,
       costMicroUsd,
-      prices: this.prices,
+      prices: model.prices,
     };
   }
 
   /** Counts UTF-8 bytes at three per token, so multi-byte text such as CJK is not underpriced by counting characters. The output schema is sent with every request, so it counts too. */
-  worstCaseCostMicroUsd(snapshot: BriefingSnapshotDigest): number {
+  worstCaseCostMicroUsd(
+    snapshot: BriefingSnapshotDigest,
+    model: BriefingModel,
+  ): number {
     const inputBytes = [
       briefingInstructions,
       OpenAiBriefingWriter.promptFor(snapshot),
@@ -111,15 +123,18 @@ export class OpenAiBriefingWriter implements BriefingWriter {
     return OpenAiCost.ceiling({
       inputTokens: Math.ceil(inputBytes / bytesPerToken),
       maxOutputTokens: this.maxOutputTokens,
-      prices: this.prices,
+      prices: model.prices,
     });
   }
 
   /** A timed-out request may still finish and be billed, so it is charged at the worst case. */
-  private async send(snapshot: BriefingSnapshotDigest): Promise<Response> {
+  private async send(
+    snapshot: BriefingSnapshotDigest,
+    model: BriefingModel,
+  ): Promise<Response> {
     try {
       return await this.client.responses.create({
-        model: this.model,
+        model: model.model,
         instructions: briefingInstructions,
         input: OpenAiBriefingWriter.promptFor(snapshot),
         max_output_tokens: this.maxOutputTokens,
@@ -130,9 +145,11 @@ export class OpenAiBriefingWriter implements BriefingWriter {
       const timedOut = error instanceof OpenAI.APIConnectionTimeoutError;
       throw new BriefingWriteFailedError({
         reason: 'provider',
-        model: timedOut ? this.model : null,
+        model: timedOut ? model.model : null,
         tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
-        costMicroUsd: timedOut ? this.worstCaseCostMicroUsd(snapshot) : 0,
+        costMicroUsd: timedOut
+          ? this.worstCaseCostMicroUsd(snapshot, model)
+          : 0,
         cause: error,
       });
     }

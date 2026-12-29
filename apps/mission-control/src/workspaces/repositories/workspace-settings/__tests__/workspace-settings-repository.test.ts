@@ -31,6 +31,7 @@ const none: WorkspaceSettingOverrides = {
   summaryMonthlyBudgetMicroUsd: null,
   mentionMonthlyBudgetMicroUsd: null,
   reviewPickMonthlyBudgetMicroUsd: null,
+  briefingModel: null,
   briefingHours: null,
   timeZone: null,
 };
@@ -39,6 +40,7 @@ const chosen: WorkspaceSettingOverrides = {
   summaryMonthlyBudgetMicroUsd: 0,
   mentionMonthlyBudgetMicroUsd: 2,
   reviewPickMonthlyBudgetMicroUsd: 3,
+  briefingModel: 'gpt-other',
   briefingHours: [0, 9, 23],
   timeZone: 'Asia/Tokyo',
 };

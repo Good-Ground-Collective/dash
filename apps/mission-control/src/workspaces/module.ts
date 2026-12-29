@@ -124,7 +124,7 @@ export class WorkspacesModule implements HttpModule {
   /** Wires the module from what the composition root already holds. Workspaces are stored in `database`. */
   static on(props: {
     database: Database;
-    config: Pick<AppConfig, 'budgetDefaults'>;
+    config: Pick<AppConfig, 'budgetDefaults' | 'briefingModels'>;
     auth: {
       identity: Pick<
         Identity,
@@ -146,6 +146,10 @@ export class WorkspacesModule implements HttpModule {
           database: props.database,
         }),
         budgetDefaults: props.config.budgetDefaults,
+        briefingModels: [
+          props.config.briefingModels[0].model,
+          ...props.config.briefingModels.slice(1).map(({ model }) => model),
+        ],
       }),
       identity: props.auth.identity,
     });

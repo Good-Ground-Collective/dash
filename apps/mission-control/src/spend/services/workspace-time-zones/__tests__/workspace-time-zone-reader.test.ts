@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import {
   InMemoryWorkspaceSettingsRepository,
+  testBriefingModels,
   testBudgetDefaults,
 } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { StoredWorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
@@ -20,6 +21,7 @@ class Readers {
         },
       }),
       budgetDefaults: testBudgetDefaults,
+      briefingModels: testBriefingModels,
     });
     await settings.put({
       workspaceId: chosen,
@@ -28,6 +30,7 @@ class Readers {
         summaryMonthlyBudgetMicroUsd: null,
         mentionMonthlyBudgetMicroUsd: null,
         reviewPickMonthlyBudgetMicroUsd: null,
+        briefingModel: null,
         briefingHours: null,
         timeZone: 'America/New_York',
       },

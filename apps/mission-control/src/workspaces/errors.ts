@@ -184,3 +184,14 @@ export class InviteNotFoundError extends Error {
     super('This workspace has no invite with that id.');
   }
 }
+
+/** The deployment has no prices for the model, so a workspace can't pick it. */
+export class BriefingModelNotOfferedError extends Error {
+  override name = 'BriefingModelNotOfferedError';
+  readonly statusCode = 400;
+  readonly code = 'BRIEFING_MODEL_NOT_OFFERED';
+
+  constructor() {
+    super('That briefing model isn’t offered.');
+  }
+}

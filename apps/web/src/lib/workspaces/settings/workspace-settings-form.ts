@@ -6,12 +6,13 @@ import {
   type WorkspaceSettingOverrides,
 } from '#lib/api/workspaces/workspace-settings-contracts.ts';
 
-/** What the form holds. An empty text field or no chosen hour takes the default. */
+/** What the form holds. An empty text field, no model or no chosen hour takes the default. */
 export interface WorkspaceSettingsFields {
   briefingMonthlyBudgetUsd: string;
   summaryMonthlyBudgetUsd: string;
   mentionMonthlyBudgetUsd: string;
   reviewPickMonthlyBudgetUsd: string;
+  briefingModel: string;
   briefingHours: number[];
   timeZone: string;
 }
@@ -27,6 +28,7 @@ const fieldsSchema = z.object({
   summaryMonthlyBudgetUsd: budgetFieldSchema,
   mentionMonthlyBudgetUsd: budgetFieldSchema,
   reviewPickMonthlyBudgetUsd: budgetFieldSchema,
+  briefingModel: z.string().transform((model) => model || null),
   briefingHours: z
     .array(z.int())
     .transform((hours) => (hours.length === 0 ? null : hours))
@@ -54,9 +56,23 @@ export class WorkspaceSettingsForm {
       reviewPickMonthlyBudgetUsd: String(
         overrides.reviewPickMonthlyBudgetUsd ?? '',
       ),
+      briefingModel: overrides.briefingModel ?? '',
       briefingHours: overrides.briefingHours ?? [],
       timeZone: overrides.timeZone ?? '',
     };
+  }
+
+  /**
+   * The models listed under the picker's placeholder. The placeholder already stands for the
+   * default, so the default is listed only while the workspace has chosen it by name.
+   */
+  static briefingModels(props: {
+    allowed: string[];
+    standard: string;
+    chosen: string;
+  }): string[] {
+    const { allowed, standard, chosen } = props;
+    return allowed.filter((model) => model !== standard || model === chosen);
   }
 
   /** What saving `fields` would send, or why it can't be sent. */
@@ -90,6 +106,7 @@ export class WorkspaceSettingsForm {
       summaryMonthlyBudgetUsd: next('summaryMonthlyBudgetUsd'),
       mentionMonthlyBudgetUsd: next('mentionMonthlyBudgetUsd'),
       reviewPickMonthlyBudgetUsd: next('reviewPickMonthlyBudgetUsd'),
+      briefingModel: next('briefingModel'),
       briefingHours: next('briefingHours'),
       timeZone: next('timeZone'),
     };

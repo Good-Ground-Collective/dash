@@ -24,7 +24,7 @@ describe('Writing a briefing whose segments lack spaces', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(BriefingSentences.count(written.opening.segments)).toBe(3);
     expect(BriefingDrafts.joined(written.opening)).toBe(
@@ -50,7 +50,7 @@ describe('Writing a briefing whose segments lack spaces', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(BriefingDrafts.joined(written.opening)).toBe(
       'Review the card today. Merged the goal.',
@@ -71,7 +71,7 @@ describe('Writing a briefing of any length', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(BriefingSentences.count(written.opening.segments)).toBe(3);
     expect(BriefingSentences.count(written.closing.segments)).toBe(3);
@@ -85,7 +85,7 @@ describe('Writing a briefing of any length', () => {
     const harness = new Harness();
     harness.fake.replyWithDraft({ draft: { ...draft, actions: [] } });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(written.actions).toEqual([]);
   });
@@ -108,7 +108,7 @@ describe('Writing a briefing that needs cleanup', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(written.closing.segments).toEqual([
       { text: 'Check back soon.', url: null },
@@ -128,7 +128,7 @@ describe('Writing a briefing that needs cleanup', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(written.actions).toHaveLength(1);
   });
@@ -139,7 +139,7 @@ describe('Writing a briefing that needs cleanup', () => {
       draft: { ...draft, closing: BriefingDrafts.sentences('rv1', '  ') },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(written.closing.segments).toEqual([]);
   });
@@ -186,7 +186,7 @@ describe('Writing a briefing with or without a closing', () => {
       draft: { ...draft, closing: { segments: [] } },
     });
 
-    const written = await harness.writer.write(thinPaceSnapshot());
+    const written = await harness.write(thinPaceSnapshot());
 
     expect(harness.fake.requests[0]?.input).not.toContain(clearPaceMarker);
     expect(written.closing.segments).toEqual([]);
@@ -197,7 +197,7 @@ describe('Writing a briefing with or without a closing', () => {
     const harness = new Harness();
     harness.fake.replyWithDraft({ draft });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(harness.fake.requests[0]?.input).toContain(clearPaceMarker);
     expect(written.closing.segments).toEqual([

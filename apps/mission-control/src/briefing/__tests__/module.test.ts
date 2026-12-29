@@ -12,6 +12,8 @@ import {
   briefingDraft,
   BriefingWriterHarness,
 } from '#src/briefing/__tests__/support/briefing-writer-harness.ts';
+import { pricedModels } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
+import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
 import { TwoStockedWorkspaces } from '#src/briefing/__tests__/support/stocked/two-stocked-workspaces.ts';
 import {
   fixedNow,
@@ -143,7 +145,7 @@ describe('A briefing for a person in two workspaces', () => {
   const inputFor = async (world: BriefingWorld, workspaceId: string) => {
     const harness = new BriefingWriterHarness();
     harness.fake.replyWithDraft({ draft: briefingDraft });
-    await harness.writer.write(
+    await harness.write(
       await world.snapshot().of({
         userId: briefedPersonId,
         workspaceId,
@@ -175,5 +177,34 @@ describe('A briefing for a person in two workspaces', () => {
       });
     }
     expect(other.connections).toHaveLength(2);
+  });
+});
+
+describe('the briefing writer with two models', () => {
+  it('asks each model by name and charges its own prices for the same tokens', async () => {
+    const harness = new BriefingWriterHarness();
+    const usage = {
+      inputTokens: 2000,
+      cachedTokens: 0,
+      outputTokens: 600,
+      reasoningTokens: 0,
+    };
+    harness.fake.replyWithDraft({ draft: briefingDraft, usage });
+    harness.fake.replyWithDraft({ draft: briefingDraft, usage });
+    const [cheap, dear] = pricedModels;
+    const snapshot = SampleSnapshot.build();
+
+    const first = await harness.writer.write(snapshot, cheap);
+    const second = await harness.writer.write(snapshot, dear);
+
+    expect(harness.fake.requests).toMatchObject([
+      { model: cheap.model },
+      { model: dear.model },
+    ]);
+    expect([first.costMicroUsd, second.costMicroUsd]).toEqual([500, 5000]);
+    expect(second.prices).toEqual(dear.prices);
+    expect(
+      harness.writer.worstCaseCostMicroUsd(snapshot, dear),
+    ).toBeGreaterThan(harness.writer.worstCaseCostMicroUsd(snapshot, cheap));
   });
 });

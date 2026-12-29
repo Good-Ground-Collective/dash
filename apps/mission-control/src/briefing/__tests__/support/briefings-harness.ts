@@ -3,6 +3,7 @@ import { InMemoryBriefingRepository } from '#src/briefing/__tests__/support/in-m
 import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import {
   InMemoryWorkspaceSettingsRepository,
+  testBriefingModels,
   testBudgetDefaults,
 } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import type { WorkspaceSettingOverrides } from '#src/workspaces/contracts/workspace-settings.ts';
@@ -70,6 +71,7 @@ export class BriefingsHarness {
         briefingMonthlyBudgetMicroUsd:
           (props.monthlyBudgetUsd ?? 1) * 1_000_000,
       },
+      briefingModels: testBriefingModels,
     });
     this.module = new BriefingModule({
       briefings: this.briefings,
@@ -128,6 +130,7 @@ export class BriefingsHarness {
         summaryMonthlyBudgetMicroUsd: null,
         mentionMonthlyBudgetMicroUsd: null,
         reviewPickMonthlyBudgetMicroUsd: null,
+        briefingModel: null,
         briefingHours: null,
         timeZone: null,
         ...overrides,

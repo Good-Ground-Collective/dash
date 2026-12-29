@@ -103,6 +103,7 @@ export class WorkspaceSettingsRoutes {
       defaults: this.inUsd(view.defaults),
       overrides: this.inUsd(view.overrides),
       effective: this.inUsd(view.effective),
+      allowedBriefingModels: view.allowedBriefingModels,
     };
   }
 
@@ -122,6 +123,7 @@ export class WorkspaceSettingsRoutes {
       reviewPickMonthlyBudgetUsd: this.usd(
         settings.reviewPickMonthlyBudgetMicroUsd,
       ),
+      briefingModel: settings.briefingModel,
       briefingHours: settings.briefingHours,
       timeZone: settings.timeZone,
     };
@@ -139,6 +141,7 @@ export class WorkspaceSettingsRoutes {
       reviewPickMonthlyBudgetMicroUsd: this.microUsd(
         body.reviewPickMonthlyBudgetUsd,
       ),
+      briefingModel: body.briefingModel,
       briefingHours: body.briefingHours,
       timeZone: body.timeZone,
     };

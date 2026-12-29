@@ -25,7 +25,7 @@ import {
   inviteEnrolmentSchema,
 } from '#src/workspaces/contracts/workspace-invite.ts';
 import type { WorkspaceRole } from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
-import { testBudgetDefaults } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
+import { testWorkspacesConfig } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { workspaceInviteTable } from '#src/workspaces/repositories/workspace-invites/workspace-invites-table.ts';
 import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
@@ -102,7 +102,7 @@ export class InviteDeployment {
       deviceRegistry: this.devices,
     });
     this.module = WorkspacesModule.on({
-      config: { budgetDefaults: testBudgetDefaults },
+      config: testWorkspacesConfig,
       database: this.database,
       auth: { identity: this.identity },
     });

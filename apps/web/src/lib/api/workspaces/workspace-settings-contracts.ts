@@ -40,6 +40,7 @@ export const workspaceSettingOverridesSchema = z.object({
   summaryMonthlyBudgetUsd: budgetUsdSchema.nullable(),
   mentionMonthlyBudgetUsd: budgetUsdSchema.nullable(),
   reviewPickMonthlyBudgetUsd: budgetUsdSchema.nullable(),
+  briefingModel: z.string().min(1).nullable(),
   briefingHours: briefingHoursSchema.nullable(),
   timeZone: timeZoneSchema.nullable(),
 });
@@ -49,6 +50,7 @@ const workspaceSettingValuesSchema = z.object({
   summaryMonthlyBudgetUsd: z.number(),
   mentionMonthlyBudgetUsd: z.number(),
   reviewPickMonthlyBudgetUsd: z.number(),
+  briefingModel: z.string(),
   briefingHours: z.array(z.int()),
   timeZone: z.string(),
 });
@@ -61,10 +63,14 @@ export const workspaceSettingsViewSchema = z.object({
     summaryMonthlyBudgetUsd: z.number().nullable(),
     mentionMonthlyBudgetUsd: z.number().nullable(),
     reviewPickMonthlyBudgetUsd: z.number().nullable(),
+    briefingModel: z.string().nullable(),
     briefingHours: z.array(z.int()).nullable(),
     timeZone: z.string().nullable(),
   }),
   effective: workspaceSettingValuesSchema,
+  allowedBriefingModels: z
+    .array(z.string())
+    .describe('The models `briefingModel` may name, the default first.'),
 });
 
 export type WorkspaceSettingOverrides = z.output<

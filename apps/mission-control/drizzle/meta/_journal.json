@@ -1051,6 +1051,13 @@
       "when": 1798504057312,
       "tag": "0154_briefing_workspace_started_at",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1798507201887,
+      "tag": "0155_workspace_briefing_model",
+      "breakpoints": true
     }
   ]
 }

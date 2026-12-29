@@ -37,7 +37,10 @@ export class BriefingRunRecords {
     };
   }
 
-  /** A failed run keeps the spend the writer reported and is charged at the configured prices. */
+  /**
+   * A failed run keeps the spend the writer reported and is charged at the prices of the model
+   * that ran.
+   */
   static written(
     props: RunWhoseProps & {
       snapshot: BriefingSnapshotDigest;

@@ -81,6 +81,7 @@ export class ManagementCases {
             summaryMonthlyBudgetUsd: null,
             mentionMonthlyBudgetUsd: null,
             reviewPickMonthlyBudgetUsd: null,
+            briefingModel: null,
             briefingHours: null,
             timeZone: null,
           },

@@ -33,6 +33,15 @@
   let problem = $state<string | null>(null);
   let saved = $state(false);
   let busy = $state(false);
+  const models = $derived(
+    view === null || fields === null
+      ? []
+      : WorkspaceSettingsForm.briefingModels({
+          allowed: view.allowedBriefingModels,
+          standard: view.defaults.briefingModel,
+          chosen: fields.briefingModel,
+        }),
+  );
 
   const refresh = async (): Promise<void> => {
     const latest = await client.read();
@@ -114,6 +123,23 @@
       </div>
     {/each}
 
+    <div class="auth-field">
+      <label for="briefingModel">Briefing model</label>
+      <select
+        id="briefingModel"
+        data-part="workspace-briefing-model"
+        data-default={fields.briefingModel === '' ? '' : undefined}
+        disabled={!canEdit || busy}
+        value={fields.briefingModel}
+        onchange={(event) => edit({ briefingModel: event.currentTarget.value })}
+      >
+        <option value="">{view.defaults.briefingModel}</option>
+        {#each models as model (model)}
+          <option value={model}>{model}</option>
+        {/each}
+      </select>
+    </div>
+
     <BriefingHoursPicker
       hours={fields.briefingHours}
       defaults={view.defaults.briefingHours}
@@ -170,6 +196,19 @@
     color: var(--ink-muted);
   }
 
+  select {
+    width: 100%;
+    min-height: var(--touch-target);
+    padding: 0 var(--space-2);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  select[data-default],
+  select:disabled,
   input:disabled {
     color: var(--ink-muted);
   }

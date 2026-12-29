@@ -37,6 +37,7 @@ import type { BriefingWriter } from '#src/briefing/services/briefing-writer/brie
 import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import { PricedBriefingRunBudget } from '#src/briefing/services/briefing-run-budget/briefing-run-budget.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
@@ -53,7 +54,7 @@ const writeStepOptions = {
 };
 
 const briefingGenerationPropsSchema = z.object({
-  settings: z.custom<Pick<BriefingSettings, 'prices'>>(),
+  settings: z.custom<Pick<BriefingSettings, 'models'>>(),
   writer: z.custom<BriefingWriter>(),
 });
 
@@ -247,23 +248,20 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     }
     const startedAt = new Date(await DBOS.now());
 
-    const asOf = { workspaceId: run.workspaceId, now: startedAt };
-    const { spentMicroUsd, capMicroUsd } = await DBOS.runStep(
-      () => this.budget.standing(asOf),
-      { name: 'briefingBudget' },
-    );
+    const runBudget = await new PricedBriefingRunBudget({
+      budget: this.budget,
+      models: generation.settings.models,
+    }).asStep({ workspaceId: run.workspaceId, now: startedAt });
     this.announcement.progress(run, { runId, stage: 'snapshot' });
     const snapshot = await this.takeSnapshot({ ...run, now: startedAt });
 
-    if (
-      spentMicroUsd +
-        BriefingWriteAttempt.worstCaseCostMicroUsd({
-          writer: generation.writer,
-          snapshot,
-          attempts: writeStepOptions.maxAttempts,
-        }) >
-      capMicroUsd
-    ) {
+    const affordable = PricedBriefingRunBudget.affords({
+      ...runBudget,
+      writer: generation.writer,
+      snapshot,
+      attempts: writeStepOptions.maxAttempts,
+    });
+    if (!affordable) {
       await this.save({
         runId,
         run: BriefingRunRecords.skippedOverBudget({ ...run, startedAt }),
@@ -275,6 +273,7 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     const outcome = await BriefingWriteAttempt.runAsStep({
       writer: generation.writer,
       snapshot,
+      model: runBudget.model,
       step: writeStepOptions,
     });
     this.announcement.progress(run, { runId, stage: 'saving' });
@@ -285,7 +284,7 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
         startedAt,
         snapshot,
         outcome,
-        prices: generation.settings.prices,
+        prices: runBudget.model.prices,
       }),
     });
   }

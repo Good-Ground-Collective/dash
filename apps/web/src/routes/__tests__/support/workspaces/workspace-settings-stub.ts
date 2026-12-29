@@ -14,15 +14,19 @@ const defaults: WorkspaceSettingsView['defaults'] = {
   summaryMonthlyBudgetUsd: 5,
   mentionMonthlyBudgetUsd: 5,
   reviewPickMonthlyBudgetUsd: 2,
+  briefingModel: 'gpt-6-luna',
   briefingHours: [7, 9, 12, 17],
   timeZone: 'America/New_York',
 };
+
+const allowedBriefingModels = ['gpt-6-luna', 'gpt-6-sol'];
 
 const unset: WorkspaceSettingOverrides = {
   briefingMonthlyBudgetUsd: null,
   summaryMonthlyBudgetUsd: null,
   mentionMonthlyBudgetUsd: null,
   reviewPickMonthlyBudgetUsd: null,
+  briefingModel: null,
   briefingHours: null,
   timeZone: null,
 };
@@ -92,6 +96,10 @@ export class WorkspaceSettingsStub {
 
     const sent: unknown = JSON.parse(asked.body);
     const parsed = workspaceSettingOverridesSchema.safeParse(sent);
+    const model = parsed.data?.briefingModel ?? null;
+    if (model !== null && !allowedBriefingModels.includes(model)) {
+      return { status: 400, body: { code: 'BRIEFING_MODEL_NOT_OFFERED' } };
+    }
     if (!parsed.success) {
       return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
     }
@@ -118,6 +126,7 @@ export class WorkspaceSettingsStub {
       defaults,
       overrides: this.overrides,
       effective: { ...defaults, ...set },
+      allowedBriefingModels,
     };
   }
 

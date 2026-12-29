@@ -9,12 +9,41 @@ export interface BriefingPrices {
   outputUsdPerMTok: number;
 }
 
-export interface BriefingSettings {
-  apiKey: string;
+/** A model the briefing can be written with, and what it charges. */
+export interface BriefingModel {
   model: string;
   prices: BriefingPrices;
+}
+
+/** Every model a workspace may pick, the default first. */
+export type BriefingModels = [BriefingModel, ...BriefingModel[]];
+
+export interface BriefingSettings extends BriefingModel {
+  apiKey: string;
+  models: BriefingModels;
   maxOutputTokens: number;
 }
+
+const extraBriefingModelSchema = z
+  .strictObject({
+    model: z.string().min(1),
+    inputUsdPerMTok: z.number().nonnegative(),
+    cachedInputUsdPerMTok: z.number().nonnegative(),
+    outputUsdPerMTok: z.number().nonnegative(),
+  })
+  .transform(({ model, ...prices }): BriefingModel => ({ model, prices }));
+
+const extraBriefingModelsSchema = z
+  .string()
+  .transform((text, context) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      context.addIssue({ code: 'custom', message: 'Expected a JSON array' });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.array(extraBriefingModelSchema));
 
 /** The variables of the environment schema that set up the AI briefing, besides the `OPENAI_API_KEY` that turns it on. */
 export const briefingVariableSchemas = {
@@ -40,6 +69,14 @@ export const briefingVariableSchemas = {
     .describe(
       'USD per million output tokens, Standard tier, short context, from the pricing page checked 2026-11-27.',
     ),
+  BRIEFING_EXTRA_MODELS: z
+    .preprocess(
+      (value) => (value === '' ? undefined : value),
+      extraBriefingModelsSchema.optional(),
+    )
+    .describe(
+      'More models a workspace may pick for its briefing, as a JSON array of {"model","inputUsdPerMTok","cachedInputUsdPerMTok","outputUsdPerMTok"}. BRIEFING_MODEL is always offered and is not repeated here.',
+    ),
   BRIEFING_MONTHLY_BUDGET_USD: usdSchema
     .default(100)
     .describe(
@@ -58,6 +95,42 @@ export type BriefingVariables = z.output<
 
 /** Reads the briefing settings from the parsed environment. */
 export class BriefingEnvironment {
+  /** Refuses a model named twice, since its runs could not be told which prices to charge. */
+  static report(props: {
+    env: BriefingVariables;
+    context: z.RefinementCtx;
+  }): void {
+    const { env, context } = props;
+    const named = new Set([env.BRIEFING_MODEL]);
+    for (const [index, { model }] of (
+      env.BRIEFING_EXTRA_MODELS ?? []
+    ).entries()) {
+      if (named.has(model)) {
+        context.addIssue({
+          code: 'custom',
+          message: `Expected a model not already offered, got ${model} again`,
+          path: ['BRIEFING_EXTRA_MODELS', index, 'model'],
+        });
+      }
+      named.add(model);
+    }
+  }
+
+  /** The models a workspace may pick, which holds whether or not the briefing is on. */
+  static models(env: BriefingVariables): BriefingModels {
+    return [
+      {
+        model: env.BRIEFING_MODEL,
+        prices: {
+          inputUsdPerMTok: env.BRIEFING_INPUT_USD_PER_MTOK,
+          cachedInputUsdPerMTok: env.BRIEFING_CACHED_INPUT_USD_PER_MTOK,
+          outputUsdPerMTok: env.BRIEFING_OUTPUT_USD_PER_MTOK,
+        },
+      },
+      ...(env.BRIEFING_EXTRA_MODELS ?? []),
+    ];
+  }
+
   /** The settings, or null while `apiKey` is unset and the briefing is off. */
   static settings(props: {
     env: BriefingVariables;
@@ -67,14 +140,11 @@ export class BriefingEnvironment {
     if (apiKey === undefined) {
       return null;
     }
+    const models = BriefingEnvironment.models(env);
     return {
       apiKey,
-      model: env.BRIEFING_MODEL,
-      prices: {
-        inputUsdPerMTok: env.BRIEFING_INPUT_USD_PER_MTOK,
-        cachedInputUsdPerMTok: env.BRIEFING_CACHED_INPUT_USD_PER_MTOK,
-        outputUsdPerMTok: env.BRIEFING_OUTPUT_USD_PER_MTOK,
-      },
+      ...models[0],
+      models,
       maxOutputTokens: env.BRIEFING_MAX_OUTPUT_TOKENS,
     };
   }

@@ -58,7 +58,15 @@ test('an owner saves values and clears them back to the defaults', async ({
     'false',
   );
 
+  const model = page.getByLabel('Briefing model');
+  await expect(model).toHaveValue('');
+  await expect(model.getByRole('option')).toHaveText([
+    'gpt-6-luna',
+    'gpt-6-sol',
+  ]);
+
   await page.getByLabel(mention).fill('7.5');
+  await model.selectOption('gpt-6-sol');
   await page.getByLabel('Time zone').fill('Europe/London');
   await BudgetsPage.hour(page, '08:00').click();
   await BudgetsPage.save(page);
@@ -66,6 +74,7 @@ test('an owner saves values and clears them back to the defaults', async ({
   await page.waitForLoadState('networkidle');
 
   await expect(page.getByLabel(mention)).toHaveValue('7.5');
+  await expect(model).toHaveValue('gpt-6-sol');
   await expect(page.getByLabel('Time zone')).toHaveValue('Europe/London');
   await expect(BudgetsPage.hour(page, '08:00')).toHaveAttribute(
     'aria-pressed',
@@ -73,6 +82,7 @@ test('an owner saves values and clears them back to the defaults', async ({
   );
 
   await page.getByLabel(mention).fill('');
+  await model.selectOption('');
   await page.getByLabel('Time zone').fill('');
   await BudgetsPage.hour(page, '08:00').click();
   await BudgetsPage.save(page);
@@ -80,6 +90,7 @@ test('an owner saves values and clears them back to the defaults', async ({
   await page.waitForLoadState('networkidle');
 
   await expect(page.getByLabel(mention)).toHaveValue('');
+  await expect(model).toHaveValue('');
   await expect(page.getByLabel('Time zone')).toHaveValue('');
   await expect(BudgetsPage.hour(page, '07:00, default')).toBeVisible();
 });
@@ -135,7 +146,7 @@ test('a member sees the values and can change none of them', async ({
     'true',
   );
   const form = page.locator('[data-part="workspace-budgets"]');
-  for (const control of await form.locator('input, button').all()) {
+  for (const control of await form.locator('input, select, button').all()) {
     await expect(control).toBeDisabled();
   }
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
@@ -146,6 +157,7 @@ test('on a phone every control is tall enough to tap', async ({ page }) => {
   await pages.open(budgets);
 
   await TapTargets.expectTallEnough(page.getByLabel(mention));
+  await TapTargets.expectTallEnough(page.getByLabel('Briefing model'));
   await TapTargets.expectTallEnough(BudgetsPage.hour(page, '00:00'));
   await TapTargets.expectTallEnough(page.getByRole('button', { name: 'Save' }));
 });

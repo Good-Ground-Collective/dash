@@ -15,6 +15,7 @@ import {
   BriefingWorkflowsFixture,
   settle,
 } from '#src/briefing/__tests__/support/briefing-workflows-fixture.ts';
+import { pricedModels } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
 import { BriefingWriteFailedError } from '#src/briefing/errors.ts';
 import { BriefingWriteAttempt } from '#src/briefing/services/briefing-write-attempt/briefing-write-attempt.ts';
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
@@ -105,7 +106,7 @@ describe.skipIf(databaseUrl === null)('BriefingWriteAttempt retrying', () => {
     }, settle);
     expect(writer.calls).toBe(2);
     expect(briefings.briefings[0]?.run.status).toBe('succeeded');
-    expect(briefings.briefings[0]?.costMicroUsd).toBe(250 + 77);
+    expect(briefings.briefings[0]?.costMicroUsd).toBe(200 + 77);
   }, 30_000);
 
   it('fails with the spend of both calls when the draft has no opening twice', async () => {
@@ -198,6 +199,7 @@ describe('BriefingWriteAttempt untilSettled', () => {
     const outcome = await BriefingWriteAttempt.untilSettled({
       writer,
       snapshot: SampleSnapshot.build(),
+      model: pricedModels[0],
       ...retrying,
     });
 
@@ -218,6 +220,7 @@ describe('BriefingWriteAttempt untilSettled', () => {
       BriefingWriteAttempt.untilSettled({
         writer,
         snapshot: SampleSnapshot.build(),
+        model: pricedModels[0],
         ...retrying,
       }),
     ).rejects.toThrow('No attempt was expected');

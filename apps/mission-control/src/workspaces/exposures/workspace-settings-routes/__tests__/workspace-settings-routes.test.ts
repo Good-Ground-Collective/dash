@@ -7,7 +7,10 @@ import { FailingLiveEvents } from '#src/live/__tests__/support/failing-live-even
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ServedWorkspaces } from '#src/workspaces/__tests__/support/served-workspaces.ts';
-import { testBudgetDefaults } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
+import {
+  testBriefingModels,
+  testBudgetDefaults,
+} from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import type { WorkspaceSettingOverridesInUsd } from '#src/workspaces/contracts/workspace-settings.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
@@ -19,6 +22,7 @@ const defaults = {
   summaryMonthlyBudgetUsd: 5,
   mentionMonthlyBudgetUsd: 6,
   reviewPickMonthlyBudgetUsd: 10,
+  briefingModel: 'gpt-default',
   briefingHours: [7, 9, 12, 17],
   timeZone: 'America/New_York',
 };
@@ -28,6 +32,7 @@ const noOverrides = {
   summaryMonthlyBudgetUsd: null,
   mentionMonthlyBudgetUsd: null,
   reviewPickMonthlyBudgetUsd: null,
+  briefingModel: null,
   briefingHours: null,
   timeZone: null,
 };
@@ -35,6 +40,7 @@ const noOverrides = {
 const chosen = {
   ...noOverrides,
   summaryMonthlyBudgetUsd: 12.345678,
+  briefingModel: 'gpt-other',
   briefingHours: [8, 16],
   timeZone: 'Europe/London',
 };
@@ -116,7 +122,12 @@ class Caller {
 
 describe('GET /api/workspaces/settings', () => {
   it('gives an owner and a member the same view, budgets in USD', async () => {
-    const expected = { defaults, overrides: noOverrides, effective: defaults };
+    const expected = {
+      defaults,
+      overrides: noOverrides,
+      effective: defaults,
+      allowedBriefingModels: testBriefingModels,
+    };
 
     for (const caller of [Caller.owner(), await Caller.member()]) {
       const response = await caller.read();
@@ -153,9 +164,11 @@ describe('PUT /api/workspaces/settings', () => {
       effective: {
         ...defaults,
         summaryMonthlyBudgetUsd: 12.345678,
+        briefingModel: 'gpt-other',
         briefingHours: [8, 16],
         timeZone: 'Europe/London',
       },
+      allowedBriefingModels: testBriefingModels,
     });
     expect((await Caller.owner().read()).json()).toEqual(response.json());
   });
@@ -181,6 +194,7 @@ describe('PUT /api/workspaces/settings', () => {
       defaults,
       overrides: noOverrides,
       effective: defaults,
+      allowedBriefingModels: testBriefingModels,
     });
   });
 });
@@ -256,6 +270,7 @@ describe('PUT /api/workspaces/settings, given a value a workspace cannot hold', 
     ['an hour above 23', { briefingHours: [24] }],
     ['an empty hour list', { briefingHours: [] }],
     ['an unknown time zone', { timeZone: 'Mars/Olympus_Mons' }],
+    ['a briefing model not offered', { briefingModel: 'gpt-retired' }],
   ])('refuses %s with 400', async (_problem, change) => {
     const response = await Caller.owner().write({ ...chosen, ...change });
 

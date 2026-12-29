@@ -6,6 +6,7 @@ const none = {
   summaryMonthlyBudgetUsd: null,
   mentionMonthlyBudgetUsd: null,
   reviewPickMonthlyBudgetUsd: null,
+  briefingModel: null,
   briefingHours: null,
   timeZone: null,
 };
@@ -37,6 +38,7 @@ describe('WorkspaceSettingsForm', () => {
     const entry = WorkspaceSettingsForm.entry({
       ...empty,
       mentionMonthlyBudgetUsd: ' 7.5 ',
+      briefingModel: 'gpt-big',
       briefingHours: [17, 8],
       timeZone: ' Europe/London ',
     });
@@ -46,10 +48,29 @@ describe('WorkspaceSettingsForm', () => {
       overrides: {
         ...none,
         mentionMonthlyBudgetUsd: 7.5,
+        briefingModel: 'gpt-big',
         briefingHours: [8, 17],
         timeZone: 'Europe/London',
       },
     });
+  });
+});
+
+describe('WorkspaceSettingsForm briefing models', () => {
+  const allowed = ['gpt-default', 'gpt-big'];
+
+  it.each([
+    ['', ['gpt-big']],
+    ['gpt-big', ['gpt-big']],
+    ['gpt-default', ['gpt-default', 'gpt-big']],
+  ])('lists, with %j chosen, %j', (chosen, listed) => {
+    expect(
+      WorkspaceSettingsForm.briefingModels({
+        allowed,
+        standard: 'gpt-default',
+        chosen,
+      }),
+    ).toEqual(listed);
   });
 });
 
