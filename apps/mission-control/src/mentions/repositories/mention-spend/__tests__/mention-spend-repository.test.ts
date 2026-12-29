@@ -139,7 +139,6 @@ describe.skipIf(databaseUrl === null)(
       const since = new Date('2026-12-01T00:00:00.000Z');
 
       expect(await spend.spentSince({ workspaceId: awayId, since })).toBe(7);
-      expect(await spend.spentAcrossWorkspaces({ since })).toBe(12);
       expect(
         await spend.deleteSpentBefore({
           workspaceId: awayId,

@@ -41,31 +41,36 @@ afterEach(async () => {
 });
 
 describe('review picks routes without a session', () => {
-  it('answers 401 to both routes', async () => {
+  it('answers 401 to every route', async () => {
     const served = Setups.served();
 
     const read = await served.get(`/review-picks/${nodeId}`, null);
     const reevaluation = await served.reevaluate(nodeId, null);
+    const budget = await served.get('/review-picks/budget', null);
 
-    expect([read.statusCode, reevaluation.statusCode]).toEqual([401, 401]);
+    const answered = [read, reevaluation, budget];
+    expect(answered.map((each) => each.statusCode)).toEqual([401, 401, 401]);
     expect(served.reruns.asked).toEqual([]);
+    expect(served.budget.standingCalls).toBe(0);
   });
 });
 
 describe('review picks routes for a session in a workspace the person has left', () => {
-  it('answers 409 to both pull request routes, asking and queueing nothing', async () => {
+  it('answers 409 to every route, asking and queueing nothing', async () => {
     const served = Setups.served();
     served.removeAda();
 
     const read = await served.get(`/review-picks/${nodeId}`);
     const reevaluation = await served.reevaluate();
+    const budget = await served.get('/review-picks/budget');
 
-    for (const response of [read, reevaluation]) {
+    for (const response of [read, reevaluation, budget]) {
       expect(response.statusCode).toBe(409);
       expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
     }
     expect(served.pulls.asked).toEqual([]);
     expect(served.reruns.asked).toEqual([]);
+    expect(served.budget.standingCalls).toBe(0);
   });
 });
 
@@ -241,19 +246,10 @@ describe('GET /review-picks/:pullId picks against the head and the budget', () =
 });
 
 describe('GET /review-picks/budget', () => {
-  it('answers 401 without a session', async () => {
-    const served = Setups.served();
-
-    const response = await served.get('/review-picks/budget', null);
-
-    expect(response.statusCode).toBe(401);
-    expect(served.budget.standingCalls).toBe(0);
-  });
-
   it('reports the month’s spend against the cap without naming a pull request', async () => {
     const served = Setups.served();
 
-    const response = await served.get('/review-picks/budget');
+    const response = await served.get('/review-picks/budget', graceId);
 
     expect(response.statusCode).toBe(200);
     expect(reviewPicksBudgetReportSchema.parse(response.json())).toEqual({
@@ -268,6 +264,7 @@ describe('GET /review-picks/budget', () => {
       stoppedBecause: null,
     });
     expect(served.pulls.asked).toEqual([]);
+    expect(served.budget.askedFor).toEqual([graceWorkspaceId]);
   });
 
   it('reports the budget as reached with when it resets', async () => {

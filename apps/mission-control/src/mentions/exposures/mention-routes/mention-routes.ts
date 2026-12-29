@@ -113,14 +113,13 @@ export class MentionRoutes {
     app.get(
       '/mentions/classification',
       { schema: { response: { 200: mentionClassificationReportSchema } } },
-      async (request) => {
-        await this.member(request);
-        return this.report();
-      },
+      async (request) => this.report(await this.member(request)),
     );
   }
 
-  private async report(): Promise<MentionClassificationReport> {
+  private async report(props: {
+    workspaceId: string;
+  }): Promise<MentionClassificationReport> {
     const now = new Date();
     if (this.budget === null) {
       const month = BudgetMonth.of({
@@ -134,7 +133,10 @@ export class MentionRoutes {
       };
     }
 
-    const standing = await this.budget.standing({ now });
+    const standing = await this.budget.standing({
+      now,
+      workspaceId: props.workspaceId,
+    });
     return {
       configured: true,
       budget: {

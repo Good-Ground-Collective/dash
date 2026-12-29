@@ -28,6 +28,7 @@ import {
   SpendSummaryBudget,
   type SummaryBudget,
 } from '#src/summaries/services/summary-budget/summary-budget.ts';
+import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 import { DbosSummarySpendRetention } from '#src/summaries/services/summary-spend-retention/summary-spend-retention.ts';
 
 const summariesModulePropsSchema = z.object({
@@ -35,7 +36,7 @@ const summariesModulePropsSchema = z.object({
   spend: z.custom<Pick<SummarySpendRepository, 'deleteSpentBefore'>>(),
   budget: z.custom<SummaryBudget>().nullable(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
-  workspaces: z.custom<Pick<WorkspaceRepository, 'ids'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'ids' | 'membership'>>(),
   workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   workflows: z.custom<SessionSummaryRequests & WorkflowModule>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
@@ -67,6 +68,7 @@ export class SummariesModule implements HttpModule, WorkflowModule {
       budget: props.budget,
       ownerTimeZone: props.ownerTimeZone,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     this.plugin = async (app) => {
       routes.register(app);
@@ -91,8 +93,9 @@ export class SummariesModule implements HttpModule, WorkflowModule {
     database: Database;
     config: { summaries: SummarySettings | null };
     ownerTimeZone: OwnerTimeZoneReader;
-    workspaces: Pick<WorkspaceRepository, 'ids'>;
+    workspaces: Pick<WorkspaceRepository, 'ids' | 'membership'>;
     workspaceTimeZones: WorkspaceTimeZoneReader;
+    workspaceSettings: Pick<WorkspaceSettings, 'effective'>;
     identity: Pick<Identity, 'session'>;
     sessions: AgentSessionRepository;
     principals: Pick<ServicePrincipalRepository, 'find'>;
@@ -111,8 +114,8 @@ export class SummariesModule implements HttpModule, WorkflowModule {
         ? null
         : new SpendSummaryBudget({
             spend,
-            ownerTimeZone,
-            settings: summarySettings,
+            timeZones: props.workspaceTimeZones,
+            workspaceSettings: props.workspaceSettings,
             worstCaseMicroUsd: summarizer.worstCaseCostMicroUsd(),
           });
 

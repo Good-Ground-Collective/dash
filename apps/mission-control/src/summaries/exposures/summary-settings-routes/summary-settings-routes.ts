@@ -2,7 +2,6 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -15,6 +14,11 @@ import { SummarySignInRequiredError } from '#src/summaries/errors.ts';
 import type { SummarySettingsRepository } from '#src/summaries/repositories/summary-settings/summary-settings-repository.ts';
 import type { SummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -26,33 +30,34 @@ const summarySettingsRoutesPropsSchema = z.object({
     .describe('Null while summaries are not configured and have no budget.'),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
  * `GET /summaries/settings` and `PUT /summaries/settings`: whether the signed-in person has
- * session summaries on, and where the month's summary budget stands. When summaries are on
- * but not being written, the answer says why: this Dash has no OpenAI key, or the month's
- * budget is used up and summaries resume next month.
+ * session summaries on, and where the month's summary budget of their active workspace stands.
+ * When summaries are on but not being written, the answer says why: this Dash has no OpenAI
+ * key, or the workspace's budget for the month is used up and summaries resume next month.
  */
 export class SummarySettingsRoutes {
   private readonly settings: SummarySettingsRepository;
   private readonly budget: SummaryBudget | null;
   private readonly ownerTimeZone: OwnerTimeZoneReader;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof summarySettingsRoutesPropsSchema>) {
     const props = summarySettingsRoutesPropsSchema.parse(input);
     this.settings = props.settings;
     this.budget = props.budget;
     this.ownerTimeZone = props.ownerTimeZone;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
     app.get(
       '/summaries/settings',
       { schema: { response: { 200: summarySettingsSchema } } },
-      async (request) => this.read(await this.signedIn(request)),
+      async (request) => this.read(await this.member(request)),
     );
 
     app.put(
@@ -65,17 +70,20 @@ export class SummarySettingsRoutes {
         },
       },
       async (request) => {
-        const userId = await this.signedIn(request);
+        const member = await this.member(request);
         await this.settings.setEnabled({
-          userId,
+          userId: member.userId,
           enabled: request.body.enabled,
         });
-        return this.read(userId);
+        return this.read(member);
       },
     );
   }
 
-  private async read(userId: string): Promise<SummarySettingsReport> {
+  private async read(
+    member: Pick<ActiveMember, 'userId' | 'workspaceId'>,
+  ): Promise<SummarySettingsReport> {
+    const { userId, workspaceId } = member;
     const enabled = await this.settings.enabled({ userId });
     const now = new Date();
 
@@ -92,7 +100,7 @@ export class SummarySettingsRoutes {
       };
     }
 
-    const standing = await this.budget.standing({ now });
+    const standing = await this.budget.standing({ now, workspaceId });
     return {
       configured: true,
       enabled,
@@ -107,11 +115,11 @@ export class SummarySettingsRoutes {
     };
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async member(request: FastifyRequest): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new SummarySignInRequiredError();
     }
-    return userId;
+    return member;
   }
 }

@@ -219,6 +219,19 @@ describe('mention classification report', () => {
     });
   });
 
+  it('reports the standing of the caller’s active workspace', async () => {
+    const served = Setups.served();
+    served.spentMicroUsd = 950;
+    served.switchAdaToAnotherWorkspace();
+
+    const response = await served.get('/mentions/classification');
+
+    expect(response.json()).toMatchObject({
+      budget: { spentUsd: 0, reached: false },
+      stoppedBecause: null,
+    });
+  });
+
   it('says there is no key to judge with when none is set', async () => {
     const served = Setups.served({ configured: false });
 

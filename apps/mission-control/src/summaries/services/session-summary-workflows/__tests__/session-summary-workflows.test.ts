@@ -270,15 +270,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('calls no model once the month is used up', async () => {
       await fixture.enableFor(reporterOwnerId);
-      await spend.record({
-        workspaceId: foundingWorkspaceId,
-        userId: reporterOwnerId,
-        status: 'written',
-        model: 'gpt-test',
-        tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
-        costMicroUsd: 5_000_000,
-        spentAt: new Date(),
-      });
+      await fixture.useUpBudget();
       const state = await fixture.finishTurn({
         sessionId: 'session-capped',
         summary: 'Done at last.',
@@ -290,6 +282,25 @@ describe.skipIf(databaseUrl === null)(
       expect(openai.requests).toHaveLength(0);
       expect(await fixture.stateOf('session-capped')).toMatchObject({
         shortSummary: null,
+      });
+    }, 30_000);
+
+    it('still calls the model for another workspace', async () => {
+      await fixture.enableFor(reporterOwnerId);
+      openai.replyWithText({ text: 'Fixed the sync loop.' });
+      await fixture.useUpBudget();
+      const state = await fixture.finishTurn({
+        sessionId: 'session-elsewhere',
+        summary: 'I fixed the sync loop.',
+        workspaceId: '00000000-0000-4000-8000-0000000000b0',
+      });
+
+      await workflows.request({ state });
+      await fixture.untilSettled();
+
+      expect(openai.requests).toHaveLength(1);
+      expect(await fixture.stateOf('session-elsewhere')).toMatchObject({
+        shortSummary: 'Fixed the sync loop.',
       });
     }, 30_000);
   },

@@ -54,6 +54,7 @@ import {
 } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 
 const reviewPicksModulePropsSchema = z.object({
   spend: z.custom<ReviewPickSpendRepository>(),
@@ -85,6 +86,7 @@ interface ReviewPicksWiring {
   identity: Pick<Identity, 'session'>;
   workspaces: Pick<WorkspaceRepository, 'membership' | 'ids'>;
   workspaceTimeZones: WorkspaceTimeZoneReader;
+  workspaceSettings: Pick<WorkspaceSettings, 'effective'>;
 }
 
 /**
@@ -198,8 +200,8 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     const picker = OpenAiReviewPicker.fromSettings(settings);
     const budget = new SpendReviewPickBudget({
       spend,
-      ownerTimeZone,
-      settings,
+      timeZones: props.workspaceTimeZones,
+      workspaceSettings: props.workspaceSettings,
       worstCaseMicroUsd: picker.worstCaseCostMicroUsd(),
     });
     return new ReviewPicksModule({

@@ -74,6 +74,7 @@ import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts'
 import type { MentionSettings } from '#src/platform/definitions/config/mention-environment.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 
 const mentionsModulePropsSchema = z.object({
   registry: z.custom<IntegrationRegistry>(),
@@ -224,6 +225,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
     identity: Pick<Identity, 'session'>;
     workspaces: Pick<WorkspaceRepository, 'membership' | 'ids'>;
     workspaceTimeZones: WorkspaceTimeZoneReader;
+    workspaceSettings: Pick<WorkspaceSettings, 'effective'>;
     settings: MentionSettings | null;
   }): MentionsModule {
     const { database } = props;
@@ -253,8 +255,8 @@ export class MentionsModule implements HttpModule, WorkflowModule {
           ? null
           : new SpendMentionBudget({
               spend,
-              ownerTimeZone,
-              settings: props.settings,
+              timeZones: props.workspaceTimeZones,
+              workspaceSettings: props.workspaceSettings,
               worstCaseMicroUsd: classifier.worstCaseCostMicroUsd(),
             }),
       ownerTimeZone,

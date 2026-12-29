@@ -12,6 +12,16 @@ export const testBudgetDefaults: MonthlyBudgetDefaults = {
   reviewPickMonthlyBudgetMicroUsd: 10_000_000,
 };
 
+/** A workspace that takes every default. */
+export const noOverrides: WorkspaceSettingOverrides = {
+  briefingMonthlyBudgetMicroUsd: null,
+  summaryMonthlyBudgetMicroUsd: null,
+  mentionMonthlyBudgetMicroUsd: null,
+  reviewPickMonthlyBudgetMicroUsd: null,
+  briefingHours: null,
+  timeZone: null,
+};
+
 const inMemoryWorkspaceSettingsRepositoryPropsSchema = z.object({
   ownerTimeZones: z
     .record(z.string(), z.string())
@@ -51,11 +61,13 @@ export class InMemoryWorkspaceSettingsRepository implements WorkspaceSettingsRep
     return this.ownerTimeZones[props.workspaceId] ?? null;
   }
 
-  /** The settings service over an empty repository, for suites that only need the module built. */
-  static settings(): StoredWorkspaceSettings {
+  /** The settings service over an empty repository, with `budgetDefaults` over the test ones. */
+  static settings(
+    budgetDefaults: Partial<MonthlyBudgetDefaults> = {},
+  ): StoredWorkspaceSettings {
     return new StoredWorkspaceSettings({
       repository: new InMemoryWorkspaceSettingsRepository({}),
-      budgetDefaults: testBudgetDefaults,
+      budgetDefaults: { ...testBudgetDefaults, ...budgetDefaults },
     });
   }
 }

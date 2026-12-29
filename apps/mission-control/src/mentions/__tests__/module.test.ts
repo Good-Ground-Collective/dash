@@ -38,7 +38,6 @@ new MentionsModule({
   spend: {
     record: async () => undefined,
     spentSince: async () => 0,
-    spentAcrossWorkspaces: async () => 0,
     deleteSpentBefore: async () => 0,
   },
   attention: new RecordingMentionAttention(),

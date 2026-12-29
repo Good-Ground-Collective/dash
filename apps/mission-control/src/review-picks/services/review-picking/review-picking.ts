@@ -83,7 +83,7 @@ export class BudgetedReviewPicking implements ReviewPicking {
     if (picker === null || budget === null) {
       return { status: 'not_configured' };
     }
-    const standing = await budget.standing({ now: props.now });
+    const standing = await budget.standing(props);
     if (standing.reached) {
       return { status: 'budget_reached' };
     }

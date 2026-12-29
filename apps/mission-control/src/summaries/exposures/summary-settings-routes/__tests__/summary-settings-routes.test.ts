@@ -21,13 +21,30 @@ import {
 } from '#src/summaries/contracts/summary-settings.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
-import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 class Served {
   readonly settings = new InMemorySummarySettings();
   readonly spend = new InMemorySummarySpend();
   private app: ZodFastifyInstance | undefined;
+  private activeWorkspaceId: string = foundingWorkspaceId;
+  private readonly members: MemoryMemberRow[] = [adaId, graceId].flatMap(
+    (userId) =>
+      [foundingWorkspaceId, otherWorkspaceId].map((workspaceId) => ({
+        workspaceId,
+        userId,
+        role: 'member' as const,
+        lastUsedAt: null,
+        createdAt: fixedNow,
+      })),
+  );
 
   private readonly configured: boolean;
 
@@ -51,13 +68,16 @@ class Served {
           settings: this.settings,
           spend: this.spend,
           ownerTimeZone,
-          workspaces: new InMemoryWorkspaces(),
+          workspaces: new InMemoryWorkspaces({ members: this.members }),
           workspaceTimeZones: new FixedWorkspaceTimeZones({}),
           budget: this.configured
             ? new SpendSummaryBudget({
                 spend: this.spend,
-                ownerTimeZone,
-                settings: { monthlyBudgetUsd: 5 },
+                timeZones: new FixedWorkspaceTimeZones({
+                  fallback: 'America/New_York',
+                }),
+                workspaceSettings:
+                  InMemoryWorkspaceSettingsRepository.settings(),
                 worstCaseMicroUsd: 400,
               })
             : null,
@@ -77,7 +97,7 @@ class Served {
                     principalId: userId,
                     kind: 'user',
                     expiresAt: fixedNow,
-                    workspaceId: null,
+                    workspaceId: this.activeWorkspaceId,
                   };
             },
           },
@@ -105,6 +125,15 @@ class Served {
       headers: { cookie: `session=${userId}` },
       payload: { enabled },
     });
+  }
+
+  switchToOtherWorkspace(): void {
+    this.activeWorkspaceId = otherWorkspaceId;
+  }
+
+  /** Takes everyone out of every workspace, so each session names one its person has left. */
+  removeEveryone(): void {
+    this.members.length = 0;
   }
 
   async stop(): Promise<void> {
@@ -168,6 +197,46 @@ describe('summary settings routes choice', () => {
     expect(summarySettingsSchema.parse(response.json()).enabled).toBe(true);
     expect((await served.read(adaId)).enabled).toBe(true);
     expect((await served.read(graceId)).enabled).toBe(false);
+  });
+});
+
+describe('summary settings routes across workspaces', () => {
+  it('reports the budget of the caller’s active workspace', async () => {
+    const served = Setups.served({ configured: true });
+    await served.spend.record({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      status: 'written',
+      model: null,
+      tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+      costMicroUsd: 5_000_000,
+      spentAt: new Date('2026-11-20T12:00:00.000Z'),
+    });
+    served.switchToOtherWorkspace();
+
+    await expect(served.read()).resolves.toMatchObject({
+      budget: { spentUsd: 0, capUsd: 5, reached: false },
+    });
+  });
+
+  it('answers 409, and saves nothing, to a session in a workspace the person has left', async () => {
+    const served = Setups.served({ configured: true });
+    served.removeEveryone();
+    const app = await served.start();
+
+    const read = await app.inject({
+      url: '/summaries/settings',
+      headers: { cookie: `session=${adaId}` },
+    });
+    const change = await served.choose(true);
+
+    for (const response of [read, change]) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+    }
+    await expect(served.settings.enabled({ userId: adaId })).resolves.toBe(
+      false,
+    );
   });
 });
 

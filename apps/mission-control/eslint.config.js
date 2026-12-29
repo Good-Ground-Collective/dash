@@ -107,14 +107,10 @@ const systemDatabaseSyntax = [
  * - `push-subscription-repository.ts`: a push subscription belongs to a person's browser.
  * - `review-pick-sets-repository.ts`: a background run stores each set, naming its workspace
  *   itself; the request read runs in the workspace.
- * - `review-pick-spend-repository.ts`: the picker's budget is still the deployment's, so it
- *   totals every workspace's spend.
  * - `review-pick-triggers-repository.ts`: a background run records a trigger, naming its
  *   workspace itself.
  * - `owner-time-zone-reader.ts`: a person's time zone belongs to the person.
  * - `summary-settings-repository.ts`: a summary setting belongs to a person.
- * - `summary-spend-repository.ts`: the summary budget is still the deployment's, so it totals
- *   every workspace's spend.
  */
 export const systemDatabaseCallers = [
   'src/migrate.ts',
@@ -165,7 +161,6 @@ export const systemDatabaseCallers = [
   'src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts',
   'src/mentions/repositories/mention-verdicts/due-mention-query.ts',
   'src/mentions/repositories/mention-sync/mention-sync-repository.ts',
-  'src/mentions/repositories/mention-spend/mention-spend-repository.ts',
   'src/mentions/repositories/webhook-payloads/webhook-payload-repository.ts',
   'src/auth/repositories/person-names/person-names.ts',
   'src/workspaces/repositories/workspace-administration/workspace-administration-repository.ts',
@@ -175,11 +170,9 @@ export const systemDatabaseCallers = [
   'src/push/repositories/apns-registrations/apns-registration-repository.ts',
   'src/push/repositories/push-subscriptions/push-subscription-repository.ts',
   'src/review-picks/repositories/review-pick-sets/review-pick-sets-repository.ts',
-  'src/review-picks/repositories/review-pick-spend/review-pick-spend-repository.ts',
   'src/review-picks/repositories/review-pick-triggers/review-pick-triggers-repository.ts',
   'src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts',
   'src/summaries/repositories/summary-settings/summary-settings-repository.ts',
-  'src/summaries/repositories/summary-spend/summary-spend-repository.ts',
 ];
 
 /**

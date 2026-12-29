@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { ClassificationRig } from '#src/mentions/__tests__/support/classification/classification-rig.ts';
 import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 import { MentionRoutes } from '#src/mentions/exposures/mention-routes/mention-routes.ts';
@@ -50,9 +52,14 @@ export class ServedMentionRoutes {
       review: this.rig.review,
       budget: this.props.configured
         ? new SpendMentionBudget({
-            spend: { spentAcrossWorkspaces: async () => this.spentMicroUsd },
-            ownerTimeZone,
-            settings: { monthlyBudgetUsd: 0.001 },
+            spend: {
+              spentSince: async ({ workspaceId }) =>
+                workspaceId === foundingWorkspaceId ? this.spentMicroUsd : 0,
+            },
+            timeZones: new FixedWorkspaceTimeZones({}),
+            workspaceSettings: InMemoryWorkspaceSettingsRepository.settings({
+              mentionMonthlyBudgetMicroUsd: 1_000,
+            }),
             worstCaseMicroUsd: 100,
           })
         : null,

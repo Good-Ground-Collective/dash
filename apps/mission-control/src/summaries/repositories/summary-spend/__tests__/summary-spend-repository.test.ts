@@ -182,7 +182,6 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         spend.spentSince({ workspaceId: awayId, since }),
       ).resolves.toBe(7);
-      await expect(spend.spentAcrossWorkspaces({ since })).resolves.toBe(12);
       await expect(
         spend.deleteSpentBefore({
           workspaceId: awayId,

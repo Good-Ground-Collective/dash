@@ -228,7 +228,11 @@ export class DbosSessionSummaryWorkflows
 
     const startedAt = new Date(await DBOS.now());
     const standing = await DBOS.runStep(
-      () => props.generation.budget.standing({ now: startedAt }),
+      () =>
+        props.generation.budget.standing({
+          now: startedAt,
+          workspaceId: props.workspaceId,
+        }),
       { name: 'sessionSummaryBudget' },
     );
     return standing.reached ? null : { message: state.summary, input, userId };

@@ -24,6 +24,7 @@ const attentionHttpModulesPropsSchema = z.object({
   webhookEvents: z.custom<MentionsProps['webhookEvents']>(),
   workspaces: z.custom<MentionsProps['workspaces']>(),
   workspaceTimeZones: z.custom<MentionsProps['workspaceTimeZones']>(),
+  workspaceSettings: z.custom<MentionsProps['workspaceSettings']>(),
   githubFeed: z.custom<ReviewPicksProps['feed']>(),
 });
 
@@ -56,6 +57,7 @@ export class AttentionHttpModules {
       identity: props.auth.identity,
       workspaces: props.workspaces,
       workspaceTimeZones: props.workspaceTimeZones,
+      workspaceSettings: props.workspaceSettings,
       settings: props.config.mentions,
     });
     this.reviewPicks = ReviewPicksModule.on({
@@ -66,6 +68,7 @@ export class AttentionHttpModules {
       identity: props.auth.identity,
       workspaces: props.workspaces,
       workspaceTimeZones: props.workspaceTimeZones,
+      workspaceSettings: props.workspaceSettings,
     });
   }
 }

@@ -144,6 +144,7 @@ export class MissionControlHttpModules {
       workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
         sources.workspaces,
       ),
+      workspaceSettings: sources.workspaces.settings(),
       identity: sources.auth.identity,
       sessions: sources.agentSessions,
       principals: sources.servicePrincipals,
@@ -247,6 +248,7 @@ export class MissionControlHttpModules {
       workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
         sources.workspaces,
       ),
+      workspaceSettings: sources.workspaces.settings(),
     });
   }
 

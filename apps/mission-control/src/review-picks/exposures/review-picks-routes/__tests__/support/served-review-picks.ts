@@ -75,9 +75,13 @@ class CountedThrottle implements ReviewPickReevaluationThrottle {
 class FlippableBudget implements ReviewPickBudget {
   reached = false;
   standingCalls = 0;
+  readonly askedFor: string[] = [];
 
-  async standing(): Promise<ReviewPickBudgetStanding> {
+  async standing(props: {
+    workspaceId: string;
+  }): Promise<ReviewPickBudgetStanding> {
     this.standingCalls += 1;
+    this.askedFor.push(props.workspaceId);
     return {
       month: '2026-11',
       spentMicroUsd: this.reached ? 9_990_000 : 2_500_000,

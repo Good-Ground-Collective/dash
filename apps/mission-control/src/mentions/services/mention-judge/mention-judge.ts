@@ -71,7 +71,7 @@ export class ClassifierMentionJudge implements MentionJudge {
         judgment: { status: 'unclassified', reason: 'not_configured' },
       };
     }
-    const standing = await budget.standing({ now: props.now });
+    const standing = await budget.standing(props);
     if (standing.reached) {
       return {
         text: mention.text,

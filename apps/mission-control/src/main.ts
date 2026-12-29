@@ -137,7 +137,8 @@ const connections = new ConnectionsModule({
 });
 const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
 const workspaceTimeZones = SettingsWorkspaceTimeZoneReader.on(workspaces);
-const signedIn = { database, auth, ...workspaces.guards(), workspaceTimeZones };
+const limits = { workspaceTimeZones, workspaceSettings: workspaces.settings() };
+const signedIn = { database, auth, ...workspaces.guards(), ...limits };
 const summaries = SummariesModule.on({
   ...signedIn,
   config,
