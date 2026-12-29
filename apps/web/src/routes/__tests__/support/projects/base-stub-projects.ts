@@ -157,5 +157,6 @@ export const baseStubProjects: {
     workers: 1,
   },
   { name: 'workspace-invites', port: 4554 },
+  { name: 'workspace-budgets', port: 4563 },
   { name: 'artifact-live', port: 4556 },
 ];

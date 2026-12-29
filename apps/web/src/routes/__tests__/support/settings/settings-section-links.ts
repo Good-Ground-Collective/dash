@@ -5,6 +5,7 @@ export const settingsSections = [
   { href: '/settings/workspace', label: 'General' },
   { href: '/settings/workspace/members', label: 'Members' },
   { href: '/settings/workspace/invites', label: 'Invites' },
+  { href: '/settings/workspace/budgets', label: 'Budgets' },
   { href: '/settings/integrations/github', label: 'GitHub' },
   { href: '/settings/integrations/jira', label: 'Jira' },
   { href: '/settings/watched-checks', label: 'Watched checks' },

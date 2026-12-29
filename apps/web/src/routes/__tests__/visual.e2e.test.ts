@@ -15,9 +15,11 @@ import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
 import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts';
 import { screens } from './support/visual/screens/visual-screens.ts';
+import { SignInCapture } from './support/visual/sign-in/sign-in-capture.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
 import { TaskWaitingCapture } from '#support/visual/tasks/task-waiting-capture.ts';
 import { TrackerMappingsCapture } from '#support/visual/integrations/tracker-mappings-capture.ts';
+import { BudgetsCapture } from './support/workspaces/budgets-capture.ts';
 import { InviteCapture } from './support/workspaces/invite-capture.ts';
 import { WorkspaceMenuCapture } from './support/workspaces/workspace-menu-capture.ts';
 
@@ -261,6 +263,17 @@ for (const theme of themes) {
       });
     });
 
+    test(`${theme} ${mode}: workspace budgets`, async ({ page }, testInfo) => {
+      await BudgetsCapture.capture({
+        page,
+        missionControl,
+        name: `${theme}-${mode}`,
+        testInfo,
+        theme,
+        mode,
+      });
+    });
+
     test(`${theme} ${mode}: review queue`, async ({ page }, testInfo) => {
       await page.request.post(`${missionControl}/api/auth/__stub/reset`);
       await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
@@ -301,29 +314,13 @@ for (const theme of themes) {
       browser,
       baseURL,
     }, testInfo) => {
-      const context = await browser.newContext({ baseURL: baseURL ?? '' });
-      await context.addCookies([
-        { name: 'dash-theme', value: theme, url: baseURL ?? '' },
-        { name: 'dash-mode', value: mode, url: baseURL ?? '' },
-      ]);
-      const page = await context.newPage();
-
-      await page.goto('/sign-in');
-      await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-
-      await ScreenShot.attach({
-        page,
-        name: `sign-in-${theme}-${mode}.png`,
+      await SignInCapture.capture({
+        browser,
+        baseURL: baseURL ?? '',
+        theme,
+        mode,
         testInfo,
       });
-      await page.goto('/recover');
-      await ScreenShot.attach({
-        page,
-        name: `recover-${theme}-${mode}.png`,
-        testInfo,
-      });
-      await context.close();
     });
   }
 }

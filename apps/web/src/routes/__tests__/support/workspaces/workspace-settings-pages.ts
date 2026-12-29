@@ -6,7 +6,7 @@ export const workspaceSettingsPagesPropsSchema = z.object({
   missionControl: z.url(),
 });
 
-/** The General, New workspace and Members pages, against the stub's workspaces. */
+/** The General, Budgets, New workspace and Members pages, against the stub's workspaces. */
 export class WorkspaceSettingsPages {
   private readonly page: Page;
   private readonly missionControl: string;
