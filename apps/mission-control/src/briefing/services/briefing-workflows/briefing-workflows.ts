@@ -14,12 +14,15 @@ import {
 } from '#src/briefing/errors.ts';
 import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { PersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import {
   type BriefingAnnouncement,
   LiveBriefingAnnouncement,
 } from '#src/briefing/services/briefing-announcement/briefing-announcement.ts';
+import {
+  type BriefingBudget,
+  WorkspaceBriefingBudget,
+} from '#src/briefing/services/briefing-budget/briefing-budget.ts';
 import {
   BriefingRunRecords,
   type UnfinishedBriefingRun,
@@ -31,16 +34,16 @@ import {
 import { BriefingWriteAttempt } from '#src/briefing/services/briefing-write-attempt/briefing-write-attempt.ts';
 import type { BriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
-import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 
 const queueName = 'briefing';
 const scheduleName = 'briefing-hourly';
 const generateWorkflowName = 'briefingGenerate';
-const microUsdPerUsd = 1_000_000;
 
 const writeStepOptions = {
   name: 'briefingWrite',
@@ -50,13 +53,14 @@ const writeStepOptions = {
 };
 
 const briefingGenerationPropsSchema = z.object({
-  settings: z.custom<Pick<BriefingSettings, 'monthlyBudgetUsd' | 'prices'>>(),
+  settings: z.custom<Pick<BriefingSettings, 'prices'>>(),
   writer: z.custom<BriefingWriter>(),
 });
 
 const briefingWorkflowsPropsSchema = z.object({
   briefings: z.custom<BriefingRepository>(),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaceSettings: z.custom<Pick<WorkspaceSettings, 'effective'>>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   people: z.custom<PersonTimeZoneReader>(),
   snapshot: z.custom<BriefingSnapshot>(),
   workspaces:
@@ -87,20 +91,21 @@ export interface BriefingWorkflows extends WorkflowModule {
  * Durable briefing runs, one per person in each workspace they belong to. One queue takes a run
  * at a time, whoever it is for, and a person with a run queued or in progress in a workspace is
  * never given a second one there: a scheduled tick or a press of Regenerate joins the run that is
- * already there. The hourly schedule queues a run in each workspace of each person whose own clock
- * reads one of the briefing hours; see `BriefingSchedule` for why zones on a 30- or 45-minute
- * offset are briefed at :30 or :45. It queues people oldest first, and each person's workspaces
- * oldest first, so when the month's budget runs out partway, the runs queued later are the ones
- * skipped. A run's workspace is fixed when it is queued, and a run whose person is no longer a
- * member of it when the run starts ends without a briefing. So does a queued run whose input is
- * malformed or names no workspace, which is logged. Without a configured writer nothing is
- * scheduled, and activation deletes a leftover schedule and cancels any run still waiting on the
- * queue, since such a run could only fail. A run that is dequeued before activation cancels it
- * ends without a briefing, rather than failing.
+ * already there. The hourly schedule queues a run for a person in a workspace when their own
+ * clock reads one of that workspace's briefing hours; see `BriefingSchedule` for why zones on a
+ * 30- or 45-minute offset are briefed at :30 or :45. It queues people oldest first, and each
+ * person's workspaces oldest first. Each workspace has its own budget, so when one runs out
+ * partway, its runs queued later are the ones skipped and other workspaces' runs go on. A run's
+ * workspace is fixed when it is queued, and a run whose person is no longer a member of it when the
+ * run starts ends without a briefing. So does a queued run whose input is malformed or names no
+ * workspace, which is logged. Without a configured writer nothing is scheduled, and activation
+ * deletes a leftover schedule and cancels any run still waiting on the queue, since such a run
+ * could only fail. A run that is dequeued before activation cancels it ends without a briefing,
+ * rather than failing.
  */
 export class DbosBriefingWorkflows implements BriefingWorkflows {
   private readonly briefings: BriefingRepository;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
+  private readonly budget: BriefingBudget;
   private readonly due: BriefingDueRuns;
   private readonly snapshot: BriefingSnapshot;
   private readonly workspaces: Pick<WorkspaceRepository, 'membership'>;
@@ -114,7 +119,7 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
   constructor(props: z.input<typeof briefingWorkflowsPropsSchema>) {
     const parsed = briefingWorkflowsPropsSchema.parse(props);
     this.briefings = parsed.briefings;
-    this.ownerTimeZone = parsed.ownerTimeZone;
+    this.budget = new WorkspaceBriefingBudget(parsed);
     this.due = new ScheduledBriefingDueRuns(parsed);
     this.snapshot = parsed.snapshot;
     this.workspaces = parsed.workspaces;
@@ -242,13 +247,14 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     }
     const startedAt = new Date(await DBOS.now());
 
-    const spentMicroUsd = await this.spentThisMonth(startedAt);
+    const asOf = { workspaceId: run.workspaceId, now: startedAt };
+    const { spentMicroUsd, capMicroUsd } = await DBOS.runStep(
+      () => this.budget.standing(asOf),
+      { name: 'briefingBudget' },
+    );
     this.announcement.progress(run, { runId, stage: 'snapshot' });
     const snapshot = await this.takeSnapshot({ ...run, now: startedAt });
 
-    const capMicroUsd = Math.round(
-      generation.settings.monthlyBudgetUsd * microUsdPerUsd,
-    );
     if (
       spentMicroUsd +
         BriefingWriteAttempt.worstCaseCostMicroUsd({
@@ -288,19 +294,6 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     return DBOS.runStep(
       async () => (await this.workspaces.membership(owner)) !== null,
       { name: 'briefingMember' },
-    );
-  }
-
-  private async spentThisMonth(startedAt: Date): Promise<number> {
-    return DBOS.runStep(
-      async () =>
-        this.briefings.spentSince({
-          since: BudgetMonth.of({
-            now: startedAt,
-            timeZone: await this.ownerTimeZone.zone(),
-          }).startsAt,
-        }),
-      { name: 'briefingBudget' },
     );
   }
 

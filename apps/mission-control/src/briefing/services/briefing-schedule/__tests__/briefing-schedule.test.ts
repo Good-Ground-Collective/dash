@@ -3,13 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { BriefingSchedule } from '#src/briefing/services/briefing-schedule/briefing-schedule.ts';
 
 class FiredOn {
-  static utcHours(props: { day: string; timeZone: string }): number[] {
+  static utcHours(props: {
+    day: string;
+    timeZone: string;
+    hours?: readonly number[];
+  }): number[] {
     return Array.from({ length: 24 }, (_, hour) => hour).filter((hour) =>
       BriefingSchedule.isBriefingHour({
         firedAt: new Date(
           `${props.day}T${String(hour).padStart(2, '0')}:00:00Z`,
         ),
         timeZone: props.timeZone,
+        hours: props.hours,
       }),
     );
   }
@@ -38,6 +43,16 @@ describe('BriefingSchedule', () => {
     expect(
       FiredOn.utcHours({ day: '2026-11-01', timeZone: 'America/New_York' }),
     ).toEqual([12, 14, 17, 22]);
+  });
+
+  it('fires at the hours it is given, on the person’s clock, and not at the defaults', () => {
+    expect(
+      FiredOn.utcHours({
+        day: '2026-01-15',
+        timeZone: 'America/New_York',
+        hours: [6, 23],
+      }),
+    ).toEqual([4, 11]);
   });
 
   it('follows each person’s own zone', () => {

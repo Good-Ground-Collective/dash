@@ -86,16 +86,22 @@ export class InMemoryBriefingRepository implements BriefingRepository {
       .map(({ run }) => run);
   }
 
-  async spentSince(props: { since: Date }): Promise<number> {
-    return this.briefings
-      .filter(({ startedAt }) => startedAt >= props.since)
-      .reduce((total, { costMicroUsd }) => total + costMicroUsd, 0);
+  async spentSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<number> {
+    return this.startedIn(props).reduce(
+      (total, { costMicroUsd }) => total + costMicroUsd,
+      0,
+    );
   }
 
-  async runsSince(props: { since: Date }): Promise<number> {
-    return this.briefings.filter(
-      ({ startedAt, run }) =>
-        startedAt >= props.since && run.status !== 'skipped_over_budget',
+  async runsSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<number> {
+    return this.startedIn(props).filter(
+      ({ run }) => run.status !== 'skipped_over_budget',
     ).length;
   }
 
@@ -106,5 +112,15 @@ export class InMemoryBriefingRepository implements BriefingRepository {
     const deleted = this.briefings.length - kept.length;
     this.briefings.splice(0, this.briefings.length, ...kept);
     return deleted;
+  }
+
+  private startedIn(props: {
+    since: Date;
+    workspaceId: string;
+  }): StoredBriefing[] {
+    return this.briefings.filter(
+      ({ workspaceId, startedAt }) =>
+        workspaceId === props.workspaceId && startedAt >= props.since,
+    );
   }
 }

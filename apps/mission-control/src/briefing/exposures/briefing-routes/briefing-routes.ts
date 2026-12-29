@@ -14,11 +14,9 @@ import {
 } from '#src/briefing/errors.ts';
 import type { BriefingOwner } from '#src/briefing/contracts/briefing-owner.ts';
 import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { BriefingBudget } from '#src/briefing/services/briefing-budget/briefing-budget.ts';
 import type { BriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
-import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
@@ -30,38 +28,40 @@ const briefingRoutesPropsSchema = z.object({
     z.custom<
       Pick<
         BriefingRepository,
-        'latestSucceeded' | 'latestRun' | 'history' | 'spentSince' | 'runsSince'
+        'latestSucceeded' | 'latestRun' | 'history' | 'runsSince'
       >
     >(),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  budget: z.custom<BriefingBudget>(),
   workflows: z.custom<Pick<BriefingWorkflows, 'regenerate' | 'running'>>(),
-  settings: z.custom<Pick<BriefingSettings, 'monthlyBudgetUsd'>>().nullable(),
+  configured: z
+    .boolean()
+    .describe('False while there is no OpenAI key, so nothing can be written.'),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
  * `GET /briefings`, the signed-in person's latest good briefing in their active workspace, their
- * latest run, any run in progress and recent history there, and this month's instance-wide spend
- * against the budget. `POST /briefing/regenerate` starts a run for them in that workspace, or joins
+ * latest run, any run in progress and recent history there, and that workspace's spend this month
+ * against its budget. `POST /briefing/regenerate` starts a run for them in that workspace, or joins
  * the one already queued or running there. Both refuse a person with no active workspace.
  */
 export class BriefingRoutes {
   private readonly briefings: Pick<
     BriefingRepository,
-    'latestSucceeded' | 'latestRun' | 'history' | 'spentSince' | 'runsSince'
+    'latestSucceeded' | 'latestRun' | 'history' | 'runsSince'
   >;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
+  private readonly budget: BriefingBudget;
   private readonly workflows: Pick<BriefingWorkflows, 'regenerate' | 'running'>;
-  private readonly settings: Pick<BriefingSettings, 'monthlyBudgetUsd'> | null;
+  private readonly configured: boolean;
   private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof briefingRoutesPropsSchema>) {
     const props = briefingRoutesPropsSchema.parse(input);
     this.briefings = props.briefings;
-    this.ownerTimeZone = props.ownerTimeZone;
+    this.budget = props.budget;
     this.workflows = props.workflows;
-    this.settings = props.settings;
+    this.configured = props.configured;
     this.members = new SignedInMember({
       identity: props.identity,
       workspaces: props.workspaces,
@@ -92,7 +92,7 @@ export class BriefingRoutes {
       },
       async (request, reply) => {
         const owner = await this.signedIn(request);
-        if (this.settings === null) {
+        if (!this.configured) {
           throw new BriefingNotConfiguredError();
         }
         const { runId } = await this.workflows.regenerate({
@@ -107,11 +107,9 @@ export class BriefingRoutes {
   private async read(
     props: BriefingOwner & { limit: number },
   ): Promise<Briefings> {
-    const month = BudgetMonth.of({
-      now: new Date(),
-      timeZone: await this.ownerTimeZone.zone(),
-    });
-    if (this.settings === null) {
+    const at = { workspaceId: props.workspaceId, now: new Date() };
+    if (!this.configured) {
+      const month = await this.budget.month(at);
       return {
         configured: false,
         latest: null,
@@ -128,17 +126,20 @@ export class BriefingRoutes {
       };
     }
 
-    const [latest, lastRun, history, spentMicroUsd, runs, running] =
-      await Promise.all([
-        this.briefings.latestSucceeded(props),
-        this.briefings.latestRun(props),
-        this.briefings.history(props),
-        this.briefings.spentSince({ since: month.startsAt }),
-        this.briefings.runsSince({ since: month.startsAt }),
-        this.workflows.running(props),
-      ]);
+    const { month, spentMicroUsd, capMicroUsd } =
+      await this.budget.standing(at);
+    const [latest, lastRun, history, runs, running] = await Promise.all([
+      this.briefings.latestSucceeded(props),
+      this.briefings.latestRun(props),
+      this.briefings.history(props),
+      this.briefings.runsSince({
+        since: month.startsAt,
+        workspaceId: props.workspaceId,
+      }),
+      this.workflows.running(props),
+    ]);
     const spentUsd = spentMicroUsd / microUsdPerUsd;
-    const capUsd = this.settings.monthlyBudgetUsd;
+    const capUsd = capMicroUsd / microUsdPerUsd;
 
     return {
       configured: true,

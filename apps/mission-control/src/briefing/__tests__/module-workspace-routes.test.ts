@@ -77,15 +77,69 @@ describe('GET /briefings across workspaces', () => {
       lastRun: here,
       history: [here],
       running: null,
-      budget: { spentUsd: 0.3, runs: 2 },
+      budget: { spentUsd: 0.1, runs: 1 },
     });
     expect(away).toMatchObject({
       latest: there,
       lastRun: there,
       history: [there],
       running: { runId: 'run-1' },
-      budget: { spentUsd: 0.3, runs: 2 },
+      budget: { spentUsd: 0.2, runs: 1 },
     });
+  });
+});
+
+describe('GET /briefings budget across workspaces', () => {
+  it('shows the active workspace’s spend, runs and cap, and none of another’s', async () => {
+    const harness = Served.harness();
+    await harness.choose(otherWorkspaceId, {
+      briefingMonthlyBudgetMicroUsd: 200_000,
+    });
+    await harness.briefings.record(
+      BriefingRuns.succeeded({ costMicroUsd: 700_000 }),
+    );
+    await harness.briefings.record(
+      BriefingRuns.succeeded({
+        workspaceId: otherWorkspaceId,
+        costMicroUsd: 250_000,
+      }),
+    );
+
+    const here = await Served.briefings(harness, foundingWorkspaceId);
+    const there = await Served.briefings(harness, otherWorkspaceId);
+
+    expect(here.budget).toMatchObject({
+      spentUsd: 0.7,
+      capUsd: 1,
+      runs: 1,
+      reached: false,
+    });
+    expect(there.budget).toMatchObject({
+      spentUsd: 0.25,
+      capUsd: 0.2,
+      runs: 1,
+      reached: true,
+    });
+  });
+
+  it('counts from the start of the month on the active workspace’s clock', async () => {
+    const harness = Served.harness();
+    await harness.choose(otherWorkspaceId, { timeZone: 'Asia/Tokyo' });
+    for (const workspaceId of [foundingWorkspaceId, otherWorkspaceId]) {
+      await harness.briefings.record(
+        BriefingRuns.succeeded({
+          workspaceId,
+          startedAt: new Date('2026-10-31T16:00:00Z'),
+          costMicroUsd: 300_000,
+        }),
+      );
+    }
+
+    const here = await Served.briefings(harness, foundingWorkspaceId);
+    const there = await Served.briefings(harness, otherWorkspaceId);
+
+    expect(here.budget).toMatchObject({ spentUsd: 0, runs: 0 });
+    expect(there.budget).toMatchObject({ spentUsd: 0.3, runs: 1 });
   });
 });
 

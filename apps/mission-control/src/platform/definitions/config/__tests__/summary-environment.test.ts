@@ -43,7 +43,9 @@ describe('SummaryEnvironment through AppConfig', () => {
       SUMMARY_OUTPUT_USD_PER_MTOK: '3',
     });
 
-    expect(config.briefing?.monthlyBudgetUsd).toBe(40);
+    expect(config.budgetDefaults.briefingMonthlyBudgetMicroUsd).toBe(
+      40_000_000,
+    );
     expect(config.summaries).toMatchObject({
       monthlyBudgetUsd: 12.5,
       prices: {
