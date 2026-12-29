@@ -2,8 +2,8 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import {
   filteredMentionSchema,
   filteredMentionsSchema,
@@ -34,7 +34,7 @@ const mentionRoutesPropsSchema = z.object({
     .custom<MentionBudget>()
     .nullable()
     .describe('Null while mentions are not judged and have no budget.'),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
@@ -52,14 +52,14 @@ const mentionIdParamsSchema = z.object({ id: z.uuid() });
 export class MentionRoutes {
   private readonly review: MentionVerdictReview;
   private readonly budget: MentionBudget | null;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
+  private readonly workspaceTimeZones: WorkspaceTimeZoneReader;
   private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof mentionRoutesPropsSchema>) {
     const props = mentionRoutesPropsSchema.parse(input);
     this.review = props.review;
     this.budget = props.budget;
-    this.ownerTimeZone = props.ownerTimeZone;
+    this.workspaceTimeZones = props.workspaceTimeZones;
     this.members = new SignedInMember(props);
   }
 
@@ -124,7 +124,9 @@ export class MentionRoutes {
     if (this.budget === null) {
       const month = BudgetMonth.of({
         now,
-        timeZone: await this.ownerTimeZone.zone(),
+        timeZone: await this.workspaceTimeZones.zone({
+          workspaceId: props.workspaceId,
+        }),
       });
       return {
         configured: false,

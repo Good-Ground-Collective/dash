@@ -23,8 +23,8 @@ import type { ReviewPickSetsRepository } from '#src/review-picks/repositories/re
 import type { ReviewPickBudget } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
 import type { ReviewPickReevaluationThrottle } from '#src/review-picks/services/review-pick-reevaluation-throttle/review-pick-reevaluation-throttle.ts';
 import type { ReviewPickWorkflows } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
@@ -40,7 +40,7 @@ const reviewPicksRoutesPropsSchema = z.object({
     .custom<ReviewPickBudget>()
     .nullable()
     .describe('Null while there is no OpenAI key and so no budget.'),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   pullDetails: z.custom<Pick<PullDetailsRepository, 'pullRequestFor'>>(),
   workflows: z.custom<Pick<ReviewPickWorkflows, 'rerun'>>(),
   throttle: z.custom<ReviewPickReevaluationThrottle>(),
@@ -68,7 +68,7 @@ const reviewPicksParamsSchema = z.object({
 export class ReviewPicksRoutes {
   private readonly pickSets: Pick<ReviewPickSetsRepository, 'latest'>;
   private readonly budget: ReviewPickBudget | null;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
+  private readonly workspaceTimeZones: WorkspaceTimeZoneReader;
   private readonly pullDetails: Pick<PullDetailsRepository, 'pullRequestFor'>;
   private readonly workflows: Pick<ReviewPickWorkflows, 'rerun'>;
   private readonly throttle: ReviewPickReevaluationThrottle;
@@ -78,7 +78,7 @@ export class ReviewPicksRoutes {
     const props = reviewPicksRoutesPropsSchema.parse(input);
     this.pickSets = props.pickSets;
     this.budget = props.budget;
-    this.ownerTimeZone = props.ownerTimeZone;
+    this.workspaceTimeZones = props.workspaceTimeZones;
     this.pullDetails = props.pullDetails;
     this.workflows = props.workflows;
     this.throttle = props.throttle;
@@ -207,7 +207,9 @@ export class ReviewPicksRoutes {
     if (this.budget === null) {
       const month = BudgetMonth.of({
         now,
-        timeZone: await this.ownerTimeZone.zone(),
+        timeZone: await this.workspaceTimeZones.zone({
+          workspaceId: props.workspaceId,
+        }),
       });
       return {
         configured: false,

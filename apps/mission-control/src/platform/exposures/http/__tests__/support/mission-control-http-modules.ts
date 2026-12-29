@@ -139,7 +139,6 @@ export class MissionControlHttpModules {
     return SummariesModule.on({
       database: sources.database,
       config: sources.config,
-      ownerTimeZone: sources.ownerTimeZone,
       workspaces: sources.workspaces.workspaces,
       workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
         sources.workspaces,

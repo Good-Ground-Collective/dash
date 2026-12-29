@@ -7,12 +7,15 @@ import {
   ServedMentionRoutes,
 } from '#src/mentions/__tests__/support/workspaces/served-mention-routes.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ServedMentionRoutes[] = [];
 
 class Setups {
   static served(
-    props: { configured: boolean } = { configured: true },
+    props: { configured: boolean; zones?: Record<string, string> } = {
+      configured: true,
+    },
   ): ServedMentionRoutes {
     const served = new ServedMentionRoutes(props);
     running.push(served);
@@ -242,6 +245,18 @@ describe('mention classification report', () => {
       budget: { capUsd: 0, reached: false },
       stoppedBecause: 'not_configured',
     });
+  });
+
+  it('dates the report by the workspace’s month when none is configured', async () => {
+    vi.setSystemTime(new Date('2026-11-30T20:00:00.000Z'));
+    const served = Setups.served({
+      configured: false,
+      zones: { [foundingWorkspaceId]: 'Pacific/Auckland' },
+    });
+
+    const response = await served.get('/mentions/classification');
+
+    expect(response.json()).toMatchObject({ budget: { month: '2026-12' } });
   });
 });
 

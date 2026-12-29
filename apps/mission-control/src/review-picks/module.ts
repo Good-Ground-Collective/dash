@@ -48,17 +48,12 @@ import {
   type ReviewPickWorkflows,
 } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
 import { DbosReviewPickSpendRetention } from '#src/review-picks/services/review-pick-spend-retention/review-pick-spend-retention.ts';
-import {
-  DrizzleOwnerTimeZoneReader,
-  type OwnerTimeZoneReader,
-} from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 
 const reviewPicksModulePropsSchema = z.object({
   spend: z.custom<ReviewPickSpendRepository>(),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   pickSets: z.custom<ReviewPickSetsRepository>(),
   triggers: z.custom<ReviewPickTriggersRepository>(),
@@ -136,7 +131,7 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     const routes = new ReviewPicksRoutes({
       pickSets: props.pickSets,
       budget: props.budget,
-      ownerTimeZone: props.ownerTimeZone,
+      workspaceTimeZones: props.workspaceTimeZones,
       pullDetails: props.pullDetails,
       workflows: this.runs,
       throttle: props.reevaluations,
@@ -176,7 +171,6 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
     const settings = props.config.reviewPicks;
     const spend = new DrizzleReviewPickSpendRepository({ database });
     const pickSets = new DrizzleReviewPickSetsRepository({ database });
-    const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
     const routing = {
       pullDetails: new DrizzlePullDetailsRepository({ database }),
       reevaluations: new WindowReviewPickReevaluationThrottle(),
@@ -190,7 +184,6 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
         pickSets,
         triggers,
         liveEvents,
-        ownerTimeZone,
         ...routing,
         budget: null,
         picking: null,
@@ -209,7 +202,6 @@ export class ReviewPicksModule implements HttpModule, WorkflowModule {
       pickSets,
       triggers,
       liveEvents,
-      ownerTimeZone,
       ...routing,
       budget,
       picking: new BudgetedReviewPicking({

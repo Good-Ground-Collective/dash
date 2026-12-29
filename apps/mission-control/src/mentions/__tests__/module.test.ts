@@ -43,7 +43,6 @@ new MentionsModule({
   attention: new RecordingMentionAttention(),
   classifier: null,
   budget: null,
-  ownerTimeZone: { zone: async () => 'UTC' },
   workspaceTimeZones: new FixedWorkspaceTimeZones({}),
   identity: { session: async () => null },
   workspaces: new InMemoryWorkspaces(),

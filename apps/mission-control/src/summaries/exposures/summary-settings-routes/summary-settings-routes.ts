@@ -2,8 +2,8 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import {
   type SummarySettingsReport,
@@ -28,7 +28,7 @@ const summarySettingsRoutesPropsSchema = z.object({
     .custom<SummaryBudget>()
     .nullable()
     .describe('Null while summaries are not configured and have no budget.'),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
@@ -42,14 +42,14 @@ const summarySettingsRoutesPropsSchema = z.object({
 export class SummarySettingsRoutes {
   private readonly settings: SummarySettingsRepository;
   private readonly budget: SummaryBudget | null;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
+  private readonly workspaceTimeZones: WorkspaceTimeZoneReader;
   private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof summarySettingsRoutesPropsSchema>) {
     const props = summarySettingsRoutesPropsSchema.parse(input);
     this.settings = props.settings;
     this.budget = props.budget;
-    this.ownerTimeZone = props.ownerTimeZone;
+    this.workspaceTimeZones = props.workspaceTimeZones;
     this.members = new SignedInMember(props);
   }
 
@@ -90,7 +90,7 @@ export class SummarySettingsRoutes {
     if (this.budget === null) {
       const month = BudgetMonth.of({
         now,
-        timeZone: await this.ownerTimeZone.zone(),
+        timeZone: await this.workspaceTimeZones.zone({ workspaceId }),
       });
       return {
         configured: false,

@@ -142,7 +142,6 @@ const signedIn = { database, auth, ...workspaces.guards(), ...limits };
 const summaries = SummariesModule.on({
   ...signedIn,
   config,
-  ownerTimeZone,
   sessions: agentSessions,
   principals: servicePrincipals,
   liveEvents,

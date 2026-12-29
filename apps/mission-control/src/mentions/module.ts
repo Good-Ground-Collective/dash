@@ -8,10 +8,6 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import {
-  DrizzleOwnerTimeZoneReader,
-  type OwnerTimeZoneReader,
-} from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import {
@@ -105,7 +101,6 @@ const mentionsModulePropsSchema = z.object({
     .custom<MentionBudget>()
     .nullable()
     .describe('Null while there is no OpenAI key and so no budget.'),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   workspaces: z.custom<Pick<WorkspaceRepository, 'membership' | 'ids'>>(),
@@ -155,7 +150,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
         mentions: props.mentions,
       }),
       budget: props.budget,
-      ownerTimeZone: props.ownerTimeZone,
+      workspaceTimeZones: props.workspaceTimeZones,
       identity: props.identity,
       workspaces: props.workspaces,
     });
@@ -230,7 +225,6 @@ export class MentionsModule implements HttpModule, WorkflowModule {
   }): MentionsModule {
     const { database } = props;
     const spend = new DrizzleMentionSpendRepository({ database });
-    const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
     const classifier =
       props.settings === null
         ? null
@@ -259,7 +253,6 @@ export class MentionsModule implements HttpModule, WorkflowModule {
               workspaceSettings: props.workspaceSettings,
               worstCaseMicroUsd: classifier.worstCaseCostMicroUsd(),
             }),
-      ownerTimeZone,
       workspaceTimeZones: props.workspaceTimeZones,
       identity: props.identity,
       workspaces: props.workspaces,

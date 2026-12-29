@@ -2,7 +2,6 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import {
   adaId,
@@ -48,14 +47,14 @@ class Served {
 
   private readonly configured: boolean;
 
-  constructor(props: { configured: boolean }) {
+  private readonly zones: Record<string, string>;
+
+  constructor(props: { configured: boolean; zones?: Record<string, string> }) {
     this.configured = props.configured;
+    this.zones = props.zones ?? {};
   }
 
   async start(): Promise<ZodFastifyInstance> {
-    const ownerTimeZone = new FixedOwnerTimeZone({
-      timeZone: 'America/New_York',
-    });
     this.app ??= await new HttpServer({
       config: {
         corsOrigins: [BrowserOrigin.DASH_ORIGIN],
@@ -67,9 +66,10 @@ class Served {
         new SummariesModule({
           settings: this.settings,
           spend: this.spend,
-          ownerTimeZone,
           workspaces: new InMemoryWorkspaces({ members: this.members }),
-          workspaceTimeZones: new FixedWorkspaceTimeZones({}),
+          workspaceTimeZones: new FixedWorkspaceTimeZones({
+            zones: this.zones,
+          }),
           budget: this.configured
             ? new SpendSummaryBudget({
                 spend: this.spend,
@@ -144,7 +144,10 @@ class Served {
 const running: Served[] = [];
 
 class Setups {
-  static served(props: { configured: boolean }): Served {
+  static served(props: {
+    configured: boolean;
+    zones?: Record<string, string>;
+  }): Served {
     const served = new Served(props);
     running.push(served);
     return served;
@@ -289,6 +292,18 @@ describe('summary settings routes at the budget', () => {
       enabled: true,
       budget: { month: '2026-11', spentUsd: 0, capUsd: 0, reached: false },
       stoppedBecause: 'not_configured',
+    });
+  });
+
+  it('dates the report by the workspace’s month when there is no OpenAI key', async () => {
+    vi.setSystemTime(new Date('2026-11-30T20:00:00.000Z'));
+    const served = Setups.served({
+      configured: false,
+      zones: { [foundingWorkspaceId]: 'Pacific/Auckland' },
+    });
+
+    await expect(served.read()).resolves.toMatchObject({
+      budget: { month: '2026-12' },
     });
   });
 });

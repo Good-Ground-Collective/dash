@@ -8,7 +8,7 @@ export const mentionClassificationReportSchema = z.object({
     month: z
       .string()
       .regex(/^\d{4}-\d{2}$/u)
-      .describe('The budget month, YYYY-MM, in the owner’s time zone.'),
+      .describe('The budget month, YYYY-MM, in the workspace’s time zone.'),
     spentUsd: z
       .number()
       .nonnegative()
