@@ -31,7 +31,7 @@ func TestEveryEndingOfATaskOnThisMachineLeavesNothing(t *testing.T) {
 			b.server.RequestTaskCancel(id)
 		}},
 		{name: "time limit", behaviour: "wait-for-cancel", setup: holdLimit, end: expire},
-		{name: "silence limit", behaviour: "wait-for-cancel", chat: true, setup: holdLimit, end: expire},
+		{name: "silence limit", behaviour: "wait-for-cancel", chat: true, setup: silentAfterSeconds},
 		{name: "lease lost", behaviour: "wait-for-cancel", end: func(b *bench, id string, _ func()) {
 			started(b, id)
 			b.server.ExpireTaskLease(id)

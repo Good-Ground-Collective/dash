@@ -61,7 +61,7 @@ type Builder struct {
 
 	builds  tagLocks
 	holds   holds
-	history sync.Mutex
+	history historyFile
 
 	named    sync.Once
 	lifeName string
@@ -128,7 +128,9 @@ func (b *Builder) build(ctx context.Context, request Request, hold *holdSet) (*S
 	if err != nil {
 		return nil, err
 	}
-	hold.take(image.ID)
+	if err := hold.take(ctx, image.ID); err != nil {
+		return nil, err
+	}
 	stack := b.newStack(request, image.ID, limits)
 	stack.hold = hold
 	b.noteUsed(image.ID, stack.store)

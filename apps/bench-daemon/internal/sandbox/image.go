@@ -162,7 +162,9 @@ func (b *Builder) builtImage(ctx context.Context, request Request, dockerfile st
 
 	key := newCacheKey(request.Repository, source, base, b.bench())
 	tag := key.sharedTag()
-	hold.take(tag, key.taskTag(request.TaskID))
+	if err := hold.take(ctx, tag, key.taskTag(request.TaskID)); err != nil {
+		return docker.Image{}, false, err
+	}
 	image, found, err := b.cached(ctx, key, tag)
 	if err != nil || found {
 		return image, false, err

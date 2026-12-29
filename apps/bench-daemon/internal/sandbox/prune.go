@@ -57,7 +57,8 @@ func DiskFrom(set settings.SandboxDisk) (DiskLimits, error) {
 // It is asked again as each image is removed, since a chat may be suspended
 // while the clean-up runs, and no image is removed when it fails. Prune
 // forces nothing, so what a container uses stays. Without a bench value it
-// removes no image and no volume.
+// removes no image and no volume. It also answers what went wrong with the
+// history file since the prune before, which stops none of this.
 func (b *Builder) Prune(ctx context.Context, keep Kept) error {
 	if b.DiskLimits == nil {
 		return nil
@@ -72,6 +73,7 @@ func (b *Builder) Prune(ctx context.Context, keep Kept) error {
 		b.pruneImages(ctx, imageShare, keep),
 		b.trimBuildCache(ctx, imageShare),
 		b.pruneStores(ctx, limits.StoreBytes),
+		b.historyTrouble(),
 	)
 }
 

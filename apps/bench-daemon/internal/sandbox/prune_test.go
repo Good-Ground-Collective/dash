@@ -351,7 +351,11 @@ func (e diskOver) DiskUsage(ctx context.Context, kinds ...docker.DiskKind) (dock
 }
 
 func (e diskOver) InspectImage(ctx context.Context, id string) (docker.Image, error) {
-	return e.disk.InspectImage(ctx, id)
+	image, err := e.disk.InspectImage(ctx, id)
+	if errors.Is(err, docker.ErrNotFound) {
+		return e.Engine.InspectImage(ctx, id)
+	}
+	return image, err
 }
 
 func (e diskOver) ImageHistory(ctx context.Context, id string) ([]int64, error) {

@@ -37,6 +37,8 @@ type housekeeping struct {
 	swept bool
 	tried time.Time
 	said  string
+	// unanswered says the engine did not answer the last sweep within its limit.
+	unanswered bool
 	// underWay says a retry or a prune is running.
 	underWay bool
 	// pruneFrom is when the hour until the next prune started.
@@ -67,12 +69,15 @@ func (s *Supervisor) SweepLeftovers(ctx context.Context) {
 	engine.Wait()
 
 	var problem string
-	if err := errors.Join(sweepErr, stackErr); err != nil {
-		problem = err.Error()
+	left := errors.Join(sweepErr, stackErr)
+	if left != nil {
+		problem = left.Error()
 	}
+	unanswered := errors.Is(left, context.DeadlineExceeded)
 	s.mu.Lock()
 	said := s.keeping.said
 	s.keeping.tried, s.keeping.swept, s.keeping.said = s.now(), problem == "" && !busy, problem
+	s.keeping.unanswered = unanswered
 	s.mu.Unlock()
 	if problem != "" && problem != said && ctx.Err() == nil {
 		s.say("could not remove what the last run left, trying again later: %s", problem)

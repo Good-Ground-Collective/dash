@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -271,6 +272,7 @@ func TestARetriedSweepLeavesAChatThatIsBeingCleared(t *testing.T) {
 	b.supervisor.Stacks = removingStacks{askedStacks: b.stacks, remove: swept.pass}
 	sweeps := &cleaner{}
 	b.supervisor.Boxing.Cleaner = sweeps
+	b.supervisor.Boxing.SweepLimit = 20 * time.Millisecond
 	b.supervisor.SweepRetry = time.Millisecond
 	dir := b.leaveChat("task-chat", "claim-1", eightDays)
 	b.start()
@@ -439,5 +441,153 @@ func TestReleaseAllKeepsAFolderWhoseContainersMayBeThereWithoutAskingTheEngine(t
 
 	if _, statErr := os.Stat(dir); err == nil || engine.count("task-1") != 0 || statErr != nil {
 		t.Errorf("ReleaseAll() = %v after %d calls with the folder %v, want an error, no call and the folder kept", err, engine.count("task-1"), statErr)
+	}
+}
+
+// firstAsked is a Dash that runs look as it is first asked for tasks.
+type firstAsked struct {
+	tasks.Link
+
+	once sync.Once
+	look func()
+}
+
+func (f *firstAsked) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
+	f.once.Do(f.look)
+	return f.Link.FetchTasks(ctx)
+}
+
+func TestOneRemovalThatFailsStillHasTheStartWaitForTheOtherRunStates(t *testing.T) {
+	b := newContainerBench(t, done)
+	var asked atomic.Int32
+	b.supervisor.Stacks = removingStacks{askedStacks: b.stacks, remove: func(_ context.Context, taskID string) error {
+		if taskID == "task-stuck" {
+			return errors.New("the container is held")
+		}
+		if asked.Add(1) > 1 {
+			time.Sleep(200 * time.Millisecond)
+		}
+		return nil
+	}}
+	b.leaveFolder(tasks.LedgerEntry{TaskID: "task-stuck"})
+	b.leaveFolder(tasks.LedgerEntry{TaskID: "task-other"})
+	if _, err := b.supervisor.States.OpenBoxed("task-other"); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan bool, 1)
+	b.supervisor.Link = &firstAsked{Link: b.link, look: func() {
+		state, held, err := b.supervisor.States.State("task-other")
+		ended <- err == nil && (!held || state.Ended())
+	}}
+
+	b.start()
+
+	select {
+	case got := <-ended:
+		if !got {
+			t.Error("the other task's run state had not ended when Dash was first asked for tasks")
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Dash was never asked for tasks")
+	}
+}
+
+// heldEngine is the bench's engine with a container it will not remove and one
+// it never answers about. Like the real client, it fails a call whose context
+// has ended.
+type heldEngine struct {
+	*boxEngine
+
+	refused, unanswered string
+	// slowFrom is the task whose containers, listed again, take a while.
+	slowFrom string
+	listings atomic.Int32
+}
+
+func (e *heldEngine) RemoveContainer(ctx context.Context, id string) error {
+	held := e.held(id)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case held != nil && held.spec.Name == e.refused:
+		return docker.ErrConflict
+	case held != nil && held.spec.Name == e.unanswered:
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return e.boxEngine.RemoveContainer(ctx, id)
+}
+
+func (e *heldEngine) ListContainers(ctx context.Context, labels map[string]string) ([]docker.ContainerSummary, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if labels[sandbox.LabelTaskID] == e.slowFrom && e.listings.Add(1) > 1 {
+		time.Sleep(200 * time.Millisecond)
+	}
+	return e.boxEngine.ListContainers(ctx, labels)
+}
+
+func (e *heldEngine) ListNetworks(ctx context.Context, labels map[string]string) ([]docker.Network, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return e.boxEngine.ListNetworks(ctx, labels)
+}
+
+func TestAStartWaitsForRunStatesOnlyWhenTheEngineAnsweredEveryCall(t *testing.T) {
+	const limit = 2 * time.Second
+	const stuck = "dash-task-task-stuck.task.runner"
+	cases := []struct {
+		name       string
+		unanswered string
+	}{
+		{name: "one container is refused until the limit"},
+		{name: "another is never answered about", unanswered: "dash-task-task-hung.task.runner"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			b := newContainerBench(t, done)
+			b.marking()
+			b.leave("task-stuck", "research")
+			b.leave("task-other", "research")
+			if test.unanswered != "" {
+				b.leave("task-hung", "research")
+			}
+			b.builder.Engine = &heldEngine{boxEngine: b.engine, refused: stuck, unanswered: test.unanswered, slowFrom: "task-other"}
+			b.builder.CleanupLimit = 2 * limit
+			b.supervisor.Boxing.SweepLimit = limit
+			var started time.Time
+			type poll struct {
+				after time.Duration
+				ended bool
+			}
+			polled := make(chan poll, 1)
+			b.supervisor.Link = &firstAsked{Link: b.link, look: func() {
+				state, held, err := b.supervisor.States.State("task-other")
+				polled <- poll{after: time.Since(started), ended: err == nil && (!held || state.Ended())}
+			}}
+
+			started = time.Now()
+			b.start()
+
+			select {
+			case got := <-polled:
+				if test.unanswered == "" && !got.ended {
+					t.Error("the other task's run state had not ended when Dash was first asked for tasks")
+				}
+				if test.unanswered != "" && got.after > limit*7/4 {
+					t.Errorf("Dash was first asked after %s, want about %s, as the engine did not answer", got.after, limit)
+				}
+				if got.after > 2*limit+time.Second {
+					t.Errorf("Dash was first asked after %s, want %s at most", got.after, 2*limit)
+				}
+			case <-time.After(30 * time.Second):
+				t.Fatal("Dash was never asked for tasks")
+			}
+			if said := b.output.String(); !strings.Contains(said, stuck+" was left") {
+				t.Errorf("the owner was told %q, want %s named", said, stuck)
+			}
+		})
 	}
 }

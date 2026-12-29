@@ -83,7 +83,9 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 		workers = append(workers, updater)
 	}
 	if supervisor != nil {
-		if link, err := d.taskLink(bench); err == nil {
+		if link, err := d.taskLink(bench); err != nil {
+			_, _ = fmt.Fprintf(out, "tasks still use the address Mission Control was at when the daemon started: %v\n", err)
+		} else {
 			supervisor.Link = link
 		}
 		workers = append(workers, supervisor)

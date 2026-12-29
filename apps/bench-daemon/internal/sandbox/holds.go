@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"context"
 	"slices"
 	"sync"
 )
@@ -24,17 +25,21 @@ type holdSet struct {
 
 func (h *holds) newSet() *holdSet { return &holdSet{holds: h} }
 
-// take holds each of the keys. A nil set holds nothing.
-func (s *holdSet) take(keys ...string) {
+// take holds each of the keys. A nil set holds nothing. When ctx ends during the
+// wait for a removal, the set keeps the keys before that one.
+func (s *holdSet) take(ctx context.Context, keys ...string) error {
 	if s == nil {
-		return
+		return nil
 	}
 	for _, key := range keys {
-		s.holds.take(key)
+		if err := s.holds.take(ctx, key); err != nil {
+			return err
+		}
 		s.mu.Lock()
 		s.keys = append(s.keys, key)
 		s.mu.Unlock()
 	}
+	return nil
 }
 
 // release gives up everything the set holds. A second call does nothing.
@@ -47,16 +52,23 @@ func (s *holdSet) release() {
 	s.keys = nil
 	s.mu.Unlock()
 
-	s.holds.mu.Lock()
-	defer s.holds.mu.Unlock()
+	s.holds.giveUp(keys...)
+}
+
+// giveUp takes back one hold of each of the keys.
+func (h *holds) giveUp(keys ...string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	for _, key := range keys {
-		if s.holds.held[key]--; s.holds.held[key] <= 0 {
-			delete(s.holds.held, key)
+		if h.held[key]--; h.held[key] <= 0 {
+			delete(h.held, key)
 		}
 	}
 }
 
-func (h *holds) take(key string) {
+// take holds the key and waits out a removal of it. When ctx ends first, the
+// key is not held for this caller.
+func (h *holds) take(ctx context.Context, key string) error {
 	h.mu.Lock()
 	if h.held == nil {
 		h.held = map[string]int{}
@@ -65,8 +77,15 @@ func (h *holds) take(key string) {
 	removal := h.removing[key]
 	h.mu.Unlock()
 
-	if removal != nil {
-		<-removal
+	if removal == nil {
+		return nil
+	}
+	select {
+	case <-removal:
+		return nil
+	case <-ctx.Done():
+		h.giveUp(key)
+		return ctx.Err()
 	}
 }
 

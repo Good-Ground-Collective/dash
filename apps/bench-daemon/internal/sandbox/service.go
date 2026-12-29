@@ -294,7 +294,7 @@ func (s *Stack) discard(ctx context.Context, containers []string) error {
 		if id == "" {
 			continue
 		}
-		failures = append(failures, gone(ctx, func() error { return s.builder.Engine.RemoveContainer(ctx, id) }))
+		failures = append(failures, gone(ctx, id, func() error { return s.builder.Engine.RemoveContainer(ctx, id) }))
 	}
 	return errors.Join(failures...)
 }

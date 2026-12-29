@@ -222,6 +222,14 @@ func TestAStartRemovesWhatACrashLeftWhenDashCannotBeReached(t *testing.T) {
 	}
 }
 
+// silentAfterSeconds gives the bench's chats a silence limit of real seconds. A
+// held limit fired by hand can be restarted by the daemon noting the runner's
+// start or output afterwards. The limit counts preparation too, so it leaves
+// that room.
+func silentAfterSeconds(b *bench) {
+	b.link.limits = &standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 900, SilenceLimitSeconds: new(5)}
+}
+
 func TestEveryEndingOfABoxedTaskLeavesNothing(t *testing.T) {
 	var limits <-chan *time.Timer
 	running := func(b *containerBench) {
@@ -246,7 +254,7 @@ func TestEveryEndingOfABoxedTaskLeavesNothing(t *testing.T) {
 			b.server.RequestTaskCancel(id)
 		}},
 		{name: "time limit", runner: untilCancelled, setup: holdLimit, end: expire},
-		{name: "silence limit", runner: deaf, chat: true, setup: holdLimit, end: expire},
+		{name: "silence limit", runner: deaf, chat: true, setup: func(b *containerBench) { silentAfterSeconds(b.bench) }},
 		{name: "lease lost", runner: untilCancelled, end: func(b *containerBench, id string, _ func()) {
 			running(b)
 			b.server.ExpireTaskLease(id)

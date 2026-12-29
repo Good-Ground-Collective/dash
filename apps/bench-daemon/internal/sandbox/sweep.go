@@ -36,16 +36,19 @@ func (b *Builder) Sweep(ctx context.Context) error {
 		if !b.leftBehind(container.Labels, bench) || !namedAsMade(container) {
 			continue
 		}
-		failures = append(failures, gone(ctx, func() error { return b.Engine.RemoveContainer(ctx, container.ID) }))
+		failures = append(failures, gone(ctx, container.Labels[LabelContainer], func() error { return b.Engine.RemoveContainer(ctx, container.ID) }))
 	}
 
+	if timeUsedUp(ctx) {
+		return errors.Join(append(failures, fmt.Errorf("list the networks an earlier run left: %w", errNotAsked))...)
+	}
 	networks, err := b.Engine.ListNetworks(ctx, mine)
 	if err != nil {
 		return errors.Join(append(failures, fmt.Errorf("list the networks an earlier run left: %w", err))...)
 	}
 	for _, network := range networks {
 		if b.leftBehind(network.Labels, bench) {
-			failures = append(failures, gone(ctx, func() error { return b.Engine.RemoveNetwork(ctx, network.ID) }))
+			failures = append(failures, gone(ctx, network.Name, func() error { return b.Engine.RemoveNetwork(ctx, network.ID) }))
 		}
 	}
 	return errors.Join(failures...)

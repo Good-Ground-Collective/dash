@@ -25,9 +25,12 @@ const (
 // records in it, if that process is still the runner and not another that took
 // its pid. A chat's folder is kept, so the chat can resume, unless nobody
 // picked it up for resumeWindow since it last ran, when its work is saved and
-// its folder removed. An engine that does not answer keeps Dash from being asked
-// for the sweep's limit and, when it stops answering after the sweep, once more
-// for that long, however many tasks and chats there are.
+// its folder removed. An engine that does not answer the sweep within its limit
+// keeps Dash from being asked for that long and no longer. One that did answer,
+// even if something could not be removed, is waited for, to clear those chats
+// and end run states, for at most the limit once more. So the clean-up delays
+// Dash by twice the limit at most, however many tasks and chats there are; the
+// poll's own check of the engine comes after it.
 func (s *Supervisor) cleanUpBeforePolling(ctx context.Context) {
 	s.mu.Lock()
 	swept := !s.keeping.tried.IsZero()
@@ -45,7 +48,7 @@ func (s *Supervisor) cleanUpBeforePolling(ctx context.Context) {
 	}
 	s.mu.Lock()
 	s.cleaned = true
-	engineAnswers := s.keeping.swept
+	engineAnswers := !s.keeping.unanswered
 	s.mu.Unlock()
 	s.removeLeftoverRunFiles(context.WithoutCancel(ctx))
 	s.kept = map[string]LedgerEntry{}

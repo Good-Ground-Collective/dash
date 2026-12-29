@@ -13,6 +13,11 @@ import (
 
 const conflictRetry = 100 * time.Millisecond
 
+// errNotAsked stands for what the engine was not asked about because the time
+// for it was used up. It is no context error: the engine left nothing
+// unanswered.
+var errNotAsked = errors.New("not asked about, as the time for it was used up")
+
 // Remove takes away every container and network carrying the task's labels,
 // containers first, and then the record of them. Nothing is removed for its
 // name alone, nothing marked as another bench's, and no container that is not
@@ -38,6 +43,10 @@ func (b *Builder) Remove(ctx context.Context, taskID string) error {
 	return nil
 }
 
+func timeUsedUp(ctx context.Context) bool {
+	return errors.Is(ctx.Err(), context.DeadlineExceeded)
+}
+
 func (b *Builder) removeContainers(ctx context.Context, taskID, bench string) error {
 	containers, err := b.Engine.ListContainers(ctx, ownedLabels(taskID))
 	if err != nil {
@@ -52,13 +61,16 @@ func (b *Builder) removeContainers(ctx context.Context, taskID, bench string) er
 		case !mayRemove(container.Labels, bench):
 			others = append(others, name)
 		default:
-			failures = append(failures, gone(ctx, func() error { return b.Engine.RemoveContainer(ctx, container.ID) }))
+			failures = append(failures, gone(ctx, name, func() error { return b.Engine.RemoveContainer(ctx, container.ID) }))
 		}
 	}
 	return errors.Join(append(failures, leftAsAnothers("docker rm -f -v", others))...)
 }
 
 func (b *Builder) removeNetworks(ctx context.Context, taskID, bench string) error {
+	if timeUsedUp(ctx) {
+		return errNotAsked
+	}
 	networks, err := b.Engine.ListNetworks(ctx, ownedLabels(taskID))
 	if err != nil {
 		return err
@@ -68,7 +80,7 @@ func (b *Builder) removeNetworks(ctx context.Context, taskID, bench string) erro
 	for _, network := range networks {
 		switch {
 		case mayRemove(network.Labels, bench):
-			failures = append(failures, gone(ctx, func() error { return b.Engine.RemoveNetwork(ctx, network.ID) }))
+			failures = append(failures, gone(ctx, network.Name, func() error { return b.Engine.RemoveNetwork(ctx, network.ID) }))
 		case network.Name == networkName(taskID):
 			others = append(others, network.Name)
 		}
@@ -106,18 +118,30 @@ func nameAsTasks(names []string, taskID string) (string, bool) {
 }
 
 // gone calls remove until the object is gone, waiting out a removal already in
-// progress.
-func gone(ctx context.Context, remove func() error) error {
+// progress, and fails saying what was left and why. The error says
+// context.DeadlineExceeded only when the engine did not answer: a refusal that
+// lasts until the time is used up is answered alone, and what there was no time
+// to ask about is errNotAsked.
+func gone(ctx context.Context, what string, remove func() error) error {
+	if timeUsedUp(ctx) {
+		return fmt.Errorf("%s was left: %w", what, errNotAsked)
+	}
+	var refusal error
 	for {
 		err := remove()
 		switch {
 		case err == nil || errors.Is(err, docker.ErrNotFound):
 			return nil
-		case !errors.Is(err, docker.ErrConflict):
-			return err
+		case errors.Is(err, docker.ErrConflict):
+			refusal = err
+		case refusal == nil || !timeUsedUp(ctx):
+			return fmt.Errorf("%s was left: %w", what, err)
 		}
 		if waitErr := pause(ctx, conflictRetry); waitErr != nil {
-			return errors.Join(err, waitErr)
+			if !timeUsedUp(ctx) {
+				refusal = errors.Join(refusal, waitErr)
+			}
+			return fmt.Errorf("%s was left: %w", what, refusal)
 		}
 	}
 }
