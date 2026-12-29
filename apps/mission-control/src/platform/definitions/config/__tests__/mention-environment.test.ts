@@ -38,7 +38,9 @@ describe('MentionEnvironment through AppConfig', () => {
       MENTION_CACHED_INPUT_USD_PER_MTOK: '0.5',
     });
 
-    expect(config.briefing?.monthlyBudgetUsd).toBe(40);
+    expect(config.budgetDefaults.briefingMonthlyBudgetMicroUsd).toBe(
+      40_000_000,
+    );
     expect(config.mentions).toMatchObject({
       monthlyBudgetUsd: 1.5,
       prices: { inputUsdPerMTok: 2, cachedInputUsdPerMTok: 0.5 },

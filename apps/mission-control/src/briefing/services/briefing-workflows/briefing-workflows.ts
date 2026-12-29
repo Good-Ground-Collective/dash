@@ -95,12 +95,13 @@ export interface BriefingWorkflows extends WorkflowModule {
  * clock reads one of that workspace's briefing hours; see `BriefingSchedule` for why zones on a
  * 30- or 45-minute offset are briefed at :30 or :45. It queues people oldest first, and each
  * person's workspaces oldest first. Each workspace has its own budget, so when one runs out
- * partway, its runs queued later are the ones skipped and other workspaces' runs go on. A run's workspace is fixed when it is queued, and a run whose person is no longer a
- * member of it when the run starts ends without a briefing. So does a queued run whose input is
- * malformed or names no workspace, which is logged. Without a configured writer nothing is
- * scheduled, and activation deletes a leftover schedule and cancels any run still waiting on the
- * queue, since such a run could only fail. A run that is dequeued before activation cancels it
- * ends without a briefing, rather than failing.
+ * partway, its runs queued later are the ones skipped and other workspaces' runs go on. A run's
+ * workspace is fixed when it is queued, and a run whose person is no longer a member of it when the
+ * run starts ends without a briefing. So does a queued run whose input is malformed or names no
+ * workspace, which is logged. Without a configured writer nothing is scheduled, and activation
+ * deletes a leftover schedule and cancels any run still waiting on the queue, since such a run
+ * could only fail. A run that is dequeued before activation cancels it ends without a briefing,
+ * rather than failing.
  */
 export class DbosBriefingWorkflows implements BriefingWorkflows {
   private readonly briefings: BriefingRepository;

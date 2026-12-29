@@ -45,7 +45,9 @@ describe('ReviewPickEnvironment through AppConfig', () => {
       REVIEW_PICKS_OUTPUT_USD_PER_MTOK: '3',
     });
 
-    expect(config.briefing?.monthlyBudgetUsd).toBe(40);
+    expect(config.budgetDefaults.briefingMonthlyBudgetMicroUsd).toBe(
+      40_000_000,
+    );
     expect(config.reviewPicks).toMatchObject({
       model: 'gpt-briefing',
       monthlyBudgetUsd: 12.5,
