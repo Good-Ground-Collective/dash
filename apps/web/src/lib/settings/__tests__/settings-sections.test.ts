@@ -15,7 +15,7 @@ describe('settingsGroups', () => {
       ]),
     ).toEqual([
       ['Account', ['Profile', 'Security']],
-      ['Workspace', ['General', 'Members', 'Invites']],
+      ['Workspace', ['General', 'Members', 'Invites', 'Budgets']],
       ['Integrations', ['GitHub', 'Jira']],
       ['GitHub feed', ['Watched checks', 'Review bots', 'Ticket links']],
       [
@@ -81,6 +81,7 @@ describe('SettingsSections', () => {
     ['/settings/workspace/new', 'General'],
     ['/settings/workspace/members', 'Members'],
     ['/settings/workspace/invites', 'Invites'],
+    ['/settings/workspace/budgets', 'Budgets'],
     ['/settings/integrations/github', 'GitHub'],
     ['/settings/integrations/github/acme-labs', 'GitHub'],
     ['/settings/integrations/jira', 'Jira'],
@@ -119,6 +120,7 @@ describe('SettingsSections.visible', () => {
       'General',
       'Members',
       'Invites',
+      'Budgets',
     ]);
   });
 
@@ -127,6 +129,6 @@ describe('SettingsSections.visible', () => {
     ['another workspace is active', acting(['invites:manage'], 'w2')],
     ['the workspaces are unknown', null],
   ])('leaves Invites out when %s', (_why, workspaces) => {
-    expect(listed(workspaces)).toEqual(['General', 'Members']);
+    expect(listed(workspaces)).toEqual(['General', 'Members', 'Budgets']);
   });
 });
