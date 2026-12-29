@@ -28,6 +28,17 @@ type Settings struct {
 
 	// SandboxCaps are the person's caps on task containers, which pair keeps.
 	SandboxCaps
+
+	// SandboxDisk are the person's limits on what tasks leave on disk, which
+	// pair keeps.
+	SandboxDisk
+}
+
+// SandboxDisk are how much of the disk what tasks leave behind for later ones
+// may take. An absent field takes the daemon's default.
+type SandboxDisk struct {
+	SandboxImageCapBytes *int64 `json:"sandboxImageCapBytes,omitempty"`
+	SandboxStoreCapBytes *int64 `json:"sandboxStoreCapBytes,omitempty"`
 }
 
 // SandboxCaps are what every task container may use at most. An absent field
@@ -112,6 +123,24 @@ func (f File) SandboxCaps() (SandboxCaps, error) {
 	var stored SandboxCaps
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		return SandboxCaps{}, fmt.Errorf("parse config file %s: %w", f.path, err)
+	}
+	return stored, nil
+}
+
+// SandboxDisk reads only the disk limits, so that a bench that is not paired
+// still has them. A missing file leaves them unset.
+func (f File) SandboxDisk() (SandboxDisk, error) {
+	raw, err := os.ReadFile(f.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return SandboxDisk{}, nil
+	}
+	if err != nil {
+		return SandboxDisk{}, fmt.Errorf("read config file: %w", err)
+	}
+
+	var stored SandboxDisk
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return SandboxDisk{}, fmt.Errorf("parse config file %s: %w", f.path, err)
 	}
 	return stored, nil
 }

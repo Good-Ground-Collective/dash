@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -40,6 +41,15 @@ type Boxing struct {
 	Workspaces BoxedWorkspaces
 	Runner     ScriptSource
 	Images     BaseImages
+	// Cleaner removes what earlier runs of the daemon and finished tasks left
+	// on the container engine. Nil removes only what the ledger names, at the
+	// start.
+	Cleaner Cleaner
+
+	// SweepLimit is how long the clean-up at a start may wait for the engine:
+	// once for what an earlier daemon left on it, and once for the chats and
+	// states cleared after that. Zero means 30 seconds.
+	SweepLimit time.Duration
 
 	// BaseRetry is the first wait before asking for the base image again, which
 	// doubles with each try. Zero means 30 seconds.
@@ -155,29 +165,9 @@ func (s *Supervisor) keepBaseImage(ctx context.Context) {
 	}
 }
 
-// removeLeftoverStacks removes the containers and networks an earlier daemon
-// left, before anything those containers can still write to is saved or
-// removed. They are found by the tasks the ledger names, never by what else the
-// engine holds.
-func (s *Supervisor) removeLeftoverStacks(ctx context.Context) {
-	if s.Boxing == nil || s.Stacks == nil {
-		return
+func (s *Supervisor) sweepLimit() time.Duration {
+	if s.Boxing == nil {
+		return defaultSweepLimit
 	}
-	tasks, err := s.Boxing.Workspaces.Stacked()
-	if err != nil {
-		s.say("could not read which tasks may have containers left: %v", err)
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stackReleaseLimit)
-	defer cancel()
-
-	var removals sync.WaitGroup
-	for _, taskID := range tasks {
-		removals.Go(func() {
-			if err := s.Stacks.Remove(ctx, taskID); err != nil {
-				s.say("task %s: remove what the last run left: %v", taskID, err)
-			}
-		})
-	}
-	removals.Wait()
+	return cmp.Or(s.Boxing.SweepLimit, defaultSweepLimit)
 }

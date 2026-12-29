@@ -81,11 +81,11 @@ func (b *Builder) createFolderContainer(ctx context.Context, run FolderRun) (str
 		Command:    append([]string{"-e", run.Script, "--", TaskMount}, run.Args...),
 		User:       fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		WorkingDir: "/",
-		Labels:     createdLabels(run.TaskID, run.ClaimID),
 		Network:    noNetwork,
 		Mounts:     []docker.Mount{{Type: docker.BindMount, Source: run.Dir, Target: TaskMount}},
 		Limits:     limits,
 	}
+	spec.Labels = b.containerLabels(run.TaskID, run.ClaimID, spec.Name)
 	if err := b.Records.RecordContainer(run.TaskID, spec.Name); err != nil {
 		return "", fmt.Errorf("record the container: %w", err)
 	}

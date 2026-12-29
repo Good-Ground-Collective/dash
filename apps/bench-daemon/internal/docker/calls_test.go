@@ -64,6 +64,11 @@ func calls() []call {
 			method: "GET", path: "/v1.44/images/ghcr.io/org/base:v1/json", status: 200, reply: `{"Id":"sha256:ab"}`,
 		},
 		{
+			name:   "read image history",
+			invoke: func(ctx context.Context, c *docker.Client) error { return only(c.ImageHistory(ctx, "base:v1")) },
+			method: "GET", path: "/v1.44/images/base:v1/history", status: 200, reply: `[]`,
+		},
+		{
 			name: "pull image",
 			invoke: func(ctx context.Context, c *docker.Client) error {
 				return c.PullImage(ctx, "localhost:5000/base:v1", nil)
@@ -364,13 +369,14 @@ func TestWaitContainerOutlastsTheCallTimeLimit(t *testing.T) {
 func TestClientReadsTheAnswers(t *testing.T) {
 	client := fakeEngine(t, func(w http.ResponseWriter, r *http.Request) {
 		replies := map[string]string{
-			"/version":                  dockerVersion,
-			"/v1.44/images/base/json":   `{"Id":"sha256:ab","RepoTags":["base:v1"],"Size":5,"Config":{"Labels":{"task":"t1"},"OnBuild":["RUN true"]}}`,
-			"/v1.44/networks":           `[{"Id":"n1","Name":"net","Labels":{"task":"t1"}}]`,
-			"/v1.44/containers/create":  `{"Id":"c1","Warnings":["no swap limit"]}`,
-			"/v1.44/containers/json":    `[{"Id":"c1","Names":["/box"],"Image":"base","State":"exited","Labels":{"task":"t1"}}]`,
-			"/v1.44/containers/c1/json": `{"Id":"c1","Name":"/box","Config":{"Labels":{"task":"t1"}},"State":{"Status":"exited","ExitCode":137,"OOMKilled":true,"Health":{"Status":"unhealthy"}}}`,
-			"/v1.44/containers/c1/wait": `{"StatusCode":1,"Error":{"Message":"the runtime broke"}}`,
+			"/version":                   dockerVersion,
+			"/v1.44/images/base/json":    `{"Id":"sha256:ab","RepoTags":["base:v1"],"Size":5,"Config":{"Labels":{"task":"t1"},"OnBuild":["RUN true"]},"RootFS":{"Type":"layers","Layers":["sha256:l1","sha256:l2"]}}`,
+			"/v1.44/images/base/history": `[{"Id":"sha256:ab","Size":0},{"Id":"<missing>","Size":5},{"Id":"<missing>"}]`,
+			"/v1.44/networks":            `[{"Id":"n1","Name":"net","Labels":{"task":"t1"}}]`,
+			"/v1.44/containers/create":   `{"Id":"c1","Warnings":["no swap limit"]}`,
+			"/v1.44/containers/json":     `[{"Id":"c1","Names":["/box"],"Image":"base","State":"exited","Labels":{"task":"t1"}}]`,
+			"/v1.44/containers/c1/json":  `{"Id":"c1","Name":"/box","Config":{"Labels":{"task":"t1"}},"State":{"Status":"exited","ExitCode":137,"OOMKilled":true,"Health":{"Status":"unhealthy"}}}`,
+			"/v1.44/containers/c1/wait":  `{"StatusCode":1,"Error":{"Message":"the runtime broke"}}`,
 		}
 		_, _ = io.WriteString(w, replies[r.URL.Path])
 	})
@@ -383,8 +389,12 @@ func TestClientReadsTheAnswers(t *testing.T) {
 		t.Errorf("Version() error %v (-want +got):\n%s", err, diff)
 	}
 	image, err := client.InspectImage(ctx, "base")
-	if diff := cmp.Diff(docker.Image{ID: "sha256:ab", Tags: []string{"base:v1"}, Size: 5, Labels: mine, OnBuild: []string{"RUN true"}}, image); diff != "" || err != nil {
+	if diff := cmp.Diff(docker.Image{ID: "sha256:ab", Tags: []string{"base:v1"}, Size: 5, Labels: mine, OnBuild: []string{"RUN true"}, Layers: []string{"sha256:l1", "sha256:l2"}}, image); diff != "" || err != nil {
 		t.Errorf("InspectImage() error %v (-want +got):\n%s", err, diff)
+	}
+	steps, err := client.ImageHistory(ctx, "base")
+	if diff := cmp.Diff([]int64{0, 5, -1}, steps); diff != "" || err != nil {
+		t.Errorf("ImageHistory() error %v (-want +got):\n%s", err, diff)
 	}
 	networks, err := client.ListNetworks(ctx, mine)
 	if diff := cmp.Diff([]docker.Network{{ID: "n1", Name: "net", Labels: mine}}, networks); diff != "" || err != nil {

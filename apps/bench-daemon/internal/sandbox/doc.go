@@ -1,6 +1,7 @@
 // Package sandbox builds the stack a task runs in: its image, a network of its
 // own and the services beside it, as the repository's stack file asks, and
-// takes its containers and network away again. Images are kept.
+// takes its containers and network away again. Images and package stores are
+// kept for later tasks, until a prune finds them over the bench's limits.
 //
 // The repository is not trusted. A file of it is opened only inside the clone
 // and never through a link, and no environment value of its stack file reaches

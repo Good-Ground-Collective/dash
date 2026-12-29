@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,6 +14,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"syscall"
 	"time"
 
@@ -86,11 +88,15 @@ func run(ctx context.Context) error {
 	keys := newKeyStore(configDir, home)
 	engine := docker.New(docker.Sockets{Env: os.Getenv, Home: home, System: docker.SystemSocket})
 	containers := toolchain.SandboxCheck{Engine: engine, RunsTasks: tasks.SandboxRequired, AsRoot: runsAsRoot(os.Geteuid(), os.Args[1:], account)}
+	stateDir := filepath.Dir(backlogPath)
 	stacks := &sandbox.Builder{
 		Engine:           engine,
 		Caps:             benchCaps(settings.NewFile(configDir)),
 		Version:          version,
 		DevelopmentImage: os.Getenv(sandbox.DevelopmentImageVariable),
+		Bench:            benchValue(stateDir, os.Stderr),
+		HistoryPath:      filepath.Join(stateDir, "sandbox-history.json"),
+		DiskLimits:       benchDisk(settings.NewFile(configDir)),
 	}
 	tasksReader := toolchain.Checker{
 		Sandbox: containers,
@@ -105,7 +111,6 @@ func run(ctx context.Context) error {
 	taskTools.LocateFlightRules = func(toolDirs []string) (string, error) {
 		return harnessRunner.WithDirs(toolDirs...).Locate("flight-rules")
 	}
-	stateDir := filepath.Dir(backlogPath)
 	claudeSettings := harness.ClaudeSettings{ConfigDir: os.Getenv("CLAUDE_CONFIG_DIR"), Home: home}
 	heartbeatsData := harness.ResolvePluginDataDir(os.Getenv, home)
 	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings, containers, heartbeatsData, stacks)
@@ -170,7 +175,7 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 	workspaces := tasks.NewGitWorkspaces(tasksDir, records, runner)
 	stacks.Records = workspaces
 	workspaces.Boxes = stacks
-	boxing := &tasks.Boxing{OS: runtime.GOOS, Workspaces: workspaces, Runner: source, Images: stacks}
+	boxing := &tasks.Boxing{OS: runtime.GOOS, Workspaces: workspaces, Runner: source, Images: stacks, Cleaner: stacks}
 	return &tasks.Supervisor{
 		Runner:         source,
 		Env:            tools,
@@ -221,6 +226,42 @@ func benchCaps(config settings.File) func() (sandbox.Caps, error) {
 			return sandbox.Caps{}, err
 		}
 		return sandbox.CapsFrom(set)
+	}
+}
+
+// benchValue answers the bench's value in stateDir, read until it can be had and
+// then kept, so that a later failure to read it changes nothing about what this
+// process takes for its own. While there is none to be had, nothing is marked
+// or swept, and out is told once why.
+func benchValue(stateDir string, out io.Writer) func() string {
+	var mu sync.Mutex
+	var kept string
+	var told bool
+	return func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		if kept != "" {
+			return kept
+		}
+		value, err := sandbox.BenchValue(stateDir)
+		if err != nil && !told {
+			told = true
+			_, _ = fmt.Fprintln(out, "bench-daemon: nothing left behind can be swept:", err)
+		}
+		kept = value
+		return kept
+	}
+}
+
+// benchDisk reads the limits on what tasks leave on disk from config each time,
+// so that a change applies to the next clean-up.
+func benchDisk(config settings.File) func() (sandbox.DiskLimits, error) {
+	return func() (sandbox.DiskLimits, error) {
+		set, err := config.SandboxDisk()
+		if err != nil {
+			return sandbox.DiskLimits{}, err
+		}
+		return sandbox.DiskFrom(set)
 	}
 }
 

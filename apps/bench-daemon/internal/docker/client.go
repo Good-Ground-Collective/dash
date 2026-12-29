@@ -76,6 +76,8 @@ type request struct {
 	document any
 	// secrets are masked in whatever the engine says went wrong.
 	secrets []string
+	// maxBytes is the largest answer read. Zero means 8 MiB.
+	maxBytes int
 }
 
 func (r request) failure(message string, causes ...error) *Error {
@@ -180,11 +182,12 @@ func (c *Client) exchange(ctx context.Context, r request, out any) error {
 		return nil
 	}
 
-	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	limit := cmp.Or(r.maxBytes, maxResponseBytes)
+	raw, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
 	if err != nil {
 		return r.transportFailure(ctx, err)
 	}
-	if len(raw) > maxResponseBytes {
+	if len(raw) > limit {
 		return r.failure("the engine's answer is too large")
 	}
 	if err := json.Unmarshal(raw, out); err != nil {

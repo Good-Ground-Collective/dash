@@ -52,6 +52,10 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 	}
 
 	out := shared(d.Out)
+	supervisor := d.taskSupervisor(bench, out)
+	if supervisor != nil {
+		supervisor.SweepLeftovers(ctx)
+	}
 	bench = d.followMovedAddress(ctx, bench, out)
 	bench = d.watchForMove(ctx, bench, out, stopMoved)
 
@@ -78,8 +82,12 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 	if updater := d.harnessUpdater(bench, tracker, out); updater != nil {
 		workers = append(workers, updater)
 	}
-	supervisor := d.taskSupervisor(bench, out)
 	if supervisor != nil {
+		if link, err := d.taskLink(bench); err != nil {
+			_, _ = fmt.Fprintf(out, "tasks still use the address Mission Control was at when the daemon started: %v\n", err)
+		} else {
+			supervisor.Link = link
+		}
 		workers = append(workers, supervisor)
 	}
 	return runBeside(ctx, workers, func(running context.Context) error {

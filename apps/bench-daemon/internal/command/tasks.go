@@ -28,17 +28,26 @@ func (d *Daemon) taskSupervisor(bench pairedBench, out io.Writer) *tasks.Supervi
 		}
 	}
 
-	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
+	link, err := d.taskLink(bench)
 	if err != nil {
 		d.say("Tasks are off: %v", err)
 		return nil
 	}
 
 	supervisor := d.Tasks.Clone()
-	supervisor.Link = benchLink{daemon: d, client: client, benchID: bench.settings.BenchID}
+	supervisor.Link = link
 	supervisor.Out = out
 	supervisor.Busy = d.taskBusy
 	return supervisor
+}
+
+// taskLink is the connection of the task supervisor to Dash as this bench.
+func (d *Daemon) taskLink(bench pairedBench) (benchLink, error) {
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
+	if err != nil {
+		return benchLink{}, err
+	}
+	return benchLink{daemon: d, client: client, benchID: bench.settings.BenchID}, nil
 }
 
 // supervisedHost describes the bench as host does, except that the tasks field

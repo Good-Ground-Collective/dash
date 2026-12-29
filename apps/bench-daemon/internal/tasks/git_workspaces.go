@@ -474,7 +474,10 @@ func (g *GitWorkspaces) Sessions(context.Context) ([]LedgerEntry, error) {
 // as working in a folder is stopped first, and a folder whose runner could not
 // be stopped is left until it can be, so nothing is removed from under a process
 // still using it. The worktree of a later run whose clone is gone is removed; an
-// earlier version's is kept, as its clone may only be on a disk not mounted.
+// earlier version's is kept, as its clone may only be on a disk not mounted. The
+// folder of a boxed task the ledger names containers or a network for is kept
+// without asking the engine, which the caller has just had remove them: Release
+// takes it away once they are gone.
 func (g *GitWorkspaces) ReleaseAll(ctx context.Context, now time.Time) error {
 	entries, err := g.ledger.Entries()
 	if err != nil {
@@ -482,6 +485,10 @@ func (g *GitWorkspaces) ReleaseAll(ctx context.Context, now time.Time) error {
 	}
 	var failures []error
 	for _, entry := range entries {
+		if entry.Boxed && entry.hasStack() && !entry.isChat() && g.Boxes != nil {
+			failures = append(failures, fmt.Errorf("task %s: its containers are not known to be gone, so its folder is kept", entry.TaskID))
+			continue
+		}
 		if !entry.isChat() && !entry.Boxed && entry.Clone != "" && !entry.Disposable && (entry.Earlier || exists(entry.Clone)) {
 			entry.SaveFirst = true
 			if _, err := g.ledger.Change(entry.TaskID, func(held *LedgerEntry) { held.SaveFirst = true }); err != nil {

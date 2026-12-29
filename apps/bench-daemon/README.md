@@ -922,7 +922,9 @@ everything. That happens when:
 A save during clean-up runs on the loop that polls Dash, so the bench claims
 nothing new and cannot stop until the save ends. That takes at most those 5
 minutes for each folder, after any wait for another task that is adding or
-removing a folder of the same clone.
+removing a folder of the same clone. A boxed chat's save runs beside the
+polling, one at a time, so the bench goes on claiming. It still can't stop until
+the save under way ends.
 
 A repository started in a folder that holds tracked files has its files saved
 with the rest, and keeps the folder only for such a commit. A version that is
@@ -1390,9 +1392,11 @@ The Docker socket, your home folder, SSH keys, `gh` login, Claude config and
 keychain are not, and neither is any other run's folder or token.
 
 The tasks of one repository share a pnpm store, a volume named
-`dash-pnpm-store-<repository>-<hash>`, so tasks of the same repository can
-change files that each other run. Tasks of other repositories never see it.
-A task with no repository shares none: what it installs stays in its container.
+`dash-pnpm-store-<repository>-<hash>-<bench>`, so tasks of the same repository
+can change files that each other run. Tasks of other repositories never see it,
+and neither does another daemon on the machine. A task with no repository shares
+none: what it installs stays in its container. You can delete a store at any
+time between runs, and the next run makes it again.
 
 The runner's environment is the image's own and a fixed list: `HOME`,
 `CLAUDE_CONFIG_DIR`, `AGENTIC_STATE_DIR`, `DASH_STATE_DIR`, `DASH_TASK_ID`,
@@ -1455,12 +1459,8 @@ cover:
 ### Ending and restarting
 
 Cancel, the time limit, a lost lease, revoked credentials and a stopping daemon
-stop the container as they stop a process. Every ending removes the runner's
-container, the services and the network, and a paused chat keeps its folder
-alone. A daemon that starts removes what an earlier one left for each task in
-its ledger before it saves or removes that task's folder. A container, network
-or volume that no ledger names, built images and the build cache are not removed
-yet.
+stop the container as they stop a process. [Cleaning up](#cleaning-up) says what
+each ending leaves.
 
 A chat that an earlier version of the daemon started can't move into a
 container, and ends as [Upgrading](#upgrading-from-a-daemon-that-ran-tasks-on-the-host)
@@ -1581,7 +1581,7 @@ service's image declares, as a database's does, is neither, and goes with its
 container. The daemon removes the containers, their volumes and the network
 however the task ends, and keeps the images it built. If the daemon is killed,
 or the engine doesn't answer, containers and networks can be left behind, which
-the next start removes for every task the ledger names.
+the daemon removes as [Cleaning up](#cleaning-up) says.
 
 ### Services added during a run
 
@@ -1638,6 +1638,141 @@ a reply holds nothing of the request, the engine or the bench beyond the name,
 host and port of a known service. The reason an agent gives is never logged.
 Requests and replies left by an earlier run of a task are discarded before its
 runner starts.
+
+## Cleaning up
+
+### What each ending leaves
+
+Done, failed, cancelled, the time limit, the silence limit, a lost lease and a
+stopping daemon all remove the runner's container, the services, the network,
+the anonymous volumes of those containers, the run's token folder, its state
+folders and the mission's settings. The task's folder, a clone or a worktree, is
+removed too.
+
+A chat is different while it can still be resumed. It keeps its folder, its
+session and its state folders, and no container or network. It keeps them when
+it pauses, when the daemon stops and when its lease lapses. Closing it in Dash,
+or leaving it for seven days, removes the folder after its work is saved.
+
+A folder whose work can't be saved stays, and the daemon tries again. The
+daemon never removes such a folder to free space. It never touches `kept` under
+its tasks folder.
+
+### After a crash
+
+A daemon that starts removes the containers and networks an earlier run left,
+before it asks Dash anything, and then the folders, run folders and mission
+settings. This works while Dash can't be reached. The folders wait, though, if
+there is no kept config to start from.
+
+The daemon marks what it creates with a random value of its own, kept in the
+`bench-id` file in its state folder. It removes only what carries that value, so
+two daemons on one machine leave each other's alone. It also removes the
+containers and networks of the tasks its ledger names, which covers ones made
+before there was a value. If the engine doesn't answer, the daemon gives up
+after 30 seconds, goes on polling and tries again every minute. The folders of
+those tasks stay until their containers are gone.
+
+Then the daemon saves and removes the folders of boxed chats left for seven
+days. That needs the engine too, so polling waits at most 30 seconds more for
+it, and not at all if the engine didn't answer before. A chat that couldn't be
+cleared keeps its folder and session, can be resumed, and is tried again every
+hour.
+
+If `bench-id` can't be read, the daemon marks nothing, removes nothing that
+carries a value, and prunes only the build cache. It tries to read it again every
+minute. Delete a damaged file, and the daemon makes a new one. A running daemon
+keeps the value it has read until it restarts.
+
+A task may have a container or network that carries a value the daemon can't
+match, for example after `bench-id` was made again. The daemon then leaves it,
+and keeps the task's folder, state and record, because the container may still
+write to them. The task can't run again on this bench until it is gone. The log
+names what was left and gives the command that removes it, such as
+`docker rm -f -v <name>` and `docker network rm <name>`. Run it only if it is
+this bench's and not another daemon's. The daemon then finishes the clean-up,
+within a minute after a start and otherwise at the latest at its next start.
+What carries the old value and belongs to no such task stays.
+
+### Pruning
+
+**Pruning can make the next build of your other projects slower**, because it
+trims Docker's build cache, which they share. To raise the limit, raise
+`sandboxImageCapBytes`.
+
+Once an hour, beside its other work, the daemon prunes what it keeps on disk.
+Two fields of its config file set the limits:
+
+| Field                  | Default | What it limits                         |
+| ---------------------- | ------- | -------------------------------------- |
+| `sandboxImageCapBytes` | 20 GB   | Dash's images and Docker's build cache |
+| `sandboxStoreCapBytes` | 10 GB   | the pnpm stores, all together          |
+
+Both are numbers of bytes: 40 GB is `40000000000`. Edit the file and the next
+prune reads it. `bench-daemon pair` keeps both.
+
+#### The build cache
+
+Docker has one build cache for the whole machine and can't say whose a part of
+it is.
+
+The one limit is split in half: with the default, 10 GB for the cache and 10 GB
+for Dash's images. When the cache is over its half, the daemon has Docker trim
+it to that size, oldest first. It leaves what was used in the last hour, and
+never asks for the whole cache. Under its half, the cache is not touched.
+
+What the cache shares with images is not counted here. The part shared with
+Dash's images counts in their half, and moves to the cache's half if the image
+is removed and the cache keeps it. What the cache shares only with images the
+daemon doesn't count, such as your own, counts in neither.
+
+#### Images and stores
+
+The daemon removes, least recently used first, images it built under
+`dash-sandbox/` and older releases of the sandbox image that it pulled. It stops
+when Dash's images are within their half. It keeps:
+
+- the sandbox image of its own release
+- an image a container uses
+- the image a chat that can be resumed last ran in
+- an image you also tagged as something else
+- an image whose removal would free nothing, because images that stay hold all of
+  its layers
+
+An old release and the images built on it share layers, so the release goes only
+once those images are gone.
+
+How the images are counted:
+
+- Each layer counts once, however many of Dash's images hold it. The images that
+  stay count too, so they can take up the half, or more than it, by themselves.
+- A layer that one of your own images also holds counts as well, though removing
+  Dash's image doesn't free it.
+- Some engines also keep each layer packed, and don't say how large that copy
+  is. The daemon then estimates how much of it images share.
+- When it can't tell exactly how much images share, it counts more rather than
+  less.
+- When the engine doesn't give the sizes of the layers, or takes over two
+  minutes to, the daemon removes no more images in that prune and the log says
+  so.
+- Images that lost their tags, and those of another daemon, don't count.
+
+Stores are removed the same way, and one a container uses stays.
+
+### What stays on the machine
+
+The daemon never removes these. Remove them yourself if you want the room back.
+
+- Images that stack files and services name, such as `postgres`.
+- Images, stores and pulled sandbox images from a daemon older than this
+  clean-up. `docker image ls` and `docker volume ls` show them.
+- A container or network from such a daemon that no ledger names.
+- The `dash-task/<task id>` branches that hold saved work, in your clones.
+- Anything that carries another daemon's value, or no Dash label.
+
+A daemon older than another one on the same machine may need to pull its sandbox
+image again after the newer one prunes it. A bench installed with `--no-tasks`
+cleans nothing up.
 
 ## Updating harnesses
 

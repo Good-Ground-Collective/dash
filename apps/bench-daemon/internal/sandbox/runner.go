@@ -91,6 +91,9 @@ func (s *Stack) CreateRunner(ctx context.Context, runner RunnerSpec) (*Runner, e
 // may reach the local network.
 func (s *Stack) prepareRunner(ctx context.Context) error {
 	if s.store != "" {
+		if err := s.hold.take(ctx, s.store); err != nil {
+			return fmt.Errorf("make the package store: %w", err)
+		}
 		if err := s.ensureStore(ctx); err != nil {
 			return fmt.Errorf("make the package store: %w", err)
 		}
@@ -115,6 +118,9 @@ func (s *Stack) ensureStore(ctx context.Context) (err error) {
 	volume := docker.VolumeSpec{Name: s.store, Labels: map[string]string{
 		LabelBenchDaemon: benchDaemonValue, LabelRepository: s.repository,
 	}}
+	if bench := s.builder.bench(); bench != "" {
+		volume.Labels[LabelBench] = bench
+	}
 	if err := s.builder.Engine.CreateVolume(ctx, volume); err != nil {
 		return err
 	}
@@ -155,5 +161,5 @@ func (r *Runner) Kill(ctx context.Context) error {
 func (r *Runner) Remove(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, defaultCleanup)
 	defer cancel()
-	return gone(ctx, func() error { return r.engine.RemoveContainer(ctx, r.id) })
+	return gone(ctx, r.id, func() error { return r.engine.RemoveContainer(ctx, r.id) })
 }

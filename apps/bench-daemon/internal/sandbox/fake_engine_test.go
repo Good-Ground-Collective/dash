@@ -44,6 +44,16 @@ func (j *journal) count(prefix string) int {
 	return count
 }
 
+// after is what follows prefix in the first event that starts with it.
+func (j *journal) after(prefix string) string {
+	for _, event := range j.all() {
+		if rest, found := strings.CutPrefix(event, prefix); found {
+			return rest
+		}
+	}
+	return ""
+}
+
 type fakeRecorder struct {
 	log       *journal
 	recordErr error

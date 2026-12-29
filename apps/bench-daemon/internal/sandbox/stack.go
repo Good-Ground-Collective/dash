@@ -30,6 +30,7 @@ type Stack struct {
 	store      string
 
 	builder *Builder
+	hold    *holdSet
 	taskID  string
 	claimID string
 	limits  docker.Limits
@@ -54,7 +55,7 @@ func (b *Builder) newStack(request Request, image string, limits docker.Limits) 
 		builder: b, taskID: request.TaskID, claimID: request.ClaimID, limits: limits,
 		isolated:   request.Boxed && !request.LocalNetwork,
 		repository: strings.ToLower(request.Repository),
-		store:      storeVolume(request.Repository),
+		store:      b.storeVolume(request.Repository),
 	}
 }
 
@@ -102,5 +103,8 @@ func (s *Stack) Remove(ctx context.Context) error {
 	s.mu.Unlock()
 
 	s.working.Wait()
-	return s.builder.Remove(ctx, s.taskID)
+	s.builder.noteUsed(s.Image, s.store)
+	err := s.builder.Remove(ctx, s.taskID)
+	s.hold.release()
+	return err
 }

@@ -12,6 +12,8 @@ type boxedRemoval struct {
 	underWay bool
 	tried    time.Time
 	said     bool
+	// ended is closed when the attempt under way is over.
+	ended chan struct{}
 }
 
 // endBoxedState ends a boxed run's state once its containers are gone, since a
@@ -25,6 +27,7 @@ func (s *Supervisor) endBoxedState(ctx context.Context, taskID string) {
 		return
 	}
 	s.removals.Go(func() {
+		defer close(removal.ended)
 		limited, cancel := context.WithTimeout(context.WithoutCancel(ctx), stackReleaseLimit)
 		defer cancel()
 
@@ -35,9 +38,30 @@ func (s *Supervisor) endBoxedState(ctx context.Context, taskID string) {
 		s.endState(taskID)
 
 		s.mu.Lock()
-		defer s.mu.Unlock()
 		delete(s.boxedRemovals, taskID)
+		s.mu.Unlock()
+		s.releaseCleared(ctx, []string{taskID})
 	})
+}
+
+// awaitRemovals waits for the removals under way, or for ctx to end.
+func (s *Supervisor) awaitRemovals(ctx context.Context) {
+	s.mu.Lock()
+	var underWay []chan struct{}
+	for _, removal := range s.boxedRemovals {
+		if removal.underWay {
+			underWay = append(underWay, removal.ended)
+		}
+	}
+	s.mu.Unlock()
+
+	for _, ended := range underWay {
+		select {
+		case <-ended:
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // startRemoval marks a removal as under way, and says whether one is due.
@@ -63,7 +87,7 @@ func (s *Supervisor) startRemoval(taskID string) (*boxedRemoval, bool) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	removal.underWay, removal.tried = true, s.now()
+	removal.underWay, removal.tried, removal.ended = true, s.now(), make(chan struct{})
 	return removal, true
 }
 

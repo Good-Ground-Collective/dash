@@ -31,6 +31,8 @@ type containerBench struct {
 	builder    *sandbox.Builder
 	script     string
 	stacks     *askedStacks
+	// boxes runs the git of the boxed folders, when the bench has a repository.
+	boxes *localContainers
 
 	mu   sync.Mutex
 	line map[string]any
