@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import {
+  adaId,
+  otherWorkspaceId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { BriefingRuns } from '#src/briefing/__tests__/support/briefing-runs.ts';
 import { InMemoryBriefingRepository } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import { BriefingNotRegisteredError } from '#src/briefing/errors.ts';
 import { DbosBriefingRetention } from '#src/briefing/services/briefing-retention/briefing-retention.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 class Stored {
   static async briefings(startedAt: Record<string, Date>) {
@@ -24,9 +28,20 @@ class Stored {
     briefings: InMemoryBriefingRepository;
     timeZone: string;
   }) {
+    return Stored.retentionAcross({
+      briefings: props.briefings,
+      zones: { [foundingWorkspaceId]: props.timeZone },
+    });
+  }
+
+  static retentionAcross(props: {
+    briefings: InMemoryBriefingRepository;
+    zones: Record<string, string>;
+  }) {
     return new DbosBriefingRetention({
       briefings: props.briefings,
-      ownerTimeZone: new FixedOwnerTimeZone({ timeZone: props.timeZone }),
+      workspaces: { ids: async () => Object.keys(props.zones) },
+      workspaceTimeZones: new FixedWorkspaceTimeZones({ zones: props.zones }),
     });
   }
 }
@@ -66,7 +81,7 @@ describe('DbosBriefingRetention', () => {
     ]);
   });
 
-  it('starts the month at midnight in the owner’s zone, not UTC', async () => {
+  it('starts the month at midnight in the workspace’s zone, not UTC', async () => {
     const now = new Date('2026-12-31T12:00:00Z');
     const briefings = await Stored.briefings({
       beforeLocalMonth: new Date('2026-12-01T04:59:59Z'),
@@ -79,6 +94,40 @@ describe('DbosBriefingRetention', () => {
       }),
     ).resolves.toBe(1);
     expect(Stored.starts(briefings)).toEqual(['2026-12-01T05:00:00.000Z']);
+  });
+});
+
+describe('DbosBriefingRetention across workspaces', () => {
+  it('keeps the rows of a workspace whose month started a day earlier than another’s', async () => {
+    const briefings = await Stored.briefings({
+      beforeTokyoMonth: new Date('2026-11-30T14:59:59Z'),
+      atTokyoMonth: new Date('2026-11-30T15:00:00Z'),
+    });
+
+    await expect(
+      Stored.retentionAcross({
+        briefings,
+        zones: {
+          [foundingWorkspaceId]: 'UTC',
+          [otherWorkspaceId]: 'Asia/Tokyo',
+        },
+      }).prune({ now: new Date('2026-12-31T04:00:00Z') }),
+    ).resolves.toBe(1);
+    expect(Stored.starts(briefings)).toEqual(['2026-11-30T15:00:00.000Z']);
+  });
+
+  it('cuts at 30 days ago when no workspace’s month started before then', async () => {
+    const briefings = await Stored.briefings({
+      old: new Date('2026-10-06T03:59:59Z'),
+      edge: new Date('2026-10-06T04:00:00Z'),
+    });
+
+    await expect(
+      Stored.retentionAcross({ briefings, zones: {} }).prune({
+        now: new Date('2026-11-05T04:00:00Z'),
+      }),
+    ).resolves.toBe(1);
+    expect(Stored.starts(briefings)).toEqual(['2026-10-06T04:00:00.000Z']);
   });
 });
 
@@ -98,7 +147,7 @@ describe('DbosBriefingRetention edge cases', () => {
     expect(Stored.starts(briefings)).toEqual(['2026-11-04T04:00:00.000Z']);
   });
 
-  it('prunes as if the owner were in the fallback zone when the stored zone is not recognised', async () => {
+  it('prunes as if the workspace were in the fallback zone when its zone is not recognised', async () => {
     const briefings = await Stored.briefings({
       beforeLocalMonth: new Date('2026-12-01T04:59:59Z'),
       atLocalMonth: new Date('2026-12-01T05:00:00Z'),

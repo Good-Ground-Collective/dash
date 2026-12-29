@@ -122,9 +122,9 @@ describe('GET /briefings', () => {
   });
 });
 
-describe('GET /briefings with an unrecognised owner time zone', () => {
+describe('GET /briefings with an unrecognised workspace time zone', () => {
   it('answers with the month in the fallback zone', async () => {
-    const harness = Served.harness({ ownerTimeZone: 'Not/AZone' });
+    const harness = Served.harness({ timeZone: 'Not/AZone' });
 
     await expect(Served.briefings(harness)).resolves.toMatchObject({
       configured: true,
@@ -233,7 +233,7 @@ describe('GET /briefings budget', () => {
     expect(body.budget.spentUsd).toBeCloseTo(0.3);
   });
 
-  it('counts only spend since the month began in the owner’s zone', async () => {
+  it('counts only spend since the month began in the workspace’s zone', async () => {
     const harness = Served.harness();
     await harness.briefings.record(
       BriefingRuns.succeeded({

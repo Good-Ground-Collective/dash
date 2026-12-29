@@ -16,7 +16,6 @@ import {
   BriefingWorkflowsFixture,
   settle,
 } from '#src/briefing/__tests__/support/briefing-workflows-fixture.ts';
-import { worstCaseMicroUsd } from '#src/briefing/__tests__/support/workflows/written-briefing.ts';
 import {
   adaId,
   graceId,
@@ -28,22 +27,30 @@ const databaseUrl = inject('databaseUrl');
 const fixture = new BriefingWorkflowsFixture();
 const { briefings, writer, workflows } = fixture;
 
-/** A queued run whose input names no workspace, `[userId, trigger]`. */
-class RunsWithoutWorkspace {
-  static async queue(userId: string): Promise<string> {
+/** Runs put on the queue from outside this process, with the input given to them. */
+class QueuedRuns {
+  static async queue(...input: string[]): Promise<string> {
     const client = await DBOSClient.create({
       systemDatabaseUrl: fixture.databaseUrl,
     });
     try {
       const handle = await client.enqueue(
         { queueName: 'briefing', workflowName: 'briefingGenerate' },
-        userId,
-        'manual',
+        ...input,
       );
       return handle.workflowID;
     } finally {
       await client.destroy();
     }
+  }
+}
+
+class Schedule {
+  /** Fires the hourly tick and waits for it and every run it queued. */
+  static async fired(): Promise<void> {
+    const tick = await DBOS.triggerSchedule('briefing-hourly');
+    await tick.getResult();
+    await fixture.untilSettled();
   }
 }
 
@@ -103,12 +110,12 @@ describe.skipIf(databaseUrl === null)(
       ]);
     }, 30_000);
 
-    it('writes the older workspace and skips the newer when the budget holds one run', async () => {
+    it('skips only the workspace that has reached its own budget', async () => {
       await briefings.record(
         BriefingRuns.succeeded({
           userId: graceId,
           startedAt: new Date(),
-          costMicroUsd: 1_000_000 - 2 * worstCaseMicroUsd,
+          costMicroUsd: 1_000_000,
         }),
       );
 
@@ -123,8 +130,97 @@ describe.skipIf(databaseUrl === null)(
           status: run.status,
         })),
       ).toEqual([
-        { workspaceId: foundingWorkspaceId, status: 'succeeded' },
+        { workspaceId: foundingWorkspaceId, status: 'skipped_over_budget' },
+        { workspaceId: otherWorkspaceId, status: 'succeeded' },
+      ]);
+    }, 30_000);
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DbosBriefingWorkflows hours of each workspace',
+  () => {
+    beforeEach(() => {
+      fixture.join(adaId, otherWorkspaceId);
+      fixture.people.zones = {
+        [adaId]: BriefingWorkflowsFixture.zoneWhereItIsNow(12),
+      };
+    });
+
+    it('briefs each workspace at its own hours and at no other’s', async () => {
+      await fixture.choose(foundingWorkspaceId, { briefingHours: [12] });
+      await fixture.choose(otherWorkspaceId, { briefingHours: [13] });
+
+      await Schedule.fired();
+
+      expect(briefings.briefings.map(({ workspaceId }) => workspaceId)).toEqual(
+        [foundingWorkspaceId],
+      );
+
+      fixture.people.zones = {
+        [adaId]: BriefingWorkflowsFixture.zoneWhereItIsNow(13),
+      };
+      await Schedule.fired();
+
+      expect(briefings.briefings.map(({ workspaceId }) => workspaceId)).toEqual(
+        [foundingWorkspaceId, otherWorkspaceId],
+      );
+    }, 30_000);
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DbosBriefingWorkflows workspace budgets',
+  () => {
+    const away = { userId: adaId, workspaceId: otherWorkspaceId };
+
+    beforeEach(() => {
+      fixture.join(adaId, otherWorkspaceId);
+    });
+
+    it('applies a changed cap to the next run', async () => {
+      await fixture.choose(otherWorkspaceId, {
+        briefingMonthlyBudgetMicroUsd: 0,
+      });
+      await workflows.regenerate({ ...away, trigger: 'manual' });
+      await fixture.untilSettled();
+
+      await fixture.choose(otherWorkspaceId, {
+        briefingMonthlyBudgetMicroUsd: 2_000_000,
+      });
+      await workflows.regenerate({ ...away, trigger: 'manual' });
+      await fixture.untilSettled();
+
+      expect(briefings.briefings.map(({ run }) => run.status)).toEqual([
+        'skipped_over_budget',
+        'succeeded',
+      ]);
+    }, 30_000);
+
+    it('runs a run queued from outside this process against its workspace’s budget', async () => {
+      await fixture.choose(otherWorkspaceId, {
+        briefingMonthlyBudgetMicroUsd: 0,
+      });
+
+      const runIds = [
+        await QueuedRuns.queue(adaId, otherWorkspaceId, 'scheduled'),
+        await QueuedRuns.queue(adaId, foundingWorkspaceId, 'scheduled'),
+      ];
+
+      await vi.waitFor(async () => {
+        await expect(fixture.statusesOf(runIds)).resolves.toEqual([
+          'SUCCESS',
+          'SUCCESS',
+        ]);
+      }, settle);
+      expect(
+        briefings.briefings.map(({ workspaceId, run }) => ({
+          workspaceId,
+          status: run.status,
+        })),
+      ).toEqual([
         { workspaceId: otherWorkspaceId, status: 'skipped_over_budget' },
+        { workspaceId: foundingWorkspaceId, status: 'succeeded' },
       ]);
     }, 30_000);
   },
@@ -195,7 +291,7 @@ describe.skipIf(databaseUrl === null)(
 
     it('ends a queued run that names no workspace, and logs its id but not whose it is', async () => {
       const warn = vi.spyOn(DBOS.logger, 'warn').mockReturnValue(undefined);
-      const runId = await RunsWithoutWorkspace.queue(adaId);
+      const runId = await QueuedRuns.queue(adaId, 'manual');
 
       await vi.waitFor(async () => {
         await expect(fixture.statusesOf([runId])).resolves.toEqual(['SUCCESS']);

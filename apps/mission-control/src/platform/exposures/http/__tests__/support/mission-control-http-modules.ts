@@ -194,12 +194,18 @@ export class MissionControlHttpModules {
     const briefings = new DrizzleBriefingRepository({
       database: sources.database,
     });
+    const budgeted = {
+      workspaceSettings: sources.workspaces.settings(),
+      workspaceTimeZones: SettingsWorkspaceTimeZoneReader.on(
+        sources.workspaces,
+      ),
+    };
     return new BriefingModule({
       briefings: briefings,
-      ownerTimeZone: sources.ownerTimeZone,
+      ...budgeted,
       workflows: new DbosBriefingWorkflows({
         briefings: briefings,
-        ownerTimeZone: sources.ownerTimeZone,
+        ...budgeted,
         people: new DrizzlePersonTimeZoneReader({
           database: sources.database,
         }),
@@ -225,7 +231,7 @@ export class MissionControlHttpModules {
       }),
       identity: sources.auth.identity,
       workspaces: sources.workspaces.workspaces,
-      settings: sources.config.briefing,
+      configured: sources.config.briefing !== null,
     });
   }
 

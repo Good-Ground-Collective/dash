@@ -1,0 +1,1 @@
+CREATE INDEX "briefing_workspace_id_started_at_idx" ON "briefing" USING btree ("workspace_id","started_at");
