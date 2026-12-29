@@ -1,6 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
+import { BriefingRuns } from '#src/briefing/__tests__/support/briefing-runs.ts';
+import { BriefingsDatabase } from '#src/briefing/__tests__/support/briefings-database.ts';
 import {
   briefedPeople,
   DeploymentBeforeBriefingWorkspaces,
@@ -181,3 +183,53 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)('briefing table constraints', () => {
+  let store: BriefingsDatabase | undefined;
+
+  beforeAll(async () => {
+    store = await BriefingsDatabase.open({
+      serverUrl: databaseUrl ?? '',
+      name: 'dash_test_briefing_constraints',
+    });
+    await store.reset();
+  });
+
+  afterAll(async () => {
+    await store?.close();
+  });
+
+  it('rejects an unknown failure reason in the database', async () => {
+    const { database } = BriefingsDatabase.required(store);
+
+    await expect(
+      database.system.execute(sql`
+        insert into briefing (workspace_id, trigger, status, started_at, finished_at, error, failure_reason)
+        values (${foundingWorkspaceId}, 'manual', 'failed', now(), now(), 'error', 'unknown')
+      `),
+    ).rejects.toThrow();
+  });
+
+  it('refuses a failed run without an error note', async () => {
+    const { briefings } = BriefingsDatabase.required(store);
+
+    await expect(
+      briefings.record(BriefingRuns.failed({ error: null })),
+    ).rejects.toThrow();
+  });
+
+  it('refuses negative token counts and cost', async () => {
+    const { briefings } = BriefingsDatabase.required(store);
+
+    await expect(
+      briefings.record(
+        BriefingRuns.succeeded({
+          tokens: { input: -1, cachedInput: 0, output: 0, reasoning: 0 },
+        }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      briefings.record(BriefingRuns.succeeded({ costMicroUsd: -1 })),
+    ).rejects.toThrow();
+  });
+});

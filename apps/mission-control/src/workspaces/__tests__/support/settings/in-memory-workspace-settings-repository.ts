@@ -55,6 +55,11 @@ export class InMemoryWorkspaceSettingsRepository implements WorkspaceSettingsRep
     this.rows.set(props.workspaceId, props.overrides);
   }
 
+  /** Drops every override, as a new deployment holds none. */
+  clear(): void {
+    this.rows.clear();
+  }
+
   async oldestOwnerTimeZone(props: {
     workspaceId: string;
   }): Promise<string | null> {

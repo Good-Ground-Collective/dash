@@ -173,12 +173,13 @@ const benches = new BenchesModule({
   sessionRepository: agentSessions,
 });
 const briefings = new DrizzleBriefingRepository({ database });
+const limits = { workspaceSettings: workspaces.settings(), workspaceTimeZones };
 const briefing = new BriefingModule({
   briefings,
-  ownerTimeZone,
+  ...limits,
   workflows: new DbosBriefingWorkflows({
     briefings,
-    ownerTimeZone,
+    ...limits,
     people: new DrizzlePersonTimeZoneReader({ database }),
     snapshot: new SourcedBriefingSnapshot({
       objectives: objectiveRecords,
@@ -199,7 +200,7 @@ const briefing = new BriefingModule({
           },
   }),
   ...workspaces.guards(),
-  settings: config.briefing,
+  configured: config.briefing !== null,
 });
 
 const push = PushModule.on({
