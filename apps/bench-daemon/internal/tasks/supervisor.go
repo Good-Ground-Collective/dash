@@ -109,6 +109,10 @@ type Supervisor struct {
 	// is about to expire. Zero means 30 seconds.
 	TokenCheckEvery time.Duration
 
+	// SweepRetry is the time between tries at removing what an earlier daemon
+	// left, while the engine does not let it be done. Zero means a minute.
+	SweepRetry time.Duration
+
 	// PollEvery is the time between asking Dash for tasks. Zero means 10 seconds.
 	PollEvery time.Duration
 
@@ -164,14 +168,22 @@ type Supervisor struct {
 	prunedAt time.Time
 	// capacity is the latest Dash offered, read and written by Run's loop alone.
 	capacity *int
-	// releaseFailed is when a closed chat's folder last could not be released,
-	// read and written by Run's loop alone.
+	// releaseFailed is when a closed chat's folder last could not be released.
 	releaseFailed map[string]time.Time
 	running       map[string]struct{}
 	// boxedRemovals is what is known of the containers of boxed runs that are
 	// not yet seen to be gone, and removals the attempts under way.
 	boxedRemovals map[string]*boxedRemoval
-	removals      sync.WaitGroup
+	// chats are the boxed chats to save and remove. removals counts the work on
+	// them too.
+	chats    chatClearing
+	removals sync.WaitGroup
+
+	// cleaned says the folders an earlier daemon left have had their turn, and
+	// kept are the chats there were at the start. keeping is the clean-up of the container engine.
+	cleaned bool
+	kept    map[string]LedgerEntry
+	keeping housekeeping
 
 	base baseImage
 }
@@ -199,6 +211,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		LimitTimer:       s.LimitTimer,
 		Environ:          s.Environ,
 		PollEvery:        s.PollEvery,
+		SweepRetry:       s.SweepRetry,
 		RefusedPoll:      s.RefusedPoll,
 		LeaseEvery:       s.LeaseEvery,
 		TimeLimit:        s.TimeLimit,
@@ -232,8 +245,10 @@ func (s *Supervisor) Run(ctx context.Context) {
 		tasks.Go(func() { s.keepBaseImage(ctx) })
 	}
 
+	s.cleanUpBeforePolling(ctx)
+
 	var state askState
-	for {
+	for ctx.Err() == nil {
 		wait := s.pollEvery()
 
 		switch err := s.poll(ctx, &tasks); {
@@ -251,9 +266,9 @@ func (s *Supervisor) Run(ctx context.Context) {
 		}
 
 		s.pruneWhenDue(ctx)
-		if s.swept {
-			s.settleRunStates(ctx)
-		}
+		s.clearWaiting(ctx)
+		s.settleRunStates(ctx)
+		s.tidy(ctx, &tasks)
 
 		if !sleep(ctx, wait) {
 			return
@@ -283,11 +298,15 @@ func (s *Supervisor) pruneWhenDue(ctx context.Context) {
 	s.pruneExpiredChats(ctx)
 }
 
-// markRunning notes that a claimed task is being run, so the prune leaves its
-// folder alone, and answers a function that notes it is not.
-func (s *Supervisor) markRunning(taskID string) (done func()) {
+// markRunning notes that a task is being claimed or run, so that no clean-up
+// touches it, and answers a function that notes it is not. It refuses a task
+// that is being run or cleared.
+func (s *Supervisor) markRunning(taskID string) (done func(), marked bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.isBusy(taskID) {
+		return nil, false
+	}
 	if s.running == nil {
 		s.running = map[string]struct{}{}
 	}
@@ -296,15 +315,30 @@ func (s *Supervisor) markRunning(taskID string) (done func()) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		delete(s.running, taskID)
-	}
+	}, true
 }
 
-// isRunning says whether the task is being run, or its containers are being
-// removed, so that nothing starts one that the removal would take away.
+func (s *Supervisor) noteClaimed(taskID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.keeping.claimed == nil {
+		s.keeping.claimed = map[string]bool{}
+	}
+	s.keeping.claimed[taskID] = true
+}
+
+// isRunning says whether the task is being run, or its containers or folder are
+// being removed, so that nothing starts one that the removal would take away.
 func (s *Supervisor) isRunning(taskID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.isBusy(taskID)
+}
+
+// isBusy is isRunning for a caller that holds mu.
+func (s *Supervisor) isBusy(taskID string) bool {
 	_, running := s.running[taskID]
+	running = running || s.keeping.clearing[taskID]
 	removal := s.boxedRemovals[taskID]
 	return running || removal != nil && removal.underWay
 }
@@ -374,7 +408,7 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	}
 	s.capacity = offers.Capacity
 	if !s.swept {
-		s.sweep(ctx, offers.Held)
+		s.reportLeftTasks(ctx, offers.Held)
 		s.swept = true
 		return nil
 	}
@@ -384,23 +418,27 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	}
 
 	for _, offer := range offers.Offers {
-		if s.isRunning(offer.TaskID) {
+		finished, free := s.markRunning(offer.TaskID)
+		if !free {
 			continue
 		}
 		if !s.reserveSlot() {
+			finished()
 			break
 		}
 		assigned, err := s.Link.ClaimTask(ctx, offer.TaskID)
 		if errors.Is(err, dash.ErrTaskNotClaimable) {
+			finished()
 			s.releaseSlot()
 			continue
 		}
 		if err != nil {
+			finished()
 			s.releaseSlot()
 			return fmt.Errorf("claim task %s: %w", offer.TaskID, err)
 		}
 
-		finished := s.markRunning(assigned.Payload.TaskID)
+		s.noteClaimed(assigned.Payload.TaskID)
 		release := s.holdSlots(assigned.Payload)
 		tasks.Go(func() {
 			defer release()
@@ -512,6 +550,8 @@ func (s *Supervisor) credentialsRetry() time.Duration {
 func (s *Supervisor) resultRetry() time.Duration {
 	return cmp.Or(s.ResultRetry, defaultResultRetry)
 }
+
+func (s *Supervisor) sweepRetry() time.Duration { return cmp.Or(s.SweepRetry, defaultSweepRetry) }
 
 func sleep(ctx context.Context, d time.Duration) bool {
 	timer := time.NewTimer(d)

@@ -33,10 +33,15 @@ const storeVolumePrefix = "dash-pnpm-store-"
 
 // storeVolume names the pnpm store the boxed tasks of a repository share, and
 // answers nothing for a task with no repository, whose store is in its own
-// container. It alone says which tasks share a store.
-func storeVolume(repository string) string {
+// container. It alone says which tasks share a store. The name ends with a mark
+// of the bench, so that two daemons on one machine share none.
+func (b *Builder) storeVolume(repository string) string {
 	if repository == "" {
 		return ""
 	}
-	return storeVolumePrefix + repositorySlug(strings.ToLower(repository))
+	name := storeVolumePrefix + repositorySlug(strings.ToLower(repository))
+	if bench := b.bench(); bench != "" {
+		name += "-" + shortHash(bench, taskHashText)
+	}
+	return name
 }

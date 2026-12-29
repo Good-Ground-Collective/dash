@@ -24,6 +24,17 @@ type Builder struct {
 	Engine  docker.Engine
 	Records Recorder
 
+	// Bench answers the value that marks what this bench creates as its own, or
+	// nothing when it cannot be had, which marks and sweeps nothing. Nil means
+	// nothing.
+	Bench func() string
+	// HistoryPath is the file that keeps what the daemon pulled and when what
+	// it keeps was last used. Empty keeps none.
+	HistoryPath string
+	// DiskLimits answers what the bench may keep on disk, asked for each
+	// clean-up.
+	DiskLimits func() (DiskLimits, error)
+
 	// Caps answers the bench's caps, asked for each stack.
 	Caps func() (Caps, error)
 
@@ -48,7 +59,12 @@ type Builder struct {
 	// no box may reach. Nil reads them.
 	HostAddresses func() ([]netip.Addr, error)
 
-	builds tagLocks
+	builds  tagLocks
+	holds   holds
+	history sync.Mutex
+
+	named    sync.Once
+	lifeName string
 }
 
 // Request is the task a stack is built for.
@@ -84,14 +100,17 @@ func (b *Builder) Build(ctx context.Context, request Request) (*Stack, error) {
 		return nil, fmt.Errorf("remove what an earlier run of the task left: %w", err)
 	}
 
-	stack, err := b.build(ctx, request)
+	hold := b.holds.newSet()
+	stack, err := b.build(ctx, request, hold)
 	if err != nil {
+		hold.release()
 		return nil, errors.Join(err, b.Remove(context.WithoutCancel(ctx), request.TaskID))
 	}
 	return stack, nil
 }
 
-func (b *Builder) build(ctx context.Context, request Request) (*Stack, error) {
+// build holds in hold what it picks, so that a clean-up leaves it.
+func (b *Builder) build(ctx context.Context, request Request, hold *holdSet) (*Stack, error) {
 	file, err := readStackFile(request)
 	if err != nil {
 		return nil, err
@@ -105,11 +124,14 @@ func (b *Builder) build(ctx context.Context, request Request) (*Stack, error) {
 		return nil, err
 	}
 
-	image, kept, err := b.stackImage(ctx, request, file)
+	image, kept, err := b.stackImage(ctx, request, file, hold)
 	if err != nil {
 		return nil, err
 	}
+	hold.take(image.ID)
 	stack := b.newStack(request, image.ID, limits)
+	stack.hold = hold
+	b.noteUsed(image.ID, stack.store)
 	stack.KeptImage = kept
 	if file.Services != nil {
 		stack.Default, stack.Optional = file.Services.Default, file.Services.Optional
@@ -138,7 +160,7 @@ func (b *Builder) createNetwork(ctx context.Context, request Request, network st
 	if err := b.Records.RecordNetwork(request.TaskID, network); err != nil {
 		return fmt.Errorf("record the task network: %w", err)
 	}
-	spec := docker.NetworkSpec{Name: network, Labels: createdLabels(request.TaskID, request.ClaimID)}
+	spec := docker.NetworkSpec{Name: network, Labels: b.runningLabels(request.TaskID, request.ClaimID)}
 	if _, err := b.Engine.CreateNetwork(context.WithoutCancel(ctx), spec); err != nil {
 		return fmt.Errorf("create the task network: %w", err)
 	}

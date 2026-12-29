@@ -59,7 +59,9 @@ func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	}
 	autoUpdate, _ := d.Settings.AutoUpdate()
 	caps, _ := d.Settings.SandboxCaps()
-	if err := d.Settings.Save(settings.Settings{APIURL: apiURL, BenchID: paired.BenchID, AutoUpdate: autoUpdate, SandboxCaps: caps}); err != nil {
+	disk, _ := d.Settings.SandboxDisk()
+	saved := settings.Settings{APIURL: apiURL, BenchID: paired.BenchID, AutoUpdate: autoUpdate, SandboxCaps: caps, SandboxDisk: disk}
+	if err := d.Settings.Save(saved); err != nil {
 		return err
 	}
 

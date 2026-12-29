@@ -17,19 +17,25 @@ const (
 	resumeWindow = 7 * 24 * time.Hour
 )
 
-// sweep deals with what an earlier run of the daemon left behind, once, before
-// the first claim. A runner leads a process group of its own, so it can outlive
-// a daemon that died: first every folder the workspaces remember is cleaned up,
-// which stops the runner the ledger records in it, if that process is still the
-// runner and not another that took its pid. A chat's folder is kept, so the
-// chat can resume, unless nobody picked it up for resumeWindow since it last
-// ran, when its work is saved and its folder removed. Then every task
-// Dash still says this bench holds is over, and each is reported as failed,
-// never run again, except a chat the ledger knows under the same claim: the
-// chat is reported resumable, and a turn its runner was working on is only
-// logged as interrupted, because Dash has no interrupted state.
-func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
-	s.removeLeftoverStacks(ctx)
+// cleanUpBeforePolling deals with what an earlier run of the daemon left on
+// this machine, once, before Dash is asked for tasks, so that it happens when
+// Dash cannot be reached too. Containers and networks go first. A runner leads a
+// process group of its own, so it can outlive a daemon that died: every folder
+// the workspaces remember is then cleaned up, which stops the runner the ledger
+// records in it, if that process is still the runner and not another that took
+// its pid. A chat's folder is kept, so the chat can resume, unless nobody
+// picked it up for resumeWindow since it last ran, when its work is saved and
+// its folder removed. An engine that does not answer keeps Dash from being asked
+// for the sweep's limit and, when it stops answering after the sweep, once more
+// for that long, however many tasks and chats there are.
+func (s *Supervisor) cleanUpBeforePolling(ctx context.Context) {
+	s.mu.Lock()
+	swept := !s.keeping.tried.IsZero()
+	s.mu.Unlock()
+	if !swept {
+		s.SweepLeftovers(ctx)
+	}
+
 	chats, err := s.Workspaces.Sessions(context.WithoutCancel(ctx))
 	if err != nil {
 		s.say("could not read the chats the last run kept: %v", err)
@@ -37,15 +43,41 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 	if err := s.Workspaces.ReleaseAll(context.WithoutCancel(ctx), s.now()); err != nil {
 		s.say("could not clean up after the last run: %v", err)
 	}
+	s.mu.Lock()
+	s.cleaned = true
+	engineAnswers := s.keeping.swept
+	s.mu.Unlock()
 	s.removeLeftoverRunFiles(context.WithoutCancel(ctx))
-	kept := s.dropExpiredChats(ctx, chats)
+	s.kept = map[string]LedgerEntry{}
+	for _, chat := range chats {
+		s.kept[chat.TaskID] = chat
+	}
+
+	limited, cancel := context.WithTimeout(ctx, s.sweepLimit())
+	defer cancel()
+	s.dropExpiredChats(ctx, chats)
+	if engineAnswers {
+		s.awaitChats(limited)
+	}
+	s.settleRunStates(ctx)
+	if engineAnswers {
+		s.awaitRemovals(limited)
+	}
+}
+
+// reportLeftTasks reports, once, every task Dash still says this bench holds
+// from before it started. Each is over, and is reported as failed, never run
+// again, except a chat the ledger knows under the same claim: the chat is
+// reported resumable, and a turn its runner was working on is only logged as
+// interrupted, because Dash has no interrupted state.
+func (s *Supervisor) reportLeftTasks(ctx context.Context, held []dash.HeldTask) {
 	s.forgetInterrupted(ctx, held)
 
 	for _, task := range held {
-		if entry, ok := kept[task.TaskID]; ok && entry.ClaimID == task.ClaimID {
+		if entry, ok := s.kept[task.TaskID]; ok && entry.ClaimID == task.ClaimID && s.knowsChat(ctx, task.TaskID) {
 			s.reportInterrupted(ctx, task, entry)
 		} else if s.reportHeld(ctx, task) {
-			s.releaseChatFolder(ctx, task.TaskID)
+			s.releaseHeldFolder(ctx, task.TaskID)
 		}
 		if ctx.Err() != nil {
 			return
@@ -81,49 +113,54 @@ func (s *Supervisor) removeLeftoverRunFiles(ctx context.Context) {
 }
 
 // dropExpiredChats shelves each resumable chat nobody picked up for
-// resumeWindow, and answers the chats the workspaces still know, by task id. A
-// chat in the running state is never dropped, and one already shelved is left
-// as it is.
-func (s *Supervisor) dropExpiredChats(ctx context.Context, chats []LedgerEntry) map[string]LedgerEntry {
-	kept := map[string]LedgerEntry{}
+// resumeWindow, a boxed one beside the polling.
+func (s *Supervisor) dropExpiredChats(ctx context.Context, chats []LedgerEntry) {
 	for _, chat := range chats {
-		kept[chat.TaskID] = chat
-		expired := chat.State == sessionResumable && !chat.UpdatedAt.IsZero() && s.now().Sub(chat.UpdatedAt) > resumeWindow
-		if !expired || (chat.Disposable && !present(chat.Dir)) {
-			continue
-		}
-		s.say("task %s: not resumed for %s, saving its work and removing its folder", chat.TaskID, resumeWindow)
-		if err := s.Workspaces.Shelve(context.WithoutCancel(ctx), chat.TaskID); err != nil {
-			s.say("task %s: %v", chat.TaskID, err)
-		}
-		if !s.knowsChat(ctx, chat.TaskID) {
-			delete(kept, chat.TaskID)
+		switch {
+		case !s.expired(chat):
+		case chat.Boxed:
+			s.clearBeside(ctx, chatToClear{taskID: chat.TaskID})
+		default:
+			s.shelveExpired(ctx, chat.TaskID)
 		}
 	}
-	return kept
+}
+
+// expired says whether nobody picked the chat up for resumeWindow. A chat in
+// the running state never is, nor one already shelved.
+func (s *Supervisor) expired(chat LedgerEntry) bool {
+	return chat.State == sessionResumable && !chat.UpdatedAt.IsZero() &&
+		s.now().Sub(chat.UpdatedAt) > resumeWindow && (!chat.Disposable || present(chat.Dir))
+}
+
+func (s *Supervisor) shelveExpired(ctx context.Context, taskID string) {
+	s.say("task %s: not resumed for %s, saving its work and removing its folder", taskID, resumeWindow)
+	if err := s.Workspaces.Shelve(context.WithoutCancel(ctx), taskID); err != nil {
+		s.say("task %s: %v", taskID, err)
+	}
 }
 
 // knowsChat says whether the workspaces still have the chat's entry. One that
 // cannot be read is taken to be there, so the chat is not reported failed.
 func (s *Supervisor) knowsChat(ctx context.Context, taskID string) bool {
-	chats, err := s.Workspaces.Sessions(context.WithoutCancel(ctx))
+	_, found, err := s.keptChat(ctx, taskID)
 	if err != nil {
 		s.say("could not read the chats the bench keeps: %v", err)
 		return true
 	}
-	return slices.ContainsFunc(chats, func(chat LedgerEntry) bool { return chat.TaskID == taskID })
+	return found
 }
 
 // pruneExpiredChats runs dropExpiredChats over the chats the workspaces keep,
 // while the Supervisor runs, so a daemon that is never restarted still frees
-// the folders of chats nobody resumed.
+// the folders of chats nobody resumed. A boxed chat that is busy waits its turn.
 func (s *Supervisor) pruneExpiredChats(ctx context.Context) {
 	chats, err := s.Workspaces.Sessions(context.WithoutCancel(ctx))
 	if err != nil {
 		s.say("could not read the chats the bench keeps: %v", err)
 		return
 	}
-	chats = slices.DeleteFunc(chats, func(chat LedgerEntry) bool { return s.isRunning(chat.TaskID) })
+	chats = slices.DeleteFunc(chats, func(chat LedgerEntry) bool { return !chat.Boxed && s.isRunning(chat.TaskID) })
 	s.dropExpiredChats(ctx, chats)
 }
 
@@ -146,12 +183,23 @@ func (s *Supervisor) reportInterrupted(ctx context.Context, task dash.HeldTask, 
 	run.reportState(ctx, stateResumable)
 }
 
-// releaseChatFolder removes the folder a held task reported failed may have
+// releaseHeldFolder removes the folder a held task reported failed may have
 // left: a chat's, which the sweep keeps for a resume, when the claim Dash holds
 // is not the one the chat was kept under or the ledger could not be read. It is
 // called only once Dash has accepted the failure, so a chat Dash may still
-// offer again keeps its folder. A task with no folder is not an error.
-func (s *Supervisor) releaseChatFolder(ctx context.Context, taskID string) {
+// offer again keeps its folder. A task with no folder is not an error. A boxed
+// chat's is removed beside the polling, and one whose containers are not known
+// to be gone by the sweep that removes them.
+func (s *Supervisor) releaseHeldFolder(ctx context.Context, taskID string) {
+	if chat, found, err := s.keptChat(ctx, taskID); err == nil && found && chat.Boxed {
+		s.clearBeside(ctx, chatToClear{taskID: taskID, closed: true})
+		return
+	}
+	if s.Boxing != nil {
+		if stacked, err := s.Boxing.Workspaces.Stacked(); err == nil && slices.Contains(stacked, taskID) {
+			return
+		}
+	}
 	if err := s.Workspaces.Release(context.WithoutCancel(ctx), taskID); err != nil {
 		s.say("task %s: %v", taskID, err)
 	}

@@ -27,9 +27,9 @@ var outsideSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
 // stackImage answers the image the task runs in, and whether it is the one of
 // an earlier run, taken in place of building the Dockerfile.
-func (b *Builder) stackImage(ctx context.Context, request Request, file standards.StackFile) (docker.Image, bool, error) {
+func (b *Builder) stackImage(ctx context.Context, request Request, file standards.StackFile, hold *holdSet) (docker.Image, bool, error) {
 	if file.Dockerfile != "" {
-		return b.builtImage(ctx, request, file.Dockerfile)
+		return b.builtImage(ctx, request, file.Dockerfile, hold)
 	}
 	image, err := b.unbuiltImage(ctx, file)
 	return image, false, err
@@ -77,14 +77,16 @@ type cacheKey struct {
 }
 
 // newCacheKey hashes the Dockerfile with the base reference, which holds the
-// daemon's version, so that a new daemon builds again.
-func newCacheKey(repository string, dockerfile []byte, base string) cacheKey {
+// daemon's version, so that a new daemon builds again, and with the bench's
+// value, so that two daemons on one machine share no tag.
+func newCacheKey(repository string, dockerfile []byte, base, bench string) cacheKey {
 	repository = strings.ToLower(repository)
 
 	hash := sha256.New()
 	_, _ = hash.Write(binary.BigEndian.AppendUint64(nil, uint64(len(dockerfile))))
 	_, _ = hash.Write(dockerfile)
 	_, _ = hash.Write([]byte(base))
+	_, _ = hash.Write([]byte(bench))
 
 	return cacheKey{repository: repository, slug: repositorySlug(repository), hash: hex.EncodeToString(hash.Sum(nil))}
 }
@@ -143,7 +145,7 @@ func (b *Builder) cached(ctx context.Context, key cacheKey, tag string) (docker.
 // image, and what it builds is kept under a tag of its own. When the folder's
 // steps may not have the network, the image of the task's earlier run is taken
 // in place of a build, and without one the build has no network.
-func (b *Builder) builtImage(ctx context.Context, request Request, dockerfile string) (docker.Image, bool, error) {
+func (b *Builder) builtImage(ctx context.Context, request Request, dockerfile string, hold *holdSet) (docker.Image, bool, error) {
 	folder, err := openClone(request.Dir)
 	if err != nil {
 		return docker.Image{}, false, err
@@ -158,8 +160,9 @@ func (b *Builder) builtImage(ctx context.Context, request Request, dockerfile st
 		return docker.Image{}, false, imageFailure("the image cannot be built", err)
 	}
 
-	key := newCacheKey(request.Repository, source, base)
+	key := newCacheKey(request.Repository, source, base, b.bench())
 	tag := key.sharedTag()
+	hold.take(tag, key.taskTag(request.TaskID))
 	image, found, err := b.cached(ctx, key, tag)
 	if err != nil || found {
 		return image, false, err
@@ -212,6 +215,9 @@ func (b *Builder) buildImage(ctx context.Context, request Request, key cacheKey,
 	}
 	labels := createdLabels(request.TaskID, request.ClaimID)
 	labels[LabelRepository], labels[LabelDockerfile] = key.repository, key.hash
+	if bench := b.bench(); bench != "" {
+		labels[LabelBenchImage] = bench
+	}
 	if err := b.Records.RecordImage(request.TaskID, tag); err != nil {
 		return docker.Image{}, fmt.Errorf("record the image to build: %w", err)
 	}

@@ -1,6 +1,35 @@
 package main
 
-import "testing"
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestTheBenchValueOnceReadStaysWhateverBecomesOfItsFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bench-id")
+	if err := os.WriteFile(path, []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	value := benchValue(dir, io.Discard)
+	if got := value(); got != "" {
+		t.Fatalf("value of a damaged file = %q, want none", got)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	first := value()
+
+	if err := os.WriteFile(path, []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := value(); first == "" || got != first {
+		t.Errorf("value = %q and then %q, want the same one", first, got)
+	}
+}
 
 func TestOnlyServiceManagementOnMacOSAdoptsTheSudoUsersHome(t *testing.T) {
 	tests := []struct {

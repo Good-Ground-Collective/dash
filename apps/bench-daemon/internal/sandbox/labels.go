@@ -1,5 +1,7 @@
 package sandbox
 
+import "crypto/rand"
+
 // The labels on what a stack creates. Every network, container and built image
 // carries the first three, and a built image the other two as well.
 const (
@@ -10,6 +12,19 @@ const (
 	LabelDockerfile  = "dash.dockerfile"
 
 	benchDaemonValue = "1"
+)
+
+// The labels that say whose an object is, each holding the bench's own value.
+// Containers, networks and volumes carry LabelBench and images LabelBenchImage,
+// so that nothing made from a built image can carry the first by inheriting it.
+// A container also names itself in LabelContainer, which one that inherits the
+// label of another has under a different name. LabelLife says which run of the
+// daemon made a container or network.
+const (
+	LabelBench      = "dash.bench"
+	LabelBenchImage = "dash.bench-image"
+	LabelContainer  = "dash.container"
+	LabelLife       = "dash.daemon-life"
 )
 
 const namePrefix = "dash-task-"
@@ -47,4 +62,34 @@ func createdLabels(taskID, claimID string) map[string]string {
 	labels := ownedLabels(taskID)
 	labels[LabelClaimID] = claimID
 	return labels
+}
+
+// runningLabels are those of a network of the task, and with containerLabels of
+// a container. A builder with no bench value marks nothing as its own.
+func (b *Builder) runningLabels(taskID, claimID string) map[string]string {
+	labels := createdLabels(taskID, claimID)
+	if bench := b.bench(); bench != "" {
+		labels[LabelBench], labels[LabelLife] = bench, b.life()
+	}
+	return labels
+}
+
+func (b *Builder) containerLabels(taskID, claimID, name string) map[string]string {
+	labels := b.runningLabels(taskID, claimID)
+	if labels[LabelBench] != "" {
+		labels[LabelContainer] = name
+	}
+	return labels
+}
+
+func (b *Builder) bench() string {
+	if b.Bench == nil {
+		return ""
+	}
+	return b.Bench()
+}
+
+func (b *Builder) life() string {
+	b.named.Do(func() { b.lifeName = rand.Text() })
+	return b.lifeName
 }

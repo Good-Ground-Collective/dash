@@ -269,7 +269,7 @@ func (s *Stack) create(ctx context.Context, spec docker.ContainerSpec) (string, 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	spec.Limits, spec.Labels = s.limits, createdLabels(s.taskID, s.claimID)
+	spec.Limits, spec.Labels = s.limits, s.builder.containerLabels(s.taskID, s.claimID, spec.Name)
 	if err := s.builder.Records.RecordContainer(s.taskID, spec.Name); err != nil {
 		return "", fmt.Errorf("record the container %s: %w", spec.Name, err)
 	}

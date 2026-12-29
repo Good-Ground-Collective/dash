@@ -75,6 +75,7 @@ func (b *Builder) base(ctx context.Context) (docker.Image, error) {
 		}
 		return docker.Image{}, fmt.Errorf("%w: %s: %w", ErrBaseUnavailable, ref, err)
 	}
+	b.notePulled(ref)
 	return b.Engine.InspectImage(ctx, ref)
 }
 

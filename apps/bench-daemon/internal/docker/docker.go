@@ -15,11 +15,13 @@ type Engine interface {
 	Info(ctx context.Context) (Info, error)
 
 	InspectImage(ctx context.Context, ref string) (Image, error)
+	ImageHistory(ctx context.Context, ref string) ([]int64, error)
 	PullImage(ctx context.Context, ref string, progress func(Progress)) error
 	RemoveImage(ctx context.Context, ref string) error
 	BuildImage(ctx context.Context, options BuildOptions) (string, error)
 	PruneImages(ctx context.Context, labels map[string]string) (int64, error)
 	PruneBuildCache(ctx context.Context, limits CacheLimits) (int64, error)
+	DiskUsage(ctx context.Context, kinds ...DiskKind) (DiskUsage, error)
 
 	CreateNetwork(ctx context.Context, spec NetworkSpec) (string, error)
 	RemoveNetwork(ctx context.Context, network string) error

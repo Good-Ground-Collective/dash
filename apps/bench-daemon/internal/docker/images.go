@@ -15,6 +15,8 @@ type Image struct {
 	Size   int64
 	// OnBuild holds the instructions a build that starts FROM the image runs.
 	OnBuild []string
+	// Layers are the digests of the image's layers, the lowest first.
+	Layers []string
 }
 
 // InspectImage answers the image ref names, by reference or ID, or ErrNotFound.
@@ -32,11 +34,35 @@ func (c *Client) InspectImage(ctx context.Context, ref string) (Image, error) {
 			Labels  map[string]string
 			OnBuild []string
 		}
+		RootFS struct{ Layers []string }
 	}
 	if err := c.call(ctx, request{op: op, method: http.MethodGet, path: path + "/json"}, &said); err != nil {
 		return Image{}, err
 	}
-	return Image{ID: said.ID, Tags: said.RepoTags, Labels: said.Config.Labels, Size: said.Size, OnBuild: said.Config.OnBuild}, nil
+	return Image{ID: said.ID, Tags: said.RepoTags, Labels: said.Config.Labels, Size: said.Size, OnBuild: said.Config.OnBuild, Layers: said.RootFS.Layers}, nil
+}
+
+// ImageHistory answers the bytes each step of the image's build added, the last
+// step first, or ErrNotFound. A step that made no layer has size 0, as a layer
+// may too. A negative number is one the engine left out.
+func (c *Client) ImageHistory(ctx context.Context, ref string) ([]int64, error) {
+	const op = "read image history"
+	path, err := imagePath(op, ref)
+	if err != nil {
+		return nil, err
+	}
+	var said []struct{ Size *int64 }
+	if err := c.call(ctx, request{op: op, method: http.MethodGet, path: path + "/history"}, &said); err != nil {
+		return nil, err
+	}
+	sizes := make([]int64, len(said))
+	for i, step := range said {
+		sizes[i] = -1
+		if step.Size != nil {
+			sizes[i] = *step.Size
+		}
+	}
+	return sizes, nil
 }
 
 // imagePath is the path of the image ref names, refusing a reference that would
