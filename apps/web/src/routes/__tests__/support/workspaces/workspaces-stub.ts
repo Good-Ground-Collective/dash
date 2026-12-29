@@ -13,6 +13,7 @@ import {
   type StubOwnMemberships,
   WorkspaceMembersStub,
 } from '#support/workspaces/workspace-members-stub.ts';
+import { WorkspaceSettingsStub } from '#support/workspaces/workspace-settings-stub.ts';
 
 const scenarioSchema = z.enum([
   'no-workspaces',
@@ -37,11 +38,15 @@ export const workspacesStubPropsSchema = z.object({
     (value) => value instanceof Function,
   ),
   stale: z.custom<() => boolean>((value) => value instanceof Function),
+  publish: z.custom<(frame: { type: string; data: object }) => void>(
+    (value) => value instanceof Function,
+  ),
 });
 
 /**
  * Stands in for `/api/workspaces`: `mine`, `active`, creating one, the invites
- * `WorkspaceInvitesStub` answers and the routes `WorkspaceMembersStub` answers. The person owns
+ * `WorkspaceInvitesStub` answers, `settings` through `WorkspaceSettingsStub` and the routes
+ * `WorkspaceMembersStub` answers. The person owns
  * one workspace until `POST /api/workspaces/__stub/scenario?name=` says otherwise:
  * `no-workspaces`, `two-workspaces`, `no-active-workspace` (two, acting in neither), `member`
  * (one, which Grace owns), `co-owned` (two, the first of which Grace owns too), `unavailable`
@@ -51,12 +56,17 @@ export const workspacesStubPropsSchema = z.object({
 export class WorkspacesStub implements StubMemberships, StubOwnMemberships {
   readonly invites = new WorkspaceInvitesStub({ memberships: this });
   private readonly members: WorkspaceMembersStub;
+  private readonly settings: WorkspaceSettingsStub;
   private scenario: z.infer<typeof scenarioSchema> = 'one-workspace';
   private joined: StubWorkspace[] = [StubWorkspaces.first()];
   private activeId: string | null = StubWorkspaces.FIRST_ID;
 
   constructor(props: z.input<typeof workspacesStubPropsSchema>) {
-    const { account, stale } = workspacesStubPropsSchema.parse(props);
+    const { account, stale, publish } = workspacesStubPropsSchema.parse(props);
+    this.settings = new WorkspaceSettingsStub({
+      active: () => this.active(),
+      publish,
+    });
     this.members = new WorkspaceMembersStub({
       memberships: this,
       account,
@@ -82,6 +92,7 @@ export class WorkspacesStub implements StubMemberships, StubOwnMemberships {
   reset(): void {
     this.choose('one-workspace');
     this.invites.reset();
+    this.settings.reset();
   }
 
   active(): StubWorkspace | null {
@@ -118,6 +129,9 @@ export class WorkspacesStub implements StubMemberships, StubOwnMemberships {
     }
     if (!asked.signedIn) {
       return { status: 401, body: { code: 'UNAUTHORIZED' } };
+    }
+    if (WorkspaceSettingsStub.handles(asked.pathname)) {
+      return this.settings.serve(asked);
     }
     if (asked.pathname === '/api/workspaces/active') {
       return this.switchTo(asked.body);

@@ -10,6 +10,7 @@ const headings = {
   '/settings/workspace': 'General',
   '/settings/workspace/members': 'Members',
   '/settings/workspace/invites': 'Invites',
+  '/settings/workspace/budgets': 'Budgets',
   '/settings/integrations/github': 'GitHub',
   '/settings/watched-checks': 'Watched checks',
   '/settings/review-bots': 'Review bots',
