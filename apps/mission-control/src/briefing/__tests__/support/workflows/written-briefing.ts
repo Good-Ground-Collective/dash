@@ -1,4 +1,5 @@
 import type { BriefingWritten } from '#src/briefing/contracts/briefing-written.ts';
+import type { BriefingModel } from '#src/platform/definitions/config/briefing-environment.ts';
 
 export const worstCaseMicroUsd = 400_000;
 export const prices = {
@@ -6,6 +7,19 @@ export const prices = {
   cachedInputUsdPerMTok: 0.01,
   outputUsdPerMTok: 0.5,
 };
+
+/** The models `testBriefingModels` names, the second charging ten times the first. */
+export const pricedModels: [BriefingModel, BriefingModel] = [
+  { model: 'gpt-default', prices },
+  {
+    model: 'gpt-other',
+    prices: {
+      inputUsdPerMTok: 1,
+      cachedInputUsdPerMTok: 0.1,
+      outputUsdPerMTok: 5,
+    },
+  },
+];
 
 export const written: BriefingWritten = {
   opening: {
@@ -31,6 +45,6 @@ export const written: BriefingWritten = {
   unknownRefs: 0,
   model: 'gpt-test',
   tokens: { input: 1000, cachedInput: 0, output: 200, reasoning: 0 },
-  costMicroUsd: 250,
+  costMicroUsd: 200,
   prices,
 };

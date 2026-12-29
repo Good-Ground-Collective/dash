@@ -32,6 +32,10 @@ export class BudgetsCapture {
     for (const view of ['owner', 'member']) {
       if (view === 'member') {
         await page.request.post(
+          `${missionControl}/api/workspaces/__stub/settings`,
+          { data: { briefingModel: 'gpt-6-sol' } },
+        );
+        await page.request.post(
           `${missionControl}/api/workspaces/__stub/scenario?name=member`,
         );
       }
@@ -41,6 +45,9 @@ export class BudgetsCapture {
         await expect(
           page.getByLabel('Mention monthly budget (USD)'),
         ).toHaveValue('7.5');
+        await expect(page.getByLabel('Briefing model')).toHaveValue(
+          view === 'owner' ? '' : 'gpt-6-sol',
+        );
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
         await ScreenShot.attach({

@@ -8,6 +8,7 @@ const values = {
   summaryMonthlyBudgetUsd: 5,
   mentionMonthlyBudgetUsd: 5,
   reviewPickMonthlyBudgetUsd: 2,
+  briefingModel: 'gpt-default',
   briefingHours: [7, 9],
   timeZone: 'America/New_York',
 };
@@ -16,10 +17,16 @@ const overrides = {
   summaryMonthlyBudgetUsd: 3,
   mentionMonthlyBudgetUsd: null,
   reviewPickMonthlyBudgetUsd: null,
+  briefingModel: null,
   briefingHours: null,
   timeZone: null,
 };
-const view = { defaults: values, overrides, effective: values };
+const view = {
+  defaults: values,
+  overrides,
+  effective: values,
+  allowedBriefingModels: ['gpt-default'],
+};
 
 const recordingFetchPropsSchema = z.object({
   response: z.custom<() => Response>((value) => value instanceof Function),

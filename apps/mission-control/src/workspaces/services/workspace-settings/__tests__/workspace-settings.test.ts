@@ -3,9 +3,11 @@ import { ZodError } from 'zod';
 
 import {
   InMemoryWorkspaceSettingsRepository,
+  testBriefingModels,
   testBudgetDefaults,
 } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import type { WorkspaceSettingOverrides } from '#src/workspaces/contracts/workspace-settings.ts';
+import { BriefingModelNotOfferedError } from '#src/workspaces/errors.ts';
 import { StoredWorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 
 const workspaceId = '30000000-0000-4000-8000-000000000001';
@@ -15,11 +17,13 @@ const none: WorkspaceSettingOverrides = {
   summaryMonthlyBudgetMicroUsd: null,
   mentionMonthlyBudgetMicroUsd: null,
   reviewPickMonthlyBudgetMicroUsd: null,
+  briefingModel: null,
   briefingHours: null,
   timeZone: null,
 };
 const defaults = {
   ...testBudgetDefaults,
+  briefingModel: 'gpt-default',
   briefingHours: [7, 9, 12, 17],
   timeZone: 'Europe/London',
 };
@@ -31,6 +35,7 @@ class OwnedInLondon {
         ownerTimeZones: { [workspaceId]: 'Europe/London' },
       }),
       budgetDefaults: testBudgetDefaults,
+      briefingModels: testBriefingModels,
     });
   }
 }
@@ -43,6 +48,7 @@ describe('a workspace’s effective settings', () => {
       defaults,
       overrides: none,
       effective: defaults,
+      allowedBriefingModels: testBriefingModels,
     });
   });
 
@@ -62,6 +68,7 @@ describe('a workspace’s effective settings', () => {
     ['reviewPickMonthlyBudgetMicroUsd', 3],
     ['briefingHours', [0, 23]],
     ['timeZone', 'Asia/Tokyo'],
+    ['briefingModel', 'gpt-other'],
   ] as const)(
     'applies an override of %s and leaves the rest default',
     async (name, value) => {
@@ -76,12 +83,47 @@ describe('a workspace’s effective settings', () => {
         defaults,
         overrides: { ...none, [name]: value },
         effective: { ...defaults, [name]: value },
+        allowedBriefingModels: testBriefingModels,
       });
     },
   );
 });
 
+describe('a saved briefing model the deployment stops offering', () => {
+  it('reads as the default, and not as an override', async () => {
+    const repository = new InMemoryWorkspaceSettingsRepository({});
+    await repository.put({
+      workspaceId,
+      overrides: { ...none, briefingModel: 'gpt-retired' },
+    });
+    const service = new StoredWorkspaceSettings({
+      repository,
+      budgetDefaults: testBudgetDefaults,
+      briefingModels: testBriefingModels,
+    });
+
+    const view = await service.effective({ workspaceId });
+
+    expect(view.overrides.briefingModel).toBeNull();
+    expect(view.effective.briefingModel).toBe('gpt-default');
+  });
+});
+
 describe('saving a workspace’s settings', () => {
+  it('refuses a briefing model that isn’t offered and saves nothing', async () => {
+    const service = OwnedInLondon.settings();
+
+    await expect(
+      service.put({
+        workspaceId,
+        overrides: { ...none, briefingModel: 'gpt-retired' },
+      }),
+    ).rejects.toBeInstanceOf(BriefingModelNotOfferedError);
+
+    const view = await service.effective({ workspaceId });
+    expect(view.overrides).toEqual(none);
+  });
+
   it('stores briefing hours sorted and without repeats', async () => {
     const service = OwnedInLondon.settings();
 

@@ -3,14 +3,15 @@ import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.
 import { BriefingWriteFailedError } from '#src/briefing/errors.ts';
 import { OpenAiBriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
 
-export const settings = {
+export const settings = { maxOutputTokens: 4000 };
+
+export const briefingModel = {
   model: 'gpt-test',
   prices: {
     inputUsdPerMTok: 0.1,
     cachedInputUsdPerMTok: 0.01,
     outputUsdPerMTok: 0.5,
   },
-  maxOutputTokens: 4000,
 };
 
 export const briefingDraft = {
@@ -47,9 +48,13 @@ export class BriefingWriterHarness {
     settings,
   });
 
+  write(snapshot = SampleSnapshot.build()) {
+    return this.writer.write(snapshot, briefingModel);
+  }
+
   async failure(): Promise<BriefingWriteFailedError> {
     try {
-      await this.writer.write(SampleSnapshot.build());
+      await this.write();
     } catch (error) {
       if (error instanceof BriefingWriteFailedError) return error;
       throw error;

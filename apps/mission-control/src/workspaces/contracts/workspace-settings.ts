@@ -18,6 +18,7 @@ export const workspaceSettingOverridesSchema = z.object({
   summaryMonthlyBudgetMicroUsd: budgetMicroUsdSchema.nullable(),
   mentionMonthlyBudgetMicroUsd: budgetMicroUsdSchema.nullable(),
   reviewPickMonthlyBudgetMicroUsd: budgetMicroUsdSchema.nullable(),
+  briefingModel: z.string().min(1).nullable(),
   briefingHours: briefingHoursSchema.nullable(),
   timeZone: timeZoneSchema
     .nullable()
@@ -39,6 +40,8 @@ export interface WorkspaceSettingsView {
   overrides: WorkspaceSettingOverrides;
   /** Each value's override where one is set, and its default otherwise. */
   effective: WorkspaceSettingValues;
+  /** The models `briefingModel` may name, the default first. */
+  allowedBriefingModels: string[];
 }
 
 const budgetUsdSchema = z
@@ -53,6 +56,11 @@ export const workspaceSettingOverridesInUsdSchema = z.object({
   summaryMonthlyBudgetUsd: budgetUsdSchema.nullable(),
   mentionMonthlyBudgetUsd: budgetUsdSchema.nullable(),
   reviewPickMonthlyBudgetUsd: budgetUsdSchema.nullable(),
+  briefingModel: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe('One of the allowed briefing models.'),
   briefingHours: briefingHoursSchema.nullable(),
   timeZone: timeZoneSchema
     .nullable()
@@ -68,6 +76,7 @@ const workspaceSettingValuesInUsdSchema = z.object({
   summaryMonthlyBudgetUsd: z.number(),
   mentionMonthlyBudgetUsd: z.number(),
   reviewPickMonthlyBudgetUsd: z.number(),
+  briefingModel: z.string(),
   briefingHours: z.array(z.int()),
   timeZone: z.string(),
 });
@@ -86,8 +95,12 @@ export const workspaceSettingsViewInUsdSchema = z.object({
     summaryMonthlyBudgetUsd: z.number().nullable(),
     mentionMonthlyBudgetUsd: z.number().nullable(),
     reviewPickMonthlyBudgetUsd: z.number().nullable(),
+    briefingModel: z.string().nullable(),
     briefingHours: z.array(z.int()).nullable(),
     timeZone: z.string().nullable(),
   }),
   effective: workspaceSettingValuesInUsdSchema,
+  allowedBriefingModels: z
+    .array(z.string())
+    .describe('The models `briefingModel` may name, the default first.'),
 });

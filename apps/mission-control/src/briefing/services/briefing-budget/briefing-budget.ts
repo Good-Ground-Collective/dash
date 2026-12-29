@@ -19,6 +19,8 @@ export interface BriefingStanding {
   month: BudgetMonthWindow;
   spentMicroUsd: number;
   capMicroUsd: number;
+  /** The model the workspace's runs are written with. */
+  briefingModel: string;
 }
 
 export interface BriefingBudget {
@@ -70,6 +72,7 @@ export class WorkspaceBriefingBudget implements BriefingBudget {
       month,
       spentMicroUsd,
       capMicroUsd: effective.briefingMonthlyBudgetMicroUsd,
+      briefingModel: effective.briefingModel,
     };
   }
 }

@@ -35,6 +35,7 @@ export const workspaceSettingTable = pgTable(
       'review_pick_monthly_budget_micro_usd',
       { mode: 'number' },
     ),
+    briefingModel: text('briefing_model'),
     briefingHours: smallint('briefing_hours').array(),
     timeZone: text('time_zone'),
     updatedAt: timestamp('updated_at', { withTimezone: true })

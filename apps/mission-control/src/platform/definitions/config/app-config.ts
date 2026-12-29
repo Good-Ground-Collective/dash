@@ -22,6 +22,7 @@ import { GithubGuestTokenEnvironment } from '#src/platform/definitions/sealed-se
 import { JiraTokenEnvironment } from '#src/platform/definitions/sealed-secrets/jira-token-environment.ts';
 import {
   BriefingEnvironment,
+  type BriefingModels,
   type BriefingPrices,
   type BriefingSettings,
   briefingVariableSchemas,
@@ -152,6 +153,7 @@ export const appConfigSchema = z
     GithubGuestTokenEnvironment.report({ env, context });
     AgentAppKeyEnvironment.report({ env, context });
     ClaudeTokenEnvironment.report({ env, context });
+    BriefingEnvironment.report({ env, context });
   })
   .refine(
     (env) =>
@@ -208,6 +210,7 @@ export const appConfigSchema = z
     apns: ApnsEnvironment.settings(env),
     artifactStorage: ArtifactStorageEnvironment.settings(env),
     budgetDefaults: BudgetDefaultsEnvironment.settings(env),
+    briefingModels: BriefingEnvironment.models(env),
     briefing: BriefingEnvironment.settings({
       env,
       apiKey: env.OPENAI_API_KEY,
@@ -246,6 +249,8 @@ export class AppConfig {
   readonly budgetDefaults: MonthlyBudgetDefaults;
   /** The AI briefing's OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and the briefing is off. */
   readonly briefing: BriefingSettings | null;
+  /** The priced models a workspace may pick for its briefing, the default first. */
+  readonly briefingModels: BriefingModels;
   /** Keys the encrypted Claude tokens engineers add, or null outside production when unset and the Claude tokens are off. */
   readonly claudeTokenSecret: string | null;
   readonly corsOrigins: readonly string[];
@@ -303,6 +308,7 @@ export class AppConfig {
     this.githubApp = config.githubApp;
     this.budgetDefaults = config.budgetDefaults;
     this.briefing = config.briefing;
+    this.briefingModels = config.briefingModels;
     this.webPush = config.webPush;
     this.apns = config.apns;
     this.artifactStorage = config.artifactStorage;

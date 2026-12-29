@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import {
   briefingDraft as draft,
+  briefingModel,
   settings,
   BriefingWriterHarness as Harness,
 } from '#src/briefing/__tests__/support/briefing-writer-harness.ts';
@@ -30,7 +31,7 @@ describe('OpenAiBriefingWriter writing', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(written.opening.segments).toEqual([
       { text: 'Your briefing work is ', url: null },
@@ -46,7 +47,7 @@ describe('OpenAiBriefingWriter writing', () => {
       model: 'gpt-test-2026-11-01',
       tokens: { input: 2000, cachedInput: 500, output: 600, reasoning: 400 },
       costMicroUsd: 455,
-      prices: settings.prices,
+      prices: briefingModel.prices,
     });
   });
 
@@ -55,7 +56,7 @@ describe('OpenAiBriefingWriter writing', () => {
     harness.fake.replyWithDraft({ draft });
     const snapshot = SampleSnapshot.build();
 
-    await harness.writer.write(snapshot);
+    await harness.write(snapshot);
 
     const [request] = harness.fake.requests;
     expect(request).toMatchObject({
@@ -104,7 +105,7 @@ describe('OpenAiBriefingWriter citing refs', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(written.unknownRefs).toBe(2);
     expect(written.opening.segments.map((segment) => segment.url)).toEqual([
@@ -131,7 +132,7 @@ describe('OpenAiBriefingWriter citing refs', () => {
       },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.write();
 
     expect(written.unknownRefs).toBe(0);
     expect(written.closing.segments[0]?.url).toBeNull();
@@ -270,7 +271,7 @@ describe('OpenAiBriefingWriter timing out', () => {
 
     let error: BriefingWriteFailedError | null = null;
     try {
-      await writer.write(snapshot);
+      await writer.write(snapshot, briefingModel);
     } catch (failure) {
       if (!(failure instanceof BriefingWriteFailedError)) throw failure;
       error = failure;
@@ -279,8 +280,8 @@ describe('OpenAiBriefingWriter timing out', () => {
     expect(error).toBeInstanceOf(BriefingWriteFailedError);
     expect(error).toMatchObject({
       reason: 'provider',
-      model: settings.model,
-      costMicroUsd: writer.worstCaseCostMicroUsd(snapshot),
+      model: briefingModel.model,
+      costMicroUsd: writer.worstCaseCostMicroUsd(snapshot, briefingModel),
     });
   });
 });
@@ -305,7 +306,10 @@ describe('OpenAiBriefingWriter worstCaseCostMicroUsd', () => {
     const harness = new Harness();
     const snapshot = SampleSnapshot.build();
 
-    const costMicroUsd = harness.writer.worstCaseCostMicroUsd(snapshot);
+    const costMicroUsd = harness.writer.worstCaseCostMicroUsd(
+      snapshot,
+      briefingModel,
+    );
 
     expect(costMicroUsd).toBe(priced(inputTokensOf(snapshot)));
     expect(harness.fake.requests).toHaveLength(0);
@@ -328,7 +332,10 @@ describe('OpenAiBriefingWriter worstCaseCostMicroUsd', () => {
         3,
     );
 
-    const costMicroUsd = harness.writer.worstCaseCostMicroUsd(snapshot);
+    const costMicroUsd = harness.writer.worstCaseCostMicroUsd(
+      snapshot,
+      briefingModel,
+    );
 
     expect(costMicroUsd).toBe(priced(inputTokensOf(snapshot)));
     expect(costMicroUsd).toBeGreaterThan(priced(characterTokens));

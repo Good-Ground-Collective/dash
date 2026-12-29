@@ -8,6 +8,7 @@ import {
   type WorkspaceSettingsView,
   type WorkspaceSettingValues,
 } from '#src/workspaces/contracts/workspace-settings.ts';
+import { BriefingModelNotOfferedError } from '#src/workspaces/errors.ts';
 import type { WorkspaceSettingsRepository } from '#src/workspaces/repositories/workspace-settings/workspace-settings-repository.ts';
 
 const storedWorkspaceSettingsPropsSchema = z.object({
@@ -18,15 +19,22 @@ const storedWorkspaceSettingsPropsSchema = z.object({
     mentionMonthlyBudgetMicroUsd: z.int().nonnegative(),
     reviewPickMonthlyBudgetMicroUsd: z.int().nonnegative(),
   }),
+  briefingModels: z
+    .tuple([z.string().min(1)], z.string().min(1))
+    .describe('The models a workspace may pick, the default first.'),
 });
 
 export interface WorkspaceSettings {
-  /** The workspace's defaults, what it overrides, and the values that therefore apply. */
+  /**
+   * The workspace's defaults, what it overrides, and the values that therefore apply. A saved
+   * briefing model that is no longer offered counts as not overridden.
+   */
   effective(props: { workspaceId: string }): Promise<WorkspaceSettingsView>;
   /**
    * Replaces the workspace's overrides, where `null` goes back to the default. Briefing hours are
    * kept sorted and without repeats. Rejects with a `ZodError`, and saves nothing, when a value
-   * is not one a workspace can hold.
+   * is not one a workspace can hold, or with `BriefingModelNotOfferedError` for a briefing
+   * model that isn't offered.
    */
   put(props: {
     workspaceId: string;
@@ -40,10 +48,15 @@ export class StoredWorkspaceSettings implements WorkspaceSettings {
     typeof storedWorkspaceSettingsPropsSchema
   >['budgetDefaults'];
 
+  private readonly briefingModels: z.output<
+    typeof storedWorkspaceSettingsPropsSchema
+  >['briefingModels'];
+
   constructor(props: z.input<typeof storedWorkspaceSettingsPropsSchema>) {
     const parsed = storedWorkspaceSettingsPropsSchema.parse(props);
     this.repository = parsed.repository;
     this.budgetDefaults = parsed.budgetDefaults;
+    this.briefingModels = parsed.briefingModels;
   }
 
   async effective(props: {
@@ -52,17 +65,11 @@ export class StoredWorkspaceSettings implements WorkspaceSettings {
     const ownerTimeZone = await this.repository.oldestOwnerTimeZone(props);
     const defaults: WorkspaceSettingValues = {
       ...this.budgetDefaults,
+      briefingModel: this.briefingModels[0],
       briefingHours: [...defaultBriefingHours],
       timeZone: ownerTimeZone ?? IanaTimeZones.FALLBACK,
     };
-    const overrides = (await this.repository.get(props)) ?? {
-      briefingMonthlyBudgetMicroUsd: null,
-      summaryMonthlyBudgetMicroUsd: null,
-      mentionMonthlyBudgetMicroUsd: null,
-      reviewPickMonthlyBudgetMicroUsd: null,
-      briefingHours: null,
-      timeZone: null,
-    };
+    const overrides = await this.overridesOf(props);
 
     return {
       defaults,
@@ -80,9 +87,11 @@ export class StoredWorkspaceSettings implements WorkspaceSettings {
         reviewPickMonthlyBudgetMicroUsd:
           overrides.reviewPickMonthlyBudgetMicroUsd ??
           defaults.reviewPickMonthlyBudgetMicroUsd,
+        briefingModel: overrides.briefingModel ?? defaults.briefingModel,
         briefingHours: overrides.briefingHours ?? defaults.briefingHours,
         timeZone: overrides.timeZone ?? defaults.timeZone,
       },
+      allowedBriefingModels: [...this.briefingModels],
     };
   }
 
@@ -90,9 +99,36 @@ export class StoredWorkspaceSettings implements WorkspaceSettings {
     workspaceId: string;
     overrides: WorkspaceSettingOverrides;
   }): Promise<void> {
-    await this.repository.put({
-      workspaceId: props.workspaceId,
-      overrides: workspaceSettingOverridesSchema.parse(props.overrides),
-    });
+    const overrides = workspaceSettingOverridesSchema.parse(props.overrides);
+    if (
+      overrides.briefingModel !== null &&
+      !this.briefingModels.includes(overrides.briefingModel)
+    ) {
+      throw new BriefingModelNotOfferedError();
+    }
+
+    await this.repository.put({ workspaceId: props.workspaceId, overrides });
+  }
+
+  /** What the workspace saved, less a briefing model the deployment has since stopped offering. */
+  private async overridesOf(props: {
+    workspaceId: string;
+  }): Promise<WorkspaceSettingOverrides> {
+    const saved = await this.repository.get(props);
+    if (saved === null) {
+      return {
+        briefingMonthlyBudgetMicroUsd: null,
+        summaryMonthlyBudgetMicroUsd: null,
+        mentionMonthlyBudgetMicroUsd: null,
+        reviewPickMonthlyBudgetMicroUsd: null,
+        briefingModel: null,
+        briefingHours: null,
+        timeZone: null,
+      };
+    }
+    const offered =
+      saved.briefingModel !== null &&
+      this.briefingModels.includes(saved.briefingModel);
+    return { ...saved, briefingModel: offered ? saved.briefingModel : null };
   }
 }

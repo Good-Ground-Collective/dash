@@ -49,6 +49,7 @@ export class DrizzleWorkspaceSettingsRepository implements WorkspaceSettingsRepo
             workspaceSettingTable.mentionMonthlyBudgetMicroUsd,
           reviewPickMonthlyBudgetMicroUsd:
             workspaceSettingTable.reviewPickMonthlyBudgetMicroUsd,
+          briefingModel: workspaceSettingTable.briefingModel,
           briefingHours: workspaceSettingTable.briefingHours,
           timeZone: workspaceSettingTable.timeZone,
         })

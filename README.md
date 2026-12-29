@@ -382,7 +382,7 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
    gh secret set DASH_OPENAI_API_KEY --env production
    ```
 
-   The model, prices, monthly budget and output ceiling default sensibly (see `apps/mission-control/.env.example`); override them with `BRIEFING_MODEL`, `BRIEFING_INPUT_USD_PER_MTOK`, `BRIEFING_CACHED_INPUT_USD_PER_MTOK`, `BRIEFING_OUTPUT_USD_PER_MTOK`, `BRIEFING_MONTHLY_BUDGET_USD` and `BRIEFING_MAX_OUTPUT_TOKENS` under `env.clear` in `deploy/mission-control.yml` when needed.
+   The model, prices, monthly budget and output ceiling default sensibly (see `apps/mission-control/.env.example`); override them with `BRIEFING_MODEL`, `BRIEFING_INPUT_USD_PER_MTOK`, `BRIEFING_CACHED_INPUT_USD_PER_MTOK`, `BRIEFING_OUTPUT_USD_PER_MTOK`, `BRIEFING_MONTHLY_BUDGET_USD` and `BRIEFING_MAX_OUTPUT_TOKENS` under `env.clear` in `deploy/mission-control.yml` when needed. List more models a workspace may pick, each with its prices, in `BRIEFING_EXTRA_MODELS`.
 
    The same key powers one-line summaries of an agent's finished turn, which each person turns on in Settings. They have a monthly budget of their own, $5 by default, and fall back to the agent's own words once it is used up. Override it with `SUMMARY_MONTHLY_BUDGET_USD`; `SUMMARY_MODEL`, `SUMMARY_MAX_OUTPUT_TOKENS` and the `SUMMARY_*_USD_PER_MTOK` prices (which follow the briefing's when unset) are tunable the same way.
 

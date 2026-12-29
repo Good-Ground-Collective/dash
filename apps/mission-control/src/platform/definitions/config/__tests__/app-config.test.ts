@@ -296,6 +296,7 @@ describe('AppConfig briefing', () => {
         cachedInputUsdPerMTok: 0.01,
         outputUsdPerMTok: 0.5,
       },
+      models: [expect.objectContaining({ model: 'gpt-6-luna' })],
       maxOutputTokens: 4000,
     });
   });
@@ -311,6 +312,7 @@ describe('AppConfig briefing', () => {
         cachedInputUsdPerMTok: 0.125,
         outputUsdPerMTok: 10,
       },
+      models: [expect.objectContaining({ model: 'gpt-custom' })],
       maxOutputTokens: 2000,
     });
   });
