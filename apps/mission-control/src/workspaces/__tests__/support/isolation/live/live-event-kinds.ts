@@ -21,6 +21,7 @@ export const liveEventKinds = {
   'task.message-delivered': 'workspace',
   'task.message-edited': 'workspace',
   'task.text-delta': 'workspace',
+  'workspace.settings-changed': 'workspace',
   'briefing.progress': 'person-in-workspace',
   'briefing.ready': 'person-in-workspace',
   'github.feed.synced': 'person-in-workspace',

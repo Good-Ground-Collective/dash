@@ -9,6 +9,12 @@ export class ManagementCases {
   static reads(): RouteCase[] {
     return [
       {
+        route: 'GET /api/workspaces/settings',
+        list: true,
+        ownEmpty: 'settings name nothing of their workspace',
+        call: () => ({ url: '/api/workspaces/settings' }),
+      },
+      {
         route: 'GET /api/workspaces/invites',
         list: true,
         ownEmpty: 'an invite row holds its role and expiry',
@@ -60,6 +66,25 @@ export class ManagementCases {
         route: 'POST /api/workspaces/:id/leave',
         membershipBound: true,
         call: (t) => ({ url: `${ManagementCases.workspace(t)}/leave` }),
+      },
+      {
+        route: 'PUT /api/workspaces/settings',
+        refusal: {
+          status: [200, 403],
+          because:
+            'the body names no workspace, so what is saved is the caller’s own, if their role there allows it',
+        },
+        call: () => ({
+          url: '/api/workspaces/settings',
+          payload: {
+            briefingMonthlyBudgetUsd: 1,
+            summaryMonthlyBudgetUsd: null,
+            mentionMonthlyBudgetUsd: null,
+            reviewPickMonthlyBudgetUsd: null,
+            briefingHours: null,
+            timeZone: null,
+          },
+        }),
       },
       ...ManagementCases.invites(),
     ];
