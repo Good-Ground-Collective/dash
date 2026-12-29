@@ -27,7 +27,9 @@ export interface SummarySpendRepository {
   spentSince(props: { since: Date; workspaceId: string }): Promise<number>;
   /** The same total over every workspace, which the deployment's one budget is metered against. */
   spentAcrossWorkspaces(props: { since: Date }): Promise<number>;
-  /** Deletes the workspace's spend recorded strictly before `cutoff` and says how many rows went. */
+  /**
+   * Deletes the workspace's spend recorded strictly before `cutoff` and says how many rows went.
+   */
   deleteSpentBefore(props: {
     workspaceId: string;
     cutoff: Date;

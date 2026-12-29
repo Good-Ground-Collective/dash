@@ -31,7 +31,10 @@ export interface MonthlySpendBudgetStanding {
   resetsAt: Date;
 }
 
-/** Meters a budget from the spend recorded in every workspace, with the month starting at local midnight on the 1st in the owner's time zone, as the briefing's does. */
+/**
+ * Meters a budget from the spend recorded in every workspace, with the month starting at local
+ * midnight on the 1st in the owner's time zone, as the briefing's does.
+ */
 export class MonthlySpendBudget {
   private readonly spend: SpentAcrossWorkspaces;
   private readonly ownerTimeZone: OwnerTimeZoneReader;

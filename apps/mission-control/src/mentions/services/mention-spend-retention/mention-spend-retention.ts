@@ -13,9 +13,14 @@ const mentionSpendRetentionPropsSchema = z.object({
   workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
 });
 
-/** Mention spend is kept for the current budget month and the one before it; the budget only ever reads the current month. */
+/**
+ * Mention spend is kept for the current budget month and the one before it; the budget only ever
+ * reads the current month.
+ */
 export interface MentionSpendRetention {
-  /** Deletes spend from before the start of the previous budget month and says how many rows went. */
+  /**
+   * Deletes spend from before the start of the previous budget month and says how many rows went.
+   */
   prune(props: { now: Date }): Promise<number>;
 }
 
