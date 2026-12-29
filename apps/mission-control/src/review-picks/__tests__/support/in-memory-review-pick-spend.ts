@@ -32,10 +32,6 @@ export class InMemoryReviewPickSpend implements ReviewPickSpendRepository {
     );
   }
 
-  async spentAcrossWorkspaces(props: { since: Date }): Promise<number> {
-    return RecordedSpend.total(this.recorded, props.since);
-  }
-
   async deleteSpentBefore(props: {
     workspaceId: string;
     cutoff: Date;

@@ -28,8 +28,6 @@ export interface ReviewPickSpendRepository {
    * Micro-USD the workspace spent on picking lines at or after `since`, failed attempts included.
    */
   spentSince(props: { since: Date; workspaceId: string }): Promise<number>;
-  /** The same total over every workspace, which the deployment's one budget is metered against. */
-  spentAcrossWorkspaces(props: { since: Date }): Promise<number>;
   /**
    * Deletes the workspace's spend recorded strictly before `cutoff` and says how many rows went.
    */
@@ -91,16 +89,6 @@ export class DrizzleReviewPickSpendRepository implements ReviewPickSpendReposito
           ),
         ),
     );
-    return Number(row?.total ?? 0);
-  }
-
-  async spentAcrossWorkspaces(props: { since: Date }): Promise<number> {
-    const [row] = await this.database.system
-      .select({
-        total: sql<string>`coalesce(sum(${reviewPickSpendTable.costMicroUsd}), 0)`,
-      })
-      .from(reviewPickSpendTable)
-      .where(gte(reviewPickSpendTable.spentAt, props.since));
     return Number(row?.total ?? 0);
   }
 

@@ -8,6 +8,11 @@ import {
   ada,
   SyntheticMentions,
 } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+import { SpendMentionBudget } from '#src/mentions/services/mention-budget/mention-budget.ts';
+import { ClassifierMentionJudge } from '#src/mentions/services/mention-judge/mention-judge.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 class Times {
   /** A moment after the rig's judging time. */
@@ -71,6 +76,47 @@ describe('ClassifierMentionJudge when the monthly budget is used up', () => {
     expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
       outcome: 'classified',
     });
+  });
+});
+
+describe('ClassifierMentionJudge at one workspace’s cap', () => {
+  it('still calls the model for another workspace', async () => {
+    const rig = new ClassificationRig();
+    rig.classifier.answer({ actionable: 0.1, urgency: 1 });
+    const judge = new ClassifierMentionJudge({
+      mentions: rig.mentions,
+      classifier: rig.classifier,
+      budget: new SpendMentionBudget({
+        spend: {
+          spentSince: async ({ workspaceId }) =>
+            workspaceId === foundingWorkspaceId ? 6_000_000 : 0,
+        },
+        timeZones: new FixedWorkspaceTimeZones({}),
+        workspaceSettings: InMemoryWorkspaceSettingsRepository.settings(),
+        worstCaseMicroUsd: 100,
+      }),
+    });
+    const elsewhere = '00000000-0000-4000-8000-0000000000b0';
+    const capped = await rig.collect();
+    const other = await rig.collect(SyntheticMentions.github(), elsewhere);
+    const now = classifiedAt;
+
+    const refused = await judge.judge({
+      mentionId: capped.id,
+      workspaceId: foundingWorkspaceId,
+      now,
+    });
+    const judged = await judge.judge({
+      mentionId: other.id,
+      workspaceId: elsewhere,
+      now,
+    });
+
+    expect([refused?.judgment.status, judged?.judgment.status]).toEqual([
+      'unclassified',
+      'classified',
+    ]);
+    expect(rig.classifier.inputs).toHaveLength(1);
   });
 });
 

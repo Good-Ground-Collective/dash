@@ -38,10 +38,6 @@ export class InMemorySummarySpend implements SummarySpendRepository {
     );
   }
 
-  async spentAcrossWorkspaces(props: { since: Date }): Promise<number> {
-    return RecordedSpend.total(this.recorded, props.since);
-  }
-
   async deleteSpentBefore(props: {
     workspaceId: string;
     cutoff: Date;

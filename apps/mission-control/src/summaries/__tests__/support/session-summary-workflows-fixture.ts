@@ -15,7 +15,8 @@ import { CallerCheckedAgentHeartbeats } from '#src/agents/services/agent-heartbe
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import { reportedBy } from '#src/agents/__tests__/support/watchdog-scenario.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -53,7 +54,7 @@ export class SessionSummaryWorkflowsFixture {
   private systemDatabaseUrl: string | undefined;
   private unsubscribe: (() => void) | undefined;
 
-  constructor(props: { monthlyBudgetUsd?: number; timeoutMs?: number } = {}) {
+  constructor(props: { timeoutMs?: number } = {}) {
     const summarizer = new OpenAiSessionSummarizer({
       client: this.openai.client(
         props.timeoutMs === undefined ? {} : { timeoutMs: props.timeoutMs },
@@ -76,10 +77,10 @@ export class SessionSummaryWorkflowsFixture {
         summarizer,
         budget: new SpendSummaryBudget({
           spend: this.spend,
-          ownerTimeZone: new FixedOwnerTimeZone({
-            timeZone: 'America/New_York',
+          timeZones: new FixedWorkspaceTimeZones({
+            fallback: 'America/New_York',
           }),
-          settings: { monthlyBudgetUsd: props.monthlyBudgetUsd ?? 5 },
+          workspaceSettings: InMemoryWorkspaceSettingsRepository.settings(),
           worstCaseMicroUsd: summarizer.worstCaseCostMicroUsd(),
         }),
       },
@@ -125,6 +126,19 @@ export class SessionSummaryWorkflowsFixture {
     await this.runtime?.shutdown();
   }
 
+  /** Records spend of the whole default budget in the founding workspace. */
+  async useUpBudget(): Promise<void> {
+    await this.spend.record({
+      workspaceId: foundingWorkspaceId,
+      userId: reporterOwnerId,
+      status: 'written',
+      model: 'gpt-test',
+      tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+      costMicroUsd: 5_000_000,
+      spentAt: new Date(),
+    });
+  }
+
   async enableFor(userId: string): Promise<void> {
     await this.settings.setEnabled({ userId, enabled: true });
   }
@@ -134,12 +148,13 @@ export class SessionSummaryWorkflowsFixture {
     sessionId: string;
     seq?: number;
     summary: string;
+    workspaceId?: string;
   }): Promise<AgentSessionState> {
     const recorded = await this.sessions.record({
       reporterName: 'seth-laptop',
       benchId: null,
       reportedBy,
-      workspaceId: foundingWorkspaceId,
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
       hue: 'blue',
       message: AgentHeartbeatFixtures.message({
         sessionId: props.sessionId,

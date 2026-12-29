@@ -11,7 +11,8 @@ import { SpendReviewPickBudget } from '#src/review-picks/services/review-pick-bu
 import { BudgetedReviewPicking } from '#src/review-picks/services/review-picking/review-picking.ts';
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
@@ -76,10 +77,12 @@ export class BudgetedPickingRig {
       picker,
       budget: new SpendReviewPickBudget({
         spend: this.spend,
-        ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
-        settings: {
-          monthlyBudgetUsd: (picker.worstCaseCostMicroUsd() + 100) / 1_000_000,
-        },
+        timeZones: new FixedWorkspaceTimeZones({
+          fallback: 'America/New_York',
+        }),
+        workspaceSettings: InMemoryWorkspaceSettingsRepository.settings({
+          reviewPickMonthlyBudgetMicroUsd: picker.worstCaseCostMicroUsd() + 100,
+        }),
         worstCaseMicroUsd: picker.worstCaseCostMicroUsd(),
       }),
       maxInputBytes: settings.maxInputBytes,

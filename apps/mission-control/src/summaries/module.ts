@@ -5,7 +5,6 @@ import type { SessionSummaryRequests } from '#src/agents/services/session-summar
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
@@ -28,14 +27,14 @@ import {
   SpendSummaryBudget,
   type SummaryBudget,
 } from '#src/summaries/services/summary-budget/summary-budget.ts';
+import type { WorkspaceSettings } from '#src/workspaces/services/workspace-settings/workspace-settings.ts';
 import { DbosSummarySpendRetention } from '#src/summaries/services/summary-spend-retention/summary-spend-retention.ts';
 
 const summariesModulePropsSchema = z.object({
   settings: z.custom<SummarySettingsRepository>(),
   spend: z.custom<Pick<SummarySpendRepository, 'deleteSpentBefore'>>(),
   budget: z.custom<SummaryBudget>().nullable(),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
-  workspaces: z.custom<Pick<WorkspaceRepository, 'ids'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'ids' | 'membership'>>(),
   workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   workflows: z.custom<SessionSummaryRequests & WorkflowModule>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
@@ -65,8 +64,9 @@ export class SummariesModule implements HttpModule, WorkflowModule {
     const routes = new SummarySettingsRoutes({
       settings: props.settings,
       budget: props.budget,
-      ownerTimeZone: props.ownerTimeZone,
+      workspaceTimeZones: props.workspaceTimeZones,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     this.plugin = async (app) => {
       routes.register(app);
@@ -90,15 +90,15 @@ export class SummariesModule implements HttpModule, WorkflowModule {
   static on(props: {
     database: Database;
     config: { summaries: SummarySettings | null };
-    ownerTimeZone: OwnerTimeZoneReader;
-    workspaces: Pick<WorkspaceRepository, 'ids'>;
+    workspaces: Pick<WorkspaceRepository, 'ids' | 'membership'>;
     workspaceTimeZones: WorkspaceTimeZoneReader;
+    workspaceSettings: Pick<WorkspaceSettings, 'effective'>;
     identity: Pick<Identity, 'session'>;
     sessions: AgentSessionRepository;
     principals: Pick<ServicePrincipalRepository, 'find'>;
     liveEvents: LiveEvents;
   }): SummariesModule {
-    const { database, ownerTimeZone } = props;
+    const { database } = props;
     const settings = new DrizzleSummarySettingsRepository({ database });
     const spend = new DrizzleSummarySpendRepository({ database });
     const summarySettings = props.config.summaries;
@@ -111,8 +111,8 @@ export class SummariesModule implements HttpModule, WorkflowModule {
         ? null
         : new SpendSummaryBudget({
             spend,
-            ownerTimeZone,
-            settings: summarySettings,
+            timeZones: props.workspaceTimeZones,
+            workspaceSettings: props.workspaceSettings,
             worstCaseMicroUsd: summarizer.worstCaseCostMicroUsd(),
           });
 
@@ -120,7 +120,6 @@ export class SummariesModule implements HttpModule, WorkflowModule {
       settings,
       spend,
       budget,
-      ownerTimeZone,
       workspaces: props.workspaces,
       workspaceTimeZones: props.workspaceTimeZones,
       identity: props.identity,

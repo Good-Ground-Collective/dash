@@ -23,7 +23,7 @@ import {
   type ReviewPickReevaluationThrottle,
   WindowReviewPickReevaluationThrottle,
 } from '#src/review-picks/services/review-pick-reevaluation-throttle/review-pick-reevaluation-throttle.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
@@ -75,9 +75,13 @@ class CountedThrottle implements ReviewPickReevaluationThrottle {
 class FlippableBudget implements ReviewPickBudget {
   reached = false;
   standingCalls = 0;
+  readonly askedFor: string[] = [];
 
-  async standing(): Promise<ReviewPickBudgetStanding> {
+  async standing(props: {
+    workspaceId: string;
+  }): Promise<ReviewPickBudgetStanding> {
     this.standingCalls += 1;
+    this.askedFor.push(props.workspaceId);
     return {
       month: '2026-11',
       spentMicroUsd: this.reached ? 9_990_000 : 2_500_000,
@@ -128,9 +132,17 @@ export class ServedReviewPicks {
     }),
   );
   private app: ZodFastifyInstance | undefined;
-  private readonly props: { configured: boolean; perPerson: number };
+  private readonly props: {
+    configured: boolean;
+    perPerson: number;
+    zones?: Record<string, string>;
+  };
 
-  constructor(props: { configured: boolean; perPerson: number }) {
+  constructor(props: {
+    configured: boolean;
+    perPerson: number;
+    zones?: Record<string, string>;
+  }) {
     this.props = props;
     this.throttle = new CountedThrottle(
       new WindowReviewPickReevaluationThrottle({
@@ -144,7 +156,9 @@ export class ServedReviewPicks {
     const routes = new ReviewPicksRoutes({
       pickSets: this.pickSets,
       budget: this.props.configured ? this.budget : null,
-      ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'UTC' }),
+      workspaceTimeZones: new FixedWorkspaceTimeZones({
+        zones: this.props.zones,
+      }),
       pullDetails: this.pulls,
       workflows: this.reruns,
       throttle: this.throttle,

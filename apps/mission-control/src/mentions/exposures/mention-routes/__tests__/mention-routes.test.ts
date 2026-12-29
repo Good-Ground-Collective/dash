@@ -7,12 +7,15 @@ import {
   ServedMentionRoutes,
 } from '#src/mentions/__tests__/support/workspaces/served-mention-routes.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ServedMentionRoutes[] = [];
 
 class Setups {
   static served(
-    props: { configured: boolean } = { configured: true },
+    props: { configured: boolean; zones?: Record<string, string> } = {
+      configured: true,
+    },
   ): ServedMentionRoutes {
     const served = new ServedMentionRoutes(props);
     running.push(served);
@@ -219,6 +222,19 @@ describe('mention classification report', () => {
     });
   });
 
+  it('reports the standing of the caller’s active workspace', async () => {
+    const served = Setups.served();
+    served.spentMicroUsd = 950;
+    served.switchAdaToAnotherWorkspace();
+
+    const response = await served.get('/mentions/classification');
+
+    expect(response.json()).toMatchObject({
+      budget: { spentUsd: 0, reached: false },
+      stoppedBecause: null,
+    });
+  });
+
   it('says there is no key to judge with when none is set', async () => {
     const served = Setups.served({ configured: false });
 
@@ -229,6 +245,18 @@ describe('mention classification report', () => {
       budget: { capUsd: 0, reached: false },
       stoppedBecause: 'not_configured',
     });
+  });
+
+  it('dates the report by the workspace’s month when none is configured', async () => {
+    vi.setSystemTime(new Date('2026-11-30T20:00:00.000Z'));
+    const served = Setups.served({
+      configured: false,
+      zones: { [foundingWorkspaceId]: 'Pacific/Auckland' },
+    });
+
+    const response = await served.get('/mentions/classification');
+
+    expect(response.json()).toMatchObject({ budget: { month: '2026-12' } });
   });
 });
 

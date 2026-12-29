@@ -8,7 +8,7 @@ import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { SpendReviewPickBudget } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
@@ -51,11 +51,14 @@ class Budgets {
     });
     const budget = new SpendReviewPickBudget({
       spend,
-      ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
-      settings: { monthlyBudgetUsd: 10 },
+      timeZones: new FixedWorkspaceTimeZones({ fallback: 'America/New_York' }),
+      workspaceSettings: InMemoryWorkspaceSettingsRepository.settings(),
       worstCaseMicroUsd: Budgets.worstCase(),
     });
-    return budget.standing({ now: new Date('2026-11-26T12:00:00.000Z') });
+    return budget.standing({
+      now: new Date('2026-11-26T12:00:00.000Z'),
+      workspaceId: '00000000-0000-4000-8000-00000000000b',
+    });
   }
 }
 
@@ -72,6 +75,7 @@ class Modules {
       identity: { session: async () => null },
       workspaces: new InMemoryWorkspaces(),
       workspaceTimeZones: new FixedWorkspaceTimeZones({}),
+      workspaceSettings: InMemoryWorkspaceSettingsRepository.settings(),
       feed: {
         pullDiffs: {
           read: () => Promise.reject(new Error('Not read in this test')),

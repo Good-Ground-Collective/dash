@@ -38,13 +38,11 @@ new MentionsModule({
   spend: {
     record: async () => undefined,
     spentSince: async () => 0,
-    spentAcrossWorkspaces: async () => 0,
     deleteSpentBefore: async () => 0,
   },
   attention: new RecordingMentionAttention(),
   classifier: null,
   budget: null,
-  ownerTimeZone: { zone: async () => 'UTC' },
   workspaceTimeZones: new FixedWorkspaceTimeZones({}),
   identity: { session: async () => null },
   workspaces: new InMemoryWorkspaces(),

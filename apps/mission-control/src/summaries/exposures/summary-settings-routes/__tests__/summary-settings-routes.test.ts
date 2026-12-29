@@ -2,7 +2,6 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import {
   adaId,
@@ -21,24 +20,41 @@ import {
 } from '#src/summaries/contracts/summary-settings.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
+import { InMemoryWorkspaceSettingsRepository } from '#src/workspaces/__tests__/support/settings/in-memory-workspace-settings-repository.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
-import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 class Served {
   readonly settings = new InMemorySummarySettings();
   readonly spend = new InMemorySummarySpend();
   private app: ZodFastifyInstance | undefined;
+  private activeWorkspaceId: string = foundingWorkspaceId;
+  private readonly members: MemoryMemberRow[] = [adaId, graceId].flatMap(
+    (userId) =>
+      [foundingWorkspaceId, otherWorkspaceId].map((workspaceId) => ({
+        workspaceId,
+        userId,
+        role: 'member' as const,
+        lastUsedAt: null,
+        createdAt: fixedNow,
+      })),
+  );
 
   private readonly configured: boolean;
 
-  constructor(props: { configured: boolean }) {
+  private readonly zones: Record<string, string>;
+
+  constructor(props: { configured: boolean; zones?: Record<string, string> }) {
     this.configured = props.configured;
+    this.zones = props.zones ?? {};
   }
 
   async start(): Promise<ZodFastifyInstance> {
-    const ownerTimeZone = new FixedOwnerTimeZone({
-      timeZone: 'America/New_York',
-    });
     this.app ??= await new HttpServer({
       config: {
         corsOrigins: [BrowserOrigin.DASH_ORIGIN],
@@ -50,14 +66,18 @@ class Served {
         new SummariesModule({
           settings: this.settings,
           spend: this.spend,
-          ownerTimeZone,
-          workspaces: new InMemoryWorkspaces(),
-          workspaceTimeZones: new FixedWorkspaceTimeZones({}),
+          workspaces: new InMemoryWorkspaces({ members: this.members }),
+          workspaceTimeZones: new FixedWorkspaceTimeZones({
+            zones: this.zones,
+          }),
           budget: this.configured
             ? new SpendSummaryBudget({
                 spend: this.spend,
-                ownerTimeZone,
-                settings: { monthlyBudgetUsd: 5 },
+                timeZones: new FixedWorkspaceTimeZones({
+                  fallback: 'America/New_York',
+                }),
+                workspaceSettings:
+                  InMemoryWorkspaceSettingsRepository.settings(),
                 worstCaseMicroUsd: 400,
               })
             : null,
@@ -77,7 +97,7 @@ class Served {
                     principalId: userId,
                     kind: 'user',
                     expiresAt: fixedNow,
-                    workspaceId: null,
+                    workspaceId: this.activeWorkspaceId,
                   };
             },
           },
@@ -107,6 +127,15 @@ class Served {
     });
   }
 
+  switchToOtherWorkspace(): void {
+    this.activeWorkspaceId = otherWorkspaceId;
+  }
+
+  /** Takes everyone out of every workspace, so each session names one its person has left. */
+  removeEveryone(): void {
+    this.members.length = 0;
+  }
+
   async stop(): Promise<void> {
     await this.app?.close();
   }
@@ -115,7 +144,10 @@ class Served {
 const running: Served[] = [];
 
 class Setups {
-  static served(props: { configured: boolean }): Served {
+  static served(props: {
+    configured: boolean;
+    zones?: Record<string, string>;
+  }): Served {
     const served = new Served(props);
     running.push(served);
     return served;
@@ -171,6 +203,46 @@ describe('summary settings routes choice', () => {
   });
 });
 
+describe('summary settings routes across workspaces', () => {
+  it('reports the budget of the caller’s active workspace', async () => {
+    const served = Setups.served({ configured: true });
+    await served.spend.record({
+      workspaceId: foundingWorkspaceId,
+      userId: adaId,
+      status: 'written',
+      model: null,
+      tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+      costMicroUsd: 5_000_000,
+      spentAt: new Date('2026-11-20T12:00:00.000Z'),
+    });
+    served.switchToOtherWorkspace();
+
+    await expect(served.read()).resolves.toMatchObject({
+      budget: { spentUsd: 0, capUsd: 5, reached: false },
+    });
+  });
+
+  it('answers 409, and saves nothing, to a session in a workspace the person has left', async () => {
+    const served = Setups.served({ configured: true });
+    served.removeEveryone();
+    const app = await served.start();
+
+    const read = await app.inject({
+      url: '/summaries/settings',
+      headers: { cookie: `session=${adaId}` },
+    });
+    const change = await served.choose(true);
+
+    for (const response of [read, change]) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+    }
+    await expect(served.settings.enabled({ userId: adaId })).resolves.toBe(
+      false,
+    );
+  });
+});
+
 describe('summary settings routes at the budget', () => {
   it('says the month’s budget is used up, and why summaries stopped, once nothing more fits', async () => {
     const served = Setups.served({ configured: true });
@@ -220,6 +292,18 @@ describe('summary settings routes at the budget', () => {
       enabled: true,
       budget: { month: '2026-11', spentUsd: 0, capUsd: 0, reached: false },
       stoppedBecause: 'not_configured',
+    });
+  });
+
+  it('dates the report by the workspace’s month when there is no OpenAI key', async () => {
+    vi.setSystemTime(new Date('2026-11-30T20:00:00.000Z'));
+    const served = Setups.served({
+      configured: false,
+      zones: { [foundingWorkspaceId]: 'Pacific/Auckland' },
+    });
+
+    await expect(served.read()).resolves.toMatchObject({
+      budget: { month: '2026-12' },
     });
   });
 });

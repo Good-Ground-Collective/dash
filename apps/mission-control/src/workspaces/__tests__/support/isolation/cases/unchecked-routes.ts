@@ -17,8 +17,6 @@ export const personalRoutes = {
     'the person’s own linked account and their own runs, in every workspace',
   'GET /api/workspaces/mine': 'the person’s own memberships',
   'POST /api/workspaces': 'makes a new, empty workspace',
-  'GET /summaries/settings': 'whether the person wants summaries',
-  'PUT /summaries/settings': 'whether the person wants summaries',
 } satisfies Readonly<Record<string, string>>;
 
 const agentKey =

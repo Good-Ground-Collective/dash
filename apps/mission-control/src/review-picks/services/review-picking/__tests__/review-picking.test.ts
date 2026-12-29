@@ -1,153 +1,23 @@
-import type { PullRequestDiff } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
-import type {
-  PullDiffRead,
-  PullDiffReader,
-} from '#src/github-feed/services/pull-diff-reader/pull-diff-reader.ts';
 import { ReviewPickRequesterLeftError } from '#src/review-picks/errors.ts';
-import { InMemoryReviewPickSets } from '#src/review-picks/__tests__/support/in-memory-review-pick-sets.ts';
-import { InMemoryReviewPickSpend } from '#src/review-picks/__tests__/support/in-memory-review-pick-spend.ts';
 import { ReviewPickDiffs } from '#src/review-picks/__tests__/support/review-pick-diffs.ts';
-import { SpendReviewPickBudget } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
-import {
-  BudgetedReviewPicking,
-  type ReviewPicking,
-} from '#src/review-picks/services/review-picking/review-picking.ts';
-import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
 import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
-import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
-import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const graceId = '00000000-0000-4000-8000-00000000000a';
-const nodeId = 'PR_kwDOacme1';
-const now = new Date('2026-11-26T12:00:00.000Z');
-const settings = {
-  model: 'gpt-test',
-  prices: {
-    inputUsdPerMTok: 0.1,
-    cachedInputUsdPerMTok: 0.01,
-    outputUsdPerMTok: 0.5,
-  },
-  maxOutputTokens: 1_000,
-  maxInputBytes: 120_000,
-};
-
-const fakePullDiffsPropsSchema = z.object({
-  diff: z.custom<PullRequestDiff>(),
-});
-
-const rigPropsSchema = z.object({
-  openai: z.custom<FakeOpenAi>(),
-  diff: z.custom<PullRequestDiff>().default(() => ReviewPickDiffs.twoFiles()),
-  configured: z.boolean().default(true),
-  monthlyBudgetUsd: z.number().default(10),
-});
-
-class FakePullDiffs implements PullDiffReader {
-  readonly reads: {
-    workspaceId: string;
-    userId: string;
-    nodeId: string;
-    maxBytes: number;
-  }[] = [];
-
-  private readonly diff: PullRequestDiff;
-
-  constructor(props: z.input<typeof fakePullDiffsPropsSchema>) {
-    this.diff = fakePullDiffsPropsSchema.parse(props).diff;
-  }
-
-  async read(props: {
-    workspaceId: string;
-    userId: string;
-    nodeId: string;
-    maxBytes: number;
-  }): Promise<PullDiffRead> {
-    this.reads.push(props);
-    return {
-      target: {
-        connectionId: 'connection-1',
-        kind: 'owned',
-        installationId: '1',
-        repository: 'acme-labs/storefront',
-        number: 12,
-        title: 'Tidy the cart',
-        headSha: 'stale000',
-      },
-      diff: this.diff,
-    };
-  }
-}
-
-class Rig {
-  readonly spend = new InMemoryReviewPickSpend();
-  readonly pickSets = new InMemoryReviewPickSets();
-  readonly diffs: FakePullDiffs;
-  readonly members = new DepartableMembers();
-  readonly picking: ReviewPicking;
-
-  constructor(props: z.input<typeof rigPropsSchema>) {
-    const parsed = rigPropsSchema.parse(props);
-    this.diffs = new FakePullDiffs({ diff: parsed.diff });
-    const picker = new OpenAiReviewPicker({
-      client: parsed.openai.client({ timeoutMs: 200 }),
-      settings,
-    });
-    const budget = new SpendReviewPickBudget({
-      spend: this.spend,
-      ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
-      settings: { monthlyBudgetUsd: parsed.monthlyBudgetUsd },
-      worstCaseMicroUsd: picker.worstCaseCostMicroUsd(),
-    });
-    this.picking = new BudgetedReviewPicking({
-      diffs: this.diffs,
-      workspaces: this.members,
-      pickSets: this.pickSets,
-      spend: this.spend,
-      picker: parsed.configured ? picker : null,
-      budget: parsed.configured ? budget : null,
-      maxInputBytes: settings.maxInputBytes,
-    });
-  }
-
-  async run() {
-    const judgment = await this.picking.judge({
-      userId: graceId,
-      workspaceId: foundingWorkspaceId,
-      nodeId,
-      now,
-    });
-    await this.picking.settle({
-      userId: graceId,
-      workspaceId: foundingWorkspaceId,
-      nodeId,
-      judgment,
-      now,
-    });
-    return judgment;
-  }
-
-  latest() {
-    return this.pickSets.latest({
-      workspaceId: foundingWorkspaceId,
-      nodeId,
-    });
-  }
-
-  async spent(): Promise<number> {
-    return this.spend.spentSince({
-      workspaceId: foundingWorkspaceId,
-      since: new Date('2026-11-01T00:00:00Z'),
-    });
-  }
-}
+import {
+  graceId,
+  nodeId,
+  now,
+  otherWorkspaceId,
+  ReviewPickingRig,
+} from '#src/review-picks/__tests__/support/review-picking-rig.ts';
 
 describe('BudgetedReviewPicking judging', () => {
   it('says not_configured without settings, without reading the diff or storing anything', async () => {
-    const rig = new Rig({ openai: new FakeOpenAi(), configured: false });
+    const rig = new ReviewPickingRig({
+      openai: new FakeOpenAi(),
+      configured: false,
+    });
 
     await expect(rig.run()).resolves.toEqual({ status: 'not_configured' });
 
@@ -158,7 +28,7 @@ describe('BudgetedReviewPicking judging', () => {
 
   it('says budget_reached once what is left no longer covers a worst-case call', async () => {
     const openai = new FakeOpenAi();
-    const rig = new Rig({ openai, monthlyBudgetUsd: 0.001 });
+    const rig = new ReviewPickingRig({ openai, monthlyBudgetMicroUsd: 1_000 });
 
     await expect(rig.run()).resolves.toEqual({ status: 'budget_reached' });
 
@@ -174,7 +44,7 @@ describe('BudgetedReviewPicking judging', () => {
         picks: [{ ref: 'h1', reason: 'Charges before checking stock.' }],
       },
     });
-    const rig = new Rig({ openai });
+    const rig = new ReviewPickingRig({ openai });
 
     await rig.picking.judge({
       userId: graceId,
@@ -189,7 +59,7 @@ describe('BudgetedReviewPicking judging', () => {
 
   it('reads the diff at the byte cap from settings', async () => {
     const openai = new FakeOpenAi().replyWithDraft({ draft: { picks: [] } });
-    const rig = new Rig({ openai });
+    const rig = new ReviewPickingRig({ openai });
 
     await rig.run();
 
@@ -204,10 +74,44 @@ describe('BudgetedReviewPicking judging', () => {
   });
 });
 
+describe('BudgetedReviewPicking at one workspace’s cap', () => {
+  it('still calls the model for another workspace', async () => {
+    const openai = new FakeOpenAi().replyWithDraft({
+      draft: {
+        picks: [{ ref: 'h1', reason: 'Charges before checking stock.' }],
+      },
+    });
+    const rig = new ReviewPickingRig({ openai });
+    await rig.spend.record({
+      workspaceId: foundingWorkspaceId,
+      userId: graceId,
+      pullRequestNodeId: nodeId,
+      headSha: 'abc123',
+      model: null,
+      tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+      costMicroUsd: 10_000_000,
+      spentAt: now,
+    });
+    const asked = { userId: graceId, nodeId, now };
+
+    const capped = await rig.picking.judge({
+      ...asked,
+      workspaceId: foundingWorkspaceId,
+    });
+    const other = await rig.picking.judge({
+      ...asked,
+      workspaceId: otherWorkspaceId,
+    });
+
+    expect([capped.status, other.status]).toEqual(['budget_reached', 'picked']);
+    expect(openai.requests).toHaveLength(1);
+  });
+});
+
 describe('BudgetedReviewPicking for someone who left', () => {
   it('reads no diff and makes no call once the person is no longer in the workspace', async () => {
     const openai = new FakeOpenAi();
-    const rig = new Rig({ openai });
+    const rig = new ReviewPickingRig({ openai });
     rig.members.leave({ userId: graceId, workspaceId: foundingWorkspaceId });
 
     await expect(rig.run()).rejects.toThrow(ReviewPickRequesterLeftError);
@@ -227,7 +131,7 @@ describe('BudgetedReviewPicking settling', () => {
         ],
       },
     });
-    const rig = new Rig({
+    const rig = new ReviewPickingRig({
       openai,
       diff: ReviewPickDiffs.diff(ReviewPickDiffs.twoFiles().files, {
         truncated: true,
@@ -268,7 +172,7 @@ describe('BudgetedReviewPicking settling', () => {
 describe('BudgetedReviewPicking settling other outcomes', () => {
   it('stores an empty set for a diff with no hunks, with no call and no spend', async () => {
     const openai = new FakeOpenAi();
-    const rig = new Rig({
+    const rig = new ReviewPickingRig({
       openai,
       diff: ReviewPickDiffs.diff([ReviewPickDiffs.file('logo.png', [])]),
     });
@@ -294,7 +198,7 @@ describe('BudgetedReviewPicking settling other outcomes', () => {
         reasoningTokens: 0,
       },
     });
-    const rig = new Rig({ openai });
+    const rig = new ReviewPickingRig({ openai });
 
     await expect(rig.run()).resolves.toMatchObject({
       status: 'failed',
@@ -312,7 +216,9 @@ describe('BudgetedReviewPicking settling other outcomes', () => {
 
 describe('BudgetedReviewPicking settling failures', () => {
   it('settles a body that is not JSON as an unreadable failure instead of rejecting', async () => {
-    const rig = new Rig({ openai: new FakeOpenAi().replyWithMalformedBody() });
+    const rig = new ReviewPickingRig({
+      openai: new FakeOpenAi().replyWithMalformedBody(),
+    });
 
     await expect(rig.run()).resolves.toMatchObject({
       status: 'failed',
@@ -329,7 +235,7 @@ describe('BudgetedReviewPicking settling failures', () => {
     const openai = new FakeOpenAi()
       .replyWithDraft({ draft: { picks: [{ ref: 'h1', reason: 'First.' }] } })
       .replyWithError(500);
-    const rig = new Rig({ openai });
+    const rig = new ReviewPickingRig({ openai });
 
     await rig.run();
     await rig.run();

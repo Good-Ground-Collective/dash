@@ -59,6 +59,7 @@ export class FeedCases {
       '/mentions/filtered',
       '/mentions/classification',
       '/review-picks/budget',
+      '/summaries/settings',
       '/briefings',
       '/onboarding/checklist',
       '/needs-you/diagnostics',
@@ -193,6 +194,17 @@ export class FeedCases {
       {
         route: 'POST /review-picks/:pullId/re-evaluate',
         call: (t) => ({ url: `/review-picks/PR_${t.marker}/re-evaluate` }),
+      },
+      {
+        route: 'PUT /summaries/settings',
+        refusal: {
+          status: [200],
+          because: 'it sets the caller’s own choice, and names no workspace',
+        },
+        call: () => ({
+          url: '/summaries/settings',
+          payload: { enabled: true },
+        }),
       },
       {
         route: 'POST /briefing/regenerate',
