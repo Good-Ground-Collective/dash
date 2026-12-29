@@ -138,7 +138,10 @@ class Rig {
   }
 
   async spent(): Promise<number> {
-    return this.spend.spentSince({ since: new Date('2026-11-01T00:00:00Z') });
+    return this.spend.spentSince({
+      workspaceId: foundingWorkspaceId,
+      since: new Date('2026-11-01T00:00:00Z'),
+    });
   }
 }
 

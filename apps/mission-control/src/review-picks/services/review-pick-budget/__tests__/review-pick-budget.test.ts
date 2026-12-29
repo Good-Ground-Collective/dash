@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { InMemoryReviewPickSpend } from '#src/review-picks/__tests__/support/in-memory-review-pick-spend.ts';
@@ -13,6 +14,7 @@ class Budgets {
   }): Promise<InMemoryReviewPickSpend> {
     const spend = new InMemoryReviewPickSpend();
     await spend.record({
+      workspaceId: foundingWorkspaceId,
       userId: '00000000-0000-4000-8000-00000000000a',
       pullRequestNodeId: 'PR_1',
       headSha: 'abc123',

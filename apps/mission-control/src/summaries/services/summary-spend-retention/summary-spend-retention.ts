@@ -3,12 +3,14 @@ import { z } from 'zod';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { SummaryRetentionNotRegisteredError } from '#src/summaries/errors.ts';
 import type { SummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { DailySpendRetention } from '#src/spend/services/daily-spend-retention/daily-spend-retention.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const summarySpendRetentionPropsSchema = z.object({
   spend: z.custom<Pick<SummarySpendRepository, 'deleteSpentBefore'>>(),
-  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'ids'>>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
 });
 
 /** Summary spend is kept for the current budget month and the one before it; the budget only ever reads the current month. */
@@ -27,7 +29,8 @@ export class DbosSummarySpendRetention
     const parsed = summarySpendRetentionPropsSchema.parse(props);
     this.retention = new DailySpendRetention({
       spend: parsed.spend,
-      ownerTimeZone: parsed.ownerTimeZone,
+      workspaces: parsed.workspaces,
+      workspaceTimeZones: parsed.workspaceTimeZones,
       workflowName: 'summarySpendRetention',
       stepName: 'summarySpendPrune',
       scheduleName: 'summary-spend-retention-daily',

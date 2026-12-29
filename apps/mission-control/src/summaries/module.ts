@@ -6,6 +6,8 @@ import type { ServicePrincipalRepository } from '#src/auth/repositories/service-
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { WorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
@@ -33,6 +35,8 @@ const summariesModulePropsSchema = z.object({
   spend: z.custom<Pick<SummarySpendRepository, 'deleteSpentBefore'>>(),
   budget: z.custom<SummaryBudget>().nullable(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'ids'>>(),
+  workspaceTimeZones: z.custom<WorkspaceTimeZoneReader>(),
   workflows: z.custom<SessionSummaryRequests & WorkflowModule>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
@@ -55,7 +59,8 @@ export class SummariesModule implements HttpModule, WorkflowModule {
     this.requests = props.workflows;
     this.retention = new DbosSummarySpendRetention({
       spend: props.spend,
-      ownerTimeZone: props.ownerTimeZone,
+      workspaces: props.workspaces,
+      workspaceTimeZones: props.workspaceTimeZones,
     });
     const routes = new SummarySettingsRoutes({
       settings: props.settings,
@@ -86,6 +91,8 @@ export class SummariesModule implements HttpModule, WorkflowModule {
     database: Database;
     config: { summaries: SummarySettings | null };
     ownerTimeZone: OwnerTimeZoneReader;
+    workspaces: Pick<WorkspaceRepository, 'ids'>;
+    workspaceTimeZones: WorkspaceTimeZoneReader;
     identity: Pick<Identity, 'session'>;
     sessions: AgentSessionRepository;
     principals: Pick<ServicePrincipalRepository, 'find'>;
@@ -114,6 +121,8 @@ export class SummariesModule implements HttpModule, WorkflowModule {
       spend,
       budget,
       ownerTimeZone,
+      workspaces: props.workspaces,
+      workspaceTimeZones: props.workspaceTimeZones,
       identity: props.identity,
       workflows: new DbosSessionSummaryWorkflows({
         sessions: props.sessions,

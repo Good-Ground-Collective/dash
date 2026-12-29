@@ -5,9 +5,13 @@ import type { WorkspaceRepository } from '#src/workspaces/repositories/workspace
 /** Everyone is a member of every workspace, until a test has them leave one. */
 export class DepartableMembers implements Pick<
   WorkspaceRepository,
-  'membership'
+  'membership' | 'ids'
 > {
   private readonly departed = new Set<string>();
+
+  async ids(): Promise<string[]> {
+    return [];
+  }
 
   async membership(props: {
     userId: string;

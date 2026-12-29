@@ -86,4 +86,7 @@ export const requestScopedTables = [
   'review_pick_set',
   'review_pick_trigger',
   'apikey',
+  'agent_summary_spend',
+  'mention_spend',
+  'review_pick_spend',
 ] as const satisfies readonly (keyof typeof tableScopes)[];

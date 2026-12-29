@@ -50,7 +50,7 @@ export class ServedMentionRoutes {
       review: this.rig.review,
       budget: this.props.configured
         ? new SpendMentionBudget({
-            spend: { spentSince: async () => this.spentMicroUsd },
+            spend: { spentAcrossWorkspaces: async () => this.spentMicroUsd },
             ownerTimeZone,
             settings: { monthlyBudgetUsd: 0.001 },
             worstCaseMicroUsd: 100,

@@ -1,7 +1,9 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import {
   adaId,
   fixedNow,
@@ -20,6 +22,7 @@ import {
 import { SummariesModule } from '#src/summaries/module.ts';
 import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 class Served {
   readonly settings = new InMemorySummarySettings();
@@ -48,6 +51,8 @@ class Served {
           settings: this.settings,
           spend: this.spend,
           ownerTimeZone,
+          workspaces: new InMemoryWorkspaces(),
+          workspaceTimeZones: new FixedWorkspaceTimeZones({}),
           budget: this.configured
             ? new SpendSummaryBudget({
                 spend: this.spend,
@@ -171,6 +176,7 @@ describe('summary settings routes at the budget', () => {
     const served = Setups.served({ configured: true });
     await served.choose(true);
     await served.spend.record({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       status: 'written',
       model: null,
@@ -189,6 +195,7 @@ describe('summary settings routes at the budget', () => {
   it('does not blame the budget for a person who has summaries off', async () => {
     const served = Setups.served({ configured: true });
     await served.spend.record({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       status: 'failed',
       model: null,

@@ -1,3 +1,4 @@
+import { RecordedSpend } from '#src/spend/__tests__/support/recorded-spend.ts';
 import type {
   NewSummarySpend,
   SummarySpendRepository,
@@ -25,16 +26,30 @@ export class InMemorySummarySpend implements SummarySpendRepository {
     this.recorded.push(spend);
   }
 
-  async spentSince(props: { since: Date }): Promise<number> {
-    return this.recorded
-      .filter(({ spentAt }) => spentAt >= props.since)
-      .reduce((total, { costMicroUsd }) => total + costMicroUsd, 0);
+  async spentSince(props: {
+    since: Date;
+    workspaceId: string;
+  }): Promise<number> {
+    return RecordedSpend.total(
+      this.recorded.filter(
+        ({ workspaceId }) => workspaceId === props.workspaceId,
+      ),
+      props.since,
+    );
   }
 
-  async deleteSpentBefore(props: { cutoff: Date }): Promise<number> {
+  async spentAcrossWorkspaces(props: { since: Date }): Promise<number> {
+    return RecordedSpend.total(this.recorded, props.since);
+  }
+
+  async deleteSpentBefore(props: {
+    workspaceId: string;
+    cutoff: Date;
+  }): Promise<number> {
     const before = this.recorded.length;
     this.recorded = this.recorded.filter(
-      ({ spentAt }) => spentAt >= props.cutoff,
+      ({ workspaceId, spentAt }) =>
+        workspaceId !== props.workspaceId || spentAt >= props.cutoff,
     );
     return before - this.recorded.length;
   }

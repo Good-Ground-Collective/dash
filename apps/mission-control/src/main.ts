@@ -56,6 +56,7 @@ import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { DrizzleSessionStarters } from '#src/tasks/repositories/session-starters/session-starters.ts';
+import { SettingsWorkspaceTimeZoneReader } from '#src/spend/services/workspace-time-zones/workspace-time-zone-reader.ts';
 import { WorkspacesModule } from '#src/workspaces/module.ts';
 
 const config = AppConfig.fromEnvironment();
@@ -135,11 +136,12 @@ const connections = new ConnectionsModule({
   listeners: [githubFeed, objectives],
 });
 const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
+const workspaceTimeZones = SettingsWorkspaceTimeZoneReader.on(workspaces);
+const signedIn = { database, auth, ...workspaces.guards(), workspaceTimeZones };
 const summaries = SummariesModule.on({
-  database,
+  ...signedIn,
   config,
   ownerTimeZone,
-  identity: auth.identity,
   sessions: agentSessions,
   principals: servicePrincipals,
   liveEvents,
@@ -201,15 +203,13 @@ const briefing = new BriefingModule({
 });
 
 const push = PushModule.on({
-  database,
+  ...signedIn,
   liveEvents,
-  auth,
   webOrigin: config.webOrigin,
   webPush: config.webPush,
   apns: config.apns,
 });
 
-const signedIn = { database, auth, ...workspaces.guards() };
 const artifacts = ArtifactsModule.on({
   ...signedIn,
   settings: config.artifactStorage,

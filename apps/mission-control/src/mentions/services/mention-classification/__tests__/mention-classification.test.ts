@@ -110,6 +110,7 @@ describe('DecidingMentionClassification what it sends and meters', () => {
 
     expect(rig.spend).toEqual([
       {
+        workspaceId: foundingWorkspaceId,
         userId: ada.userId,
         mentionId: mention.id,
         status: 'classified',

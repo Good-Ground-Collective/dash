@@ -152,6 +152,7 @@ export class BudgetedReviewPicking implements ReviewPicking {
 
     if (judgment.status !== 'empty') {
       await this.spend.record({
+        workspaceId: props.workspaceId,
         userId: props.userId,
         pullRequestNodeId: props.nodeId,
         headSha: judgment.headSha,

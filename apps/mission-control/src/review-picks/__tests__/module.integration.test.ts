@@ -4,6 +4,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import type { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { ReviewPickRuntime } from '#src/review-picks/__tests__/support/review-pick-runtime.ts';
+import { FixedWorkspaceTimeZones } from '#src/spend/__tests__/support/fixed-workspace-time-zones.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { DepartableMembers } from '#src/workspaces/__tests__/support/departable-members.ts';
@@ -21,6 +22,7 @@ const module = ReviewPicksModule.on({
   liveEvents,
   identity: { session: async () => null },
   workspaces: new DepartableMembers(),
+  workspaceTimeZones: new FixedWorkspaceTimeZones({}),
   feed: {
     pullDiffs: { read: () => Promise.reject(new Error('Not read')) },
     watchReviewRequests: () => undefined,

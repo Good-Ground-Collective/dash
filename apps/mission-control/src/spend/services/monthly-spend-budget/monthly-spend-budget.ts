@@ -5,12 +5,12 @@ import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 
 const microUsdPerUsd = 1_000_000;
 
-interface SpentSince {
-  spentSince(props: { since: Date }): Promise<number>;
+interface SpentAcrossWorkspaces {
+  spentAcrossWorkspaces(props: { since: Date }): Promise<number>;
 }
 
 const monthlySpendBudgetPropsSchema = z.object({
-  spend: z.custom<SpentSince>(),
+  spend: z.custom<SpentAcrossWorkspaces>(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   monthlyBudgetUsd: z.number().nonnegative(),
   worstCaseMicroUsd: z
@@ -31,9 +31,12 @@ export interface MonthlySpendBudgetStanding {
   resetsAt: Date;
 }
 
-/** Meters a budget from recorded spend, with the month starting at local midnight on the 1st in the owner's time zone, as the briefing's does. */
+/**
+ * Meters a budget from the spend recorded in every workspace, with the month starting at local
+ * midnight on the 1st in the owner's time zone, as the briefing's does.
+ */
 export class MonthlySpendBudget {
-  private readonly spend: SpentSince;
+  private readonly spend: SpentAcrossWorkspaces;
   private readonly ownerTimeZone: OwnerTimeZoneReader;
   private readonly capMicroUsd: number;
   private readonly worstCaseMicroUsd: number;
@@ -52,7 +55,7 @@ export class MonthlySpendBudget {
       now: props.now,
       timeZone: await this.ownerTimeZone.zone(),
     });
-    const spentMicroUsd = await this.spend.spentSince({
+    const spentMicroUsd = await this.spend.spentAcrossWorkspaces({
       since: month.startsAt,
     });
 
