@@ -63,7 +63,11 @@ export class ApiStubs {
 
   constructor(props: z.input<typeof apiStubsPropsSchema>) {
     const { live, account, stale } = apiStubsPropsSchema.parse(props);
-    this.workspaces = new WorkspacesStub({ account, stale });
+    this.workspaces = new WorkspacesStub({
+      account,
+      stale,
+      publish: (frame) => live().publish(frame),
+    });
     this.claudeTokens = new ClaudeTokensStub({
       addAgents: (agents) => this.agentProfiles.add(agents),
       publish: (frame) => live().publish(frame),

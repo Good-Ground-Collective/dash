@@ -53,6 +53,10 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
   ],
   ['/settings/workspace/invites', (section) => section.getByText('No invites')],
   [
+    '/settings/workspace/budgets',
+    (section) => section.getByRole('button', { name: 'Save' }),
+  ],
+  [
     '/settings/claude-tokens',
     (section) => section.getByText('Night shift laptop'),
   ],
