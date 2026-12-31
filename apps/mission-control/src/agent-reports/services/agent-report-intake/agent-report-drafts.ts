@@ -21,35 +21,35 @@ export class AgentReportDrafts {
       id: message.id,
       workspaceId: props.workspaceId,
       reportedBy: props.principalId,
-      claimedTaskId: AgentReportDrafts.optionalText(payload.taskId),
+      claimedTaskId: AgentReportDrafts.optionalWithoutNul(payload.taskId),
       reporterName: props.reporterName,
       harness: payload.harness,
-      sessionId: AgentReportDrafts.text(payload.sessionId),
-      agentId: AgentReportDrafts.optionalText(payload.agentId),
-      agentType: AgentReportDrafts.optionalText(payload.agentType),
-      repository: AgentReportDrafts.optionalText(payload.repository),
+      sessionId: AgentReportDrafts.withoutNul(payload.sessionId),
+      agentId: AgentReportDrafts.optionalWithoutNul(payload.agentId),
+      agentType: AgentReportDrafts.optionalWithoutNul(payload.agentType),
+      repository: AgentReportDrafts.optionalWithoutNul(payload.repository),
       kind: payload.kind,
-      area: AgentReportDrafts.text(payload.area),
-      component: AgentReportDrafts.optionalText(payload.component),
-      summary: AgentReportDrafts.text(payload.summary),
-      details: AgentReportDrafts.text(payload.details),
-      workaround: AgentReportDrafts.optionalText(payload.workaround),
-      suggestion: AgentReportDrafts.optionalText(payload.suggestion),
-      dashHooksVersion: AgentReportDrafts.optionalText(
+      area: AgentReportDrafts.withoutNul(payload.area),
+      component: AgentReportDrafts.optionalWithoutNul(payload.component),
+      summary: AgentReportDrafts.withoutNul(payload.summary),
+      details: AgentReportDrafts.withoutNul(payload.details),
+      workaround: AgentReportDrafts.optionalWithoutNul(payload.workaround),
+      suggestion: AgentReportDrafts.optionalWithoutNul(payload.suggestion),
+      dashHooksVersion: AgentReportDrafts.optionalWithoutNul(
         payload.dashHooksVersion,
       ),
       benchName: bench?.name ?? null,
       daemonVersion: bench?.info?.daemonVersion ?? null,
-      sandbox: AgentReportDrafts.optionalText(payload.sandbox),
+      sandbox: AgentReportDrafts.optionalWithoutNul(payload.sandbox),
       writtenAt: new Date(message.emittedAt),
     };
   }
 
-  private static text(value: string): string {
+  private static withoutNul(value: string): string {
     return value.replaceAll('\0', '');
   }
 
-  private static optionalText(value: string | undefined): string | null {
-    return value === undefined ? null : AgentReportDrafts.text(value);
+  private static optionalWithoutNul(value: string | undefined): string | null {
+    return value === undefined ? null : AgentReportDrafts.withoutNul(value);
   }
 }
