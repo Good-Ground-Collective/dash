@@ -92,11 +92,39 @@ describe('a bench message that names another task than the URL', () => {
   });
 });
 
-describe('a bench id that is not a principal id', () => {
-  it('answers 400 to a bench route called with a slug', async () => {
-    const response = await harness.offers({ bench: desk, benchId: 'desk' });
+describe('a bench that names itself as it was paired, as its daemon does', () => {
+  it('is offered its task, claims it, keeps its lease and reports its result', async () => {
+    const task = await harness.queued({ bench: desk });
+    const named = { bench: desk, benchId: 'desk', taskId: task.id };
 
-    expect(response.statusCode).toBe(400);
+    const offers = await harness.offers(named);
+    const claim = await harness.claim(named);
+    const { claimId } = await harness.stored(task.id);
+    const held = { ...named, claimId: String(claimId) };
+    const answers = [
+      offers,
+      claim,
+      await harness.lease(held),
+      await harness.update(held),
+      await harness.result(held),
+    ];
+
+    expect(offers.body).toMatchObject({ offers: [{ taskId: task.id }] });
+    expect(answers.map((answer) => answer.statusCode)).toEqual([
+      200, 200, 200, 200, 204,
+    ]);
+    expect(await harness.stored(task.id)).toMatchObject({ state: 'done' });
+  });
+
+  it('answers 403 BENCH_MISMATCH for the name of another bench', async () => {
+    await harness.pair({ name: 'laptop', tasks: true });
+
+    const response = await harness.offers({ bench: desk, benchId: 'laptop' });
+
+    expect(response).toMatchObject({
+      statusCode: 403,
+      body: { code: 'BENCH_MISMATCH' },
+    });
   });
 });
 

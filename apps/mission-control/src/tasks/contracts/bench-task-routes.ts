@@ -4,9 +4,10 @@ import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.
 
 export const benchTasksParamsSchema = z.object({
   benchId: z
-    .uuid()
+    .string()
+    .min(1)
     .describe(
-      "The bench's service account id. A key may use only its own bench's tasks.",
+      "The name the bench was paired as, or its service account id. A key may use only its own bench's tasks.",
     ),
 });
 
