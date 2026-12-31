@@ -7,7 +7,7 @@ import type { BenchPlace } from '#src/tasks/contracts/task-operations.ts';
 
 /** The bench a task route's key stands for. */
 export class AuthorizedBench {
-  /** The service account id of the bench that `:benchId` in the request's path names, by that id or by its paired name, once the key is that bench's. Rejects with `BenchMismatchError` for another bench's key and for any agent key. */
+  /** The service account id of the bench that `:benchId` in the request's path names, by that id or by the bench id it was paired with, once the key is that bench's. Rejects with `BenchMismatchError` for another bench's key and for any agent key. */
   static idOf(props: {
     authentication: Pick<AgentAuthentication, 'caller'>;
     request: FastifyRequest;

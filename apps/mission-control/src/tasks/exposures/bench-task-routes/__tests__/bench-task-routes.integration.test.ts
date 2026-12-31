@@ -92,7 +92,7 @@ describe('a bench message that names another task than the URL', () => {
   });
 });
 
-describe('a bench that names itself as it was paired, as its daemon does', () => {
+describe('a bench that names itself by its bench id, as its daemon does', () => {
   it('is offered its task, claims it, keeps its lease and reports its result', async () => {
     const task = await harness.queued({ bench: desk });
     const named = { bench: desk, benchId: 'desk', taskId: task.id };
@@ -116,7 +116,16 @@ describe('a bench that names itself as it was paired, as its daemon does', () =>
     expect(await harness.stored(task.id)).toMatchObject({ state: 'done' });
   });
 
-  it('answers 403 BENCH_MISMATCH for the name of another bench', async () => {
+  it('answers 400 for an id no bench could be paired with', async () => {
+    const response = await harness.offers({
+      bench: desk,
+      benchId: 'my%20desk',
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('answers 403 BENCH_MISMATCH for the bench id of another bench', async () => {
     await harness.pair({ name: 'laptop', tasks: true });
 
     const response = await harness.offers({ bench: desk, benchId: 'laptop' });

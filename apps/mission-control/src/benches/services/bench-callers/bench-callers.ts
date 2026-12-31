@@ -11,7 +11,7 @@ export class BenchCallers {
     }
   }
 
-  /** The service account id of the calling bench, which `named` gives by that id or by the name the bench was paired as. Rejects with `BenchMismatchError` for another bench's key and any agent key. */
+  /** The service account id of the calling bench, which `named` gives by that id or by the bench id it was paired with. Rejects with `BenchMismatchError` for another bench's key and any agent key. */
   static accountIdOf(props: { caller: AgentCaller; named: string }): string {
     const { account, principalId } = props.caller;
     if (

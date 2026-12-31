@@ -1,14 +1,12 @@
 import { z } from 'zod';
 
+import { agentIdentifierSchema } from '#src/auth/contracts/service-account.ts';
 import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
 
 export const benchTasksParamsSchema = z.object({
-  benchId: z
-    .string()
-    .min(1)
-    .describe(
-      "The name the bench was paired as, or its service account id. A key may use only its own bench's tasks.",
-    ),
+  benchId: agentIdentifierSchema.describe(
+    "The bench id the bench was paired with, or its service account id. A key may use only its own bench's tasks.",
+  ),
 });
 
 export const benchTaskParamsSchema = benchTasksParamsSchema.extend({
