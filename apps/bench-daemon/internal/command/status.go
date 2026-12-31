@@ -9,7 +9,6 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 )
 
 // ErrServiceNotRunning is returned by status when the service file exists but
@@ -97,7 +96,7 @@ func (d *Daemon) containerBlocker(ctx context.Context) string {
 	held, err := d.BaseImage.HoldsBase(ctx)
 	switch {
 	case errors.Is(err, sandbox.ErrNoBaseNamed):
-		return tasks.MessageBaseNotBuilt
+		return sandbox.MessageBaseNotBuilt
 	case err != nil:
 		return "The image tasks run in could not be checked"
 	case !held:

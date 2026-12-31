@@ -16,7 +16,6 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain/toolchaintest"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
@@ -217,7 +216,7 @@ func TestStatusSaysWhyTheImageCannotBeAskedFor(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"none named", fmt.Errorf("base: %w", sandbox.ErrNoBaseNamed), "Tasks: not ready: " + tasks.MessageBaseNotBuilt + "\n"},
+		{"none named", fmt.Errorf("base: %w", sandbox.ErrNoBaseNamed), "Tasks: not ready: " + sandbox.MessageBaseNotBuilt + "\n"},
 		{"the engine failed", errors.New("planted-detail"), "Tasks: not ready: The image tasks run in could not be checked\n"},
 	}
 	for _, test := range cases {

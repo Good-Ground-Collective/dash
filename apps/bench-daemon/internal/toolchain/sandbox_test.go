@@ -3,6 +3,7 @@ package toolchain_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -189,5 +190,68 @@ func TestSandboxCheckOfADaemonRunAsRootIsNotReady(t *testing.T) {
 
 	if got.Ready || got.Reason == nil || !strings.Contains(*got.Reason, "root") {
 		t.Errorf("Probe() = %+v, want not ready, saying the daemon runs as root", got)
+	}
+}
+
+// testedFolders answers what a test of the bench's folders found.
+type testedFolders struct {
+	err                error
+	checked, forgotten int
+}
+
+func (f *testedFolders) CheckFolders(context.Context) error {
+	f.checked++
+	return f.err
+}
+
+func (f *testedFolders) ForgetFolders() { f.forgotten++ }
+
+func TestSandboxCheckSaysWhetherTheRuntimeSeesTheBenchsFolders(t *testing.T) {
+	engine := fakeEngine{version: docker.Version{Engine: "29.0", APIVersion: "1.44", MinAPIVersion: "1.24", Components: []string{"Engine"}}}
+	cases := map[string]struct {
+		err    error
+		reason string
+	}{
+		"it does": {},
+		"it does not": {
+			err:    fmt.Errorf("create the container: %w", docker.ErrMount),
+			reason: "The container runtime can't see the bench's folders: share them with it and run it as the bench's user",
+		},
+		"it has not been tested": {
+			err:    toolchain.ErrFoldersUntested,
+			reason: "The bench daemon has not yet checked that the container runtime can see the bench's folders",
+		},
+		"no folder could be made": {
+			err:    fmt.Errorf("make a folder: %w", toolchain.ErrNoTestFolder),
+			reason: "The bench daemon could not make a folder to check the container runtime with: check its state folders and disk",
+		},
+		"it is slow":           {err: context.DeadlineExceeded, reason: "The container runtime is not answering: restart OrbStack or Docker"},
+		"it is gone":           {err: docker.ErrUnavailable, reason: "No container runtime: start OrbStack or Docker"},
+		"it has other trouble": {err: errors.New("status 500"), reason: "The container runtime answered with an error: restart OrbStack or Docker"},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			check := toolchain.SandboxCheck{Engine: engine, Folders: &testedFolders{err: test.err}, RunsTasks: true}
+
+			got := check.Probe(t.Context())
+
+			reason := ""
+			if got.Reason != nil {
+				reason = *got.Reason
+			}
+			if got.Ready != (test.reason == "") || reason != test.reason || utf8.RuneCountInString(reason) > 500 {
+				t.Errorf("Probe() = ready %t, %q, want %q", got.Ready, reason, test.reason)
+			}
+		})
+	}
+}
+
+func TestSandboxCheckForgetsTheFoldersTestWhenTheEngineGoes(t *testing.T) {
+	folders := &testedFolders{}
+
+	toolchain.SandboxCheck{Engine: fakeEngine{pingErr: docker.ErrUnavailable}, Folders: folders, RunsTasks: true}.Probe(t.Context())
+
+	if folders.forgotten != 1 || folders.checked != 0 {
+		t.Errorf("forgot %d times and checked %d, want 1 and 0", folders.forgotten, folders.checked)
 	}
 }

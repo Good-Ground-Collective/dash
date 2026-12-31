@@ -236,3 +236,16 @@ func TestSamplerRetriesAfterDashErrors(t *testing.T) {
 
 	eventually(t, "the description to be sent after Dash recovers", func() bool { infos, _, _, _ := b.dash.counts(); return infos == 1 })
 }
+
+func TestSamplerDescribesTheBenchAgainWhenToldItChanged(t *testing.T) {
+	timing := fast()
+	timing.InfoCheck = time.Hour
+	b := newBench(t, timing, watching)
+	b.start(t)
+	eventually(t, "the first description", func() bool { infos, _, _, _ := b.dash.counts(); return infos == 1 })
+
+	b.host.rename("studio-2")
+	b.changed <- struct{}{}
+
+	eventually(t, "the changed description", func() bool { infos, _, _, _ := b.dash.counts(); return infos == 2 })
+}

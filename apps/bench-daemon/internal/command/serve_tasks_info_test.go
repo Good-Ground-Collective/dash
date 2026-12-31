@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -102,4 +103,52 @@ func TestServeKeepsTheToolchainReasonWhileTheSupervisorHasNone(t *testing.T) {
 
 	waitForTaskInfo(t, s, taskInfo{ready: false, reason: "Node is missing"})
 	s.stop()
+}
+
+// finishingTests are folder tests that end when the test says, and note when
+// they are stopped.
+type finishingTests struct {
+	finish, tested chan struct{}
+	ready, stopped atomic.Bool
+}
+
+func (f *finishingTests) Run(ctx context.Context) {
+	select {
+	case <-f.finish:
+		f.ready.Store(true)
+		f.tested <- struct{}{}
+		<-ctx.Done()
+	case <-ctx.Done():
+	}
+	f.stopped.Store(true)
+}
+
+func (f *finishingTests) Tested() <-chan struct{} { return f.tested }
+
+type testingHost struct{ tests *finishingTests }
+
+func (h testingHost) Info(ctx context.Context) (standards.BenchInfoV1Payload, error) {
+	reason := "still testing"
+	if h.tests.ready.Load() {
+		reason = ""
+	}
+	return toolchainHost{reason: reason}.Info(ctx)
+}
+
+func TestServeDescribesTheBenchAsSoonAsItsFoldersAreTestedAndStopsTheTests(t *testing.T) {
+	tests := &finishingTests{finish: make(chan struct{}), tested: make(chan struct{}, 1)}
+	s := reportingBench(t, &steadyMeter{})
+	s.daemon.Host = testingHost{tests: tests}
+	s.daemon.Timing.InfoCheck = time.Hour
+	s.daemon.FolderTests = tests
+	s.start(t)
+	waitForTaskInfo(t, s, taskInfo{ready: false, reason: "still testing"})
+
+	close(tests.finish)
+
+	waitForTaskInfo(t, s, taskInfo{ready: true})
+	s.stop()
+	if !tests.stopped.Load() {
+		t.Error("the daemon stopped before its folder tests had")
+	}
 }

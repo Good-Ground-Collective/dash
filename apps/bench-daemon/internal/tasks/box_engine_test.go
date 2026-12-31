@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -33,6 +36,9 @@ type boxEngine struct {
 	// fails says whether the step, on the container or thing of that name,
 	// fails.
 	fails func(step, name string) bool
+	// pulling, when set, is how a pull goes, and its nil error the image's
+	// arrival.
+	pulling func(ctx context.Context) error
 
 	mu         sync.Mutex
 	events     []string
@@ -40,6 +46,7 @@ type boxEngine struct {
 	networks   map[string]map[string]string
 	specs      []docker.ContainerSpec
 	hasImage   bool
+	version    string
 	next       int
 }
 
@@ -142,9 +149,31 @@ func (e *boxEngine) InspectImage(context.Context, string) (docker.Image, error) 
 	return docker.Image{ID: boxBaseImage}, nil
 }
 
-func (e *boxEngine) PullImage(_ context.Context, ref string, _ func(docker.Progress)) error {
+// loseImage removes the base image, and version is that of the engine without
+// it.
+func (e *boxEngine) loseImage(version string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.hasImage, e.version = false, version
+}
+
+func (e *boxEngine) Ping(context.Context) error { return nil }
+
+func (e *boxEngine) Version(context.Context) (docker.Version, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return docker.Version{Engine: e.version, APIVersion: "1.54", Components: []string{"Engine"}}, nil
+}
+
+func (e *boxEngine) PullImage(ctx context.Context, ref string, _ func(docker.Progress)) error {
 	if err := e.step("pull", ref); err != nil {
 		return err
+	}
+	if e.pulling != nil {
+		if err := e.pulling(ctx); err != nil {
+			return err
+		}
+		e.publish()
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -337,12 +366,14 @@ func (s *boxStream) CopyOutput(stdout, _ io.Writer) error {
 		return err
 	}
 	said := ""
-	switch spec.Entrypoint[0] {
-	case "cat":
+	switch command := spec.Entrypoint[0]; {
+	case isFolderTest(spec.Name):
+		said = readBack(spec)
+	case command == "cat":
 		said = "nameserver 127.0.0.11\n"
-	case "sh":
+	case command == "sh":
 		s.engine.setTable(spec.Namespace, spec.Command[len(spec.Command)-1])
-	case "nft":
+	case command == "nft":
 		said = s.engine.table(spec.Namespace)
 	}
 	if err := s.engine.step("run "+spec.Entrypoint[0], spec.Name); err != nil {
@@ -350,6 +381,21 @@ func (s *boxStream) CopyOutput(stdout, _ io.Writer) error {
 	}
 	_, err := io.WriteString(stdout, said)
 	return err
+}
+
+func isFolderTest(name string) bool { return strings.HasPrefix(name, "dash-mount-test.") }
+
+// readBack does what the container that tests the shared folders does.
+func readBack(spec docker.ContainerSpec) string {
+	said := ""
+	for i, mount := range spec.Mounts {
+		value, _ := os.ReadFile(filepath.Join(mount.Source, "sent"))
+		said += string(value)
+		if answer := spec.Command[2+2*i+1]; answer != "" {
+			_ = os.WriteFile(filepath.Join(mount.Source, path.Base(answer)), value, 0o600)
+		}
+	}
+	return said
 }
 
 func (s *boxStream) Close() error {

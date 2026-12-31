@@ -165,6 +165,10 @@ type Daemon struct {
 	// this daemon updates no harnesses.
 	HarnessUpdater *harnessupdate.Updater
 
+	// FolderTests tests, beside `run`, that the container engine can use the
+	// bench's folders. Nil means none are tested.
+	FolderTests FolderTests
+
 	// Tasks runs the research tasks Dash queues for this bench. `run` starts a
 	// copy of it connected to Dash, beside the harness updater, and a restart
 	// for an update waits for its tasks. A nil Tasks means this daemon runs no

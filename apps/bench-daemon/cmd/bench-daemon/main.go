@@ -87,7 +87,6 @@ func run(ctx context.Context) error {
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	keys := newKeyStore(configDir, home)
 	engine := docker.New(docker.Sockets{Env: os.Getenv, Home: home, System: docker.SystemSocket})
-	containers := toolchain.SandboxCheck{Engine: engine, RunsTasks: tasks.SandboxRequired, AsRoot: runsAsRoot(os.Geteuid(), os.Args[1:], account)}
 	stateDir := filepath.Dir(backlogPath)
 	stacks := &sandbox.Builder{
 		Engine:           engine,
@@ -98,6 +97,17 @@ func run(ctx context.Context) error {
 		HistoryPath:      filepath.Join(stateDir, "sandbox-history.json"),
 		DiskLimits:       benchDisk(settings.NewFile(configDir)),
 	}
+	hooksState := heartbeats.ResolveDir(os.Getenv, home)
+	tasksDir, runsDir := filepath.Join(stateDir, "tasks"), filepath.Join(stateDir, "runs")
+	shared := tasks.SharedFolders(tasksDir, runsDir, runnerbundle.SharedFolder(stateDir), mailboxRoot, hooksState.Root)
+	stacks.VerdictPath = filepath.Join(stateDir, "folders-check")
+	folders, folderTests := benchFolders(os.Args[1:], stacks, shared)
+	containers := toolchain.SandboxCheck{
+		Engine:    engine,
+		Folders:   folders,
+		RunsTasks: tasks.SandboxRequired,
+		AsRoot:    runsAsRoot(os.Geteuid(), os.Args[1:], account),
+	}
 	tasksReader := toolchain.Checker{
 		Sandbox: containers,
 		Store:   toolchain.NewStore(configDir),
@@ -106,15 +116,14 @@ func run(ctx context.Context) error {
 			return harnessRunner.WithDirs(dirs...)
 		},
 	}
-	hooksState := heartbeats.ResolveDir(os.Getenv, home)
 	taskTools := tasks.ToolchainEnv{Store: tasksReader.Store, Locate: exec.LookPath, AgenticStateDir: mailboxRoot, DashStateDir: hooksState.Root}
 	taskTools.LocateFlightRules = func(toolDirs []string) (string, error) {
 		return harnessRunner.WithDirs(toolDirs...).Locate("flight-rules")
 	}
 	claudeSettings := harness.ClaudeSettings{ConfigDir: os.Getenv("CLAUDE_CONFIG_DIR"), Home: home}
 	heartbeatsData := harness.ResolvePluginDataDir(os.Getenv, home)
-	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner, claudeSettings, containers, heartbeatsData, stacks)
-	runStates := &runstate.Store{Dir: filepath.Join(stateDir, "runs"), Shared: []string{mailboxRoot, hooksState.Root}}
+	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, tasksDir, hooksState.Missions(), harnessRunner, claudeSettings, containers, heartbeatsData, stacks)
+	runStates := &runstate.Store{Dir: runsDir, Shared: []string{mailboxRoot, hooksState.Root}}
 	if supervisor != nil {
 		supervisor.States = runStates
 	}
@@ -139,6 +148,7 @@ func run(ctx context.Context) error {
 		Missions:        &missions.Reporter{Runner: harnessRunner, EnvFilePath: missions.ResolveEnvFilePath(os.Getenv, home), EnvFileOwner: os.Geteuid()},
 		MissionMemory:   &missions.MemoryKeeper{},
 		Tasks:           supervisor,
+		FolderTests:     folderTests,
 		RunStates:       runStates,
 		TasksOff:        tasksOff,
 		BacklogPath:     backlogPath,
@@ -271,6 +281,18 @@ func benchDisk(config settings.File) func() (sandbox.DiskLimits, error) {
 func runsAsRoot(euid int, args []string, account *user.User) bool {
 	asked := len(args) > 0 && args[0] == "status" && account != nil && account.Uid != "0"
 	return euid == 0 && !asked
+}
+
+// benchFolders is what says whether a container can use the bench's folders.
+// The daemon that `run` starts tests them, with what it answers second. Any
+// other command reads what that daemon found, since it may be killed halfway or
+// run as another user than the bench's.
+func benchFolders(args []string, stacks *sandbox.Builder, shared []sandbox.SharedFolder) (toolchain.BenchFolders, command.FolderTests) {
+	if len(args) == 0 || args[0] != "run" {
+		return sandbox.RecordedFolders{Builder: stacks}, nil
+	}
+	stacks.Folders = shared
+	return stacks, stacks.FolderTests()
 }
 
 // currentAccount is the account the service is for. Only macOS installs a

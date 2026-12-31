@@ -5,6 +5,7 @@ import (
 	"os/user"
 	"testing"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 )
 
@@ -46,6 +47,22 @@ func TestRunsAsRootAsksWhoTheDaemonIsFor(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if got := runsAsRoot(test.euid, test.args, test.account); got != test.want {
 				t.Errorf("runsAsRoot(%d, %v, %v) = %t, want %t", test.euid, test.args, test.account.Uid, got, test.want)
+			}
+		})
+	}
+}
+
+func TestOnlyTheRunningDaemonTestsTheFolders(t *testing.T) {
+	shared := []sandbox.SharedFolder{{MakeTestFolder: sandbox.FolderIn(t.TempDir(), 0o700)}}
+	for command, tests := range map[string]bool{"run": true, "status": false, "install": false} {
+		t.Run(command, func(t *testing.T) {
+			stacks := &sandbox.Builder{}
+
+			folders, running := benchFolders([]string{command}, stacks, shared)
+
+			_, recorded := folders.(sandbox.RecordedFolders)
+			if recorded == tests || (len(stacks.Folders) > 0) != tests || (running != nil) != tests {
+				t.Errorf("benchFolders(%s) = %T with %d folders to test, want testing %t", command, folders, len(stacks.Folders), tests)
 			}
 		})
 	}

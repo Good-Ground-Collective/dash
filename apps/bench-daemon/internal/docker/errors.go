@@ -22,6 +22,10 @@ var (
 	// not open the engine's socket.
 	ErrPermissionDenied = errors.New("no permission to open the container engine's socket")
 
+	// ErrMount is matched when the engine refused a call over something it was
+	// to mount, as when it cannot see a folder or may not read it.
+	ErrMount = errors.New("the container engine could not mount a folder")
+
 	// ErrNoLabels is matched when a list or prune is refused because its label
 	// filter would match more than its caller's own objects.
 	ErrNoLabels = errors.New("no label filter")

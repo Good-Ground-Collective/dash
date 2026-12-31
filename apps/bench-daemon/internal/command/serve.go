@@ -79,6 +79,9 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 	d.seedActivity(tracker, out)
 	d.seedRunActivity(tracker, out)
 	var workers []worker
+	if d.FolderTests != nil {
+		workers = append(workers, d.FolderTests)
+	}
 	if updater := d.harnessUpdater(bench, tracker, out); updater != nil {
 		workers = append(workers, updater)
 	}
@@ -117,6 +120,13 @@ func (d *Daemon) seedActivity(tracker *activity.Tracker, out io.Writer) {
 		_, _ = fmt.Fprintf(out, "could not read all of the outbox to see what the agents are doing: %v\n", err)
 	}
 	tracker.Observe(history)
+}
+
+// FolderTests tests the bench's folders until Run's context ends, and says on
+// Tested when the bench's readiness may have changed.
+type FolderTests interface {
+	Run(ctx context.Context)
+	Tested() <-chan struct{}
 }
 
 // worker is something `run` keeps going beside the rest until serve returns.

@@ -28,6 +28,16 @@ const (
 	// container.
 	rootReason = "The bench daemon runs as root, so it cannot run tasks in containers: install it as your own user"
 
+	// unseenFoldersReason is for an engine that is not given the bench's
+	// folders, or cannot use what it is given of them.
+	unseenFoldersReason = "The container runtime can't see the bench's folders: share them with it and run it as the bench's user"
+
+	// untestedFoldersReason is for a bench whose folders no test has yet had a
+	// result for.
+	untestedFoldersReason = "The bench daemon has not yet checked that the container runtime can see the bench's folders"
+	// noTestFolderReason is for a bench on which a test could not be set up.
+	noTestFolderReason = "The bench daemon could not make a folder to check the container runtime with: check its state folders and disk"
+
 	// dockerEngine is the part of an engine Docker's own names.
 	dockerEngine = "Engine"
 )
@@ -38,12 +48,44 @@ type ContainerEngine interface {
 	Version(ctx context.Context) (docker.Version, error)
 }
 
+var (
+	// ErrFoldersUntested is matched while no test of the bench's folders has had
+	// a result.
+	ErrFoldersUntested = errors.New("the bench's folders have not been tested")
+	// ErrNoTestFolder is matched when a folder to test with could not be made.
+	ErrNoTestFolder = errors.New("no folder to test the bench's folders with")
+)
+
+// MissingImageError is why no folder can be tested and no task taken while the
+// engine does not hold the image tasks run in. Reason is a fixed sentence for
+// the bench's owner.
+type MissingImageError struct{ Reason string }
+
+// Error implements error.
+func (*MissingImageError) Error() string {
+	return "the container engine does not hold the image tasks run in"
+}
+
+// BenchFolders is what says whether a container can use the folders of the
+// bench that tasks are given.
+type BenchFolders interface {
+	// CheckFolders answers docker.ErrMount when a container cannot,
+	// ErrFoldersUntested while that is not yet known, and a MissingImageError
+	// while there is no image to find out with. It does not wait for a test.
+	CheckFolders(ctx context.Context) error
+	// ForgetFolders makes the next check test the folders again.
+	ForgetFolders()
+}
+
 // SandboxCheck asks the container engine whether the bench can run a task in a
 // container, for bench.info to report and for the task supervisor to heed. Its
 // reasons are fixed sentences, so that bench.info does not change between two
 // checks that found the same thing.
 type SandboxCheck struct {
 	Engine ContainerEngine
+	// Folders is asked once the engine is found fit, by a daemon that runs
+	// tasks in containers. Nil asks nothing.
+	Folders BenchFolders
 	// Limit bounds one check. Zero means 5 seconds.
 	Limit time.Duration
 	// RunsTasks says the daemon runs tasks in containers, which every answer
@@ -71,11 +113,11 @@ func (c SandboxCheck) probe(ctx context.Context) *standards.BenchInfoV1PayloadTa
 	defer cancel()
 
 	if err := c.Engine.Ping(ctx); err != nil {
-		return notReadySandbox(unansweredReason(err), nil)
+		return c.unanswered(err)
 	}
 	version, err := c.Engine.Version(ctx)
 	if err != nil {
-		return notReadySandbox(unansweredReason(err), nil)
+		return c.unanswered(err)
 	}
 
 	found := containerRuntime(version)
@@ -87,8 +129,41 @@ func (c SandboxCheck) probe(ctx context.Context) *standards.BenchInfoV1PayloadTa
 	case c.RunsTasks && !slices.Contains(version.Components, dockerEngine):
 		return notReadySandbox(foreignRuntimeReason, found)
 	default:
-		return &standards.BenchInfoV1PayloadTasksSandbox{Ready: true, Runtime: found}
+		return c.probeFolders(ctx, found)
 	}
+}
+
+// unanswered is the answer for an engine that could not be asked, after which
+// what the test of the folders found is no longer trusted: the next engine to
+// answer may be set up differently.
+func (c SandboxCheck) unanswered(err error) *standards.BenchInfoV1PayloadTasksSandbox {
+	if c.Folders != nil {
+		c.Folders.ForgetFolders()
+	}
+	return notReadySandbox(unansweredReason(err), nil)
+}
+
+func (c SandboxCheck) probeFolders(ctx context.Context, found *standards.BenchInfoV1PayloadTasksSandboxRuntime) *standards.BenchInfoV1PayloadTasksSandbox {
+	ready := &standards.BenchInfoV1PayloadTasksSandbox{Ready: true, Runtime: found}
+	if !c.RunsTasks || c.Folders == nil {
+		return ready
+	}
+
+	err := c.Folders.CheckFolders(ctx)
+	var missing *MissingImageError
+	switch {
+	case err == nil:
+		return ready
+	case errors.As(err, &missing):
+		return notReadySandbox(missing.Reason, found)
+	case errors.Is(err, docker.ErrMount):
+		return notReadySandbox(unseenFoldersReason, found)
+	case errors.Is(err, ErrFoldersUntested):
+		return notReadySandbox(untestedFoldersReason, found)
+	case errors.Is(err, ErrNoTestFolder):
+		return notReadySandbox(noTestFolderReason, found)
+	}
+	return notReadySandbox(unansweredReason(err), found)
 }
 
 // Blocker says the bench takes no tasks while it cannot run containers.

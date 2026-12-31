@@ -4,10 +4,12 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 )
 
 const runnerFileMode os.FileMode = 0o600
@@ -52,4 +54,14 @@ func removeOtherRunners(runnerDir, keep string) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// folderMode is what atomicfile.Write makes the unpacked runner's folders with,
+// as limited by the umask.
+const folderMode fs.FileMode = 0o755
+
+// SharedFolder is the unpacked runner as a place a task's container is given a
+// folder from, to read.
+func SharedFolder(stateDir string) sandbox.SharedFolder {
+	return sandbox.SharedFolder{MakeTestFolder: sandbox.FolderIn(Dir(stateDir), folderMode), ReadOnly: true}
 }

@@ -274,7 +274,7 @@ func (s *Stack) create(ctx context.Context, spec docker.ContainerSpec) (string, 
 		return "", fmt.Errorf("record the container %s: %w", spec.Name, err)
 	}
 
-	created, err := s.builder.Engine.CreateContainer(context.WithoutCancel(ctx), spec)
+	created, err := s.builder.createContainer(context.WithoutCancel(ctx), spec)
 	if err != nil {
 		return "", &creationError{cause: err}
 	}
