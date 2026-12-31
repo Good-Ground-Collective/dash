@@ -34,6 +34,8 @@ jobs:
 
       - run: infra/hosts/db/test-alerts.sh
 
+      - run: infra/hosts/db/test-agent-reports.sh
+
       - run: shellcheck infra/hosts/db/files/hybrid/dash-db-hybrid-admission
 
       - run: |
