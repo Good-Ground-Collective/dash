@@ -52,7 +52,8 @@ describe('MailboxNoteRefusals', () => {
     'mission.problem',
     'mission.observation',
     'mission.handoff',
-  ])('writes a refused-note record for a %s', async (kind) => {
+    'agent.report',
+  ])('writes a refused-note record for the kind %s', async (kind) => {
     await Refusal.refuse({ kind, id: noteId });
 
     expect(

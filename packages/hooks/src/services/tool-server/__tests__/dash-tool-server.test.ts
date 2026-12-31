@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe('DashToolServer', () => {
-  it('offers ask_human, get_answer, publish_artifact, remember, recall and add_service, read-only and always loaded', async () => {
+  it('offers ask_human, get_answer, publish_artifact, remember, recall, add_service and report_issue, read-only and always loaded', async () => {
     await client.initialize();
 
     const tools = await client.listTools();
@@ -42,6 +42,7 @@ describe('DashToolServer', () => {
         'remember',
         'recall',
         'add_service',
+        'report_issue',
       ].map((name) => ({
         name,
         annotations: { readOnlyHint: true },
@@ -95,6 +96,18 @@ const advertised: [string, string[]][] = [
   ],
   ['recall', ['kind']],
   ['add_service', ['service', 'reason']],
+  [
+    'report_issue',
+    [
+      'kind',
+      'area',
+      'component',
+      'summary',
+      'details',
+      'workaround',
+      'suggestion',
+    ],
+  ],
 ];
 
 describe('DashToolServer advertising the inputs', () => {
@@ -121,6 +134,7 @@ describe('DashToolServer instructions and refusals', () => {
 
     expect(instructions).toBe(toolServerInstructions);
     expect(instructions.length).toBeLessThanOrEqual(4_096);
+    expect(instructions).toContain('report_issue');
   });
 
   it('answers add_service outside a task with a result its output schema accepts', async () => {

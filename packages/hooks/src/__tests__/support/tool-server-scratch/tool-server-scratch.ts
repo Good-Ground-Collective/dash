@@ -28,6 +28,10 @@ import {
   type RememberToolProps,
 } from '#src/services/tool-server/remember/remember-tool.js';
 import {
+  ReportIssueTool,
+  type ReportIssueToolProps,
+} from '#src/services/tool-server/report-issue/report-issue-tool.js';
+import {
   PublishArtifactTool,
   type PublishArtifactToolProps,
 } from '#src/services/tool-server/publish-artifact/publish-artifact-tool.js';
@@ -39,7 +43,7 @@ export class ToolServerScratch {
 
   private readonly servers: McpStdioClient[] = [];
 
-  constructor(props: { taskId?: string } = {}) {
+  constructor(props: { taskId?: string; sandbox?: string } = {}) {
     this.state = new ScratchState(props);
     this.log = new FileHookLog({ logPath: this.state.config.logPath });
   }
@@ -129,6 +133,22 @@ export class ToolServerScratch {
       toolProps.waitLimitMs = waitLimitMs;
     }
     return new RememberTool(toolProps);
+  }
+
+  reportIssueTool(
+    props: Parameters<ToolServerScratch['config']>[0] &
+      Pick<ReportIssueToolProps, 'waitLimitMs'> = {},
+  ): ReportIssueTool {
+    const { waitLimitMs, ...settings } = props;
+    const toolProps: ReportIssueToolProps = {
+      config: this.config(settings),
+      log: this.log,
+    };
+
+    if (waitLimitMs !== undefined) {
+      toolProps.waitLimitMs = waitLimitMs;
+    }
+    return new ReportIssueTool(toolProps);
   }
 
   /**

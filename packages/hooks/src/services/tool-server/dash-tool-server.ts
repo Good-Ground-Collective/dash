@@ -6,6 +6,7 @@ import {
   publishArtifact,
   recall,
   remember,
+  reportIssue,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -27,6 +28,8 @@ import { recallCallSchema } from '#src/services/tool-server/recall/recall-call.j
 import { RecallTool } from '#src/services/tool-server/recall/recall-tool.js';
 import { rememberCallSchema } from '#src/services/tool-server/remember/remember-call.js';
 import { RememberTool } from '#src/services/tool-server/remember/remember-tool.js';
+import { reportIssueCallSchema } from '#src/services/tool-server/report-issue/report-issue-call.js';
+import { ReportIssueTool } from '#src/services/tool-server/report-issue/report-issue-tool.js';
 import { AdvertisedToolInput } from '#src/services/tool-server/tool-input/advertised-tool-input.js';
 import { toolServerInstructions } from '#src/services/tool-server/tool-server-instructions.js';
 
@@ -43,7 +46,7 @@ const toolMetadata = {
   _meta: { 'anthropic/alwaysLoad': true },
 };
 
-/** Builds the MCP server that offers `ask_human`, `get_answer`, `publish_artifact`, `remember`, `recall` and `add_service`, with the definitions from the standards package. */
+/** Builds the MCP server that offers `ask_human`, `get_answer`, `publish_artifact`, `remember`, `recall`, `add_service` and `report_issue`, with the definitions from the standards package. */
 export class DashToolServer {
   private readonly log: HookLog;
   private readonly askHumanTool: AskHumanTool;
@@ -52,6 +55,7 @@ export class DashToolServer {
   private readonly rememberTool: RememberTool;
   private readonly recallTool: RecallTool;
   private readonly addServiceTool: AddServiceTool;
+  private readonly reportIssueTool: ReportIssueTool;
 
   constructor(props: DashToolServerProps) {
     const valid = dashToolServerPropsSchema.parse(props);
@@ -63,6 +67,7 @@ export class DashToolServer {
     this.rememberTool = new RememberTool(valid);
     this.recallTool = new RecallTool(valid);
     this.addServiceTool = new AddServiceTool(valid);
+    this.reportIssueTool = new ReportIssueTool(valid);
   }
 
   /** A new server each time, since an MCP connection owns the server it is served by. */
@@ -87,6 +92,7 @@ export class DashToolServer {
     this.registerQuestionTools(server);
     this.registerNoteAndArtifactTools(server);
     this.registerServiceTool(server);
+    this.registerReportTool(server);
 
     return server;
   }
@@ -171,6 +177,21 @@ export class DashToolServer {
         ...toolMetadata,
       },
       (args, ctx) => this.addServiceTool.call(args, ctx.mcpReq.signal),
+    );
+  }
+
+  private registerReportTool(server: McpServer): void {
+    server.registerTool(
+      reportIssue.name,
+      {
+        title: 'Report a problem or suggest an improvement',
+        description:
+          'Tells the people who maintain your tools and setup about a problem or a possible improvement, such as a broken tool, a confusing skill, a gap in the sandbox or a slow install. Report something that cost real time or would trip the next agent, once per issue, then carry on with your work. It does not ask anyone for help: when you are blocked, use ask_human. Leave ordinary product bugs found in your work to the ticket or the tracker. Leave secrets out of every field, since nobody checks a report before it is sent. It works in any session. Waits up to 10 seconds. Returns saved with the reportId, refused with the reason and every issue, or queued when Dash has not decided yet; queued means it is not saved, so do not send it again. A call with a problem lists them all and writes nothing.',
+        inputSchema: new AdvertisedToolInput({ schema: reportIssueCallSchema }),
+        outputSchema: reportIssue.output,
+        ...toolMetadata,
+      },
+      (args, ctx) => this.reportIssueTool.call(args, ctx.mcpReq.signal),
     );
   }
 }

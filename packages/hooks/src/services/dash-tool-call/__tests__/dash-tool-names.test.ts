@@ -62,7 +62,7 @@ const registrations = [
 ] as const;
 
 describe('DashToolNames', () => {
-  it('lists the six Dash tools as Claude Code names them for the plugin', () => {
+  it('lists the seven Dash tools as Claude Code names them for the plugin', () => {
     expect(DashToolNames.ALL).toEqual([
       'mcp__plugin_dash-heartbeats_dash__ask_human',
       'mcp__plugin_dash-heartbeats_dash__get_answer',
@@ -70,6 +70,7 @@ describe('DashToolNames', () => {
       'mcp__plugin_dash-heartbeats_dash__remember',
       'mcp__plugin_dash-heartbeats_dash__recall',
       'mcp__plugin_dash-heartbeats_dash__add_service',
+      'mcp__plugin_dash-heartbeats_dash__report_issue',
     ]);
   });
 

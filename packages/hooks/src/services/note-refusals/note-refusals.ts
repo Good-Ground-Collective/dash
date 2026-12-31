@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import {
+  agentReport,
   missionDecision,
   missionHandoff,
   missionObservation,
@@ -25,15 +26,16 @@ const deliveredNoteSchema = z.looseObject({
     missionProblem.kind,
     missionObservation.kind,
     missionHandoff.kind,
+    agentReport.kind,
   ]),
   id: z.uuid(),
 });
 
-/** Leaves the reason Mission Control refused a note where the one who sent it can read it. A refused note never comes back as anything else, so without the record nothing would say why. */
+/** Leaves the reason Mission Control refused a note or an agent report where the one who sent it can read it. A refused one never comes back as anything else, so without the record nothing would say why. */
 export interface NoteRefusals {
   /**
-   * Writes the `refused-note` record `{ noteId, reason, issues }` of the note `envelope` is, in the `notes/` folder of the
-   * session whose outbox holds `file`. Writes nothing when `envelope` is not a note whose id can name a record.
+   * Writes the `refused-note` record `{ noteId, reason, issues }` of the note or report `envelope` is, with its id as `noteId`, in the `notes/` folder of the
+   * session whose outbox holds `file`. Writes nothing when `envelope` is neither a note nor a report whose id can name a record.
    */
   refuse(props: {
     file: string;

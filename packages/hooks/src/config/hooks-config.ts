@@ -1,6 +1,7 @@
 import { homedir, hostname } from 'node:os';
 import path from 'node:path';
 
+import { taskOpenStringMax } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
@@ -40,6 +41,15 @@ const environmentSchema = z
       .describe(
         'The task a Dash task runner started this session for. Set, the session is a task session: heartbeats carry it and the permission hook stands aside.',
       ),
+    DASH_TASK_SANDBOX: z
+      .string()
+      .min(1)
+      .max(taskOpenStringMax)
+      .optional()
+      .catch(undefined)
+      .describe(
+        "Where the session's task runs, such as `container` or `host`, set by the bench daemon. Reports carry it.",
+      ),
     DASH_OUTBOX_RETENTION_DAYS: z.coerce
       .number()
       .int()
@@ -56,6 +66,7 @@ const environmentSchema = z
     pluginRoot: env.CLAUDE_PLUGIN_ROOT,
     flightRulesHome: env.FLIGHT_RULES_HOME,
     taskId: env.DASH_TASK_ID,
+    sandbox: env.DASH_TASK_SANDBOX,
   }));
 
 const hooksConfigPropsSchema = z.object({
@@ -116,6 +127,12 @@ const hooksConfigPropsSchema = z.object({
     .describe(
       'The task this session serves, when a task runner started it. Heartbeats carry it, and permission prompts are left to the runner.',
     ),
+  sandbox: z
+    .string()
+    .min(1)
+    .max(taskOpenStringMax)
+    .optional()
+    .describe("Where the session's task runs, when the runner says."),
 });
 
 export type HooksConfigProps = z.input<typeof hooksConfigPropsSchema>;
@@ -132,6 +149,7 @@ export class HooksConfig {
   readonly flightRulesHome: string | undefined;
   readonly flightRulesLegacyStateHome: string | undefined;
   readonly taskId: string | undefined;
+  readonly sandbox: string | undefined;
 
   constructor(props: HooksConfigProps) {
     const valid = hooksConfigPropsSchema.parse(props);
@@ -146,6 +164,7 @@ export class HooksConfig {
     this.flightRulesHome = valid.flightRulesHome;
     this.flightRulesLegacyStateHome = valid.flightRulesLegacyStateHome;
     this.taskId = valid.taskId;
+    this.sandbox = valid.sandbox;
   }
 
   /** Where flight-rules writes one mission marker per session; undefined when this config must not read flight-rules' state. */
@@ -296,6 +315,7 @@ export class HooksConfig {
         HooksConfig.resolveStateHome(env),
       ),
       taskId: env.taskId,
+      sandbox: env.sandbox,
     });
   }
 

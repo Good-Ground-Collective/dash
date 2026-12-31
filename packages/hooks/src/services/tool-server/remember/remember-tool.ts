@@ -2,21 +2,21 @@ import {
   remember,
   type RememberOutput,
 } from '@good-ground-collective/agentic-communication-standards';
-import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
-import { DeliveryRelay } from '#src/services/delivery-relay/delivery-relay.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
-import { FileMailboxWriter } from '#src/services/mailbox-writer/mailbox-writer.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { SessionMission } from '#src/services/mission-scope/session-mission.js';
 import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
-import type { NoteVerdict } from '#src/services/tool-server/remember/note-verdict.js';
-import { NoteVerdictWaiter } from '#src/services/tool-server/remember/note-verdict-waiter.js';
+import {
+  type MailboxSubmission,
+  RelayedMailboxSubmission,
+} from '#src/services/tool-server/mailbox-submission/mailbox-submission.js';
+import type { SubmissionVerdict } from '#src/services/tool-server/mailbox-submission/submission-verdict.js';
 import {
   type RememberCall,
   rememberCallSchema,
@@ -57,26 +57,20 @@ const inputProblems = new ToolInputProblems({ schema: rememberCallSchema });
  */
 export class RememberTool {
   private readonly config: ToolServerConfig;
-  private readonly log: HookLog;
-  private readonly waitLimitMs: number;
   private readonly guard: ToolCallGuard;
-  private readonly relay: DeliveryRelay;
   private readonly missions: SessionMission;
-  private readonly writer = new FileMailboxWriter();
-  private readonly waiter = new NoteVerdictWaiter();
+  private readonly submission: MailboxSubmission;
 
   constructor(props: RememberToolProps) {
     const valid = rememberToolPropsSchema.parse(props);
 
     this.config = valid.config;
-    this.log = valid.log;
-    this.waitLimitMs = valid.waitLimitMs;
     this.guard = new ToolCallGuard({ log: valid.log });
-    this.relay = new DeliveryRelay({
-      config: valid.config.hooks,
-      environment: valid.config.environment,
+    this.submission = new RelayedMailboxSubmission({
+      config: valid.config,
       log: valid.log,
-      event: 'mcp-relay',
+      event: remember.name,
+      waitLimitMs: valid.waitLimitMs,
     });
     this.missions = new SessionMission({
       store: new FileMissionScopeStore({ config: valid.config.hooks }),
@@ -172,49 +166,15 @@ export class RememberTool {
     return this.send({ envelope: built.envelope, sessionId, signal });
   }
 
-  /** Writes the envelope to the outbox, then reports what became of it. */
+  /** Sends the envelope to Dash, then reports what became of it. */
   private async send(props: {
     envelope: RememberEnvelope;
     sessionId: string;
     signal: AbortSignal | undefined;
   }): Promise<ToolReply<RememberOutput>> {
-    const { envelope, sessionId, signal } = props;
-    const mailbox = new SessionMailbox({
-      root: this.config.hooks.mailboxRoot,
-      sessionId,
-    });
-    const outboxFile = await this.writer.publish({ mailbox, envelope });
+    const verdict = await this.submission.submit(props);
 
-    try {
-      const verdict = await this.verdict({
-        mailbox,
-        noteId: envelope.id,
-        outboxFile,
-        signal,
-      });
-
-      return RememberTool.reply({ noteId: envelope.id, verdict });
-    } catch (cause) {
-      this.log.failure({ event: remember.name, cause, now: new Date() });
-
-      return RememberTool.reply({
-        noteId: envelope.id,
-        verdict: { status: 'queued' },
-      });
-    }
-  }
-
-  private async verdict(props: {
-    mailbox: SessionMailbox;
-    noteId: string;
-    outboxFile: string;
-    signal: AbortSignal | undefined;
-  }): Promise<NoteVerdict> {
-    if ((await this.relay.start()) !== undefined) {
-      return { status: 'queued' };
-    }
-
-    return this.waiter.wait({ ...props, timeoutMs: this.waitLimitMs });
+    return RememberTool.reply({ noteId: props.envelope.id, verdict });
   }
 
   private static refused(props: {
@@ -235,7 +195,7 @@ export class RememberTool {
 
   private static reply(props: {
     noteId: string;
-    verdict: NoteVerdict;
+    verdict: SubmissionVerdict;
   }): ToolReply<RememberOutput> {
     const { noteId, verdict } = props;
 
