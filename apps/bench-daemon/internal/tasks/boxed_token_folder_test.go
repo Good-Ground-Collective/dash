@@ -111,3 +111,20 @@ func TestABoxedRunKeepsItsTokenWhereAContainerEngineCanMountIt(t *testing.T) {
 		})
 	}
 }
+
+func TestAHostRunOnAContainerBenchKeepsItsTokenOutOfTheBoxedFolder(t *testing.T) {
+	b := newContainerBench(t, done)
+	b.supervisor.Boxing.OS = "darwin"
+	id := b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())
+	b.server.PlaceTask(id, "host", "")
+
+	b.start()
+	b.waitForResult()
+
+	b.tokenPath(id)
+	b.wantUnlistableState()
+	tokens := tasks.BoxedTokenFolders(b.supervisor.Boxing.StateDir)
+	if _, err := os.Lstat(tokens); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of %s after a host run = %v, want none made", tokens, err)
+	}
+}
