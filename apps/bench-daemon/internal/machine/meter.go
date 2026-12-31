@@ -100,14 +100,12 @@ func (m *Meter) disks(ctx context.Context) []standards.BenchMetricsV1PayloadDisk
 	if err != nil {
 		return []standards.BenchMetricsV1PayloadDisksElem{}
 	}
-	return measureVolumes(partitions, runtime.GOOS, func(mountpoint string) (*disk.UsageStat, error) {
-		return disk.UsageWithContext(ctx, mountpoint)
-	})
+	return measureVolumes(ctx, partitions, runtime.GOOS, disk.UsageWithContext)
 }
 
 // measureVolumes reports each piece of storage once, by the first of its
 // volumes that can be read.
-func measureVolumes(partitions []disk.PartitionStat, goos string, usageOf func(mountpoint string) (*disk.UsageStat, error)) []standards.BenchMetricsV1PayloadDisksElem {
+func measureVolumes(ctx context.Context, partitions []disk.PartitionStat, goos string, usageOf func(ctx context.Context, mountpoint string) (*disk.UsageStat, error)) []standards.BenchMetricsV1PayloadDisksElem {
 	reported := []standards.BenchMetricsV1PayloadDisksElem{}
 	seen := map[string]bool{}
 	for _, partition := range partitions {
@@ -118,7 +116,7 @@ func measureVolumes(partitions []disk.PartitionStat, goos string, usageOf func(m
 		if !isUserVolume(partition, goos) || seen[storage] {
 			continue
 		}
-		usage, err := usageOf(partition.Mountpoint)
+		usage, err := usageOf(ctx, partition.Mountpoint)
 		if err != nil || usage.Total == 0 || len(partition.Mountpoint) > 1024 {
 			continue
 		}
@@ -175,7 +173,8 @@ func isUserVolume(partition disk.PartitionStat, goos string) bool {
 // devicefs is marked local but has no disk behind it. The system volume at / is
 // read-only; any other read-only volume is taken for a mounted image, such as a
 // simulator runtime or an installer, whose file already takes up space on the
-// disk that holds it.
+// disk that holds it. That also leaves out a disk the bench can only read, such
+// as an NTFS drive.
 func isMacStorage(partition disk.PartitionStat) bool {
 	return strings.HasPrefix(partition.Device, "/dev/disk") &&
 		slices.Contains(partition.Opts, "local") &&

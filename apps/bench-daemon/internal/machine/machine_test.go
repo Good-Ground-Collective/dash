@@ -125,6 +125,7 @@ func TestIsUserVolume(t *testing.T) {
 		{"macOS root", "darwin", disk.PartitionStat{Device: "/dev/disk3s1s1", Mountpoint: "/", Fstype: "apfs", Opts: []string{"ro", "local"}}, true},
 		{"macOS external volume", "darwin", disk.PartitionStat{Device: "/dev/disk5s1", Mountpoint: "/Volumes/Backup", Fstype: "apfs", Opts: local}, true},
 		{"macOS mounted installer", "darwin", disk.PartitionStat{Device: "/dev/disk12s1", Mountpoint: "/Volumes/Installer", Fstype: "hfs", Opts: []string{"ro", "local"}}, false},
+		{"macOS read-only NTFS drive", "darwin", disk.PartitionStat{Device: "/dev/disk4s1", Mountpoint: "/Volumes/Windows", Fstype: "ntfs", Opts: []string{"ro", "local"}}, false},
 		{"macOS device folder", "darwin", disk.PartitionStat{Device: "devices", Mountpoint: "/Users/me/Library/Developer/CoreDevice/DeviceFS", Fstype: "devicefs", Opts: local}, false},
 		{"macOS system data volume", "darwin", disk.PartitionStat{Mountpoint: "/System/Volumes/Data", Fstype: "apfs", Opts: local}, false},
 		{"macOS devfs", "darwin", disk.PartitionStat{Mountpoint: "/dev", Fstype: "devfs", Opts: local}, false},
@@ -198,6 +199,20 @@ func TestMeasureVolumesCountsEachDiskOnce(t *testing.T) {
 			},
 		},
 		{
+			name: "a Mac with an external disk of two exFAT partitions",
+			goos: "darwin",
+			mounts: []mount{
+				{disk.PartitionStat{Device: "/dev/disk3s1s1", Mountpoint: "/", Fstype: "apfs", Opts: readOnly}, 97, 926},
+				{disk.PartitionStat{Device: "/dev/disk4s1", Mountpoint: "/Volumes/Camera", Fstype: "exfat", Opts: writable}, 5, 60},
+				{disk.PartitionStat{Device: "/dev/disk4s2", Mountpoint: "/Volumes/Archive", Fstype: "exfat", Opts: writable}, 20, 400},
+			},
+			want: []standards.BenchMetricsV1PayloadDisksElem{
+				{Volume: "/", UsedBytes: 97 * gib, TotalBytes: 926 * gib},
+				{Volume: "/Volumes/Camera", UsedBytes: 5 * gib, TotalBytes: 60 * gib},
+				{Volume: "/Volumes/Archive", UsedBytes: 20 * gib, TotalBytes: 400 * gib},
+			},
+		},
+		{
 			name: "Linux with a read-only disk and a device mounted twice",
 			goos: "linux",
 			mounts: []mount{
@@ -220,7 +235,7 @@ func TestMeasureVolumesCountsEachDiskOnce(t *testing.T) {
 				usage[mount.partition.Mountpoint] = &disk.UsageStat{Used: uint64(mount.usedGiB) * gib, Total: uint64(mount.totalGiB) * gib}
 			}
 
-			got := measureVolumes(partitions, test.goos, func(mountpoint string) (*disk.UsageStat, error) {
+			got := measureVolumes(t.Context(), partitions, test.goos, func(_ context.Context, mountpoint string) (*disk.UsageStat, error) {
 				return usage[mountpoint], nil
 			})
 
