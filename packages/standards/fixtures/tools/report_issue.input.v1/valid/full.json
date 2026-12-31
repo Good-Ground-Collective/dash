@@ -1,0 +1,9 @@
+{
+  "kind": "problem",
+  "area": "sandbox",
+  "summary": "pnpm install fails in the task container",
+  "details": "pnpm install exits 1 with \"EACCES: permission denied\" on the store folder.",
+  "component": "flight-rules:execute-work",
+  "workaround": "Set the store folder to one inside the checkout.",
+  "suggestion": "Make the default store folder writable in the sandbox image."
+}

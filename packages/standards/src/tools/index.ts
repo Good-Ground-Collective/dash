@@ -39,5 +39,11 @@ export {
   remember,
   rememberStatuses,
 } from '#src/tools/remember.js';
+export {
+  type ReportIssueInput,
+  type ReportIssueOutput,
+  reportIssue,
+  reportIssueStatuses,
+} from '#src/tools/report-issue.js';
 export { type RegisteredTool, toolRegistry } from '#src/tools/registry.js';
 export { ToolDefinition } from '#src/tools/tool-definition.js';

@@ -1,0 +1,7 @@
+{
+  "kind": "problem",
+  "area": "sandbox",
+  "summary": "pnpm install fails in the task container",
+  "details": "pnpm install exits 1 with \"EACCES: permission denied\" on the store folder.",
+  "component": null
+}

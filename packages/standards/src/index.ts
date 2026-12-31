@@ -30,6 +30,21 @@ export {
   AgentQuestionCheck as QuestionCheck,
   type QuestionCheckInput,
 } from '#src/messages/agent/agent-question-check.js';
+export {
+  type AgentReport,
+  agentReport,
+} from '#src/messages/agent/agent-report.js';
+export {
+  agentReportAreaMax,
+  agentReportComponentMax,
+  agentReportDetailsMax,
+  agentReportKinds,
+  agentReportsPerSessionMax,
+  agentReportSuggestionMax,
+  agentReportSummaryMax,
+  agentReportWorkaroundMax,
+  knownAgentReportAreas,
+} from '#src/messages/agent/agent-report-vocabulary.js';
 export { type AgentStop, agentStop } from '#src/messages/agent/agent-stop.js';
 export {
   type ArtifactComment,

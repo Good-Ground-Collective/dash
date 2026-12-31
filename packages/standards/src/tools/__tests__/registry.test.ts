@@ -17,6 +17,7 @@ describe('tool registry', () => {
       ['remember', '1.0'],
       ['recall', '1.0'],
       ['add_service', '1.0'],
+      ['report_issue', '1.0'],
     ]);
   });
 });

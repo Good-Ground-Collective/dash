@@ -8,13 +8,13 @@ export const refusalTextLimit = 500;
 /** The most issues a refusal lists. */
 export const refusalIssueLimit = 50;
 
-/** Why Mission Control refused a note. Shared by the refused-note record and the `remember` output, so both carry the same limit. */
+/** Why Mission Control refused a note. Shared by the refused-note record and the `remember` and `report_issue` outputs, so all carry the same limit. */
 export const refusalReason = z
   .string()
   .max(refusalTextLimit)
   .describe('Why Mission Control refused the note.');
 
-/** Every problem found in a refused note. Shared by the refused-note record and the `remember` output. */
+/** Every problem found in a refused note. Shared by the refused-note record and the `remember` and `report_issue` outputs. */
 export const refusalIssues = z
   .array(z.string().max(refusalTextLimit))
   .max(refusalIssueLimit)
