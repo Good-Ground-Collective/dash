@@ -2,7 +2,7 @@ import { asc } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
 
-import type { BenchTask } from '#src/agent-reports/__tests__/support/in-memory-agent-reports.ts';
+import type { BenchTask } from '#src/agent-reports/__tests__/support/bench-task.ts';
 import { reportIds } from '#src/agent-reports/__tests__/support/agent-report-fixtures.ts';
 import { DrizzleAgentReportRepository } from '#src/agent-reports/repositories/agent-reports/agent-report-repository.ts';
 import { agentReportTable } from '#src/agent-reports/repositories/agent-reports/agent-reports-table.ts';
@@ -79,12 +79,33 @@ export class AgentReportsDatabase {
   }
 
   async reset(): Promise<void> {
+    await this.clear();
+    await this.seed();
+  }
+
+  /** Every stored report of every workspace, by id. A link that was cleared reads as `null`. */
+  async stored() {
+    return this.database.system
+      .select()
+      .from(agentReportTable)
+      .orderBy(asc(agentReportTable.id));
+  }
+
+  async close(): Promise<void> {
+    await this.database.close();
+  }
+
+  private async clear(): Promise<void> {
     const system = this.database.system;
     await system.delete(agentReportTable);
     await system.delete(taskTable);
     await system.delete(researchThreadTable);
     await system.delete(serviceProfileTable);
     await system.delete(userTable);
+  }
+
+  private async seed(): Promise<void> {
+    const system = this.database.system;
     await system.insert(userTable).values([
       { id: reportIds.ada, name: 'Ada', email: 'ada@example.com' },
       ...benches.map(({ principalId, name, benchId }) => ({
@@ -110,18 +131,6 @@ export class AgentReportsDatabase {
     for (const task of benchTasks) {
       await this.insertTask(task);
     }
-  }
-
-  /** Every stored report of every workspace, by id. A link that was cleared reads as `null`. */
-  async stored() {
-    return this.database.system
-      .select()
-      .from(agentReportTable)
-      .orderBy(asc(agentReportTable.id));
-  }
-
-  async close(): Promise<void> {
-    await this.database.close();
   }
 
   private async insertTask(task: BenchTask): Promise<void> {

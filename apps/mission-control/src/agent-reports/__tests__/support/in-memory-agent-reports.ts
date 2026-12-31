@@ -1,22 +1,12 @@
 import { agentReportsPerSessionMax } from '@good-ground-collective/agentic-communication-standards';
 
+import type { BenchTask } from '#src/agent-reports/__tests__/support/bench-task.ts';
+import type { StoredAgentReport } from '#src/agent-reports/__tests__/support/stored-agent-report.ts';
 import type {
   AgentReportDraft,
   AgentReportStoreResult,
 } from '#src/agent-reports/contracts/agent-report.ts';
 import type { AgentReportRepository } from '#src/agent-reports/repositories/agent-reports/agent-report-repository.ts';
-
-/** A task a bench of a workspace ran. */
-export interface BenchTask {
-  id: string;
-  workspaceId: string;
-  principalId: string;
-}
-
-/** A report as stored: the draft, with the task it was linked to in place of the one it claimed. */
-export type StoredAgentReport = Omit<AgentReportDraft, 'claimedTaskId'> & {
-  taskId: string | null;
-};
 
 /** Reports over an array, linking only the tasks it was told about. */
 export class InMemoryAgentReports implements AgentReportRepository {

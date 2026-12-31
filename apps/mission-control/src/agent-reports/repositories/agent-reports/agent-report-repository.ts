@@ -66,7 +66,6 @@ export class DrizzleAgentReportRepository implements AgentReportRepository {
               transaction,
               draft,
             ),
-            receivedAt: new Date(),
           })
           .onConflictDoNothing({ target: agentReportTable.id })
           .returning({ id: agentReportTable.id });

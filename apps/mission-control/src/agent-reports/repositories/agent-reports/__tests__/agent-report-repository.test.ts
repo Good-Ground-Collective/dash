@@ -19,10 +19,8 @@ import {
   AgentReportsDatabase,
   benchTasks,
 } from '#src/agent-reports/__tests__/support/agent-reports-database.ts';
-import {
-  InMemoryAgentReports,
-  type StoredAgentReport,
-} from '#src/agent-reports/__tests__/support/in-memory-agent-reports.ts';
+import { InMemoryAgentReports } from '#src/agent-reports/__tests__/support/in-memory-agent-reports.ts';
+import type { StoredAgentReport } from '#src/agent-reports/__tests__/support/stored-agent-report.ts';
 import type { AgentReportDraft } from '#src/agent-reports/contracts/agent-report.ts';
 import type { AgentReportRepository } from '#src/agent-reports/repositories/agent-reports/agent-report-repository.ts';
 

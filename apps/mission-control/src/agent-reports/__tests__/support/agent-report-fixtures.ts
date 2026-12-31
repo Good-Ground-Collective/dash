@@ -20,6 +20,22 @@ export const reportIds = {
   elsewhereTask: '00000000-0000-4000-8000-0000000000a3',
 } as const;
 
+/** What is kept of the text of `messageWithNuls`. */
+export const keptFromNuls = {
+  sessionId: 'session-reports',
+  agentId: 'sub-agent',
+  agentType: 'explorer',
+  repository: 'example/widgets',
+  sandbox: 'container',
+  dashHooksVersion: '1.2.3',
+  area: 'sandbox',
+  component: 'flight-rules:execute-work',
+  summary: 'The install takes ten minutes.',
+  details: 'Every run downloads the same packages again.',
+  workaround: 'Waited.',
+  suggestion: 'Cache the packages.',
+} as const;
+
 /** Builds the report envelopes and drafts the report tests share. */
 export class AgentReportFixtures {
   static message(
@@ -40,6 +56,25 @@ export class AgentReportFixtures {
         ...changes,
       },
     };
+  }
+
+  /** A report with U+0000 in every text field whose schema lets it through. */
+  static messageWithNuls(): AgentReportMessage {
+    return AgentReportFixtures.message({
+      sessionId: 'session\0-reports',
+      agentId: 'sub\0-agent',
+      agentType: 'explore\0r',
+      repository: 'example/wid\0gets',
+      taskId: `${reportIds.deskTask}\0`,
+      sandbox: 'cont\0ainer',
+      dashHooksVersion: '1.2\0.3',
+      area: 'sand\0box',
+      component: 'flight-rules:\0execute-work',
+      summary: 'The install\0 takes ten minutes.\0',
+      details: '\0Every run downloads the same packages again.',
+      workaround: 'Wai\0ted.',
+      suggestion: 'Cache the\0 packages.',
+    });
   }
 
   /** A draft the desk bench sent to the founding workspace, naming no task, with `changes` laid over. */

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   AgentReportFixtures,
+  keptFromNuls,
   reportIds,
 } from '#src/agent-reports/__tests__/support/agent-report-fixtures.ts';
 import { InMemoryAgentReports } from '#src/agent-reports/__tests__/support/in-memory-agent-reports.ts';
@@ -100,6 +101,24 @@ describe('StoredAgentReportIntake', () => {
     expect(reports.all()).toEqual([
       expect.objectContaining({ benchName: null, daemonVersion: null }),
     ]);
+  });
+});
+
+describe('StoredAgentReportIntake taking a report that holds U+0000', () => {
+  it('keeps its text without them and knows it when it is sent again', async () => {
+    const message = AgentReportFixtures.messageWithNuls();
+    const report = { caller, reporterName: 'desk-bench', message };
+
+    expect(await intake.take(report)).toEqual({
+      outcome: 'created',
+      reportId: message.id,
+    });
+    expect(await intake.take(report)).toEqual({
+      outcome: 'duplicate',
+      reportId: message.id,
+    });
+
+    expect(reports.all()).toEqual([expect.objectContaining(keptFromNuls)]);
   });
 });
 
