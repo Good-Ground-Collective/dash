@@ -66,15 +66,18 @@ describe('BenchTaskPrompt', () => {
 });
 
 describe('BenchTaskPrompt in a box', () => {
-  it('speaks of the container and add_service only to a boxed run', () => {
+  it('speaks of the container and its tools only to a boxed run', () => {
     const box = prompts.boxInstructions();
 
     expect(box).toContain('container');
     expect(box).toContain('install packages freely');
     expect(box).toContain('`add_service`');
+    expect(box).toContain('`report_issue`');
+    expect(box).toContain('still ask with `ask_human`');
     for (const host of [prompts.instructions(), prompts.chatInstructions()]) {
       expect(host).not.toContain('container');
       expect(host).not.toContain('add_service');
+      expect(host).not.toContain('report_issue');
     }
   });
 });
