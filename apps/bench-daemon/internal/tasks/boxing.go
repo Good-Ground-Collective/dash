@@ -3,13 +3,10 @@ package tasks
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -27,9 +24,6 @@ const (
 	hostSystem = "darwin"
 
 	defaultBaseRetry = 30 * time.Second
-
-	messageBaseDownloading = "Downloading the image tasks run in, which takes a few minutes"
-	messageBaseFailed      = "The image tasks run in cannot be had yet, trying again"
 )
 
 // Boxing is what a Supervisor needs to run each task in a container. A
@@ -55,7 +49,8 @@ type Boxing struct {
 	SweepLimit time.Duration
 
 	// BaseRetry is the first wait before asking for the base image again, which
-	// doubles with each try. Zero means 30 seconds.
+	// doubles with each try, and the time between looks at whether the engine
+	// still holds it. Zero means 30 seconds.
 	BaseRetry time.Duration
 }
 
@@ -88,6 +83,10 @@ type ScriptSource interface {
 // BaseImages gets the image boxed tasks run in. sandbox.Builder is one.
 type BaseImages interface {
 	EnsureBase(ctx context.Context) error
+	HoldsBase(ctx context.Context) (bool, error)
+	// BaseBlocker says why the bench takes no tasks while the engine does not
+	// hold the image.
+	BaseBlocker(ctx context.Context) (reason string, blocked bool)
 }
 
 // runsBoxed says whether the task's runner goes in a container, or why the task
@@ -106,66 +105,44 @@ func (s *Supervisor) runsBoxed(asked *string) (boxed bool, code, message string)
 	return false, codeUnknownSandbox, fmt.Sprintf("this bench does not know the sandbox %q", *asked)
 }
 
-// MessageBaseNotBuilt says why a development build that was given no base
-// image takes no tasks.
-const MessageBaseNotBuilt = "This development build has no image to run tasks in: set " + sandbox.DevelopmentImageVariable
-
-// baseImage is what is known of the base image: nothing until keepBaseImage has
-// it, and why not.
-type baseImage struct {
-	mu     sync.Mutex
-	held   bool
-	reason string
-}
-
-func (b *baseImage) note(err error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	switch {
-	case err == nil:
-		b.held, b.reason = true, ""
-	case errors.Is(err, sandbox.ErrNoBaseNamed):
-		b.reason = MessageBaseNotBuilt
-	default:
-		b.reason = messageBaseFailed
-	}
-}
-
-func (b *baseImage) blocker() (reason string, blocked bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	switch {
-	case b.held:
-		return "", false
-	case b.reason != "":
-		return b.reason, true
-	}
-	return messageBaseDownloading, true
-}
-
-// keepBaseImage asks for the base image until the engine has it or ctx ends.
-// It runs beside the polling, since the first download takes minutes.
+// keepBaseImage keeps the base image on the engine until ctx ends. It runs
+// beside the polling, since a download takes minutes. An image that goes, as
+// when it is removed or the engine is another one, is fetched again.
 func (s *Supervisor) keepBaseImage(ctx context.Context) {
-	wait := s.Boxing.BaseRetry
-	if wait <= 0 {
-		wait = defaultBaseRetry
+	wait := cmp.Or(s.Boxing.BaseRetry, defaultBaseRetry)
+	for s.fetchBaseImage(ctx, wait) && s.awaitBaseImageGone(ctx, wait) {
 	}
+}
+
+// fetchBaseImage asks for the base image until the engine has it, and reports
+// false when ctx ends first.
+func (s *Supervisor) fetchBaseImage(ctx context.Context, wait time.Duration) bool {
 	for attempt := 1; ; attempt++ {
 		err := s.Boxing.Images.EnsureBase(ctx)
 		if ctx.Err() != nil {
-			return
+			return false
 		}
-		s.base.note(err)
 		if err == nil {
-			return
+			return true
 		}
 		if attempt == 1 {
 			s.say("could not get the image tasks run in, will try again: %v", err)
 		}
 		if !sleep(ctx, backoff.Delay(attempt, wait, maxBackoff)) {
-			return
+			return false
 		}
 	}
+}
+
+// awaitBaseImageGone looks at the engine at intervals of wait until it answers
+// that it does not hold the base image, and reports false when ctx ends first.
+func (s *Supervisor) awaitBaseImageGone(ctx context.Context, wait time.Duration) bool {
+	for sleep(ctx, wait) {
+		if held, err := s.Boxing.Images.HoldsBase(ctx); err == nil && !held {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Supervisor) sweepLimit() time.Duration {

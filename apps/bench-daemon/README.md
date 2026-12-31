@@ -1330,10 +1330,60 @@ skip permissions as root, so it claims no task and says why in the same two
 places.
 
 The daemon downloads its sandbox image in the background and goes on polling.
-Until it has it, it claims no task and says why in `tasks.reason`, and
-`bench-daemon status` says the image is not downloaded yet. That holds back
+Until it has it, it claims no task and says why in `tasks.reason` and
+`tasks.sandbox`, and `bench-daemon status` gives the same reason, or says the
+image is not downloaded yet when no daemon is fetching it. That holds back
 `host` tasks too. The image is published a few minutes after a daemon release,
 so a new daemon may wait for it, and takes tasks once it has it.
+
+An image that goes later, as when it is pruned or the bench moves to another
+engine, holds tasks back in the same way from the next poll on. The daemon looks
+for it every 30 seconds and downloads it again. A download that fails is tried
+again after 30 seconds, then after longer waits of up to 5 minutes, and there is
+never more than one at a time.
+
+### What the container runtime has to see
+
+A container run mounts folders of the bench, so the runtime has to see them at
+the same paths. On a Mac, an engine sees only what it shares with its virtual
+machine, so it has to share every folder below, and it has to run as the bench's
+user.
+
+| Folder to share                      | By default                               | Sharing          |
+| ------------------------------------ | ---------------------------------------- | ---------------- |
+| `tasks` in the daemon's state        | `~/.local/state/bench-daemon/tasks`      | writable         |
+| `runs` in the daemon's state         | `~/.local/state/bench-daemon/runs`       | writable         |
+| `runner` in the daemon's state       | `~/.local/state/bench-daemon/runner`     | can be read-only |
+| `run-tokens` in the daemon's state   | `~/.local/state/bench-daemon/run-tokens` | can be read-only |
+| `mission-config` in the hooks' state | `~/.local/state/dash/mission-config`     | can be read-only |
+
+The simplest way is to share the two state folders that hold them:
+`~/.local/state/bench-daemon`, writable, and `~/.local/state/dash`, which can be
+read-only. Each start of the daemon removes `run-tokens`, so share the folder
+above it and not that one alone. `XDG_STATE_HOME` moves both state folders, and
+`DASH_STATE_DIR` the hooks'. No container is given anything of the mailbox root,
+so it needs no sharing.
+
+Once it has the sandbox image, the daemon tests this: it makes a new folder in
+each of those places, the same way a run makes its own, and starts one container
+of that image with no network, as the bench's user, that reads what the daemon
+wrote and writes it back where a run writes. No run's folder and no token is
+mounted.
+
+The test runs on the side, with up to a minute to finish, since the first
+container of a virtual machine that has just started can be slow. Until the
+first one has passed, the bench claims no task and says that it has not checked
+yet. A bench that fails the test claims none either, and says that the container
+runtime can't see its folders. A good result is reused for 10 minutes and a bad
+one for 1 minute, so a fixed share is noticed without a restart, and an old
+result stands while its replacement is tested. The folders are tested from
+scratch for another engine or image, after the engine stops answering or loses
+the image, and after a container is refused over a mount.
+
+Only the running daemon tests. It records what it found in its state folder, and
+`bench-daemon status` reports that, so it gives the reason Dash shows and leaves
+nothing behind when it is stopped halfway. The daemon's own log has the error
+behind a failed test, written when the kind of failure changes.
 
 ### Upgrading from a daemon that ran tasks on the host
 
@@ -1412,10 +1462,9 @@ The Docker socket, your home folder, SSH keys, `gh` login, Claude config and
 keychain are not, and neither is any other run's folder or token.
 
 A Mac engine that runs containers in a virtual machine has to share the folders
-these come from: the daemon's state folder, `~/.local/state/bench-daemon`,
-writable, and the hooks' state folder, `~/.local/state/dash`, which holds a
-mission's settings. `XDG_STATE_HOME` moves both, and `DASH_STATE_DIR` the hooks'.
-The mailbox root is not one of them.
+these come from, which
+[What the container runtime has to see](#what-the-container-runtime-has-to-see)
+lists.
 
 The tasks of one repository share a pnpm store, a volume named
 `dash-pnpm-store-<repository>-<hash>-<bench>`, so tasks of the same repository

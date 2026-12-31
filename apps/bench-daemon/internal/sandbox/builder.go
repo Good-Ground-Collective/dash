@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/docker"
@@ -58,6 +59,20 @@ type Builder struct {
 	// HostAddresses answers the addresses of this machine's interfaces, which
 	// no box may reach. Nil reads them.
 	HostAddresses func() ([]netip.Addr, error)
+	// Folders are those tasks mount folders from, which CheckFolders tests.
+	// With none, nothing is tested.
+	Folders []SharedFolder
+	// TestLimit bounds one test of Folders. Zero means 1 minute.
+	TestLimit time.Duration
+	// VerdictPath is the file that keeps what the last test of Folders found,
+	// for RecordedFolders. Empty keeps none.
+	VerdictPath string
+	// Clock tells how old a remembered test of Folders is. Nil means time.Now.
+	Clock func() time.Time
+
+	folders folderTest
+	// fetchFailed says the last EnsureBase did not get the base image.
+	fetchFailed atomic.Bool
 
 	builds  tagLocks
 	holds   holds

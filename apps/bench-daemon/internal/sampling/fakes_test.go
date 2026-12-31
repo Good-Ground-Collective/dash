@@ -240,6 +240,7 @@ type bench struct {
 	backlog *backlog.Buffer
 	sampler *sampling.Sampler
 	stop    func()
+	changed chan struct{}
 }
 
 var errDashDown = errors.New("Dash is unreachable")
@@ -254,6 +255,7 @@ func newBench(t *testing.T, timing sampling.Timing, config standards.BenchConfig
 		finder:  &fakeFinder{version: "1.0.0"},
 		dash:    &fakeDash{},
 		out:     &lockedBuffer{},
+		changed: make(chan struct{}, 1),
 	}
 	var err error
 	b.backlog, err = backlog.Open(t.TempDir()+"/backlog.jsonl", 1)
@@ -265,7 +267,7 @@ func newBench(t *testing.T, timing sampling.Timing, config standards.BenchConfig
 	timing.MaxBackoff = max(timing.MaxBackoff, 5*time.Millisecond)
 	b.sampler = sampling.New(sampling.Options{
 		Host: b.host, Meter: b.meter, Watcher: b.watcher, Finder: b.finder, Dash: b.dash,
-		Backlog: b.backlog, Out: b.out, Config: config, ETag: "v1", Timing: timing,
+		Backlog: b.backlog, Out: b.out, BenchChanged: b.changed, Config: config, ETag: "v1", Timing: timing,
 	})
 	return b
 }

@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 )
 
 const (
@@ -36,6 +38,37 @@ var (
 	errNoTaskStateFolder = errors.New("no folder for the task's state")
 	errNotAFolder        = errors.New("something other than a folder is in its place")
 )
+
+// SharedFolders are the places of the bench that a boxed task's runner is
+// given folders from: the tasks' clones, the runs' state folders, the unpacked
+// runner, the token folders of runs in a container under the daemon's state
+// folder, and the missions' settings under the hooks' state folder.
+func SharedFolders(tasksDir, runsDir string, runner sandbox.SharedFolder, stateDir, hooksRoot string) []sandbox.SharedFolder {
+	return []sandbox.SharedFolder{
+		{MakeTestFolder: sandbox.FolderIn(tasksDir, 0o700)},
+		{MakeTestFolder: sandbox.FolderIn(runsDir, 0o700)},
+		runner,
+		{MakeTestFolder: testRunFolder(stateDir), ReadOnly: true},
+		{MakeTestFolder: sandbox.FolderIn(filepath.Join(hooksRoot, missionConfigFolder), 0o700), ReadOnly: true},
+	}
+}
+
+// testRunFolder makes, for a test of what a container can mount, a folder as a
+// run in a container has, that is no run's and holds no token.
+func testRunFolder(stateDir string) func() (string, func(), error) {
+	return func() (string, func(), error) {
+		folder, err := newRunFolder(boxedRunFolders(stateDir), "mount-test", rand.Reader)
+		if err != nil {
+			return "", nil, err
+		}
+		remove := func() { _ = folder.Remove() }
+		if err := folder.Make(); err != nil {
+			remove()
+			return "", nil, err
+		}
+		return folder.dir, remove, nil
+	}
+}
 
 // BoxedTokenFolders is the folder that holds the token folders of runs in a
 // container, given the daemon's state folder. A container engine has to be able

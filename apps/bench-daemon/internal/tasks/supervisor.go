@@ -164,8 +164,9 @@ type Supervisor struct {
 	swept      bool
 	// blocked says something about the bench kept the last poll from claiming,
 	// read and written by Run's loop alone.
-	blocked  bool
-	prunedAt time.Time
+	blocked       bool
+	blockedReason string
+	prunedAt      time.Time
 	// capacity is the latest Dash offered, read and written by Run's loop alone.
 	capacity *int
 	// releaseFailed is when a closed chat's folder last could not be released.
@@ -184,8 +185,6 @@ type Supervisor struct {
 	cleaned bool
 	kept    map[string]LedgerEntry
 	keeping housekeeping
-
-	base baseImage
 }
 
 // Clone answers a new Supervisor with the same connections and settings and
@@ -463,7 +462,7 @@ func (s *Supervisor) claimBlocker(ctx context.Context) (reason string, blocked b
 		}
 	}
 	if s.Boxing != nil {
-		return s.base.blocker()
+		return s.Boxing.Images.BaseBlocker(ctx)
 	}
 	return "", false
 }
@@ -475,12 +474,12 @@ func (s *Supervisor) checkBlockers(ctx context.Context) {
 	switch {
 	case ctx.Err() != nil:
 		return
-	case blocked && !s.blocked:
+	case blocked && (!s.blocked || reason != s.blockedReason):
 		s.say("%s", reason)
 	case !blocked && s.blocked:
 		s.say("this bench can take tasks again")
 	}
-	s.blocked = blocked
+	s.blocked, s.blockedReason = blocked, reason
 }
 
 func (s *Supervisor) setReason(reason string) {

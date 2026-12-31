@@ -33,10 +33,25 @@ func (s *Sampler) runInfo(ctx context.Context) {
 			told, hasTold = info, true
 		}
 
-		if !sleep(ctx, s.timing.InfoCheck) {
+		if !s.awaitNextDescription(ctx) {
 			return
 		}
 	}
+}
+
+// awaitNextDescription waits for the next check of the bench's description, or
+// for word that the bench changed, and reports false when ctx ends first.
+func (s *Sampler) awaitNextDescription(ctx context.Context) bool {
+	timer := time.NewTimer(s.timing.InfoCheck)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return false
+	case <-s.benchChanged:
+	case <-timer.C:
+	}
+	return true
 }
 
 // runSampling takes a metrics sample every interval and puts it in the

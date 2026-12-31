@@ -84,6 +84,10 @@ type Options struct {
 	// replaces the one held, such as to keep it for the next start.
 	ConfigChanged func(dash.ConfigAnswer)
 
+	// BenchChanged, when set, receives when the bench should be described again
+	// without waiting for the next check.
+	BenchChanged <-chan struct{}
+
 	// Out receives a line when a kind of report starts failing and when it recovers. Nil discards them.
 	Out io.Writer
 
@@ -113,6 +117,7 @@ type Sampler struct {
 	outages      outages
 	wakeSend     chan struct{}
 	recheck      chan struct{}
+	benchChanged <-chan struct{}
 }
 
 // New returns a Sampler holding the config in options, and sizes the backlog to
@@ -136,6 +141,8 @@ func New(options Options) *Sampler {
 		changed:  options.ConfigChanged,
 		wakeSend: make(chan struct{}, 1),
 		recheck:  make(chan struct{}, 1),
+
+		benchChanged: options.BenchChanged,
 	}
 	s.configPoller = &ConfigPoller{
 		Dash: options.Dash, ETag: options.ETag, Poll: s.timing.ConfigPoll,

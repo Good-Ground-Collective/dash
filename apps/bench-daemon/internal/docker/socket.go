@@ -86,6 +86,9 @@ func (c *Client) dial(ctx context.Context, _, _ string) (net.Conn, error) {
 	return nil, errNoEngine
 }
 
+// Socket is the path of the socket the engine was last connected to, or empty.
+func (c *Client) Socket() string { return c.usedSocket() }
+
 func (c *Client) usedSocket() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()

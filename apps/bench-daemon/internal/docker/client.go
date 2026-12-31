@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -160,7 +162,20 @@ func (r request) refusal(response *http.Response) *Error {
 	case http.StatusConflict:
 		failure.causes = []error{ErrConflict}
 	}
+	if refusesMount(failure.Message) {
+		failure.causes = append(failure.causes, ErrMount)
+	}
 	return failure
+}
+
+// refusesMount says whether the engine's message is about something it could
+// not mount, which has no status of its own.
+func refusesMount(message string) bool {
+	message = strings.ToLower(message)
+	return slices.ContainsFunc([]string{
+		"invalid mount config", "bind source path does not exist", "mounts denied",
+		"error mounting", "mount source path",
+	}, func(said string) bool { return strings.Contains(message, said) })
 }
 
 // call makes an ordinary call within CallTimeout and reads the answer into out,

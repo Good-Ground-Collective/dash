@@ -33,6 +33,11 @@ func (d *Daemon) newSampler(bench pairedBench, answer dash.ConfigAnswer, host sa
 		}
 	}
 
+	var benchChanged <-chan struct{}
+	if d.FolderTests != nil {
+		benchChanged = d.FolderTests.Tested()
+	}
+
 	return sampling.New(sampling.Options{
 		Host:    host,
 		Meter:   d.Meter,
@@ -42,6 +47,8 @@ func (d *Daemon) newSampler(bench pairedBench, answer dash.ConfigAnswer, host sa
 		Backlog: held,
 		Config:  answer.Config.Payload,
 		ETag:    answer.ETag,
+
+		BenchChanged: benchChanged,
 
 		ConfigChanged: func(changed dash.ConfigAnswer) { d.cacheConfig(out, bench, changed) },
 		Out:           out,

@@ -89,7 +89,7 @@ func (b *Builder) createFolderContainer(ctx context.Context, run FolderRun) (str
 	if err := b.Records.RecordContainer(run.TaskID, spec.Name); err != nil {
 		return "", fmt.Errorf("record the container: %w", err)
 	}
-	created, err := b.Engine.CreateContainer(context.WithoutCancel(ctx), spec)
+	created, err := b.createContainer(context.WithoutCancel(ctx), spec)
 	if err != nil {
 		return "", fmt.Errorf("create the container: %w", err)
 	}
@@ -97,6 +97,16 @@ func (b *Builder) createFolderContainer(ctx context.Context, run FolderRun) (str
 		return "", errors.New("the container engine discarded a resource limit, so nothing was run")
 	}
 	return created.ID, ctx.Err()
+}
+
+// createContainer creates a task's container. One refused over a mount shows
+// that what the last test of the folders found no longer holds.
+func (b *Builder) createContainer(ctx context.Context, spec docker.ContainerSpec) (docker.Created, error) {
+	created, err := b.Engine.CreateContainer(ctx, spec)
+	if errors.Is(err, docker.ErrMount) {
+		b.ForgetFolders()
+	}
+	return created, err
 }
 
 // follow starts the container and takes its output until it ends.

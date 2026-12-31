@@ -303,6 +303,26 @@ func TestTheBaseImage(t *testing.T) {
 		}
 		wantNothingLeft(t, h.engine)
 	})
+	t.Run("two that ask at once share one pull", func(t *testing.T) {
+		h := newHarness()
+		pulling, finish := make(chan struct{}, 2), make(chan struct{})
+		h.engine.pulling = func(context.Context, string) error {
+			pulling <- struct{}{}
+			<-finish
+			return nil
+		}
+		errs := make(chan error, 2)
+		for range 2 {
+			go func() { errs <- h.builder.EnsureBase(t.Context()) }()
+		}
+
+		<-pulling
+		close(finish)
+
+		if err := errors.Join(<-errs, <-errs); err != nil || h.log.count("pull "+releaseBase) != 1 {
+			t.Errorf("EnsureBase() twice = %v after %v, want one pull", err, h.log.all())
+		}
+	})
 	t.Run("a repository's own bad image is not an unavailable base", func(t *testing.T) {
 		h := newHarness()
 		h.engine.pullErrs["node:latest"] = missing
