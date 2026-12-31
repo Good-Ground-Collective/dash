@@ -157,9 +157,11 @@ the heartbeats.
   `tasks.reason` says why.
 - **`bench.metrics`** is one sample every sampling interval, 30 seconds unless
   the bench's config says otherwise: processor use, memory, disk use for each
-  mounted volume and network traffic since the previous sample. The first
-  sample after the daemon starts reports no traffic. Each sample is its own
-  message, with `sampledAt` the time it was taken.
+  mounted volume and network traffic since the previous sample. On a Mac,
+  volumes that share one disk's space count once, and read-only volumes other
+  than the system's own, such as simulator runtimes and NTFS drives, don't
+  count. The first sample after the daemon starts reports no traffic. Each
+  sample is its own message, with `sampledAt` the time it was taken.
 - **`bench.processes`** is sent every sampling interval for the watch list Dash
   keeps for the bench: for each name, whether it is running, how many instances,
   their combined processor use as a share of one core, and their combined

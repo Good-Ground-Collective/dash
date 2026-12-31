@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -92,29 +93,34 @@ func (m *Meter) traffic(ctx context.Context) (standards.BenchMetricsV1PayloadNet
 	}, nil
 }
 
-// disks reports each volume once. A volume that cannot be read is left out
-// rather than failing the whole sample.
+// disks reports the bench's storage. A bench whose mounts cannot be listed
+// reports none rather than failing the whole sample.
 func (m *Meter) disks(ctx context.Context) []standards.BenchMetricsV1PayloadDisksElem {
-	reported := []standards.BenchMetricsV1PayloadDisksElem{}
-
 	partitions, err := disk.PartitionsWithContext(ctx, false)
 	if err != nil {
-		return reported
+		return []standards.BenchMetricsV1PayloadDisksElem{}
 	}
+	return measureVolumes(ctx, partitions, runtime.GOOS, disk.UsageWithContext)
+}
 
+// measureVolumes reports each piece of storage once, by the first of its
+// volumes that can be read.
+func measureVolumes(ctx context.Context, partitions []disk.PartitionStat, goos string, usageOf func(ctx context.Context, mountpoint string) (*disk.UsageStat, error)) []standards.BenchMetricsV1PayloadDisksElem {
+	reported := []standards.BenchMetricsV1PayloadDisksElem{}
 	seen := map[string]bool{}
 	for _, partition := range partitions {
 		if len(reported) == maxDisks {
 			break
 		}
-		if !isUserVolume(partition, runtime.GOOS) || seen[partition.Device] {
+		storage := storageOf(partition, goos)
+		if !isUserVolume(partition, goos) || seen[storage] {
 			continue
 		}
-		usage, err := disk.UsageWithContext(ctx, partition.Mountpoint)
+		usage, err := usageOf(ctx, partition.Mountpoint)
 		if err != nil || usage.Total == 0 || len(partition.Mountpoint) > 1024 {
 			continue
 		}
-		seen[partition.Device] = true
+		seen[storage] = true
 		reported = append(reported, standards.BenchMetricsV1PayloadDisksElem{
 			Volume:     partition.Mountpoint,
 			UsedBytes:  int(usage.Used),
@@ -122,6 +128,22 @@ func (m *Meter) disks(ctx context.Context) []standards.BenchMetricsV1PayloadDisk
 		})
 	}
 	return reported
+}
+
+// apfsVolume matches the device of an APFS volume or snapshot, such as
+// /dev/disk3s1s1, and captures its container's, /dev/disk3.
+var apfsVolume = regexp.MustCompile(`^(/dev/disk\d+)s\d+`)
+
+// storageOf names the storage a volume takes its space from. The volumes of one
+// APFS container share its space, and each gives the whole container as its
+// size, so they answer the same name. Any other volume is its own storage.
+func storageOf(partition disk.PartitionStat, goos string) string {
+	if goos == "darwin" && strings.EqualFold(partition.Fstype, "apfs") {
+		if match := apfsVolume.FindStringSubmatch(partition.Device); match != nil {
+			return match[1]
+		}
+	}
+	return partition.Device
 }
 
 // notVolumeTypes are file systems that are not storage a person manages:
@@ -135,9 +157,8 @@ var notVolumeTypes = map[string]bool{
 
 // isUserVolume is false for pseudo, image and network file systems, and for the
 // macOS system volumes that share the space of the volume mounted at /, which
-// would only repeat it. On macOS a volume must also be local, which that
-// system's mount flags say with "local"; Linux mounts carry no such flag, so
-// goos says which rule applies.
+// would only repeat it. Mount flags and devices differ by system, so goos says
+// which rules apply.
 func isUserVolume(partition disk.PartitionStat, goos string) bool {
 	if partition.Mountpoint == "" || strings.HasPrefix(partition.Mountpoint, "/System/Volumes/") {
 		return false
@@ -145,7 +166,19 @@ func isUserVolume(partition disk.PartitionStat, goos string) bool {
 	if notVolumeTypes[strings.ToLower(partition.Fstype)] {
 		return false
 	}
-	return goos != "darwin" || slices.Contains(partition.Opts, "local")
+	return goos != "darwin" || isMacStorage(partition)
+}
+
+// isMacStorage is whether a macOS volume is local storage on a disk. Xcode's
+// devicefs is marked local but has no disk behind it. The system volume at / is
+// read-only; any other read-only volume is taken for a mounted image, such as a
+// simulator runtime or an installer, whose file already takes up space on the
+// disk that holds it. That also leaves out a disk the bench can only read, such
+// as an NTFS drive.
+func isMacStorage(partition disk.PartitionStat) bool {
+	return strings.HasPrefix(partition.Device, "/dev/disk") &&
+		slices.Contains(partition.Opts, "local") &&
+		(partition.Mountpoint == "/" || !slices.Contains(partition.Opts, "ro"))
 }
 
 // counterGrowth is how far a counter that only grows has moved. A counter
