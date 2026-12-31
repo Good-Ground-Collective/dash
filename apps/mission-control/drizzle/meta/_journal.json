@@ -1058,6 +1058,13 @@
       "when": 1798507201887,
       "tag": "0155_workspace_briefing_model",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1798688943166,
+      "tag": "0156_agent_report",
+      "breakpoints": true
     }
   ]
 }

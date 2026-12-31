@@ -1,4 +1,6 @@
 import { PublishingNeedsYouArtifactAttention } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
+import type { InMemoryAgentReports } from '#src/agent-reports/__tests__/support/in-memory-agent-reports.ts';
+import { AgentReportsModule } from '#src/agent-reports/module.ts';
 import { StoredArtifactRenderPlanning } from '#src/artifacts/services/artifact-render-planning/artifact-render-planning.ts';
 import { SharpImageThumbnails } from '#src/artifacts/services/image-thumbnails/sharp-image-thumbnails.ts';
 import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/object-thumbnail-store.ts';
@@ -30,6 +32,7 @@ export class InMemoryQuestionsModule {
     liveEvents: InProcessLiveEvents;
     artifactMailbox: ArtifactMailboxWorld;
     missionNotes: InMemoryMissionNotes;
+    agentReports: InMemoryAgentReports;
   }): QuestionsModule {
     const { accounts, questions, needsYouItems, artifactMailbox } = props;
     return new QuestionsModule({
@@ -55,6 +58,7 @@ export class InMemoryQuestionsModule {
         items: needsYouItems,
       }),
       memory: InMemoryQuestionsModule.memory(props),
+      agentReports: InMemoryQuestionsModule.reports(props.agentReports),
       identity: accounts.auth.identity,
       artifacts: artifactMailbox.world.artifacts,
       artifactComments: artifactMailbox.world.comments,
@@ -78,6 +82,13 @@ export class InMemoryQuestionsModule {
       thumbnailOrigin: ArtifactMailboxWorld.ORIGIN,
       artifactStore: artifactMailbox.store,
       webOrigin: harnessWebOrigin,
+    });
+  }
+
+  private static reports(reports: InMemoryAgentReports): AgentReportsModule {
+    return new AgentReportsModule({
+      reports,
+      benchStates: { find: async () => null },
     });
   }
 

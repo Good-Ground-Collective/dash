@@ -15,6 +15,7 @@ import { DrizzlePersonTimeZoneReader } from '#src/briefing/repositories/people-t
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import { DbosBriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
+import { AgentReportsModule } from '#src/agent-reports/module.ts';
 import { MemoryModule } from '#src/memory/module.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
@@ -265,20 +266,19 @@ export class MissionControlHttpModules {
       liveEvents: sources.liveEvents,
       workspaces: sources.workspaces.workspaces,
     });
-    const memory = MemoryModule.on({
+    const shared = {
       database: sources.database,
       auth: sources.auth,
       liveEvents: sources.liveEvents,
       workspaces: sources.workspaces.workspaces,
-    });
+    };
+    const memory = MemoryModule.on(shared);
     const questions = QuestionsModule.on({
-      database: sources.database,
-      auth: sources.auth,
-      liveEvents: sources.liveEvents,
+      ...shared,
       artifacts: artifacts,
       webOrigin: sources.config.webOrigin,
       memory: memory,
-      workspaces: sources.workspaces.workspaces,
+      agentReports: AgentReportsModule.on(shared),
       starters: new DrizzleSessionStarters({ database: sources.database }),
     });
     return { artifacts, memory, questions };

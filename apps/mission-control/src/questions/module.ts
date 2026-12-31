@@ -5,6 +5,7 @@ import {
   PublishingNeedsYouArtifactAttention,
   type NeedsYouArtifactAttention,
 } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
+import type { AgentReportsModule } from '#src/agent-reports/module.ts';
 import type { ArtifactsModule } from '#src/artifacts/module.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
@@ -95,6 +96,7 @@ const questionsModulePropsSchema = z.object({
   starters: z.custom<SessionStarters>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   memory: z.custom<Pick<MemoryModule, 'notes' | 'decisions'>>(),
+  agentReports: z.custom<Pick<AgentReportsModule, 'intake'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   artifacts: z.custom<Artifacts>(),
   artifactComments:
@@ -121,6 +123,22 @@ const questionsModulePropsSchema = z.object({
   ),
 });
 
+/** What the composition root hands the questions module. */
+export interface QuestionsModuleSources {
+  database: Database;
+  auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
+  liveEvents: LiveEvents;
+  artifacts: Pick<
+    ArtifactsModule,
+    'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
+  >;
+  webOrigin: string;
+  memory: Pick<MemoryModule, 'notes' | 'decisions'>;
+  agentReports: Pick<AgentReportsModule, 'intake'>;
+  workspaces: Pick<WorkspaceRepository, 'membership'>;
+  starters: SessionStarters;
+}
+
 /**
  * Questions agents ask people: `POST /api/agents/:reporterName/mailbox` takes the `agent.question`
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
@@ -134,7 +152,7 @@ const questionsModulePropsSchema = z.object({
  * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`. The same key also fetches
  * everything waiting for its agents, answers, `artifact.status` verdicts and `artifact.comment` comments, from
  * `GET /api/agents/:reporterName/inbox` and acknowledges it at `POST /api/agents/:reporterName/inbox/ack`.
- * Mission notes sent through the same route go to the memory module's note intake. A version of an artifact accepted for the owner, with no question attached to the artifact, opens a quiet Needs you card, and a question that names the artifact closes it.
+ * Mission notes sent through the same route go to the memory module's note intake, and `agent.report` messages to the agent reports module's. A version of an artifact accepted for the owner, with no question attached to the artifact, opens a quiet Needs you card, and a question that names the artifact closes it.
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -173,6 +191,7 @@ export class QuestionsModule implements HttpModule {
         announcements,
         artifactGate,
         notes: props.memory.notes,
+        reports: props.agentReports.intake,
         principals: props.principals,
         decisions: props.memory.decisions,
         artifactIntake: QuestionsModule.artifactIntake({
@@ -194,19 +213,7 @@ export class QuestionsModule implements HttpModule {
   }
 
   /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. The artifacts questions name are read and checked through `artifacts`. An accepted artifact's verdict links to its page under `webOrigin`. */
-  static on(props: {
-    database: Database;
-    auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
-    liveEvents: LiveEvents;
-    artifacts: Pick<
-      ArtifactsModule,
-      'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
-    >;
-    webOrigin: string;
-    memory: Pick<MemoryModule, 'notes' | 'decisions'>;
-    workspaces: Pick<WorkspaceRepository, 'membership'>;
-    starters: SessionStarters;
-  }): QuestionsModule {
+  static on(props: QuestionsModuleSources): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
     const items = new DrizzleNeedsYouItemRepository({ database });
@@ -241,6 +248,7 @@ export class QuestionsModule implements HttpModule {
         questionItems,
       }),
       memory: props.memory,
+      agentReports: props.agentReports,
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       principals,
@@ -256,7 +264,7 @@ export class QuestionsModule implements HttpModule {
   }
 
   private static attentionOn(args: {
-    props: Parameters<typeof QuestionsModule.on>[0];
+    props: QuestionsModuleSources;
     principals: ServicePrincipalRepository;
   }): NeedsYouArtifactAttention {
     const { props, principals } = args;

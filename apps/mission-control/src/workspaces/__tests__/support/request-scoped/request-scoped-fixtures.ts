@@ -34,6 +34,7 @@ import { missionStopFixture } from '#src/workspaces/__tests__/support/request-sc
 import { missionNoteFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-fixture.ts';
 import { missionNoteMarkFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-mark-fixture.ts';
 import { missionNoteResumeFixture } from '#src/workspaces/__tests__/support/request-scoped/memory/mission-note-resume-fixture.ts';
+import { agentReportFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-reports/agent-report-fixture.ts';
 import { agentProfileFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-profile-fixture.ts';
 import { agentProfileBenchFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-profile-bench-fixture.ts';
 import { agentGithubAppFixture } from '#src/workspaces/__tests__/support/request-scoped/agent-profiles/agent-github-app-fixture.ts';
@@ -96,6 +97,7 @@ export const requestScopedFixtures = {
   mission_note: missionNoteFixture,
   mission_note_mark: missionNoteMarkFixture,
   mission_note_resume: missionNoteResumeFixture,
+  agent_report: agentReportFixture,
   agent_profile: agentProfileFixture,
   agent_profile_bench: agentProfileBenchFixture,
   agent_github_app: agentGithubAppFixture,

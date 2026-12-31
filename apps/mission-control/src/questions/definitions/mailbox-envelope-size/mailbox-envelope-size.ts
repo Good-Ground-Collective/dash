@@ -2,6 +2,7 @@ import {
   agentAnswer,
   agentArtifact,
   agentQuestion,
+  agentReport,
   missionDecision,
   missionHandoff,
   missionObservation,
@@ -21,7 +22,7 @@ export const maxMailboxUnknownBytes = 64 * 1024;
 
 /**
  * The most bytes one envelope of any kind may take as JSON: the largest of the biggest
- * `agent.question`, `agent.artifact`, `agent.answer` and mission note the standards accept, rounded up to the next
+ * `agent.question`, `agent.artifact`, `agent.answer`, mission note and `agent.report` the standards accept, rounded up to the next
  * 64 KiB. The route's body limit is computed from this, so raising it raises the accepted body size.
  */
 export const maxMailboxEnvelopeBytes =
@@ -34,6 +35,7 @@ export const maxMailboxEnvelopeBytes =
       JsonSizeBound.maxBytes(missionProblem.schema),
       JsonSizeBound.maxBytes(missionObservation.schema),
       JsonSizeBound.maxBytes(missionHandoff.schema),
+      JsonSizeBound.maxBytes(agentReport.schema),
     ) / envelopeCapStepBytes,
   ) * envelopeCapStepBytes;
 
