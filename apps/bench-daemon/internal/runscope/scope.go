@@ -41,9 +41,12 @@ func (s Scope) HasStem(stem string) bool {
 }
 
 // AdmitsEnvelope says whether the mailbox envelope names one of the run's
-// sessions, and no task but the run's. An answer from a boxed run may only withdraw a question: nobody
-// sits at its terminal, and an answer given there is kept as the owner's own
-// decision for whatever mission the question names.
+// sessions, and no task but the run's. A boxed run's message that names another
+// task, or a null one, is held without a refusal record: a tool copies the task
+// id the run was given, so only a forged id is affected. An answer from a boxed
+// run may only withdraw a question: nobody sits at its terminal, and an answer
+// given there is kept as the owner's own decision for whatever mission the
+// question names.
 func (s Scope) AdmitsEnvelope(envelope []byte) bool {
 	if !s.Boxed {
 		return true

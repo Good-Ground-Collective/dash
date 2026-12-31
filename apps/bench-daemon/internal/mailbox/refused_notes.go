@@ -28,8 +28,8 @@ type refusalRecord struct {
 	Issues []string `json:"issues"`
 }
 
-// recordRefusal leaves the reason a mission note or a report was refused where
-// the one who sent it can read it, in the session's notes/ folder (see
+// refuseNoteOrReport leaves the reason a mission note or a report was refused
+// where the one who sent it can read it, in the session's notes/ folder (see
 // standards.RefusedNoteFile). Nothing else tells the sender it was refused,
 // since the file is deleted once Dash has answered. Each issue is its
 // path and message, or the message alone when it has no path. When Dash named
@@ -37,7 +37,7 @@ type refusalRecord struct {
 //
 // It writes nothing for an envelope of another kind, or whose id cannot name a
 // record.
-func (f *Forwarder) recordRefusal(file envelopeFile, reason string, issues []dash.HeartbeatIssue) error {
+func (f *Forwarder) refuseNoteOrReport(file envelopeFile, reason string, issues []dash.HeartbeatIssue) error {
 	var envelope struct {
 		Kind string `json:"kind"`
 		ID   string `json:"id"`

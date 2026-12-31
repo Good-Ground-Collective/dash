@@ -1256,7 +1256,9 @@ such a run is, or where it works, from the run itself:
   Dash named it in the assignment. An answer the run writes itself is sent only
   when it withdraws a question, since nobody sits at its terminal.
 - **Task.** A message or heartbeat whose payload names another task than the
-  run's own, or a null one, is not sent. One that names no task is.
+  run's own, or a null one, is not sent. One that names no task is. A message
+  held back for its task leaves no refusal record: a tool copies the task id the
+  run was given, so only a forged id is affected.
 - **Services.** Requests for services are answered only in the folders of the
   sessions bound to the run. Before a session is bound they wait. Those in any
   other folder are never answered, which is logged once.
