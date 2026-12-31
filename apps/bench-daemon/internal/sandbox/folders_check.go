@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -47,6 +48,9 @@ type folderTest struct {
 	result    error
 	subject   testSubject
 	retryAt   time.Time
+	// found is the verdict of the last result kept, so that only a failure of
+	// another kind is logged.
+	found string
 }
 
 func (b *Builder) folderTest() *folderTest {
@@ -66,7 +70,7 @@ func (b *Builder) CheckFolders(ctx context.Context) error {
 	if len(b.Folders) == 0 {
 		return nil
 	}
-	subject, err := b.testSubject(ctx)
+	subject, err := b.subjectOnEngine(ctx)
 	missing := isMissingImage(err)
 	if err != nil && !missing {
 		return err
@@ -116,15 +120,17 @@ type FolderTests struct{ builder *Builder }
 func (b *Builder) FolderTests() FolderTests { return FolderTests{builder: b} }
 
 // Run tests the folders each time a test is asked for, until ctx ends. A test
-// cut off by ctx removes its container and folders before Run returns.
-func (f FolderTests) Run(ctx context.Context) {
+// cut off by ctx removes its container and folders before Run returns. A
+// failure of another kind than the result before it is logged to out with the
+// engine's error, unless out is nil.
+func (f FolderTests) Run(ctx context.Context, out io.Writer) {
 	t := f.builder.folderTest()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.wanted:
-			f.builder.testWhenDue(ctx)
+			f.builder.testWhenDue(ctx, out)
 		}
 	}
 }
@@ -135,8 +141,8 @@ func (f FolderTests) Tested() <-chan struct{} { return f.builder.folderTest().te
 // testWhenDue tests the folders unless the result held for them is fresh. The
 // result is dropped when the folders were forgotten, or the engine or base image
 // changed, while the test ran.
-func (b *Builder) testWhenDue(ctx context.Context) {
-	started, err := b.currentSubject(ctx)
+func (b *Builder) testWhenDue(ctx context.Context, out io.Writer) {
+	started, err := b.subjectWithForgottenCount(ctx)
 	if err != nil || b.holdsFreshResult(started) {
 		return
 	}
@@ -151,27 +157,36 @@ func (b *Builder) testWhenDue(ctx context.Context) {
 		result = fmt.Errorf("the test of the bench's folders did not end in time: %w", context.DeadlineExceeded)
 	}
 
-	ended, err := b.currentSubject(ctx)
+	ended, err := b.subjectWithForgottenCount(ctx)
 	if err != nil || ended != started {
 		return
 	}
-	b.keepResult(started, result)
+	if b.keepResult(started, result) && out != nil {
+		_, _ = fmt.Fprintf(out, "the test of the bench's folders failed: %v\n", result)
+	}
 }
 
-func (b *Builder) keepResult(subject testSubject, result error) {
+// keepResult says whether the result it kept is a failure of another kind than
+// the one kept before it.
+func (b *Builder) keepResult(subject testSubject, result error) (newFailure bool) {
 	t := b.folderTest()
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	switch {
 	case t.forgotten != subject.forgotten:
-		return
+		return false
 	case errors.Is(result, errUntested):
 		t.retryAt = b.now().Add(retryAfter)
-		return
+		return false
 	}
 	t.at, t.result, t.subject = b.now(), result, subject
 	b.record(subject, result)
 	signal(t.tested)
+
+	verdict := verdictOf(result)
+	newFailure = result != nil && verdict != t.found
+	t.found = verdict
+	return newFailure
 }
 
 func (b *Builder) holdsFreshResult(subject testSubject) bool {
@@ -181,9 +196,10 @@ func (b *Builder) holdsFreshResult(subject testSubject) bool {
 	return !t.at.IsZero() && t.subject == subject && b.now().Sub(t.at) < lifetime(t.result)
 }
 
-// currentSubject is testSubject with how often the folders have been forgotten.
-func (b *Builder) currentSubject(ctx context.Context) (testSubject, error) {
-	subject, err := b.testSubject(ctx)
+// subjectWithForgottenCount is subjectOnEngine with how often the folders have
+// been forgotten.
+func (b *Builder) subjectWithForgottenCount(ctx context.Context) (testSubject, error) {
+	subject, err := b.subjectOnEngine(ctx)
 	if err != nil {
 		return testSubject{}, err
 	}
@@ -194,9 +210,10 @@ func (b *Builder) currentSubject(ctx context.Context) (testSubject, error) {
 	return subject, nil
 }
 
-// testSubject is what a test would now be of. Without the base image it has no
-// image, and comes with the toolchain.MissingImageError that says why.
-func (b *Builder) testSubject(ctx context.Context) (testSubject, error) {
+// subjectOnEngine is the engine and base image a test would now be of. Without
+// the base image it has no image, and comes with the
+// toolchain.MissingImageError that says why.
+func (b *Builder) subjectOnEngine(ctx context.Context) (testSubject, error) {
 	ref, err := b.baseReference()
 	if err != nil {
 		return testSubject{}, errBaseNotBuilt

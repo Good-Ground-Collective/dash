@@ -101,12 +101,10 @@ func run(ctx context.Context) error {
 	tasksDir, runsDir := filepath.Join(stateDir, "tasks"), filepath.Join(stateDir, "runs")
 	shared := tasks.SharedFolders(tasksDir, runsDir, runnerbundle.SharedFolder(stateDir), stateDir, hooksState.Root)
 	stacks.VerdictPath = filepath.Join(stateDir, "folders-check")
-	folders, folderTests := benchFolders(os.Args[1:], stacks, shared)
-	containers := toolchain.SandboxCheck{
-		Engine:    engine,
-		Folders:   folders,
-		RunsTasks: tasks.SandboxRequired,
-		AsRoot:    runsAsRoot(os.Geteuid(), os.Args[1:], account),
+	containers := toolchain.SandboxCheck{Engine: engine, RunsTasks: tasks.SandboxRequired, AsRoot: runsAsRoot(os.Geteuid(), os.Args[1:], account)}
+	var folderTests command.FolderTests
+	if tests, testing := setBenchFolders(os.Args[1:], &containers, stacks, shared); testing {
+		folderTests = tests
 	}
 	tasksReader := toolchain.Checker{
 		Sandbox: containers,
@@ -283,16 +281,18 @@ func runsAsRoot(euid int, args []string, account *user.User) bool {
 	return euid == 0 && !asked
 }
 
-// benchFolders is what says whether a container can use the bench's folders.
-// The daemon that `run` starts tests them, with what it answers second. Any
-// other command reads what that daemon found, since it may be killed halfway or
-// run as another user than the bench's.
-func benchFolders(args []string, stacks *sandbox.Builder, shared []sandbox.SharedFolder) (toolchain.BenchFolders, command.FolderTests) {
+// setBenchFolders gives check what says whether a container can use the bench's
+// folders. The daemon that `run` starts tests them, with the tests it answers,
+// and testing is true. Any other command reads what that daemon found, since it
+// may be killed halfway or run as another user than the bench's.
+func setBenchFolders(args []string, check *toolchain.SandboxCheck, stacks *sandbox.Builder, shared []sandbox.SharedFolder) (tests sandbox.FolderTests, testing bool) {
 	if len(args) == 0 || args[0] != "run" {
-		return sandbox.RecordedFolders{Builder: stacks}, nil
+		check.Folders = sandbox.RecordedFolders{Builder: stacks}
+		return sandbox.FolderTests{}, false
 	}
 	stacks.Folders = shared
-	return stacks, stacks.FolderTests()
+	check.Folders = stacks
+	return stacks.FolderTests(), true
 }
 
 // currentAccount is the account the service is for. Only macOS installs a

@@ -387,15 +387,15 @@ func isFolderTest(name string) bool { return strings.HasPrefix(name, "dash-mount
 
 // readBack does what the container that tests the shared folders does.
 func readBack(spec docker.ContainerSpec) string {
-	said := ""
+	var said strings.Builder
 	for i, mount := range spec.Mounts {
 		value, _ := os.ReadFile(filepath.Join(mount.Source, "sent"))
-		said += string(value)
+		said.Write(value)
 		if answer := spec.Command[2+2*i+1]; answer != "" {
 			_ = os.WriteFile(filepath.Join(mount.Source, path.Base(answer)), value, 0o600)
 		}
 	}
-	return said
+	return said.String()
 }
 
 func (s *boxStream) Close() error {

@@ -80,7 +80,7 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 	d.seedRunActivity(tracker, out)
 	var workers []worker
 	if d.FolderTests != nil {
-		workers = append(workers, d.FolderTests)
+		workers = append(workers, loggedFolderTests{tests: d.FolderTests, out: out})
 	}
 	if updater := d.harnessUpdater(bench, tracker, out); updater != nil {
 		workers = append(workers, updater)
@@ -123,11 +123,20 @@ func (d *Daemon) seedActivity(tracker *activity.Tracker, out io.Writer) {
 }
 
 // FolderTests tests the bench's folders until Run's context ends, and says on
-// Tested when the bench's readiness may have changed.
+// Tested when the bench's readiness may have changed. Run logs to out why a test
+// failed.
 type FolderTests interface {
-	Run(ctx context.Context)
+	Run(ctx context.Context, out io.Writer)
 	Tested() <-chan struct{}
 }
+
+// loggedFolderTests is FolderTests as a worker that logs where `run` does.
+type loggedFolderTests struct {
+	tests FolderTests
+	out   io.Writer
+}
+
+func (l loggedFolderTests) Run(ctx context.Context) { l.tests.Run(ctx, l.out) }
 
 // worker is something `run` keeps going beside the rest until serve returns.
 type worker interface {

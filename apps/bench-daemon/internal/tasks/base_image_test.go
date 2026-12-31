@@ -35,7 +35,7 @@ func newTestedBench(t *testing.T) *testedBench {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup
-	running.Go(func() { b.builder.FolderTests().Run(ctx) })
+	running.Go(func() { b.builder.FolderTests().Run(ctx, nil) })
 	t.Cleanup(func() {
 		cancel()
 		running.Wait()

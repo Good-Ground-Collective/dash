@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"io"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -112,7 +113,7 @@ type finishingTests struct {
 	ready, stopped atomic.Bool
 }
 
-func (f *finishingTests) Run(ctx context.Context) {
+func (f *finishingTests) Run(ctx context.Context, _ io.Writer) {
 	select {
 	case <-f.finish:
 		f.ready.Store(true)

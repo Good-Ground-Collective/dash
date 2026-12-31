@@ -15,12 +15,15 @@ func TestClientTellsARefusedMountFromOtherRefusals(t *testing.T) {
 		message string
 		mount   bool
 	}{
-		"a missing source":     {400, `invalid mount config for type "bind": bind source path does not exist: /shared/folder`, true},
-		"an unreadable source": {400, `invalid mount config for type "bind": stat /shared/folder: permission denied`, true},
-		"an unshared path":     {500, "Mounts denied: the path /shared is not shared from the host", true},
-		"a mount at start":     {500, `OCI runtime create failed: error mounting "/shared" to rootfs: permission denied`, true},
-		"a full disk":          {500, "no space left on device", false},
-		"a taken name":         {409, "the container name is already in use", false},
+		"a missing source":             {400, `invalid mount config for type "bind": bind source path does not exist: /shared/folder`, true},
+		"an unreadable source":         {400, `invalid mount config for type "bind": stat /shared/folder: permission denied`, true},
+		"an unshared path":             {500, "Mounts denied: the path /shared is not shared from the host", true},
+		"a mount at start":             {500, `OCI runtime create failed: error mounting "/shared" to rootfs: permission denied`, true},
+		"only an invalid mount config": {400, `invalid mount config for type "bind": field Source must not be empty`, true},
+		"only a missing bind source":   {400, "bind source path does not exist: /shared/folder", true},
+		"only a mount source":          {500, "error while creating mount source path '/shared/folder': permission denied", true},
+		"a full disk":                  {500, "no space left on device", false},
+		"a taken name":                 {409, "the container name is already in use", false},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -1,13 +1,16 @@
 package sandbox
 
-import "context"
+import (
+	"context"
+	"io"
+)
 
 // TestIfAsked runs the test a check has asked for, if one has, as the running
 // FolderTests would.
-func (b *Builder) TestIfAsked(ctx context.Context) {
+func (b *Builder) TestIfAsked(ctx context.Context, out io.Writer) {
 	select {
 	case <-b.folderTest().wanted:
-		b.testWhenDue(ctx)
+		b.testWhenDue(ctx, out)
 	default:
 	}
 }

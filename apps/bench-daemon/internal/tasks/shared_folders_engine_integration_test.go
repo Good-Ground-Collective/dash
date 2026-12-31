@@ -37,7 +37,7 @@ func TestTheSharedFoldersCheckAgainstARealEngine(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	tests := builder.FolderTests()
 	var running sync.WaitGroup
-	running.Go(func() { tests.Run(ctx) })
+	running.Go(func() { tests.Run(ctx, nil) })
 	t.Cleanup(func() {
 		stop()
 		running.Wait()

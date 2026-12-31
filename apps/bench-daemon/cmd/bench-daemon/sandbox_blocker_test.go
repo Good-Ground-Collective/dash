@@ -7,6 +7,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sandbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
 
 type noRuntime struct{}
@@ -58,11 +59,14 @@ func TestOnlyTheRunningDaemonTestsTheFolders(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			stacks := &sandbox.Builder{}
 
-			folders, running := benchFolders([]string{command}, stacks, shared)
+			check := toolchain.SandboxCheck{}
 
-			_, recorded := folders.(sandbox.RecordedFolders)
-			if recorded == tests || (len(stacks.Folders) > 0) != tests || (running != nil) != tests {
-				t.Errorf("benchFolders(%s) = %T with %d folders to test, want testing %t", command, folders, len(stacks.Folders), tests)
+			_, testing := setBenchFolders([]string{command}, &check, stacks, shared)
+
+			_, recorded := check.Folders.(sandbox.RecordedFolders)
+			if recorded == tests || (len(stacks.Folders) > 0) != tests || testing != tests {
+				t.Errorf("setBenchFolders(%s) checks %T with %d folders to test and testing %t, want testing %t",
+					command, check.Folders, len(stacks.Folders), testing, tests)
 			}
 		})
 	}

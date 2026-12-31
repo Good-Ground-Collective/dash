@@ -1382,7 +1382,8 @@ the image, and after a container is refused over a mount.
 
 Only the running daemon tests. It records what it found in its state folder, and
 `bench-daemon status` reports that, so it gives the reason Dash shows and leaves
-nothing behind when it is stopped halfway.
+nothing behind when it is stopped halfway. The daemon's own log has the error
+behind a failed test, written when the kind of failure changes.
 
 ### Upgrading from a daemon that ran tasks on the host
 

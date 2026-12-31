@@ -56,17 +56,20 @@ func (b *Builder) record(subject testSubject, result error) {
 	if b.VerdictPath == "" {
 		return
 	}
-	verdict := failedVerdict
+	_ = atomicfile.Write(b.VerdictPath, []byte(verdictOf(result)+"\n"+subject.recorded()), 0o600)
+}
+
+// verdictOf is the word for the kind of result a test had.
+func verdictOf(result error) string {
 	if result == nil {
-		verdict = seenVerdict
+		return seenVerdict
 	}
 	for _, known := range verdicts() {
 		if errors.Is(result, known.err) {
-			verdict = known.word
-			break
+			return known.word
 		}
 	}
-	_ = atomicfile.Write(b.VerdictPath, []byte(verdict+"\n"+subject.recorded()), 0o600)
+	return failedVerdict
 }
 
 // recorded is what of the subject another process can compare with its own.
@@ -89,7 +92,7 @@ type RecordedFolders struct {
 // engine and base image. Without the base image and a record of that it answers
 // nil, as no daemon is known to be fetching it.
 func (r RecordedFolders) CheckFolders(ctx context.Context) error {
-	subject, err := r.Builder.testSubject(ctx)
+	subject, err := r.Builder.subjectOnEngine(ctx)
 	unrecorded := toolchain.ErrFoldersUntested
 	if isMissingImage(err) {
 		unrecorded = nil

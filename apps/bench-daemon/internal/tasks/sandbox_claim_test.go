@@ -3,6 +3,7 @@ package tasks_test
 import (
 	"context"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -101,6 +102,55 @@ func TestSupervisorTakesNoTaskUntilTheTestOfTheBenchsFoldersPasses(t *testing.T)
 
 			b.waitForResult()
 		})
+	}
+}
+
+// changingFolders are folders that never pass, for a reason that can change.
+type changingFolders struct {
+	mu  sync.Mutex
+	err error
+}
+
+func (f *changingFolders) fail(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.err = err
+}
+
+func (f *changingFolders) CheckFolders(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.err
+}
+
+func (*changingFolders) ForgetFolders() {}
+
+func TestSupervisorSaysEachNewReasonItIsBlockedOnce(t *testing.T) {
+	engine := &startingEngine{}
+	engine.up.Store(true)
+	folders := &changingFolders{err: toolchain.ErrFoldersUntested}
+	b := newBench(t, "done")
+	b.supervisor.Sandbox = toolchain.SandboxCheck{Engine: onlyDockers{engine}, Folders: folders, RunsTasks: true}
+	b.start()
+	polls := func() {
+		from := b.link.fetched()
+		waitFor(t, "several polls", func() bool { return b.link.fetched() >= from+5 })
+	}
+	polls()
+	first := b.supervisor.Reason(t.Context())
+
+	folders.fail(docker.ErrMount)
+	polls()
+	second := b.supervisor.Reason(t.Context())
+	polls()
+
+	if first == second {
+		t.Fatalf("Reason() stayed %q, want another reason", first)
+	}
+	for _, reason := range []string{first, second} {
+		if said := strings.Count(b.output.String(), reason); said != 1 {
+			t.Errorf("logged %q %d times, want once", reason, said)
+		}
 	}
 }
 
