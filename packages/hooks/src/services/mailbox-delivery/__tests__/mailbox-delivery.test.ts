@@ -303,33 +303,36 @@ describe('MailboxDelivery open questions', () => {
 describe('MailboxDelivery refusing a note', () => {
   const noteId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c05';
 
-  it('a refused note leaves its record before the file is deleted', async () => {
-    ingest.invalidMailboxIds.set(noteId, 'observation-limit');
-    const file = await state.writeEnvelope(
-      'session-aaa',
-      noteId,
-      JSON.stringify({ kind: 'mission.observation', id: noteId }),
-    );
-
-    await DeliveryFixture.delivery().deliverAll();
-
-    const record = await readFile(
-      new SessionMailbox({
-        root: state.config.mailboxRoot,
-        sessionId: 'session-aaa',
-      }).refusedNoteFile(noteId),
-      'utf8',
-    );
-    expect(await TestRelay.exists(file)).toBe(false);
-    expect(validateRefusedNote(JSON.parse(record))).toEqual({
-      ok: true,
-      value: {
+  it.each(['mission.observation', 'agent.report'])(
+    'a refused %s leaves its record before the file is deleted',
+    async (kind) => {
+      ingest.invalidMailboxIds.set(noteId, 'observation-limit');
+      const file = await state.writeEnvelope(
+        'session-aaa',
         noteId,
-        reason: 'observation-limit',
-        issues: ['payload: rejected by the test'],
-      },
-    });
-  });
+        JSON.stringify({ kind, id: noteId }),
+      );
+
+      await DeliveryFixture.delivery().deliverAll();
+
+      const record = await readFile(
+        new SessionMailbox({
+          root: state.config.mailboxRoot,
+          sessionId: 'session-aaa',
+        }).refusedNoteFile(noteId),
+        'utf8',
+      );
+      expect(await TestRelay.exists(file)).toBe(false);
+      expect(validateRefusedNote(JSON.parse(record))).toEqual({
+        ok: true,
+        value: {
+          noteId,
+          reason: 'observation-limit',
+          issues: ['payload: rejected by the test'],
+        },
+      });
+    },
+  );
 
   it.each([
     ['question', MailboxQuestionRefusals],

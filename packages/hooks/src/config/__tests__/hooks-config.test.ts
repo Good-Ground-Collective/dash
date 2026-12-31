@@ -208,3 +208,19 @@ describe('HooksConfig.fromEnvironment task id', () => {
     },
   );
 });
+
+describe('HooksConfig.fromEnvironment task sandbox', () => {
+  it('reads DASH_TASK_SANDBOX', () => {
+    expect(
+      HooksConfig.fromEnvironment({ DASH_TASK_SANDBOX: 'container' }).sandbox,
+    ).toBe('container');
+  });
+
+  it.each([
+    {},
+    { DASH_TASK_SANDBOX: '' },
+    { DASH_TASK_SANDBOX: 'x'.repeat(65) },
+  ])('has no sandbox for %j', (environment) => {
+    expect(HooksConfig.fromEnvironment(environment).sandbox).toBeUndefined();
+  });
+});

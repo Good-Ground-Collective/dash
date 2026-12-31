@@ -5,6 +5,7 @@ import {
   publishArtifact,
   recall,
   remember,
+  reportIssue,
 } from '@good-ground-collective/agentic-communication-standards';
 
 const pluginToolPrefix = 'mcp__plugin_dash-heartbeats_dash__';
@@ -31,5 +32,6 @@ export class DashToolNames {
     `${pluginToolPrefix}${remember.name}`,
     `${pluginToolPrefix}${recall.name}`,
     `${pluginToolPrefix}${addService.name}`,
+    `${pluginToolPrefix}${reportIssue.name}`,
   ];
 }

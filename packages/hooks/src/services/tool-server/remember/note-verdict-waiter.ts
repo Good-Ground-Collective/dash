@@ -12,7 +12,7 @@ import { MailboxChanges } from '#src/services/mailbox-changes/mailbox-changes.js
 import type { NoteVerdict } from '#src/services/tool-server/remember/note-verdict.js';
 
 /**
- * Waits for the outbox file of a note to be taken. A note is taken once its outbox file is gone
+ * Waits for the outbox file of a note or a report to be taken; `noteId` is the id of either. It is taken once its outbox file is gone
  * without a refusal record, and refused once the record is there. The relay and the bench daemon
  * write the record before they delete the file, so the file is looked for first and the record
  * after: gone and no record then means saved. A refusal record is deleted once it has been read,
@@ -80,7 +80,7 @@ export class NoteVerdictWaiter {
       ? { reason: valid.value.reason, issues: valid.value.issues }
       : {
           reason: 'refused',
-          issues: ['Dash refused the note but left no readable reason.'],
+          issues: ['Dash refused it but left no readable reason.'],
         };
   }
 }

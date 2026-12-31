@@ -40,6 +40,7 @@ describe('dash-hooks mcp offering the tools', () => {
       'remember',
       'recall',
       'add_service',
+      'report_issue',
     ]);
     expect(await server.stop()).toBe(0);
   });
