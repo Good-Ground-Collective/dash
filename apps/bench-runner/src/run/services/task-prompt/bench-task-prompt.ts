@@ -52,7 +52,10 @@ export class BenchTaskPrompt implements TaskPrompt {
   }
 
   boxInstructions(): string {
-    return 'You are working in a container. You may install packages freely, and you can ask for extra services, such as a database, with the `add_service` tool.';
+    return [
+      'You are working in a container. You may install packages freely, and you can ask for extra services, such as a database, with the `add_service` tool.',
+      'Report friction that cost you real time or would trip the next agent with the `report_issue` tool, then carry on; when you are blocked, still ask with `ask_human`.',
+    ].join('\n');
   }
 
   continueMission(mission: StartMission): string {
