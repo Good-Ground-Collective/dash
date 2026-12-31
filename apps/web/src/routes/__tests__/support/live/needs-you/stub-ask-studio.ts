@@ -14,6 +14,7 @@ export class StubAskStudio {
     'ask-studio-two',
     'ask-studio-single',
     'ask-studio-document',
+    'ask-studio-blank-variant',
   ] as const;
 
   static readonly SECOND_ARTIFACT_ID = secondArtifactId;
@@ -60,6 +61,10 @@ export class StubAskStudio {
       'ask-studio-document': {
         ...asked,
         asks: [StubAskStudio.document()],
+      },
+      'ask-studio-blank-variant': {
+        ...asked,
+        asks: [StubAskStudio.blankVariant()],
       },
     };
   }
@@ -108,6 +113,20 @@ export class StubAskStudio {
       artifacts: (question.artifacts ?? []).map((artifact) => ({
         ...artifact,
         variants: artifact.variants.filter((variant) => variant.key === 'A'),
+      })),
+    };
+  }
+
+  /** The question whose second variant has an empty key, which no frame address can be built from. */
+  static blankVariant(): StubAskBody {
+    const question = StubAskStudio.question({ version: 3, openComments: 0 });
+    return {
+      ...question,
+      artifacts: (question.artifacts ?? []).map((artifact) => ({
+        ...artifact,
+        variants: artifact.variants.map((variant) =>
+          variant.key === 'B' ? { ...variant, key: '' } : variant,
+        ),
       })),
     };
   }

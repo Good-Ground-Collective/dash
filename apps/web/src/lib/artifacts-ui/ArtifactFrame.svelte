@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { ARTIFACT_ORIGIN } from '$app/env/public';
   import { ArtifactFrameUrl } from '#lib/artifacts/artifact-frame-url.ts';
+  import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import type { ArtifactTextAnchor } from '#lib/artifacts/passages/artifact-text-anchor.ts';
   import type { PinReport } from '#lib/artifacts/frame-reports/frame-reports.svelte.ts';
   import {
@@ -13,7 +14,7 @@
   } from '#lib/artifacts/artifact-messages.ts';
   import { getThemeContext } from '#lib/theme/theme-context.ts';
 
-  /** One variant of an artifact version, live in a sandboxed frame on the artifact origin. The agent's HTML runs without Dash's cookies and without network access, and can only propose: `onselect` and `oncomment` carry what it proposes, `onescape` says Escape was pressed inside it, which Dash's own controls show and a person sends. For comments, `picker` turns the frame's picker on, which reports the element a person picks as `onpicked`; `pins` are the comments the frame draws as numbered pins, which it answers with `onpinsresolved` and reports a click on as `onpin`; and `focusPin` scrolls the frame to a pin. A document's frame also reports the text a person selects as `ontextselected` and says when it is no longer selected as `ontextcleared`; `textPins` are the passages it marks, which it answers with `ontextpinsresolved`; and a new `clearSelection` tick drops the selection in it. Messages count only when they come from this frame's window with its nonce, so another window can't speak for it. The frame follows Dash's theme and mode as they change. */
+  /** One variant of an artifact version, live in a sandboxed frame on the artifact origin. The agent's HTML runs without Dash's cookies and without network access, and can only propose: `onselect` and `oncomment` carry what it proposes, `onescape` says Escape was pressed inside it, which Dash's own controls show and a person sends. For comments, `picker` turns the frame's picker on, which reports the element a person picks as `onpicked`; `pins` are the comments the frame draws as numbered pins, which it answers with `onpinsresolved` and reports a click on as `onpin`; and `focusPin` scrolls the frame to a pin. A document's frame also reports the text a person selects as `ontextselected` and says when it is no longer selected as `ontextcleared`; `textPins` are the passages it marks, which it answers with `ontextpinsresolved`; and a new `clearSelection` tick drops the selection in it. Messages count only when they come from this frame's window with its nonce, so another window can't speak for it. The frame follows Dash's theme and mode as they change. When its address can't be built, a line stands in for the frame and the reason goes to the console, so one bad frame doesn't take down the page around it. */
   let {
     versionId,
     variantKey,
@@ -87,7 +88,7 @@
   let focusedTick = untrack(() => focusPin?.tick ?? 0);
   let clearedTick = untrack(() => clearSelection);
 
-  let src = $derived(
+  let address = $derived(
     nonce === null
       ? null
       : ArtifactFrameUrl.of({
@@ -99,6 +100,12 @@
           nonce,
         }),
   );
+  let src = $derived(address?.url ?? null);
+  let refusal = $derived(address?.refusal ?? null);
+
+  $effect(() => {
+    if (refusal !== null) console.warn(refusal);
+  });
 
   onMount(() => {
     nonce = crypto.randomUUID();
@@ -209,6 +216,8 @@
     style:max-width={width === null ? null : `${width}px`}
     style:height={fill || height === 0 ? null : `${height}px`}
   ></iframe>
+{:else if refusal !== null}
+  <p class="missing">{ArtifactsWording.FRAME_UNAVAILABLE}</p>
 {/if}
 
 <style>
@@ -221,5 +230,11 @@
 
   .frame.fill {
     height: 100%;
+  }
+
+  .missing {
+    padding: var(--space-4);
+    color: var(--ink-muted);
+    font-size: var(--font-size-sm);
   }
 </style>
