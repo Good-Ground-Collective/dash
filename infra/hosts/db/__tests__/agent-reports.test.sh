@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
 # Tests agent-reports.sh against a stand-in ssh that records what it is sent and
 # prints a fixed reply, so no host is contacted. Needs jq; CI runs it.
-# Usage: infra/hosts/db/test-agent-reports.sh
+# Usage: infra/hosts/db/__tests__/agent-reports.test.sh
 set -euo pipefail
 
-SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/agent-reports.sh"
+SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/agent-reports.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/stub"
 
-# ssh stand-in: records its arguments and input, prints $work/reply and exits
-# with $STUB_RC.
-cat >"$work/stub/ssh" <<'STUB'
+# Writes the ssh stand-in, which records its arguments and input, prints
+# $work/reply and exits with $STUB_RC.
+write_ssh_stub() {
+  cat >"$work/stub/ssh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$STUB_DIR/args"
 cat >"$STUB_DIR/stdin"
 cat "$STUB_DIR/reply"
 exit "${STUB_RC:-0}"
 STUB
-chmod +x "$work/stub/ssh"
+  chmod +x "$work/stub/ssh"
+}
+write_ssh_stub
 
 export PATH="$work/stub:$PATH" STUB_DIR="$work" STUB_RC=0
 unset DASH_DB_HOST
@@ -71,6 +74,14 @@ check "DASH_DB_HOST overrides the host" sent "dash@db.example.test"
 
 run --since 2026-12-01 --area sandbox
 check "--area reaches psql" sent "-v area='sandbox' -v kind='' -v repository=''"
+run --since 2026-12-01 --area k8s
+check "an area with a digit reaches psql" sent "-v area='k8s' -v kind='' -v repository=''"
+run --since 2026-12-01 --area Ios.app_2-beta
+check "an area with capitals and punctuation reaches psql" sent "-v area='Ios.app_2-beta'"
+longest_area="$(printf 'a%.0s' {1..64})"
+run --since 2026-12-01 --area "$longest_area"
+check "a 64-character area reaches psql" sent "-v area='${longest_area}'"
+check "areas are matched ignoring case" grep -qF "lower(r.area) = lower(:'area')" "$work/stdin"
 run --since 2026-12-01 --kind improvement
 check "--kind reaches psql" sent "-v area='' -v kind='improvement' -v repository=''"
 run --since 2026-12-01 --repository Example-Org/some_repo.js
@@ -101,6 +112,11 @@ for option in --area --kind --repository; do
     refuse "${option} $(printf '%q' "$value")" --since 2026-12-01 "$option" "$value"
   done
 done
+refuse "a 65-character area" --since 2026-12-01 --area "${longest_area}a"
+for area in .app -x _x a/b; do
+  refuse "the area ${area}" --since 2026-12-01 --area "$area"
+done
+refuse "a kind with a digit" --since 2026-12-01 --kind k8s
 refuse "a repository without an owner" --since 2026-12-01 --repository dash
 refuse "a repository with three parts" --since 2026-12-01 --repository a/b/c
 

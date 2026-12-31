@@ -39,6 +39,13 @@ is_label() {
   [[ "$1" =~ ^[a-z][a-z_-]*$ ]]
 }
 
+# An area is open text of up to 64 characters. The filter takes the ones that
+# also mean nothing to a shell.
+is_area() {
+  local LC_ALL=C
+  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]]
+}
+
 is_repository() {
   local LC_ALL=C
   [[ "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
@@ -66,7 +73,7 @@ while [ $# -gt 0 ]; do
       since="$2"
       ;;
     --area)
-      is_label "$2" || die "--area takes lowercase letters, _ and -"
+      is_area "$2" || die "--area takes up to 64 letters, digits, _, . and -, starting with a letter or digit"
       area="$2"
       ;;
     --kind)
@@ -98,7 +105,7 @@ SELECT json_build_object(
       FROM agent_report r
       JOIN workspace w ON w.id = r.workspace_id
       WHERE r.received_at >= (:'since'::date)::timestamp AT TIME ZONE 'UTC'
-        AND (:'area' = '' OR r.area = :'area')
+        AND (:'area' = '' OR lower(r.area) = lower(:'area'))
         AND (:'kind' = '' OR r.kind = :'kind')
         AND (:'repository' = '' OR lower(r.repository) = lower(:'repository'))
     ) report
