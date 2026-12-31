@@ -1,3 +1,4 @@
+import { AgentReportsModule } from '#src/agent-reports/module.ts';
 import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
@@ -214,6 +215,7 @@ const artifacts = ArtifactsModule.on({
   liveEvents,
 });
 const memory = MemoryModule.on({ ...signedIn, liveEvents });
+const agentReports = AgentReportsModule.on({ database });
 
 const questions = QuestionsModule.on({
   ...signedIn,
@@ -221,6 +223,7 @@ const questions = QuestionsModule.on({
   artifacts,
   webOrigin: config.webOrigin,
   memory,
+  agentReports,
   starters: sessionStarters,
 });
 const renderer = RendererModule.on({

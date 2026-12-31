@@ -68,6 +68,7 @@ export const requestScopedTables = [
   'mission_note',
   'mission_note_mark',
   'mission_note_resume',
+  'agent_report',
   'agent_profile',
   'agent_profile_bench',
   'agent_github_app',

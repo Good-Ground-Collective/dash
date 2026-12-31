@@ -44,6 +44,7 @@ export class ArtifactWorkspaceCases {
       artifactIntake: { missingContent: async () => [], take },
       artifactGate: { check: vi.fn(), attach: vi.fn(), reconsider: vi.fn() },
       notes: { take: vi.fn() },
+      reports: { take: vi.fn() },
       principals: { find: vi.fn() },
       decisions: { keepFromAnswer: vi.fn() },
     });

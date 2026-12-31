@@ -2,6 +2,7 @@ import {
   agentAnswer,
   agentArtifact,
   agentQuestion,
+  agentReport,
   missionDecision,
   missionHandoff,
   missionObservation,
@@ -95,6 +96,8 @@ export const mailboxNoteSchema = z.discriminatedUnion('kind', [
 
 export type MailboxNote = z.output<typeof mailboxNoteSchema>;
 
+export type MailboxReport = z.output<typeof agentReport.schema>;
+
 const noteKinds: ReadonlySet<string> = new Set([
   missionDecision.kind,
   missionProblem.kind,
@@ -112,19 +115,21 @@ export const mailboxInvalidReasonSchema = z
     'note-too-long',
     'observation-limit',
     'unknown-replaces',
+    'report-limit',
   ])
   .describe(
-    '`malformed` is not a valid `agent.question`, `agent.artifact`, an `agent.answer` an agent may send or a mission note, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, `id-in-use` is a question or artifact id another key already stored, or a note id another person stored, and `too-large` is an envelope over the per-envelope cap (the largest of the biggest `agent.question`, `agent.artifact`, `agent.answer` and mission note the standards accept, rounded up to the next 64 KiB) or one whose unknown fields add more than 64 KiB to what the schema keeps. `note-too-long` is a note whose text fields add up to more than 500 characters, `observation-limit` is a fourth observation for the same scope and ticket, and `unknown-replaces` is a note whose `replaces` names no current note of the same kind and scope.',
+    '`malformed` is not a valid `agent.question`, `agent.artifact`, an `agent.answer` an agent may send, a mission note or an `agent.report`, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, `id-in-use` is a question or artifact id another key already stored, a note id another person stored, or a report id another workspace stored, and `too-large` is an envelope over the per-envelope cap (the largest of the biggest `agent.question`, `agent.artifact`, `agent.answer`, mission note and `agent.report` the standards accept, rounded up to the next 64 KiB) or one whose unknown fields add more than 64 KiB to what the schema keeps. `note-too-long` is a note whose text fields add up to more than 500 characters, `observation-limit` is a fourth observation for the same scope and ticket, and `unknown-replaces` is a note whose `replaces` names no current note of the same kind and scope. `report-limit` is a report from a session that has already filed as many as it may.',
   );
 
 export type MailboxInvalidReason = z.infer<typeof mailboxInvalidReasonSchema>;
 
-/** One envelope of a batch, sorted into a question to store, an artifact to take in, an answer to apply, a note to keep, or the reason it can't be. */
+/** One envelope of a batch, sorted into a question to store, an artifact to take in, an answer to apply, a note or a report to keep, or the reason it can't be. */
 export type MailboxItem =
   | { valid: true; kind: 'question'; message: MailboxQuestion }
   | { valid: true; kind: 'artifact'; message: MailboxArtifact }
   | { valid: true; kind: 'answer'; message: MailboxAnswer }
   | { valid: true; kind: 'note'; message: MailboxNote }
+  | { valid: true; kind: 'report'; message: MailboxReport }
   | {
       valid: false;
       reason: MailboxInvalidReason;
@@ -205,6 +210,14 @@ const mailboxItemSchema = z.json().transform((envelope): MailboxItem => {
     );
   }
 
+  if (kind.data.kind === agentReport.kind) {
+    return KnownKindEnvelope.item(agentReport.schema, envelope, (message) => ({
+      valid: true,
+      kind: 'report',
+      message,
+    }));
+  }
+
   if (kind.data.kind !== agentQuestion.kind) {
     return { valid: false, reason: 'unknown-kind', issues: [] };
   }
@@ -270,10 +283,20 @@ const noteResultSchema = z
     'A note stored for the first time, or one its owner already stored.',
   );
 
+const reportResultSchema = z
+  .object({
+    outcome: z.enum(['created', 'duplicate']),
+    reportId: z.uuid(),
+  })
+  .describe(
+    'A report stored for the first time, or one its workspace already stored.',
+  );
+
 export const mailboxResultSchema = z.union([
   questionResultSchema,
   artifactResultSchema,
   noteResultSchema,
+  reportResultSchema,
 ]);
 
 export type MailboxResult = z.infer<typeof mailboxResultSchema>;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { AgentReportIntake } from '#src/agent-reports/services/agent-report-intake/agent-report-intake.ts';
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import type { ArtifactIntakeResult } from '#src/artifacts/services/artifact-intake/artifact-intake-result.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -33,12 +34,13 @@ const publishingAgentQuestionIngestPropsSchema = z.object({
   artifactIntake: z.custom<ArtifactIntake>(),
   artifactGate: z.custom<QuestionArtifactGate>(),
   notes: z.custom<MissionNoteIntake>(),
+  reports: z.custom<AgentReportIntake>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   decisions: z.custom<QuestionDecisions>(),
 });
 
 export interface AgentQuestionIngest {
-  /** Takes in each valid envelope and answers one result per envelope, in order. The caller check applies to the whole batch. Throws `MailboxContentMissingError` before anything is stored when an `agent.artifact` names content the caller has not uploaded, and when a question names an artifact that has not arrived, which stops the batch there: what came before is stored and comes back as a duplicate when the batch is sent again. Artifacts are taken in before the other envelopes, so a question may name an artifact sent in the same batch. A mission note is handed to `MissionNoteIntake`, which answers it as that describes. A question already stored is a duplicate and announces nothing, except that a held question the first try left unfinished, still without its Needs you item, is tied to its artifacts and reconsidered again. A question that names artifacts is held back from the person until all of them are accepted, and is withdrawn if one is rejected. An `agent.answer` closes the caller's open question and is `created`; an `answered` one for a question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) answers it after all and is `created` once, and the owner's choices are kept as decisions as `QuestionDecisions` says. For any other question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
+  /** Takes in each valid envelope and answers one result per envelope, in order. The caller check applies to the whole batch. Throws `MailboxContentMissingError` before anything is stored when an `agent.artifact` names content the caller has not uploaded, and when a question names an artifact that has not arrived, which stops the batch there: what came before is stored and comes back as a duplicate when the batch is sent again. Artifacts are taken in before the other envelopes, so a question may name an artifact sent in the same batch. A mission note is handed to `MissionNoteIntake` and an `agent.report` to `AgentReportIntake`, which answer them as those describe. A question already stored is a duplicate and announces nothing, except that a held question the first try left unfinished, still without its Needs you item, is tied to its artifacts and reconsidered again. A question that names artifacts is held back from the person until all of them are accepted, and is withdrawn if one is rejected. An `agent.answer` closes the caller's open question and is `created`; an `answered` one for a question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) answers it after all and is `created` once, and the owner's choices are kept as decisions as `QuestionDecisions` says. For any other question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
   ingest(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -54,6 +56,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private readonly artifactIntake: ArtifactIntake;
   private readonly artifactGate: QuestionArtifactGate;
   private readonly notes: MissionNoteIntake;
+  private readonly reports: AgentReportIntake;
   private readonly terminalDecisions: TerminalAnswerDecisions;
 
   constructor(props: z.input<typeof publishingAgentQuestionIngestPropsSchema>) {
@@ -64,6 +67,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     this.artifactIntake = parsed.artifactIntake;
     this.artifactGate = parsed.artifactGate;
     this.notes = parsed.notes;
+    this.reports = parsed.reports;
     this.terminalDecisions = new StoredTerminalAnswerDecisions({
       principals: parsed.principals,
       decisions: parsed.decisions,
@@ -133,6 +137,13 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     }
     if (item.kind === 'note') {
       return this.notes.take({
+        caller: props.caller,
+        reporterName: props.reporterName,
+        message: item.message,
+      });
+    }
+    if (item.kind === 'report') {
+      return this.reports.take({
         caller: props.caller,
         reporterName: props.reporterName,
         message: item.message,

@@ -5,6 +5,7 @@ export class SeededMissionData {
   static statements(rows: SeededRows): string[] {
     return [
       ...SeededMissionData.missions(rows),
+      ...SeededMissionData.reports(rows),
       ...SeededMissionData.sessions(rows),
       ...SeededMissionData.artifacts(rows),
     ];
@@ -55,6 +56,25 @@ export class SeededMissionData {
         ...scope,
         ...inWorkspace,
         resumedAt: at,
+      }),
+    ];
+  }
+
+  private static reports(rows: SeededRows): string[] {
+    const { workspaceId, tag } = rows;
+    return [
+      rows.insert('agent_report', {
+        id: rows.id(43),
+        reportedBy: rows.id(11),
+        sessionId: `session-${tag}`,
+        workspaceId: workspaceId,
+        reporterName: 'CI',
+        harness: 'claude',
+        kind: 'problem',
+        area: 'repo',
+        summary: 'Slow install',
+        details: 'The install takes ten minutes.',
+        writtenAt: '2026-01-01T00:00:00Z',
       }),
     ];
   }

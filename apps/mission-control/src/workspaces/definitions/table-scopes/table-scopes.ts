@@ -184,6 +184,8 @@ export const tableScopes = {
   mission_note_mark: { kind: 'workspace' },
   mission_note_resume: { kind: 'workspace' },
 
+  agent_report: { kind: 'workspace' },
+
   agent_session: { kind: 'workspace' },
   agent_heartbeat: { kind: 'workspace' },
   agent_session_usage: { kind: 'workspace' },

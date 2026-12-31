@@ -18,6 +18,7 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { InMemoryAgentReports } from '#src/agent-reports/__tests__/support/in-memory-agent-reports.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { FakeRenderer } from '#src/renderer/__tests__/support/fake-renderer.ts';
@@ -32,6 +33,7 @@ const questionsHarnessPropsSchema = z.object({
   needsYouItems: z.instanceof(InMemoryNeedsYouItems),
   questions: z.instanceof(InMemoryAgentQuestions),
   missionNotes: z.instanceof(InMemoryMissionNotes),
+  agentReports: z.instanceof(InMemoryAgentReports),
   artifactMailbox: z.instanceof(ArtifactMailboxWorld),
   renderer: z.instanceof(FakeRenderer),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
@@ -51,6 +53,7 @@ export class QuestionsHarness {
   readonly needsYouItems: InMemoryNeedsYouItems;
   readonly questions: InMemoryAgentQuestions;
   readonly missionNotes: InMemoryMissionNotes;
+  readonly agentReports: InMemoryAgentReports;
   readonly artifactWorld: InMemoryArtifactWorld;
   readonly store: InMemoryObjectStore;
   readonly renderer: FakeRenderer;
@@ -67,6 +70,7 @@ export class QuestionsHarness {
     this.needsYouItems = parsed.needsYouItems;
     this.questions = parsed.questions;
     this.missionNotes = parsed.missionNotes;
+    this.agentReports = parsed.agentReports;
     this.artifactWorld = parsed.artifactMailbox.world;
     this.store = parsed.artifactMailbox.store;
     this.renderer = parsed.renderer;
@@ -284,6 +288,7 @@ export class QuestionsHarness {
       principals: accounts.repository,
     });
     const missionNotes = new InMemoryMissionNotes();
+    const agentReports = new InMemoryAgentReports();
     const artifactMailbox = new ArtifactMailboxWorld();
     const needsYouItems = new InMemoryNeedsYouItems({
       records,
@@ -306,6 +311,7 @@ export class QuestionsHarness {
       liveEvents,
       artifactMailbox,
       missionNotes,
+      agentReports,
     });
     const app = await QuestionsHttpApp.build({
       accounts,
@@ -322,6 +328,7 @@ export class QuestionsHarness {
       needsYouItems,
       questions,
       missionNotes,
+      agentReports,
       artifactMailbox,
       renderer: await FakeRenderer.registered({ accounts, cookie, app }),
       published,
