@@ -11,16 +11,15 @@ export class BenchCallers {
     }
   }
 
-  /** Rejects with `BenchMismatchError` unless the caller is the key of the bench whose service account is `benchId`. Task routes name a bench by that account's id, not by the name it reports under. */
-  static checkIsBenchAccount(props: {
-    caller: AgentCaller;
-    benchId: string;
-  }): void {
+  /** The service account id of the calling bench, which `named` gives by that id or by the bench id it was paired with. Rejects with `BenchMismatchError` for another bench's key and any agent key. */
+  static accountIdOf(props: { caller: AgentCaller; named: string }): string {
+    const { account, principalId } = props.caller;
     if (
-      props.caller.account.kind !== 'bench' ||
-      props.caller.principalId !== props.benchId
+      account.kind !== 'bench' ||
+      (props.named !== principalId && props.named !== account.benchId)
     ) {
-      throw new BenchMismatchError({ named: props.benchId });
+      throw new BenchMismatchError({ named: props.named });
     }
+    return principalId;
   }
 }

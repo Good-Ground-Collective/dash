@@ -46,7 +46,7 @@ export interface BenchTasksResponse {
   body: z.infer<typeof bodySchema>;
 }
 
-/** A paired bench: its account id, which names it in every task route, and the `Authorization` header its key sends. */
+/** A paired bench: its account id, which names it in the task routes unless a call gives `benchId`, and the `Authorization` header its key sends. */
 export interface PairedBench {
   principalId: string;
   authorization: string;
