@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { MessageContract } from '#src/messages/__tests__/support/message-contract.js';
 import { agentReport } from '#src/messages/agent/agent-report.js';
+import { knownAgentReportAreas } from '#src/messages/agent/agent-report-vocabulary.js';
 
 type Payload = z.infer<typeof agentReport.payload>;
 
@@ -39,6 +40,17 @@ describe('agentReport limits', () => {
     expect(accepts({ kind: 'question' })).toBe(false);
     expect(accepts({ area: 'network' })).toBe(true);
   });
+
+  it.each(knownAgentReportAreas)(
+    'explains the %s area in the field description',
+    (area) => {
+      const { properties } = z.toJSONSchema(agentReport.payload);
+
+      expect(properties?.area).toMatchObject({
+        description: expect.stringContaining(`\`${area}\``),
+      });
+    },
+  );
 
   it('gives the known areas as examples in the JSON Schema', () => {
     const { properties } = z.toJSONSchema(agentReport.payload);
