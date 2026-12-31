@@ -40,7 +40,7 @@ class Outbox {
     return scratch.mailbox(ReportFixtures.SESSION).refusedNoteFile(reportId);
   }
 
-  static file() {
+  static fileReport() {
     return scratch
       .reportIssueTool()
       .call(ReportFixtures.args(ReportFixtures.problem()), undefined);
@@ -53,7 +53,7 @@ describe('ReportIssueTool waiting for Dash', () => {
   });
 
   it('answers saved once the outbox file is gone', async () => {
-    const replying = Outbox.file();
+    const replying = Outbox.fileReport();
     const { reportId, file } = await Outbox.written();
 
     await rm(file);
@@ -64,7 +64,7 @@ describe('ReportIssueTool waiting for Dash', () => {
   });
 
   it("answers refused with Dash's reason and issues, and deletes the record", async () => {
-    const replying = Outbox.file();
+    const replying = Outbox.fileReport();
     const { reportId, file } = await Outbox.written();
 
     await InboxFile.replace(
@@ -89,7 +89,7 @@ describe('ReportIssueTool waiting for Dash', () => {
   });
 
   it('answers refused for a record that cannot be read', async () => {
-    const replying = Outbox.file();
+    const replying = Outbox.fileReport();
     const { reportId, file } = await Outbox.written();
 
     await InboxFile.replace(Outbox.record(reportId), '{"unexpected":true}');
@@ -117,7 +117,7 @@ describe('ReportIssueTool waiting for Dash', () => {
 
 describe('ReportIssueTool answering queued', () => {
   it('answers queued and keeps the file when nothing on the machine will deliver it', async () => {
-    const reply = await Outbox.file();
+    const reply = await Outbox.fileReport();
 
     expect(reply).toMatchObject({ structuredContent: { status: 'queued' } });
     expect(await scratch.outboxFiles(ReportFixtures.SESSION)).toHaveLength(1);
@@ -125,7 +125,7 @@ describe('ReportIssueTool answering queued', () => {
 
   it('answers queued, not an error, and logs it when a step after the write fails', async () => {
     await scratch.state.installBenchService();
-    const replying = Outbox.file();
+    const replying = Outbox.fileReport();
     const { reportId } = await Outbox.written();
 
     await mkdir(Outbox.record(reportId), { recursive: true });

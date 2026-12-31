@@ -3,16 +3,16 @@ import {
   reportIssue,
   type ReportIssueOutput,
 } from '@good-ground-collective/agentic-communication-standards';
-import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
-import { DeliveryRelay } from '#src/services/delivery-relay/delivery-relay.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
-import { FileMailboxWriter } from '#src/services/mailbox-writer/mailbox-writer.js';
 import { FilePackageVersion } from '#src/services/package-version/package-version.js';
-import { NoteVerdictWaiter } from '#src/services/tool-server/remember/note-verdict-waiter.js';
-import type { NoteVerdict } from '#src/services/tool-server/remember/note-verdict.js';
+import {
+  type MailboxSubmission,
+  RelayedMailboxSubmission,
+} from '#src/services/tool-server/mailbox-submission/mailbox-submission.js';
+import type { SubmissionVerdict } from '#src/services/tool-server/mailbox-submission/submission-verdict.js';
 import { IssueReport } from '#src/services/tool-server/report-issue/issue-report.js';
 import {
   type ReportIssueCall,
@@ -55,27 +55,21 @@ const inputProblems = new ToolInputProblems({ schema: reportIssueCallSchema });
  */
 export class ReportIssueTool {
   private readonly config: ToolServerConfig;
-  private readonly log: HookLog;
-  private readonly waitLimitMs: number;
   private readonly dashHooksVersion: string | undefined;
   private readonly guard: ToolCallGuard;
-  private readonly relay: DeliveryRelay;
-  private readonly writer = new FileMailboxWriter();
-  private readonly waiter = new NoteVerdictWaiter();
+  private readonly submission: MailboxSubmission;
 
   constructor(props: ReportIssueToolProps) {
     const valid = reportIssueToolPropsSchema.parse(props);
 
     this.config = valid.config;
-    this.log = valid.log;
-    this.waitLimitMs = valid.waitLimitMs;
     this.dashHooksVersion = new FilePackageVersion().read();
     this.guard = new ToolCallGuard({ log: valid.log });
-    this.relay = new DeliveryRelay({
-      config: valid.config.hooks,
-      environment: valid.config.environment,
+    this.submission = new RelayedMailboxSubmission({
+      config: valid.config,
       log: valid.log,
-      event: 'mcp-relay',
+      event: reportIssue.name,
+      waitLimitMs: valid.waitLimitMs,
     });
   }
 
@@ -120,56 +114,24 @@ export class ReportIssueTool {
     });
   }
 
-  /** Writes the report to the outbox, then reports what became of it. */
+  /** Sends the report to Dash, then reports what became of it. */
   private async send(props: {
     report: AgentReport;
     signal: AbortSignal | undefined;
   }): Promise<ToolReply<ReportIssueOutput>> {
     const { report, signal } = props;
-    const mailbox = new SessionMailbox({
-      root: this.config.hooks.mailboxRoot,
-      sessionId: report.payload.sessionId,
-    });
-    const outboxFile = await this.writer.publish({
-      mailbox,
+    const verdict = await this.submission.submit({
       envelope: report,
+      sessionId: report.payload.sessionId,
+      signal,
     });
 
-    try {
-      const verdict = await this.verdict({
-        mailbox,
-        noteId: report.id,
-        outboxFile,
-        signal,
-      });
-
-      return ReportIssueTool.reply({ reportId: report.id, verdict });
-    } catch (cause) {
-      this.log.failure({ event: reportIssue.name, cause, now: new Date() });
-
-      return ReportIssueTool.reply({
-        reportId: report.id,
-        verdict: { status: 'queued' },
-      });
-    }
-  }
-
-  private async verdict(props: {
-    mailbox: SessionMailbox;
-    noteId: string;
-    outboxFile: string;
-    signal: AbortSignal | undefined;
-  }): Promise<NoteVerdict> {
-    if ((await this.relay.start()) !== undefined) {
-      return { status: 'queued' };
-    }
-
-    return this.waiter.wait({ ...props, timeoutMs: this.waitLimitMs });
+    return ReportIssueTool.reply({ reportId: report.id, verdict });
   }
 
   private static reply(props: {
     reportId: string;
-    verdict: NoteVerdict;
+    verdict: SubmissionVerdict;
   }): ToolReply<ReportIssueOutput> {
     const { reportId, verdict } = props;
 
