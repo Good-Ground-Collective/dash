@@ -122,12 +122,14 @@ func TestIsUserVolume(t *testing.T) {
 		partition disk.PartitionStat
 		want      bool
 	}{
-		{"macOS root", "darwin", disk.PartitionStat{Mountpoint: "/", Fstype: "apfs", Opts: local}, true},
-		{"macOS external volume", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/Backup", Fstype: "apfs", Opts: local}, true},
+		{"macOS root", "darwin", disk.PartitionStat{Device: "/dev/disk3s1s1", Mountpoint: "/", Fstype: "apfs", Opts: []string{"ro", "local"}}, true},
+		{"macOS external volume", "darwin", disk.PartitionStat{Device: "/dev/disk5s1", Mountpoint: "/Volumes/Backup", Fstype: "apfs", Opts: local}, true},
+		{"macOS mounted installer", "darwin", disk.PartitionStat{Device: "/dev/disk12s1", Mountpoint: "/Volumes/Installer", Fstype: "hfs", Opts: []string{"ro", "local"}}, false},
+		{"macOS device folder", "darwin", disk.PartitionStat{Device: "devices", Mountpoint: "/Users/me/Library/Developer/CoreDevice/DeviceFS", Fstype: "devicefs", Opts: local}, false},
 		{"macOS system data volume", "darwin", disk.PartitionStat{Mountpoint: "/System/Volumes/Data", Fstype: "apfs", Opts: local}, false},
 		{"macOS devfs", "darwin", disk.PartitionStat{Mountpoint: "/dev", Fstype: "devfs", Opts: local}, false},
 		{"macOS smb mount without local", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/share", Fstype: "smbfs", Opts: []string{"rw"}}, false},
-		{"macOS volume without local", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/odd", Fstype: "apfs", Opts: []string{"rw"}}, false},
+		{"macOS volume without local", "darwin", disk.PartitionStat{Device: "/dev/disk6s1", Mountpoint: "/Volumes/odd", Fstype: "apfs", Opts: []string{"rw"}}, false},
 		{"Linux root has no local flag", "linux", disk.PartitionStat{Mountpoint: "/", Fstype: "ext4", Opts: []string{"rw", "relatime"}}, true},
 		{"Linux snap squashfs", "linux", disk.PartitionStat{Mountpoint: "/snap/core22/1234", Fstype: "squashfs", Opts: []string{"ro"}}, false},
 		{"Linux nfs", "linux", disk.PartitionStat{Mountpoint: "/mnt/nfs", Fstype: "nfs4", Opts: []string{"rw"}}, false},
@@ -141,6 +143,89 @@ func TestIsUserVolume(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if got := isUserVolume(test.partition, test.goos); got != test.want {
 				t.Errorf("isUserVolume(%+v, %q) = %v, want %v", test.partition, test.goos, got, test.want)
+			}
+		})
+	}
+}
+
+func TestMeasureVolumesCountsEachDiskOnce(t *testing.T) {
+	const gib = 1 << 30
+	writable, readOnly := []string{"rw", "local"}, []string{"ro", "local"}
+	type mount struct {
+		partition disk.PartitionStat
+		usedGiB   int
+		totalGiB  int
+	}
+	tests := []struct {
+		name   string
+		goos   string
+		mounts []mount
+		want   []standards.BenchMetricsV1PayloadDisksElem
+	}{
+		{
+			name: "a Mac with its recovery volume mounted",
+			goos: "darwin",
+			mounts: []mount{
+				{disk.PartitionStat{Device: "/dev/disk3s1s1", Mountpoint: "/", Fstype: "apfs", Opts: readOnly}, 97, 926},
+				{disk.PartitionStat{Device: "/dev/disk3s5", Mountpoint: "/System/Volumes/Data", Fstype: "apfs", Opts: writable}, 97, 926},
+				{disk.PartitionStat{Device: "/dev/disk3s3", Mountpoint: "/Volumes/Recovery", Fstype: "apfs", Opts: writable}, 97, 926},
+			},
+			want: []standards.BenchMetricsV1PayloadDisksElem{{Volume: "/", UsedBytes: 97 * gib, TotalBytes: 926 * gib}},
+		},
+		{
+			name: "a Mac with simulators, an installer and Xcode's device folder",
+			goos: "darwin",
+			mounts: []mount{
+				{disk.PartitionStat{Device: "/dev/disk3s3s1", Mountpoint: "/", Fstype: "apfs", Opts: readOnly}, 245, 460},
+				{disk.PartitionStat{Device: "/dev/disk5s1", Mountpoint: "/private/var/run/com.apple.security.cryptexd/mnt/SimulatorRuntime", Fstype: "apfs", Opts: readOnly}, 17, 18},
+				{disk.PartitionStat{Device: "/dev/disk7s1", Mountpoint: "/Library/Developer/CoreSimulator/Volumes/iOS_23D8133", Fstype: "apfs", Opts: readOnly}, 16, 17},
+				{disk.PartitionStat{Device: "/dev/disk12s1", Mountpoint: "/Volumes/Installer", Fstype: "hfs", Opts: readOnly}, 1, 1},
+				{disk.PartitionStat{Device: "devices", Mountpoint: "/Users/me/Library/Developer/CoreDevice/DeviceFS", Fstype: "devicefs", Opts: writable}, 0, 1024},
+			},
+			want: []standards.BenchMetricsV1PayloadDisksElem{{Volume: "/", UsedBytes: 245 * gib, TotalBytes: 460 * gib}},
+		},
+		{
+			name: "a Mac with an external disk of two volumes",
+			goos: "darwin",
+			mounts: []mount{
+				{disk.PartitionStat{Device: "/dev/disk3s1s1", Mountpoint: "/", Fstype: "apfs", Opts: readOnly}, 97, 926},
+				{disk.PartitionStat{Device: "/dev/disk30s1", Mountpoint: "/Volumes/Backup", Fstype: "apfs", Opts: writable}, 10, 500},
+				{disk.PartitionStat{Device: "/dev/disk30s2", Mountpoint: "/Volumes/Media", Fstype: "apfs", Opts: writable}, 10, 500},
+			},
+			want: []standards.BenchMetricsV1PayloadDisksElem{
+				{Volume: "/", UsedBytes: 97 * gib, TotalBytes: 926 * gib},
+				{Volume: "/Volumes/Backup", UsedBytes: 10 * gib, TotalBytes: 500 * gib},
+			},
+		},
+		{
+			name: "Linux with a read-only disk and a device mounted twice",
+			goos: "linux",
+			mounts: []mount{
+				{disk.PartitionStat{Device: "/dev/sda1", Mountpoint: "/", Fstype: "ext4", Opts: []string{"rw"}}, 40, 200},
+				{disk.PartitionStat{Device: "/dev/sda1", Mountpoint: "/srv", Fstype: "ext4", Opts: []string{"rw"}}, 40, 200},
+				{disk.PartitionStat{Device: "/dev/sda2", Mountpoint: "/archive", Fstype: "ext4", Opts: []string{"ro"}}, 5, 50},
+			},
+			want: []standards.BenchMetricsV1PayloadDisksElem{
+				{Volume: "/", UsedBytes: 40 * gib, TotalBytes: 200 * gib},
+				{Volume: "/archive", UsedBytes: 5 * gib, TotalBytes: 50 * gib},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			partitions := []disk.PartitionStat{}
+			usage := map[string]*disk.UsageStat{}
+			for _, mount := range test.mounts {
+				partitions = append(partitions, mount.partition)
+				usage[mount.partition.Mountpoint] = &disk.UsageStat{Used: uint64(mount.usedGiB) * gib, Total: uint64(mount.totalGiB) * gib}
+			}
+
+			got := measureVolumes(partitions, test.goos, func(mountpoint string) (*disk.UsageStat, error) {
+				return usage[mountpoint], nil
+			})
+
+			if diff := cmp.Diff(test.want, got); diff != "" {
+				t.Errorf("measureVolumes() mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
