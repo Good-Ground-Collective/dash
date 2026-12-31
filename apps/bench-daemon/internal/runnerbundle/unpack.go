@@ -63,5 +63,5 @@ const folderMode fs.FileMode = 0o755
 // SharedFolder is the unpacked runner as a place a task's container is given a
 // folder from, to read.
 func SharedFolder(stateDir string) sandbox.SharedFolder {
-	return sandbox.SharedFolder{MakeTestFolder: sandbox.FolderIn(Dir(stateDir), folderMode), ReadOnly: true}
+	return sandbox.SharedFolder{MakeTestFolder: sandbox.FolderIn(unpackedDir(stateDir), folderMode), ReadOnly: true}
 }

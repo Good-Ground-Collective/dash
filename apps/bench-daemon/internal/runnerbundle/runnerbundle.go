@@ -60,9 +60,9 @@ type Source struct {
 	stateDir string
 }
 
-// Dir is the folder in the daemon's state folder that holds the unpacked
+// unpackedDir is the folder in the daemon's state folder that holds the unpacked
 // runner.
-func Dir(stateDir string) string { return filepath.Join(stateDir, "runner") }
+func unpackedDir(stateDir string) string { return filepath.Join(stateDir, "runner") }
 
 // New picks the runner: the embedded bundle when the build has one, else the
 // file in Options.DevRunner. It unpacks the embedded bundle at once and removes
@@ -113,7 +113,7 @@ func (s *Source) Script(context.Context) (string, error) {
 	copied := &Source{
 		bundle: content,
 		sum:    sum,
-		script: filepath.Join(Dir(s.stateDir), hex.EncodeToString(sum[:])[:hashFolderLength], runnerFileName),
+		script: filepath.Join(unpackedDir(s.stateDir), hex.EncodeToString(sum[:])[:hashFolderLength], runnerFileName),
 	}
 	return copied.script, copied.ensureUnpacked()
 }
@@ -142,11 +142,11 @@ func newSource(bundle []byte, options Options) (*Source, error) {
 		node:   options.Node,
 		bundle: bundle,
 		sum:    sum,
-		script: filepath.Join(Dir(options.StateDir), folder, runnerFileName),
+		script: filepath.Join(unpackedDir(options.StateDir), folder, runnerFileName),
 	}
 	if err := s.ensureUnpacked(); err != nil {
 		return nil, err
 	}
-	_ = removeOtherRunners(Dir(options.StateDir), folder)
+	_ = removeOtherRunners(unpackedDir(options.StateDir), folder)
 	return s, nil
 }

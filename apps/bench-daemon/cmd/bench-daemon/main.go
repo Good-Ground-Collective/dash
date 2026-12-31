@@ -99,7 +99,7 @@ func run(ctx context.Context) error {
 	}
 	hooksState := heartbeats.ResolveDir(os.Getenv, home)
 	tasksDir, runsDir := filepath.Join(stateDir, "tasks"), filepath.Join(stateDir, "runs")
-	shared := tasks.SharedFolders(tasksDir, runsDir, runnerbundle.SharedFolder(stateDir), mailboxRoot, hooksState.Root)
+	shared := tasks.SharedFolders(tasksDir, runsDir, runnerbundle.SharedFolder(stateDir), stateDir, hooksState.Root)
 	stacks.VerdictPath = filepath.Join(stateDir, "folders-check")
 	folders, folderTests := benchFolders(os.Args[1:], stacks, shared)
 	containers := toolchain.SandboxCheck{
@@ -185,7 +185,7 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 	workspaces := tasks.NewGitWorkspaces(tasksDir, records, runner)
 	stacks.Records = workspaces
 	workspaces.Boxes = stacks
-	boxing := &tasks.Boxing{OS: runtime.GOOS, Workspaces: workspaces, Runner: source, Images: stacks, Cleaner: stacks}
+	boxing := &tasks.Boxing{OS: runtime.GOOS, StateDir: stateDir, Workspaces: workspaces, Runner: source, Images: stacks, Cleaner: stacks}
 	return &tasks.Supervisor{
 		Runner:         source,
 		Env:            tools,

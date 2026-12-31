@@ -109,7 +109,10 @@ func (s *Supervisor) forgetInterrupted(ctx context.Context, held []dash.HeldTask
 // are answered with it.
 func (s *Supervisor) removeLeftoverRunFiles(ctx context.Context) {
 	environment, _ := s.Env.Environment(ctx)
-	err := errors.Join(removeRunFolders(environment.AgenticStateDir), removeMissionConfigs(environment.DashStateDir))
+	err := errors.Join(removeRunFolders(hostRunFolders(environment.AgenticStateDir)), removeMissionConfigs(environment.DashStateDir))
+	if s.Boxing != nil {
+		err = errors.Join(err, removeRunFolders(boxedRunFolders(s.Boxing.StateDir)))
+	}
 	if err != nil {
 		s.say("could not clean up after the last run: %v", err)
 	}

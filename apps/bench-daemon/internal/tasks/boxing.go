@@ -31,7 +31,10 @@ const (
 // for.
 type Boxing struct {
 	// OS is the system the daemon runs on, as runtime.GOOS names it.
-	OS         string
+	OS string
+	// StateDir is the daemon's state folder, under which the token folders of
+	// boxed runs are kept, in BoxedTokenFolders.
+	StateDir   string
 	Workspaces BoxedWorkspaces
 	Runner     ScriptSource
 	Images     BaseImages

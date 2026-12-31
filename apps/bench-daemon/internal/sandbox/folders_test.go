@@ -246,8 +246,8 @@ func TestCheckFoldersMountsNewFoldersEachTime(t *testing.T) {
 	}
 }
 
-// The folders of a run all come from what SharedFolders is given, so a bench
-// whose runs take nothing from the mailbox root need not share it.
+// TestCheckFoldersMountsOnlyWhatItsSourceGives has an engine that is not given
+// the mailbox root, from which no run in a container is given a folder.
 func TestCheckFoldersMountsOnlyWhatItsSourceGives(t *testing.T) {
 	b := newFolderBench(t)
 	root := t.TempDir()
@@ -255,7 +255,6 @@ func TestCheckFoldersMountsOnlyWhatItsSourceGives(t *testing.T) {
 	b.unshared = filepath.Join(root, "mailbox")
 	b.builder.Folders = tasks.SharedFolders(
 		filepath.Join(state, "tasks"), filepath.Join(state, "runs"), runnerbundle.SharedFolder(state), state, hooks)
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(state, ".tasks"), 0o700) })
 	var mounted []string
 	b.during = func(mounts []docker.Mount) {
 		for _, mount := range mounts {
@@ -460,8 +459,9 @@ func TestCheckFoldersSaysWhyThereIsNoBaseImageToTestWith(t *testing.T) {
 	}
 }
 
-// The image can come back the same on an engine that was set up again, so its ID
-// does not say that what was found of the folders still holds.
+// TestCheckFoldersTestsAgainOnceALostImageIsBack brings the same image back, as
+// on an engine that was set up again, so its ID does not say that what was found
+// of the folders still holds.
 func TestCheckFoldersTestsAgainOnceALostImageIsBack(t *testing.T) {
 	cases := map[string]func(t *testing.T, b *folderBench){
 		"seen missing by a check":    func(t *testing.T, b *folderBench) { _ = b.builder.CheckFolders(t.Context()) },
@@ -702,7 +702,8 @@ func (b *folderBench) sandboxReason(t *testing.T, folders toolchain.BenchFolders
 	return *probed.Reason
 }
 
-// A process that does not test gives the reason the daemon gives.
+// TestRecordedFoldersAnswerAsTheDaemonDoes compares a process that does not
+// test with the daemon.
 func TestRecordedFoldersAnswerAsTheDaemonDoes(t *testing.T) {
 	cases := map[string]func(t *testing.T, b *folderBench){
 		"during the first test": func(t *testing.T, b *folderBench) { _ = b.builder.CheckFolders(t.Context()) },
