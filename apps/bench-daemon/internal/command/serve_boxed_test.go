@@ -20,8 +20,9 @@ import (
 )
 
 // hostileScript is a runner that leaves in its roots what names other sessions,
-// links, a FIFO, a file too large to read and names made to forge log lines,
-// beside one envelope and one heartbeat of its own.
+// links, a FIFO, a file too large to read, names made to forge log lines and
+// reports that name another task, beside one envelope, one report and one
+// heartbeat of its own.
 const hostileScript = `read -r start
 ` + readyLine + `
 session="s-$DASH_TASK_ID"
@@ -38,6 +39,10 @@ ln -s ../linked "$box/outbox/f-linked.json"
 ln -s "../$session/outbox" "$AGENTIC_STATE_DIR/s-linked/outbox"
 mkfifo "$box/outbox/g-fifo.json"
 dd if=/dev/zero of="$box/outbox/h-huge.json" bs=1048576 count=5 2>/dev/null
+report() { printf '{"schemaVersion":"1.0","kind":"agent.report","id":"e0000000-0000-4000-8000-00000000000%s","payload":{"sessionId":"%s","taskId":%s}}' "$1" "$session" "$2"; }
+report 1 '"'$DASH_TASK_ID'"' > "$box/outbox/i-report.json"
+report 2 '"task-victim"' > "$box/outbox/j-report-theirs.json"
+report 3 null > "$box/outbox/k-report-null.json"
 beat() { printf '{"schemaVersion":"1.0","kind":"agent.heartbeat","id":"%s","emittedAt":"2026-12-04T10:00:00Z","payload":{"sessionId":"%s","seq":%s,"harness":"claude-code","status":"working"%s}}\n' "$1" "$2" "$3" "$4"; }
 { beat theirs s-victim 1 ''; beat other-task "$session" 2 ',"taskId":"task-victim"'; beat own "$session" 3 ''; } > "$DASH_STATE_DIR/outbox/$session.jsonl"
 beat victims s-victim 1 '' > "$DASH_STATE_DIR/outbox/s-victim.jsonl"
@@ -84,8 +89,8 @@ func TestServeSendsOnlyABoxedRunsOwnAndSaysOnceWhatItRefuses(t *testing.T) {
 
 	b.start(t)
 	const refusal = "which does not name a session of the boxed run"
-	waitFor(t, "the run's own envelope and heartbeat", func() bool {
-		return len(b.server.MailboxEnvelopes()) > 0 && len(b.server.Heartbeats()) > 0 && strings.Contains(b.said.String(), refusal)
+	waitFor(t, "the run's own envelopes and heartbeat", func() bool {
+		return len(sentIDs(t, b.server.MailboxEnvelopes())) > 1 && len(b.server.Heartbeats()) > 0 && strings.Contains(b.said.String(), refusal)
 	})
 	b.morePolls(t)
 	b.finish(t)
@@ -93,7 +98,7 @@ func TestServeSendsOnlyABoxedRunsOwnAndSaysOnceWhatItRefuses(t *testing.T) {
 	b.morePolls(t)
 	b.stop()
 
-	if diff := cmp.Diff([]string{"d0000000-0000-4000-8000-000000000001"}, sentIDs(t, b.server.MailboxEnvelopes())); diff != "" {
+	if diff := cmp.Diff([]string{"d0000000-0000-4000-8000-000000000001", "e0000000-0000-4000-8000-000000000001"}, sentIDs(t, b.server.MailboxEnvelopes())); diff != "" {
 		t.Errorf("envelopes sent (-want +got):\n%s", diff)
 	}
 	own := dashtest.ReceivedHeartbeat{SessionID: "s-" + taskID, Seq: 3}

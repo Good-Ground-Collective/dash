@@ -378,13 +378,20 @@ exactly as the hooks' relay does, so either can take over from the other.
   `artifact.status`. A record that cannot be written is logged and the file is
   deleted all the same, and the artifact is no longer awaited either way. When
   the artifact is published again and Dash takes that version, the record is
-  deleted. For an `agent.question`, an `id-in-use` refusal is only logged: Dash
-  gives it when another key holds the question's id, so the question may be open
-  in Needs you after the relay and the daemon took over from each other, and its
-  agent must keep waiting. A lone envelope Dash answers `413` for is refused as
-  `too-large` before it is set aside, and for an `agent.artifact` that leaves
-  the refusal record too. A daemon stopped mid-request sends the batch again,
-  and Dash answers `duplicate`.
+  deleted. For a mission note or an `agent.report` it writes
+  `{"noteId", "reason", "issues"}` to
+  `<session>/notes/.<envelopeId>.refused.json` before the file is deleted, so
+  its sender does not take a refused one for saved. `noteId` is the envelope's
+  id, for a report too. A record that cannot be written is logged and the file
+  is deleted all the same, except for a note the daemon holds back itself (see
+  [Boxed runs](#boxed-runs)). For an `agent.question`, an `id-in-use` refusal is
+  only logged: Dash gives it when another key holds the question's id, so the
+  question may be open in Needs you after the relay and the daemon took over
+  from each other, and its agent must keep waiting. A lone envelope Dash answers
+  `413` for is refused as `too-large` before it is set aside, and for an
+  `agent.artifact`, a mission note or an `agent.report` that leaves the refusal
+  record too. A daemon stopped mid-request sends the batch again, and Dash
+  answers `duplicate`.
 - **What keeps files.** A network error, a 5xx, any other refusal or an answer
   that is not one result per envelope leaves every file of the batch in place,
   and the daemon retries, waiting twice as long after each failure from 1
@@ -1248,12 +1255,14 @@ such a run is, or where it works, from the run itself:
   taken as the run's, nor is any new one once the run holds 100 sessions, unless
   Dash named it in the assignment. An answer the run writes itself is sent only
   when it withdraws a question, since nobody sits at its terminal.
+- **Task.** A message or heartbeat whose payload names another task than the
+  run's own, or a null one, is not sent. One that names no task is.
 - **Services.** Requests for services are answered only in the folders of the
   sessions bound to the run. Before a session is bound they wait. Those in any
   other folder are never answered, which is logged once.
 - **Mission notes.** A note is sent only when it is for the mission the task
   was assigned, and none when it was assigned none. `remember` answers `refused`
-  for any other.
+  for any other. An `agent.report` needs no mission.
 - **Missions.** The run is kept the notes of the mission its task was assigned,
   and any other copy in its folder is deleted unread. Its status is taken in the
   owner's own clone, for the assigned mission, while one of its sessions is at
@@ -1402,12 +1411,16 @@ time between runs, and the next run makes it again.
 
 The runner's environment is the image's own and a fixed list: `HOME`,
 `CLAUDE_CONFIG_DIR`, `AGENTIC_STATE_DIR`, `DASH_STATE_DIR`, `DASH_TASK_ID`,
-`DASH_CLAUDE_PATH`, the two pnpm store settings, `FLIGHT_RULES_CONFIG` for a
-mission, and the run's credentials and the `GH_*`, `GIT_*`, `FLIGHT_RULES_GITHUB_APP_*`
-and `OTEL_RESOURCE_ATTRIBUTES` variables that go with them. Nothing of the
-daemon's environment is in it. Anyone who can use the engine on the machine
-can read the environment, tokens included, with `docker inspect`. The engine
-keeps no log of what the runner prints.
+`DASH_TASK_SANDBOX`, `DASH_CLAUDE_PATH`, the two pnpm store settings,
+`FLIGHT_RULES_CONFIG` for a mission, and the run's credentials and the `GH_*`,
+`GIT_*`, `FLIGHT_RULES_GITHUB_APP_*` and `OTEL_RESOURCE_ATTRIBUTES` variables
+that go with them. Nothing of the daemon's environment is in it. Anyone who can
+use the engine on the machine can read the environment, tokens included, with
+`docker inspect`. The engine keeps no log of what the runner prints.
+
+Every task run is told where it works in `DASH_TASK_SANDBOX`: `container` for a
+run in a container, and `host` for a run on the bench itself. A value in the
+daemon's own environment is never passed on.
 
 Commits are by the `user.name` and `user.email` that git on the bench has in
 your clone, or in the daemon's task folder for a task with no repository, and

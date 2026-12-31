@@ -96,6 +96,7 @@ func TestSupervisorWritesTheStartLineFirst(t *testing.T) {
 		"DASH_STATE_DIR":    roots.HooksRoot(),
 		"DASH_TASK_ID":      taskID,
 		"DASH_CLAUDE_PATH":  "/tools/claude",
+		"DASH_TASK_SANDBOX": "host",
 		"INHERITED":         "yes",
 		"PATH":              "/tools/node" + string(os.PathListSeparator) + "/tools/git" + string(os.PathListSeparator) + "/usr/bin",
 	}

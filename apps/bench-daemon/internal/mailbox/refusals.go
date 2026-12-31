@@ -116,8 +116,8 @@ func validSessionID(sessionID string) bool {
 	return sessionID != "" && clip(sessionID, maxSessionID) == sessionID
 }
 
-// refuseOrLog writes the refusal of a question, an artifact or a note. One that cannot
-// be written is logged and the caller goes on to set the file aside or delete
+// refuseOrLog writes the refusal of a question, an artifact, a note or a
+// report. One that cannot be written is logged and the caller goes on to set the file aside or delete
 // it all the same: a session folder that cannot be written cannot carry an
 // answer either, and a lasting fault must not keep a file, and the sender,
 // busy for ever.
@@ -128,7 +128,7 @@ func (f *Forwarder) refuseOrLog(file envelopeFile, reason string, issues []dash.
 	if err := f.refuseArtifact(file, reason, issues); err != nil {
 		f.logRelay("could not record why the artifact in %s was refused: %v", file.path, err)
 	}
-	if err := f.refuseNote(file, reason, issues); err != nil {
-		f.logRelay("could not record why the note in %s was refused: %v", file.path, err)
+	if err := f.recordRefusal(file, reason, issues); err != nil {
+		f.logRelay("could not record why the note or report in %s was refused: %v", file.path, err)
 	}
 }

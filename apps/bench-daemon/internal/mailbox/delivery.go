@@ -101,7 +101,7 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 // again, and is logged once.
 func (f *Forwarder) dropMisfiledNote(file envelopeFile) {
 	issue := dash.HeartbeatIssue{Path: "payload.scope", Message: "a task in a container files notes only for the mission it was assigned"}
-	if err := f.refuseNote(file, "other-mission", []dash.HeartbeatIssue{issue}); err != nil {
+	if err := f.recordRefusal(file, "other-mission", []dash.HeartbeatIssue{issue}); err != nil {
 		f.holdUnrecorded(file.path, err)
 		return
 	}

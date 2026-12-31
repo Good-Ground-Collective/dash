@@ -18,11 +18,13 @@ func noteEnvelope(kind string) string {
 func TestForwarderLeavesTheReasonDashRefusedANote(t *testing.T) {
 	tests := []struct {
 		name   string
+		kind   string
 		refuse func(r *rig)
 		want   string
 	}{
 		{
 			name: "with the issues dash named",
+			kind: "mission.observation",
 			refuse: func(r *rig) {
 				r.server.RefuseMailboxID(refusedNoteID, "observation-limit")
 			},
@@ -30,6 +32,23 @@ func TestForwarderLeavesTheReasonDashRefusedANote(t *testing.T) {
 		},
 		{
 			name: "as the one issue when dash named none",
+			kind: "mission.observation",
+			refuse: func(r *rig) {
+				r.server.RefuseMailboxIDWithoutIssues(refusedNoteID, "id-in-use")
+			},
+			want: `{"noteId":"` + refusedNoteID + `","reason":"id-in-use","issues":["id-in-use"]}`,
+		},
+		{
+			name: "of a report with the issues dash named",
+			kind: "agent.report",
+			refuse: func(r *rig) {
+				r.server.RefuseMailboxID(refusedNoteID, "report-limit")
+			},
+			want: `{"noteId":"` + refusedNoteID + `","reason":"report-limit","issues":["payload: refused by the test"]}`,
+		},
+		{
+			name: "of a report as the one issue when dash named none",
+			kind: "agent.report",
 			refuse: func(r *rig) {
 				r.server.RefuseMailboxIDWithoutIssues(refusedNoteID, "id-in-use")
 			},
@@ -40,7 +59,7 @@ func TestForwarderLeavesTheReasonDashRefusedANote(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRig(t)
 			tt.refuse(r)
-			path := r.write(t, "s1", refusedNoteID+".json", noteEnvelope("mission.observation"))
+			path := r.write(t, "s1", refusedNoteID+".json", noteEnvelope(tt.kind))
 			r.start(t, r.forwarder())
 
 			waitFor(t, "the file to be deleted", func() bool { return !fileExists(path) })

@@ -112,6 +112,24 @@ func TestForwarderAnswersALoneOversizedQuestionAsTooLarge(t *testing.T) {
 	waitFor(t, "the oversized file to be set aside", func() bool { return !fileExists(path) })
 }
 
+func TestForwarderLeavesARecordOfALoneOversizedReport(t *testing.T) {
+	r := newRigWithBodyLimit(t, 2000)
+	path := r.write(t, refusedSession, refusedNoteID+".json",
+		`{"kind":"agent.report","id":"`+refusedNoteID+`","payload":{"details":"`+strings.Repeat("x", 5000)+`"}}`)
+	r.start(t, r.forwarder())
+
+	waitFor(t, "the oversized file to be set aside", func() bool { return !fileExists(path) })
+
+	raw, err := os.ReadFile(filepath.Join(r.root, refusedSession, "notes", "."+refusedNoteID+".refused.json"))
+	if err != nil {
+		t.Fatalf("the refusal record was not written: %v", err)
+	}
+	want := `{"noteId":"` + refusedNoteID + `","reason":"too-large","issues":["too-large"]}`
+	if string(raw) != want {
+		t.Errorf("refusal record = %s, want %s", raw, want)
+	}
+}
+
 func TestForwarderRefusesAQuestionNamingAnArtifactItRejected(t *testing.T) {
 	r := newRig(t)
 	r.server.RefuseArtifactUploads(http.StatusUnprocessableEntity, "too-large")

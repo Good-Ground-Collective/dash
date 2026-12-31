@@ -33,8 +33,8 @@ func TestAdmitsReadsNamesAsMissionControlDoes(t *testing.T) {
 		{"the last of two names is another's", `{"payload":{"sessionId":"own","sessionId":"victim"}}`, false, false},
 		{"the last of two names is its own", `{"payload":{"sessionId":"victim","sessionId":"own"}}`, true, true},
 		{"its own task", `{"payload":{"sessionId":"own","taskId":"task-1"}}`, true, true},
-		{"another task", `{"payload":{"sessionId":"own","taskId":"task-2"}}`, true, false},
-		{"a null task", `{"payload":{"sessionId":"own","taskId":null}}`, true, false},
+		{"another task", `{"payload":{"sessionId":"own","taskId":"task-2"}}`, false, false},
+		{"a null task", `{"payload":{"sessionId":"own","taskId":null}}`, false, false},
 		{"not an object", `["own"]`, false, false},
 	}
 	for _, tc := range cases {
@@ -123,6 +123,7 @@ func TestABoxedRunFilesNotesOnlyForItsMission(t *testing.T) {
 		"a doubled scope":       {assigned, note(`"scope":{"kind":"epic","id":"1"},"Scope":{"kind":"epic","id":"2"}`), true},
 		"no assigned mission":   {boxed, note(`"repository":"owner/repo","scope":{"kind":"epic","id":"owner/repo#1"}`), true},
 		"a question":            {boxed, []byte(`{"kind":"agent.question","payload":{"sessionId":"own"}}`), false},
+		"a report":              {boxed, []byte(`{"kind":"agent.report","payload":{"sessionId":"own","taskId":"task-1"}}`), false},
 		"a run on this machine": {runscope.Scope{}, note(`"scope":{"kind":"epic","id":"owner/repo#2"}`), false},
 	}
 	for name, test := range cases {
