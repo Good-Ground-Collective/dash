@@ -26,6 +26,7 @@ func boxEnvironment(taskID string, identity *runIdentity, mission *missionRun) [
 		"AGENTIC_STATE_DIR=" + sandbox.MailboxMount,
 		"DASH_STATE_DIR=" + sandbox.HooksMount,
 		"DASH_TASK_ID=" + taskID,
+		sandboxVariable + "=" + sandboxContainer,
 		"DASH_CLAUDE_PATH=" + boxClaude,
 		"npm_config_store_dir=" + sandbox.StoreMount,
 		"pnpm_config_store_dir=" + sandbox.StoreMount,

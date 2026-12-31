@@ -41,9 +41,12 @@ func (s Scope) HasStem(stem string) bool {
 }
 
 // AdmitsEnvelope says whether the mailbox envelope names one of the run's
-// sessions. An answer from a boxed run may only withdraw a question: nobody
-// sits at its terminal, and an answer given there is kept as the owner's own
-// decision for whatever mission the question names.
+// sessions, and no task but the run's. A boxed run's message that names another
+// task, or a null one, is held without a refusal record: a tool copies the task
+// id the run was given, so only a forged id is affected. An answer from a boxed
+// run may only withdraw a question: nobody sits at its terminal, and an answer
+// given there is kept as the owner's own decision for whatever mission the
+// question names.
 func (s Scope) AdmitsEnvelope(envelope []byte) bool {
 	if !s.Boxed {
 		return true
@@ -53,7 +56,7 @@ func (s Scope) AdmitsEnvelope(envelope []byte) bool {
 		return false
 	}
 	payload, ok := objectOf(message["payload"])
-	if !ok || !s.holds(payload["sessionId"]) {
+	if !ok || !s.holds(payload["sessionId"]) || !s.namesNoOtherTask(payload) {
 		return false
 	}
 	if kind, _ := textOf(message["kind"]); kind != "agent.answer" {
@@ -111,9 +114,12 @@ func (s Scope) AdmitsHeartbeat(heartbeat []byte) bool {
 		return true
 	}
 	payload, ok := payloadOf(heartbeat)
-	if !ok || !s.holds(payload["sessionId"]) {
-		return false
-	}
+	return ok && s.holds(payload["sessionId"]) && s.namesNoOtherTask(payload)
+}
+
+// namesNoOtherTask says whether the payload names the run's task or no task at
+// all. A null names one that is not the run's.
+func (s Scope) namesNoOtherTask(payload map[string]json.RawMessage) bool {
 	task, named := payload["taskId"]
 	if !named {
 		return true

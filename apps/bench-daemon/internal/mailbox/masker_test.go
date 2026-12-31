@@ -121,6 +121,23 @@ func TestForwarderMasksCredentialsInAPermissionQuestion(t *testing.T) {
 	}
 }
 
+func TestForwarderMasksCredentialsInAReport(t *testing.T) {
+	r := newRig(t)
+	path := r.write(t, "s1", "r-1.json", fmt.Sprintf(
+		`{"schemaVersion":"1.0","kind":"agent.report","id":"r-1","payload":{"sessionId":"s1","details":"git push with %s failed for %s"}}`,
+		fakeGitHubToken, fakeClaudeToken))
+	forwarder := r.forwarder()
+	forwarder.Masker = fakeMasker()
+	r.start(t, forwarder)
+
+	waitFor(t, "the report to be deleted", func() bool { return !fileExists(path) })
+
+	sent := r.server.MailboxEnvelopes()
+	if len(sent) != 1 || !strings.Contains(sent[0], "git push with [redacted] failed for [redacted]") {
+		t.Fatalf("Dash received %q, want the masked report", sent)
+	}
+}
+
 func TestMaskerRewritesWaitingFilesForWhoeverSendsThem(t *testing.T) {
 	r := newRig(t)
 	original := r.writeContent(t, "s1", "holding "+fakeClaudeToken)

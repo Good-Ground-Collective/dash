@@ -277,6 +277,45 @@ func TestServeKeepsAnEndedRunsFilesUntilTheyAreDeliveredAcrossARestart(t *testin
 	}
 }
 
+// reportingScript is a runner whose session files one report and ends.
+const reportingScript = `read -r start
+` + readyLine + `
+session="s-$DASH_TASK_ID"
+box="$AGENTIC_STATE_DIR/$session"
+mkdir -p "$box/outbox"
+printf '{"schemaVersion":"1.0","kind":"agent.report","id":"a1000000-0000-4000-8000-000000000001","payload":{"sessionId":"%s","taskId":"%s"}}' "$session" "$DASH_TASK_ID" > "$box/outbox/report.json"
+echo '{"type":"session","sessionId":"'$session'","model":"m","pluginErrors":[]}'
+printf '%s\n%s\n' "$AGENTIC_STATE_DIR" "$DASH_STATE_DIR" > "$MARKER/roots-$DASH_TASK_ID"
+echo '{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":1}'
+`
+
+func TestServeDeliversAReportStillWaitingWhenItsContainerRunEnded(t *testing.T) {
+	b := newRunBench(t, reportingScript)
+	b.server.SetMailboxOutage(true)
+	taskID := b.server.QueueTask("report")
+	b.boxedRun(t, taskID)
+
+	b.start(t)
+	mailboxRoot, _ := b.roots(t, taskID)
+	waitFor(t, "the result", func() bool { return len(b.server.TaskResults()) == 1 })
+	b.morePolls(t)
+	report := filepath.Join(mailboxRoot, "s-"+taskID, "outbox", "report.json")
+	if _, err := os.Stat(report); err != nil {
+		t.Fatalf("the undelivered report is gone: %v", err)
+	}
+
+	if err := b.template.States.End(taskID); err != nil {
+		t.Fatal(err)
+	}
+	b.server.SetMailboxOutage(false)
+
+	b.stateRemoved(t, taskID)
+	b.stop()
+	if diff := cmp.Diff([]string{"a1000000-0000-4000-8000-000000000001"}, sentIDs(t, b.server.MailboxEnvelopes())); diff != "" {
+		t.Errorf("envelopes sent (-want +got):\n%s", diff)
+	}
+}
+
 func TestServeDealsWithWhatArrivesAfterARunHasEnded(t *testing.T) {
 	b := newRunBench(t, writingScript)
 	taskID := b.server.QueueTask("quick")

@@ -13,6 +13,9 @@ import (
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
+// sandboxVariable tells a run whether it works in a container or on the host.
+const sandboxVariable = "DASH_TASK_SANDBOX"
+
 var errGitUnusable = errors.New("the git of this bench cannot be used for a run")
 
 // preparation is what getting a task ready to run produced: the toolchain's
@@ -205,13 +208,14 @@ func noCloneMessage(repository *string) string {
 	return "No clone of " + *repository + " on this bench"
 }
 
-// runnerEnvironment is the daemon's environment with the task's variables set
-// and the toolchain's directories first on PATH. No run inherits a credential
-// from the daemon, a switch that would send it to another model provider or
-// address, or a setting that would lead gh or git to a login of the bench. The
-// run's own credentials go in their place. A boxed run also inherits no
-// telemetry setting, so nothing leads it to the bench's metrics tee, which
-// forwards with the bench's key whatever session an export names.
+// runnerEnvironment is the environment of a runner on the host: the daemon's
+// environment with the task's variables set and the toolchain's directories
+// first on PATH. No run inherits a credential from the daemon, a switch that
+// would send it to another model provider or address, or a setting that would
+// lead gh or git to a login of the bench. The run's own credentials go in their
+// place. A run whose state is marked boxed also inherits no telemetry setting,
+// so nothing leads it to the bench's metrics tee, which forwards with the
+// bench's key whatever session an export names.
 func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, identity *runIdentity, mission *missionRun) []string {
 	inherited := s.environ()
 
@@ -228,6 +232,7 @@ func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, i
 		"AGENTIC_STATE_DIR="+environment.AgenticStateDir,
 		"DASH_STATE_DIR="+environment.DashStateDir,
 		"DASH_TASK_ID="+taskID,
+		sandboxVariable+"="+sandboxHost,
 		"DASH_CLAUDE_PATH="+environment.ClaudePath,
 	)
 	env = append(env, mission.environment()...)
@@ -259,7 +264,7 @@ func isTelemetry(name string) bool {
 // to a credential.
 func isDropped(name string) bool {
 	switch name {
-	case "PATH", "AGENTIC_STATE_DIR", "DASH_STATE_DIR", "DASH_TASK_ID", "DASH_CLAUDE_PATH", flightRulesConfig,
+	case "PATH", "AGENTIC_STATE_DIR", "DASH_STATE_DIR", "DASH_TASK_ID", "DASH_CLAUDE_PATH", sandboxVariable, flightRulesConfig,
 		"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
 		"FLIGHT_RULES_GITHUB_APP_TOKEN", "FLIGHT_RULES_GITHUB_APP_TOKEN_FILE", "FLIGHT_RULES_GITHUB_APP_SLUG",
 		"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",

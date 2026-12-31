@@ -94,6 +94,7 @@ func runHelper(behaviour string) int {
 		"DASH_STATE_DIR":    os.Getenv("DASH_STATE_DIR"),
 		"DASH_TASK_ID":      taskID,
 		"DASH_CLAUDE_PATH":  os.Getenv("DASH_CLAUDE_PATH"),
+		"DASH_TASK_SANDBOX": os.Getenv("DASH_TASK_SANDBOX"),
 		"INHERITED":         os.Getenv("INHERITED"),
 	}
 	for _, name := range credentialVariables {

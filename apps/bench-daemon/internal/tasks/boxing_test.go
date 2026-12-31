@@ -209,6 +209,8 @@ func TestSupervisorRunsABoxedTaskInAContainer(t *testing.T) {
 func TestBoxedRunnerHasOnlyItsFixedEnvironment(t *testing.T) {
 	b := newContainerBench(t, done)
 	id := b.server.QueueTask("environment")
+	daemon := b.supervisor.Environ
+	b.supervisor.Environ = func() []string { return append(daemon(), "DASH_TASK_SANDBOX=host") }
 
 	b.start()
 	b.waitForResult()
@@ -223,7 +225,7 @@ func TestBoxedRunnerHasOnlyItsFixedEnvironment(t *testing.T) {
 	}
 	want := []string{
 		"AGENTIC_STATE_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "DASH_CLAUDE_PATH", "DASH_STATE_DIR",
-		"DASH_TASK_ID", "GH_CONFIG_DIR", "GH_TOKEN", "GIT_ASKPASS", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0",
+		"DASH_TASK_ID", "DASH_TASK_SANDBOX", "GH_CONFIG_DIR", "GH_TOKEN", "GIT_ASKPASS", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0",
 		"GIT_CONFIG_VALUE_0", "HOME", "OTEL_RESOURCE_ATTRIBUTES", "npm_config_store_dir",
 		"pnpm_config_store_dir",
 	}
@@ -233,7 +235,7 @@ func TestBoxedRunnerHasOnlyItsFixedEnvironment(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("variables (-want +got):\n%s", diff)
 	}
-	if values["DASH_TASK_ID"] != id || values["CLAUDE_CONFIG_DIR"] != "/run/dash/state/claude" {
+	if values["DASH_TASK_ID"] != id || values["DASH_TASK_SANDBOX"] != "container" || values["CLAUDE_CONFIG_DIR"] != "/run/dash/state/claude" {
 		t.Errorf("environment = %v", runner.Env)
 	}
 	for name, value := range values {
@@ -448,6 +450,9 @@ func TestSupervisorRunsEachTaskWhereItAsks(t *testing.T) {
 			blocked := slices.ContainsFunc(events, func(event string) bool { return strings.HasPrefix(event, "run nft ") })
 			if blocked != test.blocked {
 				t.Errorf("blocked = %t, want %t: %v", blocked, test.blocked, events)
+			}
+			if test.host && !strings.Contains(b.file("env-"+id+".json"), `"DASH_TASK_SANDBOX":"host"`) {
+				t.Errorf("runner environment = %s, want it told it is on the host", b.file("env-"+id+".json"))
 			}
 			b.wantNothingLeft()
 		})
