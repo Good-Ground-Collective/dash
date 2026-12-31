@@ -22,18 +22,18 @@ export const reportIds = {
 
 /** What is kept of the text of `messageWithNuls`. */
 export const keptFromNuls = {
-  sessionId: 'session-reports',
-  agentId: 'sub-agent',
-  agentType: 'explorer',
-  repository: 'example/widgets',
-  sandbox: 'container',
-  dashHooksVersion: '1.2.3',
-  area: 'sandbox',
-  component: 'flight-rules:execute-work',
-  summary: 'The install takes ten minutes.',
-  details: 'Every run downloads the same packages again.',
-  workaround: 'Waited.',
-  suggestion: 'Cache the packages.',
+  sessionId: 'session\uFFFD-reports',
+  agentId: 'sub\uFFFD-agent',
+  agentType: 'explore\uFFFDr',
+  repository: 'example/wid\uFFFDgets',
+  sandbox: 'cont\uFFFDainer',
+  dashHooksVersion: '1.2\uFFFD.3',
+  area: 'sand\uFFFDbox',
+  component: 'flight-rules:\uFFFDexecute-work',
+  summary: 'The install\uFFFD takes ten minutes.\uFFFD',
+  details: '\uFFFDEvery run downloads the same packages again.',
+  workaround: 'Wai\uFFFDted.',
+  suggestion: 'Cache the\uFFFD packages.',
 } as const;
 
 /** Builds the report envelopes and drafts the report tests share. */

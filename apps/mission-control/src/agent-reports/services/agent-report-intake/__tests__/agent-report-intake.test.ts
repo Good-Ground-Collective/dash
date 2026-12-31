@@ -105,7 +105,7 @@ describe('StoredAgentReportIntake', () => {
 });
 
 describe('StoredAgentReportIntake taking a report that holds U+0000', () => {
-  it('keeps its text without them and knows it when it is sent again', async () => {
+  it('keeps its text with U+FFFD in their place and knows it when it is sent again', async () => {
     const message = AgentReportFixtures.messageWithNuls();
     const report = { caller, reporterName: 'desk-bench', message };
 
@@ -119,6 +119,27 @@ describe('StoredAgentReportIntake taking a report that holds U+0000', () => {
     });
 
     expect(reports.all()).toEqual([expect.objectContaining(keptFromNuls)]);
+  });
+
+  it('keeps text made only of U+0000 as long as it was sent', async () => {
+    const message = AgentReportFixtures.message({
+      sessionId: '\0'.repeat(2),
+      area: '\0'.repeat(3),
+      summary: '\0'.repeat(4),
+      details: '\0'.repeat(5),
+    });
+
+    expect(
+      await intake.take({ caller, reporterName: 'desk-bench', message }),
+    ).toEqual({ outcome: 'created', reportId: message.id });
+    expect(reports.all()).toEqual([
+      expect.objectContaining({
+        sessionId: '\uFFFD'.repeat(2),
+        area: '\uFFFD'.repeat(3),
+        summary: '\uFFFD'.repeat(4),
+        details: '\uFFFD'.repeat(5),
+      }),
+    ]);
   });
 });
 

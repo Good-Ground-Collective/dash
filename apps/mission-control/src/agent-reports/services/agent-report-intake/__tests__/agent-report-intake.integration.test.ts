@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(databaseUrl === null)('agent report intake on Postgres', () => {
-  it('stores a report that holds U+0000 without them and knows it when it is sent again', async () => {
+  it('stores a report that holds U+0000 with U+FFFD in their place and knows it when it is sent again', async () => {
     const database = AgentReportsDatabase.required(store);
     const intake = new StoredAgentReportIntake({
       reports: database.reports,
@@ -58,7 +58,7 @@ describe.skipIf(databaseUrl === null)('agent report intake on Postgres', () => {
     expect(await database.stored()).toEqual([
       expect.objectContaining({
         ...keptFromNuls,
-        taskId: reportIds.deskTask,
+        taskId: null,
         receivedAt: expect.any(Date),
       }),
     ]);
