@@ -2,6 +2,7 @@ import { agentAnswer } from '#src/messages/agent/agent-answer.js';
 import { agentArtifact } from '#src/messages/agent/agent-artifact.js';
 import { agentHeartbeat } from '#src/messages/agent/agent-heartbeat.js';
 import { agentQuestion } from '#src/messages/agent/agent-question.js';
+import { agentReport } from '#src/messages/agent/agent-report.js';
 import { agentStop } from '#src/messages/agent/agent-stop.js';
 import { artifactComment } from '#src/messages/artifact-comment.js';
 import { artifactStatus } from '#src/messages/artifact-status.js';
@@ -36,6 +37,7 @@ export const messageRegistry = [
   agentAnswer,
   agentArtifact,
   agentStop,
+  agentReport,
   artifactComment,
   artifactStatus,
   missionStatus,

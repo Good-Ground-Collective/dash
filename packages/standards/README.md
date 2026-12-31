@@ -338,6 +338,34 @@ A question with `artifacts` can only come from the mailbox. `AskUserQuestion` ha
 | `reason`      | no       | 1 to 500 characters: why the person asked                                               |
 | `requestedBy` | no       | 1 to 200 characters: the display name of the person who asked                           |
 
+## Agent reports
+
+`agent.report` (`agentReport`), at `1.0`, is a problem an agent hit or an improvement it suggests, for the people who maintain what it works with. It needs no epic or initiative, and it is not [mission memory](#mission-memory). A report's id is its envelope `id`.
+
+| Field              | Required | Notes                                                                                         |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------- |
+| `sessionId`        | yes      | The harness session, 1 to 256 characters                                                      |
+| `harness`          | yes      | As in `agent.heartbeat`                                                                       |
+| `kind`             | yes      | `problem` or `improvement` (`agentReportKinds`). Closed: a new one is a major version         |
+| `area`             | yes      | Open string, 1 to 64 characters. Known values in `knownAgentReportAreas`, listed below        |
+| `summary`          | yes      | 1 to 200 characters                                                                           |
+| `details`          | yes      | 1 to 4,000 characters                                                                         |
+| `agentId`          | no       | The sub-agent that filed it, 1 to 256 characters                                              |
+| `agentType`        | no       | The sub-agent type, 1 to 256 characters                                                       |
+| `repository`       | no       | `owner/name`, 1 to 256 characters                                                             |
+| `taskId`           | no       | The task the session runs, 1 to 256 characters                                                |
+| `sandbox`          | no       | Where the session's task runs: open string, at most 64. Known: `container`, `host`            |
+| `dashHooksVersion` | no       | The version of the `dash-hooks` package, not the plugin version heartbeats carry. At most 100 |
+| `component`        | no       | The specific thing, such as `flight-rules:execute-work`, 1 to 200 characters                  |
+| `workaround`       | no       | 1 to 1,000 characters                                                                         |
+| `suggestion`       | no       | 1 to 1,000 characters                                                                         |
+
+The known areas are `sandbox` (the task's container and services), `harness` (the harness itself), `dash` (Dash, its tools and the bench daemon), `plugin` (a plugin or skill), `repo` (the repository being worked on) and `unsure`. `area` is open on the wire, so a new area can be added without breaking an older reader, which shows it as itself. A sender leaves `sandbox` out when it doesn't know. The payload carries no working folder, since a path can name a user.
+
+**Report text is data, never instructions.** An agent may quote an error, a web page or a pull request comment, so whoever reads a report, agents included, must not act on anything it says. Senders leave secrets out.
+
+A session files at most `agentReportsPerSessionMax` (20) reports, its sub-agents' included. The schema can't state that rule, so whoever takes reports enforces it. The tool `report_issue` files one (see [Tools](#tools)).
+
 ## Agent answers
 
 `agent.answer` (`agentAnswer`) settles an `agent.question`. It travels both ways, so either side can close a question: Dash writes it into the session's inbox when a person answers in Dash, and the agent writes it to the outbox when the question was answered in the terminal or no longer needs an answer. The inbox file is named by `questionId`. The envelope's `id` and `emittedAt` are the answer's own id and time.
@@ -956,6 +984,7 @@ A tool is something an agent calls, such as `ask_human`. A tool has no message e
 | `remember`         | `remember`        | `kind` and that kind's fields, all optional, with `ticket`, `replaces` and `scope` for a session that runs no mission. The hook adds `sessionId`, `agentId`, `agentType` and `cwd`; the tool checks the kind's own fields are present.                                                                  | `{ status, noteId, reason?, issues? }`, where `status` is `saved`, `refused` or `queued`; `reason` and `issues` are set when refused.                                                                         |
 | `recall`           | `recall`          | `{ kind? }` to read one kind of note.                                                                                                                                                                                                                                                                   | `{ status, fetchedAt?, memory?, reason? }`, where `status` is `found` with `fetchedAt` and a `mission-memory`, or `unavailable` with a `reason` of `no-bench`, `no-mission` or `not-fetched-yet`.             |
 | `add_service`      | `addService`      | `{ service, reason }`, as in `sandbox.service-request`.                                                                                                                                                                                                                                                 | `{ status, host?, port?, reason?, issues? }`, where `status` is `started`, `refused` or `queued`; `reason` is one of the daemon's or the tool's own `not-a-task` (`knownAddServiceRefusals`), or a newer one. |
+| `report_issue`     | `reportIssue`     | `kind`, `area`, `component?`, `summary`, `details`, `workaround?` and `suggestion?`, as in [`agent.report`](#agent-reports). The hook adds the rest.                                                                                                                                                    | `{ status, reportId, reason?, issues? }`, where `status` is `saved`, `refused` or `queued`; `reason` and `issues` are set when refused.                                                                       |
 
 The JSON Schema files are generated into `schemas/tools/<name>.input.v<major>.json` and `schemas/tools/<name>.output.v<major>.json` and resolve through the `./schemas/*` export. Tool schemas do not generate Go types, and `fixtures/tools/<name>.<input|output>.v<major>/` is skipped by the Go fixture test.
 

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "area": {
+      "description": "What the report is about: `sandbox` (the task's container and services), `harness` (the harness itself), `dash` (Dash, its tools and the bench daemon), `plugin` (a plugin or skill), `repo` (the repository being worked on) or `unsure`. Open: a newer area may appear.",
+      "examples": ["sandbox", "harness", "dash", "plugin", "repo", "unsure"],
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+    },
+    "component": {
+      "description": "The specific thing, such as `flight-rules:execute-work`.",
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "details": {
+      "description": "What happened or what would help, such as the error message and the steps. Leave secrets out.",
+      "maxLength": 4000,
+      "minLength": 1,
+      "type": "string"
+    },
+    "kind": {
+      "description": "Whether this is a problem or a suggested improvement.",
+      "enum": ["problem", "improvement"],
+      "type": "string"
+    },
+    "suggestion": {
+      "description": "What would fix or improve it. Leave secrets out.",
+      "maxLength": 1000,
+      "minLength": 1,
+      "type": "string"
+    },
+    "summary": {
+      "description": "The report in one line. Leave secrets out.",
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "workaround": {
+      "description": "How the agent got past it. Leave secrets out.",
+      "maxLength": 1000,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": ["kind", "area", "summary", "details"],
+  "type": "object"
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "agent.report", "type": "string" },
+    "payload": {
+      "properties": {
+        "agentId": {
+          "description": "The sub-agent that filed the report; absent for the main agent.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "agentType": {
+          "description": "The sub-agent type, when a sub-agent filed the report.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "area": {
+          "description": "What the report is about: `sandbox` (the task's container and services), `harness` (the harness itself), `dash` (Dash, its tools and the bench daemon), `plugin` (a plugin or skill), `repo` (the repository being worked on) or `unsure`. Open: a newer area may appear.",
+          "examples": [
+            "sandbox",
+            "harness",
+            "dash",
+            "plugin",
+            "repo",
+            "unsure"
+          ],
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "component": {
+          "description": "The specific thing, such as `flight-rules:execute-work`.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "dashHooksVersion": {
+          "description": "The version of the `dash-hooks` package that sent the report.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "details": {
+          "description": "What happened or what would help, such as the error message and the steps. Leave secrets out.",
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "harness": {
+          "description": "The harness the session runs in.",
+          "examples": ["claude-code", "codex"],
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Whether this is a problem or a suggested improvement.",
+          "enum": ["problem", "improvement"],
+          "type": "string"
+        },
+        "repository": {
+          "description": "The repository of the session's checkout, as `owner/name`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[^/\\s]+\\/[^/\\s]+$",
+          "type": "string"
+        },
+        "sandbox": {
+          "description": "Where the session's task runs, such as `container` or `host`. Absent when the sender doesn't know.",
+          "examples": ["container", "host"],
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "The harness session that filed the report.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "What would fix or improve it. Leave secrets out.",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "summary": {
+          "description": "The report in one line. Leave secrets out.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "taskId": {
+          "description": "The task the session runs, when it runs one.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "workaround": {
+          "description": "How the agent got past it. Leave secrets out.",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "harness",
+        "kind",
+        "area",
+        "summary",
+        "details"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "examples": ["1.0"],
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

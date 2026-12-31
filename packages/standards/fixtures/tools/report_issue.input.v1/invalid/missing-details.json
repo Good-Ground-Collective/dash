@@ -1,0 +1,5 @@
+{
+  "kind": "problem",
+  "area": "sandbox",
+  "summary": "pnpm install fails in the task container"
+}
