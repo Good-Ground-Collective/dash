@@ -56,10 +56,10 @@ type folderKeeper struct {
 	released sync.Once
 }
 
-// openRunFolder makes the run's own folder, with the run's GitHub token in it
-// when it has one, and notes the folder in identity.
-func (s *Supervisor) openRunFolder(task standards.TaskAssignedV1Payload, stateDir string, identity *runIdentity) (*folderKeeper, error) {
-	folder, err := newRunFolder(stateDir, task.TaskID, rand.Reader)
+// openRunFolder makes the run's own folder in parent, with the run's GitHub
+// token in it when it has one, and notes the folder in identity.
+func (s *Supervisor) openRunFolder(task standards.TaskAssignedV1Payload, parent runFolders, identity *runIdentity) (*folderKeeper, error) {
+	folder, err := newRunFolder(parent, task.TaskID, rand.Reader)
 	if err != nil {
 		return nil, err
 	}

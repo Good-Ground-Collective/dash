@@ -45,7 +45,7 @@ func TestABoxedChatAgainstARealEngine(t *testing.T) {
 	}
 	workspaces.Boxes = builder
 	b.supervisor.Workspaces, b.supervisor.Stacks = workspaces, builder
-	b.supervisor.Boxing = &tasks.Boxing{OS: "linux", Workspaces: workspaces, Runner: fixedScript(runner), Images: builder}
+	b.supervisor.Boxing = &tasks.Boxing{OS: "linux", StateDir: t.TempDir(), Workspaces: workspaces, Runner: fixedScript(runner), Images: builder}
 	b.supervisor.TokenCheckEvery = 50 * time.Millisecond
 
 	first := personalCredentials()
@@ -154,6 +154,7 @@ func forbiddenPaths(t *testing.T, b *bench, workspaces string) []string {
 		filepath.Join(other.MailboxRoot(), "planted"),
 		filepath.Join(other.HooksRoot(), "planted"),
 		filepath.Join(b.agentic, ".tasks", "task-other", "github-token"),
+		filepath.Join(tasks.BoxedTokenFolders(b.supervisor.Boxing.StateDir), "task-other", "github-token"),
 		filepath.Join(workspaces, "task-other", "planted"),
 	}
 	for _, path := range paths {

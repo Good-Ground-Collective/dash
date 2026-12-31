@@ -175,7 +175,7 @@ func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, re
 	workspaces := tasks.NewGitWorkspaces(tasksDir, records, runner)
 	stacks.Records = workspaces
 	workspaces.Boxes = stacks
-	boxing := &tasks.Boxing{OS: runtime.GOOS, Workspaces: workspaces, Runner: source, Images: stacks, Cleaner: stacks}
+	boxing := &tasks.Boxing{OS: runtime.GOOS, StateDir: stateDir, Workspaces: workspaces, Runner: source, Images: stacks, Cleaner: stacks}
 	return &tasks.Supervisor{
 		Runner:         source,
 		Env:            tools,

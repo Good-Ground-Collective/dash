@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	// taskStateFolder holds one state folder per run under the mailbox root. No
-	// session's folder can take its name, since a session stem has no dot.
+	// taskStateFolder holds the folders of runs on this machine, under the
+	// mailbox root. No session's folder can take its name, since a session stem
+	// has no dot.
 	taskStateFolder = ".tasks"
 	tokenFileName   = "github-token"
 	ghConfigName    = "gh"
@@ -23,6 +24,9 @@ const (
 	// taskStateMode lets the bench's account enter the state folder and change
 	// what it holds but not list it, so one run cannot find another's folder.
 	taskStateMode = 0o300
+	// boxedTokenFolder holds the folders of runs in a container, under the
+	// daemon's state folder.
+	boxedTokenFolder = "run-tokens"
 	// runNameBytes is how much randomness keeps a run's folder name from being
 	// guessed.
 	runNameBytes = 16
@@ -33,24 +37,55 @@ var (
 	errNotAFolder        = errors.New("something other than a folder is in its place")
 )
 
-// runFolder is the folder of one run in the task state folder. It holds the
-// run's gh config folder and, for a run with GitHub, the file of its token. Its
-// errors never name the folder, since only the run's runner is told where it is.
-type runFolder struct {
-	dir string
+// BoxedTokenFolders is the folder that holds the token folders of runs in a
+// container, given the daemon's state folder. A container engine has to be able
+// to mount from it.
+func BoxedTokenFolders(stateDir string) string {
+	return filepath.Join(stateDir, boxedTokenFolder)
 }
 
-// newRunFolder names a folder for one run of the task, drawn from random and so
-// different from that of every other run.
-func newRunFolder(stateDir, taskID string, random io.Reader) (runFolder, error) {
-	if !filepath.IsAbs(stateDir) || !taskFolderName.MatchString(taskID) {
-		return runFolder{}, fmt.Errorf("%w: task %q under %q", errNoTaskStateFolder, taskID, stateDir)
+// runFolders is a folder that holds the folders of runs, with the mode it is
+// kept at.
+type runFolders struct {
+	dir  string
+	mode fs.FileMode
+}
+
+// hostRunFolders holds the folders of runs on this machine. It cannot be
+// listed.
+func hostRunFolders(mailboxRoot string) runFolders {
+	return runFolders{dir: filepath.Join(mailboxRoot, taskStateFolder), mode: taskStateMode}
+}
+
+// boxedRunFolders holds the folders of runs in a container. A container engine
+// that shares files with a virtual machine may refuse to mount a folder whose
+// parent cannot be listed, so the bench's account can list this one. No
+// container is given it, only one run's folder in it.
+func boxedRunFolders(stateDir string) runFolders {
+	return runFolders{dir: BoxedTokenFolders(stateDir), mode: runFolderMode}
+}
+
+// runFolder is the folder of one run. It holds the run's gh config folder and,
+// for a run with GitHub, the file of its token. Its errors never name the
+// folder, since only the run's runner is told where it is.
+type runFolder struct {
+	dir string
+	// parentMode is the mode of the folder that holds dir.
+	parentMode fs.FileMode
+}
+
+// newRunFolder names a folder in parent for one run of the task, drawn from
+// random and so different from that of every other run.
+func newRunFolder(parent runFolders, taskID string, random io.Reader) (runFolder, error) {
+	if !filepath.IsAbs(parent.dir) || !taskFolderName.MatchString(taskID) {
+		return runFolder{}, fmt.Errorf("%w: task %q in %q", errNoTaskStateFolder, taskID, parent.dir)
 	}
 	suffix := make([]byte, runNameBytes)
 	if _, err := io.ReadFull(random, suffix); err != nil {
 		return runFolder{}, fmt.Errorf("name the run's folder: %w", err)
 	}
-	return runFolder{dir: filepath.Join(stateDir, taskStateFolder, taskID+"-"+hex.EncodeToString(suffix))}, nil
+	dir := filepath.Join(parent.dir, taskID+"-"+hex.EncodeToString(suffix))
+	return runFolder{dir: dir, parentMode: parent.mode}, nil
 }
 
 // TokenPath is where the run's GitHub token is read from.
@@ -95,21 +130,20 @@ func (f runFolder) RemoveToken() error {
 	return nil
 }
 
-// makeFolder makes the run's folder. The state folder above it is made
-// unlistable before the run's folder appears in it, including one found with
-// another mode. The modes are set outright, so the umask has no say in them. A
-// link put where either folder belongs is refused, so no token is written
-// through it.
+// makeFolder makes the run's folder. The folder above it gets its mode before
+// the run's folder appears in it, including one found with another mode. The
+// modes are set outright, so the umask has no say in them. A link put where
+// either folder belongs is refused, so no token is written through it.
 func (f runFolder) makeFolder() error {
-	state := filepath.Dir(f.dir)
-	if err := os.MkdirAll(filepath.Dir(state), runFolderMode); err != nil {
+	parent := filepath.Dir(f.dir)
+	if err := os.MkdirAll(filepath.Dir(parent), runFolderMode); err != nil {
 		return err
 	}
 
-	if err := os.Mkdir(state, taskStateMode); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := os.Mkdir(parent, f.parentMode); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	if err := chmodFolder(state, taskStateMode); err != nil {
+	if err := chmodFolder(parent, f.parentMode); err != nil {
 		return err
 	}
 
@@ -129,12 +163,13 @@ func (f runFolder) Remove() error {
 }
 
 // removeFolder empties the run's folder and then removes it by name, which needs
-// no listing of the state folder. os.RemoveAll on the run's folder would open the
-// state folder for reading, and the state folder stays unlistable because other
-// runs may be live. A run knows where its folder is and may put a link there,
-// so anything but a real folder is removed itself and never looked into.
+// no listing of the folder above it. os.RemoveAll on the run's folder would open
+// that folder for reading, and the one of runs on this machine stays unlistable
+// because other runs may be live. A run knows where its folder is and may put a
+// link there, so anything but a real folder is removed itself and never looked
+// into.
 func (f runFolder) removeFolder() error {
-	if err := chmodFolder(filepath.Dir(f.dir), taskStateMode); err != nil {
+	if err := chmodFolder(filepath.Dir(f.dir), f.parentMode); err != nil {
 		return err
 	}
 
@@ -159,16 +194,15 @@ func (f runFolder) removeFolder() error {
 	return os.Remove(f.dir)
 }
 
-// removeRunFolders deletes every run's folder under stateDir, so it is only for
-// when no run is live. A stateDir that is not absolute names no folder of the
-// bench, so nothing is deleted.
-func removeRunFolders(stateDir string) error {
-	if !filepath.IsAbs(stateDir) {
+// removeRunFolders deletes every run's folder in parent, and parent with them,
+// so it is only for when no run is live. A parent that is not absolute names no
+// folder of the bench, so nothing is deleted.
+func removeRunFolders(parent runFolders) error {
+	if !filepath.IsAbs(parent.dir) {
 		return nil
 	}
-	folder := filepath.Join(stateDir, taskStateFolder)
-	restoreOwnerAccess(folder)
-	if err := os.RemoveAll(folder); err != nil {
+	restoreOwnerAccess(parent.dir)
+	if err := os.RemoveAll(parent.dir); err != nil {
 		return fmt.Errorf("remove the run folders: %w", withoutPath(err))
 	}
 	return nil

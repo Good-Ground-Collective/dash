@@ -66,7 +66,7 @@ func TestAChatWithARefusedRestrictionAndRevokedCredentialsKeepsItsFolder(t *test
 }
 
 func TestClosingTheRunFolderPicksUpARevocationOnlyARefreshHeardOf(t *testing.T) {
-	folder, err := newRunFolder(t.TempDir(), "task-1", rand.Reader)
+	folder, err := newRunFolder(hostRunFolders(t.TempDir()), "task-1", rand.Reader)
 	if err != nil {
 		t.Fatalf("newRunFolder() failed: %v", err)
 	}
