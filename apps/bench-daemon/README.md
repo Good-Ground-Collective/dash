@@ -1063,9 +1063,11 @@ gaps, tracked in
 - What the `dash-hooks` plugin sends while it holds the relay claim never passes
   through the daemon's masking.
 
-Each run has a folder of its own, `<mailbox root>/.tasks/<task id>-<random hex>/`,
-readable by the bench's account alone. The daemon removes it when the run ends,
-and at its next start removes any it was not running to remove.
+Each run has a folder of its own, `<task id>-<random hex>/`, readable by the
+bench's account alone. For a run in a container it is in `run-tokens/` in the
+daemon's state folder, and for a run on the host in `.tasks/` under the mailbox
+root. The daemon removes it when the run ends, and at its next start removes any
+it was not running to remove.
 
 - **gh.** `GH_CONFIG_DIR` points at an empty `gh` folder in the run's folder, so
   `gh` does not read the logins in the bench's `gh` config. A run with no GitHub
@@ -1134,8 +1136,12 @@ to a Claude apps gateway, Claude Code
 [uses the gateway's token](https://code.claude.com/docs/en/authentication#authentication-precedence)
 in place of the one the run was given.
 
-The `.tasks` folder cannot be listed, which keeps a run from coming across
-another run's token, but the account could change the folder's mode back.
+The `.tasks` folder cannot be listed, which keeps a run on the host from coming
+across another run's token, but the account could change the folder's mode back.
+The account can list `run-tokens/`, so a run on the host can see the token
+folders of runs in containers. A container is given only its own run's folder.
+A Mac engine that shares files with its virtual machine, such as Colima, may not
+mount a folder whose parent cannot be listed.
 
 An agent's run turns on the agent's plugins and turns off every other plugin the
 bench has on, keeping `dash-heartbeats@dash` so Dash can follow it.
@@ -1189,8 +1195,9 @@ bench-daemon/runs/<task id>/state/agentic   the run's AGENTIC_STATE_DIR
 bench-daemon/runs/<task id>/state/dash      the run's DASH_STATE_DIR
 ```
 
-Interactive sessions keep using the bench-wide roots. So do the run's token
-folder and mission config, which the daemon writes, and the daemon's own files.
+Interactive sessions keep using the bench-wide roots. So do the token folder of a
+run on the host and a mission's config, which the daemon writes, and the daemon's
+own files.
 
 The daemon sends what each run leaves in its roots as it sends the bench-wide
 mailbox and outbox, while it holds the single-sender claim, and writes the run's
@@ -1403,6 +1410,12 @@ built `FROM` the Dash sandbox image. These are all that is mounted:
 
 The Docker socket, your home folder, SSH keys, `gh` login, Claude config and
 keychain are not, and neither is any other run's folder or token.
+
+A Mac engine that runs containers in a virtual machine has to share the folders
+these come from: the daemon's state folder, `~/.local/state/bench-daemon`,
+writable, and the hooks' state folder, `~/.local/state/dash`, which holds a
+mission's settings. `XDG_STATE_HOME` moves both, and `DASH_STATE_DIR` the hooks'.
+The mailbox root is not one of them.
 
 The tasks of one repository share a pnpm store, a volume named
 `dash-pnpm-store-<repository>-<hash>-<bench>`, so tasks of the same repository

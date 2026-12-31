@@ -100,6 +100,7 @@ func newContainerBench(t *testing.T, behave func(in *bufio.Scanner, out io.Write
 	b.supervisor.Stacks = b.stacks
 	b.supervisor.Boxing = &tasks.Boxing{
 		OS:         "linux",
+		StateDir:   t.TempDir(),
 		Workspaces: b.workspaces,
 		Runner:     fixedScript(b.script),
 		Images:     b.builder,
@@ -189,7 +190,8 @@ func TestSupervisorRunsABoxedTaskInAContainer(t *testing.T) {
 	if !strings.HasPrefix(targets["/workspace"], b.workspaces.Root+string(filepath.Separator)+id+".boxed-") {
 		t.Errorf("mount at /workspace = %q, want the task's boxed folder", targets["/workspace"])
 	}
-	if !strings.HasPrefix(targets["/run/dash/token"], filepath.Join(b.agentic, ".tasks", id+"-")) {
+	tokens := tasks.BoxedTokenFolders(b.supervisor.Boxing.StateDir)
+	if !strings.HasPrefix(targets["/run/dash/token"], filepath.Join(tokens, id+"-")) {
 		t.Errorf("mount at /run/dash/token = %q, want the run's own folder", targets["/run/dash/token"])
 	}
 	if len(runner.Mounts) != 5 {

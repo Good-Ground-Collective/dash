@@ -214,7 +214,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 
 	environment, identity := prepared.environment, prepared.identity
-	folder, err := s.openRunFolder(run.assigned, environment.AgenticStateDir, identity)
+	folder, err := s.openRunFolder(run.assigned, run.runFolders(environment), identity)
 	if err != nil {
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
@@ -300,6 +300,15 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 	run.report(ctx, result)
+}
+
+// runFolders is where the run's own folder goes. A container is given nothing
+// from the mailbox root.
+func (t *taskRun) runFolders(environment Environment) runFolders {
+	if t.boxed {
+		return boxedRunFolders(t.supervisor.Boxing.StateDir)
+	}
+	return hostRunFolders(environment.AgenticStateDir)
 }
 
 // stoppedBeforeStart says whether something stopped the task before its runner

@@ -187,7 +187,8 @@ func TestAStartRemovesWhatACrashLeftWhenDashCannotBeReached(t *testing.T) {
 	dashState := t.TempDir()
 	configs := filepath.Join(dashState, "mission-config", "task-old")
 	runFolder := filepath.Join(b.agentic, ".tasks", "task-research-old")
-	for _, dir := range []string{configs, runFolder} {
+	boxedRunFolder := filepath.Join(tasks.BoxedTokenFolders(b.supervisor.Boxing.StateDir), "task-research-old")
+	for _, dir := range []string{configs, runFolder, boxedRunFolder} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -202,7 +203,7 @@ func TestAStartRemovesWhatACrashLeftWhenDashCannotBeReached(t *testing.T) {
 	if left := b.engine.left(); len(left) != 0 {
 		t.Errorf("left %v at the first poll, want nothing", left)
 	}
-	for _, path := range []string{research, configs, runFolder} {
+	for _, path := range []string{research, configs, runFolder, boxedRunFolder} {
 		if !gone(path) {
 			t.Errorf("%s was still there at the first poll", path)
 		}

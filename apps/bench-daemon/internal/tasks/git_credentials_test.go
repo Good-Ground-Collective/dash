@@ -35,7 +35,7 @@ func newBenchGit(t *testing.T) benchGit {
 	b.write(filepath.Join(home, ".gitconfig"), config)
 
 	stateDir := newStateDir(t)
-	folder, err := newRunFolder(stateDir, "task-1", rand.Reader)
+	folder, err := newRunFolder(hostRunFolders(stateDir), "task-1", rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}

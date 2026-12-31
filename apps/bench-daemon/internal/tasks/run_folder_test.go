@@ -30,7 +30,7 @@ func newStateDir(t *testing.T) string {
 func writtenRunFolder(t *testing.T, stateDir, taskID string) runFolder {
 	t.Helper()
 
-	file, err := newRunFolder(stateDir, taskID, rand.Reader)
+	file, err := newRunFolder(hostRunFolders(stateDir), taskID, rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestRemoveRunFoldersDeletesLinksWithoutFollowingThem(t *testing.T) {
 			target, kept := keptFolder(t)
 			putLink(t, tc.replaced(file), target)
 
-			if err := removeRunFolders(stateDir); err != nil {
+			if err := removeRunFolders(hostRunFolders(stateDir)); err != nil {
 				t.Fatalf("removeRunFolders() failed: %v", err)
 			}
 
@@ -199,8 +199,55 @@ func TestRunFolderWriteRefusesALinkInPlaceOfAFolder(t *testing.T) {
 	}
 }
 
+func TestBoxedRunFolderRefusesALinkInPlaceOfAFolder(t *testing.T) {
+	cases := []struct {
+		name     string
+		replaced func(folder runFolder) string
+	}{
+		{"in place of the run folder", func(folder runFolder) string { return filepath.Dir(folder.TokenPath()) }},
+		{"in place of the folder of token folders", func(folder runFolder) string { return filepath.Dir(filepath.Dir(folder.TokenPath())) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			folder, err := newRunFolder(boxedRunFolders(t.TempDir()), "task-1", rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := folder.WriteToken("first-fake-token"); err != nil {
+				t.Fatal(err)
+			}
+			target, kept := keptFolder(t)
+			putLink(t, tc.replaced(folder), target)
+
+			for _, write := range []func() error{folder.Make, func() error { return folder.WriteToken("second-fake-token") }} {
+				err := write()
+
+				if !errors.Is(err, errNotAFolder) || strings.Contains(err.Error(), filepath.Dir(folder.TokenPath())) {
+					t.Errorf("writing through a link = %v, want errNotAFolder that does not name the run folder", err)
+				}
+			}
+			wantUntouched(t, target, kept)
+		})
+	}
+}
+
+func TestRemoveRunFoldersDeletesALinkInPlaceOfTheFolderOfBoxedTokenFolders(t *testing.T) {
+	stateDir := t.TempDir()
+	target, kept := keptFolder(t)
+	if err := os.Symlink(target, BoxedTokenFolders(stateDir)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeRunFolders(boxedRunFolders(stateDir)); err != nil {
+		t.Fatalf("removeRunFolders() failed: %v", err)
+	}
+
+	wantGone(t, BoxedTokenFolders(stateDir))
+	wantUntouched(t, target, kept)
+}
+
 func TestRunFolderMakeMakesAnEmptyGHConfigFolder(t *testing.T) {
-	folder, err := newRunFolder(newStateDir(t), "task-1", rand.Reader)
+	folder, err := newRunFolder(hostRunFolders(newStateDir(t)), "task-1", rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +278,7 @@ func TestRunFolderRemoveTokenKeepsTheFolder(t *testing.T) {
 }
 
 func TestRunFolderHoldsOnlyTheTokenForItsOwnerAlone(t *testing.T) {
-	file, err := newRunFolder(newStateDir(t), "task-1", rand.Reader)
+	file, err := newRunFolder(hostRunFolders(newStateDir(t)), "task-1", rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +309,7 @@ func TestRunFolderHoldsOnlyTheTokenForItsOwnerAlone(t *testing.T) {
 }
 
 func TestRunFolderWriteRenamesANewFileOverTheOldOne(t *testing.T) {
-	file, err := newRunFolder(newStateDir(t), "task-1", rand.Reader)
+	file, err := newRunFolder(hostRunFolders(newStateDir(t)), "task-1", rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +408,7 @@ func TestNewRunFolderFailsWhenRandomnessDoes(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := newRunFolder(t.TempDir(), "task-1", tc.random)
+			got, err := newRunFolder(hostRunFolders(t.TempDir()), "task-1", tc.random)
 			if !errors.Is(err, tc.want) || got != (runFolder{}) {
 				t.Errorf("newRunFolder() = %+v, %v; want no file and %v", got, err, tc.want)
 			}
@@ -417,7 +464,7 @@ func TestRunFolderRemoveDeletesTheRunFolderWhateverTheModes(t *testing.T) {
 }
 
 func TestRunFolderRemoveOfNothingIsNotAnError(t *testing.T) {
-	file, err := newRunFolder(t.TempDir(), "task-1", rand.Reader)
+	file, err := newRunFolder(hostRunFolders(t.TempDir()), "task-1", rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,7 +492,7 @@ func TestRemoveRunFoldersDeletesEveryLeftover(t *testing.T) {
 	chmod(t, state, 0o000)
 
 	for range 2 {
-		if err := removeRunFolders(stateDir); err != nil {
+		if err := removeRunFolders(hostRunFolders(stateDir)); err != nil {
 			t.Fatalf("removeRunFolders() failed: %v", err)
 		}
 	}
@@ -460,7 +507,7 @@ func TestRemoveRunFoldersIgnoresAStateDirThatIsNotAbsolute(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := removeRunFolders("state"); err != nil {
+	if err := removeRunFolders(hostRunFolders("state")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -476,7 +523,7 @@ func TestRunFoldersOfRunsAtOnceDoNotDisturbEachOther(t *testing.T) {
 	for i := range 8 {
 		runs.Go(func() {
 			for life := range 20 {
-				file, err := newRunFolder(stateDir, fmt.Sprintf("task-%d", i%2), rand.Reader)
+				file, err := newRunFolder(hostRunFolders(stateDir), fmt.Sprintf("task-%d", i%2), rand.Reader)
 				if err != nil {
 					t.Errorf("run %d life %d: newRunFolder() = %v, want no error", i, life, err)
 					return
@@ -539,7 +586,7 @@ func TestNewRunFolderRefusesWhatNamesNoFolderOfTheTask(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := newRunFolder(tc.stateDir, tc.taskID, rand.Reader)
+			got, err := newRunFolder(hostRunFolders(tc.stateDir), tc.taskID, rand.Reader)
 			if !errors.Is(err, errNoTaskStateFolder) {
 				t.Errorf("newRunFolder(%q, %q) = %+v, %v; want errNoTaskStateFolder", tc.stateDir, tc.taskID, got, err)
 			}
