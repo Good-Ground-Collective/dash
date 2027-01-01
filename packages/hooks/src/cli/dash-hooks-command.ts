@@ -128,10 +128,12 @@ export class DashHooksCommand {
     const { event, invocation, deadline } = props;
     const config = HooksConfig.fromEnvironment();
     const relayConfig = await DashHooksCommand.loadRelayConfig();
+    const claude = ClaudeProcessConfig.fromEnvironment();
     const redirected = await GuidanceDispatch.redirect({
       config,
       relayConfig,
       invocation,
+      claude,
     });
     await GuidanceDispatch.announceSessionStart({ config, invocation });
     const heartbeat = redirected
@@ -144,19 +146,11 @@ export class DashHooksCommand {
       DashHooksCommand.startRelay({ config, relayConfig });
     };
 
-    await PermissionDispatch.closeWhenToolRan({
+    await DashHooksCommand.closeTerminalSettled({
+      event,
       config,
       invocation,
       startRelay,
-    }).catch((cause: unknown) => {
-      DashHooksCommand.logFailure(event, cause);
-    });
-    await DashHooksCommand.sendTerminalAnswer({
-      config,
-      invocation,
-      startRelay,
-    }).catch((cause: unknown) => {
-      DashHooksCommand.logFailure(event, cause);
     });
     await DashHooksCommand.serveRelay({
       config,
@@ -172,6 +166,7 @@ export class DashHooksCommand {
       invocation,
       deadline,
       startRelay,
+      claude,
     });
     await DashHooksCommand.routeAsk({
       config,
@@ -181,16 +176,38 @@ export class DashHooksCommand {
     });
   }
 
+  /**
+   * Tells Dash what the terminal settled: a permission prompt whose tool ran, and a question
+   * answered there. A failure in either is logged and the hook carries on.
+   */
+  private static async closeTerminalSettled(props: {
+    event: string | undefined;
+    config: HooksConfig;
+    invocation: HookCall;
+    startRelay: () => void;
+  }): Promise<void> {
+    const { event, ...settled } = props;
+
+    await PermissionDispatch.closeWhenToolRan(settled).catch(
+      (cause: unknown) => {
+        DashHooksCommand.logFailure(event, cause);
+      },
+    );
+    await DashHooksCommand.sendTerminalAnswer(settled).catch(
+      (cause: unknown) => {
+        DashHooksCommand.logFailure(event, cause);
+      },
+    );
+  }
+
   /** Holds the hook for Dash on a permission prompt that goes there. */
   private static async routePermission(
-    props: Omit<Parameters<typeof PermissionDispatch.ask>[0], 'claude'> & {
+    props: Parameters<typeof PermissionDispatch.ask>[0] & {
       relayConfig: RelayConfig | undefined;
     },
   ): Promise<void> {
-    const claude = ClaudeProcessConfig.fromEnvironment();
-
-    if (await PermissionDispatch.routes({ ...props, claude })) {
-      await PermissionDispatch.ask({ ...props, claude });
+    if (await PermissionDispatch.routes(props)) {
+      await PermissionDispatch.ask(props);
     }
   }
 
