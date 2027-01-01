@@ -146,7 +146,7 @@ export class DashHooksCommand {
       DashHooksCommand.startRelay({ config, relayConfig });
     };
 
-    await DashHooksCommand.closeTerminalSettled({
+    await DashHooksCommand.reportTerminalAnswers({
       event,
       config,
       invocation,
@@ -180,7 +180,7 @@ export class DashHooksCommand {
    * Tells Dash what the terminal settled: a permission prompt whose tool ran, and a question
    * answered there. A failure in either is logged and the hook carries on.
    */
-  private static async closeTerminalSettled(props: {
+  private static async reportTerminalAnswers(props: {
     event: string | undefined;
     config: HooksConfig;
     invocation: HookCall;
