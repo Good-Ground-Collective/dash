@@ -106,10 +106,10 @@ describe('AskRedirect when a check fails', () => {
   });
 
   it('leaves the terminal dialog and logs it when the tool server check fails', async () => {
-    const rule = scenario.rule({ registry: new FailingToolServerRegistry() });
+    const registry = new FailingToolServerRegistry();
 
     expect(
-      await scenario.redirect({ rule }).refusalFor(scenario.invocation()),
+      await scenario.redirect({ registry }).refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 

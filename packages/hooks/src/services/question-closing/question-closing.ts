@@ -25,9 +25,7 @@ export class QuestionClosing {
   }
 
   /** The agent no longer needs an answer: the question is withdrawn, and the terminal prompt is the way on. Returns the outbox file the withdrawal was published as. */
-  async withdraw(
-    props: ClosedQuestion & { reason: 'away-off' | 'agent' },
-  ): Promise<string> {
+  async withdraw(props: ClosedQuestion & { reason: 'agent' }): Promise<string> {
     return this.publish(props, {
       outcome: 'withdrawn',
       reason: props.reason,
@@ -50,7 +48,7 @@ export class QuestionClosing {
     question: ClosedQuestion,
     settled: {
       outcome: 'answered' | 'withdrawn';
-      reason?: 'away-off' | 'agent';
+      reason?: 'agent';
     },
     answers: AgentAnswer['payload']['answers'] = [],
   ): Promise<string> {

@@ -1,7 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
 import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
@@ -36,25 +36,26 @@ class Notifications {
 }
 
 describe('dash-hooks permission-request for a prompt that stays in the terminal', () => {
-  it('prints nothing and sends no ask, and the permission_prompt notification then writes the one question heartbeat', async () => {
-    const result = await scenario.runPermissionProcess();
+  it.each(['0', 'unset'] as const)(
+    'prints nothing and sends no ask when attendance is %s, and the permission_prompt notification then writes the one question heartbeat',
+    async (attended) => {
+      const result = await scenario.runPermissionProcess({ attended });
 
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect((await scenario.outbox()).questions).toEqual([]);
-    expect(await scenario.questionHeartbeats()).toEqual([]);
+      expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+      expect((await scenario.outbox()).questions).toEqual([]);
+      expect(await scenario.questionHeartbeats()).toEqual([]);
 
-    await Notifications.run();
+      await Notifications.run();
 
-    const [only, ...others] = await scenario.questionHeartbeats();
-    expect(others).toEqual([]);
-    expect(only?.payload.question).toEqual({
-      text: 'Claude needs your permission to use Bash',
-    });
-  });
+      const [only, ...others] = await scenario.questionHeartbeats();
+      expect(others).toEqual([]);
+      expect(only?.payload.question).toEqual({
+        text: 'Claude needs your permission to use Bash',
+      });
+    },
+  );
 
   it('writes no heartbeat and no ask when the relay is not configured, until the notification', async () => {
-    await scenario.setRole('orchestrator');
-
     const result = await scenario.runPermissionProcess({
       relayConfigured: false,
       benchDaemon: false,
@@ -70,8 +71,6 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
   });
 
   it('writes nothing of its own for AskUserQuestion, which PreToolUse handles', async () => {
-    await scenario.setRole('orchestrator');
-
     const result = await scenario.runPermissionProcess({
       stdin: scenario.permissionStdin({
         toolName: 'AskUserQuestion',
@@ -87,8 +86,6 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
 
 describe('dash-hooks permission-request for a Bash call that turns the sandbox off', () => {
   it('sends no ask and prints nothing, so the terminal prompt decides', async () => {
-    await scenario.setRole('orchestrator');
-
     const result = await scenario.runPermissionProcess({
       stdin: scenario.permissionStdin({
         toolInput: {
@@ -106,8 +103,6 @@ describe('dash-hooks permission-request for a Bash call that turns the sandbox o
 
 describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
   it('holds for Dash, prints the decision, and sends the ask without a question heartbeat', async () => {
-    await scenario.setRole('orchestrator');
-
     const running = scenario.runPermissionProcess();
     const id = await scenario.waitForQuestionId();
     await scenario.decide(id, { decision: { behavior: 'allow' } });
@@ -124,8 +119,6 @@ describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
   });
 
   it('prints a deny with the owner’s note', async () => {
-    await scenario.setRole('orchestrator');
-
     const running = scenario.runPermissionProcess();
     const id = await scenario.waitForQuestionId();
     await scenario.decide(id, {
@@ -144,7 +137,6 @@ describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
 
 describe('dash-hooks permission-request notifications and signals', () => {
   it('adds no second question heartbeat when the permission_prompt notification follows', async () => {
-    await scenario.setRole('orchestrator');
     const running = scenario.runPermissionProcess();
     const id = await scenario.waitForQuestionId();
 
@@ -157,7 +149,6 @@ describe('dash-hooks permission-request notifications and signals', () => {
   });
 
   it('withdraws the ask and prints nothing when it is sent SIGTERM, as Claude Code does when the prompt is answered No', async () => {
-    await scenario.setRole('orchestrator');
     let child: ChildProcess | undefined;
 
     const running = scenario.runPermissionProcess({
@@ -185,7 +176,6 @@ describe('dash-hooks post-tool-use for a prompt held for Dash', () => {
   it.each(['post-tool-use', 'post-tool-use-failure'] as const)(
     'ends without a withdrawal, and the ask closes as answered in the terminal, when %s reports its tool ran',
     async (event) => {
-      await scenario.setRole('orchestrator');
       const running = scenario.runPermissionProcess();
       await scenario.waitForQuestionId();
 
@@ -224,20 +214,7 @@ describe('PermissionDispatch.ask for a routed prompt that goes back to the termi
     ]);
   });
 
-  it('writes the one heartbeat when "I\'m away" turns off', async () => {
-    await scenario.setAway(true);
-    const running = scenario.dispatchAsk({ deliveryWaitMs: 0 });
-    await scenario.waitForQuestions(1);
-    await scenario.setAway(false);
-    await running;
-
-    expect(await scenario.questionTexts()).toEqual([
-      PermissionScenario.FALLBACK_TEXT,
-    ]);
-  });
-
   it('writes the one heartbeat, and still fails, when the router throws', async () => {
-    await scenario.setRole('orchestrator');
     const running = scenario.dispatchAsk({ deliveryWaitMs: 0 });
     const [question] = await scenario.waitForQuestions(1);
     await scenario.garbleAnswer(question?.id ?? '');
@@ -249,7 +226,6 @@ describe('PermissionDispatch.ask for a routed prompt that goes back to the termi
   });
 
   it('writes the one heartbeat, and no withdrawal, when Dash refuses the ask', async () => {
-    await scenario.setRole('orchestrator');
     const running = scenario.dispatchAsk({ deliveryWaitMs: 0 });
     const [question] = await scenario.waitForQuestions(1);
     await scenario.decide(question?.id ?? '', { outcome: 'refused' });
@@ -262,7 +238,6 @@ describe('PermissionDispatch.ask for a routed prompt that goes back to the termi
   });
 
   it('writes the one heartbeat when the answer allows nothing', async () => {
-    await scenario.setRole('orchestrator');
     const running = scenario.dispatchAsk({ deliveryWaitMs: 0 });
     const [question] = await scenario.waitForQuestions(1);
     await scenario.decide(question?.id ?? '', {
@@ -277,9 +252,15 @@ describe('PermissionDispatch.ask for a routed prompt that goes back to the termi
 });
 
 describe('PermissionDispatch.routes', () => {
-  it('keeps the prompt in the terminal and logs the error when the routing check throws', async () => {
-    await scenario.setRole('orchestrator');
+  beforeEach(() => {
+    vi.stubEnv('CLAUDE_CODE_SESSION_ATTENDED', '1');
+  });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('keeps the prompt in the terminal and logs the error when the routing check throws', async () => {
     const routed = await PermissionDispatch.routes({
       config: scenario.state.config,
       // SAFETY: a missing relay config the readiness check cannot read, to make the check throw.
@@ -298,7 +279,6 @@ describe('PermissionDispatch.routes', () => {
   });
 
   it('routes through the bench daemon when this package has no relay configuration', async () => {
-    await scenario.setRole('orchestrator');
     await scenario.state.installBenchService();
 
     const routed = await PermissionDispatch.routes({
@@ -317,7 +297,6 @@ describe('PermissionDispatch.routes', () => {
 
 describe('dash-hooks permission-request in a task session', () => {
   it('routes nothing and prints nothing, so Claude Code falls through to the SDK', async () => {
-    await scenario.setRole('orchestrator');
     await scenario.state.installBenchService();
 
     const result = await HookProcess.run({
@@ -330,6 +309,7 @@ describe('dash-hooks permission-request in a task session', () => {
         DASH_API_KEY: 'dash_dev_test-key-value',
         DASH_REPORTER_NAME: 'test-bench',
         DASH_TASK_ID: 'task-1',
+        CLAUDE_CODE_SESSION_ATTENDED: '1',
       },
     });
 

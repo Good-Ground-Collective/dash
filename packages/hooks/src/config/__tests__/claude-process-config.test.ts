@@ -24,3 +24,23 @@ describe('ClaudeProcessConfig.fromEnvironment', () => {
     ).toBeUndefined();
   });
 });
+
+describe('ClaudeProcessConfig.fromEnvironment attendance', () => {
+  it('is attended when CLAUDE_CODE_SESSION_ATTENDED is 1', () => {
+    expect(
+      ClaudeProcessConfig.fromEnvironment({ CLAUDE_CODE_SESSION_ATTENDED: '1' })
+        .attended,
+    ).toBe(true);
+  });
+
+  it.each([undefined, '', '0', 'true'])(
+    'is unattended when CLAUDE_CODE_SESSION_ATTENDED is %j',
+    (value) => {
+      expect(
+        ClaudeProcessConfig.fromEnvironment({
+          CLAUDE_CODE_SESSION_ATTENDED: value,
+        }).attended,
+      ).toBe(false);
+    },
+  );
+});
