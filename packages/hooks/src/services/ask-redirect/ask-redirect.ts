@@ -1,19 +1,24 @@
 import { z } from 'zod';
 
+import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import type { HookCall } from '#src/contracts/hook-call.js';
 import { hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
-import { DashSessionRule } from '#src/services/dash-session-rule/dash-session-rule.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
+import {
+  FileToolServerRegistry,
+  type ToolServerRegistry,
+} from '#src/services/tool-server-registry/tool-server-registry.js';
 
 const askRedirectPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
   relayConfig: z.instanceof(RelayConfig).optional(),
-  rule: z.instanceof(DashSessionRule).optional(),
+  claude: z.instanceof(ClaudeProcessConfig).optional(),
+  registry: z.custom<ToolServerRegistry>().optional(),
   log: z.custom<HookLog>().optional(),
 });
 
@@ -40,7 +45,8 @@ export interface AskRedirectOutput {
 export class AskRedirect {
   private readonly config: HooksConfig;
   private readonly relayConfig: RelayConfig | undefined;
-  private readonly rule: DashSessionRule;
+  private readonly claude: ClaudeProcessConfig;
+  private readonly registry: ToolServerRegistry;
   private readonly log: HookLog;
 
   constructor(props: AskRedirectProps) {
@@ -49,9 +55,9 @@ export class AskRedirect {
     this.config = valid.config;
     this.relayConfig = valid.relayConfig;
     this.log = valid.log ?? new FileHookLog({ logPath: valid.config.logPath });
-    this.rule =
-      valid.rule ??
-      new DashSessionRule({ config: valid.config, log: this.log });
+    this.claude = valid.claude ?? ClaudeProcessConfig.fromEnvironment();
+    this.registry =
+      valid.registry ?? new FileToolServerRegistry({ config: valid.config });
   }
 
   /** The refusal to print for this invocation, if it earns one, or `undefined` when the question should go on as it would without this. Never rejects. */
@@ -80,7 +86,7 @@ export class AskRedirect {
     if (!input.success || input.data.toolName !== 'AskUserQuestion') {
       return undefined;
     }
-    if (!this.rule.toolServerRunning()) {
+    if (!this.registry.isRunning(this.claude.claudePid)) {
       return undefined;
     }
     if (

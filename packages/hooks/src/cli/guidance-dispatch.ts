@@ -1,3 +1,4 @@
+import type { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { ClaudeSettingsConfig } from '#src/config/claude-settings-config.js';
 import type { HooksConfig } from '#src/config/hooks-config.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
@@ -19,11 +20,13 @@ export class GuidanceDispatch {
     config: HooksConfig;
     relayConfig: RelayConfig | undefined;
     invocation: HookCall;
+    claude: ClaudeProcessConfig;
   }): Promise<boolean> {
     try {
       const output = await new AskRedirect({
         config: props.config,
         relayConfig: props.relayConfig,
+        claude: props.claude,
       }).refusalFor(props.invocation);
 
       if (output === undefined) {

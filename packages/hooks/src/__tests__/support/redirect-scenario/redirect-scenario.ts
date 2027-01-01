@@ -16,13 +16,12 @@ import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { ClaudeSettingsConfig } from '#src/config/claude-settings-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { AskRedirect } from '#src/services/ask-redirect/ask-redirect.js';
-import {
-  DashSessionRule,
-  type DashSessionRuleProps,
-} from '#src/services/dash-session-rule/dash-session-rule.js';
 import type { JsonValue } from '#src/services/permission-router/tool-call/json-value.js';
 import { FlightRulesMarkerReader } from '#src/services/running-mission/flight-rules-marker-reader.js';
-import { FileToolServerRegistry } from '#src/services/tool-server-registry/tool-server-registry.js';
+import {
+  FileToolServerRegistry,
+  type ToolServerRegistry,
+} from '#src/services/tool-server-registry/tool-server-registry.js';
 
 const payloadSchema = z.record(z.string(), z.json());
 
@@ -105,21 +104,9 @@ export class RedirectScenario extends PermissionScenario {
     await rm(this.markerFile());
   }
 
-  /** The rule as the hook builds it, reading this scenario's scratch state and the tool server record under its Claude Code process. */
-  rule(overrides: Partial<DashSessionRuleProps> = {}): DashSessionRule {
-    return new DashSessionRule({
-      config: this.hooksConfig,
-      claude: new ClaudeProcessConfig({
-        claudePid: RedirectScenario.CLAUDE_PID,
-      }),
-      log: this.log,
-      ...overrides,
-    });
-  }
-
   /** The redirect as the hook builds it; `deliverable` (default true) gives it a relay configuration that can send. */
   redirect(
-    props: { rule?: DashSessionRule; deliverable?: boolean } = {},
+    props: { registry?: ToolServerRegistry; deliverable?: boolean } = {},
   ): AskRedirect {
     return new AskRedirect({
       config: this.hooksConfig,
@@ -127,7 +114,10 @@ export class RedirectScenario extends PermissionScenario {
         props.deliverable === false
           ? undefined
           : this.state.relayConfig('http://127.0.0.1:9'),
-      rule: props.rule ?? this.rule(),
+      claude: new ClaudeProcessConfig({
+        claudePid: RedirectScenario.CLAUDE_PID,
+      }),
+      registry: props.registry,
       log: this.log,
     });
   }

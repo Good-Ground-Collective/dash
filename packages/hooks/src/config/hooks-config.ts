@@ -241,7 +241,7 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'relay-confirmed-artifacts.json');
   }
 
-  /** The owner's "I'm away" flag as Mission Control last reported it, cached for the hooks. */
+  /** The owner's "I'm away" flag as Mission Control last reported it. */
   get awayCachePath(): string {
     return path.join(this.stateDirectory, 'away.json');
   }

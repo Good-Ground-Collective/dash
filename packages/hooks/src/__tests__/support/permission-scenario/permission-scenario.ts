@@ -15,6 +15,7 @@ import {
 } from '#src/services/permission-router/permission-router.js';
 import type { PermissionInvocation } from '#src/services/permission-router/permission-invocation.js';
 import { PermissionDispatch } from '#src/cli/permission-dispatch.js';
+import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
 
 /** What Dash writes back for a permission ask. */
@@ -36,6 +37,7 @@ export class PermissionScenario extends AskScenario {
   ): MailboxPermissionRouter {
     return new MailboxPermissionRouter({
       config: this.state.config,
+      claude: new ClaudeProcessConfig({ attended: true }),
       pollIntervalMs: 20,
       timeoutMs: AskScenario.ROUTER_TIMEOUT_MS,
       waitMs: AskScenario.ROUTER_TIMEOUT_MS,
@@ -132,7 +134,7 @@ export class PermissionScenario extends AskScenario {
     return file;
   }
 
-  /** Runs the real `dash-hooks <command>` process. `relayConfigured` (default true) sets this package's relay environment; `benchDaemon` (default true) installs the bench daemon's marker, so a routed prompt is held but no relay starts. */
+  /** Runs the real `dash-hooks <command>` process, in a session a person attends unless `attended` says `0` or leaves the variable `unset`. `relayConfigured` (default true) sets this package's relay environment; `benchDaemon` (default true) installs the bench daemon's marker, so a routed prompt is held but no relay starts. */
   async runPermissionProcess(
     props: {
       command?: string;
@@ -140,13 +142,19 @@ export class PermissionScenario extends AskScenario {
       onStart?: Parameters<typeof HookProcess.run>[0]['onStart'];
       relayConfigured?: boolean;
       benchDaemon?: boolean;
+      attended?: '0' | '1' | 'unset';
     } = {},
   ): Promise<HookRun> {
     if (props.benchDaemon !== false) {
       await this.state.installBenchService();
     }
 
-    const mailbox = { AGENTIC_STATE_DIR: this.state.config.mailboxRoot };
+    const attended = props.attended ?? '1';
+    const folder = { AGENTIC_STATE_DIR: this.state.config.mailboxRoot };
+    const mailbox =
+      attended === 'unset'
+        ? folder
+        : { ...folder, CLAUDE_CODE_SESSION_ATTENDED: attended };
     const env =
       props.relayConfigured === false
         ? mailbox

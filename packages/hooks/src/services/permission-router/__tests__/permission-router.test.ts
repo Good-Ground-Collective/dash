@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
 import { PermissionScenario } from '#src/__tests__/support/permission-scenario/permission-scenario.js';
+import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { MailboxPermissionRouter } from '#src/services/permission-router/permission-router.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 
@@ -20,32 +21,32 @@ afterEach(async () => {
 });
 
 describe('MailboxPermissionRouter routing', () => {
-  it('does not route a worker session while the owner is not away', async () => {
-    expect(
-      await scenario.permissionRouter().routes(scenario.permissionInvocation()),
-    ).toBe(false);
-  });
+  it.each([
+    ['with no away flag', async () => undefined],
+    ['while the owner is away', () => scenario.setAway(true)],
+    ['while the owner is present', () => scenario.setAway(false)],
+  ])(
+    'routes an ordinary attended session %s, with no tool server running',
+    async (_case, set) => {
+      await set();
 
-  it('routes a worker session while the owner is away', async () => {
-    await scenario.setAway(true);
+      expect(
+        await scenario
+          .permissionRouter()
+          .routes(scenario.permissionInvocation()),
+      ).toBe(true);
+    },
+  );
 
-    expect(
-      await scenario.permissionRouter().routes(scenario.permissionInvocation()),
-    ).toBe(true);
-  });
+  it('does not route an unattended session', async () => {
+    const router = scenario.permissionRouter({
+      claude: new ClaudeProcessConfig({ attended: false }),
+    });
 
-  it('routes an orchestrator session whether or not the owner is away', async () => {
-    await scenario.setRole('orchestrator');
-    await scenario.setAway(false);
-
-    expect(
-      await scenario.permissionRouter().routes(scenario.permissionInvocation()),
-    ).toBe(true);
+    expect(await router.routes(scenario.permissionInvocation())).toBe(false);
   });
 
   it('never routes AskUserQuestion, which PreToolUse handles', async () => {
-    await scenario.setRole('orchestrator');
-
     expect(
       await scenario.permissionRouter().routes(
         scenario.permissionInvocation({
@@ -56,7 +57,6 @@ describe('MailboxPermissionRouter routing', () => {
   });
 
   it('never routes other events, other harnesses or input it cannot read', async () => {
-    await scenario.setRole('orchestrator');
     const router = scenario.permissionRouter();
 
     expect(
@@ -80,8 +80,6 @@ describe('MailboxPermissionRouter routing', () => {
 
 describe('MailboxPermissionRouter routing a relay that cannot send', () => {
   it('does not route when the relay is not configured', async () => {
-    await scenario.setRole('orchestrator');
-
     expect(
       await scenario
         .permissionRouter()
@@ -90,7 +88,6 @@ describe('MailboxPermissionRouter routing a relay that cannot send', () => {
   });
 
   it('does not route once Mission Control has refused the key', async () => {
-    await scenario.setRole('orchestrator');
     await RelayHaltRecord.record({
       haltPath: scenario.state.config.relayHaltPath,
       fingerprint: scenario.relayConfig.fingerprint,
@@ -111,7 +108,6 @@ describe('MailboxPermissionRouter routing a relay that cannot send', () => {
     async (_label, toolName, toolInput) => {
       const stdin = scenario.permissionStdin({ toolName, toolInput });
 
-      await scenario.setRole('orchestrator');
       expect(
         await scenario
           .permissionRouter()
@@ -123,7 +119,6 @@ describe('MailboxPermissionRouter routing a relay that cannot send', () => {
 
 describe('MailboxPermissionRouter ask', () => {
   it('expires 15 minutes ahead by default, inside the 960-second hook timeout with its withdraw margin', async () => {
-    await scenario.setRole('orchestrator');
     const interrupt = new AbortController();
 
     await scenario.askPermission(
@@ -145,7 +140,6 @@ describe('MailboxPermissionRouter ask', () => {
 
 describe('MailboxPermissionRouter decisions', () => {
   it('prints an allow and removes the answer file', async () => {
-    await scenario.setRole('orchestrator');
     let file = '';
 
     const output = await scenario.askPermission(async (questionId) => {
@@ -162,8 +156,6 @@ describe('MailboxPermissionRouter decisions', () => {
   });
 
   it('prints a deny with the note as the message', async () => {
-    await scenario.setRole('orchestrator');
-
     const output = await scenario.askPermission(async (questionId) => {
       await scenario.decide(questionId, {
         decision: { behavior: 'deny', note: 'Use the staging bucket' },
@@ -179,8 +171,6 @@ describe('MailboxPermissionRouter decisions', () => {
   });
 
   it('prints a deny with a default message when there is no note, and never updatedPermissions', async () => {
-    await scenario.setRole('orchestrator');
-
     const output = await scenario.askPermission(async (questionId) => {
       await scenario.decide(questionId, { decision: { behavior: 'deny' } });
     });
@@ -193,8 +183,6 @@ describe('MailboxPermissionRouter decisions', () => {
   });
 
   it('reads decision over the selected option when both are present', async () => {
-    await scenario.setRole('orchestrator');
-
     const output = await scenario.askPermission(async (questionId) => {
       await scenario.decide(questionId, {
         decision: { behavior: 'allow' },
@@ -208,8 +196,6 @@ describe('MailboxPermissionRouter decisions', () => {
 
 describe('MailboxPermissionRouter with an older relay that strips decision', () => {
   it('allows when only "Allow once" is selected', async () => {
-    await scenario.setRole('orchestrator');
-
     const output = await scenario.askPermission(async (questionId) => {
       await scenario.decide(questionId, {
         answers: [{ question: 'Allow Bash?', selected: ['Allow once'] }],
@@ -220,8 +206,6 @@ describe('MailboxPermissionRouter with an older relay that strips decision', () 
   });
 
   it('allows nothing and withdraws when the answer names no option', async () => {
-    await scenario.setRole('orchestrator');
-
     const output = await scenario.askPermission(async (questionId) => {
       await scenario.decide(questionId, {
         answers: [{ question: 'Allow Bash?', selected: [], other: 'ok' }],
@@ -238,8 +222,6 @@ describe('MailboxPermissionRouter with an older relay that strips decision', () 
 
 describe('MailboxPermissionRouter giving the prompt back', () => {
   it('withdraws and prints nothing when no answer comes before the wait ends', async () => {
-    await scenario.setRole('orchestrator');
-
     const output = await scenario.askPermission(async () => undefined, {
       subject: scenario.permissionRouter({ waitMs: 150 }),
     });
@@ -257,7 +239,6 @@ describe('MailboxPermissionRouter giving the prompt back', () => {
   });
 
   it('waits no longer than the hook timeout allows, less the margin', async () => {
-    await scenario.setRole('orchestrator');
     const started = Date.now();
 
     await scenario.askPermission(async () => undefined, {
@@ -272,26 +253,12 @@ describe('MailboxPermissionRouter giving the prompt back', () => {
   });
 });
 
-describe('MailboxPermissionRouter when the owner returns or a signal comes', () => {
-  it('withdraws with away-off and prints nothing when "I\'m away" switches off', async () => {
+describe('MailboxPermissionRouter during the hold', () => {
+  it('keeps waiting when the away flag changes', async () => {
     await scenario.setAway(true);
 
-    const output = await scenario.askPermission(async () => {
-      await scenario.setAway(false);
-    });
-
-    expect(output).toBeUndefined();
-    expect((await scenario.outbox()).answers[0]?.payload).toMatchObject({
-      outcome: 'withdrawn',
-      reason: 'away-off',
-    });
-  });
-
-  it('keeps an orchestrator session waiting when the owner is not away', async () => {
-    await scenario.setRole('orchestrator');
-    await scenario.setAway(false);
-
     const output = await scenario.askPermission(async (questionId) => {
+      await scenario.setAway(false);
       await new Promise((resolve) => setTimeout(resolve, 100));
       await scenario.decide(questionId, { decision: { behavior: 'allow' } });
     });
@@ -299,8 +266,19 @@ describe('MailboxPermissionRouter when the owner returns or a signal comes', () 
     expect(output?.hookSpecificOutput.decision.behavior).toBe('allow');
   });
 
+  it('withdraws with the agent reason and prints nothing when Dash cancels the ask', async () => {
+    const output = await scenario.askPermission(async (questionId) => {
+      await scenario.decide(questionId, { outcome: 'cancelled' });
+    });
+
+    expect(output).toBeUndefined();
+    expect((await scenario.outbox()).answers[0]?.payload).toMatchObject({
+      outcome: 'withdrawn',
+      reason: 'agent',
+    });
+  });
+
   it('withdraws and prints nothing when a signal ends the hook', async () => {
-    await scenario.setRole('orchestrator');
     const interrupt = new AbortController();
 
     const output = await scenario.askPermission(
@@ -320,8 +298,6 @@ describe('MailboxPermissionRouter when the owner returns or a signal comes', () 
 
 describe('MailboxPermissionRouter when the answer cannot be used', () => {
   it('prints nothing and sends no withdrawal when Dash refused the ask', async () => {
-    await scenario.setRole('orchestrator');
-
     const output = await scenario.askPermission((id) =>
       scenario.answerWith(id, [], 'refused').then(() => undefined),
     );
@@ -331,8 +307,6 @@ describe('MailboxPermissionRouter when the answer cannot be used', () => {
   });
 
   it('withdraws and fails when the answer file is not an agent.answer for the ask', async () => {
-    await scenario.setRole('orchestrator');
-
     await expect(
       scenario.askPermission(async (questionId) => {
         const mailbox = await scenario.mailbox();
@@ -347,8 +321,6 @@ describe('MailboxPermissionRouter when the answer cannot be used', () => {
   });
 
   it('leaves no file or folder on disk for a later tool call to match once it has finished', async () => {
-    await scenario.setRole('orchestrator');
-
     await scenario.askPermission(async (questionId) => {
       await scenario.decide(questionId, { decision: { behavior: 'deny' } });
     });

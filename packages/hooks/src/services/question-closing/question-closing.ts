@@ -25,13 +25,8 @@ export class QuestionClosing {
   }
 
   /** The agent no longer needs an answer: the question is withdrawn, and the terminal prompt is the way on. Returns the outbox file the withdrawal was published as. */
-  async withdraw(
-    props: ClosedQuestion & { reason: 'away-off' | 'agent' },
-  ): Promise<string> {
-    return this.publish(props, {
-      outcome: 'withdrawn',
-      reason: props.reason,
-    });
+  async withdraw(props: ClosedQuestion): Promise<string> {
+    return this.publish(props, { outcome: 'withdrawn', reason: 'agent' });
   }
 
   /** The question was settled in the terminal and its tool went on to run. Nothing says what the person chose, so no choice is recorded. */
@@ -50,7 +45,7 @@ export class QuestionClosing {
     question: ClosedQuestion,
     settled: {
       outcome: 'answered' | 'withdrawn';
-      reason?: 'away-off' | 'agent';
+      reason?: 'agent';
     },
     answers: AgentAnswer['payload']['answers'] = [],
   ): Promise<string> {

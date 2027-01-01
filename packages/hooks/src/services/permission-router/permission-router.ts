@@ -2,13 +2,11 @@ import type { AgentQuestion } from '@good-ground-collective/agentic-communicatio
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
+import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
-import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
-import { DashSessionRule } from '#src/services/dash-session-rule/dash-session-rule.js';
 import type { ClosedQuestion } from '#src/services/question-closing/closed-question.js';
 import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
-import { SessionRole } from '#src/services/session-role/session-role.js';
 import {
   FileMailboxWriter,
   type MailboxWriter,
@@ -28,23 +26,22 @@ import {
   type ToolCallInput,
   toolCallInputSchema,
 } from '#src/services/permission-router/tool-call/tool-call-input.js';
-import { PresenceFile } from '#src/services/presence-cache/presence-file.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 const permissionRouterPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
-  rule: z
-    .instanceof(DashSessionRule)
+  claude: z
+    .instanceof(ClaudeProcessConfig)
     .optional()
     .describe(
-      'Which sessions have their prompts taken in Dash. Defaults to the rule read from this machine.',
+      "The Claude Code process this hook runs under. Defaults to the one the hook's environment names.",
     ),
   pollIntervalMs: z
     .int()
     .positive()
     .default(1_000)
     .describe(
-      'How often the wait looks at `away.json` and the `.ran` mark and, when the file-system watch reports nothing, at the inbox.',
+      'How often the wait looks at the `.ran` mark and, when the file-system watch reports nothing, at the inbox.',
     ),
   waitMs: z
     .int()
@@ -82,15 +79,15 @@ const permissionRouterPropsSchema = z.object({
 
 export type PermissionRouterProps = z.input<typeof permissionRouterPropsSchema>;
 
-/** Sends a Claude Code permission prompt to Dash when the routing rule says so, and returns Dash's decision. */
+/** Sends a Claude Code permission prompt to Dash, and returns Dash's decision. */
 export interface PermissionRouter {
-  /** True when this invocation is a permission request that goes to Dash: not in a task session, whose runner asks instead, not `AskUserQuestion`, a relay that could send it, and an orchestrator session, "I'm away" on, or a running mission whose Dash tool server is running. */
+  /** True when this invocation is a permission request that goes to Dash: from a session a person attends, not a task session, whose runner asks instead, not `AskUserQuestion`, and with something that can deliver it. */
   routes(invocation: PermissionInvocation): Promise<boolean>;
 
   /**
    * Writes the ask, calls `onQuestionWritten` so the relay can forward it, and waits. Returns what
    * to print when Dash decided, and `undefined` when the terminal prompt should decide: the ask
-   * went unanswered for 15 minutes, "I'm away" turned off (not for an orchestrator session or a running mission, which asks in Dash whatever "I'm away" says), a signal ended the hook, the tool already
+   * went unanswered for 15 minutes, Dash cancelled it, a signal ended the hook, the tool already
    * ran after an answer in the terminal, or the answer allowed nothing. The ask is withdrawn in
    * all of those but the one where the tool ran, which closes it as answered in the terminal.
    *
@@ -116,8 +113,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
   private readonly holdMs: number;
   private readonly writer: MailboxWriter;
   private readonly closing: QuestionClosing;
-  private readonly away: AwayWatcher;
-  private readonly rule: DashSessionRule;
+  private readonly claude: ClaudeProcessConfig;
   private readonly pending: PendingPermissions;
   private readonly undecided: UndecidedPermission;
   private readonly conclusion: PermissionConclusion;
@@ -133,11 +129,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
     );
     this.writer = valid.writer;
     this.closing = new QuestionClosing({ writer: valid.writer });
-    this.away = new AwayWatcher({
-      presence: new PresenceFile({ config: valid.config }),
-      intervalMs: valid.pollIntervalMs,
-    });
-    this.rule = valid.rule ?? new DashSessionRule({ config: valid.config });
+    this.claude = valid.claude ?? ClaudeProcessConfig.fromEnvironment();
     this.pending = new PendingPermissions({ config: valid.config });
     this.conclusion = new PermissionConclusion({
       pending: this.pending,
@@ -157,6 +149,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
 
   async routes(invocation: PermissionInvocation): Promise<boolean> {
     if (
+      !this.claude.attended ||
       this.config.taskId !== undefined ||
       invocation.command !== 'permission-request' ||
       invocation.harness !== 'claude-code'
@@ -172,19 +165,11 @@ export class MailboxPermissionRouter implements PermissionRouter {
     ) {
       return false;
     }
-    if (
-      !RelayLauncher.canDeliver({
-        config: this.config,
-        relayConfig: invocation.relayConfig,
-      })
-    ) {
-      return false;
-    }
 
-    return (
-      (await this.rule.asksByRoleOrAway(input.data.sessionId)) ||
-      (await this.rule.runsMissionInDash(input.data.sessionId))
-    );
+    return RelayLauncher.canDeliver({
+      config: this.config,
+      relayConfig: invocation.relayConfig,
+    });
   }
 
   async ask(
@@ -257,9 +242,6 @@ export class MailboxPermissionRouter implements PermissionRouter {
         ask,
         fingerprint,
         interrupt: invocation.interrupt,
-        watchAway:
-          !(await SessionRole.isOrchestrator(ask.mailbox)) &&
-          !(await this.rule.runsMissionInDash(call.sessionId)),
       });
       withdrawal = settled.withdrawal;
       if (settled.output === undefined) {
@@ -269,9 +251,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
       return settled.output;
     } catch (cause) {
       if (written) {
-        withdrawal = await this.closing
-          .withdraw({ ...ask, reason: 'agent' })
-          .catch(() => undefined);
+        withdrawal = await this.closing.withdraw(ask).catch(() => undefined);
       }
       await report();
       throw cause;
@@ -286,26 +266,16 @@ export class MailboxPermissionRouter implements PermissionRouter {
     ask: ClosedQuestion;
     fingerprint: string;
     interrupt: AbortSignal | undefined;
-    watchAway: boolean;
   }): Promise<PermissionSettlement> {
     const { call, question, ask } = props;
     const abort = new AbortController();
-    const watchers = [
-      this.pending.watchRun({
-        ...ask,
-        intervalMs: this.pollIntervalMs,
-        onRun: () => {
-          abort.abort();
-        },
-      }),
-      ...(props.watchAway
-        ? [
-            this.away.watch(() => {
-              abort.abort();
-            }),
-          ]
-        : []),
-    ];
+    const ranWatch = this.pending.watchRun({
+      ...ask,
+      intervalMs: this.pollIntervalMs,
+      onRun: () => {
+        abort.abort();
+      },
+    });
 
     try {
       const outcome = await new MailboxAnswerWaiter({
@@ -323,9 +293,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
 
       return await this.conclusion.conclude({ ...props, outcome });
     } finally {
-      for (const watcher of watchers) {
-        clearInterval(watcher);
-      }
+      clearInterval(ranWatch);
     }
   }
 

@@ -2,6 +2,7 @@ import { text } from 'node:stream/consumers';
 
 import { GuidanceDispatch } from '#src/cli/guidance-dispatch.js';
 import { PermissionDispatch } from '#src/cli/permission-dispatch.js';
+import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { TeeConfig } from '#src/config/tee-config.js';
@@ -127,10 +128,12 @@ export class DashHooksCommand {
     const { event, invocation, deadline } = props;
     const config = HooksConfig.fromEnvironment();
     const relayConfig = await DashHooksCommand.loadRelayConfig();
+    const claude = ClaudeProcessConfig.fromEnvironment();
     const redirected = await GuidanceDispatch.redirect({
       config,
       relayConfig,
       invocation,
+      claude,
     });
     await GuidanceDispatch.announceSessionStart({ config, invocation });
     const heartbeat = redirected
@@ -143,19 +146,11 @@ export class DashHooksCommand {
       DashHooksCommand.startRelay({ config, relayConfig });
     };
 
-    await PermissionDispatch.closeWhenToolRan({
+    await DashHooksCommand.reportTerminalAnswers({
+      event,
       config,
       invocation,
       startRelay,
-    }).catch((cause: unknown) => {
-      DashHooksCommand.logFailure(event, cause);
-    });
-    await DashHooksCommand.sendTerminalAnswer({
-      config,
-      invocation,
-      startRelay,
-    }).catch((cause: unknown) => {
-      DashHooksCommand.logFailure(event, cause);
     });
     await DashHooksCommand.serveRelay({
       config,
@@ -165,20 +160,55 @@ export class DashHooksCommand {
     if (redirected) {
       return;
     }
-    if (await PermissionDispatch.routes({ config, relayConfig, invocation })) {
-      await PermissionDispatch.ask({
-        config,
-        invocation,
-        deadline,
-        startRelay,
-      });
-    }
+    await DashHooksCommand.routePermission({
+      config,
+      relayConfig,
+      invocation,
+      deadline,
+      startRelay,
+      claude,
+    });
     await DashHooksCommand.routeAsk({
       config,
       relayConfig,
       invocation,
       deadline,
     });
+  }
+
+  /**
+   * Tells Dash what the terminal settled: a permission prompt whose tool ran, and a question
+   * answered there. A failure in either is logged and the hook carries on.
+   */
+  private static async reportTerminalAnswers(props: {
+    event: string | undefined;
+    config: HooksConfig;
+    invocation: HookCall;
+    startRelay: () => void;
+  }): Promise<void> {
+    const { event, ...settled } = props;
+
+    await PermissionDispatch.closeWhenToolRan(settled).catch(
+      (cause: unknown) => {
+        DashHooksCommand.logFailure(event, cause);
+      },
+    );
+    await DashHooksCommand.sendTerminalAnswer(settled).catch(
+      (cause: unknown) => {
+        DashHooksCommand.logFailure(event, cause);
+      },
+    );
+  }
+
+  /** Holds the hook for Dash on a permission prompt that goes there. */
+  private static async routePermission(
+    props: Parameters<typeof PermissionDispatch.ask>[0] & {
+      relayConfig: RelayConfig | undefined;
+    },
+  ): Promise<void> {
+    if (await PermissionDispatch.routes(props)) {
+      await PermissionDispatch.ask(props);
+    }
   }
 
   /** Sends what the owner chose in the terminal for a question Dash did not answer in time, and starts the relay to forward it. */

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { PermissionScenario } from '#src/__tests__/support/permission-scenario/permission-scenario.js';
-import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 
 let scenario: PermissionScenario;
 
@@ -19,7 +18,6 @@ afterEach(async () => {
 
 describe('PermissionDispatch.ask for a routed prompt that ends with a signal or the tool running', () => {
   it('writes nothing after a signal, as when the prompt is answered No', async () => {
-    await scenario.setRole('orchestrator');
     const running = scenario.dispatchAsk({ deliveryWaitMs: 0 });
     await scenario.waitForQuestions(1);
     process.emit('SIGTERM');
@@ -29,7 +27,6 @@ describe('PermissionDispatch.ask for a routed prompt that ends with a signal or 
   });
 
   it('writes nothing after the tool ran, as when the prompt is answered Yes', async () => {
-    await scenario.setRole('orchestrator');
     const running = scenario.dispatchAsk({ deliveryWaitMs: 0 });
     await scenario.waitForQuestions(1);
     await scenario.closeAskAsToolRan();
@@ -79,11 +76,7 @@ describe('PermissionDispatch.ask for a routed prompt that waits for its withdraw
 
 describe('PermissionDispatch.ask for a routed prompt whose notification is still to come', () => {
   it('takes the permission_prompt notification that follows an early end, and no later one', async () => {
-    await scenario.setAway(true);
-    const running = scenario.dispatchAsk({ deliveryWaitMs: 0 });
-    await scenario.waitForQuestions(1);
-    await scenario.setAway(false);
-    await running;
+    await scenario.dispatchAsk({ waitMs: 200, deliveryWaitMs: 0 });
     const notify = async () =>
       scenario.state.run(
         'notification',
@@ -100,8 +93,6 @@ describe('PermissionDispatch.ask for a routed prompt whose notification is still
 
 describe('dash-hooks permission-request on a bench whose daemon carries the mailbox', () => {
   it('sends the ask and prints the decision with no relay configuration of its own', async () => {
-    await scenario.setRole('orchestrator');
-
     const running = scenario.runPermissionProcess({ relayConfigured: false });
     const id = await scenario.waitForQuestionId();
     await scenario.decide(id, { decision: { behavior: 'allow' } });
@@ -112,48 +103,5 @@ describe('dash-hooks permission-request on a bench whose daemon carries the mail
       '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
     );
     expect((await scenario.outbox()).questions).toHaveLength(1);
-  });
-});
-
-describe('dash-hooks permission-request during a running mission with the owner present', () => {
-  let mission: RedirectScenario;
-
-  beforeEach(async () => {
-    mission = new RedirectScenario();
-    await mission.setUp();
-    await mission.startMission();
-  });
-
-  afterEach(async () => {
-    await mission.remove();
-  });
-
-  it('sends the prompt to Dash while the tool server runs, prints the decision, and writes no withdrawal', async () => {
-    mission.registerToolServer();
-
-    const running = mission.runHook({
-      command: 'permission-request',
-      stdin: mission.permissionStdin({ cwd: mission.state.directory }),
-    });
-    const id = await mission.waitForQuestionId();
-    await mission.decide(id, { decision: { behavior: 'allow' } });
-    const result = await running;
-
-    expect(result.code).toBe(0);
-    expect(result.stdout).toBe(
-      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
-    );
-    expect((await mission.outbox()).questions).toHaveLength(1);
-    expect((await mission.outbox()).answers).toEqual([]);
-  });
-
-  it('leaves the prompt alone, with no ask written, while no tool server runs', async () => {
-    const result = await mission.runHook({
-      command: 'permission-request',
-      stdin: mission.permissionStdin({ cwd: mission.state.directory }),
-    });
-
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect((await mission.outbox()).questions).toEqual([]);
   });
 });
