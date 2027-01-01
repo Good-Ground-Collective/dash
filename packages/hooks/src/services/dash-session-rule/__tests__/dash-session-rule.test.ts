@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
-import { CheckFailedError } from '#src/__tests__/support/failing-checks/check-failed-error.js';
 import { FailingMissionFinder } from '#src/__tests__/support/failing-checks/failing-mission-finder.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 
@@ -36,30 +35,6 @@ describe('DashSessionRule.asksByRoleOrAway', () => {
     expect(await scenario.rule().asksByRoleOrAway(AskScenario.SESSION)).toBe(
       true,
     );
-  });
-});
-
-describe('DashSessionRule.asksInDashGivenToolServer', () => {
-  it('adds a running mission to the orchestrator and away cases, with no tool server needed', async () => {
-    expect(
-      await scenario.rule().asksInDashGivenToolServer(AskScenario.SESSION),
-    ).toBe(false);
-
-    await scenario.startMission();
-
-    expect(
-      await scenario.rule().asksInDashGivenToolServer(AskScenario.SESSION),
-    ).toBe(true);
-  });
-
-  it('fails when the mission check fails and neither role nor away already answers', async () => {
-    const rule = scenario.rule({
-      missions: new FailingMissionFinder(),
-    });
-
-    await expect(
-      rule.asksInDashGivenToolServer(AskScenario.SESSION),
-    ).rejects.toBeInstanceOf(CheckFailedError);
   });
 });
 

@@ -31,11 +31,11 @@ export interface AskRedirectOutput {
 }
 
 /**
- * Turns a Claude Code `AskUserQuestion` away, pointing the agent to `ask_human`, when the session's
- * questions belong in Dash and something can carry the question there: the session's Dash tool
- * server is running and mail can be delivered. In every other case the call goes on as it did before,
- * whether that is the hold for Dash's answer or the terminal dialog. A check that fails for any
- * reason is written to `hooks.log` and counts as one of those cases, so a fault never blocks a question.
+ * Turns a Claude Code `AskUserQuestion` away, pointing the agent to `ask_human`, in every session
+ * where something can carry the question to Dash: the session's Dash tool server is running and
+ * mail can be delivered. In every other case the call goes on to the hold for Dash's answer, for an
+ * orchestrator, or to the terminal dialog. A check that fails for any reason is written to
+ * `hooks.log` and counts as one of those cases, so a fault never blocks a question.
  */
 export class AskRedirect {
   private readonly config: HooksConfig;
@@ -89,9 +89,6 @@ export class AskRedirect {
         relayConfig: this.relayConfig,
       })
     ) {
-      return undefined;
-    }
-    if (!(await this.rule.asksInDashGivenToolServer(input.data.sessionId))) {
       return undefined;
     }
 

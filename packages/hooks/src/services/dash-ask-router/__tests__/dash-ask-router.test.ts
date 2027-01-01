@@ -16,23 +16,17 @@ afterEach(async () => {
 });
 
 describe('MailboxDashAskRouter routing', () => {
-  it('does not route a worker session while the owner is not away', async () => {
+  it.each([
+    ['there is no away cache', async () => undefined],
+    ['the owner is present', () => scenario.setAway(false)],
+    ['the owner is away', () => scenario.setAway(true)],
+  ])('does not route an ordinary session when %s', async (_case, set) => {
+    await set();
+
     expect(await scenario.router().routes(scenario.invocation())).toBe(false);
   });
 
-  it('does not route when the away cache says the owner is present', async () => {
-    await scenario.setAway(false);
-
-    expect(await scenario.router().routes(scenario.invocation())).toBe(false);
-  });
-
-  it('routes a worker session while the owner is away', async () => {
-    await scenario.setAway(true);
-
-    expect(await scenario.router().routes(scenario.invocation())).toBe(true);
-  });
-
-  it('routes an orchestrator session whether or not the owner is away', async () => {
+  it('routes an orchestrator session', async () => {
     await scenario.setRole('orchestrator');
 
     expect(await scenario.router().routes(scenario.invocation())).toBe(true);
@@ -235,43 +229,6 @@ describe('MailboxDashAskRouter cancel and failure', () => {
 });
 
 describe('MailboxDashAskRouter withdrawal', () => {
-  it('withdraws and falls through when "I\'m away" switches off for a worker', async () => {
-    await scenario.setAway(true);
-
-    const output = await scenario.ask(async () => {
-      await scenario.setAway(false);
-    });
-
-    expect(output).toBeUndefined();
-    const { questions, answers } = await scenario.outbox();
-    expect(answers[0]?.payload).toEqual({
-      questionId: questions[0]?.id,
-      sessionId: AskScenario.SESSION,
-      outcome: 'withdrawn',
-      reason: 'away-off',
-      answeredIn: 'terminal',
-      answers: [],
-    });
-  });
-
-  it('keeps an orchestrator session waiting when the owner is not away', async () => {
-    await scenario.setRole('orchestrator');
-    await scenario.setAway(false);
-
-    const output = await scenario.ask(async (questionId) => {
-      setTimeout(() => {
-        void scenario.answerWith(questionId, [
-          { question: 'Pick a color', selected: ['Red'] },
-        ]);
-      }, 150);
-    });
-
-    expect(output?.hookSpecificOutput.updatedInput.answers).toEqual({
-      'Pick a color': 'Red',
-    });
-    expect((await scenario.outbox()).answers).toEqual([]);
-  });
-
   it('withdraws a margin before the timeout and falls through', async () => {
     await scenario.setRole('orchestrator');
     const started = Date.now();
@@ -294,6 +251,7 @@ describe('MailboxDashAskRouter withdrawal', () => {
 
 describe('MailboxDashAskRouter interrupt', () => {
   it('withdraws once with reason agent and returns nothing when interrupted while waiting', async () => {
+    await scenario.setRole('orchestrator');
     const interrupt = new AbortController();
 
     const output = await scenario.ask(
@@ -318,19 +276,6 @@ describe('MailboxDashAskRouter interrupt', () => {
 });
 
 describe('MailboxDashAskRouter withdrawal order', () => {
-  it('relays the question before an away-off withdrawal', async () => {
-    await scenario.setAway(true);
-
-    await scenario.ask(async () => {
-      await scenario.setAway(false);
-    });
-
-    expect(await scenario.relayedKinds()).toEqual([
-      'agent.question',
-      'agent.answer',
-    ]);
-  });
-
   it('relays the question before a cancel withdrawal', async () => {
     await scenario.setRole('orchestrator');
 
@@ -345,6 +290,7 @@ describe('MailboxDashAskRouter withdrawal order', () => {
   });
 
   it('relays the question before an interrupt withdrawal', async () => {
+    await scenario.setRole('orchestrator');
     const interrupt = new AbortController();
 
     await scenario.ask(

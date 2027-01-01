@@ -74,20 +74,13 @@ describe('dash-hooks pre-tool-use for AskUserQuestion', () => {
     );
   });
 
-  it('holds for a worker while the owner is away, and lets the dialog appear when the owner returns', async () => {
+  it('opens an ordinary session’s dialog at once, with the owner away and no tool server', async () => {
     await scenario.setAway(true);
 
-    const running = scenario.runProcess();
-    await scenario.waitForQuestionId();
-    await scenario.setAway(false);
-    const result = await running;
+    const result = await scenario.runProcess();
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    const { answers } = await scenario.outbox();
-    expect(answers[0]?.payload).toMatchObject({
-      outcome: 'withdrawn',
-      reason: 'away-off',
-    });
+    expect((await scenario.outbox()).questions).toEqual([]);
   });
 });
 

@@ -28,11 +28,9 @@ const dashSessionRulePropsSchema = z.object({
 export type DashSessionRuleProps = z.input<typeof dashSessionRulePropsSchema>;
 
 /**
- * Which Claude Code sessions have their questions taken in Dash rather than the terminal.
- * Orchestrator sessions and sessions while the owner is away always count. A session running a
- * mission counts only while the Dash tool server is running. `asksInDashGivenToolServer` takes the
- * tool server to be running and leaves that check to its caller, and `runsMissionInDash` makes it
- * itself.
+ * Which Claude Code sessions have their permission prompts taken in Dash, and whether a session's
+ * Dash tool server is running. Orchestrator sessions and sessions while the owner is away always
+ * count. A session running a mission counts only while the tool server is running.
  */
 export class DashSessionRule {
   private readonly config: HooksConfig;
@@ -73,17 +71,6 @@ export class DashSessionRule {
     return (
       (await SessionRole.isOrchestrator(this.mailbox(sessionId))) ||
       (await this.away.isAway())
-    );
-  }
-
-  /**
-   * Whether the session is an orchestrator, runs a mission, or the owner is away, given a running tool server, which
-   * the caller has already checked and this does not look at. A failing check rejects.
-   */
-  async asksInDashGivenToolServer(sessionId: string): Promise<boolean> {
-    return (
-      (await this.asksByRoleOrAway(sessionId)) ||
-      (await this.missions.find(sessionId)) !== undefined
     );
   }
 
