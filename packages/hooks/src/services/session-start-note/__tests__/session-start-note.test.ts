@@ -67,15 +67,11 @@ describe('SessionStartNote for a Claude Code session', () => {
     },
   );
 
-  it('says when to ask in Dash by the redirect rule, and keeps the terminal dialog for the rest', async () => {
+  it('says to use the Dash tools whenever they are available, with no other condition', async () => {
     const [first] = (await Note.lines()) ?? [];
 
-    expect(first).toContain(
-      'while a mission is running, in an orchestrator session, or while the owner is away',
-    );
-    expect(first).toContain(
-      'In any other session the terminal question dialog is the right place.',
-    );
+    expect(first).toMatch(/Use them rather than AskUserQuestion\.$/);
+    expect(first).not.toMatch(/owner is away|terminal|mission|orchestrator/);
   });
 
   it('names no Dash tool but ask_human and get_answer, and adds one line only', async () => {

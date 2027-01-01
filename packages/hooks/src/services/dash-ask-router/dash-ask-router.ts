@@ -14,7 +14,6 @@ import {
   FileMailboxWriter,
   type MailboxWriter,
 } from '#src/services/mailbox-writer/mailbox-writer.js';
-import { PresenceFile } from '#src/services/presence-cache/presence-file.js';
 import {
   AnswerMapper,
   type DashAskOutput,
@@ -28,7 +27,6 @@ import {
   type MissionLinks,
   StoredMissionLinks,
 } from '#src/services/mission-scope/mission-links.js';
-import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import {
@@ -46,7 +44,7 @@ const dashAskRouterPropsSchema = z.object({
     .positive()
     .default(1_000)
     .describe(
-      'How often the wait looks at `away.json` and, when the file-system watch reports nothing, at the inbox.',
+      'How often the wait looks at the inbox when the file-system watch reports nothing.',
     ),
   timeoutMs: z
     .int()
@@ -87,9 +85,9 @@ export interface DashAskInvocation {
   stdin: string;
 }
 
-/** Sends a plain `AskUserQuestion` to Dash when the routing rule says so, and answers the tool from Dash's reply. */
+/** Sends an orchestrator session's plain `AskUserQuestion` to Dash, and answers the tool from Dash's reply. */
 export interface DashAskRouter {
-  /** True when this invocation is an ask that goes to Dash: an orchestrator session, or "I'm away" is on. */
+  /** True when this invocation is an ask that goes to Dash: one from an orchestrator session. */
   routes(invocation: DashAskInvocation): Promise<boolean>;
 
   /**
@@ -108,9 +106,8 @@ export interface DashAskRouter {
 }
 
 /**
- * A `DashAskRouter` that talks to Dash through the session mailbox. An orchestrator session
- * (`role: orchestrator` in its `session.json`) always routes; any other session routes only while
- * `away.json` says the owner is away, and takes its question back when that changes.
+ * A `DashAskRouter` that talks to Dash through the session mailbox. Only an orchestrator session
+ * (`role: orchestrator` in its `session.json`) routes.
  */
 export class MailboxDashAskRouter implements DashAskRouter {
   private readonly config: HooksConfig;
@@ -118,7 +115,6 @@ export class MailboxDashAskRouter implements DashAskRouter {
   private readonly holdMs: number;
   private readonly publisher: MailboxQuestionPublisher;
   private readonly closing: QuestionClosing;
-  private readonly away: AwayWatcher;
   private readonly missionLinks: MissionLinks;
   private readonly withdrawnAsks: WithdrawnAsks;
   private readonly log: HookLog;
@@ -131,10 +127,6 @@ export class MailboxDashAskRouter implements DashAskRouter {
     this.holdMs = Math.max(1, valid.timeoutMs - valid.withdrawMarginMs);
     this.publisher = new MailboxQuestionPublisher({ writer: valid.writer });
     this.closing = new QuestionClosing({ writer: valid.writer });
-    this.away = new AwayWatcher({
-      presence: new PresenceFile({ config: valid.config }),
-      intervalMs: valid.pollIntervalMs,
-    });
     this.log = new FileHookLog({ logPath: valid.config.logPath });
     this.missionLinks = new StoredMissionLinks({
       missions: new FileMissionScopeStore({ config: valid.config }),
@@ -161,10 +153,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
       return false;
     }
 
-    return (
-      (await SessionRole.isOrchestrator(this.mailbox(input.data.sessionId))) ||
-      (await this.away.isAway())
-    );
+    return SessionRole.isOrchestrator(this.mailbox(input.data.sessionId));
   }
 
   async ask(
@@ -200,12 +189,9 @@ export class MailboxDashAskRouter implements DashAskRouter {
         questions: raw.tool_input.questions,
         now: invocation.now,
         interrupt: invocation.interrupt,
-        watchAway: !(await SessionRole.isOrchestrator(mailbox)),
       });
     } catch (cause) {
-      await this.withdraw({ mailbox, question, asked, reason: 'agent' }).catch(
-        () => undefined,
-      );
+      await this.withdraw({ mailbox, question, asked }).catch(() => undefined);
       throw cause;
     }
   }
@@ -217,61 +203,34 @@ export class MailboxDashAskRouter implements DashAskRouter {
     questions: unknown[];
     now: Date;
     interrupt: AbortSignal | undefined;
-    watchAway: boolean;
   }): Promise<DashAskOutput | undefined> {
     const { mailbox, question } = props;
-    const abort = new AbortController();
-    const watcher = props.watchAway
-      ? this.away.watch(() => {
-          abort.abort();
-        })
-      : undefined;
+    const outcome = await new MailboxAnswerWaiter({
+      mailboxRoot: this.config.mailboxRoot,
+      sessionId: question.payload.sessionId,
+      pollIntervalMs: this.pollIntervalMs,
+    }).wait({
+      questionId: question.id,
+      timeoutMs: this.holdMs,
+      signal: props.interrupt,
+    });
 
-    try {
-      const outcome = await new MailboxAnswerWaiter({
-        mailboxRoot: this.config.mailboxRoot,
-        sessionId: question.payload.sessionId,
-        pollIntervalMs: this.pollIntervalMs,
-      }).wait({
-        questionId: question.id,
-        timeoutMs: this.holdMs,
-        signal:
-          props.interrupt === undefined
-            ? abort.signal
-            : AbortSignal.any([abort.signal, props.interrupt]),
-      });
-
-      const interrupted = props.interrupt?.aborted === true;
-      if (interrupted || outcome.status !== 'answered') {
-        await this.giveUp({
-          mailbox,
-          question,
-          asked: props.asked,
-          outcome,
-          interrupted,
-        });
-        return undefined;
-      }
-
-      const answer = AnswerMapper.read(question.id, outcome);
-      await rm(outcome.file, { force: true });
-      if (answer.outcome !== 'answered') {
-        await this.withdraw({
-          mailbox,
-          question,
-          asked: props.asked,
-          reason: 'agent',
-        });
-        return undefined;
-      }
-
-      return AnswerMapper.output(
-        props.questions,
-        AnswerMapper.answers(props.asked, answer),
-      );
-    } finally {
-      clearInterval(watcher);
+    if (props.interrupt?.aborted === true || outcome.status !== 'answered') {
+      await this.giveUp({ mailbox, question, asked: props.asked, outcome });
+      return undefined;
     }
+
+    const answer = AnswerMapper.read(question.id, outcome);
+    await rm(outcome.file, { force: true });
+    if (answer.outcome !== 'answered') {
+      await this.withdraw({ mailbox, question, asked: props.asked });
+      return undefined;
+    }
+
+    return AnswerMapper.output(
+      props.questions,
+      AnswerMapper.answers(props.asked, answer),
+    );
   }
 
   /** Releases the terminal dialog without an answer. A question Dash refused is already settled, so its refusal is removed and nothing is withdrawn. */
@@ -280,7 +239,6 @@ export class MailboxDashAskRouter implements DashAskRouter {
     question: z.output<typeof agentQuestion.schema>;
     asked: AskedQuestions;
     outcome: AnswerOutcome;
-    interrupted: boolean;
   }): Promise<void> {
     const { outcome } = props;
     if (outcome.status === 'refused') {
@@ -288,12 +246,10 @@ export class MailboxDashAskRouter implements DashAskRouter {
       return;
     }
 
-    const awayOff = !props.interrupted && outcome.status === 'cancelled';
     await this.withdraw({
       mailbox: props.mailbox,
       question: props.question,
       asked: props.asked,
-      reason: awayOff ? 'away-off' : 'agent',
     });
   }
 
@@ -302,14 +258,13 @@ export class MailboxDashAskRouter implements DashAskRouter {
     mailbox: SessionMailbox;
     question: z.output<typeof agentQuestion.schema>;
     asked: AskedQuestions;
-    reason: 'away-off' | 'agent';
   }): Promise<void> {
     await this.keepAsk(props);
     await this.closing.withdraw({
       mailbox: props.mailbox,
       questionId: props.question.id,
       sessionId: props.question.payload.sessionId,
-      reason: props.reason,
+      reason: 'agent',
     });
   }
 

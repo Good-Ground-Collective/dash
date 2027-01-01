@@ -38,12 +38,11 @@ class AskHook {
 }
 
 describe('dash-hooks pre-tool-use turning AskUserQuestion away', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     scenario.registerToolServer();
-    await scenario.startMission();
   });
 
-  it('prints only the refusal during a mission, with no question and no heartbeat, and does not hold the hook', async () => {
+  it('prints only the refusal in an ordinary session, with no question and no heartbeat, and does not hold the hook', async () => {
     const result = await AskHook.run();
 
     expect(result.code).toBe(0);
@@ -75,7 +74,7 @@ describe('dash-hooks pre-tool-use turning AskUserQuestion away', () => {
     ).toBe('deny');
   });
 
-  it('prints nothing for Codex, even in a mission', async () => {
+  it('prints nothing for Codex, even with the tool server running', async () => {
     const result = await AskHook.run('codex');
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
@@ -112,7 +111,6 @@ describe('dash-hooks pre-tool-use turning away an orchestrator’s or an away se
 describe('dash-hooks pre-tool-use turning away leaves the session’s status', () => {
   it('as it was, where a question heartbeat would have replaced it', async () => {
     scenario.registerToolServer();
-    await scenario.startMission();
     await scenario.state.run(
       'user-prompt-submit',
       RecordedPayloads.for('user-prompt-submit', {
@@ -132,25 +130,15 @@ describe('dash-hooks pre-tool-use turning away leaves the session’s status', (
 });
 
 describe('dash-hooks pre-tool-use where the terminal dialog stays', () => {
-  it('leaves a worker with no mission and the owner present, and writes the question heartbeat as before', async () => {
-    scenario.registerToolServer();
-
+  it('leaves an ordinary session’s question when no tool server is running, and writes the question heartbeat', async () => {
     const result = await AskHook.run();
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect(await AskHook.statuses()).toEqual(['question']);
+    expect((await scenario.outbox()).questions).toEqual([]);
   });
 
-  it('leaves a mission’s question when no tool server is running', async () => {
-    await scenario.startMission();
-
-    const result = await AskHook.run();
-
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect(await AskHook.statuses()).toEqual(['question']);
-  });
-
-  it('still holds an orchestrator’s question for Dash when no tool server is running, as before', async () => {
+  it('still holds an orchestrator’s question for Dash when no tool server is running', async () => {
     await scenario.setRole('orchestrator');
 
     const running = AskHook.run();

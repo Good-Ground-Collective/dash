@@ -29,8 +29,7 @@ const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
 /**
  * The note a Claude Code session gets about the Dash tools each time it starts: at launch, on
  * resume, after `/clear` and after compaction. It is worded for tools that may not be connected
- * yet, and says when to ask in Dash by the same rule that decides when a question is turned away from
- * the terminal. When the flight-rules plugin is enabled it adds a line about that. When the session
+ * yet, and says to ask in Dash whenever they are. When the flight-rules plugin is enabled it adds a line about that. When the session
  * runs a mission it adds the mission's notes from the bench's local copy, within the size Claude
  * Code accepts for the whole note. It never rejects: a failure is written to `hooks.log` and the
  * session starts without a note, or without the mission's notes if only they failed.
@@ -120,7 +119,7 @@ export class SessionStartNote {
     const answer = DashToolNames.GET_ANSWER;
 
     return [
-      `If the Dash tools are available, ${ask} sends a question to the owner in Dash and returns a questionId straight away, and ${answer} reads the reply. Use them rather than AskUserQuestion while a mission is running, in an orchestrator session, or while the owner is away. In any other session the terminal question dialog is the right place.`,
+      `If the Dash tools are available, ${ask} sends a question to the owner in Dash and returns a questionId straight away, and ${answer} reads the reply. Use them rather than AskUserQuestion.`,
       ...(props.flightRules
         ? [
             `The flight-rules plugin is enabled, so this includes its missions: if the Dash tools are available, ask a mission's questions with ${ask} as they come up.`,

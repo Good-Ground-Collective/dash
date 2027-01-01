@@ -79,16 +79,6 @@ describe('MailboxDashAskRouter withdrawn asks', () => {
     });
   });
 
-  it('records the ask when "I\'m away" switches off', async () => {
-    await scenario.setAway(true);
-    await scenario.ask(() => scenario.setAway(false));
-
-    const { questions } = await scenario.outbox();
-    expect((await withdrawnAsks().find(key))?.questionId).toBe(
-      questions[0]?.id,
-    );
-  });
-
   it('records nothing for a refused question', async () => {
     await scenario.setRole('orchestrator');
     await scenario.ask((questionId) =>
