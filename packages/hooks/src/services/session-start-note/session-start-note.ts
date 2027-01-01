@@ -29,10 +29,11 @@ const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
 /**
  * The note a Claude Code session gets about the Dash tools each time it starts: at launch, on
  * resume, after `/clear` and after compaction. It is worded for tools that may not be connected
- * yet, and says to ask in Dash whenever they are. When the flight-rules plugin is enabled it adds a line about that. When the session
- * runs a mission it adds the mission's notes from the bench's local copy, within the size Claude
- * Code accepts for the whole note. It never rejects: a failure is written to `hooks.log` and the
- * session starts without a note, or without the mission's notes if only they failed.
+ * yet, and says to ask in Dash whenever they are. When the flight-rules plugin is enabled it adds
+ * a line about the plugin's missions. When the session runs a mission it adds the mission's notes
+ * from the bench's local copy, within the size Claude Code accepts for the whole note. It never
+ * rejects: a failure is written to `hooks.log` and the session starts without a note, or without
+ * the mission's notes if only they failed.
  */
 export class SessionStartNote {
   private readonly plugins: EnabledPluginReader;
