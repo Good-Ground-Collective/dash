@@ -1,11 +1,12 @@
 import type { ChildProcess } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
 import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
 import { PermissionDispatch } from '#src/cli/permission-dispatch.js';
+import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { PermissionScenario } from '#src/__tests__/support/permission-scenario/permission-scenario.js';
 
 let scenario: PermissionScenario;
@@ -252,17 +253,12 @@ describe('PermissionDispatch.ask for a routed prompt that goes back to the termi
 });
 
 describe('PermissionDispatch.routes', () => {
-  beforeEach(() => {
-    vi.stubEnv('CLAUDE_CODE_SESSION_ATTENDED', '1');
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
+  const claude = new ClaudeProcessConfig({ attended: true });
 
   it('keeps the prompt in the terminal and logs the error when the routing check throws', async () => {
     const routed = await PermissionDispatch.routes({
       config: scenario.state.config,
+      claude,
       // SAFETY: a missing relay config the readiness check cannot read, to make the check throw.
       relayConfig: null as never,
       invocation: {
@@ -283,6 +279,7 @@ describe('PermissionDispatch.routes', () => {
 
     const routed = await PermissionDispatch.routes({
       config: scenario.state.config,
+      claude,
       relayConfig: undefined,
       invocation: {
         command: 'permission-request',

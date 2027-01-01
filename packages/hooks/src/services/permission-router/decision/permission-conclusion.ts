@@ -52,10 +52,7 @@ export class PermissionConclusion {
     if (props.interrupt?.aborted === true || outcome.status !== 'answered') {
       return {
         output: undefined,
-        withdrawal: await this.closing.withdraw({
-          ...ask,
-          reason: 'agent',
-        }),
+        withdrawal: await this.closing.withdraw(ask),
       };
     }
 
@@ -68,7 +65,7 @@ export class PermissionConclusion {
     if (output === undefined) {
       return {
         output: undefined,
-        withdrawal: await this.closing.withdraw({ ...ask, reason: 'agent' }),
+        withdrawal: await this.closing.withdraw(ask),
       };
     }
     if (output.hookSpecificOutput.decision.behavior === 'allow') {

@@ -1,3 +1,4 @@
+import type { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import type { HooksConfig } from '#src/config/hooks-config.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
 import type { DashAskInvocation } from '#src/services/dash-ask-router/dash-ask-router.js';
@@ -19,10 +20,12 @@ export class PermissionDispatch {
     config: HooksConfig;
     relayConfig: RelayConfig | undefined;
     invocation: DashAskInvocation;
+    claude?: ClaudeProcessConfig | undefined;
   }): Promise<boolean> {
     try {
       return await new MailboxPermissionRouter({
         config: props.config,
+        claude: props.claude,
       }).routes({ ...props.invocation, relayConfig: props.relayConfig });
     } catch (cause) {
       new FileHookLog({ logPath: props.config.logPath }).failure({
@@ -44,7 +47,9 @@ export class PermissionDispatch {
     invocation: DashAskInvocation;
     deadline: NodeJS.Timeout;
     startRelay: () => void;
-    timing?: Partial<Omit<PermissionRouterProps, 'config'>> | undefined;
+    claude?: ClaudeProcessConfig | undefined;
+    timing?:
+      Partial<Omit<PermissionRouterProps, 'config' | 'claude'>> | undefined;
   }): Promise<void> {
     clearTimeout(props.deadline);
 
@@ -54,6 +59,7 @@ export class PermissionDispatch {
       output = await new MailboxPermissionRouter({
         ...props.timing,
         config: props.config,
+        claude: props.claude,
       }).ask({
         stdin: props.invocation.stdin,
         now: new Date(),

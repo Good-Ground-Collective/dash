@@ -2,6 +2,7 @@ import { text } from 'node:stream/consumers';
 
 import { GuidanceDispatch } from '#src/cli/guidance-dispatch.js';
 import { PermissionDispatch } from '#src/cli/permission-dispatch.js';
+import { ClaudeProcessConfig } from '#src/config/claude-process-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { TeeConfig } from '#src/config/tee-config.js';
@@ -165,20 +166,32 @@ export class DashHooksCommand {
     if (redirected) {
       return;
     }
-    if (await PermissionDispatch.routes({ config, relayConfig, invocation })) {
-      await PermissionDispatch.ask({
-        config,
-        invocation,
-        deadline,
-        startRelay,
-      });
-    }
+    await DashHooksCommand.routePermission({
+      config,
+      relayConfig,
+      invocation,
+      deadline,
+      startRelay,
+    });
     await DashHooksCommand.routeAsk({
       config,
       relayConfig,
       invocation,
       deadline,
     });
+  }
+
+  /** Holds the hook for Dash on a permission prompt that goes there. */
+  private static async routePermission(
+    props: Omit<Parameters<typeof PermissionDispatch.ask>[0], 'claude'> & {
+      relayConfig: RelayConfig | undefined;
+    },
+  ): Promise<void> {
+    const claude = ClaudeProcessConfig.fromEnvironment();
+
+    if (await PermissionDispatch.routes({ ...props, claude })) {
+      await PermissionDispatch.ask({ ...props, claude });
+    }
   }
 
   /** Sends what the owner chose in the terminal for a question Dash did not answer in time, and starts the relay to forward it. */

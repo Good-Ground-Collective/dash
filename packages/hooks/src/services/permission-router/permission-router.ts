@@ -251,9 +251,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
       return settled.output;
     } catch (cause) {
       if (written) {
-        withdrawal = await this.closing
-          .withdraw({ ...ask, reason: 'agent' })
-          .catch(() => undefined);
+        withdrawal = await this.closing.withdraw(ask).catch(() => undefined);
       }
       await report();
       throw cause;

@@ -264,7 +264,6 @@ export class MailboxDashAskRouter implements DashAskRouter {
       mailbox: props.mailbox,
       questionId: props.question.id,
       sessionId: props.question.payload.sessionId,
-      reason: 'agent',
     });
   }
 

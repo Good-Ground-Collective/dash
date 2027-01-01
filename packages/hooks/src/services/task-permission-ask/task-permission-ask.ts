@@ -201,7 +201,6 @@ export class MailboxTaskPermissionAsk implements TaskPermissionAsk {
         mailbox: props.mailbox,
         questionId: props.questionId,
         sessionId: props.valid.sessionId,
-        reason: 'agent',
       })
       .catch(() => undefined);
   }
