@@ -61,6 +61,7 @@ export const baseStubProjects: {
   { name: 'question-studio-passages', port: 4414 },
   { name: 'question-studio-phone-passages', port: 4415 },
   { name: 'question-studio-open', port: 4417 },
+  { name: 'question-studio-unbuildable-frame', port: 4564 },
   { name: 'objectives-progress', port: 4382 },
   { name: 'objectives-remembered-filter', port: 4365 },
   { name: 'objectives-filter', port: 4367 },

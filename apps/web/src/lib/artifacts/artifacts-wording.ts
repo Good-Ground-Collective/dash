@@ -18,6 +18,7 @@ export class ArtifactsWording {
   static readonly LINK_NOT_COPIED =
     "Couldn't copy the link. Open Dash on a desktop screen and find this question in Questions.";
   static readonly THUMBNAIL_MISSING = 'Preview not ready';
+  static readonly FRAME_UNAVAILABLE = "This preview can't be shown.";
   static readonly COMMENT = 'Comment';
   static readonly COMMENT_PHONE = 'Comment…';
   static readonly PICKER_ON =

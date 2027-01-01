@@ -20,6 +20,10 @@ const artifactFrameUrlPropsSchema = z.object({
   nonce: z.string().min(1),
 });
 
+/** A frame's address, or why it could not be built. The refusal is one line of plain text, so it stays readable in a browser console that doesn't expand error objects. */
+export type ArtifactFrameAddress =
+  { url: string; refusal: null } | { url: null; refusal: string };
+
 /** Where the artifact origin serves the wrapper for a version's variant. */
 export class ArtifactFrameUrl {
   static of(props: {
@@ -29,8 +33,18 @@ export class ArtifactFrameUrl {
     preference: ThemePreference;
     width: number | null;
     nonce: string;
-  }): string {
-    const parsed = artifactFrameUrlPropsSchema.parse(props);
+  }): ArtifactFrameAddress {
+    const result = artifactFrameUrlPropsSchema.safeParse(props, {
+      reportInput: true,
+    });
+    if (!result.success) {
+      return {
+        url: null,
+        refusal: `Artifact frame address not built. Invalid: ${ArtifactFrameUrl.invalidFields(result.error.issues)}`,
+      };
+    }
+
+    const parsed = result.data;
     const url = new URL(
       `/v/${encodeURIComponent(parsed.versionId)}/${encodeURIComponent(parsed.variantKey)}`,
       parsed.origin,
@@ -41,6 +55,18 @@ export class ArtifactFrameUrl {
       url.searchParams.set('width', String(parsed.width));
     }
     url.searchParams.set('nonce', parsed.nonce);
-    return url.toString();
+    return { url: url.toString(), refusal: null };
+  }
+
+  /** Each invalid field with its value, such as `variantKey = ""`. The nonce is what lets a frame speak to Dash, so its value is never written out. */
+  private static invalidFields(issues: z.core.$ZodIssue[]): string {
+    const fields = issues.map((issue) => {
+      const field = issue.path.join('.');
+      if (field === 'nonce') return field;
+
+      const json = JSON.stringify(issue.input) ?? 'null';
+      return `${field} = ${json === 'null' ? String(issue.input) : json}`;
+    });
+    return [...new Set(fields)].join(', ');
   }
 }

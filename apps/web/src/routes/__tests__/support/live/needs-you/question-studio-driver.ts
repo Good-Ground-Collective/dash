@@ -234,6 +234,7 @@ export class QuestionStudioDriver {
         | 'studio-two'
         | 'studio-single'
         | 'studio-document'
+        | 'studio-blank-variant'
         | 'studio-then-plain'
         | 'studio-then-mockups';
       query?: string;
