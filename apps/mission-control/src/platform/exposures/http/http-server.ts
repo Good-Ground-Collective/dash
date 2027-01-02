@@ -15,8 +15,8 @@ import { routeWritesSchema } from '#src/platform/contracts/route-writes.ts';
 import {
   environmentSchema,
   logLevelSchema,
-  webOriginSchema,
 } from '#src/platform/definitions/config/app-config.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/web-address-schemas.ts';
 import { UndeclaredWriteRouteError } from '#src/platform/errors.ts';
 import {
   BrowserWriteGuard,

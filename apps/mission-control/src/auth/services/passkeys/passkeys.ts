@@ -12,7 +12,7 @@ import {
   MaxAgeFreshSession,
 } from '#src/auth/services/fresh-session/fresh-session.ts';
 import type { PrincipalGuard } from '#src/auth/services/principal-guard/principal-guard.ts';
-import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/web-address-schemas.ts';
 
 type PasskeyOptions = NonNullable<Parameters<typeof passkey>[0]>;
 type RegistrationOptions = NonNullable<PasskeyOptions['registration']>;

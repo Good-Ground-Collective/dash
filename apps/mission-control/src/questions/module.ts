@@ -38,7 +38,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MemoryModule } from '#src/memory/module.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
-import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/web-address-schemas.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { InboxRoutes } from '#src/questions/exposures/inbox-routes/inbox-routes.ts';
 import { MailboxRoutes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';

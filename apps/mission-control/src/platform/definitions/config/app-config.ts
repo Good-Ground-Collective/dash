@@ -16,6 +16,11 @@ import {
   type ApnsSettings,
   apnsVariableSchemas,
 } from '#src/platform/definitions/config/apns-environment.ts';
+import {
+  FlightRulesSignInEnvironment,
+  type FlightRulesSignInSettings,
+  flightRulesSignInVariableSchemas,
+} from '#src/platform/definitions/config/flight-rules-sign-in-environment.ts';
 import { AgentAppKeyEnvironment } from '#src/platform/definitions/sealed-secrets/agent-app-key-environment.ts';
 import { ClaudeTokenEnvironment } from '#src/platform/definitions/sealed-secrets/claude-token-environment.ts';
 import { GithubGuestTokenEnvironment } from '#src/platform/definitions/sealed-secrets/github-guest-token-environment.ts';
@@ -56,6 +61,10 @@ import {
   type WebPushSettings,
   webPushVariableSchemas,
 } from '#src/platform/definitions/config/web-push-environment.ts';
+import {
+  publicBaseUrlSchema,
+  webOriginSchema,
+} from '#src/platform/definitions/config/web-address-schemas.ts';
 import { ConfigError } from '#src/platform/errors.ts';
 
 const productionWebOrigin = 'https://dash.doublel.studio';
@@ -80,22 +89,6 @@ export type LogLevel = z.infer<typeof logLevelSchema>;
 export const environmentSchema = z.enum(['development', 'test', 'production']);
 
 export const postgresUrlSchema = z.url({ protocol: /^postgres(ql)?$/u });
-
-export const webOriginSchema = z
-  .url({ protocol: /^https?$/u })
-  .refine((value) => URL.canParse(value) && new URL(value).origin === value, {
-    message:
-      'Expected a bare origin such as https://example.com, with no path or trailing slash',
-  });
-
-/** Mission Control's public address: an origin plus an optional path prefix a proxy strips, with no trailing slash, query or fragment. */
-export const publicBaseUrlSchema = z.url({ protocol: /^https?$/u }).refine(
-  (value) => {
-    const { search, hash, href } = new URL(value);
-    return !search && !hash && href.replace(/\/$/u, '') === value;
-  },
-  { message: 'Expected an origin with an optional path prefix' },
-);
 
 export const appConfigSchema = z
   .object({
@@ -136,6 +129,7 @@ export const appConfigSchema = z
       ),
     ...webPushVariableSchemas,
     ...apnsVariableSchemas,
+    ...flightRulesSignInVariableSchemas,
     ...artifactStorageVariableSchemas,
     ...summaryVariableSchemas,
     ...mentionVariableSchemas,
@@ -147,6 +141,7 @@ export const appConfigSchema = z
     GithubAppEnvironment.report({ env, context });
     WebPushEnvironment.report({ env, context });
     ApnsEnvironment.report({ env, context });
+    FlightRulesSignInEnvironment.report({ env, context });
     ArtifactStorageEnvironment.report({ env, context });
     ProjectsTokenEnvironment.report({ env, context });
     JiraTokenEnvironment.report({ env, context });
@@ -208,6 +203,7 @@ export const appConfigSchema = z
     githubApp: GithubAppEnvironment.settings(env),
     webPush: WebPushEnvironment.settings(env),
     apns: ApnsEnvironment.settings(env),
+    flightRulesSignIn: FlightRulesSignInEnvironment.settings(env),
     artifactStorage: ArtifactStorageEnvironment.settings(env),
     budgetDefaults: BudgetDefaultsEnvironment.settings(env),
     briefingModels: BriefingEnvironment.models(env),
@@ -280,6 +276,8 @@ export class AppConfig {
   readonly webPush: WebPushSettings | null;
   /** The Apple Push Notification service key and app identity for native push to the iPhone app, or null when none of the four `APNS_` variables is set. */
   readonly apns: ApnsSettings | null;
+  /** The Atlassian app and login secret of the flight-rules sign-in, or null when none of the three `FLIGHT_RULES_` variables is set. */
+  readonly flightRulesSignIn: FlightRulesSignInSettings | null;
   /** The web app's origin, where passkey ceremonies run: production's, or `DEV_WEB_ORIGIN` in development. */
   readonly webOrigin: string;
 
@@ -311,6 +309,7 @@ export class AppConfig {
     this.briefingModels = config.briefingModels;
     this.webPush = config.webPush;
     this.apns = config.apns;
+    this.flightRulesSignIn = config.flightRulesSignIn;
     this.artifactStorage = config.artifactStorage;
     this.summaries = config.summaries;
     this.mentions = config.mentions;

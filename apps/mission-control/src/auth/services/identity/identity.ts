@@ -31,7 +31,7 @@ import { type Setup, TokenSetup } from '#src/auth/services/setup/setup.ts';
 import {
   publicBaseUrlSchema,
   webOriginSchema,
-} from '#src/platform/definitions/config/app-config.ts';
+} from '#src/platform/definitions/config/web-address-schemas.ts';
 import {
   type InviteEnrolment,
   LinkInviteEnrolment,

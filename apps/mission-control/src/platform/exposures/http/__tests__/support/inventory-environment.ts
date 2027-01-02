@@ -17,4 +17,7 @@ export const inventoryEnvironment: NodeJS.ProcessEnv = {
   }).privateKey,
   GITHUB_WEBHOOK_SECRET: 'inventory-webhook-secret',
   JIRA_TOKEN_SECRET: 'inventory-jira-token-secret-that-is-long-enough',
+  FLIGHT_RULES_ATLASSIAN_CLIENT_ID: 'inventory-atlassian-client',
+  FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET: 'inventory-atlassian-client-secret',
+  FLIGHT_RULES_LOGIN_SECRET: 'inventory-login-secret-that-is-long-enough',
 };
