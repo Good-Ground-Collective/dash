@@ -42,7 +42,7 @@ interface ReadinessAnswer {
   preparation: MissionReadiness['preparation'];
 }
 
-/** What the current answer says of the tickets, `unanswered` while it has no ticket row. */
+/** What readiness says of the tickets, `unanswered` while it is checked or has no ticket row. */
 export type TicketReadiness = 'ready' | 'unready' | 'unanswered';
 
 /** The mission the person is choosing in the sheet, and whether it can start. */
@@ -276,6 +276,7 @@ export class MissionStartDraftSvelte {
       checks: report?.checks ?? null,
       preparation: report?.preparation,
     };
+
     if (this.ticketReadiness === 'unready') void this.ticketSync.ask();
     return true;
   }

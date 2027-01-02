@@ -39,6 +39,7 @@ export class Drafts {
       benches: { defaultBenchId: 'studio', benches: [] },
       login: null,
       baseBranch: 'main',
+      repositories: [],
     };
     return new MissionStartDraftSvelte({ offer, starts, sync });
   }
@@ -129,17 +130,17 @@ export class HostDrafts {
 
 /** A draft whose readiness questions are answered with a ticket row. */
 export class TicketDrafts {
-  static held(sync: RecordedObjectiveSync = new RecordedObjectiveSync()) {
+  static held() {
     const starts = new HeldStarts();
+    const sync = new RecordedObjectiveSync();
     return { starts, sync, draft: Drafts.goodie(starts, sync) };
   }
 
   static async answered(
     status: MissionReadinessCheck['status'],
     helps?: boolean,
-    sync?: RecordedObjectiveSync,
   ) {
-    const held = TicketDrafts.held(sync);
+    const held = TicketDrafts.held();
     const asked = held.draft.check();
     held.starts.answerTickets(0, status, helps);
     await asked;

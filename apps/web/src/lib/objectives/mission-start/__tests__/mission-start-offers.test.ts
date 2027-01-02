@@ -41,8 +41,13 @@ class Offers {
           account: null,
           connections: [
             {
+              suspended: false,
               repositories: [
-                { fullName: 'orchard/sync', defaultBranch: 'trunk' },
+                {
+                  fullName: 'orchard/sync',
+                  defaultBranch: 'trunk',
+                  archived: false,
+                },
               ],
             },
           ],
@@ -111,6 +116,10 @@ describe('MissionStartOffers.of', () => {
 
   it('names the connection the objective is read through', () => {
     expect(Offers.of({})?.connectionId).toBe('github-orchard');
+  });
+
+  it('offers the connected repositories to a picker', () => {
+    expect(Offers.of({})?.repositories).toEqual(['orchard/sync']);
   });
 
   it('offers nothing for a done objective', () => {

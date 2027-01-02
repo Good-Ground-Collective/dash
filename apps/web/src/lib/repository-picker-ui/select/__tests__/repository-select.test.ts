@@ -1,0 +1,54 @@
+import { render } from 'svelte/server';
+import { describe, expect, it } from 'vitest';
+import RepositorySelect from '#lib/repository-picker-ui/select/RepositorySelect.svelte';
+
+class Drawn {
+  static of(props: {
+    repositories: string[] | null;
+    suggested?: string[];
+    form?: string;
+  }): string {
+    return render(RepositorySelect, {
+      props: { id: 'repository', workspaceId: 'workspace-1', ...props },
+    }).body;
+  }
+
+  static optionsOf(html: string): string[] {
+    return [...html.matchAll(/<option[^>]*>([^<]*)<\/option>/gu)].map(
+      ([, text]) => text?.trim() ?? '',
+    );
+  }
+}
+
+describe('RepositorySelect', () => {
+  it('offers the suggested repositories first', () => {
+    const html = Drawn.of({
+      repositories: ['orchard/app', 'orchard/sync'],
+      suggested: ['orchard/sync'],
+    });
+
+    expect(Drawn.optionsOf(html)).toEqual([
+      'Choose a repository',
+      'orchard/sync',
+      'orchard/app',
+    ]);
+    expect(html).not.toContain('disabled');
+  });
+
+  it('posts with a form it sits outside of', () => {
+    const html = Drawn.of({ repositories: [], form: 'prepare' });
+
+    expect(html).toMatch(/<select[^>]* form="prepare"/u);
+    expect(html).toMatch(/<select[^>]* name="repository"/u);
+  });
+
+  it.each([
+    { title: 'an empty list', repositories: [] },
+    { title: 'a list that could not be read', repositories: null },
+  ])('is disabled and says so for $title', ({ repositories }) => {
+    const html = Drawn.of({ repositories });
+
+    expect(html).toMatch(/<select[^>]* disabled/u);
+    expect(Drawn.optionsOf(html)).toEqual(['No repositories']);
+  });
+});

@@ -11,6 +11,7 @@ import type {
 } from '#lib/api/objectives-contracts.ts';
 import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
+import { RepositoryChoices } from '#lib/repository-picker/repository-choices.ts';
 import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 
 const fallbackBranch = 'main';
@@ -33,6 +34,8 @@ export interface MissionStartOffer {
   /** The signed-in person's GitHub login, `null` when they linked none or it couldn't be read. */
   login: string | null;
   baseBranch: string;
+  /** The full names a repository picker offers, `null` when they couldn't be read. */
+  repositories: string[] | null;
 }
 
 /** The reads a sheet is filled from, each `null` when it failed. */
@@ -106,6 +109,10 @@ export class MissionStartOffers {
         kind === 'epic'
           ? MissionStartOffers.branchOf(objective.url, reads.connect)
           : fallbackBranch,
+      repositories:
+        reads.connect === null
+          ? null
+          : RepositoryChoices.listed(reads.connect.connections),
     };
   }
 
