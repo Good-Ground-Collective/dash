@@ -7,6 +7,8 @@ export const personalRoutes = {
     'the Jira sign-in for flight-rules needs no Dash account and stores nothing',
   'POST /oauth/flight-rules/atlassian/token':
     'the Jira sign-in for flight-rules needs no Dash account and stores nothing',
+  'POST /oauth/flight-rules/atlassian/refresh':
+    'the Jira sign-in for flight-rules needs no Dash account and stores nothing',
   'POST /api/people/me/time-zone': 'the person’s own time zone',
   'GET /api/push/public-key': 'the deployment’s public key',
   'POST /api/push/subscriptions': 'the person’s own push channel',

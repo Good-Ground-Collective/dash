@@ -30,6 +30,12 @@ export const signInTokenRequestSchema = z.object({
 
 export type SignInTokenRequest = z.infer<typeof signInTokenRequestSchema>;
 
+export const signInRenewalRequestSchema = signInTokenRequestSchema
+  .pick({ verifier: true })
+  .extend({ login: z.string().describe('The sealed login.') });
+
+export type SignInRenewalRequest = z.infer<typeof signInRenewalRequestSchema>;
+
 export const signInTokenAnswerSchema = z.object({
   accessToken: z.string(),
   expiresAt: z.string().describe('When the access token expires, ISO 8601.'),

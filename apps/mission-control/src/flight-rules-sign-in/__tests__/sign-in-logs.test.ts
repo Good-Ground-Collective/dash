@@ -28,11 +28,27 @@ const logLineSchema = z.object({
 
 const running: ServedSignIn[] = [];
 
+const renewedAccessToken = 'renewed-access-token-value';
+
+const renewedRefreshToken = 'renewed-refresh-token-value';
+
 class SignInLogCheck {
   static served(props?: { settings: null }): ServedSignIn {
     const served = new ServedSignIn(props);
     running.push(served);
     return served;
+  }
+
+  /** A service with a finished sign-in, whose Atlassian now gives new tokens. */
+  static async signedIn() {
+    const served = SignInLogCheck.served();
+    const login = await served.login();
+    served.atlassian.grant = {
+      ...served.atlassian.grant,
+      accessToken: renewedAccessToken,
+      refreshToken: renewedRefreshToken,
+    };
+    return { served, login };
   }
 
   static lines(served: ServedSignIn) {
@@ -187,4 +203,62 @@ describe('the flight-rules sign-in log lines', () => {
       SignInLogCheck.expectNoSecret(served);
     },
   );
+});
+
+describe('the flight-rules renewal logs', () => {
+  it('hold no secret after a renewal and its refusals', async () => {
+    const { served, login } = await SignInLogCheck.signedIn();
+
+    const answer = await served.renew({ login });
+    await served.renew({ login, verifier: `${callerVerifier}wrong` });
+    await served.renew({ login: `${login}x` });
+    served.atlassian.failure = new GrantRevokedError({ provider: 'jira' });
+    await served.renew({ login });
+
+    expect(answer.statusCode).toBe(200);
+    SignInLogCheck.expectNoSecret(served, [
+      login,
+      answer.json<{ login: string }>().login,
+      renewedAccessToken,
+      renewedRefreshToken,
+    ]);
+  });
+
+  it.each([
+    ['malformed JSON', 'application/json', '{"login":"LOGIN'],
+    ['an oversized body', 'application/json', `LOGIN${'x'.repeat(33 * 1024)}`],
+    ['an unknown media type', 'application/xml', 'LOGIN'],
+    ['a text body', 'text/plain', 'LOGIN'],
+    ['a body without a verifier', 'application/json', '{"login":"LOGIN"}'],
+  ])('hold no secret after %s', async (_name, type, body) => {
+    const { served, login } = await SignInLogCheck.signedIn();
+    const app = await served.server();
+
+    await app.inject({
+      method: 'POST',
+      url: `${signInPath}/refresh`,
+      headers: { 'content-type': type },
+      payload: body.replace('LOGIN', login),
+    });
+
+    SignInLogCheck.expectNoSecret(served, [login]);
+  });
+
+  it.each([
+    ['a timeout', new SignInTimedOutError({ provider: 'jira' })],
+    ['no connection', new SignInUnreachableError({ provider: 'jira' })],
+    [
+      'an unexpected answer',
+      new SignInAnswerUnexpectedError({ provider: 'jira', status: 500 }),
+    ],
+    ['an unexpected throw', new TypeError(`leaked ${atlassianRefreshToken}`)],
+  ])('hold no secret after %s', async (_name, failure) => {
+    const { served, login } = await SignInLogCheck.signedIn();
+    served.atlassian.failure = failure;
+
+    await served.renew({ login });
+
+    expect(served.atlassian.renewals).toHaveLength(1);
+    SignInLogCheck.expectNoSecret(served, [login]);
+  });
 });

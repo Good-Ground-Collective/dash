@@ -228,12 +228,13 @@ const sameWorkspaceLinkTests = [
 ];
 
 /**
- * Cover the sign-in limits and what the sign-in logs, both over the whole served module, so each is
+ * Cover the sign-in limits, renewals and what the sign-in logs, all over the whole served module, so each is
  * named for that behaviour and not after one source file.
  */
 const signInBehaviourTests = [
   'src/flight-rules-sign-in/__tests__/sign-in-limits.test.ts',
   'src/flight-rules-sign-in/__tests__/sign-in-logs.test.ts',
+  'src/flight-rules-sign-in/__tests__/sign-in-renewal.test.ts',
 ];
 
 export default [

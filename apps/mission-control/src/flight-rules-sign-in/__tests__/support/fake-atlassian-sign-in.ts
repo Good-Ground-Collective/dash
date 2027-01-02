@@ -15,6 +15,7 @@ export class FakeAtlassianSignIn implements OauthSignIn {
   app: OauthApp | null = null;
   readonly authorizations: Parameters<OauthSignIn['authorizeUrl']>[0][] = [];
   readonly exchanges: Parameters<OauthSignIn['exchangeCode']>[0][] = [];
+  readonly renewals: Parameters<OauthSignIn['renewGrant']>[0][] = [];
   failure: Error | null = null;
   grant: ScopedUserGrant = {
     accessToken: atlassianAccessToken,
@@ -41,7 +42,13 @@ export class FakeAtlassianSignIn implements OauthSignIn {
     return this.grant;
   }
 
-  async renewGrant(): Promise<ScopedUserGrant> {
+  async renewGrant(
+    props: Parameters<OauthSignIn['renewGrant']>[0],
+  ): Promise<ScopedUserGrant> {
+    this.renewals.push(props);
+    if (this.failure !== null) {
+      throw this.failure;
+    }
     return this.grant;
   }
 }

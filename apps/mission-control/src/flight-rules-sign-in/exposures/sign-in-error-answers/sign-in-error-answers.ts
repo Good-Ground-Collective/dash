@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import {
   AtlassianUnavailableError,
+  SignInEndedError,
   SignInRefusedError,
   SignInThrottledError,
 } from '#src/flight-rules-sign-in/errors.ts';
@@ -16,6 +17,7 @@ interface ErrorAnswer {
   statusCode: number;
   code:
     | SignInRefusedError['code']
+    | SignInEndedError['code']
     | SignInThrottledError['code']
     | AtlassianUnavailableError['code']
     | 'INVALID_REQUEST'
@@ -71,7 +73,10 @@ export class RedactingSignInErrorAnswers implements SignInErrorAnswers {
       request.log.warn(error.failure, 'Jira sign-in: Atlassian gave no login');
       return this.answerOf(error);
     }
-    if (error instanceof SignInRefusedError) {
+    if (
+      error instanceof SignInRefusedError ||
+      error instanceof SignInEndedError
+    ) {
       return this.answerOf(error);
     }
 
@@ -101,7 +106,10 @@ export class RedactingSignInErrorAnswers implements SignInErrorAnswers {
 
   private answerOf(
     error:
-      SignInRefusedError | SignInThrottledError | AtlassianUnavailableError,
+      | SignInRefusedError
+      | SignInEndedError
+      | SignInThrottledError
+      | AtlassianUnavailableError,
   ): ErrorAnswer {
     const { statusCode, code, message } = error;
     return { statusCode, code, message };

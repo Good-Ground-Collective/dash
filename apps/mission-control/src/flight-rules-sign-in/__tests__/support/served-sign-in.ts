@@ -122,6 +122,21 @@ export class ServedSignIn {
     });
   }
 
+  /** The login of a sign-in taken from start to finish. */
+  async login(): Promise<string> {
+    const response = await this.token({ ticket: await this.ticket() });
+    return response.json<{ login: string }>().login;
+  }
+
+  async renew(body: { login?: string; verifier?: string }) {
+    const app = await this.server();
+    return app.inject({
+      method: 'POST',
+      url: `${signInPath}/refresh`,
+      payload: { verifier: callerVerifier, ...body },
+    });
+  }
+
   static parameter(
     location: OutgoingHttpHeader | undefined,
     name: string,

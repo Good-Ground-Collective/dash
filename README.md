@@ -251,7 +251,7 @@ Dash's Needs you count is what Mission Control holds open for a person, less the
 
 ### Jira sign-in for flight-rules
 
-`src/flight-rules-sign-in` lets flight-rules sign a person in to Jira through the browser. The person needs no Dash account, and Dash stores nothing. The service is on when `FLIGHT_RULES_ATLASSIAN_CLIENT_ID`, `FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET` and `FLIGHT_RULES_LOGIN_SECRET` are set (see [One-time deploy setup](#one-time-deploy-setup)). Without them, every route answers 404.
+`src/flight-rules-sign-in` lets flight-rules sign a person in to Jira through the browser, and renew that login. The person needs no Dash account, and Dash stores nothing. The service is on when `FLIGHT_RULES_ATLASSIAN_CLIENT_ID`, `FLIGHT_RULES_ATLASSIAN_CLIENT_SECRET` and `FLIGHT_RULES_LOGIN_SECRET` are set (see [One-time deploy setup](#one-time-deploy-setup)). Without them, every route answers 404.
 
 The routes are under `https://dash.doublel.studio/mc/oauth/flight-rules/atlassian`. Every answer of a route carries `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
 
@@ -259,27 +259,32 @@ The routes are under `https://dash.doublel.studio/mc/oauth/flight-rules/atlassia
 2. It opens `GET /start?port=…&challenge=…&state=…` in the browser. `port` is 1024 to 65535. `challenge` is the SHA-256 hash of the verifier in base64url (43 characters). `state` is 22 to 128 characters of your choice. The answer is a 302 to Atlassian.
 3. Atlassian sends the browser to `GET /callback` with `state` and either `code` or `error`. The answer is a 302 to `http://127.0.0.1:<port>/callback` with your `state` and either `ticket` or `error`. `error` is `access_denied` or `provider_error`. The person has ten minutes from `start` to reach this step.
 4. flight-rules sends `POST /token` with the JSON body `{ "ticket", "verifier" }`, at most 32 KB. The answer is 200 with `{ "accessToken", "expiresAt", "scope", "login" }`. `expiresAt` is an ISO 8601 time, and `scope` is space-separated. `login` is the refresh token, sealed by Dash.
+5. An access token lasts an hour. For a new one, flight-rules sends `POST /refresh` with the JSON body `{ "login", "verifier" }`, at most 32 KB. The answer is like `POST /token`'s, and its `login` replaces the one sent. If the answer is lost, send the old login again within 10 minutes of the renewal.
 
-A ticket lasts two minutes. Mission Control exchanges Atlassian's code only at `POST /token`, once for each call, without a retry.
+A ticket lasts two minutes. Mission Control exchanges Atlassian's code only at `POST /token`, and renews a login only at `POST /refresh`, once for each call, without a retry. It renews only a login that it sealed for its own Atlassian app.
 
-`start` and `callback` answer a refusal with a short plain text page and the status 400, 429 or 500. `POST /token` answers `{ "statusCode", "code", "message" }`:
+`start` and `callback` answer a refusal with a short plain text page and the status 400, 429 or 500. `POST /token` and `POST /refresh` answer `{ "statusCode", "code", "message" }`:
 
-| Status   | `code`                  | Meaning                                                                                 |
-| -------- | ----------------------- | --------------------------------------------------------------------------------------- |
-| 400      | `SIGN_IN_REFUSED`       | A bad ticket, verifier or body, or Atlassian refused the code. Start the sign-in again. |
-| 413, 415 | `INVALID_REQUEST`       | The body is too large, or of an unknown media type.                                     |
-| 429      | `SIGN_IN_RATE_LIMITED`  | A limit is reached. `Retry-After` gives the seconds to wait.                            |
-| 500      | `INTERNAL_ERROR`        | Mission Control failed.                                                                 |
-| 502      | `ATLASSIAN_UNAVAILABLE` | Atlassian gave no login. Start the sign-in again.                                       |
+| Status   | `code`                  | Meaning                                                                                                                 |
+| -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 400      | `SIGN_IN_REFUSED`       | A bad body. At `/token`, also a bad ticket or verifier, or Atlassian refused the code: start the sign-in again.         |
+| 401      | `SIGN_IN_AGAIN`         | Only `/refresh`. The login or verifier is not accepted, or Atlassian refused to renew. Sign in again.                   |
+| 413, 415 | `INVALID_REQUEST`       | The body is too large, or of an unknown media type.                                                                     |
+| 429      | `SIGN_IN_RATE_LIMITED`  | A limit is reached. `Retry-After` gives the seconds to wait.                                                            |
+| 500      | `INTERNAL_ERROR`        | Mission Control failed.                                                                                                 |
+| 502      | `ATLASSIAN_UNAVAILABLE` | Atlassian gave no login. After `/token`, start the sign-in again. After `/refresh`, keep the login and try again later. |
 
-The limits are counted in memory, for all callers together, because behind the proxy every caller has the same address:
+A 429 or 502 from `/refresh` leaves the login usable. A 502 can hide a renewal that Atlassian made but Dash never heard of, and then the old login works for only 10 more minutes.
+
+The limits are counted in memory. Behind the proxy every caller has the same address, so no limit goes by address:
 
 - `start` and `callback`: 120 calls a minute each.
 - `POST /token`: 60 calls a minute, and 5 calls for each sign-in, including replays of its `callback`.
+- `POST /refresh`: 300 calls a minute, and 10 calls in 15 minutes for each login, counted together with the logins renewed from it. Sign-ins don't count toward these, so a flood of them can't block renewals.
 
-Only a valid call counts: a `callback` needs a `state` that Dash signed, and a `POST /token` needs a ticket and its verifier. A call that gets a 429 counts toward no limit.
+Only a valid call counts: a `callback` needs a `state` that Dash signed, a `POST /token` needs a ticket and its verifier, and a `POST /refresh` needs a login and its verifier. A call that gets a 429 counts toward no limit.
 
-The limits are shared, and anyone can make valid calls of their own. A flood of them suspends the sign-in for everyone until the window passes.
+Anyone can make valid calls of their own. A flood of them suspends the sign-in, or renewals, for everyone until the window passes.
 
 ### GitHub App permissions and events
 
