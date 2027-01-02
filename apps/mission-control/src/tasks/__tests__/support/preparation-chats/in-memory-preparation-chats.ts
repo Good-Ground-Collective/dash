@@ -2,10 +2,8 @@ import { z } from 'zod';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
-import type {
-  PreparationChat,
-  PreparationChatRepository,
-} from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
+import type { PreparationChat } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
+import type { PreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 
 const inMemoryPreparationChatsPropsSchema = z.object({
   stored: z.custom<Map<string, Task>>((value) => value instanceof Map),

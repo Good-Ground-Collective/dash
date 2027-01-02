@@ -1,4 +1,3 @@
-import type { Installation } from '@dash/integrations-core';
 import {
   afterAll,
   beforeAll,
@@ -26,14 +25,15 @@ import {
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { InMemoryAgentGithubGrants } from '#src/tasks/__tests__/support/agents/in-memory-agent-github-grants.ts';
+import { InstallationFixtures } from '#src/tasks/__tests__/support/preparation-starts/installation-fixtures.ts';
 import { DatabaseTaskQueue } from '#src/tasks/__tests__/support/services/database-task-queue.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { preparationChatSchema } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
-import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const databaseUrl = inject('databaseUrl');
 const origin = 'http://localhost:3000';
@@ -140,36 +140,13 @@ class PreparationServer {
       workspaceId?: string;
     },
   ): Promise<string> {
-    const url = 'https://github.com/acme';
-    const installation: Installation = {
-      provider: 'github',
-      externalId: props.installationId,
-      url,
-      account: {
-        provider: 'github',
-        externalId: props.installationId,
-        url,
-        login: 'acme',
-        kind: 'organization',
-      },
-      repositorySelection: 'all',
-      suspended: props.suspended ?? false,
-      repositories: props.repositories.map((repository) => ({
-        provider: 'github',
-        externalId: repository.fullName,
-        url,
-        fullName: repository.fullName,
-        defaultBranch: 'main',
-        archived: repository.archived ?? false,
-      })),
-    };
     const connection = await new DrizzleConnectionRepository({
       database: store.database,
     }).saveOwned({
       provider: 'github',
       workspaceId: props.workspaceId ?? foundingWorkspaceId,
       connectedBy: ada,
-      installation,
+      installation: InstallationFixtures.of(props),
     });
     return connection.id;
   }

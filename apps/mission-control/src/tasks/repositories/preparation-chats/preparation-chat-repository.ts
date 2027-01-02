@@ -6,13 +6,8 @@ import type {
   Transaction,
 } from '#src/platform/services/database/database.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import type { PreparationChat } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
-
-/** The thread and task of a preparation chat. */
-export interface PreparationChat {
-  threadId: string;
-  taskId: string;
-}
 
 export interface PreparationChatRepository {
   /** The workspace's unended preparation chat for the objective, whoever started it, or null when it has none. */

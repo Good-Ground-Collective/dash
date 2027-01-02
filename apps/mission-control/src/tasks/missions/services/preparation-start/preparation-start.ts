@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
+import { githubFailureSchema } from '#src/agent-profiles/definitions/github-failure/github-failure.ts';
 import {
   AgentGithubAppNotConnectedError,
   AgentGithubAppRefusedError,
@@ -12,7 +13,10 @@ import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-
 import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { PreparationChatAlreadyOpenError } from '#src/tasks/errors.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
-import type { PreparationStartBody } from '#src/tasks/missions/contracts/preparation-start-routes.ts';
+import type {
+  PreparationChat,
+  PreparationStartBody,
+} from '#src/tasks/missions/contracts/preparation-start-routes.ts';
 import {
   MissionScopeUnknownError,
   PreparationNeedsGithubError,
@@ -23,10 +27,7 @@ import {
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { objectiveRepositories } from '#src/tasks/missions/services/objective-repositories/objective-repositories.ts';
 import { PreparationPrompt } from '#src/tasks/missions/services/preparation-prompt/preparation-prompt.ts';
-import type {
-  PreparationChat,
-  PreparationChatRepository,
-} from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
+import type { PreparationChatRepository } from '#src/tasks/repositories/preparation-chats/preparation-chat-repository.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 import type { TaskRouting } from '#src/tasks/services/task-routing/task-routing.ts';
 
@@ -60,9 +61,9 @@ export interface PreparationStart {
    * `MissionScopeUnknownError`, with `PreparationRepositoryRequiredError` or
    * `PreparationRepositoryUnavailableError` for an objective with no repository of its own, as
    * `TaskRouting.route` does, with `AgentGithubAppNotConnectedError`,
-   * `AgentGithubAppRefusedError`, `GithubUnreachableError` or
-   * `PreparationRepositoryNotCoveredError` for the agent's GitHub App, and as `TaskQueue.create`
-   * does.
+   * `AgentGithubAppRefusedError` or `PreparationRepositoryNotCoveredError` for the agent's GitHub
+   * App, with `GithubUnreachableError` when reading its grant fails with an HTTP status, with any
+   * other failure of that read unchanged, and as `TaskQueue.create` does.
    */
   start(request: PreparationStartRequest): Promise<PreparationStartResult>;
 }
@@ -205,8 +206,11 @@ export class StoredPreparationStart implements PreparationStart {
   }): Promise<AgentGithubGrant> {
     try {
       return await this.props.grants.of(props);
-    } catch (cause) {
-      throw new GithubUnreachableError({ cause });
+    } catch (error) {
+      if (githubFailureSchema.safeParse(error).success) {
+        throw new GithubUnreachableError({ cause: error });
+      }
+      throw error;
     }
   }
 }

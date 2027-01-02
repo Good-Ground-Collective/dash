@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { taskNetworkSchema } from '#src/tasks/definitions/task-network/task-network.ts';
-import { startedMissionSchema } from '#src/tasks/missions/contracts/mission-start-routes.ts';
 
 export const preparationStartBodySchema = z.object({
   agentId: z.uuid().describe('The agent profile the chat runs as.'),
@@ -28,5 +27,10 @@ export const preparationStartBodySchema = z.object({
 
 export type PreparationStartBody = z.infer<typeof preparationStartBodySchema>;
 
-/** The chat's thread and task, named as a started mission's are. */
-export const preparationChatSchema = startedMissionSchema;
+/** The thread and task of a preparation chat. */
+export const preparationChatSchema = z.object({
+  threadId: z.uuid(),
+  taskId: z.uuid(),
+});
+
+export type PreparationChat = z.infer<typeof preparationChatSchema>;

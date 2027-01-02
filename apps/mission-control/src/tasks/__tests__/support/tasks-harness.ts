@@ -8,13 +8,13 @@ import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scope
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import type { BenchInfoPayload } from '#src/benches/contracts/bench-state.ts';
+import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { InMemoryAgentGithubGrants } from '#src/tasks/__tests__/support/agents/in-memory-agent-github-grants.ts';
-import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
 import { InMemoryMissionObjectives } from '#src/tasks/__tests__/support/missions/in-memory-mission-objectives.ts';
 import { MissionModuleWiring } from '#src/tasks/__tests__/support/missions/mission-module-wiring.ts';

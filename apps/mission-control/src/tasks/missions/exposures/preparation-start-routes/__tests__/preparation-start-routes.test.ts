@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryAgentGithubGrants } from '#src/tasks/__tests__/support/agents/in-memory-agent-github-grants.ts';
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
@@ -268,6 +268,20 @@ describe('POST /objectives/:id/mission/prepare for a GitHub App', () => {
     const answer = await preparations.prepare();
 
     expect(answer).toMatchObject({ statusCode, body: { code } });
+    await expect(preparations.threadCount()).resolves.toBe(0);
+  });
+});
+
+describe('POST /objectives/:id/mission/prepare when reading the grant fails', () => {
+  it('answers 500 to a failure that is not GitHub’s, and starts nothing', async () => {
+    vi.spyOn(preparations.harness.grants, 'of').mockRejectedValue(
+      new Error('The private key could not be read.'),
+    );
+
+    const answer = await preparations.prepare();
+
+    expect(answer.statusCode).toBe(500);
+    expect(answer.body).not.toMatchObject({ code: 'GITHUB_UNREACHABLE' });
     await expect(preparations.threadCount()).resolves.toBe(0);
   });
 });

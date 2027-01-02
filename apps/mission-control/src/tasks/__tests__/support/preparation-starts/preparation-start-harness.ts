@@ -1,7 +1,7 @@
-import type { Installation } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { InstallationFixtures } from '#src/tasks/__tests__/support/preparation-starts/installation-fixtures.ts';
 import {
   type TasksHttpAnswer,
   TasksHarness,
@@ -62,33 +62,11 @@ export class PreparationStartHarness {
     suspended?: boolean;
     workspaceId?: string;
   }): Promise<void> {
-    const installation: Installation = {
-      provider: 'github',
-      externalId: props.installationId,
-      url: 'https://github.com/settings/installations/1',
-      account: {
-        provider: 'github',
-        externalId: props.installationId,
-        url: 'https://github.com/acme',
-        login: 'acme',
-        kind: 'organization',
-      },
-      repositorySelection: 'all',
-      suspended: props.suspended ?? false,
-      repositories: props.repositories.map((repository) => ({
-        provider: 'github',
-        externalId: repository.fullName,
-        url: `https://github.com/${repository.fullName}`,
-        fullName: repository.fullName,
-        defaultBranch: 'main',
-        archived: repository.archived ?? false,
-      })),
-    };
     await this.harness.connections.saveOwned({
       provider: 'github',
       workspaceId: props.workspaceId ?? foundingWorkspaceId,
       connectedBy: this.harness.ownerId(),
-      installation,
+      installation: InstallationFixtures.of(props),
     });
   }
 

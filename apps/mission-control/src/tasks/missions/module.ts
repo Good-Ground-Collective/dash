@@ -215,7 +215,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
       principals,
       states,
       settings,
-      ...TaskMissionsModule.starting({
+      ...TaskMissionsModule.startServices({
         ...props,
         principals,
         states,
@@ -268,7 +268,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
   }
 
   /** What starts a mission, and what starts a preparation chat. Both route the agent alike. */
-  private static starting(
+  private static startServices(
     props: Parameters<typeof TaskMissionsModule.on>[0] &
       Pick<
         z.output<typeof taskMissionsModulePropsSchema>,

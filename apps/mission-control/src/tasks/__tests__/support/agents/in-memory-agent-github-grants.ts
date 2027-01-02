@@ -6,14 +6,14 @@ export class InMemoryAgentGithubGrants implements AgentGithubGrants {
   private answer: AgentGithubGrant | 'unreachable' =
     InMemoryAgentGithubGrants.covering(['Acme/App', 'acme/web']);
 
-  /** Answers `answer` from now on, or rejects when it is `unreachable`. */
+  /** Answers `answer` from now on. When it is `unreachable`, rejects as a failed connection to GitHub does, with status 500. */
   say(answer: AgentGithubGrant | 'unreachable'): void {
     this.answer = answer;
   }
 
   async of(): Promise<AgentGithubGrant> {
     if (this.answer === 'unreachable') {
-      throw new TypeError('GitHub did not answer');
+      throw Object.assign(new Error('GitHub did not answer'), { status: 500 });
     }
     return this.answer;
   }
