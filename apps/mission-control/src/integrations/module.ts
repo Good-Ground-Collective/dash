@@ -2,6 +2,8 @@ import {
   InMemoryIntegrationRegistry,
   InstallationNotFoundError,
   type IntegrationRegistry,
+  type OauthApp,
+  type OauthSignIn,
 } from '@dash/integrations-core';
 import {
   type GithubAppConfig,
@@ -9,7 +11,7 @@ import {
   GithubInstallations,
   GithubIntegration,
 } from '@dash/integrations-github';
-import { JiraIntegration } from '@dash/integrations-jira';
+import { AtlassianOauth, JiraIntegration } from '@dash/integrations-jira';
 import { request as octokitRequest } from '@octokit/request';
 
 import type {
@@ -151,5 +153,10 @@ export class IntegrationsModule {
         new JiraIntegration({ id: 'jira' }),
       ],
     });
+  }
+
+  /** Atlassian's sign-in for one app. The caller brings the app's credentials, so the module is built without any. */
+  atlassianSignIn(app: OauthApp): OauthSignIn {
+    return new AtlassianOauth(app);
   }
 }

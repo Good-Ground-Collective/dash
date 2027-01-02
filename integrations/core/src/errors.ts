@@ -295,7 +295,7 @@ export class InstallationNotFoundError extends Error {
   }
 }
 
-/** The provider refused a person's token or refresh token because it was revoked, expired or already spent. They must authorize again. */
+/** The provider refused a person's sign-in code, token or refresh token, as when it was revoked, expired or already spent. They must authorize again. */
 export class GrantRevokedError extends Error {
   override name = 'GrantRevokedError';
 
