@@ -26,10 +26,11 @@ export const jiraIntegrationPropsSchema = z.object({
 });
 
 /**
- * Jira Cloud, read with a person's own email and API token. It offers the check Dash makes before
- * it keeps a site's credentials, the search for ideas and epics to follow, the followed ideas,
- * epics and tickets, the comments that mention that person, a site's mappable fields, the
- * registration of a site webhook by a Jira admin, and the check of its deliveries.
+ * Jira Cloud, read with an email and API token or with an access token. It offers the check Dash
+ * makes of a site's login, the search for ideas and epics to follow, the followed ideas, epics
+ * and tickets, the comments that mention a person, a site's mappable fields, the registration of
+ * a site webhook by a Jira admin, which takes only an email and API token, and the check of its
+ * deliveries.
  */
 export class JiraIntegration implements Integration {
   readonly id: string;

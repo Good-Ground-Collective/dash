@@ -1,5 +1,8 @@
+import type { SiteMentionQuery } from '@dash/integrations-core';
 import { vi } from 'vitest';
 import { z } from 'zod';
+
+import { HttpJiraMentionReader } from '#src/services/jira-mention-reader/jira-mention-reader.ts';
 
 const sentSearchSchema = z.object({
   nextPageToken: z.string().default('page-0'),
@@ -46,8 +49,32 @@ export class MentionJira {
     });
   }
 
+  /** Six search pages of one issue each, every page naming a next one. */
+  static unendingPages(props: {
+    firstIssue: number;
+    updatedAt: (page: number) => string;
+  }) {
+    return MentionJira.answeringPages(
+      [0, 1, 2, 3, 4, 5].map((page) => ({
+        issues: [
+          MentionJira.issue({
+            key: `DL-${String(props.firstIssue + page)}`,
+            comments: [],
+            updated: props.updatedAt(page),
+          }),
+        ],
+        isLast: false,
+        nextPageToken: `page-${String(page + 1)}`,
+      })),
+    );
+  }
+
   static replying(response: Response) {
     return vi.fn<typeof fetch>(async () => response);
+  }
+
+  static read(fetcher: typeof fetch, query: SiteMentionQuery) {
+    return new HttpJiraMentionReader({ fetch: fetcher }).read(query);
   }
 
   static issue(props: {

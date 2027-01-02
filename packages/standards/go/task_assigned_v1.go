@@ -36,6 +36,11 @@ type TaskAssignedV1Payload struct {
 	// The earlier turns of the thread, oldest first.
 	Earlier []TaskAssignedV1PayloadEarlierElem `json:"earlier"`
 
+	// How much effort the chat asks of the model. Open: `low`, `medium`, `high`,
+	// `xhigh`, `max`, or a newer level. Absent: Claude Code's default. A reader
+	// treats a level it does not know as absent.
+	Effort *string `json:"effort,omitempty,omitzero"`
+
 	// What the task is. Open: `research`, `chat`, or a newer kind. A daemon refuses a
 	// kind it does not know with `unknown_kind`.
 	Kind string `json:"kind"`
@@ -52,6 +57,11 @@ type TaskAssignedV1Payload struct {
 
 	// The mission the task runs. Absent: the task is not a mission.
 	Mission *TaskAssignedV1PayloadMission `json:"mission,omitempty,omitzero"`
+
+	// The model the chat uses, such as `opus` or `claude-opus-5-6`: letters, digits
+	// and `. _ : / @ [ ] -`, starting with a letter or a digit. Absent: Claude Code's
+	// default.
+	Model *string `json:"model,omitempty,omitzero"`
 
 	// What the task may reach. Open: `internet` (the internet, but neither the bench
 	// nor its local network), `local` (those as well), or a newer value. Absent:
@@ -404,11 +414,28 @@ func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	if len(plain.Earlier) > 10 {
 		return fmt.Errorf("field %s length: must be <= %d", "earlier", 10)
 	}
+	if plain.Effort != nil && utf8.RuneCountInString(string(*plain.Effort)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "effort", 1)
+	}
+	if plain.Effort != nil && utf8.RuneCountInString(string(*plain.Effort)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "effort", 64)
+	}
 	if utf8.RuneCountInString(string(plain.Kind)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "kind", 1)
 	}
 	if utf8.RuneCountInString(string(plain.Kind)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "kind", 64)
+	}
+	if plain.Model != nil {
+		if matched, _ := regexp.MatchString(`^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]*$`, string(*plain.Model)); !matched {
+			return fmt.Errorf("field %s pattern match: must match %s", "Model", `^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]*$`)
+		}
+	}
+	if plain.Model != nil && utf8.RuneCountInString(string(*plain.Model)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "model", 1)
+	}
+	if plain.Model != nil && utf8.RuneCountInString(string(*plain.Model)) > 256 {
+		return fmt.Errorf("field %s length: must be <= %d", "model", 256)
 	}
 	if plain.Network != nil && utf8.RuneCountInString(string(*plain.Network)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "network", 1)

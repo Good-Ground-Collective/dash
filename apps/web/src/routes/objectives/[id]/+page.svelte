@@ -168,7 +168,10 @@
           offer={data.missionStart}
           chat={data.missionChat}
           timeZone={data.viewer?.timeZone}
-          startMessage={form?.missionStart?.message ?? null}
+          workspaceId={data.workspaces?.activeWorkspaceId ?? null}
+          sheetMessage={form?.missionStart?.message ??
+            form?.missionPreparation?.message ??
+            null}
           controlMessage={form?.missionControl?.message ?? null}
         />
       {/snippet}

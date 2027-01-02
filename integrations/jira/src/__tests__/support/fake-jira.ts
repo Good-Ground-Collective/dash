@@ -89,12 +89,17 @@ export class FakeJira {
     });
   }
 
-  /** A `fetch` that sends whatever Dash addresses to the site to this server instead. */
+  /** A `fetch` that sends whatever Dash addresses to Jira to this server instead, from `/rest/` on. Rejects a URL whose path has no `/rest/`. */
   fetch(): typeof fetch {
     const { port } = fakeJiraAddressSchema.parse(this.server.address());
-    return (input, init) => {
+    return async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      return fetch(`http://127.0.0.1:${String(port)}${url.pathname}`, init);
+      const rest = url.pathname.indexOf('/rest/');
+      if (rest === -1) {
+        throw new Error(`FakeJira serves only /rest/ paths, not ${url.href}`);
+      }
+      const path = url.pathname.slice(rest);
+      return fetch(`http://127.0.0.1:${String(port)}${path}`, init);
     };
   }
 

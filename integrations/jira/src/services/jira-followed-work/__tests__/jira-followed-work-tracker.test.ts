@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { jiraLogins } from '#src/__tests__/support/jira-logins.ts';
 import {
   jiraTestSite,
   missingKey,
@@ -14,21 +15,23 @@ afterEach(async () => {
   await jira.stop();
 });
 
-describe('JiraFollowedWorkTracker', () => {
+describe.each(jiraLogins)('JiraFollowedWorkTracker with $kind', ({ login }) => {
   it('reads the followed keys with the credentials it is given and reports the keys Jira lacks', async () => {
     jira = await TrackerJira.start(roadmap);
     const tracker = new JiraFollowedWorkTracker({ fetch: jira.jira.fetch() });
 
     const snapshot = await tracker.read({
       site: jiraTestSite,
-      email: 'reader@example.com',
-      token: 'synthetic-token',
+      ...login,
       followedKeys: ['IDEA-1', missingKey],
     });
 
     expect(snapshot.initiatives.map(({ title }) => title)).toEqual([
       'Faster onboarding',
     ]);
+    expect(snapshot.initiatives[0]?.url).toBe(
+      `https://${jiraTestSite}/browse/IDEA-1`,
+    );
     expect(snapshot.droppedKeys).toEqual([missingKey]);
   });
 
@@ -38,8 +41,7 @@ describe('JiraFollowedWorkTracker', () => {
 
     const snapshot = await tracker.read({
       site: jiraTestSite,
-      email: 'reader@example.com',
-      token: 'synthetic-token',
+      ...login,
       followedKeys: ['DL-12'],
     });
 
@@ -51,19 +53,23 @@ describe('JiraFollowedWorkTracker', () => {
   });
 });
 
-describe('JiraFollowedWorkTracker field mapping', () => {
-  it('reads tickets from the fields mapped for their space', async () => {
-    jira = await TrackerJira.start(roadmap);
-    const tracker = new JiraFollowedWorkTracker({ fetch: jira.jira.fetch() });
+describe.each(jiraLogins)(
+  'JiraFollowedWorkTracker field mapping with $kind',
+  ({ login }) => {
+    it('reads tickets from the fields mapped for their space', async () => {
+      jira = await TrackerJira.start(roadmap);
+      const tracker = new JiraFollowedWorkTracker({ fetch: jira.jira.fetch() });
 
-    const snapshot = await tracker.read({
-      site: jiraTestSite,
-      email: 'reader@example.com',
-      token: 'synthetic-token',
-      followedKeys: ['DL-12'],
-      fieldMapping: { bySpace: { DL: { priorityFieldId: 'customfield_10' } } },
+      const snapshot = await tracker.read({
+        site: jiraTestSite,
+        ...login,
+        followedKeys: ['DL-12'],
+        fieldMapping: {
+          bySpace: { DL: { priorityFieldId: 'customfield_10' } },
+        },
+      });
+
+      expect(snapshot.tickets[0]?.priorityFieldId).toBe('customfield_10');
     });
-
-    expect(snapshot.tickets[0]?.priorityFieldId).toBe('customfield_10');
-  });
-});
+  },
+);

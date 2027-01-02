@@ -110,22 +110,37 @@ describe('missionReadinessSchema', () => {
     expect(missionReadinessSchema.parse(report)).toEqual(report);
   });
 
-  it('keeps only whether a preparation chat would help', () => {
+  it.each([
+    {
+      title: 'keeps whether and where a preparation chat can run',
+      preparation: {
+        helps: true,
+        available: false,
+        reason: '“Desk” can’t run agents.',
+        repository: null,
+        suggestedRepositories: ['acme/app'],
+      },
+      kept: {
+        helps: true,
+        available: false,
+        repository: null,
+        suggestedRepositories: ['acme/app'],
+      },
+    },
+    {
+      title: 'takes an answer that says only whether a chat would help',
+      preparation: { helps: true },
+      kept: { helps: true },
+    },
+  ])('$title', ({ preparation, kept }) => {
     const report = {
       ready: true,
       checks: [{ id: 'breakdown', status: 'warn', detail: 'No tickets yet.' }],
     };
-    const preparation = {
-      helps: true,
-      available: false,
-      reason: '“Desk” can’t run agents.',
-      repository: null,
-      suggestedRepositories: ['acme/app'],
-    };
 
     expect(missionReadinessSchema.parse({ ...report, preparation })).toEqual({
       ...report,
-      preparation: { helps: true },
+      preparation: kept,
     });
   });
 });

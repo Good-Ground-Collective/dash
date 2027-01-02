@@ -56,6 +56,13 @@
           "maxItems": 10,
           "type": "array"
         },
+        "effort": {
+          "description": "How much effort the chat asks of the model. Open: `low`, `medium`, `high`, `xhigh`, `max`, or a newer level. Absent: Claude Code's default. A reader treats a level it does not know as absent.",
+          "examples": ["low", "medium", "high", "xhigh", "max"],
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
         "kind": {
           "description": "What the task is. Open: `research`, `chat`, or a newer kind. A daemon refuses a kind it does not know with `unknown_kind`.",
           "examples": ["research", "chat"],
@@ -147,6 +154,13 @@
           },
           "required": ["scope", "id", "ticketsInFlight"],
           "type": "object"
+        },
+        "model": {
+          "description": "The model the chat uses, such as `opus` or `claude-opus-5-6`: letters, digits and `. _ : / @ [ ] -`, starting with a letter or a digit. Absent: Claude Code's default.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@\\[\\]-]*$",
+          "type": "string"
         },
         "network": {
           "description": "What the task may reach. Open: `internet` (the internet, but neither the bench nor its local network), `local` (those as well), or a newer value. Absent: `internet`. A reader treats a value it does not know as `internet`, never as `local`.",
@@ -242,7 +256,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.6"],
+      "examples": ["1.7"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }
